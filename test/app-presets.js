@@ -37,7 +37,7 @@ const readLog = () => { for (const f of ['zdarma.log', 'czek-ai.log']) { const p
 const state = () => ev(`(() => {
   const h = document.querySelector('[data-czek-presets]');
   const opts = h ? [...h.querySelectorAll('.cp-opt[data-agent]')] : [];
-  const trig = [...document.querySelectorAll('form button[aria-haspopup]')].find((b) => /^(build|plan|web-design|web-app|backend|bugfix|game-3d|school|refactor|my-[a-z0-9-]+)$/.test(b.textContent.trim().toLowerCase()));
+  const trig = [...document.querySelectorAll('form button[aria-haspopup]')].find((b) => /^(build|plan|web-design|ui-design|web-app|backend|bugfix|game-3d|school|refactor|my-[a-z0-9-]+)$/.test(b.textContent.trim().toLowerCase()));
   const svg = [...document.querySelectorAll('svg')].find((s) => s.getBoundingClientRect().width > 200);
   return { path: location.pathname, picker: !!h, options: opts.map((o) => o.dataset.agent), checked: opts.filter((o) => o.getAttribute('aria-checked') === 'true').map((o) => o.dataset.agent),
     agent: trig ? trig.textContent.trim().toLowerCase() : null, status: h ? h.querySelector('.cp-status').textContent : null, bigLogoVisible: !!(svg && svg.getBoundingClientRect().height > 0) };
@@ -62,7 +62,7 @@ const state = () => ev(`(() => {
     console.log('nová relace:', JSON.stringify(s));
     assert.ok(!exited, 'appka běží');
     assert.ok(s?.picker, 'výběr presetu v nové relaci');
-    assert.deepStrictEqual(s.options, ['web-design', 'web-app', 'backend', 'bugfix', 'game-3d', 'school', 'refactor', 'build'], '8 voleb v pořadí presets.json');
+    assert.deepStrictEqual(s.options, ['web-design', 'ui-design', 'web-app', 'backend', 'bugfix', 'game-3d', 'school', 'refactor', 'build'], '9 voleb v pořadí presets.json');
     assert.ok(!s.bigLogoVisible, 'logo OpenCode místo výběru skryté');
     assert.deepStrictEqual(s.checked, [s.agent], 'vybraná volba = aktuální agent OpenCode');
     // klik na „Oprava chyby“ → nativní agent bugfix
@@ -71,7 +71,7 @@ const state = () => ev(`(() => {
     console.log('po kliku:', JSON.stringify({ agent: s.agent, checked: s.checked, status: s.status }));
     assert.strictEqual(s.agent, 'bugfix', 'nativní agent OpenCode přepnutý na bugfix');
     assert.deepStrictEqual(s.checked, ['bugfix']);
-    assert.match(s.status, /bugfix · 4 skills/, 'stavový řádek: aktivní agent a počet skills');
+    assert.match(s.status, /bugfix · 5 skills/, 'stavový řádek: aktivní agent a počet skills');
     // ruční přepnutí v liště promptu (nativní menu) → výběr se srovná
     await ev(`(async () => {
       const ptr = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true };
@@ -87,6 +87,28 @@ const state = () => ev(`(() => {
     console.log('ruční přepnutí:', JSON.stringify({ agent: s.agent, checked: s.checked, status: s.status }));
     assert.strictEqual(s.agent, 'web-design');
     assert.deepStrictEqual(s.checked, ['web-design'], 'výběr následuje nativního agenta');
+    // kombinace presetů: „+“ u Backendu k primárnímu Web designu → označená dlaždice, stav v řádku, pending pro guard
+    const combo = () => ev(`(() => { const h = document.querySelector('[data-czek-presets]'); if (!h) return null;
+      const cell = (a) => h.querySelector('.cp-opt[data-agent="' + a + '"]')?.parentElement;
+      return { extra: [...h.querySelectorAll('.cp-opt[data-extra="true"]')].map((b) => b.dataset.agent), plusPrimary: cell('web-design')?.querySelector('.cp-plus')?.hidden, plusBuild: !!cell('build')?.querySelector('.cp-plus'), pressed: cell('backend')?.querySelector('.cp-plus')?.getAttribute('aria-pressed'), status: h.querySelector('.cp-status')?.innerText, checked: [...h.querySelectorAll('.cp-opt[aria-checked="true"]')].map((b) => b.dataset.agent) }; })()`);
+    await ev(`document.querySelector('[data-czek-presets] .cp-opt[data-agent="backend"]').parentElement.querySelector('.cp-plus').click()`);
+    await ev(`document.querySelector('[data-czek-presets] .cp-opt[data-agent="bugfix"]').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))`);
+    let c1 = null;
+    for (let i = 0; i < 20; i++) { await wait(250); c1 = await combo(); if (c1?.extra.length === 2 && /Backend/.test(c1.status || '')) break; }
+    console.log('kombinace:', JSON.stringify(c1));
+    assert.deepStrictEqual([...c1.extra].sort(), ['backend', 'bugfix'], '+ a Shift+klik přidají');
+    assert.deepStrictEqual(c1.checked, ['web-design'], 'primární se kombinací nemění');
+    assert.ok(c1.plusPrimary === true && c1.plusBuild === false && c1.pressed === 'true', '+ není u primárního ani u obecného chatu');
+    assert.match(c1.status, /web-design \+ .*\+ .*skills/, 'stavový řádek ukazuje kombinaci');
+    const xfile = path.join(env.XDG_CONFIG_HOME, 'opencode', 'plugins', 'czek-guard', 'preset-extras.json');
+    const xj = JSON.parse(fs.readFileSync(xfile, 'utf8'));
+    assert.deepStrictEqual([...xj.pending.extras].sort(), ['backend', 'bugfix'], 'pending pro guard');
+    fs.mkdirSync(path.join(root, 'docs', 'research', '2026-11-27-preset-combo'), { recursive: true });
+    await cdp.shot(CDP, OC, path.join(root, 'docs', 'research', '2026-11-27-preset-combo', 'picker-combo.png')).catch((e) => console.log('snímek nevyšel:', e.message));
+    await ev(`document.querySelector('[data-czek-presets] .cp-opt[data-agent="bugfix"]').parentElement.querySelector('.cp-plus').click()`);
+    await wait(600);
+    assert.deepStrictEqual((await combo()).extra, ['backend'], 'druhý klik odebere');
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(xfile, 'utf8')).pending.extras, ['backend'], 'odebrání uloženo');
     // přepínač pravidel učitele nad promptem: viditelný, nepřekrývá výběr, klik → stav pro rozepsaný chat (pending)
     const tsw = () => ev(`(() => { const b = document.querySelector('[data-czek-teacher]'); const p = document.querySelector('[data-czek-presets]'); if (!b) return null;
       const r = b.getBoundingClientRect(), q = p ? p.getBoundingClientRect() : null;
@@ -147,6 +169,24 @@ const state = () => ev(`(() => {
     assert.strictEqual(s2.agent, 'my-slohovka', 'nativní agent OpenCode = vlastní preset');
     const pj = JSON.parse(fs.readFileSync(path.join(env.XDG_CONFIG_HOME, 'opencode', 'plugins', 'czek-guard', 'presets.json'), 'utf8'));
     assert.ok(pj.agents['my-slohovka']?.plan.includes('## Plan'), 'guard má plán vlastního presetu');
+    // odeslání rozepsaného chatu s kombinací → po vzniku relace patří kombinace jí (preset-extras.json sessions)
+    assert.deepStrictEqual((await combo()).extra, ['backend'], 'kombinace přežila obnovení OpenCode');
+    await ev(`document.querySelector('[aria-label="Prompt"], form [contenteditable="true"]').focus()`);
+    const tab = await cdp.page(CDP, OC);
+    await cdp.call(tab, 'Input.insertText', { text: 'napiš sloh' });
+    await wait(500);
+    for (const type of ['keyDown', 'keyUp']) await cdp.call(tab, 'Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: String.fromCharCode(13) } : {}) });
+    let sent = null;
+    for (let i = 0; i < 40 && !sent; i++) {
+      await wait(500);
+      try { const j = JSON.parse(fs.readFileSync(xfile, 'utf8')); const ids = Object.keys(j.sessions); if (ids.length) sent = { sessions: j.sessions, pending: j.pending, path: (await state()).path }; } catch {}
+    }
+    console.log('po odeslání:', JSON.stringify(sent));
+    assert.ok(sent, 'nová relace převzala kombinaci');
+    const sid = Object.keys(sent.sessions)[0];
+    assert.ok(String(sent.path).includes(sid), 'kombinace je u otevřené relace');
+    assert.deepStrictEqual(sent.sessions[sid], ['backend']);
+    assert.strictEqual(sent.pending, null, 'pending po převzetí pryč');
     const out = path.join(root, 'docs', 'research', '2026-11-26-presets');
     fs.mkdirSync(out, { recursive: true });
     await cdp.shot(CDP, OC, path.join(out, 'app-presets.png')).catch((e) => console.log('snímek nevyšel:', e.message));
@@ -157,7 +197,8 @@ const state = () => ev(`(() => {
     const fin = at(/^(\S+) \[opencode\] did-finish-load http:\/\/127\.0\.0\.1:\d+\//m);
     console.log('okno OpenCode: load', ready && fin ? `${fin - ready} ms po dom-ready` : 'neměřeno');
     if (ready && fin) assert.ok(fin - ready < 60000, 'video (iframe) nezdržuje načtení okna OpenCode');
-    const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|console\((3|error)\)|TypeError|ReferenceError/i.test(l));
+    const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|console\((3|error)\)|TypeError|ReferenceError/i.test(l))
+      .filter((l) => !/Permissions policy violation: compute-pressure/.test(l)); // hlásí vložený přehrávač YouTube (cizí stránka) po odeslání zprávy
     console.log('chyby v logu:', errs.length); for (const e of errs.slice(0, 8)) console.log('  ', e.slice(0, 300));
     assert.deepStrictEqual(errs, [], 'žádné chyby v logu');
     console.log('app-presets OK');

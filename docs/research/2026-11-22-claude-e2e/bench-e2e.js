@@ -3,7 +3,7 @@
 // docs/research/2026-11-19-audit/scripts/bench-ab.js (that one is hardwired to the Windows home PC).
 //
 //   node bench-e2e.js <provider> <model> <outdir> [feature|bugfix|project]
-//   provider: groq | mistral | zai | openrouter | gemini | nvidia | github  (keys from private/keys.json)
+//   provider: groq | mistral | zai | openrouter | gemini | nvidia | github | huggingface  (keys from private/keys.json)
 //   env: OPENCODE_BIN (default ~/.local/share/czek-bench/.../opencode), BENCH_LIMIT_MIN (default 15), BENCH_CTX, BENCH_OUT
 'use strict';
 const fs = require('fs'); const os = require('os'); const path = require('path');
@@ -24,6 +24,7 @@ const BASE = {
   openrouter: 'https://openrouter.ai/api/v1', gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
   nvidia: 'https://integrate.api.nvidia.com/v1', github: 'https://models.github.ai/inference',
   kilo: 'https://api.kilo.ai/api/gateway', pollinations: 'https://text.pollinations.ai/openai',
+  huggingface: 'https://router.huggingface.co/v1',
 };
 const NO_KEY = new Set(['kilo', 'pollinations']);   // anonymous free tiers
 const OPENCODE = process.env.OPENCODE_BIN || path.join(os.homedir(), '.local/share/czek-bench/node_modules/opencode-linux-x64/bin/opencode');

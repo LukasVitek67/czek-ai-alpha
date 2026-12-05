@@ -29,7 +29,7 @@ const NATIVE = {
   gemini: 'gemini',
   cerebras: 'cerebras',
   mistral: 'mistral',
-  github: 'github',
+  github: 'github', // odebráno z PROVIDERS 5. 12. 2026 (F1, mrtvý upstream); tady jen proto, aby sync mazal stará github připojení v OmniRoute
   nvidia: 'nvidia',
   huggingface: 'huggingface',
   sambanova: 'sambanova',

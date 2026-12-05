@@ -17,10 +17,9 @@
     { id: 'openrouter' },
     { id: 'gemini', adult: true },
     { id: 'zai' },
-    { id: 'github' },
     { id: 'mistral' },
     { id: 'opencode' },
-  ];
+  ]; // GitHub Models odebrán 5. 12. 2026 (F1): služba mrtvá od 30. 7. 2026, klíč v průvodci by sliboval fungujícího poskytovatele
   // Od kolika klíčů je appka spolehlivá: jeden poskytovatel s limitem (40/min, 50/den) v půlce úlohy dojde,
   // závod modelů potřebuje aspoň dva různé poskytovatele.
   const ENOUGH = 3;
@@ -42,7 +41,6 @@
     ['nvidia', /^nvapi-/],
     ['openrouter', /^sk-or-/],
     ['gemini', /^AIza[0-9A-Za-z_-]{20,}$/],
-    ['github', /^(ghp_|github_pat_)/],
     ['groq', /^gsk_/],
     ['huggingface', /^hf_/],
     ['cerebras', /^csk-/],

@@ -477,7 +477,7 @@ function installGuard() {
   const src = path.join(__dirname, 'guard');
   const dst = GUARD_DIR();
   fs.mkdirSync(dst, { recursive: true });
-  for (const f of ['index.mjs', 'guard-core.mjs', 'autocheck.mjs', 'search.mjs', 'launch.mjs', 'look.mjs', 'look.ps1', 'presets.mjs', 'teacher.mjs']) {
+  for (const f of ['index.mjs', 'guard-core.mjs', 'autocheck.mjs', 'search.mjs', 'launch.mjs', 'look.mjs', 'look.ps1', 'presets.mjs', 'teacher.mjs', 'design.mjs']) {
     const body = fs.readFileSync(path.join(src, f), 'utf8');
     let cur = null;
     try { cur = fs.readFileSync(path.join(dst, f), 'utf8'); } catch {}
@@ -680,6 +680,19 @@ function applyPresets(cfg, on, available = null, custom = []) {
   return Object.keys(data);
 }
 
+/** preset-extras.json pro guard (kombinace presetů): { sessions: { id: [agent…] }, pending }; on === false = smazat. */
+function writeExtrasState(state, on = true) {
+  const file = path.join(GUARD_DIR(), 'preset-extras.json');
+  try {
+    const list = (a) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(x)))].slice(0, 4) : []);
+    const sessions = Object.fromEntries(Object.entries(state?.sessions || {}).filter(([k, v]) => /^[\w-]{4,80}$/.test(k) && Array.isArray(v)).slice(-500).map(([k, v]) => [k, list(v)]));
+    const pending = state?.pending && Number(state.pending.at) ? { extras: list(state.pending.extras), at: Number(state.pending.at) } : null;
+    if (!on || (!Object.keys(sessions).length && !pending)) { fs.rmSync(file, { force: true }); return; }
+    fs.mkdirSync(GUARD_DIR(), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ sessions, pending }, null, 1) + '\n');
+  } catch {}
+}
+
 /**
  * Sloučí blok do existující konfigurace (ostatní obsah zachová, zálohu uloží jako .bak).
  * @returns {{file: string, changed: boolean}}
@@ -787,6 +800,7 @@ function writeConfig(port, models, o = {}) {
   applyGuard(cfg, o.guard !== false);
   // presety jen s guardem (plán a skills do promptu přidává on); o.presets === false = vypnuto
   applyPresets(cfg, o.guard !== false && o.presets !== false, Array.isArray(o.skillsAllow) ? new Set(o.skillsAllow) : null, o.customPresets);
+  writeExtrasState(o.extrasState, o.guard !== false && o.presets !== false); // kombinace presetů (čte guard)
   // pravidla učitele (přepínač po relacích čte guard) – jen s guardem; o.teacher === false = vypnuto
   applyTeacher(cfg, o.guard !== false && o.teacher !== false && teacherAvailable(), o.teacherState);
   applyDcp(cfg, o.dcp !== false);
@@ -863,4 +877,4 @@ function isConfigured(port, omniUrl) {
   } catch { return false; }
 }
 
-module.exports = { PRESET_MARK, presetsData, applyPresets, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };
+module.exports = { PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };

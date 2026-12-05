@@ -22,10 +22,10 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 ## Skill router – load these automatically
 | Task looks like… | Load |
 |---|---|
-| bug, error, crash, "doesn't work", failing test | `czek-debugging` |
+| bug, error, crash, "doesn't work", failing test | `czek-debugging`, `systematic-debugging` |
 | app/window blank, black, won't start, does nothing | `app-debugging`, `czek-debugging` |
-| writing or fixing tests, "add tests", TDD | `czek-testing` |
-| any non-trivial change before you finish | `czek-review` |
+| writing or fixing tests, "add tests", TDD | `czek-testing`, `test-driven-development` |
+| any non-trivial change before you finish | `czek-review`, `verification-before-completion` |
 | cleanup, restructure, rename, split a big file | `czek-refactor` |
 | slow, optimize, faster, memory, performance | `czek-performance` |
 | login, passwords, keys, user input, uploads, SQL, auth | `czek-security` |
@@ -33,11 +33,27 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | commit, branch, merge, PR, git trouble | `czek-git` |
 | new project, scaffold, "make an app/website/game" | `czek-new-project` |
 | unknown library/API/framework, version questions | `czek-research` |
-| any UI: web page, app screen, component, CSS, layout | `czek-frontend`, `impeccable`, `ui-ux-pro-max` |
-| UI looks generic / "AI slop" / needs polish | `unslop-ui`, `impeccable` |
+| any UI: web page, app screen, component, CSS, layout | `czek-frontend`, `impeccable`, `ui-ux-pro-max`, `frontend-design` |
+| design, mockup, wireframe, prototype, variants, design system, "on the canvas" / "na plátně" / FigCraft, design before building | `czek-design` (FigCraft via the design tool) |
+| company / shop / café / studio / SaaS / game website, "looks generic" | `design-taste-frontend` (if installed) |
+| UI looks generic / "AI slop" / needs polish | `unslop-ui`, `impeccable`, `antislop-ui` |
+| final anti-slop pass before handing in UI work | `antislop` (core filter), then `antislop-ui`; copy → `antislop-copywriting`; phone layout → `antislop-layoutmobile`; contrast/keyboard → `antislop-human` |
+| writing or rewriting copy: headlines, buttons, product text | `antislop-copywriting` |
+| AI-style comments cluttering code ("// Initialize the…") | `antislop-code` |
+| polishing interactions: press/hover states, popovers, tooltips, drag | `emil-design-eng` |
+| gestures, springs, sheets, swipe, physical motion, Electron app feel | `apple-design` |
+| animations feel janky/random, "make it feel better" | `improve-animations` |
+| stress-test UI with worst-case data (long names, empty, huge numbers) | `break-ui` |
+| copy the style of a reference site / screenshot / image | `design-dna` |
+| check a page in a real browser: screenshots at phone/desktop size, click through, console errors | `agent-browser` |
+| UI review against concrete rules (accessibility, forms, performance) | `web-design-guidelines` |
 | landing page, portfolio, marketing site | `modern-web-design`, `ui-ux-pro-max` |
 | new website / page from scratch, "make it not look AI-made" | `hallmark` |
 | animation in React | `motion-framer` or `react-spring-physics` |
+| React / Next.js performance, data waterfalls, bundle size | `react-best-practices` |
+| React component API design, too many boolean props | `composition-patterns` |
+| page or state transitions in React (View Transitions) | `react-view-transitions` |
+| accessible select / menu / dialog / command palette | `ui-sdk` |
 | scroll effects / scroll animation | `gsap-scrolltrigger`, `scroll-reveal-libraries`, `locomotive-scroll` |
 | 3D on the web | `threejs-webgl` or `react-three-fiber`; light effects `lightweight-3d-effects` |
 | WebGPU / shader effect: shader hero, holographic card, liquid glass, particles, fluid | `vgpu` |

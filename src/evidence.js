@@ -11,7 +11,7 @@
 // které nikdo neměřil, a glyph-cluster z 8. 11. by tam zůstal navždy.
 
 const MAX_AGE_DAYS = 45;
-const QUOTA = /\b429\b|cooling down|rate.?limit|quota|too many requests|insufficient (credit|balance|quota)|credits? (exhausted|required)|exhausted|sign up for free/i;
+const QUOTA = /\b429\b|cooling down|rate.?limit|quota|too many requests|insufficient (credit|balance|quota)|credits? (exhausted|required)|exhausted|sign up for free|payment required|pre-?paid credits/i;
 const MIN_RATE = 0.5;
 const BROAD = 3;
 // Úspěch pomalejší než SLOW_S se do ověření nepočítá (běh zůstává, jen jako neúspěšný). Týdenní přeměření 25. 11.:

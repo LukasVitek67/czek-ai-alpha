@@ -26,7 +26,8 @@ function catalog(bundleDir) {
 // v OpenCode taková proměnná není, proto se nahradí skutečnou cestou instalace.
 function fixPaths(dst, name) {
   const real = dst.replace(/\\/g, '/');
-  const re = new RegExp(`\\$\\{CLAUDE_PLUGIN_ROOT\\}/\\.claude/skills/${name.replace(/[-.]/g, '\\$&')}`, 'g');
+  // + ${CLAUDE_SKILL_DIR} (složka skillu v Claude Code, např. antislop-human/contrast-check.py)
+  const re = new RegExp(`\\$\\{CLAUDE_PLUGIN_ROOT\\}/\\.claude/skills/${name.replace(/[-.]/g, '\\$&')}|\\$\\{CLAUDE_SKILL_DIR\\}`, 'g');
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
@@ -86,15 +87,17 @@ function shortenDescription(skillMd) {
 }
 
 /**
- * @param {{bundleDir: string, targetDir: string, version: string}} o
+ * @param {{bundleDir: string, targetDir: string, version: string, extra?: Array<{name: string, dir: string, version: string}>}} o
+ *   extra = skills mimo balík (stažené na pozadí, src/remoteSkills.js) se svou verzí
  * @returns {Array<{name: string, status: 'installed'|'updated'|'ok'|'claude'|'user'|'error', path: string, error?: string}>}
  */
-function sync({ bundleDir, targetDir, version }) {
-  const names = bundled(bundleDir);
+function sync({ bundleDir, targetDir, version: appVersion, extra = [] }) {
+  const list = [...bundled(bundleDir).map((name) => ({ name, src: path.join(bundleDir, name), version: appVersion })),
+    ...extra.filter((x) => x && /^[a-z0-9][a-z0-9-]{0,63}$/.test(x.name) && hasSkill(path.dirname(x.dir), path.basename(x.dir))).map((x) => ({ name: x.name, src: x.dir, version: x.version }))];
+  const names = list.map((x) => x.name);
   const out = [];
   fs.mkdirSync(targetDir, { recursive: true });
-  for (const name of names) {
-    const src = path.join(bundleDir, name);
+  for (const { name, src, version } of list) {
     const dst = path.join(targetDir, name);
     const mark = readJson(path.join(dst, MARK));
     try {

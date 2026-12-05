@@ -85,7 +85,7 @@ class OpencodeServer {
   }
 
   /** Spustí server (nebo vrátí běžící). Vyhodí chybu s pochopitelnou zprávou. */
-  async start(preferredPort = 4096, cwd = os.homedir()) {
+  async start(preferredPort = 4096, cwd = os.homedir(), attempt = 1) {
     this.cwd = cwd;
     if (this.child && this.port && await isOpencodeAt(this.port)) return this.url;
     const bin = findOpencode();
@@ -110,6 +110,8 @@ class OpencodeServer {
     }
     const tail = this.log.join('').slice(-600);
     this.stop();
+    // databázi chvíli drží jiný (končící) OpenCode – 27. 11. to shodilo start na „database is locked“ → zkusit znovu
+    if (attempt < 4 && /database is locked/i.test(tail)) { await new Promise((r) => setTimeout(r, 3000)); return this.start(preferredPort, cwd, attempt + 1); }
     throw new Error(`OpenCode server se nespustil.${tail ? '\n' + tail : ''}`);
   }
 

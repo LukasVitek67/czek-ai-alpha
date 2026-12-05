@@ -80,14 +80,16 @@ const commit = (cwd, files, msg) => { for (const [f, s] of Object.entries(files)
       const flag = p('launched.txt');
       const launcher = p('launch.js');
       write(launcher, `require('fs').writeFileSync(${JSON.stringify(flag)}, process.argv.slice(2).join('|'))`);
-      const r = await dev.startup(D, { log, helper: { pid: fake.pid, exe: process.execPath, args: [launcher, D], log: p('helper.log') } });
+      const r = await dev.startup(D, { log, helper: { pid: fake.pid, exe: process.execPath, args: [launcher, D], log: p('helper.log'), hidden: true } });
       assert.strictEqual(r, 'helper');
+      assert.strictEqual(await dev.startup(D, { log }), 'busy', 'druhé spuštění během aktualizace hned skončí');
       assert.strictEqual(rd(path.join(D, 'src/a.js')), 'a3\n', 'sloučí až skript po konci procesu');
       for (let i = 0; i < 60 && !fs.existsSync(flag); i++) await wait(1000);
       assert.ok(fs.existsSync(flag), 'skript appku spustil znovu; log: ' + (fs.existsSync(p('helper.log')) ? fs.readFileSync(p('helper.log'), 'utf8') : '-'));
       assert.ok(fake.exitCode !== null, 'až po konci procesu');
       assert.strictEqual(fs.readFileSync(flag, 'utf8'), D, 'stejné argumenty (launch.js je skript, za ním složka appky)');
       assert.strictEqual(rd(path.join(D, 'src/a.js')), 'a4\n', 'sloučeno');
+      assert.ok(!dev.updating(D), 'značka aktualizace po skriptu pryč');
       assert.strictEqual(sh(D, 'status', '--porcelain', '--untracked-files=no'), '', 'klon zůstal čistý (lock vrácen)');
     }
     console.log('dev-update OK (docs hned, kód při startu, nic se nepřepíše, offline, závislosti po konci procesu)');

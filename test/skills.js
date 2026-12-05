@@ -13,8 +13,10 @@ const { projectOf } = require('../src/proxy');
 const bundle = path.join(__dirname, '..', 'skills');
 const cat = skills.catalog(bundle);
 const names = skills.bundled(bundle);
-assert.equal(names.length, 47, names.join(',')); // 34 ze seznamu uživatele + app-debugging + i-have-adhd + 11 vlastních czek-* (postup práce, 25. 11.)
-assert.deepEqual(cat.skills.map((s) => s.name).sort(), names, 'katalog pokrývá všechny přibalené skills');
+assert.ok(names.length >= 60, names.join(',')); // 2. 12.: 61 (+ frontend-design, 3 ze superpowers, czek-design)
+const remote = require('../src/remoteSkills').manifest(bundle);
+assert.deepEqual(remote.map((s) => s.name), ['design-taste-frontend'], 'stahované skills (připnutý commit)');
+assert.deepEqual(cat.skills.map((s) => s.name).sort(), [...names, ...remote.map((s) => s.name)].sort(), 'katalog pokrývá přibalené i stahované skills');
 for (const s of cat.skills) assert.ok(s.what && s.summary && s.group && cat.sources[s.source], `návod pro ${s.name}`);
 
 const target = fs.mkdtempSync(path.join(os.tmpdir(), 'zdarma-skills-'));
@@ -35,6 +37,11 @@ assert.equal(by['ui-ux-pro-max'], 'installed');
 const uipro = fs.readFileSync(path.join(target, 'ui-ux-pro-max', 'SKILL.md'), 'utf8');
 assert.ok(!uipro.includes('${CLAUDE_PLUGIN_ROOT}') && uipro.includes(target.replace(/\\/g, '/') + '/ui-ux-pro-max/scripts/search.py'), 'cesty ke skriptům přepsané');
 assert.ok(fs.existsSync(path.join(target, 'memory-bank', 'reference', 'commands', 'context', 'update-memory-bank.md')));
+// ${CLAUDE_SKILL_DIR} (Claude Code) → skutečná složka skillu (OpenCode tu proměnnou nemá)
+if (fs.existsSync(path.join(target, 'antislop-human', 'SKILL.md'))) {
+  const ah = fs.readFileSync(path.join(target, 'antislop-human', 'SKILL.md'), 'utf8');
+  assert.ok(!ah.includes('${CLAUDE_SKILL_DIR}/') && ah.includes(target.replace(/\\/g, '/') + '/antislop-human/contrast-check.py'), 'CLAUDE_SKILL_DIR přepsaný');
+}
 assert.ok(fs.existsSync(path.join(target, 'threejs-webgl', 'LICENSE')));
 r = skills.sync({ bundleDir: bundle, targetDir: target, version: 't1' });
 assert.ok(r.filter((x) => !['user', 'claude'].includes(x.status)).every((x) => x.status === 'ok'), 'druhé spuštění nic nekopíruje');
@@ -44,6 +51,18 @@ fs.mkdirSync(path.join(target, 'stary-skill'));
 fs.writeFileSync(path.join(target, 'stary-skill', skills.MARK), '{}');
 skills.sync({ bundleDir: bundle, targetDir: target, version: 't2' });
 assert.ok(!fs.existsSync(path.join(target, 'stary-skill')), 'spravovaná kopie, kterou už Zdarma nemá, zmizí');
+// stažený skill (extra) se instaluje se svou verzí a nesmaže se jako „už nepřibalený“
+const ext = fs.mkdtempSync(path.join(os.tmpdir(), 'zdarma-ext-'));
+fs.mkdirSync(path.join(ext, 'design-taste-frontend@abc'));
+fs.writeFileSync(path.join(ext, 'design-taste-frontend@abc', 'SKILL.md'), '---\nname: design-taste-frontend\ndescription: x\n---\n');
+r = skills.sync({ bundleDir: bundle, targetDir: target, version: 't2', extra: [{ name: 'design-taste-frontend', dir: path.join(ext, 'design-taste-frontend@abc'), version: 'remote:abc' }] });
+assert.equal(Object.fromEntries(r.map((x) => [x.name, x.status]))['design-taste-frontend'], 'installed');
+assert.ok(fs.existsSync(path.join(target, 'design-taste-frontend', 'SKILL.md')));
+r = skills.sync({ bundleDir: bundle, targetDir: target, version: 't2', extra: [{ name: 'design-taste-frontend', dir: path.join(ext, 'design-taste-frontend@abc'), version: 'remote:abc' }] });
+assert.equal(Object.fromEntries(r.map((x) => [x.name, x.status]))['design-taste-frontend'], 'ok', 'stejná verze = nic');
+skills.sync({ bundleDir: bundle, targetDir: target, version: 't2' });
+assert.ok(!fs.existsSync(path.join(target, 'design-taste-frontend')), 'bez extra (skill zmizel) = spravovaná kopie pryč');
+fs.rmSync(ext, { recursive: true, force: true });
 fs.rmSync(target, { recursive: true, force: true });
 fs.rmSync(claudeSkills, { recursive: true, force: true });
 delete process.env.ZDARMA_CLAUDE_SKILLS;

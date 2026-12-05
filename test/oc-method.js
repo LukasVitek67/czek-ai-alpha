@@ -72,7 +72,8 @@ async function run(oc, env, proj, port, upPort) {
     assert.ok(off.length >= 1 && off.every((sys) => !/How you work \(always on\)/.test(sys)), 'no method when off');
     // každý skill zmíněný ve směrovači existuje ve skills/ (jinak by ho agent nemohl načíst)
     const routed = [...fs.readFileSync(SKILL, 'utf8').split('## Skill router')[1].matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]);
-    const missing = [...new Set(routed)].filter((n) => !fs.existsSync(path.join(__dirname, '..', 'skills', n, 'SKILL.md')));
+    const remote = new Set(require('../src/remoteSkills').manifest(path.join(__dirname, '..', 'skills')).map((x) => x.name)); // stahované na pozadí
+    const missing = [...new Set(routed)].filter((n) => !remote.has(n) && !fs.existsSync(path.join(__dirname, '..', 'skills', n, 'SKILL.md')));
     assert.deepStrictEqual(missing, [], 'every routed skill is bundled');
     console.log(`oc-method OK (zapnuto: postup + směrovač v systémovém promptu všech ${on.length} dotazů; vypnuto: pryč; ${new Set(routed).size} skills ve směrovači existuje)`);
   } finally {

@@ -163,21 +163,10 @@ const PROVIDERS = [
         .map((m) => ({ ...m, tools: m.raw.capabilities ? !!m.raw.capabilities.function_calling : true, context: m.raw.max_context_length || m.context }));
     },
   },
-  {
-    id: 'github',
-    name: 'GitHub Models',
-    baseUrl: 'https://models.github.ai/inference',
-    needsKey: true,
-    keyUrl: 'https://github.com/settings/personal-access-tokens/new',
-    note: 'Zdarma s GitHub účtem (token s oprávněním „Models: read“). GPT, DeepSeek, Llama, Phi… s denními limity.',
-    headers: (key) => ({ ...bearer(key), 'X-GitHub-Api-Version': '2022-11-28' }),
-    async listModels(key) {
-      const j = await getJson('https://models.github.ai/catalog/models', this.headers(key));
-      return (Array.isArray(j) ? j : [])
-        .filter((m) => (m.supported_output_modalities || ['text']).includes('text') && !NOT_CHAT.test(m.id))
-        .map((m) => ({ id: m.id, name: m.name, context: m.limits?.max_input_tokens, tools: (m.capabilities || []).includes('tool-calling') }));
-    },
-  },
+  // GitHub Models odebrán 5. 12. 2026 (smyčka ček-perf, iterace 3, nález F1): upstream models.github.ai byl
+  // stažen 30. 7. 2026 a vrací „OK“ na cokoli – start appky na něj ztrácel dotaz (naměřeno 122–395 ms) a
+  // klíč v průvodci tvářil fungujícího poskytovatele. Klíč v private/keys.json zůstává (mazání bez svolení
+  // uživatele); sync do OmniRoute github přeskočí sám, protože nemá žádné použitelné modely.
   {
     id: 'nvidia',
     name: 'NVIDIA NIM',
@@ -191,7 +180,10 @@ const PROVIDERS = [
       { id: 'moonshotai/kimi-k3.1-pro', context: 1048576, tools: true }, // build.nvidia.com/moonshotai/kimi-k3_1-pro (od 4. 11. 2026)
     ],
     listModels(key) {
-      return listOpenAIModels(this, key, (m) => /instruct|chat|coder|deepseek|qwen|kimi|glm|nemotron|gpt-oss|llama-3|llama-4|mistral|minimax/i.test(m.id) && !/vl|vision|nvclip|cosmos|parakeet|fuyu|neva|kosmos/i.test(m.id))
+      // IT 27 (5. 12. 2026): přidány rodiny laguna/step-/inkling — živé chat modely z /v1/models, které
+      // původní filtr nechytil. poolside/laguna-xs-2.1 OVĚŘEN e2e 8/8 ×2 (35,6/45,6 s, 0 chyb);
+      // stepfun-ai/step-5-preview a thinkingmachines/inkling-2-small prošli živým tool-voláním probe (200).
+      return listOpenAIModels(this, key, (m) => /instruct|chat|coder|deepseek|qwen|kimi|glm|nemotron|gpt-oss|llama-3|llama-4|mistral|minimax|laguna|step-|inkling/i.test(m.id) && !/vl|vision|nvclip|cosmos|parakeet|fuyu|neva|kosmos/i.test(m.id))
         .then((l) => [...this.extraModels.filter((x) => !l.some((m) => m.id === x.id)), ...l].map((m) => ({ ...m, tools: true })));
     },
   },
@@ -697,7 +689,6 @@ const EN = {
   gemini: ['Free tier in AI Studio (Flash, Flash-Lite, Gemma). Large context.'],
   cerebras: ['Extremely fast. Free tier ~1M tokens/day, smaller context.'],
   mistral: ['Free “Experiment” plan (Devstral, Codestral, Mistral Large…), low per-second limits.'],
-  github: ['Free with a GitHub account (token with “Models: read”). GPT, DeepSeek, Llama, Phi… with daily limits.'],
   nvidia: ['Free for developers (~40 req/min). Dozens of open models: Kimi K3.1 Pro, DeepSeek V4.1, GLM 5.3, Qwen, Nemotron…'],
   huggingface: ['Router across dozens of inference providers. A free account has a small monthly credit.'],
   sambanova: ['Fast large open models (DeepSeek, Llama, Qwen), free tier with limits.'],

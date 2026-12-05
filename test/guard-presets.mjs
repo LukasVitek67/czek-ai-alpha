@@ -59,5 +59,42 @@ const o2 = { system: [BASE] };
 await off['experimental.chat.system.transform']({ sessionID: 's9', model: {} }, o2);
 assert.strictEqual(o2.system.length, 1, 'presets:false = nic');
 
+// 5) kombinace presetů (preset-extras.json): výslovně po relaci, pending z rozepsaného chatu, duplicita, bez primárního
+const file2 = path.join(dir, 'presets2.json');
+fs.writeFileSync(file2, JSON.stringify({ agents: {
+  'web-design': { id: 'web-design', name: 'Web design', skills: ['impeccable'], plan: '## Plan\n1. Design.' },
+  backend: { id: 'backend', name: 'Backend', skills: ['api-design'], plan: '## Plan\n1. Build the API.' },
+  game: { id: 'game', name: 'Game', skills: [], plan: '## Plan\n1. Make the game.' },
+} }));
+const xf = path.join(dir, 'preset-extras.json');
+const writeX = (j) => { fs.writeFileSync(xf, JSON.stringify(j)); const t2 = new Date(Date.now() + Math.random() * 1e6); fs.utimesSync(xf, t2, t2); };
+writeX({ sessions: { c1: ['backend', 'web-design', 'BAD!', 'nope'] }, pending: null });
+const hc = await CzekGuard({}, { presetsFile: file2, extrasFile: xf, search: false, look: false });
+const sysC = async (sessionID) => { const o = { system: [BASE] }; await hc['experimental.chat.system.transform']({ sessionID, model: {} }, o); return o.system; };
+const msgC = (sessionID, agent) => hc['chat.message']({ sessionID, agent }, { message: {}, parts: [{ type: 'text', text: 'udělej web s API' }] });
+await msgC('c1', 'web-design');
+s = await sysC('c1');
+assert.strictEqual(s.length, 3, 'primární + 1 přidaný (duplicita primárního, neplatné a neznámé pryč)');
+assert.match(s[1], /czek-ai preset: Web design/);
+assert.match(s[2], /combined preset: Backend[\s\S]*"Web design" playbook wins[\s\S]*`api-design`[\s\S]*Build the API/);
+// pending: rozepsaný chat → převezme 1. zpráva nové relace, další relace už ne (jen do 15 min)
+writeX({ sessions: {}, pending: { extras: ['game'], at: Date.now() } });
+await msgC('c2', 'backend');
+s = await sysC('c2');
+assert.strictEqual(s.length, 3); assert.match(s[2], /combined preset: Game[\s\S]*"Backend" playbook wins/);
+writeX({ sessions: {}, pending: { extras: ['game'], at: Date.now() - 16 * 60e3 } });
+await msgC('c3', 'backend');
+assert.strictEqual((await sysC('c3')).length, 2, 'starý pending se nepřevezme');
+// výslovný stav relace přebije převzatý pending (odebrání kombinace v běžícím chatu)
+writeX({ sessions: { c2: [] }, pending: null });
+assert.strictEqual((await sysC('c2')).length, 2, 'kombinace odebrána za běhu');
+// přidaný preset bez primárního (build) → vlastní text
+writeX({ sessions: { c4: ['game'] }, pending: null });
+await msgC('c4', 'build');
+s = await sysC('c4');
+assert.strictEqual(s.length, 2); assert.match(s[1], /added the "Game" preset/);
+fs.writeFileSync(xf, '{rozbite'); fs.utimesSync(xf, new Date(), new Date(Date.now() + 5e6));
+assert.strictEqual((await sysC('c4')).length, 1, 'poškozený soubor = bez kombinací');
+
 fs.rmSync(dir, { recursive: true, force: true });
-console.log('guard-presets OK (načtení + filtr skills, blok, preset podle agenta relace, build vypne, titulek bez playbooku, vypínač)');
+console.log('guard-presets OK (načtení + filtr skills, blok, preset podle agenta relace, build vypne, titulek bez playbooku, vypínač, kombinace: relace/pending/duplicita/bez primárního)');

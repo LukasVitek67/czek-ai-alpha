@@ -1,5 +1,6 @@
 // czek-guard: glob a grep přes ripgrep, které přeskakují node_modules a další závislostní složky.
-// Plugin nástroj se stejným jménem nahradí vestavěný (OpenCode 1.19.5). Bez pluginu nebo rg vrací {}.
+// Plugin nástroj se stejným jménem nahradí vestavěný (OpenCode 1.19.5). Bez rg vrací {}; bez balíčku
+// @opencode-ai/plugin na disku schema schématu nahradí shim (loadPluginApi), čekání se nedělá.
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +20,12 @@ const NOTE = '- Dependency and build folders (node_modules, target, .venv, __pyc
 
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+
+// Model (zvlášť když shim schématu označí všechna pole jako required) může místo volitelného path poslat
+// literal „undefined"/„null" nebo bílé znaky — description před nimi varuje, ale execute bere takovou hodnotu
+// jako vynechání místo toho, aby končil chybou (změřeno test/oc-search-e2e.js: literal = chyba nástroje).
+const JUNK_OPT = /^(undefined|null)$/i;
+const cleanOpt = (v) => (typeof v === 'string' && (JUNK_OPT.test(v.trim()) || !v.trim()) ? undefined : v);
 
 // rg.exe z PATH, jinak ten, který si stáhne OpenCode do své bin složky. POZOR: na Windows ji OpenCode dává do
 // CACHE (XDG_CACHE_HOME, běžně ~/.cache/opencode/bin/rg.exe), ne do data složky. Dřív se hledalo jen v
@@ -102,29 +109,56 @@ function runRg(rg, args, cwd, abort, onLine, budgetMs = TIME_BUDGET_MS) {
   });
 }
 
+// Schéma nástrojů bez balíčku na disku: tool() v @opencode-ai/plugin je identita (dist/tool.js: `return input`),
+// jediná reálná závislost je zod kvůli schématům. Shim je nahrazuje prostými JSON Schema objekty – OpenCode
+// (1.19.5, ToolRegistry) pole bez `_zod` vloží do parametrů nástroje jako jsou (ověřeno na skutečném OpenCode:
+// nástroj se nastaví, execute doběhne, popisky zůstanou). Jediná ztráta: optional se nevyjádří → všechna pole
+// dostanou `required` (pro model jen advisory, vstup se nevaliduje – execute už toleruje chybějící hodnoty).
+const shimField = (schema) => {
+  const f = { ...schema };
+  f.describe = (d) => { f.description = d; return f; };
+  f.optional = () => f;
+  return f;
+};
+const shimSchema = {
+  string: () => shimField({ type: 'string' }),
+  number: () => shimField({ type: 'number' }),
+  boolean: () => shimField({ type: 'boolean' }),
+  enum: (values) => shimField({ type: 'string', enum: values }),
+  union: (fields) => shimField({ anyOf: fields.map((f) => (f && f.type ? { type: f.type } : f)) }),
+};
+const shimTool = (input) => input; // jako tool() v @opencode-ai/plugin
+shimTool.schema = shimSchema;
+let shimUsed = false;
+function shimPluginApi() { shimUsed = true; return { tool: shimTool }; }
+
+/** True, když poslední loadPluginApi() vrátil shim (balíček není na disku). */
+export function pluginApiWasShim() { return shimUsed; }
+
 /**
- * @opencode-ai/plugin (kvůli zod schématu nástrojů) si OpenCode instaluje do konfigurační složky samo, na čistém
- * profilu až při první instanci (10–30 s). Import holým jménem dřív, než je balík na disku, selže a běhové
- * prostředí si neúspěch pamatuje do restartu serveru – pak se nenačte ani plugin OmniRoute, který chce stejný
- * balík, a appka je bez modelů (změřeno 15. 11. na kopii celé appky: „Cannot find package '@opencode-ai/plugin'“
- * při každém načtení instance). Proto: počkat, až je balík i se zod na disku, a importovat přímo soubor.
+ * Plugin API pro schéma nástrojů. @opencode-ai/plugin (i se zod) si OpenCode instaluje do konfigurační složky
+ * samo, na čistém profilu až při první instanci (10–30 s). Import holým jménem dřív, než je balík na disku,
+ * selže a běhové prostředí si neúspěch pamatuje do restartu serveru – pak se nenačte ani plugin OmniRoute,
+ * který chce stejný balík, a appka je bez modelů (změřeno 15. 11.). Proto se importuje přímo z souboru a jen
+ * když balík na disku je (3 pokusy s ?retry= objedou cache selhání importu).
+ *
+ * Dřív se, když balík na disku není, čekalo až 45 s a teprve pak nástroj vrátily null – POST /session stál
+ * celou tu dobu (změřeno 5. 12.: 50,2 s proti 5,1 s s balíčkem) a guard nakonec neměl glob/grep vůbec →
+ * OpenCode spadl zpět na vestavěné hledání (bez stropu a bez vyloučení node_modules, 160–225 s). Teď se nečeká:
+ * balík není → ihned shim (nástroje se nastaví okamžitě); balík se objeví (příští restart) → zase pravé zod.
  */
 export async function loadPluginApi() {
   let nm;
-  try { nm = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules'); } catch { return null; }
+  try { nm = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules'); } catch { return shimPluginApi(); }
   const entry = path.join(nm, '@opencode-ai', 'plugin', 'dist', 'index.js');
-  const ready = () => isFile(entry) && isFile(path.join(nm, 'zod', 'package.json'));
-  const until = Date.now() + 45000;
-  let waited = false;
-  while (!ready() && Date.now() < until) { waited = true; await new Promise((r) => setTimeout(r, 300)); }
-  if (!ready()) return null;
-  if (waited) await new Promise((r) => setTimeout(r, 1500)); // instalace ještě dopisuje ostatní balíky
-  for (let i = 0; i < 3; i++) {
-    const m = await import(pathToFileURL(entry).href + (i ? `?retry=${i}` : '')).catch(() => null);
-    if (m?.tool?.schema) return m;
-    await new Promise((r) => setTimeout(r, 1500));
+  if (isFile(entry) && isFile(path.join(nm, 'zod', 'package.json'))) {
+    for (let i = 0; i < 3; i++) {
+      const m = await import(pathToFileURL(entry).href + (i ? `?retry=${i}` : '')).catch(() => null);
+      if (m?.tool?.schema) return m;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
   }
-  return null;
+  return shimPluginApi();
 }
 
 /** Vrátí { glob, grep } nebo {} (OpenCode si pak nechá vestavěné nástroje). */
@@ -152,7 +186,7 @@ export async function searchTools(ctx) {
       path: z.string().optional().describe('The directory to search in. If not specified, the current working directory will be used. IMPORTANT: Omit this field to use the default directory. DO NOT enter "undefined" or "null" - simply omit it for the default behavior. Must be a valid directory path if provided.'),
     },
     async execute(args, toolCtx) {
-      const dir = path.resolve(baseOf(toolCtx), args.path || '.');
+      const dir = path.resolve(baseOf(toolCtx), cleanOpt(args.path) || '.');
       if (!isDir(dir)) throw new Error(`glob path must be a directory: ${dir}`);
       const rgArgs = ['--no-config', '--files', `--glob=${args.pattern}`, '--glob=!**/.git/**', ...exclusions(dir, args.pattern), '.'];
       const out = [];
@@ -175,7 +209,7 @@ export async function searchTools(ctx) {
       '- Fast content search tool that works with any codebase size',
       '- Searches file contents using regular expressions',
       '- Supports full regex syntax (eg. "log.*Error", "function\\s+\\w+", etc.)',
-      '- Filter files by pattern with the include parameter (eg. "*.js", "*.{ts,tsx}")',
+      '- Filter files by pattern with the include parameter (eg. "*.js", "*.{ts,tsx}") — ONLY when the user asks for specific file types; otherwise omit it or send "*" to search all files',
       '- Returns file paths and line numbers with matching lines',
       '- Use this tool when you need to find files containing specific patterns',
       '- If you need to identify/count the number of matches within files, use the Bash tool with `rg` (ripgrep) directly. Do NOT use `grep`.',
@@ -185,16 +219,17 @@ export async function searchTools(ctx) {
     args: {
       pattern: z.string().describe('The regex pattern to search for in file contents'),
       path: z.string().optional().describe('The directory to search in. Defaults to the current working directory.'),
-      include: z.string().optional().describe('File pattern to include in the search (e.g. "*.js", "*.{ts,tsx}")'),
+      include: z.string().optional().describe('File pattern to include in the search (e.g. "*.js"). Set ONLY when the user asks for specific file types; otherwise omit it or use "*" for all files.'),
     },
     async execute(args, toolCtx) {
       if (!args.pattern) throw new Error('pattern is required');
-      const p = path.resolve(baseOf(toolCtx), args.path || '.');
+      const include = cleanOpt(args.include);
+      const p = path.resolve(baseOf(toolCtx), cleanOpt(args.path) || '.');
       let cwd = p;
       let target = '.';
       if (isFile(p)) { cwd = path.dirname(p); target = path.basename(p); }
-      const rgArgs = ['--no-config', '--json', '--hidden', '--no-messages', ...(args.include ? [`--glob=${args.include}`] : []),
-        '--glob=!**/.git/**', ...exclusions(cwd, args.pattern, args.include), '--', args.pattern, target];
+      const rgArgs = ['--no-config', '--json', '--hidden', '--no-messages', ...(include ? [`--glob=${include}`] : []),
+        '--glob=!**/.git/**', ...exclusions(cwd, args.pattern, include), '--', args.pattern, target];
       const files = new Map(); // soubor → řádky výsledků (v pořadí prvního výskytu)
       let count = 0;
       let more = false;

@@ -25,7 +25,9 @@ try {
   for (const p of spec.presets) {
     assert.ok(p.name.cs && p.name.en && p.desc.cs && p.desc.en, `${p.id}: texty cs/en`);
     assert.match(p.color, /^#[0-9a-f]{6}$/i, `${p.id}: barva`);
-    for (const s of p.skills) assert.ok(fs.existsSync(path.join(root, 'skills', s, 'SKILL.md')), `${p.id}: skill ${s} existuje`);
+    // skill přibalený, nebo stahovaný na pozadí (skills/remote.json, připnutý commit)
+    const remote = new Set(require('../src/remoteSkills').manifest(path.join(root, 'skills')).map((x) => x.name));
+    for (const s of p.skills) assert.ok(fs.existsSync(path.join(root, 'skills', s, 'SKILL.md')) || remote.has(s), `${p.id}: skill ${s} existuje`);
     if (p.agent !== 'build') assert.ok(!['plan', 'general', 'explore', 'title', 'summary', 'compaction'].includes(p.agent), `${p.id}: agent nekoliduje s vestavěným`);
   }
   const data = oc.presetsData('cs');

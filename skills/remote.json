@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "note": "Skills, které czek-ai stahuje sama na pozadí (moc velké do instalátoru). Připnutý commit = přesně tahle verze (žádné cizí změny bez revize). Instalace: src/remoteSkills.js do <data>/skills-remote/<name>/<ref>, pak jako ostatní skills do OpenCode.",
+  "skills": [
+    { "name": "design-taste-frontend", "repo": "Leonxlnx/taste-skill", "ref": "952435f63acece7d2fcb4b4d3c1786c1c43603e0", "path": "skills/taste-skill", "license": "MIT", "url": "https://github.com/Leonxlnx/taste-skill", "mb": 36 }
+  ]
+}

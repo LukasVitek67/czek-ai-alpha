@@ -1,0 +1,240 @@
+'use strict';
+// Plátno czek-ai = FigCraft (src/figcraft.js) v panelu okna OpenCode (src/ocPreload.js initFigcraftDock), ne v dalším
+// okně. Hlavní proces: stažení a server webového vydání, ovládání editoru přes jeho oficiální API `window.figcraft`
+// (WebFrameMain.executeJavaScript v rámu panelu – rám je jiný původ než stránka OpenCode), ukládání dokumentů do projektu
+// (<projekt>/design/*.figcraft, exporty do design-export/) a API nástroje design v czek-guard (CZEK_DESIGN_URL).
+const fs = require('fs');
+const path = require('path');
+const fc = require('./figcraft');
+
+const AGENT = 'czek-ai';
+const MAX_OUT = 24000;
+const clip = (s) => (s.length > MAX_OUT ? s.slice(0, MAX_OUT) + `\n… (${s.length - MAX_OUT} more characters cut; ask for less with depth/fields/outline or an id)` : s);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const safeName = (n) => String(n || 'design').replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '').slice(0, 120) || 'design';
+
+/**
+ * @param {{ dataDir: string, settings: () => object, log: Function, ocWin: () => object|null }} o
+ */
+function initDesign(o) {
+  const log = o.log || (() => {});
+  const root = path.join(o.dataDir, 'figcraft-web');
+  let server = null;
+  let downloading = null;
+  let proj = null; // projekt, do kterého se ukládá
+  const docFile = new Map(); // id dokumentu FigCraftu → soubor v projektu
+  const kept = new Map(); // soubor uložený v editoru (Ctrl+S) → velikost už zapsaná do projektu
+  let syncTimer = null;
+  let readyFor = null; // rám, pro který proběhlo nastavení (captureDownloads, otevření souboru projektu)
+
+  const ocWin = () => { const w = o.ocWin(); return w && !w.isDestroyed() ? w : null; };
+  const projDir = () => proj || (o.settings().lastCwd && fs.existsSync(o.settings().lastCwd) ? o.settings().lastCwd : null);
+  const appUrl = () => (server && fc.ready(root) ? server.appUrl(o.settings().userName || '') : null);
+
+  function ensureWeb() {
+    if (fc.ready(root)) return Promise.resolve(true);
+    if (!downloading) {
+      downloading = fc.ensureWeb(root, { log, url: process.env.CZEK_FIGCRAFT_URL || undefined, sha256: process.env.CZEK_FIGCRAFT_SHA256 || undefined }).then((r) => {
+        downloading = null;
+        const w = ocWin();
+        if (w) w.webContents.send(r.ok ? 'fc:url' : 'fc:error', r.ok ? appUrl() : r.error);
+        return r.ok;
+      });
+    }
+    return downloading;
+  }
+
+  // ------------------------------------------------------------ rám panelu a volání API
+  const frame = () => {
+    const w = ocWin();
+    if (!w || !server) return null;
+    try { return w.webContents.mainFrame.framesInSubtree.find((f) => f.url.startsWith(server.appBase())) || null; } catch { return null; }
+  };
+  const js = async (code) => {
+    const f = frame();
+    if (!f) throw new Error('the canvas panel is not open');
+    return f.executeJavaScript(code, true);
+  };
+  const call = (method, params = {}) => js(`window.figcraft.request(${JSON.stringify(method)}, ${JSON.stringify(params)})`);
+  const exec = (command, params = {}) => call('engine.execute', { command, params, agent: AGENT });
+
+  /** Panel otevřený a editor připravený (otevře panel v okně OpenCode, počká na wasm). */
+  async function ensurePanel(timeoutMs = 90000) {
+    if (!(await ensureWeb())) throw new Error('FigCraft could not be downloaded (no internet?). Try again later.');
+    const w = ocWin();
+    if (!w) throw new Error('the czek-ai OpenCode window is not open');
+    w.webContents.send('fc:show', appUrl());
+    const until = Date.now() + timeoutMs;
+    for (;;) {
+      const f = frame();
+      if (f) { try { if (await f.executeJavaScript('typeof window.figcraft === "object"', true)) break; } catch {} }
+      if (Date.now() > until) throw new Error('the canvas did not start in time');
+      await wait(250);
+    }
+    await setup();
+  }
+
+  /** Jednou na načtení rámu: ukládání do stránky místo stahování, otevřít návrh projektu, hlídat Ctrl+S. */
+  async function setup() {
+    const f = frame();
+    if (!f) return;
+    const key = `${f.url}:${f.frameTreeNodeId}:${f.processId}`;
+    if (readyFor === key) return;
+    try { if (!(await f.executeJavaScript('typeof window.figcraft === "object"', true))) return; } catch { return; }
+    readyFor = key;
+    try { await js('window.figcraft.captureDownloads(true)'); } catch {}
+    kept.clear(); docFile.clear();
+    const p = projDir();
+    if (p) {
+      const dir = path.join(p, 'design');
+      let files = [];
+      try { files = fs.readdirSync(dir).filter((n) => n.endsWith('.figcraft')).map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t); } catch {}
+      if (files[0]) { try { await openFile(path.join(dir, files[0].n)); log('[plátno] otevřen návrh projektu', files[0].n); } catch (e) { log('[plátno] otevření návrhu projektu selhalo', e.message); } }
+    }
+    clearInterval(syncTimer);
+    let lastErr = '';
+    syncTimer = setInterval(() => syncKept().then(() => { lastErr = ''; }, (e) => { if (e.message !== lastErr) { lastErr = e.message; log('[plátno] synchronizace uložených souborů selhala', e.message); } }), 3000);
+  }
+
+  /** Uložení z editoru (Ctrl+S, export) → soubor v projektu. */
+  async function syncKept() {
+    if (!frame()) return;
+    const p = projDir();
+    if (!p) return;
+    const list = await js('window.figcraft.files()');
+    if (process.env.CZEK_DESIGN_DEBUG) log('[plátno] uložené v editoru', JSON.stringify(list));
+    for (const k of Array.isArray(list) ? list : []) {
+      if (kept.get(k.path) === k.size) continue;
+      const b64 = await js(`Promise.resolve().then(() => window.figcraft.readFile(${JSON.stringify(k.path)})).then((v) => { const u = v instanceof Uint8Array ? v : new Uint8Array(v && v.buffer ? v.buffer : v); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, Array.from(u.subarray(i, i + 0x8000))); return btoa(s); }, (e) => { throw new Error('readFile: ' + (e && e.message || e)); })`);
+      const name = safeName(path.basename(k.path));
+      const file = path.join(p, name.endsWith('.figcraft') ? 'design' : 'design-export', name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(b64, 'base64'));
+      kept.set(k.path, k.size);
+      log('[plátno] uloženo do projektu', file);
+    }
+  }
+
+  async function activeDoc() {
+    const list = await exec('doc.list');
+    return (Array.isArray(list) ? list : []).find((d) => d.active) || null;
+  }
+
+  /** Aktivní dokument → soubor v projektu (default design/<jméno>.figcraft). */
+  async function saveActive(target) {
+    const p = projDir();
+    if (!p) throw new Error('no project directory');
+    const d = await activeDoc();
+    const r = await exec('file.saveAs', { data: true });
+    const file = target ? path.resolve(p, target) : (d && docFile.get(d.id)) || path.join(p, 'design', safeName(r.name || d?.name || 'design').replace(/(\.figcraft)?$/, '.figcraft'));
+    if (!file.startsWith(p + path.sep)) throw new Error('the file must be inside the project');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+    if (d) docFile.set(d.id, file);
+    try { await exec('file.markSaved'); } catch {}
+    return file;
+  }
+
+  async function openFile(file) {
+    const data = fs.readFileSync(file).toString('base64');
+    const r = await exec('file.open', { data, name: path.basename(file) });
+    const d = await activeDoc();
+    if (d) docFile.set(d.id, file);
+    return r;
+  }
+
+  const rel = (p, f) => path.relative(p, f).replace(/\\/g, '/');
+  const out = (x) => clip(typeof x === 'string' ? x : JSON.stringify(x));
+  const READONLY = /^(doc\.list|inspect\.|template\.list|node\.get|help\.|view\.|zoom\.|select|file\.(saveAs|save|markSaved|export\w*))/;
+
+  // ------------------------------------------------------------ API nástroje design (guard → HTTP)
+  async function api(action, body) {
+    const p = path.resolve(body.dir);
+    if (!fs.existsSync(p)) throw new Error('project directory does not exist: ' + p);
+    if (!proj || proj.toLowerCase() !== p.toLowerCase()) { proj = p; readyFor = null; }
+    await ensurePanel();
+    const autosave = async () => { try { const f = await saveActive(); return `\n(saved to ${rel(p, f)})`; } catch (e) { return `\n(autosave failed: ${e.message})`; } };
+    switch (action) {
+      case 'status': {
+        const docs = await exec('doc.list');
+        const doc = await call('document.inspect', { depth: Number(body.depth) || 3, outline: true });
+        let files = [];
+        try { files = fs.readdirSync(path.join(p, 'design')).filter((n) => n.endsWith('.figcraft')); } catch {}
+        return { text: out({ openDocuments: docs, projectDesignFiles: files.map((n) => `design/${n}`), active: { name: doc.name, dirty: doc.dirty, currentPage: doc.currentPage, selection: doc.selection, pages: doc.pages } }) };
+      }
+      case 'commands': {
+        const all = await js('window.figcraft.commands()');
+        const f = String(body.filter || '').toLowerCase();
+        const hit = all.filter((c) => !f || c.id.toLowerCase().includes(f) || String(c.label || '').toLowerCase().includes(f));
+        const brief = body.brief === true || hit.length > 60;
+        return { text: out(`${hit.length} of ${all.length} commands${brief ? ' (brief: filter more narrowly to see params)' : ''}:\n` + hit.slice(0, 700).map((c) => (brief ? `${c.id} – ${c.label || ''}` : `${c.id} – ${c.label || ''}\n  params: ${typeof c.params === 'string' ? c.params : JSON.stringify(c.params)}`)).join('\n')) };
+      }
+      case 'run': {
+        if (!body.command) throw new Error('command required (e.g. node.create, node.set, file.newFromTemplate); list them with action "commands"');
+        const cmd = String(body.command);
+        const r = await exec(cmd, body.params && typeof body.params === 'object' ? body.params : {});
+        return { text: out(r === undefined || r === null ? 'ok' : r) + (READONLY.test(cmd) ? '' : await autosave()) };
+      }
+      case 'batch': {
+        if (!Array.isArray(body.commands) || !body.commands.length) throw new Error('commands: [{command, params, as?}, …] required');
+        const r = await exec('command.batch', { commands: body.commands, ...(body.label ? { label: String(body.label) } : {}), ...(body.onError ? { onError: body.onError } : {}) });
+        return { text: out(r === undefined || r === null ? 'ok' : r) + await autosave() };
+      }
+      case 'inspect': {
+        const opt = {};
+        for (const k of ['depth', 'fields', 'outline', 'allPages']) if (body[k] != null) opt[k] = body[k];
+        if (!opt.fields && opt.outline == null) opt.outline = true;
+        const r = body.id != null ? await call('node.get', { id: body.id, ...opt }) : await call('document.inspect', opt);
+        return { text: out(r) };
+      }
+      case 'screenshot': {
+        const params = {};
+        if (body.ids) params.ids = body.ids;
+        if (body.scale) params.scale = Math.max(0.1, Math.min(4, Number(body.scale)));
+        const r = body.ui ? await call('ui.screenshot', {}) : await call('ui.render', params);
+        if (!r?.data) throw new Error('nothing to render (select layers or pass ids of frames)');
+        const file = path.join(p, '.czek', 'screenshots', `design-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.png`);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+        return { text: `Screenshot saved: ${rel(p, file)} (absolute: ${file})${r.width ? `, ${r.width}x${r.height}` : ''}.`, png: file };
+      }
+      case 'open': {
+        if (!body.path) throw new Error('path required (a .figcraft, .fig, .svg, .penpot, .sketch or image inside the project)');
+        const file = path.resolve(p, String(body.path));
+        if (!file.startsWith(p + path.sep)) throw new Error('the file must be inside the project');
+        return { text: out(await openFile(file)) };
+      }
+      case 'save': { const f = await saveActive(body.path); return { text: `Saved the active document to ${rel(p, f)}.` }; }
+      case 'new': {
+        const r = body.template ? await exec('file.newFromTemplate', { template: String(body.template), ...(body.name ? { name: String(body.name) } : {}) }) : await exec('file.new');
+        return { text: out(r === undefined || r === null ? 'ok' : r) + await autosave() };
+      }
+      case 'raw': {
+        if (!body.method) throw new Error('method required (a FigCraft control method, e.g. ui.inspect, ui.key, document.inspect)');
+        return { text: out(await call(String(body.method), body.params && typeof body.params === 'object' ? body.params : {})) };
+      }
+      default: throw new Error(`unknown action "${action}"`);
+    }
+  }
+
+  return {
+    async start() {
+      server = fc.createServer({ webRoot: () => (fc.ready(root) ? fc.webDir(root) : null), api });
+      await server.listen(Number(process.env.CZEK_DESIGN_PORT) || 0);
+      process.env.CZEK_DESIGN_URL = server.apiUrl(); // nástroj design v czek-guard (proces OpenCode dědí prostředí)
+      try { fs.writeFileSync(path.join(o.dataDir, 'design.json'), JSON.stringify({ port: server.port, api: server.apiUrl(), pid: process.pid, at: new Date().toISOString() }, null, 1) + '\n'); } catch {}
+      log('[plátno] server na portu', server.port, fc.ready(root) ? `FigCraft ${fc.VERSION} připraven` : 'FigCraft se stáhne při prvním otevření');
+      return server.port;
+    },
+    /** URL editoru pro panel (null = ještě se stahuje; stažení se spustí). */
+    url() { if (!fc.ready(root)) ensureWeb(); return appUrl(); },
+    toggle() { const w = ocWin(); if (w) { ensureWeb(); w.webContents.send('fc:toggle', appUrl()); } },
+    panelReady: () => setup().catch(() => {}),
+    ensureWeb,
+    api,
+    get server() { return server; },
+    close() { clearInterval(syncTimer); return server?.close(); },
+  };
+}
+
+module.exports = { initDesign };

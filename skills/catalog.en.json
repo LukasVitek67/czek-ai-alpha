@@ -601,6 +601,300 @@
         "Project cards as liquid glass (vgpu Liquid Layout)."
       ],
       "needs": "The vgpu npm package in the project (the agent adds it). WebGPU is in Chrome/Edge and newer Safari/Firefox – the site needs a fallback."
+    },
+    "agent-browser": {
+      "badge": "browser",
+      "summary": "a browser for the agent: open the site, click through, screenshot, console errors",
+      "what": "Vercel's agent-browser: the agent really opens the site it built, sets an exact size (phone 390×844, desktop), takes screenshots, clicks through forms, reads console errors and tries reduced motion. czek-ai installs it and uses the Chrome/Edge already on the PC.",
+      "when": [
+        "The agent should verify the site really works and looks right on phone and desktop.",
+        "Click through a form, sign-in or navigation.",
+        "Find errors in the page console."
+      ],
+      "examples": [
+        "Open index.html with agent-browser at 390×844 and 1440×900 and fix what looks wrong.",
+        "Click through sign-up on localhost:5173 and check the console for errors."
+      ],
+      "needs": "Nothing – czek-ai installs it (Chrome or Edge on the PC)."
+    },
+    "web-design-guidelines": {
+      "badge": "UI review",
+      "summary": "UI review by Vercel's rules (accessibility, forms, performance, motion)",
+      "what": "Vercel Web Interface Guidelines: dozens of concrete rules (keyboard and focus, forms, content, performance, motion, dark mode, localisation) with file:line output. The rules are bundled; nothing is downloaded.",
+      "when": [
+        "Before handing in a site: UI and UX review.",
+        "You want a concrete list of issues per file, not generic advice."
+      ],
+      "examples": [
+        "Review src/components with web-design-guidelines.",
+        "Check index.html against the Web Interface Guidelines and fix the findings."
+      ],
+      "needs": ""
+    },
+    "react-best-practices": {
+      "badge": "React",
+      "summary": "React and Next.js performance by Vercel (waterfalls, bundle, rendering)",
+      "what": "40+ React and Next.js performance rules ordered by impact: removing data waterfalls, bundle size, server/client, re-renders, JavaScript. Useful when writing and reviewing components.",
+      "when": [
+        "You are writing or fixing a React / Next.js app.",
+        "The app is slow or the bundle is large."
+      ],
+      "examples": [
+        "Review app/ with react-best-practices and fix the costliest problems."
+      ],
+      "needs": ""
+    },
+    "composition-patterns": {
+      "badge": "React",
+      "summary": "React component composition: compound components instead of boolean props",
+      "what": "React composition patterns (compound components, render props, context providers) so components do not grow boolean props. Includes React 19 changes.",
+      "when": [
+        "A component has too many props or is hard to extend.",
+        "You are designing a component library."
+      ],
+      "examples": [
+        "Rewrite Modal as a compound component following composition-patterns."
+      ],
+      "needs": ""
+    },
+    "react-view-transitions": {
+      "badge": "motion",
+      "summary": "smooth page and state transitions (View Transition API in React)",
+      "what": "View Transitions in React and Next.js: page transitions, shared elements (card → detail), list and enter animations, with fallbacks and reduced motion.",
+      "when": [
+        "You want smooth page transitions without a library.",
+        "A card → detail animation."
+      ],
+      "examples": [
+        "Add a view transition from a project card to its detail page using react-view-transitions."
+      ],
+      "needs": ""
+    },
+    "ui-sdk": {
+      "badge": "components",
+      "summary": "unstyled accessible components by Vercel (keyboard, focus, popups) – even without a build",
+      "what": "ui-sdk: component behaviours (select, menu, dialog, popup, drag and drop, ARIA) for React, Vue, Svelte, Solid and web components. Styling is yours; a page without a build needs two CDN tags.",
+      "when": [
+        "You need an accessible select, menu, dialog or command palette.",
+        "You do not want to hand-write keyboard handling and ARIA."
+      ],
+      "examples": [
+        "Build a command palette with ui-sdk (React).",
+        "Add an accessible menu to a static page with ui-sdk web components."
+      ],
+      "needs": "The @ui-sdk/... npm package (or the CDN for a page without a build)."
+    },
+    "design-taste-frontend": {
+      "badge": "design",
+      "summary": "taste-skill: company websites at figma.com level – photos, icons, effects and a browser check",
+      "what": "The best-known anti-slop skill (taste-skill). Decides by kind of business what goes on the page, deals palette, type and hero, supplies real photos, icons, UI fragments, effects and moments, then checks the site in Chrome (gate.mjs: copy, layout at 5 widths, speed).",
+      "when": [
+        "You are building a site for a company, shop, café, studio, SaaS or game.",
+        "The site looks generic or \"AI-made\"."
+      ],
+      "examples": [
+        "Use design-taste-frontend: a site for a coffee roastery.",
+        "Run gate.mjs from design-taste-frontend on index.html and fix what it reports."
+      ],
+      "needs": "czek-ai downloads it in the background (~36 MB, once). Needs Node 22+ and Chrome/Edge."
+    },
+    "frontend-design": {
+      "badge": "design",
+      "summary": "the official Anthropic skill: distinctive interfaces instead of templates",
+      "what": "Anthropic's frontend-design skill: commit to a bold aesthetic direction first (type, colour, composition, motion, details), then working code in HTML/CSS/JS, React or Vue. The most used design skill.",
+      "when": [
+        "You are building a component, page or app and want it to have its own face."
+      ],
+      "examples": [
+        "Use frontend-design: a sign-in screen for a gaming club."
+      ],
+      "needs": ""
+    },
+    "systematic-debugging": {
+      "badge": "debugging",
+      "summary": "fix bugs from the root cause: 4 phases, no random attempts",
+      "what": "From superpowers (obra): find the root cause first (reproduce, trace, compare with a working state), then one hypothesis and one change, test and verify. Forbids guess-and-check fixes.",
+      "when": [
+        "Something crashes, a test fails, a bug keeps coming back.",
+        "The third fix attempt did not work."
+      ],
+      "examples": [
+        "Use systematic-debugging: the app crashes after sign-in."
+      ],
+      "needs": ""
+    },
+    "test-driven-development": {
+      "badge": "tests",
+      "summary": "failing test first, then code (red → green → refactor)",
+      "what": "From superpowers: every feature and fix starts with a failing test, then the minimal code to pass, then cleanup. Includes writing good tests and anti-patterns.",
+      "when": [
+        "You write logic, an API or a fix that a test should guard."
+      ],
+      "examples": [
+        "Add the discount calculation with test-driven-development."
+      ],
+      "needs": ""
+    },
+    "verification-before-completion": {
+      "badge": "checks",
+      "summary": "no \"done\" without evidence: run the check and show the output",
+      "what": "From superpowers: before claiming something is done or fixed, run the command that proves it (tests, build, check) and read the output. Claims without evidence are forbidden.",
+      "when": [
+        "Always at the end of a task."
+      ],
+      "examples": [
+        "Verify with verification-before-completion that the build passes."
+      ],
+      "needs": ""
+    },
+    "czek-design": {
+      "badge": "canvas",
+      "summary": "designs in FigCraft (open-source Figma) right in czek-ai next to the chat – driven by the agent",
+      "what": "The czek-ai canvas is FigCraft, a full Figma-like editor (frames, auto layout, components and variants, styles, variables, prototypes, code export). It runs in a panel next to the chat, you see every agent change live and can edit too. The agent drives it with the design tool (the same commands as FigCraft's MCP server); designs are saved to design/*.figcraft in the project.",
+      "when": [
+        "You want a design first, not code right away.",
+        "You want several variants side by side.",
+        "You want to point at an element and say \"change this\"."
+      ],
+      "examples": [
+        "Design 3 variants of the home screen of a to-do app on the canvas.",
+        "Turn the selected frame into a real index.html page."
+      ],
+      "needs": "Canvas panel at the top right of the czek-ai window (Ctrl+Shift+G). FigCraft (~13 MB) downloads on first open."
+    },
+    "antislop": {
+      "badge": "anti-slop",
+      "summary": "anti-slop core: filter against generic AI patterns in UI, copy and code",
+      "what": "The \"Anti Slop\" rules (10k+ stars): default AI palettes, generic icons, capsule badges, eyebrow labels, template sections and other tells of AI output, and what to do instead. The base for antislop-ui, -copywriting, -layoutmobile, -human and -code.",
+      "when": [
+        "A finished site or app looks \"AI-made\".",
+        "Before handing in: run the result through the filter."
+      ],
+      "examples": [
+        "Check index.html with antislop and antislop-ui and fix every finding."
+      ],
+      "needs": ""
+    },
+    "antislop-ui": {
+      "badge": "anti-slop",
+      "summary": "anti-slop for interfaces: colour, layout, components, motion, page speed",
+      "what": "The UI part of Anti Slop: concrete rules for colour, layout, components, motion and Core Web Vitals so an interface does not look like a template.",
+      "when": [
+        "You build or edit any interface."
+      ],
+      "examples": [
+        "Fix the dashboard with antislop-ui."
+      ],
+      "needs": ""
+    },
+    "antislop-copywriting": {
+      "badge": "copy",
+      "summary": "copy without AI phrasing: headlines, tone, buttons",
+      "what": "Anti Slop for copy: headlines, tone, calls to action and a list of patterns typical of AI writing (empty superlatives, \"Unlock…\", triplets of adjectives…).",
+      "when": [
+        "You write copy for a site, app or e-mail.",
+        "The copy sounds generated."
+      ],
+      "examples": [
+        "Rewrite the page copy with antislop-copywriting."
+      ],
+      "needs": ""
+    },
+    "antislop-layoutmobile": {
+      "badge": "mobile",
+      "summary": "layout from phone to desktop: grids, overflow, tap targets",
+      "what": "Anti Slop for responsive layout: grids that reflow properly, no horizontal scroll, large enough tap targets.",
+      "when": [
+        "The page breaks or overflows on a phone."
+      ],
+      "examples": [
+        "Fix the mobile layout with antislop-layoutmobile."
+      ],
+      "needs": ""
+    },
+    "antislop-human": {
+      "badge": "accessibility",
+      "summary": "accessibility: contrast, keyboard, focus, element states",
+      "what": "Anti Slop for real people: contrast (with a bundled script that calculates it), keyboard use, visible focus, states and clear controls.",
+      "when": [
+        "Accessibility check before handing in."
+      ],
+      "examples": [
+        "Check contrast and focus with antislop-human."
+      ],
+      "needs": "The contrast script needs Python (optional; without it the formula in the skill applies)."
+    },
+    "antislop-code": {
+      "badge": "code",
+      "summary": "clean up AI comments in code, the code stays unchanged",
+      "what": "Removes generic AI-style comments (\"// Initialize the variable\"), keeps the useful ones and does not touch the code itself.",
+      "when": [
+        "The code is full of pointless comments."
+      ],
+      "examples": [
+        "Clean up comments in src/ with antislop-code."
+      ],
+      "needs": ""
+    },
+    "emil-design-eng": {
+      "badge": "UI details",
+      "summary": "design engineering by Emil Kowalski: the details that make UI feel great",
+      "what": "The philosophy of the author of Sonner and Vaul: press and hover states, popover origin, tooltip timing, transitions vs keyframes, clip-path, drag. For components and interactions that should feel finished.",
+      "when": [
+        "You are polishing a component's interactions and details."
+      ],
+      "examples": [
+        "Polish the buttons and menu with emil-design-eng."
+      ],
+      "needs": ""
+    },
+    "apple-design": {
+      "badge": "motion",
+      "summary": "Apple's approach to interfaces and physical motion, translated for the web",
+      "what": "Gestures, spring animations, drag and sheets, interruptible transitions, depth, typography and reduced motion by Apple's principles.",
+      "when": [
+        "Gesture-driven UI, springs, swipe, an Electron app."
+      ],
+      "examples": [
+        "Build a draggable side sheet with apple-design."
+      ],
+      "needs": ""
+    },
+    "improve-animations": {
+      "badge": "motion",
+      "summary": "audit of a project's animations and an improvement plan",
+      "what": "Surveys the animation and motion code like a senior motion designer and writes a prioritised audit with fix plans. It does not change code itself.",
+      "when": [
+        "The app does not \"feel good\", animations are janky or random."
+      ],
+      "examples": [
+        "Audit the animations with improve-animations, then fix them."
+      ],
+      "needs": ""
+    },
+    "break-ui": {
+      "badge": "UI test",
+      "summary": "tries to break UI with worst-case data: long names, empty lists, huge numbers",
+      "what": "Feeds the interface worst-case data (long names and e-mails, missing fields, zero items, huge numbers, non-Latin text) and reports what broke, with the fix.",
+      "when": [
+        "Before handing in an app or component."
+      ],
+      "examples": [
+        "Try to break the user table with break-ui."
+      ],
+      "needs": ""
+    },
+    "design-dna": {
+      "badge": "reference",
+      "summary": "design \"DNA\" (tokens, style, effects) from a reference site or screenshot, then UI from it",
+      "what": "Turns a reference interface (image, screenshot, URL) into measurable \"Design DNA\" JSON: tokens, qualitative style and visual effects, and generates matching UI from it.",
+      "when": [
+        "You have a site or image whose style you want."
+      ],
+      "examples": [
+        "Extract design-dna from this screenshot and build a page from it."
+      ],
+      "needs": "The measurement scripts are optional (Node + sharp)."
     }
   }
 }

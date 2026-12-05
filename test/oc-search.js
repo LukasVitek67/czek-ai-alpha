@@ -1,5 +1,5 @@
 // Skutečný OpenCode + falešný model: czek-guard nahradí glob/grep verzemi, které přeskočí node_modules/target.
-// Potřebuje rg.exe (guard ho hledá v XDG_DATA_HOME/opencode/bin) a balíček @opencode-ai/plugin, který se stáhne až při první session (~13 s); bez nich guard drží vestavěné nástroje.
+// Potřebuje ripgrep (rg.exe / rg; guard ho hledá v XDG_DATA_HOME/opencode/bin) a balíček @opencode-ai/plugin, který se stáhne až při první session (~13 s); bez nich guard drží vestavěné nástroje.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -14,12 +14,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const trim = (s) => String(s).slice(0, 400);
 
 // rg.exe: PATH, ~/.local/share/opencode/bin, copilot balík, zd-* temp (kopie z minulých běhů)
+const RG = process.platform === 'win32' ? 'rg.exe' : 'rg';
 function findRg() {
-  const cands = (process.env.PATH || '').split(path.delimiter).filter(Boolean).map((d) => path.join(d, 'rg.exe'));
-  cands.push(path.join(process.env.USERPROFILE || os.homedir(), '.local', 'share', 'opencode', 'bin', 'rg.exe'));
+  const cands = (process.env.PATH || '').split(path.delimiter).filter(Boolean).map((d) => path.join(d, RG));
+  cands.push(path.join(process.env.USERPROFILE || os.homedir(), '.local', 'share', 'opencode', 'bin', RG));
   const pkg = path.join(process.env.LOCALAPPDATA || '', 'copilot', 'pkg');
-  try { for (const a of fs.readdirSync(pkg)) for (const v of fs.readdirSync(path.join(pkg, a))) cands.push(path.join(pkg, a, v, 'ripgrep', 'bin', 'win32-x64', 'rg.exe')); } catch {}
-  try { for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('zd-')) cands.push(path.join(os.tmpdir(), d, 'cache', 'opencode', 'bin', 'rg.exe')); } catch {}
+  try { for (const a of fs.readdirSync(pkg)) for (const v of fs.readdirSync(path.join(pkg, a))) cands.push(path.join(pkg, a, v, 'ripgrep', 'bin', process.platform === 'win32' ? 'win32-x64' : 'linux-x64', RG)); } catch {}
+  try { for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('zd-')) cands.push(path.join(os.tmpdir(), d, 'cache', 'opencode', 'bin', RG)); } catch {}
   return cands.find((f) => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || null;
 }
 
@@ -27,7 +28,7 @@ async function run(guard, rg) {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-search-')));
   const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   fs.mkdirSync(path.join(x('data'), 'opencode', 'bin'), { recursive: true });
-  fs.copyFileSync(rg, path.join(base, 'data', 'opencode', 'bin', 'rg.exe'));
+  fs.copyFileSync(rg, path.join(base, 'data', 'opencode', 'bin', RG));
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache') });
   delete env.OPENCODE_CONFIG_DIR;
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME;
@@ -116,7 +117,7 @@ async function run(guard, rg) {
 
 (async () => {
   const rg = findRg();
-  if (!rg) { console.log('oc-search SKIP: rg.exe nenalezen (PATH, ~/.local/share/opencode/bin, copilot, zd-*)'); return; }
+  if (!rg) { console.log('oc-search SKIP: ripgrep nenalezen (PATH, ~/.local/share/opencode/bin, copilot, zd-*)'); return; }
   console.log('guard: true (rg ' + rg + ')');
   const T = await run(true, rg);
   const [s1, s2, s3] = T.tool;

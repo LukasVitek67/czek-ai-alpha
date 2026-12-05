@@ -66,6 +66,46 @@
     "vgpu": {
       "url": "https://github.com/vercel-labs/vgpu",
       "license": "MIT"
+    },
+    "agentbrowser": {
+      "url": "https://github.com/vercel-labs/agent-browser",
+      "license": "Apache-2.0"
+    },
+    "vercelskills": {
+      "url": "https://github.com/vercel-labs/agent-skills",
+      "license": "MIT"
+    },
+    "uisdk": {
+      "url": "https://github.com/vercel-labs/ui",
+      "license": "Apache-2.0"
+    },
+    "taste": {
+      "url": "https://github.com/Leonxlnx/taste-skill",
+      "license": "MIT"
+    },
+    "anthropic": {
+      "url": "https://github.com/anthropics/skills",
+      "license": "Apache-2.0"
+    },
+    "superpowers": {
+      "url": "https://github.com/obra/superpowers",
+      "license": "MIT"
+    },
+    "figcraft": {
+      "url": "https://github.com/storytold/figcraft",
+      "license": "MIT OR Apache-2.0"
+    },
+    "emil": {
+      "url": "https://github.com/emilkowalski/skills",
+      "license": "MIT"
+    },
+    "antislop": {
+      "url": "https://github.com/miqdadbadjuber/anti-slop",
+      "license": "MIT"
+    },
+    "designdna": {
+      "url": "https://github.com/zanwei/design-dna",
+      "license": "MIT"
     }
   },
   "skills": [
@@ -885,6 +925,392 @@
         "caveman help"
       ],
       "needs": ""
+    },
+    {
+      "name": "agent-browser",
+      "group": "work",
+      "impact": 88,
+      "badge": "prohlížeč",
+      "source": "agentbrowser",
+      "summary": "prohlížeč pro agenta: otevřít web, proklikat, snímek, chyby v konzoli",
+      "what": "agent-browser od Vercelu: agent si web po sobě opravdu otevře, nastaví přesnou velikost (telefon 390×844, desktop), udělá snímek, proklikne formulář, přečte chyby v konzoli a vyzkouší reduced motion. czek-ai ho instaluje sama a používá Chrome/Edge, který už v PC je.",
+      "when": [
+        "Agent má ověřit, že web opravdu funguje a vypadá dobře na mobilu i desktopu.",
+        "Proklikat formulář, přihlášení nebo navigaci.",
+        "Najít chyby v konzoli stránky."
+      ],
+      "examples": [
+        "Otevři index.html přes agent-browser na 390×844 a 1440×900 a oprav, co vypadá špatně.",
+        "Proklikej registraci na localhost:5173 a zkontroluj chyby v konzoli."
+      ],
+      "needs": "Nic – czek-ai ho nainstaluje sama (Chrome nebo Edge v PC)."
+    },
+    {
+      "name": "web-design-guidelines",
+      "group": "visual",
+      "impact": 84,
+      "badge": "kontrola UI",
+      "source": "vercelskills",
+      "summary": "kontrola UI podle pravidel Vercelu (přístupnost, formuláře, výkon, animace)",
+      "what": "Vercel Web Interface Guidelines: desítky konkrétních pravidel (klávesnice a fokus, formuláře, obsah, výkon, animace, tmavý režim, lokalizace) a výstup soubor:řádek. Pravidla jsou přibalená, nic se nestahuje.",
+      "when": [
+        "Před odevzdáním webu: kontrola UI a UX.",
+        "Chceš konkrétní seznam chyb v souboru, ne obecné rady."
+      ],
+      "examples": [
+        "Zkontroluj src/components podle web-design-guidelines.",
+        "Projdi index.html podle Web Interface Guidelines a oprav nálezy."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "react-best-practices",
+      "group": "work",
+      "impact": 74,
+      "badge": "React",
+      "source": "vercelskills",
+      "summary": "výkon Reactu a Next.js podle Vercelu (vodopády, bundle, rendering)",
+      "what": "40+ pravidel výkonu Reactu a Next.js seřazených podle dopadu: odstranění vodopádů dat, velikost bundlu, server/klient, re-rendery, JavaScript. Hodí se při psaní i kontrole komponent.",
+      "when": [
+        "Píšeš nebo opravuješ React / Next.js appku.",
+        "Appka je pomalá nebo má velký bundle."
+      ],
+      "examples": [
+        "Zkontroluj app/ podle react-best-practices a oprav nejdražší problémy."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "composition-patterns",
+      "group": "work",
+      "impact": 66,
+      "badge": "React",
+      "source": "vercelskills",
+      "summary": "skládání React komponent: compound components, místo hromady boolean props",
+      "what": "Vzory skládání komponent v Reactu (compound components, render props, context providery), aby komponenty nezarůstaly boolean parametry. Včetně změn v React 19.",
+      "when": [
+        "Komponenta má moc parametrů nebo se špatně rozšiřuje.",
+        "Navrhuješ knihovnu komponent."
+      ],
+      "examples": [
+        "Přepiš Modal na compound component podle composition-patterns."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "react-view-transitions",
+      "group": "motion",
+      "impact": 62,
+      "badge": "animace",
+      "source": "vercelskills",
+      "summary": "plynulé přechody mezi stránkami a stavy (View Transition API v Reactu)",
+      "what": "View Transitions v Reactu a Next.js: přechody mezi stránkami, sdílené prvky (karta → detail), animace seznamů a vstupů, s fallbackem a reduced motion.",
+      "when": [
+        "Chceš plynulé přechody mezi stránkami bez knihovny.",
+        "Animace karta → detail."
+      ],
+      "examples": [
+        "Přidej view transition z karty projektu na detail podle react-view-transitions."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "ui-sdk",
+      "group": "work",
+      "impact": 68,
+      "badge": "komponenty",
+      "source": "uisdk",
+      "summary": "přístupné komponenty bez stylů od Vercelu (klávesnice, fokus, popupy) – i bez buildu",
+      "what": "ui-sdk: chování komponent (výběr, menu, dialog, popup, drag and drop, ARIA) pro React, Vue, Svelte, Solid i web components. Styly jsou tvoje; stránka bez buildu stačí dva řádky z CDN.",
+      "when": [
+        "Potřebuješ přístupný select, menu, dialog nebo command palette.",
+        "Nechceš psát ovládání klávesnicí a ARIA ručně."
+      ],
+      "examples": [
+        "Udělej command palette s ui-sdk (React).",
+        "Na statickou stránku přidej přístupné menu přes ui-sdk web components."
+      ],
+      "needs": "npm balíček @ui-sdk/... (nebo CDN u stránky bez buildu)."
+    },
+    {
+      "name": "design-taste-frontend",
+      "group": "visual",
+      "impact": 97,
+      "badge": "design",
+      "source": "taste",
+      "summary": "taste-skill: firemní weby na úrovni figma.com – fotky, ikony, efekty a kontrola v prohlížeči",
+      "what": "Nejznámější „anti-slop“ skill (taste-skill). Rozhodne podle druhu firmy, co na stránku patří, přidělí paletu, písmo a hero, dodá skutečné fotky, ikony, UI fragmenty, efekty a „momenty“ a nakonec web zkontroluje v Chromu (gate.mjs: texty, rozložení na 5 šířkách, rychlost).",
+      "when": [
+        "Stavíš web firmy, obchodu, kavárny, studia, SaaS nebo hry.",
+        "Web vypadá genericky nebo „jako od AI“."
+      ],
+      "examples": [
+        "Použij design-taste-frontend: web pro pražírnu kávy, česky.",
+        "Projdi index.html gate.mjs z design-taste-frontend a oprav, co hlásí."
+      ],
+      "needs": "czek-ai ho stáhne sama na pozadí (~36 MB, jednou). Potřebuje Node 22+ a Chrome/Edge (obojí je v PC s czek-ai)."
+    },
+    {
+      "name": "frontend-design",
+      "group": "visual",
+      "impact": 90,
+      "badge": "design",
+      "source": "anthropic",
+      "summary": "oficiální skill od Anthropicu: výrazné, nezaměnitelné rozhraní místo šablony",
+      "what": "Skill frontend-design od Anthropicu: nejdřív odvážný estetický směr (typografie, barvy, kompozice, pohyb, detaily), pak funkční kód v HTML/CSS/JS, Reactu nebo Vue. Nejpoužívanější design skill vůbec.",
+      "when": [
+        "Stavíš komponentu, stránku nebo appku a chceš, aby měla vlastní tvář."
+      ],
+      "examples": [
+        "Použij frontend-design: přihlašovací obrazovka pro herní klub."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "systematic-debugging",
+      "group": "work",
+      "impact": 80,
+      "badge": "ladění",
+      "source": "superpowers",
+      "summary": "oprava chyby od příčiny: 4 fáze, žádné náhodné pokusy",
+      "what": "Ze superpowers (obra): nejdřív najít kořenovou příčinu (reprodukce, stopování, porovnání s funkčním stavem), pak hypotéza a jediná změna, test a ověření. Zakazuje „zkusím tohle“ bez pochopení chyby.",
+      "when": [
+        "Něco padá, test neprochází, chyba se vrací.",
+        "Třetí pokus o opravu nevyšel."
+      ],
+      "examples": [
+        "Použij systematic-debugging: appka po přihlášení spadne."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "test-driven-development",
+      "group": "work",
+      "impact": 74,
+      "badge": "testy",
+      "source": "superpowers",
+      "summary": "nejdřív padající test, pak kód (red → green → refactor)",
+      "what": "Ze superpowers: každá nová funkce a oprava začíná testem, který selže, pak minimální kód, který ho splní, pak úklid. Včetně psaní dobrých testů a anti-vzorů.",
+      "when": [
+        "Píšeš logiku, API nebo opravu, kterou má hlídat test."
+      ],
+      "examples": [
+        "Přidej výpočet slevy přes test-driven-development."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "verification-before-completion",
+      "group": "work",
+      "impact": 78,
+      "badge": "kontrola",
+      "source": "superpowers",
+      "summary": "žádné „hotovo“ bez důkazu: spustit kontrolu a ukázat výstup",
+      "what": "Ze superpowers: než agent řekne, že je hotovo nebo opraveno, spustí příkaz, který to dokazuje (testy, build, kontrola), a přečte výstup. Tvrzení bez důkazu je zakázané.",
+      "when": [
+        "Vždy na konci úkolu."
+      ],
+      "examples": [
+        "Ověř podle verification-before-completion, že build prochází."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "czek-design",
+      "group": "visual",
+      "impact": 96,
+      "badge": "plátno",
+      "source": "czek",
+      "summary": "návrhy ve FigCraftu (open-source Figma) přímo v czek-ai vedle chatu – agent ho ovládá",
+      "what": "Plátno czek-ai = FigCraft, plnohodnotný editor jako Figma (rámy, auto layout, komponenty a varianty, styly, proměnné, prototypy, export kódu). Běží v panelu vedle chatu, vidíš každou změnu agenta živě a můžeš upravovat taky. Agent ho ovládá nástrojem design (stejné příkazy jako MCP server FigCraftu), návrhy se ukládají do design/*.figcraft v projektu.",
+      "when": [
+        "Chceš nejdřív návrh, ne hned kód.",
+        "Chceš víc variant vedle sebe a vybrat.",
+        "Chceš ukázat na prvek a říct „tohle jinak“."
+      ],
+      "examples": [
+        "Navrhni na plátně 3 varianty úvodní obrazovky appky na úkoly.",
+        "Udělej z vybraného rámu skutečnou stránku index.html."
+      ],
+      "needs": "Panel Plátno vpravo nahoře v okně czek-ai (Ctrl+Shift+G). FigCraft (~13 MB) se stáhne při prvním otevření."
+    },
+    {
+      "name": "antislop",
+      "group": "visual",
+      "impact": 93,
+      "badge": "anti-slop",
+      "source": "antislop",
+      "summary": "jádro anti-slop: filtr proti generickým AI vzorům v UI, textu i kódu",
+      "what": "Pravidla „Anti Slop“ (10k+ hvězd): výchozí AI palety, generické ikony, kapslové štítky, eyebrow popisky, šablonové sekce a další poznávací znaky AI výstupu, a co místo nich. Základ pro skills antislop-ui, -copywriting, -layoutmobile, -human a -code.",
+      "when": [
+        "Hotový web nebo appka vypadá „jako od AI“.",
+        "Před odevzdáním: projít výsledek filtrem."
+      ],
+      "examples": [
+        "Projdi index.html podle antislop a antislop-ui a oprav všechny nálezy."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "antislop-ui",
+      "group": "visual",
+      "impact": 91,
+      "badge": "anti-slop",
+      "source": "antislop",
+      "summary": "anti-slop pro rozhraní: barvy, rozvržení, komponenty, pohyb, výkon stránky",
+      "what": "UI část Anti Slop: konkrétní pravidla pro barvy, rozložení, komponenty, animace a Core Web Vitals, aby rozhraní nevypadalo jako šablona.",
+      "when": [
+        "Stavíš nebo upravuješ jakékoli rozhraní."
+      ],
+      "examples": [
+        "Uprav dashboard podle antislop-ui."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "antislop-copywriting",
+      "group": "visual",
+      "impact": 86,
+      "badge": "texty",
+      "source": "antislop",
+      "summary": "texty bez AI frází: nadpisy, tón, tlačítka",
+      "what": "Anti Slop pro texty: nadpisy, tón, výzvy k akci a seznam vzorců typických pro AI psaní (prázdná superlativa, „Unlock…“, trojice přívlastků…).",
+      "when": [
+        "Píšeš texty webu, appky nebo e-mailu.",
+        "Texty zní jako vygenerované."
+      ],
+      "examples": [
+        "Přepiš texty na stránce podle antislop-copywriting."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "antislop-layoutmobile",
+      "group": "visual",
+      "impact": 84,
+      "badge": "mobil",
+      "source": "antislop",
+      "summary": "rozložení od telefonu po desktop: mřížky, přetékání, dotykové plochy",
+      "what": "Anti Slop pro responzivní rozložení: mřížky, které se správně přeskládají, žádné vodorovné posouvání, dost velké dotykové plochy.",
+      "when": [
+        "Stránka se na telefonu rozpadá nebo přetéká."
+      ],
+      "examples": [
+        "Oprav rozložení na mobilu podle antislop-layoutmobile."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "antislop-human",
+      "group": "visual",
+      "impact": 83,
+      "badge": "přístupnost",
+      "source": "antislop",
+      "summary": "přístupnost: kontrast, klávesnice, fokus, stavy prvků",
+      "what": "Anti Slop pro skutečné lidi: kontrast (s přibaleným skriptem, který ho spočítá), ovládání klávesnicí, viditelný fokus, stavy a srozumitelné ovládací prvky.",
+      "when": [
+        "Kontrola přístupnosti před odevzdáním."
+      ],
+      "examples": [
+        "Zkontroluj kontrast a fokus podle antislop-human."
+      ],
+      "needs": "Skript kontrastu potřebuje Python (volitelné, bez něj platí vzorec ve skillu)."
+    },
+    {
+      "name": "antislop-code",
+      "group": "work",
+      "impact": 70,
+      "badge": "kód",
+      "source": "antislop",
+      "summary": "úklid AI komentářů v kódu, kód se nemění",
+      "what": "Odstraní generické komentáře typické pro AI („// Initialize the variable“), ponechá ty užitečné a samotného kódu se nedotkne.",
+      "when": [
+        "Kód je plný zbytečných komentářů."
+      ],
+      "examples": [
+        "Ukliď komentáře v src/ podle antislop-code."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "emil-design-eng",
+      "group": "motion",
+      "impact": 88,
+      "badge": "detaily UI",
+      "source": "emil",
+      "summary": "design engineering od Emila Kowalského: detaily, které dělají UI skvělým",
+      "what": "Filozofie autora Sonneru a Vaulu: stavy stisku a najetí, původ popoverů, časování tooltipů, přechody vs. keyframes, clip-path, drag. Pro komponenty a interakce, které mají působit „hotově“.",
+      "when": [
+        "Ladíš interakce a detaily komponenty."
+      ],
+      "examples": [
+        "Vylaď tlačítka a menu podle emil-design-eng."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "apple-design",
+      "group": "motion",
+      "impact": 85,
+      "badge": "pohyb",
+      "source": "emil",
+      "summary": "Applovský přístup k rozhraní a fyzikálnímu pohybu, převedený na web",
+      "what": "Gesta, pružinové animace, táhnutí a listy (sheet), přerušitelné přechody, hloubka, typografie a omezený pohyb podle zásad Applu.",
+      "when": [
+        "Gesty ovládané UI, pružiny, swipe, appka v Electronu."
+      ],
+      "examples": [
+        "Udělej boční panel s tažením podle apple-design."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "improve-animations",
+      "group": "motion",
+      "impact": 80,
+      "badge": "pohyb",
+      "source": "emil",
+      "summary": "audit animací v projektu a plán vylepšení",
+      "what": "Projde animace a pohyb v kódu jako zkušený motion designer a sepíše seřazený audit s plány oprav. Sám kód nemění.",
+      "when": [
+        "Appka „nepůsobí dobře“, animace jsou trhané nebo nahodilé."
+      ],
+      "examples": [
+        "Projdi animace podle improve-animations a pak je oprav."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "break-ui",
+      "group": "work",
+      "impact": 78,
+      "badge": "test UI",
+      "source": "emil",
+      "summary": "zkusí rozbít UI nejhoršími daty: dlouhá jména, prázdné seznamy, obří čísla",
+      "what": "Nakrmí rozhraní nejhoršími daty (dlouhá jména a e-maily, chybějící pole, nula položek, obří čísla, nelatinské písmo) a vypíše, co se rozbilo, i s opravou.",
+      "when": [
+        "Před odevzdáním appky nebo komponenty."
+      ],
+      "examples": [
+        "Zkus rozbít tabulku uživatelů podle break-ui."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "design-dna",
+      "group": "visual",
+      "impact": 82,
+      "badge": "reference",
+      "source": "designdna",
+      "summary": "z ukázkového webu nebo screenshotu „DNA“ designu (tokeny, styl, efekty) a z ní UI",
+      "what": "Převede referenční rozhraní (obrázek, screenshot, URL) na měřitelnou „Design DNA“ v JSON: tokeny, kvalitativní styl a vizuální efekty, a podle ní vygeneruje odpovídající UI.",
+      "when": [
+        "Máš web nebo obrázek, jehož styl chceš převzít."
+      ],
+      "examples": [
+        "Vytáhni design-dna z tohoto screenshotu a postav podle ní stránku."
+      ],
+      "needs": "Měřicí skripty jsou volitelné (Node + sharp)."
     }
   ]
 }

@@ -49,6 +49,10 @@ function applyEnv(dataDir, env = process.env) {
   if (!parts.includes(d)) env[key] = [d, ...parts.filter(Boolean)].join(path.delimiter);
   const br = systemBrowser();
   if (br && !env.AGENT_BROWSER_EXECUTABLE_PATH) env.AGENT_BROWSER_EXECUTABLE_PATH = br;
+  // Skill agent-browser začíná `agent-browser skills get core`. Nativní binárka (ta je v PATH) si složku skills hledá
+  // vedle npm wrapperu nebo v ~/.agent-browser; odsud ji nenajde → „Skills directory not found“ a agent to zkoušel
+  // dokola až do stropu (A/B běh E 5. 12.: 10× za sebou). Návody (core, electron, dogfood…) jsou v balíčku agent-browser ve skill-data.
+  if (!env.AGENT_BROWSER_SKILLS_DIR) env.AGENT_BROWSER_SKILLS_DIR = path.join(dirOf(dataDir), 'node_modules', 'agent-browser', 'skill-data');
   return true;
 }
 

@@ -65,7 +65,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const start = () => spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const stop = async (c) => { if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { c.kill('SIGKILL'); } catch {} } await wait(1500); };
   const u = `http://127.0.0.1:${port}`; const q = '?directory=' + encodeURIComponent(proj);
-  const upWait = async () => { for (let i = 0; i < 160; i++) { try { if ((await fetch(u + '/')).status) return; } catch {} await wait(250); } };
+  const upWait = async () => { for (let i = 0; i < 160; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).status) return; } catch {} await wait(250); } };
   const ask = async () => {
     seen.length = 0;
     const s = await (await fetch(u + '/session' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();

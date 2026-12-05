@@ -82,7 +82,7 @@ async function run(guard, rg) {
   async function attempt() {
     const child = spawn(findOpencode(), ['serve', '--port', String(PORT), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
     try {
-      for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/')).ok) break; } catch {} await sleep(500); }
+      for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await sleep(500); }
       // první požadavek na adresář spustí instanci; OpenCode při ní dotáhne balíček pluginu
       const s = await post('/session', {});
       if (guard) {

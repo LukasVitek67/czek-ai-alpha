@@ -956,6 +956,118 @@
         "Review the settings screen with apple-hig."
       ],
       "needs": "Internet to read Apple's pages (without it the rules in the skill apply)."
+    },
+    "antialgorithm": {
+      "badge": "anti-slop",
+      "summary": "steers AI away from its first, average pick: names, ideas, colours, layout, logos",
+      "what": "The model first names the \"default\" answer it would give anyone, then avoids it unless the brief truly wants it. It builds the difference on this project's specifics, not random strangeness. For thin briefs it rolls a seed (seed.py) instead of its own taste. Rules for text and visuals plus an SVG check (check.py).",
+      "when": [
+        "You leave a creative choice to the AI: a name, slogan, palette, page style, logo, game idea.",
+        "The result looks like a thousand others."
+      ],
+      "examples": [
+        "Use antialgorithm: suggest 5 names for my vocabulary app.",
+        "Rewrite the hero section with antialgorithm so it does not look like a template."
+      ],
+      "needs": "Scripts need Python 3 (without it the rules still apply, just no seed or SVG check)."
+    },
+    "logo-design": {
+      "badge": "logo",
+      "summary": "logo from brief to files: concepts, SVG, 16 px test, favicon and app icons",
+      "what": "A senior identity designer's process (8.5k stars): short brief, three concepts of different types (wordmark, monogram, symbol), careful SVG construction, legibility test from 16 px to billboard, critique, then the file kit (favicon, app icon, variants). Also critiques or redesigns an existing logo.",
+      "when": [
+        "You need a logo for a project, app, club or company.",
+        "You want a favicon and app icon from an existing logo."
+      ],
+      "examples": [
+        "Use logo-design: a logo for the school band Mlha, three concepts.",
+        "Turn logo.svg into a favicon and app icons with logo-design."
+      ],
+      "needs": "czek-ai downloads it in the background (~14 MB, once; includes a library of 1,400 logos for study only). PNG previews need Python 3 and Chrome/Edge."
+    },
+    "critique-visual-hierarchy": {
+      "badge": "critique",
+      "summary": "hierarchy critique: entry point, eye flow, weight, emphasis",
+      "what": "Reviews a rendered screen on four dimensions (entry point, eye flow, weight, emphasis), each with observation, problem and a concrete fix, rated pass / minor / major.",
+      "when": [
+        "A page or screen is done and \"something is off\"."
+      ],
+      "examples": [
+        "Screenshot index.html and review it with critique-visual-hierarchy."
+      ],
+      "needs": ""
+    },
+    "critique-typography": {
+      "badge": "critique",
+      "summary": "typography critique: scale, leading, contrast, legibility",
+      "what": "Reviews the typography of a finished screen: scale, weights, leading, line length, pairing and legibility, with concrete fixes.",
+      "when": [
+        "A page or screen is done and \"something is off\"."
+      ],
+      "examples": [
+        "Screenshot index.html and review it with critique-typography."
+      ],
+      "needs": ""
+    },
+    "critique-color": {
+      "badge": "critique",
+      "summary": "colour critique: roles, contrast, harmony, accessibility",
+      "what": "Reviews a finished screen's colour: clear roles, reading contrast, palette harmony and meaning not carried by colour alone.",
+      "when": [
+        "A page or screen is done and \"something is off\"."
+      ],
+      "examples": [
+        "Screenshot index.html and review it with critique-color."
+      ],
+      "needs": ""
+    },
+    "critique-composition": {
+      "badge": "critique",
+      "summary": "composition critique: grid, alignment, balance, whitespace",
+      "what": "Reviews screen composition: grid and alignment, balance, spacing rhythm and use of whitespace.",
+      "when": [
+        "A page or screen is done and \"something is off\"."
+      ],
+      "examples": [
+        "Screenshot index.html and review it with critique-composition."
+      ],
+      "needs": ""
+    },
+    "critique-affordance": {
+      "badge": "critique",
+      "summary": "affordance critique: what is clickable and whether it looks it",
+      "what": "Checks that controls look operable: buttons, links, states (hover, focus, disabled) and what users expect to happen.",
+      "when": [
+        "A page or screen is done and \"something is off\"."
+      ],
+      "examples": [
+        "Screenshot index.html and review it with critique-affordance."
+      ],
+      "needs": ""
+    },
+    "canvas-design": {
+      "badge": "poster",
+      "summary": "posters and visual art as PNG or PDF with its own design philosophy",
+      "what": "Anthropic's skill: first writes a short design philosophy, then expresses it as a static image (poster, cover, art sheet) in Python, with bundled OFL fonts. Original designs, no copying.",
+      "when": [
+        "You need a poster, invitation, cover or image for a presentation."
+      ],
+      "examples": [
+        "Use canvas-design: a poster for the school hackathon, A3 as PDF."
+      ],
+      "needs": "Needs Python 3 with Pillow or reportlab."
+    },
+    "theme-factory": {
+      "badge": "theme",
+      "summary": "10 ready themes (colours + fonts) for slides, docs and pages, or a custom one",
+      "what": "Anthropic's skill: ten prepared themes with a palette and font pair for a deck, document, report or page, or a new theme generated from a brief.",
+      "when": [
+        "You want a consistent look for a deck or document without starting from scratch."
+      ],
+      "examples": [
+        "Use theme-factory and give presentation.html one of the themes."
+      ],
+      "needs": ""
     }
   }
 }

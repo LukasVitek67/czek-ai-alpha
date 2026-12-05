@@ -56,7 +56,8 @@
         "impeccable",
         "design-taste-frontend",
         "unslop-ui",
-        "ui-ux-pro-max"
+        "ui-ux-pro-max",
+        "antialgorithm"
       ],
       "goal": "Design user interfaces (website pages, app screens, components, design systems, prototypes) in FigCraft on the czek-ai canvas: a clear visual direction, real variants side by side, components and styles instead of copied layers, polished typography, colour and spacing checked by renders, and the chosen design turned into real code when the user asks.",
       "extra": "Work in FigCraft with the design tool first (status, new, batch, run, screenshot); build real code only after the user picks a frame or asks for it."

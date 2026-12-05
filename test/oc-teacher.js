@@ -61,7 +61,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     child = spawn(findOpencode(), ['serve', '--port', '4347', '--hostname', '127.0.0.1'], { cwd: kitProj, env, windowsHide: true, stdio: 'ignore' });
     const u = 'http://127.0.0.1:4347';
     const post = async (dir, p, body) => (await fetch(u + p + '?directory=' + encodeURIComponent(dir), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
-    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/')).ok) break; } catch {} await wait(500); }
+    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await wait(500); }
     const cmds = await (await fetch(u + '/command?directory=' + encodeURIComponent(kitProj))).json().catch(() => []);
     assert.ok(Array.isArray(cmds) && cmds.some((c) => c.name === 'bootstrap-agentic-environment'), 'OpenCode zná příkaz /bootstrap-agentic-environment');
     const turn = async (dir, sid) => {

@@ -15,7 +15,7 @@ const cat = skills.catalog(bundle);
 const names = skills.bundled(bundle);
 assert.ok(names.length >= 60, names.join(',')); // 2. 12.: 61 (+ frontend-design, 3 ze superpowers, czek-design)
 const remote = require('../src/remoteSkills').manifest(bundle);
-assert.deepEqual(remote.map((s) => s.name), ['design-taste-frontend'], 'stahované skills (připnutý commit)');
+assert.deepEqual(remote.map((s) => s.name), ['design-taste-frontend', 'logo-design'], 'stahované skills (připnutý commit)'); // 5. 12.: + logo-design (knihovna 1 400 log = ochranné známky, ne do instalátoru)
 assert.deepEqual(cat.skills.map((s) => s.name).sort(), [...names, ...remote.map((s) => s.name)].sort(), 'katalog pokrývá přibalené i stahované skills');
 for (const s of cat.skills) assert.ok(s.what && s.summary && s.group && cat.sources[s.source], `návod pro ${s.name}`);
 

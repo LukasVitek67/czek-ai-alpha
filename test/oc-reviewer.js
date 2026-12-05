@@ -45,7 +45,7 @@ const { findOpencode, serveEnv } = require('../src/opencodeServer');
   const u = `http://127.0.0.1:${port}`;
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: base, env: { ...env, PWD: base }, windowsHide: true, stdio: 'ignore' });
   try {
-    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/')).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
+    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
     const served = await (await fetch(u + '/config?directory=' + encodeURIComponent(base))).json();
     assert.ok(served.agent && served.agent.reviewer, 'opencode serve sees agent.reviewer: ' + JSON.stringify(served.agent || null).slice(0, 300));
     assert.ok(served.agent['reviewer-alt'], 'opencode serve sees agent.reviewer-alt');

@@ -73,19 +73,34 @@ async function run(env, proj, port, upPort, turns) {
     for (const [i, t] of [first, second].entries()) {
       for (const sys of t.sys) {
         assert.match(sys, /czek-ai preset: Web design/, `zpráva ${i + 1}: blok presetu`);
-        assert.match(sys, /`czek-frontend`, `modern-web-design`/, `zpráva ${i + 1}: povinné skills`);
+        assert.match(sys, /`czek-frontend`, `ui-ux-pro-max`, `design-taste-frontend`/, `zpráva ${i + 1}: povinné skills`);
         assert.match(sys, /## Plan/, `zpráva ${i + 1}: plán postupu`);
         assert.match(sys, /How you work \(always on\)/, `zpráva ${i + 1}: czek-method zůstává`);
         assert.ok(sys.indexOf('czek-ai preset:') > sys.length / 3, `zpráva ${i + 1}: preset je přidaný za základní prompt, ne místo něj`);
       }
     }
     for (const sys of plain.sys) assert.ok(!/czek-ai preset:/.test(sys), 'agent build: bez presetu');
+    // kombinace presetů: rozepsaný chat s přidaným presetem (pending) → obě sady plánů v promptu, primární vyhrává
+    const other = oc.presetsData('en').find((p) => p.id === 'backend' && p.plan);
+    assert.ok(other, 'preset backend existuje');
+    oc.writeConfig(upPort, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, method: true, methodSkill: METHOD, extrasState: { sessions: {}, pending: { extras: [other.agent], at: Date.now() } } });
+    const combo = await run(env, proj, 4332, upPort, ['web-design', 'web-design']);
+    for (const [i, t] of combo.per.entries()) {
+      assert.ok(t.sys.length >= 1, 'kombinace: krok agenta zachycen');
+      for (const sys of t.sys) {
+        assert.match(sys, /czek-ai preset: Web design/, `kombinace, zpráva ${i + 1}: primární`);
+        assert.ok(sys.includes(`czek-ai combined preset: ${other.nameEn}`), `kombinace, zpráva ${i + 1}: přidaný preset`);
+        assert.match(sys, /"Web design" playbook wins/, `kombinace, zpráva ${i + 1}: priorita`);
+        assert.ok(sys.indexOf('czek-ai combined preset:') > sys.indexOf('czek-ai preset:'), 'přidaný za primárním');
+      }
+    }
+    for (const sys of [...first.sys, ...second.sys]) assert.ok(!sys.includes('combined preset'), 'bez výběru žádná kombinace');
     // vypnuto: žádní agenti presetů ani blok
     oc.writeConfig(upPort + 1, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, method: true, methodSkill: METHOD, presets: false });
     const cfg2 = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
     assert.ok(!cfg2.agent?.['web-design'] && !fs.existsSync(path.join(oc.GUARD_DIR(), 'presets.json')), 'presets:false = bez agentů a dat');
     const len = (t) => t.sys[0]?.length || 0;
-    console.log(`oc-preset OK (agent web-design v OpenCode, preset ve ${first.sys.length + second.sys.length} krocích za základním promptem, build bez presetu, vypnutí čisté; prompt ${len(plain)} → ${len(first)} znaků s presetem)`);
+    console.log(`oc-preset OK (kombinace Web design + backend v promptu; agent web-design v OpenCode, preset ve ${first.sys.length + second.sys.length} krocích za základním promptem, build bez presetu, vypnutí čisté; prompt ${len(plain)} → ${len(first)} znaků s presetem)`);
   } finally {
     setTimeout(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} }, 1500);
   }

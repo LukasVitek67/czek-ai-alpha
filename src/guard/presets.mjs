@@ -38,3 +38,43 @@ export function presetBlock(p) {
 
 /** Je to dotaz na titulek relace (malý model, bez práce na úkolu)? Tam playbook nepatří. */
 export const isTitleRequest = (system) => Array.isArray(system) && system.some((s) => typeof s === 'string' && /title generator|generate a (short |brief )?title|thread title/i.test(s));
+
+// Kombinace presetů (uživatel 27. 11.: „chci možnost presety spolu kombinovat“): k primárnímu presetu (agent relace)
+// si uživatel ve výběru přidá další. czek-ai zapisuje preset-extras.json = { sessions: { <id>: [agent…] },
+// pending: { extras: [agent…], at } } – pending = výběr v rozepsaném chatu, převezme ho první zpráva relace.
+export const EXTRAS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'preset-extras.json');
+const AGENT_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const cleanList = (a) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && AGENT_RE.test(x)))].slice(0, 4) : []);
+let extrasCache = { file: '', mtime: -1, data: null };
+/** Stav kombinací (přečte znovu jen po změně souboru). Chybí/vadný → null. */
+export function loadExtras(file = EXTRAS_FILE) {
+  let st;
+  try { st = fs.statSync(file); } catch { extrasCache = { file, mtime: -1, data: null }; return null; }
+  if (extrasCache.file === file && extrasCache.mtime === st.mtimeMs) return extrasCache.data;
+  let data = null;
+  try {
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (j && typeof j === 'object') {
+      data = { sessions: {}, pending: null };
+      for (const [k, v] of Object.entries(j.sessions || {})) data.sessions[k] = cleanList(v);
+      if (j.pending && Number(j.pending.at)) data.pending = { extras: cleanList(j.pending.extras), at: Number(j.pending.at) };
+    }
+  } catch {}
+  extrasCache = { file, mtime: st.mtimeMs, data };
+  return data;
+}
+
+/** Přidané presety relace: výslovný stav relace > převzatý pending > nic. */
+export function extrasOf(state, sessionID, adopted) {
+  if (state?.sessions && Object.prototype.hasOwnProperty.call(state.sessions, sessionID)) return state.sessions[sessionID];
+  return adopted?.get(sessionID) || [];
+}
+
+/** Blok pro jeden přidaný preset (za blokem primárního presetu). */
+export function extraBlock(p, primary) {
+  const skills = p.skills.length ? `Load its skills too: ${p.skills.map((s) => '`' + s + '`').join(', ')}. ` : '';
+  const lead = primary
+    ? `The user combined the "${primary.name}" preset with "${p.name}". Follow both playbooks together; where they conflict, the "${primary.name}" playbook wins.`
+    : `The user added the "${p.name}" preset to this chat. Follow its playbook below.`;
+  return `# czek-ai combined preset: ${p.name}\n${lead} ${skills}Explicit instructions from the user always win.\n\n${p.plan}`;
+}

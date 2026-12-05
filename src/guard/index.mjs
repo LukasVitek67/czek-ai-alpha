@@ -4,10 +4,11 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { Guard, SHELL_ENV } from './guard-core.mjs';
 import { autoCheck } from './autocheck.mjs';
-import { searchTools, loadPluginApi, findRg } from './search.mjs';
+import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
+import { designTool } from './design.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
-import { loadPresets, presetBlock, isTitleRequest } from './presets.mjs';
+import { loadPresets, presetBlock, isTitleRequest, loadExtras, extrasOf, extraBlock } from './presets.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 
 // Úplný log czek-ai: každé rozhodnutí guardu (blok, přepis příkazu, poznámka modelu, kontrola po editu,
@@ -51,8 +52,30 @@ export const CzekGuard = async (ctx, options) => {
   // (max_tokens 32000) přetekl → chyba a konec. Guard počká, až relace stojí, a zavolá zkrácení s auto:true
   // (OpenCode po něm sám pokračuje, stejně jako u přetečení, které pozná). Nejvýš 2× za 10 min na relaci.
   const OVERFLOW = /prompt exceeds max(imum)? length|exceeds (the )?max(imum)? (input |prompt |context )?length|too many (input )?tokens|context (length|window|size) (exceeded|is exceeded)|input (is )?too long|prompt (is )?too long/i;
+  // Dočasný limit poskytovatele, NE přetečení kontextu (IT 11/12): Groq free tier vrací 413 „Request too large …
+  // tokens per minute (TPM): Limit 8000, Requested 8832 … retry_after 62“, když agentní konverzace přesáhne
+  // minutový tokenový rozpočet. OpenCode z takového 413 (InvalidRequest, retryable:false) udělá
+  // „compact“ → kompresi + syntetickou zprávu „media attachments“ → model odkloní (IT 10: 2/2, IT 11: 3/3).
+  // Guard takovou chybu zapisuje jako limit a hook níže vypne vpravování syntetické zprávy.
+  const TRANSIENT = /request too large|tokens per minute|\(tpm\)|retry_after/i;
+  // F9 (5. 12., živý probe gpt-oss-20b přes OmniRoute): model poslal neplatné volání nástroje a provider
+  // request odmítl („Tool call validation failed … parameters for tool read did not match schema …“ /
+  // „attempted to call tool 'edit' which was not in request.tools“, invalid_request_error/bad_request).
+  // OpenCode běžně takovou chybu vrátí modelu jako výsledek nástroje a pokračuje sám (ověřeno testy s
+  // falešným modelem), ale v probe skončila chyba na assistant zprávě (tokeny 0/0, finish null) a relace
+  // po idle zůstala stát — guard dosud neměl větev pro chybu zprávy → dead end. Po idle proto pošle
+  // výzvu zopakovat volání správně, nejvýš 2× za hodinu na relaci (model je nedeterministický).
+  const TOOLVAL = /tool call validation failed|did not match schema|not in request\.tools/i;
   const toCompact = new Map(); // sessionID → { providerID, modelID }
   const compacted = new Map(); // sessionID → [časy]
+  const compactionBlocked = new Map(); // sessionID → čas, kdy guard vypnul syntetickou zprávu po kompresi (IT 12)
+  // Dočasný limit viditelný jen jako událost session.error: v binárce 1.19.5 SessionProcessor.halt u
+  // InvalidRequest (413) chybu NE NAPISZE na assistant zprávu (jen ji publikuje jako událost), takže hook
+  // experimental.compaction.autocontinue nedostane v input.message žádnou chybu. Guard si proto limit
+  // zapamatuje tady a hook si ho přečte (okno 120 s — kompresi předchází shrnující LLM volání).
+  const transientSeen = new Map(); // sessionID → čas poslední dočasné chyby limitu
+  const toolvalSeen = new Map(); // sessionID → čas poslední session.error s validací nástrojů (F9)
+  const toolvalSent = new Map(); // sessionID → [časy] pokračování po chybě validace nástrojů (F9, max 2×/hod)
   // Výstupní limit (finish „length“, např. 8192 tokenů spotřebovaných na uvažování, bez nástroje): OpenCode 1.19.5
   // pak relaci ukončí a uživatel musí napsat „pokračuj“. Guard to udělá sám: po idle relace pošle pokračování
   // se stejným modelem a agentem. Nejvýš 2× za 10 min na relaci (smyčka by jinak nikdy neskončila).
@@ -80,6 +103,12 @@ export const CzekGuard = async (ctx, options) => {
   const zenAborted = new Set(); // relace, kde opakování na Zen zastavil guard (ne uživatel)
   const ZEN_TEXT = (why) => `The previous model (a free OpenCode Zen model) stopped: ${String(why).replace(/[.\s]+$/, '')}. czek-ai switched this chat to its Max tier. Continue the task exactly where it stopped; do not repeat steps that already finished.`;
   const STALLED_TEXT = 'The model stopped responding in the middle of your previous step, so that step was cancelled. Continue the task from where it stopped (repeat the last tool call if it did not run).';
+  // Falešné přetečení (IT 12): guard vypnul syntetickou zprávu po kompresi (hook experimental.compaction.autocontinue)
+  // a pokud OpenCode sám nepokračuje, relace po kompresi zůstane stát → guard pošle pokračování s shrnutím.
+  const COMPACTION_TEXT = 'The conversation was compacted after a temporary provider rate limit (this was not a context overflow and no media was removed). The summary above is the full context. Continue the task exactly where it stopped; do not repeat steps that already finished.';
+  // F9: neplatné volání nástroje odmítnuté providerelem (validace schématu / nástroj není v request.tools).
+  // OpenCode u cesty „chyba na assistant zprávě“ relaci ukončí; guard pošle výzvu zopakovat volání správně.
+  const TOOLVAL_TEXT = 'Your previous tool call was rejected by validation before it ran (the parameters did not match the tool schema, or the tool is not available). Nothing was executed and the task is not done. Make the call again correctly: use only tools that are actually available and pass every required parameter with the right type and name. If you truly cannot proceed, say what is missing instead of stopping.';
   const BROKEN_TEXT = (n) => `The project still does not compile: the last check after your edit reported ${n} error${n > 1 ? 's' : ''}, so the task is not finished. Continue fixing ${n > 1 ? 'them' : 'it'} now, using the full compiler message from that check (read its note/help lines). If you truly cannot go on without the user, ask one concrete question instead of stopping.`;
   // Slíbil, ale nic neudělal: uživatel zadal úkol („udělej mi web“), model napsal „jasně, tady to máš“ / „hotovo“
   // (nebo kód jen do chatu) a skončil bez jediného nástroje → v projektu nic nevzniklo. Hlášení 25. 11. (kamarád
@@ -89,22 +118,40 @@ export const CzekGuard = async (ctx, options) => {
   const REFUSE = /neud[eě]l[aá]m|nem[uů][zž]u|nemohu|nepom[uů][zž]u|can'?t help|cannot|won'?t|i'?m (not able|unable)|unable to/i;
   const PROMISED_TEXT = 'You answered as if the task was done (or showed code in the chat), but you did not call any tool, so nothing was created or changed in the project. Do the task now with your tools: write/edit the files and run what is needed. If you truly need something from the user first, ask one concrete question.';
   const askOf = new Map(); // sessionID → { action: zadání uživatele je úkol, tool: v tomto kole proběhl nástroj, sent }
+  // IT 17 (nález IT 16 / běh 0715): zprávy, které guard sám odeslal (autoContinue). OpenCode je zpracuje
+  // jako nové zprávy a chat.message na ně jinak přepíše askOf — TEXT continuationů obsahuje „Make the
+  // call again…“ → ACTION_ASK=true a odpověď modelu „Hotovo…“ po nich spustila falešnou větev promised
+  // (3. request providera). Tyto zprávy proto askOf nenastavují (prefixový regex níže zůstává fallback).
+  const guardSent = new Map(); // sessionID → [{ text, at }]
   // Presety chatu (presets.mjs): agent zprávy uživatele → plán + skills presetu do systémového promptu relace.
   const presets = opts.presets === false ? {} : loadPresets(opts.presetsFile); // presetsFile jen pro testy
   const presetOf = new Map(); // sessionID → agent presetu
   const teacherFile = opts.teacherFile; // jen pro testy (jinak teacher.json vedle pluginu)
   const teacherAdopted = new Map(); // sessionID → stav z přepnutí v rozepsaném chatu (pending)
   const teacherSeen = new Map(); // sessionID → naposledy použitý stav (log jen při změně)
+  const extrasFile = opts.extrasFile; // jen pro testy (jinak preset-extras.json vedle pluginu)
+  const extrasAdopted = new Map(); // sessionID → přidané presety z rozepsaného chatu (pending)
+  const extrasSeen = new Map(); // sessionID → naposledy zalogovaná kombinace
   const autoContinue = (id, la, why = 'length') => {
     if (!la.providerID || !la.modelID) return;
     const now = Date.now();
     const recent = (continued.get(id) || []).filter((t) => now - t < 600000);
     const model = { providerID: la.providerID, modelID: la.modelID };
-    if (recent.length >= 2) { glog('continue-skip', `automatické pokračování relace ${id} přeskočeno: už 2× za 10 min`, { session: id, ...model, count: recent.length }); return; }
+    if (recent.length >= 2) { glog('continue-skip', `automatické pokračování relace ${id} přeskočeno: už 2× za 10 min`, { session: id, ...model, count: recent.length, why }); return; }
     if (why === 'broken') {
       const hour = (brokenSent.get(id) || []).filter((t) => now - t < 3600000);
       if (hour.length >= 3) { glog('continue-skip', `pokračování relace ${id} s chybami překladu přeskočeno: už 3× za hodinu`, { session: id, ...model, count: hour.length }); return; }
       brokenSent.set(id, [...hour, now]);
+    }
+    if (why === 'toolval') {
+      const all = toolvalSent.get(id) || [];
+      // IT 16: OpenCode u stavu chyby předložil message.updated vícekrát a poslalo víc idle událostí
+      // (baseline IT 15/16: 2× do 5–6 ms → 2× TOOLVAL_TEXT a 3. request providera). Deduplikace:
+      // pokračování do 2 s od posledního na stejnou relaci přeskočí.
+      if (all.length && now - all[all.length - 1] < 2000) { glog('continue-skip', `duplicitní idlová událost relace ${id} do 2 s od pokračování po chybě validace nástrojů → přeskočeno`, { session: id, ...model, why }); return; }
+      const hour = all.filter((t) => now - t < 3600000);
+      if (hour.length >= 2) { glog('continue-skip', `pokračování relace ${id} po chybě validace nástrojů přeskočeno: už 2× za hodinu`, { session: id, ...model, count: hour.length, why }); return; }
+      toolvalSent.set(id, [...hour, now]);
     }
     continued.set(id, [...recent, now]);
     const errs = broken.get(id) || 0;
@@ -112,9 +159,15 @@ export const CzekGuard = async (ctx, options) => {
       : why === 'tooltext' ? `odpověď relace ${id} obsahovala volání nástroje jako text → posílám výzvu zavolat ho správně (${recent.length + 1}. za 10 min)`
       : why === 'zen' ? `free model Zen v relaci ${id} skončil (${la.zenWhy}) → pokračuji na tieru Max ${model.providerID}/${model.modelID} (${recent.length + 1}. za 10 min)`
       : why === 'stalled' ? `model v relaci ${id} zmlkl uprostřed odpovědi (závod modelů krok ukončil) → posílám pokračování (${recent.length + 1}. za 10 min)`
+      : why === 'toolval' ? `relace ${id}: předchozí volání nástroje odmítl provider (validace schématu / nástroj není k dispozici) → posílám výzvu zopakovat ho správně (${recent.length + 1}. za 10 min)`
+      : why === 'compaction' ? `relace ${id} po kompresi (falešné přetečení, syntetická zpráva vypnuta) zůstala stát → posílám pokračování se shrnutím (${recent.length + 1}. za 10 min)`
       : why === 'broken' ? `relace ${id} skončila, ale projekt nejde přeložit (${errs} chyb po posledním editu) → posílám pokračování (${recent.length + 1}. za 10 min)`
         : `odpověď relace ${id} skončila limitem výstupu → posílám pokračování (${recent.length + 1}. za 10 min)`, { session: id, ...model, agent: la.agent, count: recent.length + 1, why, ...(why === 'broken' ? { errors: errs } : {}) });
-    const text = why === 'zen' ? ZEN_TEXT(la.zenWhy) : why === 'promised' ? PROMISED_TEXT : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : CONTINUE_TEXT;
+    const text = why === 'zen' ? ZEN_TEXT(la.zenWhy) : why === 'promised' ? PROMISED_TEXT : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
+    // zprávu, kterou guard sám odesílá, si zapamatuj: chat.message na ni nesmí přepsat askOf (IT 17)
+    const own = (guardSent.get(id) || []).filter((g) => now - g.at < 600000).slice(-4);
+    guardSent.set(id, [...own, { text, at: now }]);
+    if (guardSent.size > 200) guardSent.delete(guardSent.keys().next().value);
     // až po doběhnutí obsluhy události; promptAsync jen odešle zprávu a hned vrátí (neblokuje hook)
     setTimeout(() => { ctx?.client?.session?.promptAsync({ path: { id }, body: { parts: [{ type: 'text', text }], model, ...(la.agent ? { agent: la.agent } : {}) } }).catch((e) => glog('continue-error', `pokračování relace ${id} selhalo: ${e?.message || e}`, { session: id })); }, 300);
   };
@@ -137,11 +190,19 @@ export const CzekGuard = async (ctx, options) => {
       ? 'guard glob/grep se nenasadil: plugin @opencode-ai/plugin nenačten → OpenCode použije vestavěné hledání (bez stropu, bez vyloučení node_modules/target)'
       : 'guard glob/grep se nenasadil: ripgrep nenalezen (PATH ani opencode/bin v ~/.local/share či ~/.cache) → OpenCode použije vestavěné hledání (bez stropu, bez vyloučení node_modules/target)',
     { rg: findRg() || null });
+  } else if (opts.search !== false && pluginApiWasShim()) {
+    // balíček @opencode-ai/plugin/zod není na disku → schéma nástrojů staví shim (viz search.mjs); žádné čekání
+    glog('search-shim', 'guard glob/grep nasazené přes schema shim (@opencode-ai/plugin/zod není na disku) → OpenCode vloží prosté JSON Schema; pole optional budou v required (advisory), po restartu s balíčkem se použije pravé zod');
   }
   // look: snímek okna appky + popis od modelu s viděním (look.mjs); look:false vypne
   if (opts.look !== false && process.platform === 'win32') {
     const plug = await loadPluginApi().catch(() => null);
     if (plug?.tool?.schema) tools.look = lookTool(plug, ctx, { lastApp: (id) => lastApp.get(id) || null });
+  }
+  // design: plátno czek-ai (design.mjs); design:false vypne. Jen když běží v czek-ai (CZEK_DESIGN_URL) nebo v testu.
+  if (opts.design !== false && (process.env.CZEK_DESIGN_URL || opts.designUrl)) {
+    const plug = await loadPluginApi().catch(() => null);
+    if (plug?.tool?.schema) tools.design = designTool(plug, ctx, { designUrl: () => opts.designUrl || process.env.CZEK_DESIGN_URL });
   }
   return {
     ...(Object.keys(tools).length ? { tool: tools } : {}),
@@ -157,7 +218,10 @@ export const CzekGuard = async (ctx, options) => {
       // zadání uživatele: je to úkol? (výzvy guardu samotného se nepočítají – kolo pokračuje)
       if (input?.sessionID) {
         const said = (output?.parts || []).filter((p) => p?.type === 'text' && !p.synthetic).map((p) => p.text || '').join(' ');
-        if (said && !said.startsWith('You answered as if') && !/^(Your previous reply|The model stopped|The project still)/.test(said)) askOf.set(input.sessionID, { action: ACTION_ASK.test(said), tool: false, sent: false });
+        // IT 17: zprávy odeslané guardem (guardSent) askOf nepřepisují – jejich text („Make the call
+        // again…") jinak nastavil action=true a odpověď „Hotovo…“ spustila falešné promised (běh 0715)
+        const fromGuard = !!said && (guardSent.get(input.sessionID) || []).some((g) => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
+        if (said && !fromGuard && !said.startsWith('You answered as if') && !/^(Your previous reply|The model stopped|The project still|The conversation was compacted)/.test(said)) askOf.set(input.sessionID, { action: ACTION_ASK.test(said), tool: false, sent: false });
         if (askOf.size > 200) askOf.delete(askOf.keys().next().value);
       }
       // pravidla učitele: rozepsaný chat přepnutý před 1. zprávou → stav převezme tahle relace
@@ -166,6 +230,14 @@ export const CzekGuard = async (ctx, options) => {
         if (t?.pending && sessionState(t, input.sessionID, teacherAdopted) === undefined && Date.now() - t.pending.at < 15 * 60e3) {
           teacherAdopted.set(input.sessionID, t.pending.on);
           if (teacherAdopted.size > 200) teacherAdopted.delete(teacherAdopted.keys().next().value);
+        }
+      }
+      // kombinace presetů: výběr v rozepsaném chatu → převezme první zpráva relace
+      if (input?.sessionID) {
+        const x = loadExtras(extrasFile);
+        if (x?.pending && !Object.prototype.hasOwnProperty.call(x.sessions, input.sessionID) && !extrasAdopted.has(input.sessionID) && Date.now() - x.pending.at < 15 * 60e3) {
+          extrasAdopted.set(input.sessionID, x.pending.extras);
+          if (extrasAdopted.size > 200) extrasAdopted.delete(extrasAdopted.keys().next().value);
         }
       }
       // preset relace = agent zprávy uživatele (přepnutí na jiného agenta, např. build, preset vypne)
@@ -203,6 +275,34 @@ export const CzekGuard = async (ctx, options) => {
       const a = input?.sessionID ? presetOf.get(input.sessionID) : null;
       const p = a ? presets[a] : null;
       if (p) output.system.push(presetBlock(p));
+      // přidané presety (kombinace): každý svůj blok, primární při rozporu vyhrává; duplicita primárního se přeskočí
+      if (input?.sessionID) {
+        const extra = extrasOf(loadExtras(extrasFile), input.sessionID, extrasAdopted).filter((x) => x !== a && presets[x]);
+        for (const x of extra) output.system.push(extraBlock(presets[x], p));
+        const key = extra.join('+');
+        if ((extrasSeen.get(input.sessionID) || '') !== key) {
+          glog('preset-combo', `relace ${input.sessionID}: ${extra.length ? 'kombinace ' + [p?.name, ...extra.map((x) => presets[x].name)].filter(Boolean).join(' + ') : 'bez přidaných presetů'}`, { session: input.sessionID, primary: p?.id || null, extras: extra.map((x) => presets[x].id) });
+          extrasSeen.set(input.sessionID, key);
+          if (extrasSeen.size > 200) extrasSeen.delete(extrasSeen.keys().next().value);
+        }
+      }
+    },
+    // Po kompresi se OpenCode ptá pluginu hookem experimental.compaction.autocontinue, jestli má vpravit
+    // syntetickou user zprávu („The previous request exceeded the provider's size limit due to large media
+    // attachments. The conversation was compacted and media files were removed from context…“ + „Continue if
+    // you have next steps…“) — v binárce 1.19.5 offset ~125511900; když výsledek .enabled, zpráva se vpraví.
+    // U falešného přetečení (dočasný limit poskytovatele, např. Groq 413 TPM — IT 11) zprávu model odkloní
+    // (mluví o přílohách, ztrácí práci — IT 10: 2/2, IT 11: 3/3). Guard ji v takovém případě vypne a po idle
+    // relaci pokračuje sám (níže); u skutečného přetečení (bez chyby nebo overflow chyba) nechá běžet.
+    'experimental.compaction.autocontinue': async (input, output) => {
+      if (!output || typeof output !== 'object') return;
+      const sid = input?.sessionID;
+      const err = JSON.stringify(input?.message?.error ?? null);
+      const seen = sid ? Date.now() - (transientSeen.get(sid) || 0) < 120000 : false;
+      if (!TRANSIENT.test(err) && !seen) return;
+      output.enabled = false;
+      if (sid) compactionBlocked.set(sid, Date.now());
+      glog('compaction-guard', `syntetická zpráva po kompresi vypnuta: relace ${sid} narazila na dočasný limit poskytovatele (${TRANSIENT.test(err) ? 'chyba zprávy' : 'událost session.error'}${input?.overflow === true ? ', overflow' : ''})`, { session: sid, overflow: input?.overflow === true });
     },
     'tool.execute.before': async (input, output) => {
       pending.set(input.callID, output.args);
@@ -275,11 +375,33 @@ export const CzekGuard = async (ctx, options) => {
           zenFail.set(m.sessionID, String(m.error?.data?.message || m.error?.name || 'error').replace(/s+/g, ' ').slice(0, 200));
           if (zenFail.size > 200) zenFail.delete(zenFail.keys().next().value);
         }
-        if (m?.role === 'assistant' && m.sessionID) lastAsst.set(m.sessionID, { id: m.id, finish: m.finish, providerID: m.providerID, modelID: m.modelID, agent: m.mode, stalled: /stream_stalled/.test(JSON.stringify(m.error || '')) });
-        if (m?.role === 'assistant' && m.error && m.error.name !== 'ContextOverflowError' && m.providerID && m.modelID
+        if (m?.role === 'assistant' && m.sessionID) lastAsst.set(m.sessionID, { id: m.id, finish: m.finish, providerID: m.providerID, modelID: m.modelID, agent: m.mode, stalled: /stream_stalled/.test(JSON.stringify(m.error || '')), toolval: TOOLVAL.test(JSON.stringify(m.error || '')) });
+        // Dočasný limit poskytovatele (Groq 413 TPM, IT 11) ≠ přetečení kontextu → neglogovat jako overflow a
+        // nekrátit; OpenCode si z toho může udělat kompresi, hook výše vypne syntetickou zprávu a po idle
+        // pokračuje guard sám (níže). Jen záznam, ať je limit v logu vidět.
+        if (m?.role === 'assistant' && m.sessionID && m.error && m.error.name !== 'ContextOverflowError' && TRANSIENT.test(JSON.stringify(m.error))) {
+          glog('rate-limit', `dočasný limit poskytovatele (${m.providerID}/${m.modelID}): ${String(m.error?.data?.message || m.error?.name).replace(/\s+/g, ' ').slice(0, 160)}`, { session: m.sessionID, error: m.error });
+        } else if (m?.role === 'assistant' && m.error && m.error.name !== 'ContextOverflowError' && m.providerID && m.modelID
           && OVERFLOW.test(JSON.stringify(m.error))) {
           toCompact.set(m.sessionID, { providerID: m.providerID, modelID: m.modelID });
           glog('overflow', `přetečení kontextu, které OpenCode nepozná (${m.providerID}/${m.modelID}): ${m.error?.data?.message || m.error?.name} → zkrátím, až relace stojí`, { session: m.sessionID, error: m.error });
+        }
+        // model po kompresi reálně odpověděl → OpenCode pokračoval sám → obnova guardu níže není potřeba
+        if (m?.role === 'assistant' && !m.summary && m.sessionID) compactionBlocked.delete(m.sessionID);
+        return;
+      }
+      // Dočasný limit poskytovatele (Groq 413 TPM, IT 11/12): halt() u InvalidRequest chybu nezapíše do
+      // zprávy, ale publikuje ji jako událost session.error → zapamatuj si ji pro hook autocontinue níže.
+      if (event?.type === 'session.error') {
+        const p = event.properties;
+        if (p?.sessionID && p.error && TRANSIENT.test(JSON.stringify(p.error))) {
+          transientSeen.set(p.sessionID, Date.now());
+          if (transientSeen.size > 200) transientSeen.delete(transientSeen.keys().next().value);
+          glog('rate-limit', `dočasný limit poskytovatele (${String(p.error?.name || 'error')}): ${String(p.error?.data?.message || p.error?.message || '').replace(/\s+/g, ' ').slice(0, 160)}`, { session: p.sessionID });
+        } else if (p?.sessionID && p.error && TOOLVAL.test(JSON.stringify(p.error))) {
+          // F9: invalid_request_error s validací nástrojů OpenCode 1.19.5 u některých cest nezapíše do
+          // zprávy, jen ji publikuje jako událost → zapamatuj si ji pro větev idle níže (okno 120 s).
+          toolvalSeen.set(p.sessionID, Date.now());
         }
         return;
       }
@@ -290,12 +412,15 @@ export const CzekGuard = async (ctx, options) => {
         if (st?.type === 'idle') {
           const la = lastAsst.get(id);
           lastAsst.delete(id);
+          const contBefore = (continued.get(id) || []).length;
           const zenWhy = zenFail.get(id);
           zenFail.delete(id); zenAborted.delete(id);
           if (zenWhy && !overflowIdle) autoContinue(id, { ...(la || {}), ...ZEN_FALLBACK, zenWhy }, 'zen');
           else if (la?.finish === 'length' && !overflowIdle) autoContinue(id, la);
           // vítěz závodu modelů zmlkl uprostřed odpovědi a proxy krok ukončila chybou (src/race.js) → pokračovat
           else if (la?.stalled && !overflowIdle) autoContinue(id, la, 'stalled');
+          // F9: neplatné volání nástroje odmítnutá validací providera → relace po idle stojí → vyzvat k opakování
+          else if ((la?.toolval || Date.now() - (toolvalSeen.get(id) || 0) < 120000) && !overflowIdle) { toolvalSeen.delete(id); autoContinue(id, la || {}, 'toolval'); }
           else if (la?.finish === 'stop' && !overflowIdle) {
             const rec = partsOf.get(id);
             const text = rec && rec.messageID === la.id && !rec.tool ? [...rec.texts.values()].join(' ') : null;
@@ -305,6 +430,15 @@ export const CzekGuard = async (ctx, options) => {
             else if (text != null && ask?.action && !ask.tool && !ask.sent && la.agent !== 'plan' && PROMISE.test(text) && !REFUSE.test(text) && !/\?\s*$/.test(text.trim())) { ask.sent = true; autoContinue(id, la, 'promised'); }
             // projekt nejde přeložit a model se uživatele neptá → pokračovat
             else if (text != null && broken.get(id) > 0 && !/\?\s*$/.test(text.trim())) autoContinue(id, la, 'broken');
+          }
+          // Falešné přetečení (IT 12): kompresi guard podstoupil, ale syntetickou zprávu „media attachments“
+          // vypnul (hook experimental.compaction.autocontinue výše — dočasný limit poskytovatele). Pokud relace
+          // zůstala stát bez toho, že by model po kompresi reálně odpověděl (marker smaže message.updated níže),
+          // OpenCode sám nepokračuje → guard pošle pokračování se shrnutím (autoContinue sám hlídá max 2×/10 min).
+          const cb = compactionBlocked.get(id);
+          if (cb && Date.now() - cb < 600000 && !overflowIdle && (continued.get(id) || []).length === contBefore) {
+            compactionBlocked.delete(id);
+            autoContinue(id, la || {}, 'compaction');
           }
           partsOf.delete(id);
         }

@@ -1,0 +1,104 @@
+// CELÁ appka ze zdrojáků (skrytě, dočasný profil i projekt): plátno czek-ai = FigCraft v panelu okna OpenCode.
+//  1) webové vydání FigCraftu (FIGCRAFT_WEB = rozbalená složka, jinak se stáhne a ověří SHA-256) se servíruje appkou;
+//  2) API nástroje design (jako z guardu): new (šablona), run node.create, batch, inspect, screenshot (PNG), status;
+//     panel se sám otevře v okně OpenCode (iframe vedle chatu, ne nové okno), dokument se uloží do <projekt>/design;
+//  3) Ctrl+S v editoru (uložení uživatelem) → soubor v projektu; znovuotevření okna otevře návrh projektu.
+// Snímek: docs/research/2026-12-02-design/figcraft-panel.png.
+//   OPENCODE_BIN=<opencode> [FIGCRAFT_WEB=<rozbalené figcraft-web-0.19.0>] node test/app-design.js
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const cdp = require('./app-cdp');
+
+const OC_PORT = Number(process.env.DESIGN_OC_PORT) || 4461;
+const CDP = Number(process.env.DESIGN_CDP_PORT) || 9367;
+const root = path.join(__dirname, '..');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-appdesign-'));
+const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
+const ud = x('userdata');
+const proj = fs.realpathSync.native(x('proj'));
+fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true, lastCwd: proj }));
+if (process.env.FIGCRAFT_WEB) fs.cpSync(process.env.FIGCRAFT_WEB, path.join(ud, 'figcraft-web', require('../src/figcraft').VERSION), { recursive: true });
+const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
+  ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_HIDDEN: '1', ZDARMA_DEBUG: '1' };
+delete env.OPENCODE_CONFIG_DIR;
+const OC = `127.0.0.1:${OC_PORT}`;
+const out = path.join(root, 'docs', 'research', '2026-12-02-design');
+fs.mkdirSync(out, { recursive: true });
+const readLog = () => { for (const f of ['zdarma.log', 'czek-ai.log']) { const p = path.join(ud, f); if (fs.existsSync(p)) return fs.readFileSync(p, 'utf8'); } return ''; };
+const evAt = (part, expr) => Promise.race([cdp.evaluate(CDP, part, expr), wait(10000).then(() => ({ err: 'cdp timeout' }))]).catch((e) => ({ err: e.message }));
+
+(async () => {
+  const child = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  let exited = null;
+  child.on('exit', (c, s) => { exited = { c, s }; });
+  try {
+    let info = null;
+    for (let i = 0; i < 240 && !info; i++) { await wait(500); try { info = JSON.parse(fs.readFileSync(path.join(ud, 'design.json'), 'utf8')); } catch {} if (exited) break; }
+    assert.ok(info?.api, 'design.json s adresou API');
+    let box = false;
+    const toProj = () => evAt(OC, `location.href = '/' + btoa(unescape(encodeURIComponent(${JSON.stringify(proj)}))).split('+').join('-').split('/').join('_').replace(/=+$/, '') + '/session'`);
+    for (let i = 0; i < 240 && !box; i++) { await wait(1000); box = await evAt(OC, `!!document.querySelector('[aria-label="Prompt"], form [contenteditable="true"]')`) === true; if (!box && i >= 20 && i % 30 === 20) await toProj(); }
+    console.log('okno OpenCode s polem promptu:', box);
+    const btn = await evAt(OC, `(() => { const b = document.querySelector('[data-czek-fc-btn]'); return b ? { text: b.textContent, shown: b.getBoundingClientRect().width > 0 } : null; })()`);
+    console.log('tlačítko Plátno:', JSON.stringify(btn));
+    assert.ok(btn?.shown, 'tlačítko Plátno v okně OpenCode');
+    const api = async (action, body) => { const t = Date.now(); const r = await (await fetch(`${info.api}/${action}`, { method: 'POST', body: JSON.stringify({ dir: proj, ...body }) })).json(); console.log(`  ${action} ${Date.now() - t} ms: ${String(r.text || r.error).replace(/\s+/g, ' ').slice(0, 220)}`); return r; };
+
+    const n = await api('new', { template: 'landing-page' });
+    assert.ok(!n.error, n.error);
+    const panel = await evAt(OC, `(() => { const d = document.querySelector('[data-czek-fc]'); const f = d && d.querySelector('iframe'); const r = d && d.getBoundingClientRect(); return { open: document.documentElement.classList.contains('czek-fc-open'), iframe: !!f, src: f && f.src.replace(/fc\\/[0-9a-f]+/, 'fc/<t>'), w: r && Math.round(r.width), vw: innerWidth, bodyW: Math.round(document.body.getBoundingClientRect().width) }; })()`);
+    console.log('panel:', JSON.stringify(panel));
+    assert.ok(panel.open && panel.iframe && /index\.html\?control/.test(panel.src), 'FigCraft v panelu okna OpenCode');
+    assert.ok(panel.bodyW + panel.w <= panel.vw + 2, 'chat se zúžil, panel ho nepřekrývá');
+    assert.match(n.text, /saved to design\/Landing page\.figcraft/);
+    const saved = path.join(proj, 'design', 'Landing page.figcraft');
+    assert.ok(fs.statSync(saved).size > 5000, 'dokument uložen do projektu');
+    const r1 = await api('run', { command: 'node.create', params: { type: 'frame', name: 'Telefon', x: 2000, y: 0, width: 390, height: 844, props: { fill: '#F4F1EA' } } });
+    const fid = JSON.parse(r1.text.split('\n')[0]).id;
+    assert.ok(Number.isInteger(fid), 'node.create vrátil id');
+    const r2 = await api('batch', { label: 'Nadpis', commands: [{ command: 'node.create', as: 't', params: { type: 'text', parent: fid, x: 24, y: 80, text: 'Kavárna U Rohu', props: { fontSize: 40 } } }, { command: 'node.set', params: { ids: [{ $ref: 't' }], props: { name: 'Nadpis' } } }] });
+    assert.ok(!r2.error, r2.error);
+    const ins = await api('inspect', { id: fid, depth: 2 });
+    assert.ok(/"name":"Telefon"/.test(ins.text) && /"name":"Nadpis"/.test(ins.text) && /Kavárna U Rohu/.test(ins.text), 'inspect vidí rám a text');
+    const cm = await api('commands', { filter: 'inspect.code' });
+    assert.match(cm.text, /inspect\.code/);
+    const sh = await api('screenshot', { ids: [fid], scale: 1 });
+    const png = sh.png;
+    assert.ok(png && fs.statSync(png).size > 3000, 'PNG render rámu');
+    fs.copyFileSync(png, path.join(out, 'figcraft-render.png'));
+    const st = await api('status', {});
+    assert.match(st.text, /design\/Landing page\.figcraft/);
+    assert.match(st.text, /"name":"Telefon"/);
+    const code = await api('run', { command: 'inspect.code', params: { id: fid, language: 'html' } });
+    assert.match(code.text, /Kavárna U Rohu/, 'Developer Mode: HTML z rámu');
+    await wait(1200);
+    await cdp.shot(CDP, OC, path.join(out, 'figcraft-panel.png')).catch((e) => console.log('snímek:', e.message));
+    // uložení uživatelem: Ctrl+S v editoru → soubor v projektu
+    const mtime = fs.statSync(saved).mtimeMs;
+    await api('raw', { method: 'engine.execute', params: { command: 'node.set', params: { ids: [fid], props: { name: 'Telefon (uživatel)' } } } }); // změna bez automatického uložení (jako ruční úprava)
+    await api('raw', { method: 'ui.key', params: { key: 'S', cmd: true } });
+    let after = mtime;
+    for (let i = 0; i < 20 && after === mtime; i++) { await wait(500); after = fs.statSync(saved).mtimeMs; }
+    console.log('Ctrl+S → soubor v projektu:', after !== mtime);
+    if (after === mtime) {
+      const fr = (await cdp.targets(CDP)).find((tg) => /\/fc\/[0-9a-f]+\/index\.html/.test(tg.url));
+      const d = fr && await cdp.call(fr, 'Runtime.evaluate', { expression: 'Promise.all([figcraft.files(), figcraft.uiInspect({}).then((u) => JSON.stringify(u).slice(0, 1500))]).then((x) => JSON.stringify(x))', awaitPromise: true, returnByValue: true });
+      console.log('ladění:', fr ? JSON.stringify(d.result?.value || d).slice(0, 1800) : 'rám není cíl CDP');
+    }
+    assert.notStrictEqual(after, mtime, 'Ctrl+S v editoru uložil do projektu');
+    const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|TypeError|ReferenceError/i.test(l));
+    console.log('chyby v logu:', errs.length); for (const e of errs.slice(0, 8)) console.log('  ', e.slice(0, 300));
+    assert.deepStrictEqual(errs, [], 'žádné chyby v logu');
+    console.log('app-design OK');
+  } finally {
+    try { if (process.platform === 'win32') require('child_process').execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-child.pid, 'SIGTERM'); } catch {}
+    await wait(2500);
+    if (!process.env.KEEP_TMP) setTimeout(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} }, 500);
+  }
+  process.exit(0);
+})().catch((e) => { console.error('app-design FAILED:', e.message); try { console.error(readLog().split('\n').filter((l) => /plátno|fc:|figcraft|design/i.test(l)).slice(-20).join('\n').slice(0, 4000)); } catch {} process.exit(1); });

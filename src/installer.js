@@ -227,6 +227,47 @@ async function fetchVerified(what, url, sha256, progress, signal) {
   return buf;
 }
 
+// ---------------------------------------------------------------- ripgrep (Linux x64)
+// czek-guard nasazuje glob/grep (strop času, vyloučení node_modules/target) jen s ripgrepem (src/guard/search.mjs
+// findRg). Na Windows si rg stáhne OpenCode sám, OpenCode 1.19.5 na Linuxu ale hledá vlastním fff a rg nestahuje →
+// guard glob/grep se na Linuxu od 1. 12. nenasadil ani jednou (log appky 5. 12.). Stejná verze, jakou má v sobě
+// OpenCode (ripgrep 15.1.0, 22. 10. 2025), součet z oficiálního .sha256 vedle souboru na GitHubu.
+const RG = {
+  version: '15.1.0',
+  linuxSha256: '1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599',
+  linuxUrl: () => `https://github.com/BurntSushi/ripgrep/releases/download/${RG.version}/ripgrep-${RG.version}-x86_64-unknown-linux-musl.tar.gz`,
+};
+const isExe = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+/** Kam rg patří a kde ho guard hledá (stejné pořadí jako findRg v src/guard/search.mjs). */
+function rgPaths(env = process.env) {
+  const home = require('os').homedir();
+  const name = process.platform === 'win32' ? 'rg.exe' : 'rg';
+  const target = path.join(env.XDG_CACHE_HOME || path.join(home, '.cache'), 'opencode', 'bin', name);
+  const found = [...String(env.PATH || '').split(path.delimiter).filter(Boolean).map((d) => path.join(d, name)),
+    path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'opencode', 'bin', name), target].find(isExe) || null;
+  return { target, found };
+}
+/**
+ * Na Linuxu x64 doplní ripgrep do ~/.cache/opencode/bin/rg (XDG_CACHE_HOME), když ho guard nikde nenajde.
+ * Vrací cestu k rg, nebo null (jiný systém / chyba – appka jede dál, guard pak nechá vestavěné hledání).
+ */
+async function ensureRipgrep(o = {}) {
+  const env = o.env || process.env;
+  const { target, found } = rgPaths(env);
+  if (found) return found;
+  if (process.platform !== 'linux' || process.arch !== 'x64') return null;
+  const buf = await fetchVerified('ripgrep', o.url || RG.linuxUrl(), o.sha256 || RG.linuxSha256, o.onProgress || (() => {}), o.signal);
+  const exe = untarFile(zlib.gunzipSync(buf), `ripgrep-${RG.version}-x86_64-unknown-linux-musl/rg`);
+  if (!exe) throw new Error('v archivu ripgrep chybí rg');
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const part = target + '.part';
+  fs.writeFileSync(part, exe, { mode: 0o755 });
+  const v = spawnSync(part, ['--version'], { encoding: 'utf8', timeout: 15000 }).stdout || '';
+  if (!v.startsWith('ripgrep ' + RG.version)) { rmrf(part); throw new Error('stažený ripgrep se nespustil'); }
+  fs.renameSync(part, target);
+  return target;
+}
+
 /** Přenosný Node.js do dir (dir/node.exe + npm). Bez instalace, bez admina, nic v PATH. */
 async function installNode(o) {
   const progress = o.onProgress || (() => {});
@@ -519,4 +560,4 @@ async function extractOmniTar(tarFile, o) {
   return path.join(o.dir, 'node_modules', 'omniroute');
 }
 
-module.exports = { renameRetry, classTar, cpSyncBroken, prepareClassCache, findClassCache, setClassCache, OC_INTEGRITY, installOpencode, installNode, installGit, installOmniroute, untarFile, supportsAvx2, binVersion, OC_VERSION, NODE, GIT, OMNI_VERSION, OMNI_META, OMNI_PKGS, OMNI_BYTES, OMNI_SCRIPTS };
+module.exports = { ensureRipgrep, rgPaths, RG, npmCliFor, renameRetry, classTar, cpSyncBroken, prepareClassCache, findClassCache, setClassCache, OC_INTEGRITY, installOpencode, installNode, installGit, installOmniroute, untarFile, supportsAvx2, binVersion, OC_VERSION, NODE, GIT, OMNI_VERSION, OMNI_META, OMNI_PKGS, OMNI_BYTES, OMNI_SCRIPTS };

@@ -5,6 +5,8 @@
 //  - změny mimo kód appky (docs/, test/, tools/…) → sloučí hned, restart netřeba;
 //  - změny kódu (src/, skills/, build/, package*.json) → použije při startu, za běhu lišta „Restartovat“;
 //  - změna závislostí → po ukončení appky pomocný skript: sloučit, npm install, spustit znovu.
+// Během aktualizace závislostí je v klonu značka .git/czek-dev-updating: další spuštění hned skončí (27. 11.: druhý
+// klik během npm install spustil starý kód, který pak spadl do starého chatového okna) a skript ukazuje okno s průběhem.
 // Jen klon se značkou .git/czek-dev-channel (pracovní repo, ze kterého běží testy, se nikdy samo nemění) a jen čistý
 // klon na větvi main bez vlastních commitů (nic se nepřepíše).
 const fs = require('fs');
@@ -15,6 +17,12 @@ const { execFile, spawn } = require('child_process');
 const MARK = 'czek-dev-channel';
 const BRANCH = 'main';
 const UP = `origin/${BRANCH}`;
+const BUSY = 'czek-dev-updating';
+const BUSY_MS = 5 * 60e3; // starší značka = skript spadl, nesmí blokovat spouštění
+const busyFile = (dir) => path.join(dir, '.git', BUSY);
+function updating(dir) {
+  try { return Date.now() - fs.statSync(busyFile(dir)).mtimeMs < BUSY_MS; } catch { return false; }
+}
 // co appka za běhu načítá ze složky (zbytek repa jsou dokumenty, testy a nástroje)
 const RUNTIME = /^(src|skills|build)\/|^package(-lock)?\.json$/;
 const DEPS = /^package(-lock)?\.json$/;
@@ -60,7 +68,7 @@ const merge = (dir) => git(dir, ['merge', '--ff-only', '--quiet', UP]);
 function helperScript({ dir, pid, exe, args = [], log }) {
   const q = (s) => `"${String(s).replace(/"/g, '')}"`;
   return [
-    '@echo off', 'chcp 65001 >nul', 'set GIT_TERMINAL_PROMPT=0', 'set GCM_INTERACTIVE=never',
+    '@echo off', 'chcp 65001 >nul', 'title czek-ai dev - aktualizace', 'echo Aktualizuji czek-ai dev, za chvili se spusti sama. Znovu nespoustej.', 'set GIT_TERMINAL_PROMPT=0', 'set GCM_INTERACTIVE=never',
     `cd /d ${q(dir)}`,
     `:wait`, `tasklist /FI "PID eq ${pid}" 2>nul | find "${pid}" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)`,
     `echo [%date% %time%] dev aktualizace se závislostmi >> ${q(log)}`,
@@ -69,6 +77,7 @@ function helperScript({ dir, pid, exe, args = [], log }) {
     `call npm install --no-audit --no-fund >> ${q(log)} 2>&1`,
     // npm umí přepsat package-lock.json jiným formátem → klon by byl „změněný“ a další aktualizace by se zastavily
     `git checkout -- package-lock.json package.json >nul 2>&1`,
+    `del /q ${q(busyFile(dir))} >nul 2>&1`,
     `start "" ${q(exe)} ${args.map(q).join(' ')}`,
     '',
   ].join('\r\n');
@@ -77,7 +86,10 @@ function helperScript({ dir, pid, exe, args = [], log }) {
 function spawnHelper(opts) {
   const file = path.join(os.tmpdir(), `czek-dev-update-${Date.now()}.cmd`);
   fs.writeFileSync(file, helperScript(opts));
-  spawn('cmd.exe', ['/c', file], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  fs.writeFileSync(busyFile(opts.dir), new Date().toISOString() + '\n');
+  // okno s průběhem (samo se zavře); hidden: testy bez oken. „start“ dá skriptu vlastní viditelnou konzoli.
+  const argv = opts.hidden ? ['/c', file] : ['/c', 'start', '/wait', '', 'cmd.exe', '/c', file];
+  spawn('cmd.exe', argv, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   return file;
 }
 
@@ -87,6 +99,7 @@ function spawnHelper(opts) {
  *   'merged' (jen dokumenty – běží se dál), nebo null (nic / nejde).
  */
 async function startup(dir, { log = () => {}, fetchMs = 6000, helper = null } = {}) {
+  if (updating(dir)) { log('[dev] právě běží aktualizace → toto spuštění končí'); return 'busy'; }
   const f = await fetch(dir, fetchMs);
   if (!f.ok) log('[dev] fetch nevyšel (použije se poslední stažený stav):', f.err);
   const s = await status(dir);
@@ -116,4 +129,4 @@ async function poll(dir, { log = () => {} } = {}) {
   return s;
 }
 
-module.exports = { MARK, RUNTIME, devRoot, git, fetch, status, merge, helperScript, spawnHelper, startup, poll };
+module.exports = { BUSY, updating, MARK, RUNTIME, devRoot, git, fetch, status, merge, helperScript, spawnHelper, startup, poll };

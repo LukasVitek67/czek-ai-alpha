@@ -62,7 +62,8 @@ assert.deepStrictEqual(Object.keys(rate), ['fast-once-failed', 'reliable-slow'])
 const repo = E.load();
 assert.ok(Object.keys(repo).length >= 5, 'src/model-evidence.json loaded');
 assert.ok(E.matcher(repo, now).test('nvidia/nemotron-3-ultra-550b-a55b'), 'Nemotron proven by measurements');
-assert.ok(!E.matcher(repo, now).test('gemini-3.8-flash'), 'unmeasured model is not proven (the old regex let it in)');
+// gemini-3.8-flash smyčka 5. 12. změřila 8/8 (IT 22) → je ověřený; nezměřený příklad proto jiný gemini flash
+assert.ok(!E.matcher(repo, now).test('gemini-2.0-flash-lite'), 'unmeasured model is not proven (the old regex let it in)');
 // úspěch za 780 s (GLM 5.3 Flash, týdenní přeměření 25. 11.) není ověření; rychlý úspěch ano
 {
   const at = new Date(now - 86400000).toISOString();

@@ -17,7 +17,7 @@ Build a functional, well-structured interactive web application (React, Vue, Sve
 7. **Build forms with validation** – Leverage `react-hook-form` + Yup, `vee-validate` for Vue, or `svelte-forms-lib`. Ensure client-side validation mirrors any server rules described.
 8. **Integrate data fetching** – Use `fetch` wrapped in a reusable service module; apply `async/await`, error handling, and abort controllers. Cache results in the store when appropriate.
 9. **Implement authentication flow** – Follow `czek-security` for token storage (httpOnly cookies or secure localStorage), route guards, and refresh logic.
-10. **Add UI states** – Insert loading spinners, error banners, and empty placeholders in every async component.
+10. **Add UI states** – Insert loading spinners, error banners, and empty placeholders in every async component. Then load `break-ui` and feed the main views worst-case data (long names, empty lists, huge numbers, missing fields); fix what breaks. Before the self-review, go through the UI against `antislop-ui` and fix every hit.
 11. **Write tests** – With `czek-testing`, create unit tests for pure functions, component snapshot tests, and integration tests for form submission and auth flow using Jest + React Testing Library / Vue Test Utils / Svelte Testing Library.
 12. **Run lint, type-check, and tests** – Execute `npm run lint`, `npm run typecheck` (if TypeScript), and `npm test`. Fix any failures.
 13. **Perform self-review** – Call `skill czek-review` to verify coding standards, accessibility (ARIA), and security best practices.

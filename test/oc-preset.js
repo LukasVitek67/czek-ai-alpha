@@ -73,7 +73,7 @@ async function run(env, proj, port, upPort, turns) {
     for (const [i, t] of [first, second].entries()) {
       for (const sys of t.sys) {
         assert.match(sys, /czek-ai preset: Web design/, `zpráva ${i + 1}: blok presetu`);
-        assert.match(sys, /`czek-frontend`, `ui-ux-pro-max`, `design-taste-frontend`/, `zpráva ${i + 1}: povinné skills`);
+        assert.ok(wd.skills.slice(0, 3).every((n) => sys.includes('`' + n + '`')), `zpráva ${i + 1}: povinné skills`);
         assert.match(sys, /## Plan/, `zpráva ${i + 1}: plán postupu`);
         assert.match(sys, /How you work \(always on\)/, `zpráva ${i + 1}: czek-method zůstává`);
         assert.ok(sys.indexOf('czek-ai preset:') > sys.length / 3, `zpráva ${i + 1}: preset je přidaný za základní prompt, ne místo něj`);

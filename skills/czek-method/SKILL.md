@@ -36,6 +36,9 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | any UI: web page, app screen, component, CSS, layout | `czek-frontend`, `impeccable`, `ui-ux-pro-max`, `frontend-design` |
 | design, mockup, wireframe, prototype, variants, design system, "on the canvas" / "na plátně" / FigCraft, design before building | `czek-design` (FigCraft via the design tool) |
 | company / shop / café / studio / SaaS / game website, "looks generic" | `design-taste-frontend` (if installed) |
+| choosing a font, font pairing, "better font" | `czek-fonts` |
+| text sizes, line height, wrapping / colour palette, dark mode, contrast / radius, shadows, icons | `better-typography` / `better-colors` / `better-ui` |
+| Apple style, native app feel, Human Interface Guidelines review | `apple-hig` |
 | UI looks generic / "AI slop" / needs polish | `unslop-ui`, `impeccable`, `antislop-ui` |
 | final anti-slop pass before handing in UI work | `antislop` (core filter), then `antislop-ui`; copy → `antislop-copywriting`; phone layout → `antislop-layoutmobile`; contrast/keyboard → `antislop-human` |
 | writing or rewriting copy: headlines, buttons, product text | `antislop-copywriting` |

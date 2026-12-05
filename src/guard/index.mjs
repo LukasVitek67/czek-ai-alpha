@@ -2,7 +2,7 @@
 // Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako plugin → tady smí být jen jeden export.
 import path from 'node:path';
 import fs from 'node:fs';
-import { Guard, SHELL_ENV } from './guard-core.mjs';
+import { Guard, SHELL_ENV, announcesNext } from './guard-core.mjs';
 import { autoCheck } from './autocheck.mjs';
 import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
@@ -117,6 +117,7 @@ export const CzekGuard = async (ctx, options) => {
   const PROMISE = /tady (to )?(m[aá][sš]|je)|hotovo|jasn[eě]|vytvo[rř](il|ím|im)|ud[eě]l(al|ám|am)|p[rř]ipravil|nap[ií][sš](u|e)|here('s| is| you go)|i('ll| will) (now )?(create|build|make|write|add|fix)|let me|sure|done|i('ve| have) (created|built|made|written|added|fixed)|```/i;
   const REFUSE = /neud[eě]l[aá]m|nem[uů][zž]u|nemohu|nepom[uů][zž]u|can'?t help|cannot|won'?t|i'?m (not able|unable)|unable to/i;
   const PROMISED_TEXT = 'You answered as if the task was done (or showed code in the chat), but you did not call any tool, so nothing was created or changed in the project. Do the task now with your tools: write/edit the files and run what is needed. If you truly need something from the user first, ask one concrete question.';
+  const ANNOUNCED_TEXT = 'You announced the next step but ended your reply without calling a tool, so the task stopped unfinished. Do that step now with your tools and keep going until everything the user asked for exists and is checked.';
   const askOf = new Map(); // sessionID → { action: zadání uživatele je úkol, tool: v tomto kole proběhl nástroj, sent }
   // IT 17 (nález IT 16 / běh 0715): zprávy, které guard sám odeslal (autoContinue). OpenCode je zpracuje
   // jako nové zprávy a chat.message na ně jinak přepíše askOf — TEXT continuationů obsahuje „Make the
@@ -156,6 +157,7 @@ export const CzekGuard = async (ctx, options) => {
     continued.set(id, [...recent, now]);
     const errs = broken.get(id) || 0;
     glog('continue', why === 'promised' ? `relace ${id}: model odpověděl, jako by úkol udělal, ale nezavolal žádný nástroj → posílám výzvu udělat ho opravdu (${recent.length + 1}. za 10 min)`
+      : why === 'announced' ? `relace ${id}: model oznámil další krok, ale skončil bez nástroje → posílám výzvu pokračovat (${recent.length + 1}. za 10 min)`
       : why === 'tooltext' ? `odpověď relace ${id} obsahovala volání nástroje jako text → posílám výzvu zavolat ho správně (${recent.length + 1}. za 10 min)`
       : why === 'zen' ? `free model Zen v relaci ${id} skončil (${la.zenWhy}) → pokračuji na tieru Max ${model.providerID}/${model.modelID} (${recent.length + 1}. za 10 min)`
       : why === 'stalled' ? `model v relaci ${id} zmlkl uprostřed odpovědi (závod modelů krok ukončil) → posílám pokračování (${recent.length + 1}. za 10 min)`
@@ -163,7 +165,7 @@ export const CzekGuard = async (ctx, options) => {
       : why === 'compaction' ? `relace ${id} po kompresi (falešné přetečení, syntetická zpráva vypnuta) zůstala stát → posílám pokračování se shrnutím (${recent.length + 1}. za 10 min)`
       : why === 'broken' ? `relace ${id} skončila, ale projekt nejde přeložit (${errs} chyb po posledním editu) → posílám pokračování (${recent.length + 1}. za 10 min)`
         : `odpověď relace ${id} skončila limitem výstupu → posílám pokračování (${recent.length + 1}. za 10 min)`, { session: id, ...model, agent: la.agent, count: recent.length + 1, why, ...(why === 'broken' ? { errors: errs } : {}) });
-    const text = why === 'zen' ? ZEN_TEXT(la.zenWhy) : why === 'promised' ? PROMISED_TEXT : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
+    const text = why === 'zen' ? ZEN_TEXT(la.zenWhy) : why === 'promised' ? PROMISED_TEXT : why === 'announced' ? ANNOUNCED_TEXT : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
     // zprávu, kterou guard sám odesílá, si zapamatuj: chat.message na ni nesmí přepsat askOf (IT 17)
     const own = (guardSent.get(id) || []).filter((g) => now - g.at < 600000).slice(-4);
     guardSent.set(id, [...own, { text, at: now }]);
@@ -221,7 +223,7 @@ export const CzekGuard = async (ctx, options) => {
         // IT 17: zprávy odeslané guardem (guardSent) askOf nepřepisují – jejich text („Make the call
         // again…") jinak nastavil action=true a odpověď „Hotovo…“ spustila falešné promised (běh 0715)
         const fromGuard = !!said && (guardSent.get(input.sessionID) || []).some((g) => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
-        if (said && !fromGuard && !said.startsWith('You answered as if') && !/^(Your previous reply|The model stopped|The project still|The conversation was compacted)/.test(said)) askOf.set(input.sessionID, { action: ACTION_ASK.test(said), tool: false, sent: false });
+        if (said && !fromGuard && !said.startsWith('You answered as if') && !/^(You announced|Your previous reply|The model stopped|The project still|The conversation was compacted)/.test(said)) askOf.set(input.sessionID, { action: ACTION_ASK.test(said), tool: false, sent: false });
         if (askOf.size > 200) askOf.delete(askOf.keys().next().value);
       }
       // pravidla učitele: rozepsaný chat přepnutý před 1. zprávou → stav převezme tahle relace
@@ -428,6 +430,8 @@ export const CzekGuard = async (ctx, options) => {
             if (text != null && TOOL_AS_TEXT.test(text)) autoContinue(id, la, 'tooltext');
             // úkol od uživatele, celé kolo bez nástroje, odpověď „hotovo/tady to máš“ nebo kód v chatu (ne otázka, ne odmítnutí)
             else if (text != null && ask?.action && !ask.tool && !ask.sent && la.agent !== 'plan' && PROMISE.test(text) && !REFUSE.test(text) && !/\?\s*$/.test(text.trim())) { ask.sent = true; autoContinue(id, la, 'promised'); }
+            // po práci s nástroji oznámil další krok („Let me run…“) a skončil → pokračovat (stačí strop 2× za 10 min)
+            else if (text != null && ask?.tool && la.agent !== 'plan' && announcesNext(text)) autoContinue(id, la, 'announced');
             // projekt nejde přeložit a model se uživatele neptá → pokračovat
             else if (text != null && broken.get(id) > 0 && !/\?\s*$/.test(text.trim())) autoContinue(id, la, 'broken');
           }

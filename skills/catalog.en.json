@@ -895,6 +895,67 @@
         "Extract design-dna from this screenshot and build a page from it."
       ],
       "needs": "The measurement scripts are optional (Node + sharp)."
+    },
+    "czek-fonts": {
+      "badge": "fonts",
+      "summary": "picks a font that does not look AI-made and has Czech letters",
+      "what": "26 font pairs by kind of site and mood, without Inter, Poppins, Playfair and other worn-out fonts. Returns a ready link and CSS sized for that pair. Every font was measured for full Czech coverage.",
+      "when": [
+        "A new site, app or game needs a typeface.",
+        "You want to check a font for Czech letters."
+      ],
+      "examples": [
+        "Pick a font for a café site with czek-fonts."
+      ],
+      "needs": ""
+    },
+    "better-typography": {
+      "badge": "typography",
+      "summary": "text setting: sizes, line height, wrapping, numbers",
+      "what": "Exact rules for the type scale, line height, line length, heading wraps, tabular numbers and correct punctuation.",
+      "when": [
+        "Text on the page looks unpolished."
+      ],
+      "examples": [
+        "Check the typography with better-typography and fix it."
+      ],
+      "needs": ""
+    },
+    "better-colors": {
+      "badge": "colours",
+      "summary": "colour system: palettes, token names, measured contrast",
+      "what": "Builds colour ramps, names tokens by role, converts formats and measures the contrast of real pairs.",
+      "when": [
+        "Colours are random or dark mode is missing."
+      ],
+      "examples": [
+        "Build a colour system with better-colors."
+      ],
+      "needs": ""
+    },
+    "better-ui": {
+      "badge": "UI details",
+      "summary": "polish for surfaces and icons: radius, shadows, alignment",
+      "what": "Exact values for nested radii, shadows instead of borders, optical alignment, image outlines and icon stroke matched to text.",
+      "when": [
+        "The interface works but feels unfinished."
+      ],
+      "examples": [
+        "Polish the cards and buttons with better-ui."
+      ],
+      "needs": ""
+    },
+    "apple-hig": {
+      "badge": "Apple",
+      "summary": "interface review against Apple's guidelines (HIG)",
+      "what": "Reviews an app through five lenses: accessibility, platform conventions, visual craft, interaction and copy. Also for Electron, Flutter and the web. The agent reads Apple's pages from developer.apple.com.",
+      "when": [
+        "The app should feel like Apple's or native."
+      ],
+      "examples": [
+        "Review the settings screen with apple-hig."
+      ],
+      "needs": "Internet to read Apple's pages (without it the rules in the skill apply)."
     }
   }
 }

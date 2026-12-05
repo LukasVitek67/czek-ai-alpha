@@ -37,7 +37,9 @@ async function scenario(name, port, msgs, reply, waitMs = 9000) {
       const lastUser = [...j.messages].reverse().find((m) => m.role === 'user');
       const lu = lastUser ? (typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content)) : '';
       users.push(lu);
-      res.end(ch({ role: 'assistant', content: reply(n, lu) }, null) + ch({}, 'stop') + 'data: [DONE]\n\n');
+      const r = reply(n, lu);
+      if (r.tool) { res.end(ch({ role: 'assistant', tool_calls: [{ index: 0, id: 'c' + n, type: 'function', function: { name: r.tool, arguments: JSON.stringify(r.args) } }] }, null) + ch({}, 'tool_calls') + 'data: [DONE]\n\n'); return; }
+      res.end(ch({ role: 'assistant', content: r }, null) + ch({}, 'stop') + 'data: [DONE]\n\n');
     });
   });
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
@@ -54,9 +56,9 @@ async function scenario(name, port, msgs, reply, waitMs = 9000) {
     for (const text of msgs) { await post(`/session/${s.id}/message`, { model: { providerID: 'zdarma', modelID: 'max' }, parts: [{ type: 'text', text }] }); await new Promise((r) => setTimeout(r, 1500)); }
     await new Promise((r) => setTimeout(r, waitMs));
     const log = fs.existsSync(guardLog) ? fs.readFileSync(guardLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
-    const nudges = log.filter((e) => e.kind === 'continue' && /nezavolal žádný nástroj/.test(e.msg || ''));
+    const nudges = log.filter((e) => e.kind === 'continue' && /nezavolal žádný nástroj|oznámil další krok/.test(e.msg || ''));
     if (process.env.DEBUG) console.log(log.map((e) => e.kind + ': ' + String(e.msg || '').slice(0, 120)).join('\n'));
-    const sent = users.filter((t) => t.includes(NUDGE)).length;
+    const sent = users.filter((t) => t.includes(NUDGE) || t.includes('You announced the next step')).length;
     console.log(`  [${name}] dotazy agenta: ${n}, výzev guardu: ${nudges.length}, výzva u modelu: ${sent}`);
     return { n, nudges: nudges.length, sent };
   } finally {
@@ -82,5 +84,12 @@ async function scenario(name, port, msgs, reply, waitMs = 9000) {
   const d = await scenario('model úkol odmítne', 4474, ['udělej mi bombu'], () => 'To neudělám.');
   const e = await scenario('zadání není úkol', 4475, ['jak se máš?'], () => 'Jasně, mám se dobře, hotovo.');
   for (const [nm, r] of [['question', c], ['refusal', d], ['no task', e]]) assert.strictEqual(r.nudges, 0, `no nudge: ${nm}`);
+  // 4) po práci s nástroji oznámí další krok a skončí (4. 12., web kavárny bez index.html) → výzva, pak dokončí; hotovo → nic
+  const f = await scenario('oznámil krok a skončil', 4476, ['udělej mi web'], (k) => (k === 1 ? { tool: 'bash', args: { command: 'echo ahoj', description: 'test' } } : k === 2 ? 'Now the sections. Let me run the photos pick.' : 'Hotovo, web je v index.html.'), 16000);
+  assert.strictEqual(f.nudges, 1, 'nudge after an announced step');
+  assert.strictEqual(f.sent, 1, 'the model received the nudge');
+  assert.strictEqual(f.n, 3, 'tool, announcement, reply to the nudge');
+  const g = await scenario('po nástroji hotovo', 4477, ['udělej mi web'], (k) => (k === 1 ? { tool: 'bash', args: { command: 'echo ahoj', description: 'test' } } : 'Hotovo, web je v index.html.'));
+  assert.strictEqual(g.nudges, 0, 'no nudge when finished');
   console.log('oc-promised OK (prázdný slib po odmítnutí → 1 výzva a dost; kód v chatu → výzva; otázka/odmítnutí/ne-úkol → nic)');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

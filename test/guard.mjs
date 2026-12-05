@@ -1,6 +1,6 @@
 // czek-guard: jádro detekce smyček (src/guard/guard-core.mjs). Scénáře podle skutečných případů.
 import assert from 'node:assert';
-import { Guard } from '../src/guard/guard-core.mjs';
+import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
 
 // S1: 10× stejný read se stejným výsledkem → poznámka po 3., blok nejpozději u 5. volání
 {
@@ -134,4 +134,7 @@ import { Guard } from '../src/guard/guard-core.mjs';
   g.after('read', { filePath: 'a.js' }, 'x');
   assert.strictEqual(g.before('todowrite', { todos }), null, 'work in between resets');
 }
+// oznámený, ale neudělaný krok (4. 12.)
+for (const t of ["Now the deal for sections. Let me run the deal line and photos pick.", 'OK, now I’ll write index.html.', 'Návrh je jasný. Teď vytvořím index.html:', 'Next, let me check the page.', 'Dále přidám mapu.', "I'll build the page now."]) assert.ok(announcesNext(t), t);
+for (const t of ['Hotovo, stránka je v index.html.', 'The page is done. Let me know if you want changes.', 'Let me ask: which colour?', 'Web je hotový. Teď ho můžeš otevřít v prohlížeči.', 'Teď funguje i na mobilu.', "Let me explain what I did.\n\nThe bug was in main.js and it is fixed.", "I'll be happy to adjust it.", 'Opravil jsem chybu. Dále stačí spustit npm start.', '']) assert.ok(!announcesNext(t), 'ne: ' + t);
 console.log('guard OK');

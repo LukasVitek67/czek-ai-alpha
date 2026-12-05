@@ -48,6 +48,11 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | animations feel janky/random, "make it feel better" | `improve-animations` |
 | stress-test UI with worst-case data (long names, empty, huge numbers) | `break-ui` |
 | copy the style of a reference site / screenshot / image | `design-dna` |
+| creative choice left open: name, slogan, idea, palette, page style, game concept, "something original" | `antialgorithm` (name the default first, then avoid it) |
+| logo, brand mark, favicon, app icon | `logo-design` (if installed), then `antialgorithm` for the concept |
+| critique a finished screen from a screenshot: hierarchy / type / colour / composition / clickability | `critique-visual-hierarchy` / `critique-typography` / `critique-color` / `critique-composition` / `critique-affordance` |
+| poster, invitation, cover, static art as PNG/PDF | `canvas-design` |
+| consistent theme (colours + fonts) for slides, docs, reports | `theme-factory` |
 | check a page in a real browser: screenshots at phone/desktop size, click through, console errors | `agent-browser` |
 | UI review against concrete rules (accessibility, forms, performance) | `web-design-guidelines` |
 | landing page, portfolio, marketing site | `modern-web-design`, `ui-ux-pro-max` |

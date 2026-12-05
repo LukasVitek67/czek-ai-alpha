@@ -54,7 +54,7 @@ ps aux | grep -i furrybee`, `cd "${projSh}" && cp furry.js furry-copy.js`];
   const u = `http://127.0.0.1:${port}`; const q = '?directory=' + encodeURIComponent(proj);
   const beat = () => Number(fs.existsSync(path.join(proj, 'beat.txt')) ? fs.readFileSync(path.join(proj, 'beat.txt'), 'utf8') : 0);
   try {
-    for (let i = 0; i < 160; i++) { try { if ((await fetch(u + '/')).status) break; } catch {} await wait(250); }
+    for (let i = 0; i < 160; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).status) break; } catch {} await wait(250); }
     const s = await (await fetch(u + '/session' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
     const t0 = Date.now();
     // sledovat tep během běhu: appka musí běžet po skončení 1. nástroje

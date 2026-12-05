@@ -114,6 +114,18 @@
     "applehig": {
       "url": "https://github.com/dickwu/apple-design-skill",
       "license": "MIT"
+    },
+    "antialgorithm": {
+      "url": "https://github.com/mankidev/antialgorithm",
+      "license": "MIT"
+    },
+    "owl": {
+      "url": "https://github.com/Owl-Listener/designer-skills",
+      "license": "MIT"
+    },
+    "logo": {
+      "url": "https://github.com/kaankiziltug/logo-design-skill",
+      "license": "MIT"
     }
   },
   "skills": [
@@ -1400,6 +1412,154 @@
         "Zkontroluj nastavení appky podle apple-hig."
       ],
       "needs": "Internet pro čtení stránek Applu (bez něj platí pravidla ve skillu)."
+    },
+    {
+      "name": "antialgorithm",
+      "group": "visual",
+      "impact": 95,
+      "badge": "anti-slop",
+      "source": "antialgorithm",
+      "summary": "odvede AI od první, průměrné volby: názvy, nápady, barvy, rozložení, loga",
+      "what": "Model nejdřív pojmenuje „výchozí“ odpověď, kterou by dal každému, a pak ji nepoužije, pokud ji zadání opravdu nechce. Odchylku staví na konkrétnostech projektu, ne na náhodné podivnosti. Při tenkém zadání si hodí kostkou (seed.py) místo vlastního vkusu. Obsahuje pravidla pro text i vizuál a kontrolu SVG (check.py).",
+      "when": [
+        "Necháváš na AI kreativní volbu: název, slogan, paletu, styl stránky, logo, nápad na hru.",
+        "Výsledek vypadá jako tisíc jiných."
+      ],
+      "examples": [
+        "Použij antialgorithm: navrhni 5 názvů pro moji appku na učení slovíček.",
+        "Přepiš hero sekci podle antialgorithm, ať nevypadá jako šablona."
+      ],
+      "needs": "Skripty potřebují Python 3 (bez něj platí pravidla, jen bez kostky a kontroly SVG)."
+    },
+    {
+      "name": "logo-design",
+      "group": "visual",
+      "impact": 90,
+      "badge": "logo",
+      "source": "logo",
+      "summary": "logo od zadání po soubory: koncepty, SVG, test v 16 px, favicon a ikony appky",
+      "what": "Postup zkušeného identity designéra (8,5k hvězd): krátké zadání, tři koncepty různých typů (wordmark, monogram, symbol), poctivá konstrukce SVG, test čitelnosti od 16 px po billboard, kritika a nakonec sada souborů (favicon, ikona appky, varianty). Umí i kritiku nebo redesign existujícího loga.",
+      "when": [
+        "Potřebuješ logo pro projekt, appku, kroužek nebo firmu.",
+        "Chceš favicon a ikonu appky z existujícího loga."
+      ],
+      "examples": [
+        "Použij logo-design: logo pro školní kapelu Mlha, tři koncepty.",
+        "Udělej z logo.svg favicon a ikony appky podle logo-design."
+      ],
+      "needs": "czek-ai ho stáhne sama na pozadí (~14 MB, jednou; obsahuje knihovnu 1 400 log jen ke studiu). Náhledy PNG potřebují Python 3 a Chrome/Edge."
+    },
+    {
+      "name": "critique-visual-hierarchy",
+      "group": "visual",
+      "impact": 84,
+      "badge": "kritika",
+      "source": "owl",
+      "summary": "kritika hierarchie: kam padne oko, tok čtení, váha, důraz",
+      "what": "Rozebere vykreslenou obrazovku ve čtyřech rovinách (vstupní bod, tok oka, váha, důraz), ke každé pozorování, problém a konkrétní opravu se známkou pass / drobné / zásadní.",
+      "when": [
+        "Stránka nebo obrazovka je hotová a „něco na ní nesedí“."
+      ],
+      "examples": [
+        "Udělej snímek index.html a projdi ho podle critique-visual-hierarchy."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "critique-typography",
+      "group": "visual",
+      "impact": 82,
+      "badge": "kritika",
+      "source": "owl",
+      "summary": "kritika písma: velikosti, řádkování, kontrast, čitelnost",
+      "what": "Projde typografii hotové obrazovky: měřítko, váhy, řádkování, délku řádku, párování písem a čitelnost, s konkrétními opravami.",
+      "when": [
+        "Stránka nebo obrazovka je hotová a „něco na ní nesedí“."
+      ],
+      "examples": [
+        "Udělej snímek index.html a projdi ho podle critique-typography."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "critique-color",
+      "group": "visual",
+      "impact": 82,
+      "badge": "kritika",
+      "source": "owl",
+      "summary": "kritika barev: role barev, kontrast, harmonie, přístupnost",
+      "what": "Posoudí barvy hotové obrazovky: zda mají jasné role, kontrast pro čtení, harmonii palety a zda nenesou význam jen barvou.",
+      "when": [
+        "Stránka nebo obrazovka je hotová a „něco na ní nesedí“."
+      ],
+      "examples": [
+        "Udělej snímek index.html a projdi ho podle critique-color."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "critique-composition",
+      "group": "visual",
+      "impact": 80,
+      "badge": "kritika",
+      "source": "owl",
+      "summary": "kritika kompozice: rozvržení, mřížka, vyvážení, bílé místo",
+      "what": "Zhodnotí kompozici obrazovky: mřížku a zarovnání, vyvážení, rytmus mezer a využití prázdného místa.",
+      "when": [
+        "Stránka nebo obrazovka je hotová a „něco na ní nesedí“."
+      ],
+      "examples": [
+        "Udělej snímek index.html a projdi ho podle critique-composition."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "critique-affordance",
+      "group": "visual",
+      "impact": 78,
+      "badge": "kritika",
+      "source": "owl",
+      "summary": "kritika ovladatelnosti: co jde kliknout a jestli to tak vypadá",
+      "what": "Zkontroluje, jestli ovládací prvky vypadají ovladatelně: tlačítka, odkazy, stavy (hover, focus, disabled) a co uživatel čeká, že se stane.",
+      "when": [
+        "Stránka nebo obrazovka je hotová a „něco na ní nesedí“."
+      ],
+      "examples": [
+        "Udělej snímek index.html a projdi ho podle critique-affordance."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "canvas-design",
+      "group": "niche",
+      "impact": 72,
+      "badge": "plakát",
+      "source": "anthropic",
+      "summary": "plakáty a vizuální umění jako PNG nebo PDF s vlastní „filozofií“ návrhu",
+      "what": "Skill od Anthropicu: nejdřív sepíše krátkou designovou filozofii, pak ji vyjádří statickým obrazem (plakát, obálka, umělecký list) v Pythonu, s přibalenými písmy (OFL). Originální návrhy, nekopíruje cizí díla.",
+      "when": [
+        "Potřebuješ plakát, pozvánku, obálku nebo obraz do prezentace."
+      ],
+      "examples": [
+        "Použij canvas-design: plakát na školní hackathon, A3 jako PDF."
+      ],
+      "needs": "Potřebuje Python 3 s knihovnou Pillow nebo reportlab."
+    },
+    {
+      "name": "theme-factory",
+      "group": "niche",
+      "impact": 68,
+      "badge": "motiv",
+      "source": "anthropic",
+      "summary": "10 hotových motivů (barvy + písma) pro slajdy, dokumenty a stránky, nebo nový na míru",
+      "what": "Skill od Anthropicu: deset připravených motivů s paletou a dvojicí písem, které jde použít na prezentaci, dokument, report nebo stránku, nebo vygenerovat nový motiv podle zadání.",
+      "when": [
+        "Chceš jednotný vzhled prezentace nebo dokumentu bez vymýšlení od nuly."
+      ],
+      "examples": [
+        "Použij theme-factory a dej prezentaci.html jeden z motivů."
+      ],
+      "needs": ""
     }
   ]
 }

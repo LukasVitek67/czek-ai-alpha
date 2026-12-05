@@ -29,6 +29,8 @@ const { npmCliFor } = require('../src/installer');
     assert.ok(again.skipped, 'podruhé se neinstaluje');
     const run = (...a) => execFileSync(ab.binPath(d), a, { encoding: 'utf8', env: { ...process.env, ...env, AGENT_BROWSER_SESSION: 'czek-test-' + process.pid }, timeout: 90000 }).trim();
     assert.match(run('--version'), new RegExp(ab.VERSION.replace(/\./g, '\\.')));
+    // první krok skillu agent-browser: návod core z balíčku (dřív „Skills directory not found“ → agent to zkoušel dokola)
+    assert.match(execFileSync(ab.binPath(d), ['skills', 'get', 'core'], { encoding: 'utf8', env: { ...process.env, ...env, HOME: d, USERPROFILE: d }, timeout: 30000 }), /name: core/, 'skills get core');
     if (br) {
       const page = path.join(d, 'p.html');
       fs.writeFileSync(page, '<!doctype html><meta name=viewport content="width=device-width"><h1 id=w></h1><script>w.textContent=innerWidth+"x"+innerHeight;console.error("czek-test-error")</script>');

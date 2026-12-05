@@ -400,6 +400,8 @@
     'oc.upgradeGoTitle': ['czek-ai se zavře, nová verze nahradí czek-ai.exe a sama se spustí. Rozdělaná odpověď agenta se zastaví.', 'czek-ai closes, the new version replaces czek-ai.exe and starts. A running agent reply stops.'],
     'oc.devUpgradeReady': ['Nová verze z repa ({v}): {s}', 'New version from the repo ({v}): {s}'],
     'oc.devUpgradeGoTitle': ['czek-ai (dev) se zavře a spustí znovu už s novými commity z repa. Rozdělaná odpověď agenta se zastaví.', 'czek-ai (dev) closes and starts again with the new commits from the repo. A running agent reply stops.'],
+    'oc.releaseUpgradeReady': ['Je stažená nová czek-ai {v} (běží {cur}).', 'A new czek-ai {v} is downloaded (running {cur}).'],
+    'oc.releaseUpgradeGoTitle': ['czek-ai se zavře, nová verze se nainstaluje na pozadí a sama se spustí (~30 s). Rozdělaná odpověď agenta se zastaví.', 'czek-ai closes, the new version installs in the background and starts by itself (~30 s). A running agent reply stops.'],
     'oc.upgradeBusy': ['Restartuji…', 'Restarting…'],
     'oc.upgradeLater': ['Teď ne', 'Not now'],
     'oc.videoUnmute': ['Zapnout zvuk', 'Turn sound on'],

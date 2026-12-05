@@ -1786,9 +1786,31 @@ const devUpdate = require('./devUpdate');
 const DEV_DIR = app.isPackaged ? null : devUpdate.devRoot(path.join(__dirname, '..'));
 let devPending = null;
 const devArgs = () => process.argv.slice(1).filter((a) => a !== '--dev-updated');
+// Nainstalovaná verze (czek-ai-X.Y.Z-setup.exe): nové vydání z GitHubu stáhne na pozadí (src/releaseUpdate.js),
+// lišta pak nabídne restart do něj. Kontrola 30 s po startu a pak každých 6 h; CZEK_NO_AUTO_UPDATE=1 vypne.
+const releaseUpdate = require('./releaseUpdate');
+const INSTALLED = app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE && !process.env.CZEK_NO_AUTO_UPDATE;
+let relPending = null; // { version, file }
+let relBusy = false;
+async function releaseCheck() {
+  if (!INSTALLED || relBusy) return;
+  relBusy = true;
+  try {
+    const rel = await releaseUpdate.check(VERSION);
+    if (!rel) return;
+    if (relPending && relPending.version === rel.version) return;
+    logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → stahuji', rel.name);
+    const file = await releaseUpdate.download(rel, path.join(app.getPath('temp'), 'czek-ai-update'));
+    relPending = { version: rel.version, file };
+    logLine('[update] instalátor připraven', file, rel.sha256 ? 'SHA-256 OK' : '(bez SHA-256 z GitHubu, jen velikost)');
+  } catch (e) {
+    logLine('[update] kontrola/stažení nevyšlo:', e.message);
+  } finally { relBusy = false; }
+}
+if (INSTALLED) app.whenReady().then(() => { setTimeout(releaseCheck, 30000); setInterval(releaseCheck, 6 * 3600000); });
 ipcMain.handle('app:update', () => {
   if (DEV_DIR) return devPending ? { dev: true, current: devPending.head, version: devPending.up, subject: devPending.subject.slice(0, 80) } : null;
-  // nainstalovaná verze (instalátor czek-ai-X.Y.Z-setup.exe) se aktualizuje novým instalátorem, ne výměnou exe
+  if (INSTALLED) return relPending ? { release: true, current: VERSION, version: relPending.version } : null;
   if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE) return null;
   const nb = upgrade.newerBuild(DESKTOP_DIR(), VERSION);
   return nb ? { current: VERSION, version: nb.version } : null;
@@ -1799,6 +1821,14 @@ ipcMain.handle('app:upgrade', (e) => {
     if (!devPending) return false;
     logLine('[dev] restart do nové verze', devPending.up, devPending.subject);
     app.relaunch({ args: devArgs() }); // nové spuštění samo sloučí (devUpdate.startup)
+    setTimeout(() => app.quit(), 300);
+    return true;
+  }
+  if (INSTALLED) {
+    if (!relPending || !fs.existsSync(relPending.file)) { relPending = null; return false; }
+    logLine('[update] tichá instalace', relPending.version, relPending.file);
+    // instalátor počká na ukončení appky (electron-builder NSIS) a po instalaci ji sám spustí
+    require('child_process').spawn(relPending.file, releaseUpdate.installArgs(), { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     setTimeout(() => app.quit(), 300);
     return true;
   }

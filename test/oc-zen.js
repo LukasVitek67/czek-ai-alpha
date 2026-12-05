@@ -80,7 +80,7 @@ const sse = (model, text) => {
     child = spawn(findOpencode(), ['serve', '--port', '4343', '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
     const u = 'http://127.0.0.1:4343', q = '?directory=' + encodeURIComponent(proj);
     const post = async (p, body) => (await fetch(u + p + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json().catch(() => null);
-    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/')).ok) break; } catch {} await wait(500); }
+    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await wait(500); }
     const glog = () => (fs.existsSync(guardLog) ? fs.readFileSync(guardLog, 'utf8') : '');
     const run = async (m, ms = 60000) => {
       mode = m;

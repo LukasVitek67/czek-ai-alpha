@@ -48,7 +48,7 @@ const ocWatch = require('../src/ocWatch');
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`;
   try {
-    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/')).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
+    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
     const before = await ocWatch.modelsIn(u, proj, providerID);
     assert.strictEqual(before, 0, 'bug reproduced: instance without models while OmniRoute was down (got ' + before + ')');
     healthy = true;

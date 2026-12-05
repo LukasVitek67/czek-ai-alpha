@@ -56,7 +56,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`; const q = '?directory=' + encodeURIComponent(proj);
   try {
-    for (let i = 0; i < 160; i++) { try { if ((await fetch(u + '/')).status) break; } catch {} await wait(250); }
+    for (let i = 0; i < 160; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).status) break; } catch {} await wait(250); }
     const s = await (await fetch(u + '/session' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
     await fetch(u + `/session/${s.id}/message` + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: { providerID: 'zdarma', modelID: 'max' }, parts: [{ type: 'text', text: 'navrhni ve FigCraftu úvodní obrazovku appky na úkoly' }] }), signal: AbortSignal.timeout(200000) }).then((r) => r.text());
     assert.ok(seenTool, 'model vidí nástroj design');

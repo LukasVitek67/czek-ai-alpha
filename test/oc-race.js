@@ -87,7 +87,7 @@ async function run(race, pluginSrc, port, stallFirst = false) {
   const q = '?directory=' + encodeURIComponent(proj);
   const post = async (p, body) => (await fetch(u + p + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
   try {
-    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/')).ok) break; } catch {} await sleep(500); }
+    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await sleep(500); }
     await sleep(2000);
     const s = await post('/session', {});
     const t0 = Date.now();

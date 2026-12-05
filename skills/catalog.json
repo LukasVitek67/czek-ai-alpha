@@ -106,6 +106,14 @@
     "designdna": {
       "url": "https://github.com/zanwei/design-dna",
       "license": "MIT"
+    },
+    "krehel": {
+      "url": "https://github.com/jakubkrehel/skills",
+      "license": "MIT"
+    },
+    "applehig": {
+      "url": "https://github.com/dickwu/apple-design-skill",
+      "license": "MIT"
     }
   },
   "skills": [
@@ -1311,6 +1319,87 @@
         "Vytáhni design-dna z tohoto screenshotu a postav podle ní stránku."
       ],
       "needs": "Měřicí skripty jsou volitelné (Node + sharp)."
+    },
+    {
+      "name": "czek-fonts",
+      "group": "visual",
+      "impact": 92,
+      "badge": "písma",
+      "source": "czek",
+      "summary": "vybere písmo, které nevypadá jako od AI a umí česky",
+      "what": "26 dvojic písem podle druhu webu a nálady, bez Interu, Poppins, Playfair a dalších okoukaných fontů. Vrátí hotový odkaz i CSS s velikostmi pro danou dvojici. U každého písma je změřené, jestli má všechna česká písmena.",
+      "when": [
+        "Nový web, appka nebo hra potřebuje písmo.",
+        "Chceš ověřit, jestli font umí české háčky."
+      ],
+      "examples": [
+        "Vyber podle czek-fonts písmo pro web kavárny."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "better-typography",
+      "group": "visual",
+      "impact": 85,
+      "badge": "typografie",
+      "source": "krehel",
+      "summary": "sazba textu: velikosti, řádkování, zalomení, čísla",
+      "what": "Přesná pravidla pro stupnici velikostí, řádkování, délku řádku, zalomení nadpisů, čísla v tabulkách a správné uvozovky a pomlčky.",
+      "when": [
+        "Text na stránce působí neučesaně."
+      ],
+      "examples": [
+        "Projdi typografii podle better-typography a oprav ji."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "better-colors",
+      "group": "visual",
+      "impact": 84,
+      "badge": "barvy",
+      "source": "krehel",
+      "summary": "barevný systém: palety, názvy barev, změřený kontrast",
+      "what": "Sestaví stupnice odstínů, pojmenuje barvy podle účelu, převede formáty a spočítá kontrast skutečných dvojic.",
+      "when": [
+        "Barvy jsou nahodilé nebo chybí tmavý režim."
+      ],
+      "examples": [
+        "Udělej barevný systém podle better-colors."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "better-ui",
+      "group": "visual",
+      "impact": 83,
+      "badge": "detaily UI",
+      "source": "krehel",
+      "summary": "doladění ploch a ikon: rohy, stíny, zarovnání",
+      "what": "Přesné hodnoty pro vnořené rohy, stíny místo rámečků, optické zarovnání, obrysy obrázků a tloušťku ikon podle textu.",
+      "when": [
+        "Rozhraní funguje, ale působí nedotaženě."
+      ],
+      "examples": [
+        "Dolaď karty a tlačítka podle better-ui."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "apple-hig",
+      "group": "visual",
+      "impact": 86,
+      "badge": "Apple",
+      "source": "applehig",
+      "summary": "kontrola rozhraní podle pravidel Applu (HIG)",
+      "what": "Projde appku pěti pohledy: přístupnost, zvyklosti platformy, vzhled, ovládání a texty. Platí i pro Electron, Flutter a web. Stránky Applu si agent čte přímo z developer.apple.com.",
+      "when": [
+        "Appka má působit jako od Applu nebo jako nativní."
+      ],
+      "examples": [
+        "Zkontroluj nastavení appky podle apple-hig."
+      ],
+      "needs": "Internet pro čtení stránek Applu (bez něj platí pravidla ve skillu)."
     }
   ]
 }

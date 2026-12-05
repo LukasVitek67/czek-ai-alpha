@@ -218,3 +218,14 @@ export const SHELL_ENV = {
   CI: '1', GIT_EDITOR: 'true', GIT_PAGER: 'cat', PAGER: 'cat', npm_config_yes: 'true', DEBIAN_FRONTEND: 'noninteractive', GIT_TERMINAL_PROMPT: '0',
   LANG: 'C.UTF-8', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
 };
+
+// Odpověď končí oznámením dalšího kroku („Let me run the photos pick.“, „Teď vytvořím index.html.“), ale nástroj nepřišel.
+// 4. 12.: web pro kavárnu skončil po 17 nástrojích touhle větou a index.html nevznikl. Rozhoduje jen poslední věta.
+const NEXT_EN = /^(?:(?:ok(?:ay)?|now|next|then|first|so|great|good|perfect|alright)\b[,:.! ]*)*(?:let me|let'?s|i'?ll|i will|i'?m going to|i am going to|i need to)\s+(?!(?:know|be|wait|leave|stop|help|assist|explain|ask)\b)/i;
+const NEXT_CS = /^(?:(?:a|tak|dobře|ok|super)[, ]+)*(?:teď|nyní|dále|následně|jdu|pojďme|začnu|pokračuji|pokračuju)(?![\p{L}])(?!.*(?:můžeš|máš|je hotov|funguje|stačí))/iu;
+export const announcesNext = (text) => {
+  const t = String(text || '').trim();
+  if (!t || /\?$/.test(t)) return false;
+  const last = t.split(/(?<=[.!:…])\s+|\n+/).filter((s) => /\p{L}/u.test(s)).pop() || '';
+  return last.length < 300 && (NEXT_EN.test(last.trim().replace(/’/g, "'")) || NEXT_CS.test(last.trim()));
+};

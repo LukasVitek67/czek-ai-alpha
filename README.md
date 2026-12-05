@@ -41,7 +41,7 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
 
 ## Stažení (Linux x64, od 0.15.42)
 
-Z [Releases](https://github.com/LukasVitek67/czek-ai-alpha/releases) (nejnovější linuxové balíčky: [v0.15.44-alpha](https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v0.15.44-alpha)):
+Z [Releases](https://github.com/LukasVitek67/czek-ai-alpha/releases) (nejnovější linuxové balíčky: [v0.15.47-alpha](https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v0.15.47-alpha)):
 
 - **Ubuntu / Debian:** `czek-ai-…-linux-amd64.deb` → `sudo apt install ./czek-ai-…-linux-amd64.deb`, pak czek-ai v menu aplikací.
 - **Jakékoli distro bez instalace:** `czek-ai-…-linux-x64.tar.gz` → rozbal a spusť `./czek-ai`.

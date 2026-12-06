@@ -38,6 +38,14 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | company / shop / café / studio / SaaS / game website, "looks generic" | `design-taste-frontend` (if installed) |
 | choosing a font, font pairing, "better font" | `czek-fonts` |
 | text sizes, line height, wrapping / colour palette, dark mode, contrast / radius, shadows, icons | `better-typography` / `better-colors` / `better-ui` |
+| layout breaks on phone / long text, grouping, reading order | `better-layout` |
+| UI copy: labels, errors, empty states, confirmations | `better-writing` (also `antislop-copywriting`) |
+| one ranked review of a whole screen or app / review only what a branch or uncommitted change broke | `better-interface` / `interface-review` |
+| keyboard, focus, ARIA, WCAG 2.2 | `better-accessibility` or `fixing-accessibility` |
+| exact animation values: duration, easing, enter/exit, icon swap | `better-motion` |
+| every state of a component on one page / a few variants of one component | `state-machine` / `variant` |
+| code a design image or Figma frame exactly | `build-design` |
+| "how was this site / effect made?" from a URL or screenshot | `explain-interface` |
 | Apple style, native app feel, Human Interface Guidelines review | `apple-hig` |
 | UI looks generic / "AI slop" / needs polish | `unslop-ui`, `impeccable`, `antislop-ui` |
 | final anti-slop pass before handing in UI work | `antislop` (core filter), then `antislop-ui`; copy → `antislop-copywriting`; phone layout → `antislop-layoutmobile`; contrast/keyboard → `antislop-human` |
@@ -46,8 +54,21 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | polishing interactions: press/hover states, popovers, tooltips, drag | `emil-design-eng` |
 | gestures, springs, sheets, swipe, physical motion, Electron app feel | `apple-design` |
 | animations feel janky/random, "make it feel better" | `improve-animations` |
+| adding a new animation / several elements moving together / React Native or Expo motion | `animate` / `choreograph` / `animate-expo` |
+| drag, swipe, bottom sheet that follows the finger | `gestures` |
+| animation stutters, dropped frames / content jumps while loading (fonts, images, data) | `animation-performance` / `fix-layout-shift` |
+| where to add motion / too much motion / check finished animations / name of an effect | `find-animation-opportunities` / `remove-animations` / `review-animations` / `animation-vocabulary` |
+| web app should feel native on a phone (safe area, zoom, tap) | `mobile-native` |
+| show several different versions of a UI piece to choose from | `prototype` |
+| which React library for dialogs, toasts, drawers, charts, drag and drop | `pick-ui-library` |
+| user keeps correcting the same design things → write them down as rules | `learn-taste` |
 | stress-test UI with worst-case data (long names, empty, huge numbers) | `break-ui` |
 | copy the style of a reference site / screenshot / image | `design-dna` |
+| a named style ("brutalism", "bento", "retro", "riso", "editorial") or "suggest a style" | `design-styles` (read only that style's file) |
+| "like Linear / Stripe / Notion / Spotify / Mobbin…" | `brand-looks` (read only that brand's file; its measured check wins) |
+| fast cleanup of a component / page file | `baseline-ui`; existing app to improve step by step → `improve-ui` |
+| keyboard, focus, labels, screen reader / janky animation / title, share preview, favicon | `fixing-accessibility` / `fixing-motion-performance` / `fixing-metadata` |
+| "why" behind a design decision, looks vs readability conflict | `typeui-fundamentals` |
 | creative choice left open: name, slogan, idea, palette, page style, game concept, "something original" | `antialgorithm` (name the default first, then avoid it) |
 | logo, brand mark, favicon, app icon | `logo-design` (if installed), then `antialgorithm` for the concept |
 | critique a finished screen from a screenshot: hierarchy / type / colour / composition / clickability | `critique-visual-hierarchy` / `critique-typography` / `critique-color` / `critique-composition` / `critique-affordance` |
@@ -56,6 +77,13 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | check a page in a real browser: screenshots at phone/desktop size, click through, console errors | `agent-browser` |
 | UI review against concrete rules (accessibility, forms, performance) | `web-design-guidelines` |
 | landing page, portfolio, marketing site | `modern-web-design`, `ui-ux-pro-max` |
+| landing page for one product / offer (intake, structure, copy, SEO) | `landing-page-design`; recipes in `meng-web` (web-design/landing-page, web-design/image-to-code, ui/no-ai-design-slop) |
+| polished page, dashboard, prototype, deck, data viz in HTML/React | `web-design-engineer` |
+| on-brand UI that does not look AI-made, brand illustration | `tastemaker` (includes ideagram for unDraw illustrations) |
+| specific web effect: scroll story, word reveal, marquee, WebGL/shader background, cursor trail, dither, glass, pricing page | `meng-web` (read only that recipe) |
+| Three.js scene details or browser game systems: water, sky, materials, characters, levels, combat, inventory, HUD, enemy AI | `meng-3d-games` (read only that recipe) |
+| article / report as a nice single HTML file / click-through 16:9 "video" deck / animated MP4 intro | `beautiful-article` / `web-video-presentation` / `motion-showreel` |
+| a specific design method: personas, journeys, interviews, usability test, UX laws, onboarding, forms, design tokens | `designer-skills` (read only that guide) |
 | new website / page from scratch, "make it not look AI-made" | `hallmark` |
 | animation in React | `motion-framer` or `react-spring-physics` |
 | React / Next.js performance, data waterfalls, bundle size | `react-best-practices` |

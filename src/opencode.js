@@ -477,7 +477,7 @@ function installGuard() {
   const src = path.join(__dirname, 'guard');
   const dst = GUARD_DIR();
   fs.mkdirSync(dst, { recursive: true });
-  for (const f of ['index.mjs', 'guard-core.mjs', 'autocheck.mjs', 'search.mjs', 'launch.mjs', 'look.mjs', 'look.ps1', 'presets.mjs', 'teacher.mjs', 'design.mjs']) {
+  for (const f of ['index.mjs', 'guard-core.mjs', 'autocheck.mjs', 'search.mjs', 'launch.mjs', 'look.mjs', 'look.ps1', 'presets.mjs', 'teacher.mjs', 'design.mjs', 'codemode.mjs']) {
     const body = fs.readFileSync(path.join(src, f), 'utf8');
     let cur = null;
     try { cur = fs.readFileSync(path.join(dst, f), 'utf8'); } catch {}
@@ -625,6 +625,43 @@ function applyGuard(cfg, on) {
   const list = Array.isArray(cfg.plugin) ? cfg.plugin.filter((p) => !isGuard(p)) : [];
   if (on) list.push(installGuard());
   if (list.length) cfg.plugin = list; else delete cfg.plugin;
+}
+
+// Code Mode (podle Cloudflare, blog.cloudflare.com/code-mode-mcp): MCP servery z konfigurace OpenCode přesuneme
+// do codemode.json vedle czek-guard a v OpenCode je vypneme (enabled:false). Model pak místo jednoho nástroje za
+// každou operaci MCP dostane jen 2 (mcp_search + mcp_execute, src/guard/codemode.mjs) a píše krátký JS.
+// Bez přesunu: servery s OAuth (objekt oauth nebo uložené přihlášení OpenCode v mcp-auth.json) – přihlašování
+// umí jen OpenCode; servery, které si uživatel vypnul sám. Vypnutí (on=false) vrátí servery do původního stavu.
+const CODEMODE_FILE = () => path.join(GUARD_DIR(), 'codemode.json');
+function applyCodeMode(cfg, on) {
+  let prev = {};
+  try { prev = JSON.parse(fs.readFileSync(CODEMODE_FILE(), 'utf8')); } catch {}
+  const mcp = cfg.mcp && typeof cfg.mcp === 'object' ? cfg.mcp : {};
+  // nejdřív vrátit, co jsme vypnuli minule (uživatel mohl konfiguraci mezitím změnit)
+  for (const name of Array.isArray(prev.disabled) ? prev.disabled : []) {
+    if (mcp[name] && mcp[name].enabled === false) delete mcp[name].enabled;
+  }
+  let authed = {};
+  try { authed = JSON.parse(fs.readFileSync(path.join(DATA_DIR(), 'mcp-auth.json'), 'utf8')) || {}; } catch {}
+  const servers = {};
+  const disabled = [];
+  if (on) {
+    for (const [name, s] of Object.entries(mcp)) {
+      if (!s || typeof s !== 'object' || s.enabled === false) continue;
+      if (s.type === 'local' ? !Array.isArray(s.command) || !s.command.length : s.type !== 'remote' || !s.url) continue;
+      if (s.type === 'remote' && ((s.oauth && typeof s.oauth === 'object') || authed[name])) continue;
+      servers[name] = { ...s };
+      delete servers[name].enabled;
+      s.enabled = false;
+      disabled.push(name);
+    }
+  }
+  if (on || prev.disabled?.length) {
+    try {
+      fs.mkdirSync(GUARD_DIR(), { recursive: true });
+      fs.writeFileSync(CODEMODE_FILE(), JSON.stringify({ servers, disabled, configDir: CONFIG_DIR() }, null, 1) + '\n');
+    } catch {}
+  }
 }
 
 // Presety chatu (src/presets, uživatel 26. 11.: na začátku chatu výběr presetu, preset = specifické skills + plán
@@ -798,6 +835,7 @@ function writeConfig(port, models, o = {}) {
   applySkills(cfg, o.skillsAllow);
   applySnapshot(cfg, o.snapshotOff ?? !!homeInGit());
   applyGuard(cfg, o.guard !== false);
+  applyCodeMode(cfg, o.guard !== false && o.codemode !== false); // MCP servery → mcp_search + mcp_execute v czek-guard
   // presety jen s guardem (plán a skills do promptu přidává on); o.presets === false = vypnuto
   applyPresets(cfg, o.guard !== false && o.presets !== false, Array.isArray(o.skillsAllow) ? new Set(o.skillsAllow) : null, o.customPresets);
   writeExtrasState(o.extrasState, o.guard !== false && o.presets !== false); // kombinace presetů (čte guard)
@@ -877,4 +915,4 @@ function isConfigured(port, omniUrl) {
   } catch { return false; }
 }
 
-module.exports = { PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };
+module.exports = { applyCodeMode, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };

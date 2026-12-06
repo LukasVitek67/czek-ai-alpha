@@ -3,9 +3,6 @@ name: better-ui
 description: Polishes surfaces and icons with exact values for border radius, optical alignment, shadows and icon states.
 ---
 
-<!-- github.com/jakubkrehel/skills @ 672ae44 (MIT) -->
-Other `better-*` skills named below are not bundled: apply their point yourself, do not try to load them.
-
 # UI polish
 
 This skill holds the visual polish for surfaces and icons, with the exact value each detail takes. It applies once the underlying interaction is sound, and a polish finding never outranks a broken interaction.

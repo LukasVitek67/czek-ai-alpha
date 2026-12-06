@@ -1068,6 +1068,502 @@
         "Use theme-factory and give presentation.html one of the themes."
       ],
       "needs": ""
+    },
+    "baseline-ui": {
+      "badge": "UI cleanup",
+      "summary": "fast UI code cleanup: spacing, hierarchy, type, small layout issues",
+      "what": "A fixed rule set against \"AI slop\" in interface code (UI Skills, 11k stars): accessible primitives, spacing, typography, animation only where it helps. Can review a file and give quote, reason and fix per violation. Assumes Tailwind and React; for plain HTML/CSS the rules apply without the libraries.",
+      "when": [
+        "The page works but looks unpolished.",
+        "You want a quick review of one component file."
+      ],
+      "examples": [
+        "Review src/App.tsx with baseline-ui and fix the violations."
+      ],
+      "needs": ""
+    },
+    "improve-ui": {
+      "badge": "improve UI",
+      "summary": "finds what hurts most on an existing screen and improves it step by step with a plan",
+      "what": "Reviews an existing interface, ranks problems by impact and writes a short plan (template in references/), then fixes in small verified steps. For redesigning a finished app instead of rewriting it.",
+      "when": [
+        "You have a finished app or site and want it better, not new."
+      ],
+      "examples": [
+        "Use improve-ui on the settings page: plan, then changes."
+      ],
+      "needs": ""
+    },
+    "fixing-accessibility": {
+      "badge": "accessibility",
+      "summary": "accessibility fixes: keyboard, focus, labels, contrast, ARIA",
+      "what": "Concrete rules and a process for fixing accessibility in code: keyboard control, visible focus, labels for forms and icons, contrast, correct roles and ARIA only where needed.",
+      "when": [
+        "Before handing in a site or app.",
+        "Someone reports the page does not work with keyboard or a screen reader."
+      ],
+      "examples": [
+        "Fix the accessibility of the form in contact.html with fixing-accessibility."
+      ],
+      "needs": ""
+    },
+    "fixing-motion-performance": {
+      "badge": "smooth motion",
+      "summary": "janky animation and scroll: transform/opacity only, no layout thrash",
+      "what": "Finds and fixes animations that make a page stutter: animating size and position, large blur, will-change everywhere, scroll listeners. Rules for what to animate and how to measure it.",
+      "when": [
+        "Animation or scrolling stutters, especially on a weaker laptop or phone."
+      ],
+      "examples": [
+        "The hero animation stutters, fix it with fixing-motion-performance."
+      ],
+      "needs": ""
+    },
+    "fixing-metadata": {
+      "badge": "metadata",
+      "summary": "title, description, share preview, favicon, correct meta tags",
+      "what": "Adds and fixes page metadata: title and description, Open Graph share preview, favicons, language, canonical. So a shared link looks good and search engines understand the page.",
+      "when": [
+        "The site is done and goes public (the link will be shared)."
+      ],
+      "examples": [
+        "Add metadata and a share preview with fixing-metadata."
+      ],
+      "needs": ""
+    },
+    "typeui-fundamentals": {
+      "badge": "principles",
+      "summary": "why design works: hierarchy, spacing, 30 UX laws, typography, WCAG",
+      "what": "TypeUI fundamentals in five modules (UI, 4-point spacing, UX laws and control states, typography, WCAG accessibility). Loaded after a concrete style when you need the \"why\" or must settle looks vs readability.",
+      "when": [
+        "You are choosing between two variants and want a reason, not a feeling."
+      ],
+      "examples": [
+        "Using typeui-fundamentals, explain why the footer buttons do not work."
+      ],
+      "needs": ""
+    },
+    "design-styles": {
+      "badge": "styles",
+      "summary": "67 named styles (brutalism, bento, retro, riso, editorial…) with fonts and colours",
+      "what": "The TypeUI style library: each style has fonts, colours, radius and spacing. The agent reads only the chosen style file. czek-ai measured contrast for each; in 45 styles it is mostly font and accent, the agent must add the mood. Glass, gradients and neon only when asked for by name.",
+      "when": [
+        "You want a site \"in brutalist style\", \"bento\", \"retro\".",
+        "You do not know which style to pick and want 2–3 options."
+      ],
+      "examples": [
+        "Build a café page in the terracotta style from design-styles.",
+        "Suggest 3 styles from design-styles for a school band site."
+      ],
+      "needs": ""
+    },
+    "brand-looks": {
+      "badge": "brand look",
+      "summary": "the look of 87 known products (Linear, Stripe, Notion, Mobbin, Loops…) as inspiration",
+      "what": "Notes on the look of known products: light/dark, accent, radius, buttons. The data is auto-extracted and often wrong (unreadable main text in 51 of 86 brands, \"Inter\" everywhere), so czek-ai wrote the measured faults at the top of each brand file and the agent must fix them. The look only, not logos or brand copy.",
+      "when": [
+        "You want an interface \"like Linear\" or \"in the style of Notion\"."
+      ],
+      "examples": [
+        "Build a task dashboard in the Linear style with brand-looks."
+      ],
+      "needs": ""
+    },
+    "animate": {
+      "badge": "animation",
+      "summary": "build an animation from scratch in the right decision order: whether, why, duration, easing",
+      "what": "Emil Kowalski's (Sonner, Vaul) process: first whether to animate and for what, then properties, duration, easing and interruptibility. With recipes for common cases (popover, modal, list, toast).",
+      "when": [
+        "You add an animation and want it to feel natural, not \"AI flashy\"."
+      ],
+      "examples": [
+        "Add the menu open animation with animate."
+      ],
+      "needs": ""
+    },
+    "animate-expo": {
+      "badge": "React Native",
+      "summary": "animation in React Native / Expo: UI thread, Reanimated, gestures",
+      "what": "Same as animate, for React Native and Expo: what runs on the UI thread, Reanimated, gestures, phone performance.",
+      "when": [
+        "You build a mobile app in React Native or Expo."
+      ],
+      "examples": [
+        "Animate the card transition in the Expo app with animate-expo."
+      ],
+      "needs": ""
+    },
+    "animation-performance": {
+      "badge": "smoothness",
+      "summary": "animations within the frame budget: composite-only properties, finding the cause of jank",
+      "what": "Keeping animations at 60 fps: animate only transform/opacity, keep motion off the main thread when the page is busy, find the real cause of jank in the profiler.",
+      "when": [
+        "An animation or scrolling stutters."
+      ],
+      "examples": [
+        "The hero animation stutters on a laptop, find the cause with animation-performance."
+      ],
+      "needs": ""
+    },
+    "animation-vocabulary": {
+      "badge": "vocabulary",
+      "summary": "turns \"the bouncy thing when a popover opens\" into the exact term and how to build it",
+      "what": "A reverse animation glossary: your own description → the exact term (stagger, spring, FLIP, morph…) and how it is built. For when you cannot name an effect.",
+      "when": [
+        "You saw an effect on a site and do not know its name."
+      ],
+      "examples": [
+        "What is the effect called where a list appears one by one? (animation-vocabulary)"
+      ],
+      "needs": ""
+    },
+    "choreograph": {
+      "badge": "choreography",
+      "summary": "several elements animating together: order, overlap, what stays still",
+      "what": "When several things move at once: what moves, in what order, how much they overlap and what stays calm, so the group reads as one motion, not chaos.",
+      "when": [
+        "A page or dialog has several animated parts at once."
+      ],
+      "examples": [
+        "Unify the entrance of the hero section elements with choreograph."
+      ],
+      "needs": ""
+    },
+    "find-animation-opportunities": {
+      "badge": "where to animate",
+      "summary": "finds places that should animate and rejects those that should not (proposals only)",
+      "what": "Reviews code or UI and proposes where motion helps (with exact values), and also says where it would hurt. Read-only.",
+      "when": [
+        "The app feels \"dead\" and you do not know where to start."
+      ],
+      "examples": [
+        "Find animation opportunities in the app with find-animation-opportunities."
+      ],
+      "needs": ""
+    },
+    "fix-layout-shift": {
+      "badge": "layout shift",
+      "summary": "page jumps as fonts, images and data load → finds and fixes every shift",
+      "what": "Finds and fixes every layout shift: content that jumps when a font, image or data arrives, buttons that move right before a click. A Playwright script records shifts on a slow connection, with video.",
+      "when": [
+        "The page jumps while loading."
+      ],
+      "examples": [
+        "Fix the page jumping while loading with fix-layout-shift."
+      ],
+      "needs": "The script needs Node.js and playwright-core (without them the process still applies, just no recording)."
+    },
+    "gestures": {
+      "badge": "gestures",
+      "summary": "drag, swipe and sheets that track the finger 1:1 and stay interruptible",
+      "what": "Building drag, flick and sheet interactions: motion exactly with the finger, momentum, interruptibility, dismiss thresholds.",
+      "when": [
+        "You build something dragged or swiped (card, sheet, slider)."
+      ],
+      "examples": [
+        "Build a bottom sheet you can pull down with gestures."
+      ],
+      "needs": ""
+    },
+    "learn-taste": {
+      "badge": "taste",
+      "summary": "turns your design corrections into rules with their why (DESIGN.md, project skill, lint)",
+      "what": "When you correct the agent during work (\"too rounded\", \"less spacing\"), it writes the rules and their reasons into DESIGN.md, a project skill or a check, so the mistake does not repeat.",
+      "when": [
+        "You keep correcting the agent on the same things."
+      ],
+      "examples": [
+        "With learn-taste, write today's corrections as rules into DESIGN.md."
+      ],
+      "needs": ""
+    },
+    "mobile-native": {
+      "badge": "native feel",
+      "summary": "web on a phone like an installed app: safe area, height, touch, meta tags",
+      "what": "The small CSS and meta fixes that separate \"a website in a browser\" from something installed: safe area, dvh, zoom on input, tap highlight, overscroll, PWA meta.",
+      "when": [
+        "The site feels like a website on a phone, not an app."
+      ],
+      "examples": [
+        "Make the site feel like an app on a phone with mobile-native."
+      ],
+      "needs": ""
+    },
+    "pick-ui-library": {
+      "badge": "libraries",
+      "summary": "pick a library from a curated list: dialogs, toasts, drawers, charts, drag and drop…",
+      "what": "A short curated list of libraries for common tasks (primitives, toasts, drawers, command menu, OTP, charts, virtualization, drag and drop), so the agent does not grab the first search hit.",
+      "when": [
+        "You need a library for a specific thing in React."
+      ],
+      "examples": [
+        "Which library for drag and drop? (pick-ui-library)"
+      ],
+      "needs": ""
+    },
+    "prototype": {
+      "badge": "variants",
+      "summary": "several genuinely different versions of a UI piece behind a picker; promote one, drop the rest",
+      "what": "Builds several genuinely different versions of a UI piece behind a visual picker, so you flip through them live, promote one and the rest is removed.",
+      "when": [
+        "You do not know how something should look and want to see options."
+      ],
+      "examples": [
+        "Make 3 variants of the product card with prototype."
+      ],
+      "needs": ""
+    },
+    "remove-animations": {
+      "badge": "fewer animations",
+      "summary": "finds the animations an interface does not need and removes them",
+      "what": "Finds needless motion: animation on keyboard actions, high-frequency surfaces, functional data and purposeless decoration, and removes it.",
+      "when": [
+        "The app is over-animated and slow to use."
+      ],
+      "examples": [
+        "Remove needless animations with remove-animations."
+      ],
+      "needs": ""
+    },
+    "review-animations": {
+      "badge": "animation review",
+      "summary": "strict review of animation code against Emil's standards; approval must be earned",
+      "what": "Reviews animation code against a high bar (durations, easing, interruptibility, accessibility, performance) and flags by default; standards in STANDARDS.md.",
+      "when": [
+        "Animations are done and you want them checked before handing in."
+      ],
+      "examples": [
+        "Review the animations in src/ with review-animations."
+      ],
+      "needs": ""
+    },
+    "better-accessibility": {
+      "badge": "accessibility",
+      "summary": "keyboard, focus, ARIA, names, forms, screen readers, motion and zoom per WCAG 2.2",
+      "what": "Reviews and fixes accessibility against WCAG 2.2: keyboard and focus, ARIA and accessible names, forms, screen-reader announcements, motion and zoom.",
+      "when": [
+        "Before handing in, or when the page does not work with a keyboard."
+      ],
+      "examples": [
+        "Review and fix the form's accessibility with better-accessibility."
+      ],
+      "needs": ""
+    },
+    "better-interface": {
+      "badge": "full review",
+      "summary": "one ranked report across accessibility, layout, writing, type, colour, polish and motion",
+      "what": "Reviews a screen, flow or whole interface from every angle (accessibility, layout, writing, typography, colour, UI polish, motion) and returns one report ranked by severity.",
+      "when": [
+        "A finished page and you want to know what to fix first."
+      ],
+      "examples": [
+        "Review the whole app with better-interface and rank the issues."
+      ],
+      "needs": ""
+    },
+    "better-layout": {
+      "badge": "layout",
+      "summary": "grouping, alignment, reading order, responsive structure and room for longer translations",
+      "what": "Sets grouping, alignment, reading order and responsive structure so the layout survives resizing, longer translated text and mirroring.",
+      "when": [
+        "The layout breaks on a phone or with longer text."
+      ],
+      "examples": [
+        "Fix the page layout on mobile with better-layout."
+      ],
+      "needs": ""
+    },
+    "better-motion": {
+      "badge": "motion",
+      "summary": "what to animate and with which values: duration, easing, scale, distance; recipes for enters, exits, icons",
+      "what": "Decides what should animate and builds it with exact values (duration, easing, scale, distance), with recipes for enters, exits, icon swaps, shared layout animation and drag.",
+      "when": [
+        "You add animations and want concrete numbers, not guesses."
+      ],
+      "examples": [
+        "Add the dialog open and close animation with better-motion."
+      ],
+      "needs": ""
+    },
+    "better-writing": {
+      "badge": "UI copy",
+      "summary": "labels, errors, empty states and confirmations that say what to do next",
+      "what": "Writes and reviews interface copy: labels, errors, empty states and confirmations, matching the product voice and telling people what to do next.",
+      "when": [
+        "App text is terse, unclear or inconsistent."
+      ],
+      "examples": [
+        "Rewrite the form error messages with better-writing."
+      ],
+      "needs": ""
+    },
+    "explain-interface": {
+      "badge": "how it is built",
+      "summary": "explains how a site, effect or animation was built, from a URL or screenshot",
+      "what": "From a live URL or a screenshot, explains how a site, visual effect or animation was built (technique, libraries, values), so you can do it yourself.",
+      "when": [
+        "You saw an effect on a site and want to know how it is made."
+      ],
+      "examples": [
+        "With explain-interface, explain how the hero animation on this site works: <url>."
+      ],
+      "needs": ""
+    },
+    "interface-review": {
+      "badge": "change review",
+      "summary": "finds interface problems a change introduced or regressed (branch, PR, uncommitted)",
+      "what": "Reviews a branch, pull request or uncommitted change for only the interface problems it introduced or made worse: accessibility, layout, writing, type, colour, UI, motion.",
+      "when": [
+        "Before a commit or PR with UI changes."
+      ],
+      "examples": [
+        "Review my uncommitted changes with interface-review."
+      ],
+      "needs": ""
+    },
+    "state-machine": {
+      "badge": "all states",
+      "summary": "renders every state of a component on a throwaway page with mock data and a switcher",
+      "what": "For a chosen component, builds a throwaway page with all its states (loading, empty, error, long text…) on mock data with a switcher, so you can polish each one.",
+      "when": [
+        "A component has many states that are hard to reach."
+      ],
+      "examples": [
+        "Show every state of the cart with state-machine."
+      ],
+      "needs": ""
+    },
+    "variant": {
+      "badge": "component variants",
+      "summary": "several variants of the component you are working on, and help picking one",
+      "what": "Builds several variants of the component you are working on and helps compare and pick one (a smaller step than prototype for whole UI pieces).",
+      "when": [
+        "You are unsure about one component's look."
+      ],
+      "examples": [
+        "Make 3 navigation variants with variant."
+      ],
+      "needs": ""
+    },
+    "build-design": {
+      "badge": "from a design",
+      "summary": "builds UI from a design image or Figma using the project's existing tokens and components",
+      "what": "Builds the interface from a design image (or a Figma file) so it matches, using the tokens and components the project already has.",
+      "when": [
+        "You have a design image and want it coded exactly."
+      ],
+      "examples": [
+        "Code design.png with build-design."
+      ],
+      "needs": ""
+    },
+    "web-design-engineer": {
+      "badge": "web engineer",
+      "summary": "polished pages, dashboards, prototypes, slides and data viz in HTML/CSS/JS or React",
+      "what": "From garden-skills (16k stars): builds and redesigns polished browser artifacts (pages, dashboards, prototypes, decks, animations, mockups, data viz) with attention to detail and in-browser checks.",
+      "when": [
+        "You want a page or dashboard that looks professional."
+      ],
+      "examples": [
+        "Build a class results dashboard with web-design-engineer."
+      ],
+      "needs": ""
+    },
+    "beautiful-article": {
+      "badge": "article",
+      "summary": "turns a URL, PDF, DOCX or text into a beautiful single-file offline HTML article",
+      "what": "Edits and designs the given material (URL, PDF, DOCX, Markdown, text, screenshots) into a beautiful single-file HTML article you can open offline and share. Instructions are in Chinese; the model reads them.",
+      "when": [
+        "You want to turn notes or a report into a nice article."
+      ],
+      "examples": [
+        "Turn report.docx into an article with beautiful-article."
+      ],
+      "needs": ""
+    },
+    "web-video-presentation": {
+      "badge": "video deck",
+      "summary": "turns an article into a click-driven 16:9 deck that looks like a video, optional voice-over",
+      "what": "Turns an article or script into a click-driven 16:9 web presentation that feels like a video, with optional synthesized voice-over. Instructions in Chinese.",
+      "when": [
+        "You have a talk and want a deck that looks like a video."
+      ],
+      "examples": [
+        "Turn my text into a deck with web-video-presentation."
+      ],
+      "needs": "Voice-over needs a text-to-speech service (without it, a silent deck)."
+    },
+    "motion-showreel": {
+      "badge": "motion video",
+      "summary": "animated video from code (graphics, text, UI) as MP4 plus source, up to 20 minutes",
+      "what": "Makes animated video from code: graphics, kinetic type, UI motion, logo intros, product films. Outputs MP4 and editable source. Instructions in Chinese.",
+      "when": [
+        "You need a short animated video or intro."
+      ],
+      "examples": [
+        "Make a 15 s logo intro with motion-showreel."
+      ],
+      "needs": "MP4 export needs Node.js, a browser and ffmpeg."
+    },
+    "landing-page-design": {
+      "badge": "landing page",
+      "summary": "complete landing page: intake questions, structure, copy, SEO and strict visual rules",
+      "what": "A system for high-converting landing pages (17k stars): intake questions, page structure, layout choice, conversion copy, SEO and strict rules for type, spacing and colour.",
+      "when": [
+        "You build a sales or showcase page for one thing."
+      ],
+      "examples": [
+        "Build a landing page for my vocabulary app with landing-page-design."
+      ],
+      "needs": ""
+    },
+    "tastemaker": {
+      "badge": "taste",
+      "summary": "beautiful on-brand UI instead of AI slop; with ideagram also unDraw illustrations recoloured to the brand",
+      "what": "Steers the agent to genuinely beautiful, on-brand UI: a vocabulary for describing looks, rules and check scripts. Includes ideagram, which matches an idea to an unDraw illustration and recolours it to the brand.",
+      "when": [
+        "You build UI and do not want it to look AI-made."
+      ],
+      "examples": [
+        "Design the club page with tastemaker, including an illustration."
+      ],
+      "needs": "Scripts need Python 3."
+    },
+    "designer-skills": {
+      "badge": "UX library",
+      "summary": "106 design-process guides: research, personas, UX laws, forms, onboarding, design systems, testing",
+      "what": "A guide library (Owl-Listener, 3.6k stars) for specific methods: research and interviews, personas and journeys, 30 UX laws, forms, onboarding, errors, colour and type systems, design systems, prototypes and usability tests. The agent opens only the guide the task needs.",
+      "when": [
+        "You need a specific method: personas, a usability test, Fitts's law, onboarding."
+      ],
+      "examples": [
+        "With designer-skills, prepare a usability test for my app."
+      ],
+      "needs": ""
+    },
+    "meng-web": {
+      "badge": "web recipes",
+      "summary": "122 Meng To recipes: landing pages, image→code, anti-slop audit, scroll stories, WebGL, shaders, effects",
+      "what": "Meng To's web recipe library (9k stars, Aura Build): landing pages, design as image → code, AI-slop audit, GSAP/Lenis scroll storytelling, WebGL and Three.js backgrounds, shaders, cursor trails, dither, marquees, pricing pages and named page styles. Demos stay on GitHub.",
+      "when": [
+        "You want a specific effect or page type with a tested recipe."
+      ],
+      "examples": [
+        "With meng-web, build a scroll story with words revealing one by one."
+      ],
+      "needs": "Some recipes generate images or video with paid services; without them the rest applies."
+    },
+    "meng-3d-games": {
+      "badge": "3D & game recipes",
+      "summary": "76 recipes: Three.js materials, water, sky, lights, cameras, characters, levels, combat, inventory, HUD, enemy AI",
+      "what": "Meng To's 3D and game recipe library: Three.js materials and water, sky and light, cameras, characters and rigs, level design, combat, inventory, HUD, enemy AI, audio, mobile Three.js games and shipping a web game.",
+      "when": [
+        "You build a 3D scene or a browser game."
+      ],
+      "examples": [
+        "With meng-3d-games, add an inventory and HUD to the game."
+      ],
+      "needs": ""
     }
   }
 }

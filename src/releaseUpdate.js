@@ -11,21 +11,26 @@ const { cmp } = require('./upgrade');
 const REPO = 'LukasVitek67/czek-ai-alpha';
 const API = `https://api.github.com/repos/${REPO}/releases/latest`;
 
-/** Z odpovědi GitHub API (releases/latest) novější vydání než `current` se setup.exe, jinak null. */
-function pickRelease(rel, current) {
+// Druh sestavení → soubor ve vydání: setup = nainstalovaná (stáhne a nainstaluje sama), portable a linux jen upozorní
+// a otevřou stránku vydání (vydání bez souboru pro tento druh se přeskočí – Linux se staví zvlášť a může chybět).
+const ASSET = { setup: /-setup\.exe$/i, portable: /-portable\.exe$/i, linux: /\.(AppImage|deb|tar\.gz)$/i };
+
+/** Z odpovědi GitHub API (releases/latest) novější vydání než `current` se souborem pro `kind`, jinak null. */
+function pickRelease(rel, current, kind = 'setup') {
   if (!rel || rel.draft || rel.prerelease) return null;
   const m = /^v?(\d+\.\d+\.\d+)/.exec(String(rel.tag_name || ''));
   if (!m || cmp(m[1], current) <= 0) return null;
-  const a = (rel.assets || []).find((x) => /-setup\.exe$/i.test(x.name || ''));
+  const a = (rel.assets || []).find((x) => (ASSET[kind] || ASSET.setup).test(x.name || ''));
   if (!a || !a.browser_download_url) return null;
   const sha = /^sha256:([0-9a-f]{64})$/i.exec(a.digest || '');
-  return { version: m[1], name: a.name, url: a.browser_download_url, size: a.size, sha256: sha ? sha[1].toLowerCase() : null };
+  const page = /^https:\/\/github\.com\//.test(rel.html_url || '') ? rel.html_url : `https://github.com/${REPO}/releases/latest`;
+  return { version: m[1], name: a.name, url: a.browser_download_url, size: a.size, sha256: sha ? sha[1].toLowerCase() : null, page };
 }
 
-async function check(current, { fetchFn = fetch } = {}) {
-  const r = await fetchFn(API, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'czek-ai' }, signal: AbortSignal.timeout(15000) });
+async function check(current, { fetchFn = fetch, kind = 'setup', api = process.env.CZEK_UPDATE_API || API } = {}) {
+  const r = await fetchFn(api, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'czek-ai' }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error(`GitHub API ${r.status}`);
-  return pickRelease(await r.json(), current);
+  return pickRelease(await r.json(), current, kind);
 }
 
 const sha256File = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -52,4 +57,4 @@ async function download(rel, dir, { fetchFn = fetch } = {}) {
 /** Argumenty tiché instalace electron-builder NSIS: bez oken, po instalaci appku spustí. */
 const installArgs = () => ['/S', '--force-run'];
 
-module.exports = { REPO, API, pickRelease, check, download, installArgs, sha256File };
+module.exports = { REPO, API, ASSET, pickRelease, check, download, installArgs, sha256File };

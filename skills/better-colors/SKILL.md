@@ -3,9 +3,6 @@ name: better-colors
 description: Builds and checks color systems by generating palettes, naming semantic tokens, converting between formats and measuring contrast.
 ---
 
-<!-- github.com/jakubkrehel/skills @ 672ae44 (MIT) -->
-Other `better-*` skills named below are not bundled: apply their point yourself, do not try to load them.
-
 # Colors
 
 This skill builds and audits color systems. It generates ramps, maps their steps to roles and token names, converts notation and measures rendered contrast pairs.

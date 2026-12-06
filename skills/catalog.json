@@ -126,6 +126,34 @@
     "logo": {
       "url": "https://github.com/kaankiziltug/logo-design-skill",
       "license": "MIT"
+    },
+    "uiskills": {
+      "url": "https://github.com/ibelick/skills",
+      "license": "MIT"
+    },
+    "typeui": {
+      "url": "https://github.com/bergside/typeui",
+      "license": "MIT"
+    },
+    "designskills": {
+      "url": "https://github.com/ihlamury/design-skills",
+      "license": "MIT"
+    },
+    "garden": {
+      "url": "https://github.com/ConardLi/garden-skills",
+      "license": "MIT"
+    },
+    "elaya": {
+      "url": "https://github.com/elayadesign/ai-design-skills",
+      "license": "MIT"
+    },
+    "tastemaker": {
+      "url": "https://github.com/codeswithroh/tastemaker",
+      "license": "MIT"
+    },
+    "meng": {
+      "url": "https://github.com/MengTo/Skills",
+      "license": "MIT"
     }
   },
   "skills": [
@@ -1558,6 +1586,666 @@
       ],
       "examples": [
         "Použij theme-factory a dej prezentaci.html jeden z motivů."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "baseline-ui",
+      "group": "visual",
+      "impact": 83,
+      "source": "uiskills",
+      "badge": "úklid UI",
+      "summary": "rychlý úklid UI kódu: mezery, hierarchie, písmo, drobnosti rozložení",
+      "what": "Pevná sada pravidel proti „AI slopu“ v kódu rozhraní (UI Skills, 11k hvězd): přístupné komponenty, mezery, typografie, animace jen kde dávají smysl. Umí i projít soubor a ke každému porušení dát citaci, důvod a opravu. Počítá s Tailwindem a Reactem, u čistého HTML/CSS platí pravidla bez knihoven.",
+      "when": [
+        "Stránka funguje, ale vypadá neuhlazeně.",
+        "Chceš rychlou kontrolu jednoho souboru s komponentou."
+      ],
+      "examples": [
+        "Projdi src/App.tsx podle baseline-ui a oprav porušení."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "improve-ui",
+      "group": "visual",
+      "impact": 82,
+      "source": "uiskills",
+      "badge": "vylepšení UI",
+      "summary": "najde, co na existující obrazovce nejvíc vadí, a vylepší to po krocích s plánem",
+      "what": "Projde existující rozhraní, seřadí problémy podle dopadu a napíše krátký plán (šablona v references/), pak opravuje po malých krocích a ověřuje. Na redesign hotové appky místo psaní od nuly.",
+      "when": [
+        "Máš hotovou appku nebo web a chceš ho udělat lepším, ne nový."
+      ],
+      "examples": [
+        "Použij improve-ui na stránku nastavení: plán a pak úpravy."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "fixing-accessibility",
+      "group": "visual",
+      "impact": 80,
+      "source": "uiskills",
+      "badge": "přístupnost",
+      "summary": "oprava přístupnosti: klávesnice, fokus, popisky, kontrast, ARIA",
+      "what": "Konkrétní pravidla a postup na opravu přístupnosti v kódu: ovládání klávesnicí, viditelný fokus, popisky formulářů a ikon, kontrast, správné role a ARIA jen tam, kde je potřeba.",
+      "when": [
+        "Před odevzdáním webu nebo appky.",
+        "Někdo hlásí, že stránka nejde ovládat klávesnicí nebo čtečkou."
+      ],
+      "examples": [
+        "Oprav přístupnost formuláře v contact.html podle fixing-accessibility."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "fixing-motion-performance",
+      "group": "motion",
+      "impact": 74,
+      "source": "uiskills",
+      "badge": "plynulé animace",
+      "summary": "trhané animace a scroll: jen transform/opacity, bez přepočtu rozložení",
+      "what": "Najde a opraví animace, které zasekávají stránku: animace rozměrů a pozic, velké rozmazání, will-change všude, poslouchání scrollu. Pravidla, co animovat a jak to změřit.",
+      "when": [
+        "Animace nebo scroll na stránce trhá, hlavně na slabším notebooku nebo mobilu."
+      ],
+      "examples": [
+        "Animace v hero sekci sekají, oprav je podle fixing-motion-performance."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "fixing-metadata",
+      "group": "niche",
+      "impact": 66,
+      "source": "uiskills",
+      "badge": "metadata",
+      "summary": "titulek, popis, náhled pro sdílení, favicon, správné meta značky",
+      "what": "Doplní a opraví metadata stránky: title a description, Open Graph náhled pro sdílení na sociálních sítích, favicony, jazyk, canonical. Aby odkaz na web vypadal dobře a vyhledávače ho pochopily.",
+      "when": [
+        "Web je hotový a jde ven (odkaz se bude sdílet)."
+      ],
+      "examples": [
+        "Doplň metadata a náhled pro sdílení podle fixing-metadata."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "typeui-fundamentals",
+      "group": "visual",
+      "impact": 76,
+      "source": "typeui",
+      "badge": "principy",
+      "summary": "proč design funguje: hierarchie, mezery, 30 zákonů UX, typografie, WCAG",
+      "what": "Základní principy od TypeUI v pěti modulech (UI, mezery na mřížce 4 px, UX zákony a stavy ovládacích prvků, typografie, přístupnost WCAG). Načítá se po konkrétním stylu, když je potřeba rozhodnout „proč“ nebo vyřešit spor vzhled vs. čitelnost.",
+      "when": [
+        "Rozhoduješ mezi dvěma variantami a chceš důvod, ne pocit."
+      ],
+      "examples": [
+        "Podle typeui-fundamentals zdůvodni, proč tlačítka v patičce nefungují."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "design-styles",
+      "group": "visual",
+      "impact": 86,
+      "source": "typeui",
+      "badge": "styly",
+      "summary": "67 pojmenovaných stylů (brutalismus, bento, retro, riso, editorial…) s písmy a barvami",
+      "what": "Knihovna stylů TypeUI: každý styl má písma, barvy, zaoblení a mezery. Agent načte jen soubor zvoleného stylu. czek-ai ke každému změřila kontrast; u 45 stylů je to hlavně písmo a akcent, atmosféru musí agent dodat. Sklo, přechody a neon jen na výslovné přání.",
+      "when": [
+        "Chceš web „v brutalistním stylu“, „jako bento“, „retro“.",
+        "Nevíš, jaký styl zvolit, a chceš 2–3 návrhy."
+      ],
+      "examples": [
+        "Udělej stránku kavárny ve stylu terracotta z design-styles.",
+        "Navrhni 3 styly z design-styles pro web školní kapely."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "brand-looks",
+      "group": "visual",
+      "impact": 78,
+      "source": "designskills",
+      "badge": "jako značka",
+      "summary": "vzhled 87 známých produktů (Linear, Stripe, Notion, Mobbin, Loops…) jako inspirace",
+      "what": "Poznámky o vzhledu známých produktů: světlý/tmavý, akcent, zaoblení, tlačítka. Data jsou strojově vytažená a často špatně (u 51 z 86 značek nečitelný hlavní text, všude „Inter“), proto czek-ai ke každé značce nahoru zapsala změřené chyby a agent je musí opravit. Vzhled, ne logo ani texty značky.",
+      "when": [
+        "Chceš rozhraní „jako Linear“ nebo „ve stylu Notion“."
+      ],
+      "examples": [
+        "Udělej dashboard úkolů ve stylu Linear podle brand-looks."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "animate",
+      "group": "motion",
+      "impact": 82,
+      "badge": "animace",
+      "source": "emil",
+      "summary": "animace od nuly ve správném pořadí rozhodnutí: jestli vůbec, proč, jak dlouho, jaká křivka",
+      "what": "Postup Emila Kowalského (Sonner, Vaul): nejdřív jestli animovat a k čemu, pak vlastnosti, délka, křivka a přerušitelnost. S recepty na běžné případy (popover, modal, seznam, toast).",
+      "when": [
+        "Přidáváš animaci a chceš, aby působila přirozeně, ne „AI efektně“."
+      ],
+      "examples": [
+        "Přidej animaci otevření menu podle animate."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "animate-expo",
+      "group": "motion",
+      "impact": 60,
+      "badge": "React Native",
+      "source": "emil",
+      "summary": "animace v React Native / Expo: vlákno UI, Reanimated, gesta",
+      "what": "Totéž co animate, ale pro React Native a Expo: co běží na vlákně UI, Reanimated, gesta, výkon na telefonu.",
+      "when": [
+        "Děláš mobilní appku v React Native nebo Expo."
+      ],
+      "examples": [
+        "Animuj přechod karet v Expo appce podle animate-expo."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "animation-performance",
+      "group": "motion",
+      "impact": 76,
+      "badge": "plynulost",
+      "source": "emil",
+      "summary": "animace v rozpočtu snímku: jen compositor vlastnosti, hledání příčiny trhání",
+      "what": "Jak udržet animace na 60 fps: animovat jen transform/opacity, nechat pohyb mimo hlavní vlákno, když je stránka zaneprázdněná, a najít skutečnou příčinu sekání v profileru.",
+      "when": [
+        "Animace nebo scroll trhá."
+      ],
+      "examples": [
+        "Hero animace seká na notebooku, najdi příčinu podle animation-performance."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "animation-vocabulary",
+      "group": "motion",
+      "impact": 64,
+      "badge": "slovník",
+      "source": "emil",
+      "summary": "z „ta skákavá věc u popoveru“ udělá přesný název efektu a jak ho postavit",
+      "what": "Obrácený slovník animací: popis vlastními slovy → přesný termín (stagger, spring, FLIP, morph…) a jak se dělá. Pomáhá, když nevíš, jak efekt nazvat.",
+      "when": [
+        "Viděl jsi efekt na webu a nevíš, jak se jmenuje."
+      ],
+      "examples": [
+        "Jak se jmenuje efekt, kdy se seznam postupně objevuje? (animation-vocabulary)"
+      ],
+      "needs": ""
+    },
+    {
+      "name": "choreograph",
+      "group": "motion",
+      "impact": 74,
+      "badge": "choreografie",
+      "source": "emil",
+      "summary": "víc prvků animovaných spolu: pořadí, překryv, co zůstane stát",
+      "what": "Když se hýbe víc věcí najednou: co se pohne, v jakém pořadí, jak moc se překrývají a co zůstane klidné, aby skupina působila jako jeden pohyb, ne chaos.",
+      "when": [
+        "Stránka nebo dialog má několik animovaných částí najednou."
+      ],
+      "examples": [
+        "Sjednoť nástup prvků hero sekce podle choreograph."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "find-animation-opportunities",
+      "group": "motion",
+      "impact": 66,
+      "badge": "kde animovat",
+      "source": "emil",
+      "summary": "najde místa, kde animace chybí, a odmítne ta, kde být nemá (jen návrh)",
+      "what": "Projde kód nebo rozhraní a navrhne, kde animace pomůže (s přesnými hodnotami), a stejně tak řekne, kde by škodila. Nic neupravuje, jen navrhuje.",
+      "when": [
+        "Appka působí „mrtvě“ a nevíš, kde začít."
+      ],
+      "examples": [
+        "Najdi v appce místa pro animace podle find-animation-opportunities."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "fix-layout-shift",
+      "group": "visual",
+      "impact": 74,
+      "badge": "poskakování",
+      "source": "emil",
+      "summary": "stránka poskakuje při načítání písem, obrázků a dat → najde a opraví každé posunutí",
+      "what": "Najde a opraví všechny posuny rozložení: obsah, který skočí po načtení písma, obrázku nebo dat, tlačítka, co uhnou těsně před kliknutím. Skript s Playwrightem zaznamená posuny na pomalém připojení i s videem.",
+      "when": [
+        "Stránka při načítání poskakuje."
+      ],
+      "examples": [
+        "Oprav poskakování stránky při načítání podle fix-layout-shift."
+      ],
+      "needs": "Skript potřebuje Node.js a playwright-core (bez nich platí postup, jen bez záznamu)."
+    },
+    {
+      "name": "gestures",
+      "group": "motion",
+      "impact": 70,
+      "badge": "gesta",
+      "source": "emil",
+      "summary": "tažení, swipe a spodní panely, které jdou s prstem 1:1 a dají se přerušit",
+      "what": "Jak postavit tažení, švihnutí a vysouvací panely: pohyb přesně s prstem, setrvačnost, přerušitelnost, prahy pro zavření.",
+      "when": [
+        "Děláš něco, co se táhne nebo swipuje (karta, panel, slider)."
+      ],
+      "examples": [
+        "Udělej spodní panel, který jde stáhnout prstem, podle gestures."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "learn-taste",
+      "group": "work",
+      "impact": 68,
+      "badge": "vkus",
+      "source": "emil",
+      "summary": "z tvých oprav designu udělá pravidla s důvodem (DESIGN.md, skill projektu, lint)",
+      "what": "Když agenta během práce opravuješ („tohle je moc kulaté“, „menší mezery“), na konci z toho sepíše pravidla i s důvody do DESIGN.md, skillu projektu nebo kontroly, aby se chyba neopakovala.",
+      "when": [
+        "Agenta opakovaně opravuješ ve stejných věcech."
+      ],
+      "examples": [
+        "Podle learn-taste sepiš z dnešních oprav pravidla do DESIGN.md."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "mobile-native",
+      "group": "visual",
+      "impact": 72,
+      "badge": "jako appka",
+      "source": "emil",
+      "summary": "web na telefonu jako nainstalovaná appka: safe area, výška, dotyk, meta značky",
+      "what": "Drobné CSS a meta úpravy, které dělí „web v prohlížeči“ od něčeho, co působí nainstalovaně: safe area, dvh, zvětšování při psaní, zvýraznění dotyku, overscroll, PWA meta.",
+      "when": [
+        "Web na telefonu působí jako web, ne appka."
+      ],
+      "examples": [
+        "Uprav web, ať na telefonu působí jako appka, podle mobile-native."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "pick-ui-library",
+      "group": "niche",
+      "impact": 62,
+      "badge": "knihovny",
+      "source": "emil",
+      "summary": "výběr knihovny z ověřeného seznamu: dialogy, toasty, šuplíky, grafy, drag and drop…",
+      "what": "Krátký kurátorovaný seznam knihoven pro běžné úkoly (primitiva, toasty, šuplíky, příkazová paleta, OTP, grafy, virtualizace, drag and drop), ať agent nebere první z vyhledávání.",
+      "when": [
+        "Potřebuješ knihovnu na konkrétní věc v Reactu."
+      ],
+      "examples": [
+        "Jakou knihovnu na drag and drop? (pick-ui-library)"
+      ],
+      "needs": ""
+    },
+    {
+      "name": "prototype",
+      "group": "visual",
+      "impact": 78,
+      "badge": "varianty",
+      "source": "emil",
+      "summary": "několik opravdu různých verzí části UI s přepínačem, vybereš a zbytek zmizí",
+      "what": "Postaví víc skutečně odlišných verzí kusu rozhraní za vizuálním přepínačem, takže je proklikáš naživo, vybranou povýšíš a ostatní smaže.",
+      "when": [
+        "Nevíš, jak má něco vypadat, a chceš vidět varianty."
+      ],
+      "examples": [
+        "Udělej 3 varianty karty produktu podle prototype."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "remove-animations",
+      "group": "motion",
+      "impact": 66,
+      "badge": "méně animací",
+      "source": "emil",
+      "summary": "najde animace, které rozhraní nepotřebuje, a odstraní je",
+      "what": "Vyhledá zbytečný pohyb: animace u klávesových akcí, na často používaných místech, u dat a čistou dekoraci bez účelu, a odstraní ji.",
+      "when": [
+        "Appka je „přeanimovaná“ a zdržuje."
+      ],
+      "examples": [
+        "Odstraň zbytečné animace podle remove-animations."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "review-animations",
+      "group": "motion",
+      "impact": 72,
+      "badge": "kontrola animací",
+      "source": "emil",
+      "summary": "přísná kontrola animací podle Emilových standardů, schválení se musí zasloužit",
+      "what": "Projde kód animací proti vysoké laťce (délky, křivky, přerušitelnost, přístupnost, výkon) a ve výchozím stavu hlásí problémy; standardy v STANDARDS.md.",
+      "when": [
+        "Animace jsou hotové a chceš je zkontrolovat před odevzdáním."
+      ],
+      "examples": [
+        "Zkontroluj animace v src/ podle review-animations."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "better-accessibility",
+      "group": "visual",
+      "impact": 80,
+      "badge": "přístupnost",
+      "source": "krehel",
+      "summary": "klávesnice, fokus, ARIA, popisky, formuláře, čtečky, pohyb a zoom podle WCAG 2.2",
+      "what": "Projde a opraví přístupnost podle WCAG 2.2: ovládání klávesnicí a fokus, ARIA a přístupné názvy, formuláře, hlášení pro čtečky, omezení pohybu a zvětšení.",
+      "when": [
+        "Před odevzdáním, nebo když stránka nejde ovládat klávesnicí."
+      ],
+      "examples": [
+        "Zkontroluj a oprav přístupnost formuláře podle better-accessibility."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "better-interface",
+      "group": "visual",
+      "impact": 84,
+      "badge": "celková kontrola",
+      "source": "krehel",
+      "summary": "jedna seřazená zpráva přes přístupnost, rozložení, texty, písmo, barvy, detaily a pohyb",
+      "what": "Zkontroluje obrazovku, tok nebo celé rozhraní ze všech stran (přístupnost, rozložení, texty, typografie, barvy, detaily UI, pohyb) a vrátí jednu zprávu seřazenou podle závažnosti.",
+      "when": [
+        "Hotová stránka a chceš vědět, co opravit nejdřív."
+      ],
+      "examples": [
+        "Projdi celou appku podle better-interface a seřaď problémy."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "better-layout",
+      "group": "visual",
+      "impact": 78,
+      "badge": "rozložení",
+      "source": "krehel",
+      "summary": "seskupení, zarovnání, pořadí čtení, responzivita a místo pro delší překlady",
+      "what": "Nastaví seskupení, zarovnání, pořadí čtení a responzivní strukturu tak, aby rozložení vydrželo zmenšení okna, delší český text i zrcadlení.",
+      "when": [
+        "Rozložení se rozpadá na telefonu nebo s delšími texty."
+      ],
+      "examples": [
+        "Oprav rozložení stránky na mobilu podle better-layout."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "better-motion",
+      "group": "motion",
+      "impact": 78,
+      "badge": "pohyb",
+      "source": "krehel",
+      "summary": "co animovat a s jakými hodnotami: délka, křivka, měřítko, vzdálenost; recepty na příchody, odchody, ikony",
+      "what": "Rozhodne, co se má hýbat, a postaví to s přesnými hodnotami (délka, křivka, měřítko, vzdálenost) a recepty na příchody, odchody, výměnu ikon, sdílené animace rozložení a tažení.",
+      "when": [
+        "Přidáváš animace a chceš konkrétní čísla, ne odhad."
+      ],
+      "examples": [
+        "Přidej animaci otevření a zavření dialogu podle better-motion."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "better-writing",
+      "group": "visual",
+      "impact": 76,
+      "badge": "texty UI",
+      "source": "krehel",
+      "summary": "popisky, chyby, prázdné stavy a potvrzení, které řeknou, co dělat dál",
+      "what": "Napíše a zkontroluje texty rozhraní: popisky, chybové hlášky, prázdné stavy a potvrzení, aby odpovídaly hlasu produktu a řekly uživateli, co dělat dál.",
+      "when": [
+        "Texty v appce jsou strohé, nejasné nebo každý jinak."
+      ],
+      "examples": [
+        "Přepiš chybové hlášky formuláře podle better-writing."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "explain-interface",
+      "group": "niche",
+      "impact": 70,
+      "badge": "jak je to udělané",
+      "source": "krehel",
+      "summary": "vysvětlí, jak byl postaven web, efekt nebo animace, z odkazu nebo snímku",
+      "what": "Z živého odkazu nebo snímku obrazovky vysvětlí, jak je web, vizuální efekt nebo animace postavená (technika, knihovny, hodnoty), abys to mohl udělat sám.",
+      "when": [
+        "Viděl jsi na webu efekt a chceš vědět, jak se dělá."
+      ],
+      "examples": [
+        "Vysvětli podle explain-interface, jak funguje hero animace na tomhle webu: <odkaz>."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "interface-review",
+      "group": "work",
+      "impact": 74,
+      "badge": "kontrola změny",
+      "source": "krehel",
+      "summary": "najde problémy rozhraní, které přinesla nebo rozbila změna (větev, PR, necommitnuté)",
+      "what": "Projde větev, pull request nebo necommitnuté změny a najde jen problémy rozhraní, které tahle změna přinesla nebo zhoršila: přístupnost, rozložení, texty, písmo, barvy, UI, pohyb.",
+      "when": [
+        "Před commitem nebo PR s úpravami UI."
+      ],
+      "examples": [
+        "Zkontroluj moje necommitnuté změny podle interface-review."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "state-machine",
+      "group": "visual",
+      "impact": 68,
+      "badge": "všechny stavy",
+      "source": "krehel",
+      "summary": "vykreslí každý stav komponenty na dočasné stránce s přepínačem a falešnými daty",
+      "what": "Pro zvolenou komponentu vytvoří dočasnou stránku, kde jsou všechny její stavy (načítání, prázdno, chyba, dlouhý text…) s falešnými daty a přepínačem, takže je doladíš jeden po druhém.",
+      "when": [
+        "Komponenta má hodně stavů a těžko se ke všem dostaneš."
+      ],
+      "examples": [
+        "Ukaž všechny stavy košíku podle state-machine."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "variant",
+      "group": "visual",
+      "impact": 70,
+      "badge": "varianty komponenty",
+      "source": "krehel",
+      "summary": "několik variant komponenty, na které zrovna děláš, a pomoc s výběrem",
+      "what": "Postaví několik variant komponenty, na které pracuješ, a pomůže je porovnat a vybrat jednu (menší krok než prototype pro celé části UI).",
+      "when": [
+        "Nejsi si jistý vzhledem jedné komponenty."
+      ],
+      "examples": [
+        "Udělej 3 varianty navigace podle variant."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "build-design",
+      "group": "visual",
+      "impact": 72,
+      "badge": "podle návrhu",
+      "source": "krehel",
+      "summary": "postaví UI podle obrázku návrhu nebo Figmy s existujícími tokeny a komponentami projektu",
+      "what": "Z obrázku návrhu (nebo souboru Figma) postaví rozhraní tak, aby návrhu odpovídalo, a použije přitom tokeny a komponenty, které už projekt má.",
+      "when": [
+        "Máš návrh jako obrázek a chceš ho přesně nakódovat."
+      ],
+      "examples": [
+        "Nakóduj design.png podle build-design."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "web-design-engineer",
+      "group": "visual",
+      "impact": 84,
+      "badge": "web inženýr",
+      "source": "garden",
+      "summary": "vyladěné stránky, dashboardy, prototypy, slajdy a vizualizace v HTML/CSS/JS nebo Reactu",
+      "what": "Skill z garden-skills (16k hvězd): staví a předělává vizuálně vyladěné věci v prohlížeči (stránky, dashboardy, prototypy, prezentace, animace, makety, vizualizace dat) s důrazem na detail a ověření v prohlížeči.",
+      "when": [
+        "Chceš stránku nebo dashboard, který vypadá profesionálně."
+      ],
+      "examples": [
+        "Udělej dashboard výsledků třídy podle web-design-engineer."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "beautiful-article",
+      "group": "niche",
+      "impact": 70,
+      "badge": "článek",
+      "source": "garden",
+      "summary": "z odkazu, PDF, DOCX nebo textu udělá krásný článek jako jeden HTML soubor offline",
+      "what": "Z dodaného materiálu (odkaz, PDF, DOCX, Markdown, text, snímky) sestaví a navrhne pěkný článek jako jediný HTML soubor, který jde otevřít offline a sdílet. Návod je v čínštině, model ho přečte.",
+      "when": [
+        "Chceš z poznámek nebo referátu udělat hezký článek."
+      ],
+      "examples": [
+        "Udělej z referat.docx článek podle beautiful-article."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "web-video-presentation",
+      "group": "niche",
+      "impact": 66,
+      "badge": "video prezentace",
+      "source": "garden",
+      "summary": "z článku udělá klikací prezentaci 16:9, která vypadá jako video, volitelně s mluveným slovem",
+      "what": "Z článku nebo textu k přednesu udělá webovou prezentaci 16:9 ovládanou klikáním, která působí jako video; volitelně přidá namluvený zvuk. Návod v čínštině.",
+      "when": [
+        "Máš referát a chceš prezentaci, která vypadá jako video."
+      ],
+      "examples": [
+        "Udělej z mého textu prezentaci podle web-video-presentation."
+      ],
+      "needs": "Namluvení potřebuje službu převodu textu na řeč (bez ní prezentace bez zvuku)."
+    },
+    {
+      "name": "motion-showreel",
+      "group": "motion",
+      "impact": 62,
+      "badge": "motion video",
+      "source": "garden",
+      "summary": "animované video z kódu (grafika, text, UI) jako MP4 i se zdrojem, až 20 minut",
+      "what": "Vytvoří animované video z kódu: grafiku, typografii, animace rozhraní, logo intro, produktové video. Výstup MP4 a upravitelný zdroj. Návod v čínštině.",
+      "when": [
+        "Potřebuješ krátké animované video nebo intro."
+      ],
+      "examples": [
+        "Udělej 15s intro s logem kroužku podle motion-showreel."
+      ],
+      "needs": "Export MP4 potřebuje Node.js, prohlížeč a ffmpeg."
+    },
+    {
+      "name": "landing-page-design",
+      "group": "visual",
+      "impact": 82,
+      "badge": "landing page",
+      "source": "elaya",
+      "summary": "kompletní landing page: otázky na zadání, struktura, texty, SEO a přísná vizuální pravidla",
+      "what": "Systém pro landing page s vysokou konverzí (17k hvězd): otázky na začátku, struktura stránky, výběr rozložení, prodejní texty, SEO a přísná pravidla pro písmo, mezery a barvy.",
+      "when": [
+        "Děláš prodejní nebo prezentační stránku jedné věci."
+      ],
+      "examples": [
+        "Udělej landing page pro moji appku na slovíčka podle landing-page-design."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "tastemaker",
+      "group": "visual",
+      "impact": 86,
+      "badge": "vkus",
+      "source": "tastemaker",
+      "summary": "krásné UI ve stylu značky místo AI slopu; s ideagramem i ilustrace unDraw přebarvené do značky",
+      "what": "Vede agenta k opravdu pěknému rozhraní ve stylu značky: slovník pro popis vzhledu, pravidla a kontrolní skripty. Součástí je ideagram, který k nápadu najde ilustraci unDraw a přebarví ji do barev značky.",
+      "when": [
+        "Stavíš UI a chceš, aby nevypadalo jako od AI."
+      ],
+      "examples": [
+        "Navrhni stránku kroužku podle tastemaker, i s ilustrací."
+      ],
+      "needs": "Skripty potřebují Python 3."
+    },
+    {
+      "name": "designer-skills",
+      "group": "work",
+      "impact": 74,
+      "badge": "knihovna UX",
+      "source": "owl",
+      "summary": "106 návodů na design proces: výzkum, persony, UX zákony, formuláře, onboarding, design systémy, testování",
+      "what": "Knihovna návodů (Owl-Listener, 3,6k hvězd) pro konkrétní metody: výzkum a rozhovory, persony a cesty, 30 zákonů UX, formuláře, onboarding, chyby, barevné a typografické systémy, design systémy, prototypy a testy použitelnosti. Agent otevře jen ten návod, který úkol potřebuje.",
+      "when": [
+        "Potřebuješ konkrétní metodu: persony, test použitelnosti, Fittsův zákon, onboarding."
+      ],
+      "examples": [
+        "Podle designer-skills připrav test použitelnosti pro moji appku."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "meng-web",
+      "group": "visual",
+      "impact": 84,
+      "badge": "recepty web",
+      "source": "meng",
+      "summary": "122 receptů Menga To: landing pages, obrázek→kód, anti-slop audit, scroll příběhy, WebGL, shadery, efekty",
+      "what": "Knihovna webových receptů od Menga To (9k hvězd, Aura Build): landing page, návrh jako obrázek → kód, audit AI slopu, scroll storytelling s GSAP/Lenis, WebGL a Three.js pozadí, shadery, stopy kurzoru, dither, marquee, ceníky a pojmenované styly stránek. Dema zůstala na GitHubu.",
+      "when": [
+        "Chceš konkrétní efekt nebo typ stránky s ověřeným postupem."
+      ],
+      "examples": [
+        "Podle meng-web udělej scroll příběh se slovy, která se postupně odkrývají."
+      ],
+      "needs": "Některé recepty generují obrázky nebo video placenými službami; bez nich platí zbytek postupu."
+    },
+    {
+      "name": "meng-3d-games",
+      "group": "3d",
+      "impact": 78,
+      "badge": "recepty 3D a hry",
+      "source": "meng",
+      "summary": "76 receptů: Three.js materiály, voda, nebe, světla, kamery, postavy, úrovně, boj, inventář, HUD, AI nepřátel",
+      "what": "Knihovna 3D a herních receptů od Menga To: materiály a voda v Three.js, nebe a světlo, kamery, postavy a rigy, návrh úrovní, souboje, inventář, HUD, AI nepřátel, zvuk, Three.js hry na mobilu a vydání webové hry.",
+      "when": [
+        "Děláš 3D scénu nebo hru v prohlížeči."
+      ],
+      "examples": [
+        "Podle meng-3d-games přidej do hry inventář a HUD."
       ],
       "needs": ""
     }

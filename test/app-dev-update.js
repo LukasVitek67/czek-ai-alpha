@@ -77,10 +77,10 @@ const killAll = () => {
     let bar = null;
     for (let i = 0; i < 100 && !bar; i++) { bar = await ev(`document.querySelector('[data-czek-upgrade]')?.innerText || null`); if (!bar) await wait(1000); }
     console.log('lišta:', JSON.stringify(bar));
-    assert.match(bar || '', new RegExp(`Nová verze z repa \\(${h2}\\): feat: e2e kód 2`));
+    assert.match(bar || '', new RegExp(`Nová verze z repa \\(${h2}\\)[\\s\\S]*feat: e2e kód 2`));
     await cdp.shot(CDP, OC, path.join(base, 'bar.png')).catch(() => {});
     assert.ok(!fs.readFileSync(path.join(D, 'src', 'devUpdate.js'), 'utf8').includes('e2e 2'), 'za běhu se kód nemění');
-    await ev(`document.querySelector('[data-czek-upgrade] button').click(); 1`);
+    await ev(`document.querySelector('[data-czek-upgrade] .cu-go').click(); 1`);
     const re = await waitLog(new RegExp(`\\[dev\\] verze ze zdrojáků ${h2}`), 90000);
     console.log('po kliknutí:', re && re[0]);
     assert.ok(re, 'po restartu běží commit 2; log:\n' + readLog().slice(-1500));

@@ -1083,9 +1083,9 @@
       "needs": ""
     },
     "ux-laws": {
-      "badge": "10 UX laws",
-      "summary": "Hick's, Fitts's, Jakob's, Miller's law, peak-end, Doherty, Tesler, aesthetic-usability, Von Restorff, goal gradient – with numbers for code",
-      "what": "Ten psychology-based UX laws turned into concrete rules for code: how many choices at once, target size and distance (≥ 44 px), behave like other products, chunk long values, design the peak and the end, respond within 400 ms, let software carry complexity, one standout element, show progress. In review mode it goes law by law and gives place, problem and fix per finding.",
+      "badge": "13 UX laws",
+      "summary": "Hick's, Fitts's, Jakob's, Miller's law, peak-end, Doherty, Tesler, aesthetic-usability, Von Restorff, goal gradient, Postel, frequency of use, bigger hit areas – with numbers for code",
+      "what": "Thirteen psychology-based UX laws turned into concrete rules for code: how many choices at once, target size and distance (≥ 44 px), behave like other products, chunk long values, design the peak and the end, respond within 400 ms, let software carry complexity, one standout element, show progress. In review mode it goes law by law and gives place, problem and fix per finding.",
       "when": [
         "You are designing a form, menu, onboarding, checkout or dashboard.",
         "You want a finished screen checked against UX laws.",
@@ -1109,6 +1109,63 @@
       "examples": [
         "Add the blur icon crossfade and a confirm pulse to the Copy button with motion-rules.",
         "Make the product card expand into its detail while the rest of the page steps back (motion-rules)."
+      ],
+      "needs": ""
+    },
+    "ui-animation-principles": {
+      "badge": "12 animation principles",
+      "summary": "squash & stretch, anticipation, staging, pose to pose, follow through, easing, arcs, secondary action, timing, exaggeration, 3D, appeal – for UI with numbers",
+      "what": "The twelve classic animation principles translated to interfaces: how much a button squashes, how long each transition takes (state 120–200 ms, modal 250–400 ms, exit ~75 %), which curves, when to arc, when to exaggerate (error = shake, success = pop). All at a small dose, with reduced-motion versions. Can also review animations principle by principle.",
+      "when": [
+        "You are adding animations and micro-interactions to an app or site.",
+        "Animations feel cheap, slow or random.",
+        "You want existing animations reviewed."
+      ],
+      "examples": [
+        "Review the animations in src/components with ui-animation-principles and fix the worst 3.",
+        "Give the button a squash & stretch press and the error field a shake."
+      ],
+      "needs": ""
+    },
+    "web-effects": {
+      "badge": "19 effects",
+      "summary": "holographic card, image trail, text roll, stacking cards, liquid metal, scrollytelling, magnetic button, image sequence, split-flap, Cover Flow, dock, FLIP, CRT…",
+      "what": "Working no-library recipes for 19 signature web effects: pointer (holo card, magnetic button, dock magnification, text roll, hover image reveal, image trail), scroll (stacking cards, pinning, scrollytelling, horizontal scroll, scroll text reveal, image sequence, reveal footer), displays (split-flap, Cover Flow, liquid metal, CRT) and transitions (FLIP, curved wipe). Each with touch and reduced-motion fallback; only the needed effect file is read.",
+      "when": [
+        "You want a \"wow\" effect on a landing page or portfolio.",
+        "The user names a specific effect (Cover Flow, split-flap, scrollytelling…)."
+      ],
+      "examples": [
+        "Add a holographic card and a magnetic button to the hero (web-effects).",
+        "Give the product page scrollytelling and a reveal footer."
+      ],
+      "needs": ""
+    },
+    "site-essentials": {
+      "badge": "19 site essentials",
+      "summary": "dark mode, banner, search, back to top, mobile menu, loading, hover/focus, reading progress, print, sticky header, skip link, show password, UTM, validation, form success, confirm modal, last updated, FAQ, floating contact",
+      "what": "The small features that make a site finished, with working code: dark mode without flash, closable banner, search with / and Ctrl+K, back to top, accessible mobile menu, loading without flicker, hover and focus states, reading progress, print stylesheet, sticky header, skip to content, password toggle, UTM, form validation and success state, confirmation modal, last updated date, FAQ and floating contact. Ends with a finish checklist.",
+      "when": [
+        "You are finishing a site and want it not to feel like a template.",
+        "A dark mode, mobile menu, form validation etc. is missing."
+      ],
+      "examples": [
+        "Go through the site with site-essentials and add what is missing.",
+        "Add dark mode without flash and an accessible mobile menu."
+      ],
+      "needs": ""
+    },
+    "visual-textures": {
+      "badge": "22 textures",
+      "summary": "felt, fluted glass, thermal gradients, water ripples, graphite, single-hue landscapes, blueprint, halftone, grainy gradients, grass, dithering, paper, contour lines, clouds, pixels, lens, stipple, ASCII…",
+      "what": "Textures and image treatments generated in code (CSS gradients, SVG filters, canvas) – nothing to download: felt, paper, graphite, grass, water ripples, clouds, fluted glass, grainy/stippled/thermal gradients, iridescent shapes, single-hue landscapes, blurred photos, halftone, dithering, pixel mosaic, ASCII, square-dot and blueprint grids, contour lines, impressionist painting and lens distortion. With rules for text contrast, performance and dark mode.",
+      "when": [
+        "The page needs a tactile background or a material look.",
+        "You want a retro/print image treatment (halftone, dithering, pixels, ASCII)."
+      ],
+      "examples": [
+        "Give the hero a grainy gradient and a paper texture under the text (visual-textures).",
+        "Turn the About photo into a two-colour dithered image."
       ],
       "needs": ""
     },

@@ -56,6 +56,10 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | animations feel janky/random, "make it feel better" | `improve-animations` |
 | adding a new animation / several elements moving together / React Native or Expo motion | `animate` / `choreograph` / `animate-expo` |
 | feedback after an action, card/row opening a detail, icon swap, drag past an edge, reveal on load/scroll, dialog/spotlight; "pulse to confirm", "expand the same element", "crossfade icons", "rubber band", "reveal mask", "stage the focus" | `motion-rules` |
+| animation feel: easing, timing, squash/stretch, anticipation, follow through, arcs, exaggeration, 3D depth; "12 principles of animation"; review of existing animations | `ui-animation-principles` |
+| signature effect: holographic card, image trail, text roll, stacking cards, liquid metal, scrollytelling, magnetic button, image sequence, split-flap, scroll text reveal, Cover Flow, dock magnification, pinning, hover image reveal, FLIP, reveal footer, CRT, horizontal scroll, curved wipe | `web-effects` (read only that effect's file) |
+| finishing a website: dark mode toggle, banner, site search, back to top, mobile menu, loading/hover states, scroll progress, print stylesheet, sticky header, skip link, password toggle, UTM, form validation/success, confirmation modal, last updated, FAQ, floating contact | `site-essentials` (finish check before calling a site done) |
+| texture / material / image treatment: felt, fluted glass, thermal or grainy or stippled gradient, water ripples, graphite, single-hue landscape, blueprint, halftone, grass, dithering, paper, contour lines, clouds, pixel mosaic, lens distortion, square-dot grid, blurred photo, iridescent, impressionist, ASCII | `visual-textures` (read only that texture's file) |
 | drag, swipe, bottom sheet that follows the finger | `gestures` |
 | animation stutters, dropped frames / content jumps while loading (fonts, images, data) | `animation-performance` / `fix-layout-shift` |
 | where to add motion / too much motion / check finished animations / name of an effect | `find-animation-opportunities` / `remove-animations` / `review-animations` / `animation-vocabulary` |
@@ -68,7 +72,7 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | a named style ("brutalism", "bento", "retro", "riso", "editorial") or "suggest a style" | `design-styles` (read only that style's file) |
 | "like Linear / Stripe / Notion / Spotify / Mobbin…" | `brand-looks` (read only that brand's file; its measured check wins) |
 | fast cleanup of a component / page file | `baseline-ui`; existing app to improve step by step → `improve-ui` |
-| form, menu, onboarding, checkout, dashboard, any flow / "check UX", Hick, Fitts, Jakob, Miller, peak-end, Doherty, Tesler, Von Restorff, goal gradient | `ux-laws` (review = one line per finding, law by law) |
+| form, menu, onboarding, checkout, dashboard, any flow / "check UX", Hick, Fitts, Jakob, Miller, peak-end, Doherty, Tesler, Von Restorff, goal gradient, Postel, frequency of use, bigger hit areas | `ux-laws` (review = one line per finding, law by law) |
 | keyboard, focus, labels, screen reader / janky animation / title, share preview, favicon | `fixing-accessibility` / `fixing-motion-performance` / `fixing-metadata` |
 | "why" behind a design decision, looks vs readability conflict | `typeui-fundamentals` |
 | creative choice left open: name, slogan, idea, palette, page style, game concept, "something original" | `antialgorithm` (name the default first, then avoid it) |

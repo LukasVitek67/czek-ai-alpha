@@ -1611,9 +1611,9 @@
       "group": "visual",
       "impact": 88,
       "source": "czek",
-      "badge": "10 zákonů UX",
-      "summary": "Hickův, Fittsův, Jakobův, Millerův zákon, peak-end, Doherty, Tesler, estetika, Von Restorff, goal gradient – s čísly pro kód",
-      "what": "Deset psychologických zákonů UX převedených na konkrétní pravidla pro kód: kolik voleb najednou, velikost a vzdálenost tlačítek (≥ 44 px), chování jako jinde, dělení dlouhých údajů, konec a vrchol zážitku, odezva do 400 ms, složitost nese software, ne uživatel, jeden výrazný prvek, ukazatel postupu. Při kontrole projde obrazovku zákon po zákonu a ke každému nálezu dá místo, problém a opravu.",
+      "badge": "13 zákonů UX",
+      "summary": "Hickův, Fittsův, Jakobův, Millerův zákon, peak-end, Doherty, Tesler, estetika, Von Restorff, goal gradient, Postel, frekvence použití, větší klikací plochy – s čísly pro kód",
+      "what": "Třináct psychologických zákonů UX převedených na konkrétní pravidla pro kód: kolik voleb najednou, velikost a vzdálenost tlačítek (≥ 44 px), chování jako jinde, dělení dlouhých údajů, konec a vrchol zážitku, odezva do 400 ms, složitost nese software, ne uživatel, jeden výrazný prvek, ukazatel postupu. Při kontrole projde obrazovku zákon po zákonu a ke každému nálezu dá místo, problém a opravu.",
       "when": [
         "Navrhuješ formulář, menu, onboarding, košík nebo nástěnku.",
         "Chceš zkontrolovat hotovou obrazovku podle zákonů UX.",
@@ -1641,6 +1641,79 @@
       "examples": [
         "Přidej k tlačítku Kopírovat prolnutí ikon s rozmazáním a pulz podle motion-rules.",
         "Udělej, ať se karta produktu rozbalí do detailu a zbytek stránky ustoupí (motion-rules)."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "ui-animation-principles",
+      "group": "motion",
+      "impact": 85,
+      "source": "czek",
+      "badge": "12 principů animace",
+      "summary": "squash & stretch, anticipace, staging, pose to pose, follow through, easing, oblouky, sekundární akce, timing, nadsázka, 3D, appeal – pro UI s čísly",
+      "what": "Dvanáct klasických principů animace převedených na rozhraní: kolik zmáčknout tlačítko, jak dlouho který přechod (stav 120–200 ms, modal 250–400 ms, odchod ~75 %), jaké křivky, kdy oblouk, kdy nadsázka (chyba = zatřesení, úspěch = pop). Vše v malé dávce, s verzí pro omezený pohyb. Umí i kontrolu animací princip po principu.",
+      "when": [
+        "Přidáváš do appky nebo webu animace a mikrointerakce.",
+        "Animace působí lacině, pomalu nebo nahodile.",
+        "Chceš zkontrolovat existující animace."
+      ],
+      "examples": [
+        "Projdi animace v src/components podle ui-animation-principles a oprav 3 nejhorší.",
+        "Přidej tlačítku stisk se squash & stretch a chybovému poli zatřesení."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "web-effects",
+      "group": "motion",
+      "impact": 84,
+      "source": "czek",
+      "badge": "19 efektů",
+      "summary": "holografická karta, stopa obrázků, roll textu, stohované karty, tekutý kov, scrollytelling, magnetické tlačítko, sekvence při scrollu, split-flap, Cover Flow, dok, FLIP, CRT…",
+      "what": "Funkční recepty bez knihoven na 19 výrazných efektů webu: kurzor (holo karta, magnetické tlačítko, zvětšení doku, roll textu, obrázek za kurzorem, stopa obrázků), scroll (stohované karty, připnutí, scrollytelling, vodorovný scroll, odhalení slov, sekvence obrázků, odhalení patičky), displeje (split-flap, Cover Flow, tekutý kov, CRT) a přechody (FLIP, zakřivené setření). Každý s verzí pro dotyk a omezený pohyb; čte se jen soubor potřebného efektu.",
+      "when": [
+        "Chceš na landing page nebo portfolio „wow“ efekt.",
+        "Uživatel jmenuje konkrétní efekt (Cover Flow, split-flap, scrollytelling…)."
+      ],
+      "examples": [
+        "Udělej v hero sekci holografickou kartu a magnetické tlačítko (web-effects).",
+        "Přidej stránce o produktu scrollytelling a odhalení patičky."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "site-essentials",
+      "group": "visual",
+      "impact": 89,
+      "source": "czek",
+      "badge": "19 základů webu",
+      "summary": "tmavý režim, banner, hledání, nahoru, mobilní menu, načítání, hover/focus, průběh čtení, tisk, sticky hlavička, skip link, zobrazit heslo, UTM, validace, úspěch formuláře, potvrzení, datum úpravy, FAQ, plovoucí kontakt",
+      "what": "Drobnosti, které dělají web hotovým, s funkčním kódem: tmavý režim bez probliknutí, zavíratelný banner, hledání s / a Ctrl+K, tlačítko nahoru, přístupné mobilní menu, načítání bez blikání, hover a focus stavy, průběh čtení, tiskový styl, sticky hlavička, „přeskočit na obsah“, zobrazení hesla, UTM, validace a úspěch formuláře, potvrzovací dialog, datum úpravy, FAQ a plovoucí kontakt. Na konci kontrolní seznam před odevzdáním.",
+      "when": [
+        "Dokončuješ web a chceš, aby nepůsobil jako šablona.",
+        "Chybí ti tmavý režim, mobilní menu, validace formuláře apod."
+      ],
+      "examples": [
+        "Projdi web podle site-essentials a doplň, co chybí.",
+        "Přidej tmavý režim bez probliknutí a přístupné mobilní menu."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "visual-textures",
+      "group": "visual",
+      "impact": 83,
+      "source": "czek",
+      "badge": "22 textur",
+      "summary": "plsť, rýhované sklo, termální přechody, vlnky vody, grafit, jednobarevné krajiny, blueprint, halftone, zrnité přechody, tráva, dithering, papír, vrstevnice, mraky, pixely, čočka, tečkování, ASCII…",
+      "what": "Textury a úpravy obrázků vygenerované kódem (CSS přechody, SVG filtry, canvas) – nic se nestahuje: plsť, papír, grafit, tráva, vlnky vody, mraky, rýhované sklo, zrnité/tečkované/termální přechody, duhové tvary, jednobarevné krajiny, rozmazané fotky, halftone, dithering, pixelová mozaika, ASCII, tečkovaná a blueprint mřížka, vrstevnice, impresionistická malba a zkreslení čočkou. S pravidly pro kontrast textu, výkon a tmavý režim.",
+      "when": [
+        "Stránka potřebuje hmatové pozadí nebo materiál.",
+        "Chceš retro/tiskovou úpravu obrázku (halftone, dithering, pixely, ASCII)."
+      ],
+      "examples": [
+        "Dej hero sekci zrnitý přechod a papírovou texturu pod text (visual-textures).",
+        "Udělej z fotky v sekci O nás ditherovaný obrázek ve dvou barvách."
       ],
       "needs": ""
     },

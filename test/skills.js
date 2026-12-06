@@ -34,7 +34,8 @@ for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-
 {
   assert.ok(names.includes('ux-laws'), 'ux-laws');
   const t = fs.readFileSync(path.join(bundle, 'ux-laws', 'SKILL.md'), 'utf8');
-  for (const law of ["Hick's law", "Fitts's law", "Jakob's law", "Miller's law", 'Peak-end rule', 'Doherty threshold', "Tesler's law", 'Aesthetic-usability effect', 'Von Restorff effect', 'Goal-gradient effect'])
+  for (const law of ["Hick's law", "Fitts's law", "Jakob's law", "Miller's law", 'Peak-end rule', 'Doherty threshold', "Tesler's law", 'Aesthetic-usability effect', 'Von Restorff effect', 'Goal-gradient effect',
+    "Postel's law", 'Frequency of use', 'Bigger hit areas'])   // + 3 z uživatelova seznamu 20 pravidel
     assert.match(t, new RegExp('^## \\d+\\. ' + law.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'm'), law);
   assert.ok(cat.skills.some((s) => s.name === 'ux-laws'), 'ux-laws v katalogu');
   assert.ok(fs.readFileSync(path.join(bundle, 'czek-method', 'SKILL.md'), 'utf8').includes('`ux-laws`'), 'ux-laws ve směrovači');
@@ -48,6 +49,33 @@ for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-
   assert.ok((t.match(/prefers-reduced-motion/g) || []).length >= 6, 'každý vzor má verzi pro omezený pohyb');
   assert.ok(cat.skills.some((s) => s.name === 'motion-rules'), 'motion-rules v katalogu');
   assert.ok(fs.readFileSync(path.join(bundle, 'czek-method', 'SKILL.md'), 'utf8').includes('`motion-rules`'), 'motion-rules ve směrovači');
+}
+// 6. 12.: ui-animation-principles, web-effects, site-essentials, visual-textures (uživatel: seznamy principů, efektů, základů webu, textur)
+{
+  const md = (n, f = 'SKILL.md') => fs.readFileSync(path.join(bundle, n, f), 'utf8');
+  const sections = (n, f, list) => { const t = md(n, f); for (const s of list) assert.match(t, new RegExp('^## (\\d+\\. )?' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'm'), `${n}/${f}: ${s}`); };
+  sections('ui-animation-principles', 'SKILL.md', ['Squash and stretch', 'Anticipation', 'Staging', 'Pose to pose', 'Follow through', 'Slow in and slow out', 'Moving in arcs',
+    'Secondary action', 'Timing', 'Exaggeration', 'Solid drawing', 'Appeal']);
+  const fx = { 'pointer.md': ['Holographic card', 'Magnetic button', 'Dock magnification', 'Text roll on hover', 'Hover image reveal', 'Image trail'],
+    'scroll.md': ['Pinning', 'Stacking cards', 'Scrollytelling', 'Horizontal scroll', 'Scroll text reveal', 'Image sequence on scroll', 'Reveal footer'],
+    'display.md': ['Split-flap display', 'Cover Flow', 'Liquid metal', 'CRT effect'], 'transitions.md': ['FLIP animation', 'Curved wipe transition'] };
+  for (const [f, list] of Object.entries(fx)) sections('web-effects', 'references/' + f, list);
+  sections('site-essentials', 'references/features.md', ['Dark mode toggle', 'Announcement banner', 'Site search', 'Back to top button', 'Mobile menu', 'Loading states',
+    'Hover and focus states', 'Scroll progress bar', 'Print stylesheet', 'Sticky header', 'Skip to content link', 'Password visibility toggle', 'UTM tracking',
+    'Form validation', 'Form success state', 'Confirmation modal', 'Last updated date', 'Expandable FAQ', 'Floating contact button']);
+  const tex = { 'surfaces.md': ['Felt texture', 'Paper texture', 'Speckled graphite', 'Grass texture', 'Water ripples', 'Cloud sky', 'Fluted glass'],
+    'gradients.md': ['Grainy gradients', 'Stippled gradients', 'Thermal gradients', 'Iridescent shapes', 'Single-hue landscapes', 'Blurred photos'],
+    'print-pixel.md': ['Halftone', 'Dithered images', 'Pixel mosaics', 'ASCII and pixels', 'Square-dot grids', 'Blueprint grids', 'Contour lines'],
+    'painterly-lens.md': ['Impressionist paintings', 'Lens distortion'] };
+  for (const [f, list] of Object.entries(tex)) sections('visual-textures', 'references/' + f, list);
+  const method = md('czek-method');
+  for (const n of ['ui-animation-principles', 'web-effects', 'site-essentials', 'visual-textures']) {
+    assert.ok(names.includes(n), n);
+    assert.ok(cat.skills.some((s) => s.name === n), `${n} v katalogu`);
+    assert.ok(method.includes('`' + n + '`'), `${n} ve směrovači`);
+    // odkazy references/… v SKILL.md vedou na existující soubory
+    for (const m of md(n).matchAll(/\]\((references\/[^)]+)\)/g)) assert.ok(fs.existsSync(path.join(bundle, n, m[1])), `${n} → ${m[1]}`);
+  }
 }
 // 6. 12.: 6 repozitářů (Krehel, garden, elaya, tastemaker, Owl-Listener, Meng To); knihovny bez vnořených SKILL.md, relativní odkazy existují
 for (const n of ['better-accessibility', 'better-interface', 'better-layout', 'better-motion', 'better-writing', 'explain-interface', 'interface-review',

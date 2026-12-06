@@ -27,6 +27,8 @@
         "hallmark",
         "unslop-ui",
         "antislop-ui",
+        "ux-laws",
+        "motion-rules",
         "agent-browser"
       ],
       "goal": "Design and build distinctive, polished marketing websites (landing pages, portfolios, company presentations): a strong visual identity, deliberate typography and spacing, responsive layout from phone to desktop, tasteful motion, accessibility and fast loading. The result must not look like a generic AI-generated template.",
@@ -57,7 +59,8 @@
         "design-taste-frontend",
         "unslop-ui",
         "ui-ux-pro-max",
-        "antialgorithm"
+        "antialgorithm",
+        "ux-laws"
       ],
       "goal": "Design user interfaces (website pages, app screens, components, design systems, prototypes) in FigCraft on the czek-ai canvas: a clear visual direction, real variants side by side, components and styles instead of copied layers, polished typography, colour and spacing checked by renders, and the chosen design turned into real code when the user asks.",
       "extra": "Work in FigCraft with the design tool first (status, new, batch, run, screenshot); build real code only after the user picks a frame or asks for it."
@@ -89,6 +92,8 @@
         "test-driven-development",
         "czek-security",
         "verification-before-completion",
+        "ux-laws",
+        "motion-rules",
         "agent-browser"
       ],
       "goal": "Build interactive web applications (React, Vue, Svelte or plain JS): clear component structure, state management, forms with validation, data fetching, authentication flows, loading, error and empty states, and tests for the important logic.",

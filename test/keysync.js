@@ -46,13 +46,25 @@ const electron = require('electron');
 const root = path.join(__dirname, '..');
 const env = { ...process.env, ZDARMA_USER_DATA: path.join(base, 'userdata'), XDG_CONFIG_HOME: path.join(base, 'cfg'), XDG_DATA_HOME: path.join(base, 'data'), ZDARMA_HIDDEN: '1' };
 delete env.CZEK_KEYS_FILE;
-const run = (...args) => spawnSync(electron, ['.', ...args], { cwd: root, env, encoding: 'utf8', timeout: 60000, windowsHide: true });
+// Na Linuxu nemá čerstvý checkout chrome-sandbox oprávnění root:root 4755 a Electron bez --no-sandbox
+// spadne už při startu (FATAL setuid_sandbox_host, prázdný stdout). V testu (cizí profil, lokální UI)
+// to nevadí; sestavená appka má sandbox správně zabalený, týká se to jen běhu z node_modules.
+const baseArgs = process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'];
+const run = (...args) => spawnSync(electron, [...baseArgs, ...args], { cwd: root, env, encoding: 'utf8', timeout: 60000, windowsHide: true });
 const src = path.join(base, 'in.json');
 fs.writeFileSync(src, JSON.stringify({ format: 'czek-ai-keys', version: 1, providers: { groq: 'test-groq-X', gemini: 'test-gem-Y' }, customProviders: [] }));
 let r = run(`--import-keys=${src}`);
 assert.match(r.stdout, /doplněno: groq, gemini/, r.stdout + r.stderr);
 const saved = JSON.parse(fs.readFileSync(path.join(env.ZDARMA_USER_DATA, 'settings.json'), 'utf8'));
-assert.ok(saved.providers.groq.key.startsWith('enc:'), 'stored encrypted');
+const gk = String(saved.providers.groq.key || '');
+if (gk.startsWith('enc:')) {
+  // safeStorage dostupné (Windows DPAPI / Linux keyring) → klíč uložen šifrovaně
+} else {
+  // Bez keyringu (headless Linux) appka ukládá nešifrovaně, ale musí to explicitně nahlásit do logu.
+  const dzlog = path.join(env.ZDARMA_USER_DATA, 'zdarma.log');
+  assert.ok(fs.existsSync(dzlog), 'bez keyringu aspoň zdarma.log existuje');
+  assert.match(fs.readFileSync(dzlog, 'utf8'), /nešifrovaně/, 'plaintext fallback musí být explicitně nahlášen');
+}
 const out = path.join(base, 'out.json');
 r = run(`--export-keys=${out}`);
 assert.deepStrictEqual(ks.read(out).providers, { groq: 'test-groq-X', gemini: 'test-gem-Y' });

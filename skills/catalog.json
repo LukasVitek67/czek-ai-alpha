@@ -1607,6 +1607,44 @@
       "needs": ""
     },
     {
+      "name": "ux-laws",
+      "group": "visual",
+      "impact": 88,
+      "source": "czek",
+      "badge": "10 zákonů UX",
+      "summary": "Hickův, Fittsův, Jakobův, Millerův zákon, peak-end, Doherty, Tesler, estetika, Von Restorff, goal gradient – s čísly pro kód",
+      "what": "Deset psychologických zákonů UX převedených na konkrétní pravidla pro kód: kolik voleb najednou, velikost a vzdálenost tlačítek (≥ 44 px), chování jako jinde, dělení dlouhých údajů, konec a vrchol zážitku, odezva do 400 ms, složitost nese software, ne uživatel, jeden výrazný prvek, ukazatel postupu. Při kontrole projde obrazovku zákon po zákonu a ke každému nálezu dá místo, problém a opravu.",
+      "when": [
+        "Navrhuješ formulář, menu, onboarding, košík nebo nástěnku.",
+        "Chceš zkontrolovat hotovou obrazovku podle zákonů UX.",
+        "Appka působí pomalu nebo zmateně a nevíš proč."
+      ],
+      "examples": [
+        "Zkontroluj registraci podle ux-laws a oprav 3 nejdůležitější nálezy.",
+        "Navrhni objednávkový formulář podle ux-laws (Hick, Miller, goal gradient)."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "motion-rules",
+      "group": "visual",
+      "impact": 86,
+      "source": "czek",
+      "badge": "6 pohybových vzorů",
+      "summary": "pulz po potvrzení, rozbalení téhož prvku, prolnutí ikon s rozmazáním, gumový okraj, odhalení maskou, zaostření scény – s časy a kódem",
+      "what": "Šest konkrétních vzorů pohybu v rozhraní s časy a funkčním CSS/JS: tlačítko krátce pulzne po úspěchu, karta se rozbalí do detailu ze svého místa (View Transitions), ikony se prolnou s rozmazáním, tažení za okraj klade odpor a vrátí se, nadpis se odhalí maskou, dialog: pozadí ustoupí a pak přijde obsah. Vše jen transform/opacity/filter/clip-path a s verzí pro omezený pohyb.",
+      "when": [
+        "Přidáváš zpětnou vazbu po akci (zkopírováno, uloženo, přidáno do košíku).",
+        "Karta nebo položka seznamu otevírá detail, dialog nebo panel.",
+        "Děláš karusel, spodní panel, posuvník nebo úvodní animaci stránky."
+      ],
+      "examples": [
+        "Přidej k tlačítku Kopírovat prolnutí ikon s rozmazáním a pulz podle motion-rules.",
+        "Udělej, ať se karta produktu rozbalí do detailu a zbytek stránky ustoupí (motion-rules)."
+      ],
+      "needs": ""
+    },
+    {
       "name": "improve-ui",
       "group": "visual",
       "impact": 82,

@@ -200,11 +200,11 @@ async function runConfig(label, onePass, steps = 3) {
   } catch (e) {
     out.error = String(e.message);
   } finally {
-    try { eng.stop(); } catch {}
+    try { await eng.stop(); } catch {}
     try { mock.closeAllConnections(); } catch {}
     mock.close();
     if (prev === undefined) delete process.env.ZDARMA_PROBE_SLOW_TIMEOUT_MS; else process.env.ZDARMA_PROBE_SLOW_TIMEOUT_MS = prev;
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }
   return out;
 }

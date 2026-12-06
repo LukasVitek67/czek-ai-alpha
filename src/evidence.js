@@ -19,10 +19,23 @@ const BROAD = 3;
 // tieru Max → každý krok by čekal na 13minutový model. Nejdelší dobré běhy (repo, dlouhá relace) mají ~100–320 s.
 const SLOW_S = 600;
 
+// Tentýž model různě zapsaný → jeden klíč (jinak by ingest věděl dva záznamy jednoho modelu a rank by ho vynásobil).
+// ernie: OmniRoute/kilo slug `ernie-5-5-flash-preview` (tečky v slugu nejsou) = `ernie-5.5-flash-preview` z plných id
+// (IT 38: rank 1 26/27 + rank 11 1/1 ze stejného modelu → po normalizaci jeden záznam 27/28).
+// ultra: slug `nemotron-3-ultra-550b` = `nemotron-3-ultra-550b-a55b` — v OmniRoute (kilo-ref snapshot 15:26 UTC,
+// 433 id) je jediné 550b id a v katalogu kilo (14:50 UTC) jediné 550b id `nvidia/nemotron-3-ultra-550b-a55b:free`
+// (dva/* jsou cizí provider). Alias jen pro doložené dvojice; nemotron-3-5-lightning vs nemotron-3.5-lightning-30b-a3b
+// zatím oddělené (není doloženo, že je to tentýž model — kilo katalog píše jen nemotron-3.5-lightning).
+const ALIASES = {
+  'ernie-5-5-flash-preview': 'ernie-5.5-flash-preview',
+  'nemotron-3-ultra-550b': 'nemotron-3-ultra-550b-a55b',
+};
+
 /** Klíč modelu: poslední část id bez cesty poskytovatele a bez přípony :free (stejný model u Kilo, OpenRouteru…). */
 function modelKey(id) {
   const s = String(id || '').toLowerCase().trim().replace(/:free$/, '');
-  return s.slice(s.lastIndexOf('/') + 1);
+  const k = s.slice(s.lastIndexOf('/') + 1);
+  return ALIASES[k] || k;
 }
 
 /**

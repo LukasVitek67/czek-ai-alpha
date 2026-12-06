@@ -1082,6 +1082,36 @@
       ],
       "needs": ""
     },
+    "ux-laws": {
+      "badge": "10 UX laws",
+      "summary": "Hick's, Fitts's, Jakob's, Miller's law, peak-end, Doherty, Tesler, aesthetic-usability, Von Restorff, goal gradient – with numbers for code",
+      "what": "Ten psychology-based UX laws turned into concrete rules for code: how many choices at once, target size and distance (≥ 44 px), behave like other products, chunk long values, design the peak and the end, respond within 400 ms, let software carry complexity, one standout element, show progress. In review mode it goes law by law and gives place, problem and fix per finding.",
+      "when": [
+        "You are designing a form, menu, onboarding, checkout or dashboard.",
+        "You want a finished screen checked against UX laws.",
+        "The app feels slow or confusing and you do not know why."
+      ],
+      "examples": [
+        "Review the sign-up flow with ux-laws and fix the 3 most important findings.",
+        "Design the order form with ux-laws (Hick, Miller, goal gradient)."
+      ],
+      "needs": ""
+    },
+    "motion-rules": {
+      "badge": "6 motion patterns",
+      "summary": "pulse to confirm, expand the same element, crossfade icons with blur, rubber band past the edge, reveal masks, stage the focus – with timings and code",
+      "what": "Six concrete UI motion patterns with timings and working CSS/JS: the button pulses once after success, a card expands into its detail from its own place (View Transitions), icons crossfade with blur, dragging past an edge resists and springs back, a headline is revealed by a mask, a dialog: the background steps back, then the content arrives. Only transform/opacity/filter/clip-path, each with a reduced-motion version.",
+      "when": [
+        "You are adding feedback after an action (copied, saved, added to cart).",
+        "A card or list item opens a detail, dialog or panel.",
+        "You are building a carousel, bottom sheet, slider or page intro animation."
+      ],
+      "examples": [
+        "Add the blur icon crossfade and a confirm pulse to the Copy button with motion-rules.",
+        "Make the product card expand into its detail while the rest of the page steps back (motion-rules)."
+      ],
+      "needs": ""
+    },
     "improve-ui": {
       "badge": "improve UI",
       "summary": "finds what hurts most on an existing screen and improves it step by step with a plan",

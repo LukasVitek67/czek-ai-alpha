@@ -6,6 +6,21 @@ const E = require('../src/evidence');
 assert.strictEqual(E.modelKey('z-kilo/nvidia/nemotron-3-ultra-550b-a55b:free'), 'nemotron-3-ultra-550b-a55b');
 assert.strictEqual(E.modelKey('nvidia/nemotron-3-ultra-550b-a55b'), 'nemotron-3-ultra-550b-a55b');
 assert.strictEqual(E.modelKey('reflection/beam-free'), 'beam-free');
+// tentýž model dvěma hláskami (IT 38): kilo/OmniRoute slug s pomlčkami = plné id s tečkami → jeden klíč,
+// ingest (i klíče z hotového souboru) je sjednocuje; alias jen pro doložené dvojice
+assert.strictEqual(E.modelKey('ernie-5-5-flash-preview'), 'ernie-5.5-flash-preview');
+assert.strictEqual(E.modelKey('z-kilo/baidu/ernie-5.5-flash-preview:free'), 'ernie-5.5-flash-preview');
+assert.strictEqual(E.modelKey('ernie-5.5-flash-preview'), 'ernie-5.5-flash-preview');
+// ultra-550b: slug = jediné 550b id v OmniRoute i v katalogu kilo (IT 39)
+assert.strictEqual(E.modelKey('nemotron-3-ultra-550b'), 'nemotron-3-ultra-550b-a55b');
+{
+  const merged = E.summarize([
+    { key: E.modelKey('baidu/ernie-5.5-flash-preview:free'), ok: true, wallS: 45, fixture: 'bugfix', at: '2026-11-22T10:00:00Z', source: 'a' },
+    { key: E.modelKey('ernie-5-5-flash-preview'), ok: true, wallS: 145.7, fixture: 'bugfix', at: '2026-12-05T16:36:00Z', source: 'b' },
+  ]);
+  assert.strictEqual(merged['ernie-5.5-flash-preview'].length, 2, 'slugs under both spellings merge into one model');
+  assert.strictEqual(merged['ernie-5-5-flash-preview'], undefined, 'no separate record for the slug spelling');
+}
 
 // bench-e2e: jeden model; chyba protokolu po ≤ 2 krocích se nepočítá (nic neříká o modelu)
 assert.deepStrictEqual(E.recordsFrom({ model: 'gemini-3-flash-preview', fixture: 'feature', at: '2026-11-22T00:00:00Z', steps: 2, errors: ['400 Function call is missing'], success: false }), []);
@@ -62,8 +77,10 @@ assert.deepStrictEqual(Object.keys(rate), ['fast-once-failed', 'reliable-slow'])
 const repo = E.load();
 assert.ok(Object.keys(repo).length >= 5, 'src/model-evidence.json loaded');
 assert.ok(E.matcher(repo, now).test('nvidia/nemotron-3-ultra-550b-a55b'), 'Nemotron proven by measurements');
-// gemini-3.8-flash smyčka 5. 12. změřila 8/8 (IT 22) → je ověřený; nezměřený příklad proto jiný gemini flash
-assert.ok(!E.matcher(repo, now).test('gemini-2.0-flash-lite'), 'unmeasured model is not proven (the old regex let it in)');
+// původní příklad gemini-3.8-flash se mezitím změřil (1/1) a je legitimně ověřený; regex /gemini-3(\.\d)?-flash/
+// pouštěl i dosud neměřený gemini-3.9-flash → sáhnu po něm, kontrola „neměřený → neověřený" i regrese platí dál
+// (merge z origin/main 5. 12. tam chtěl gemini-2.0-flash-lite — na starý regex nesedí, regresu by nechytal)
+assert.ok(!E.matcher(repo, now).test('gemini-3.9-flash'), 'unmeasured model is not proven (the old regex let it in)');
 // úspěch za 780 s (GLM 5.3 Flash, týdenní přeměření 25. 11.) není ověření; rychlý úspěch ano
 {
   const at = new Date(now - 86400000).toISOString();

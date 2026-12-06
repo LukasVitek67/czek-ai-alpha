@@ -469,6 +469,17 @@ class OmniRoute {
     // serve spouští další node (server-ws.mjs) – zabít celý strom, jinak zůstane viset
     if (WIN) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true });
     else try { process.kill(-p.pid); } catch { try { p.kill(); } catch {} }
+    // Child při SIGTERM flushuje stav (SQLite/JSON) – volající, který po stop() hned maže dataDir,
+    // u rmSync narazí na ENOTEMPTY (změřeno 6. 12. v testu omni-probe-pause: 2. běh v zátěži spadl).
+    // Vrací promise, která vyřeší, když child skutečně skončí (nebo po 3 s); stávající volání ji ignorují.
+    return new Promise((resolve) => {
+      let t = null;
+      const done = () => { if (t) clearTimeout(t); resolve(); };
+      if (p.exitCode !== null || p.signalCode !== null) return done();
+      t = setTimeout(done, 3000);
+      p.once('exit', done);
+      p.once('error', done);
+    });
   }
 
   /**

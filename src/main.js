@@ -223,9 +223,16 @@ function decLegacy(s) {
   } catch { return ''; }
 }
 
+let plainKeysWarned = false;
 function enc(s) {
   if (!s) return '';
   if (safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(s).toString('base64');
+  // Bez keyringu (headless Linux, zamčená schránka) safeStorage nešifruje a klíče by zůstaly v
+  // settings.json čitelně – aspoň to explicitně nahlásit do logu, nikdy ne mlčky (hlídá test/keysync.js).
+  if (!plainKeysWarned) {
+    plainKeysWarned = true;
+    logLine('[keys] safeStorage není k dispozici (žádný keyring) – klíče se ukládají nešifrovaně do settings.json');
+  }
   return s;
 }
 function dec(s) {

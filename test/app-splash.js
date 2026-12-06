@@ -16,6 +16,7 @@ const root = path.join(__dirname, '..');
 const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), process.env.DIACRITIC ? 'zd-splash-účet Šimon Novák-' : 'zd-splash-')));
 const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
 const shots = process.env.SPLASH_SHOTS || x('shots');
+fs.mkdirSync(shots, { recursive: true }); // SPLASH_SHOTS zvenku nemusí existovat → první snímek padal na ENOENT
 const cdpPort = 9339;
 const env = {
   ...process.env,

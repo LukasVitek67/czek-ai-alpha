@@ -1,8 +1,9 @@
-// CELÁ appka (ze zdrojáků, skrytě, dočasný profil): kontrola aktualizací a oznámení o nové verzi proti falešnému
-// GitHub API (CZEK_UPDATE_API). 1) přenosná exe (CZEK_UPDATE_KIND=portable): vydání 9.9.9 → oznámení „Vyšla nová
-// verze“ + lišta „Vyšla nová czek-ai 9.9.9“ s tlačítkem Stáhnout (neklikáme – otevřelo by prohlížeč). 2) nainstalovaná
-// (setup): vydání 9.9.10 → stáhne setup.exe (SHA-256), oznámení „Je stažená“ + lišta s restartem. 3) znovu setup se
-// stejnou verzí → žádné druhé oznámení (settings.updateNotified přežije restart). Skrytý test oznámení jen zaloguje.
+// CELÁ appka (ze zdrojáků, skrytě, dočasný profil): kontrola aktualizací a karta o nové verzi v okně OpenCode (ne oznámení
+// Windows – uživatel 6. 12.: „notifikace mela byt in app“) proti falešnému GitHub API (CZEK_UPDATE_API).
+// 1) přenosná exe (CZEK_UPDATE_KIND=portable): vydání 9.9.9 → karta „Nová czek-ai 9.9.9“, „Vyšla nová verze“, hlavní body
+//    z poznámek, Stáhnout (neklikáme – otevřelo by prohlížeč); „Teď ne“ kartu schová a po minutě se nevrátí.
+// 2) nainstalovaná (setup): vydání 9.9.10 → stáhne setup.exe (SHA-256), karta „Stažená a připravená“ + Restartovat.
+// 3) restart: známá novější verze → kontrola hned (ne až za 6 h), karta znovu; zápis „karta v okně“ jen jednou za verzi.
 //   OPENCODE_BIN=<opencode> node test/app-update-notify.js
 'use strict';
 const assert = require('assert');
@@ -29,8 +30,9 @@ const gh = http.createServer((req, res) => {
   apiHits++;
   res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(release));
 });
+const NOTES = '> [!WARNING]\n> alpha\n\n## Co je nového v 9.9.9\n\n- **Rychlejší start.** Okno je tu za 2 s.\n  - podbod se nepočítá\n- **Karta s novou verzí:** přímo v okně.\n\n## Stažení\n\n- **soubor.exe** nepatří sem\n';
 const rel = (v, port) => ({
-  tag_name: `v${v}-alpha`, draft: false, prerelease: false, html_url: `https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v${v}-alpha`,
+  tag_name: `v${v}-alpha`, draft: false, prerelease: false, html_url: `https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v${v}-alpha`, body: NOTES,
   assets: [
     { name: `czek-ai-${v}-portable.exe`, browser_download_url: `http://127.0.0.1:${port}/portable.exe`, size: 1 },
     { name: `czek-ai-${v}-setup.exe`, browser_download_url: `http://127.0.0.1:${port}/setup.exe`, size: setupBody.length, digest: 'sha256:' + crypto.createHash('sha256').update(setupBody).digest('hex') },
@@ -47,40 +49,53 @@ async function runApp(kind, until) {
     await wait(2500);
   }
 }
-const bar = async (re) => { let t = null; for (let i = 0; i < 150; i++) { t = await ev(`document.querySelector('[data-czek-upgrade]')?.innerText || null`); if (t && re.test(t)) return t; await wait(1000); } return t; };
+const CARD = `(() => { const c = document.querySelector('[data-czek-upgrade]'); if (!c) return null; const r = c.getBoundingClientRect(); const cs = getComputedStyle(c);
+  return { title: c.querySelector('.cu-title')?.textContent, sub: c.querySelector('.cu-sub')?.textContent, items: [...c.querySelectorAll('li')].map((l) => l.textContent),
+    go: c.querySelector('.cu-go')?.textContent, later: c.querySelector('.cu-later')?.textContent, pos: cs.position, right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), w: Math.round(r.width) }; })()`;
+const card = async (re) => { let t = null; for (let i = 0; i < 150; i++) { t = await ev(CARD); if (t && re.test(t.title || '')) return t; await wait(1000); } return t; };
 
 (async () => {
   await new Promise((r) => gh.listen(0, '127.0.0.1', r));
   const port = gh.address().port;
   try {
-    // 1) přenosná exe → jen upozornit
+    // 1) přenosná exe → karta se Stáhnout, Teď ne ji schová
     release = rel('9.9.9', port);
-    const t1 = await runApp('portable', () => bar(/9\.9\.9/));
-    console.log('lišta (portable):', JSON.stringify(t1));
-    assert.match(t1 || '', /Vyšla nová czek-ai 9\.9\.9 \(běží [\d.]+\)/);
-    assert.match(t1 || '', /Stáhnout/);
-    assert.match(readLog(), /\[update\] oznámení: Nová czek-ai 9\.9\.9 \| Vyšla nová verze/);
+    await runApp('portable', async () => {
+      const c = await card(/9\.9\.9/);
+      console.log('karta (portable):', JSON.stringify(c));
+      assert.strictEqual(c?.title, 'Nová czek-ai 9.9.9');
+      assert.match(c.sub, /^Vyšla nová verze · teď běží [\d.]+$/);
+      assert.deepStrictEqual(c.items, ['Rychlejší start', 'Karta s novou verzí'], 'hlavní body z poznámek (bez podbodů a oddílu Stažení)');
+      assert.deepStrictEqual([c.go, c.later], ['Stáhnout', 'Teď ne']);
+      assert.deepStrictEqual([c.pos, c.right, c.bottom, c.w], ['fixed', 16, 16, 320], 'vpravo dole, 320 px');
+      if (process.env.SHOT) { await wait(400); await cdp.shot(CDP, P, process.env.SHOT).catch((e) => console.log('snímek nevyšel:', e.message)); console.log('snímek:', process.env.SHOT); }
+      await ev(`document.querySelector('[data-czek-upgrade] .cu-later').click(); 1`);
+      await wait(65000); // kontrola v okně běží každou minutu → karta se nesmí vrátit
+      assert.strictEqual(await ev(`!!document.querySelector('[data-czek-upgrade]')`), false, 'Teď ne: karta zmizí a nevrátí se');
+    });
+    assert.match(readLog(), /\[update\] karta v okně: nová czek-ai 9\.9\.9 \| body: Rychlejší start · Karta s novou verzí/);
     assert.match(readLog(), /jen upozornit, stránka https:\/\/github\.com\/LukasVitek67\/czek-ai-alpha\/releases\/tag\/v9\.9\.9-alpha/);
-    assert.strictEqual(settings().updateNotified, '9.9.9');
-    console.log('ok 1: přenosná exe – oznámení + lišta Stáhnout');
+    assert.doesNotMatch(readLog(), /oznámení/, 'žádné oznámení Windows');
+    assert.strictEqual(settings().updateAvail.version, '9.9.9');
+    console.log('ok 1: přenosná exe – karta vpravo dole, body z poznámek, Stáhnout; Teď ne ji schová');
 
     // 2) nainstalovaná → stáhne a nabídne restart
     release = rel('9.9.10', port);
-    const t2 = await runApp('setup', () => bar(/9\.9\.10/));
-    console.log('lišta (setup):', JSON.stringify(t2));
-    assert.match(t2 || '', /Je stažená nová czek-ai 9\.9\.10/);
-    assert.match(t2 || '', /Restartovat do nové verze/);
+    const c2 = await runApp('setup', () => card(/9\.9\.10/));
+    console.log('karta (setup):', JSON.stringify(c2));
+    assert.strictEqual(c2?.title, 'Nová czek-ai 9.9.10');
+    assert.match(c2.sub, /^Stažená a připravená · teď běží/);
+    assert.strictEqual(c2.go, 'Restartovat do nové verze');
     assert.match(readLog(), /instalátor připraven .*czek-ai-9\.9\.10-setup\.exe SHA-256 OK/);
-    assert.match(readLog(), /\[update\] oznámení: Nová czek-ai 9\.9\.10 \| Je stažená a připravená/);
-    console.log('ok 2: nainstalovaná – stažení + SHA-256, oznámení + lišta Restartovat');
+    console.log('ok 2: nainstalovaná – stažení + SHA-256, karta s Restartovat');
 
-    // 3) restart se stejnou verzí → lišta ano, druhé oznámení ne
+    // 3) restart: updateCheckedAt je čerstvý, ale novější verze je známá → kontrola hned, karta znovu
     const hits = apiHits;
-    const t3 = await runApp('setup', () => bar(/9\.9\.10/));
-    assert.match(t3 || '', /Je stažená nová czek-ai 9\.9\.10/);
-    assert.ok(apiHits > hits, 'znovu se podívala');
-    assert.strictEqual((readLog().match(/\[update\] oznámení: Nová czek-ai 9\.9\.10/g) || []).length, 1, 'oznámení jen jednou za verzi');
-    console.log('ok 3: po restartu lišta ano, oznámení podruhé ne');
+    const c3 = await runApp('setup', () => card(/9\.9\.10/));
+    assert.strictEqual(c3?.title, 'Nová czek-ai 9.9.10');
+    assert.ok(apiHits > hits, 'po restartu se podívala hned');
+    assert.strictEqual((readLog().match(/karta v okně: nová czek-ai 9\.9\.10/g) || []).length, 1, 'zápis jen jednou za verzi');
+    console.log('ok 3: po restartu karta hned, zápis jednou za verzi');
     console.log('app-update-notify OK');
   } finally {
     gh.close();

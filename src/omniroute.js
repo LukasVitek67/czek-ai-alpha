@@ -201,6 +201,8 @@ const PAUSE_LOG_MS = 10 * 60 * 1000; // do logu jen pauzy delší než tohle (kr
 // vrátí do čela combo i do závodu. lokalní pauza = kratší než OmniRoute reprobe (REPROBE_MS), aby se model
 // zkusil znovu. ZDARMA_PROBE_PAUSE=0 pauzy vypne (pro A/B měření).
 const PROBE_MAX_TOKENS = Number(process.env.ZDARMA_PROBE_MAX_TOKENS) || 16; // strop výstupu kontroly zdraví (probeOnce)
+const PROBE_GONE_MS = Number(process.env.ZDARMA_PROBE_GONE_MS || 12 * 3600000); // model u poskytovatele už není → znovu za 12 h
+const { GONE_RE } = require('./race');
 const PROBE_PAUSE_MS = { 0: 5 * 60 * 1000, 429: 20 * 60 * 1000, 401: REPROBE_MS, 402: REPROBE_MS, 404: REPROBE_MS, 502: 5 * 60 * 1000, 503: 5 * 60 * 1000, 504: 5 * 60 * 1000 };
 // Timeout u fast probe (10 s) nemusí mean „dead“: pomalý model (12–18 s) jen nedokázal odpovědět v stropu.
 // Druhá round (slowPass, 25 s) rozhodne: odpověděl → jen odsunut na konec combo, ne pauza.
@@ -1266,10 +1268,13 @@ class OmniRoute {
           this.slowDirty = true; renewed++;
           continue;
         }
-        const until = now + (status === 0 ? TIMEOUT_PAUSE_MS : (PROBE_PAUSE_MS[status] ?? 5 * 60 * 1000));
+        // 400 „model u poskytovatele už není“ (OmniRoute: not available in the active live catalog) = jako 404, ale na déle:
+        // dřív 5 min → model se vracel do čela combo i závodu (u uživatele 27× nemotron-3-ultra v kontrole, 76× v závodě)
+        const gone = status === 400 && GONE_RE.test(why[ref] || '');
+        const until = now + (gone ? PROBE_GONE_MS : status === 0 ? TIMEOUT_PAUSE_MS : (PROBE_PAUSE_MS[status] ?? 5 * 60 * 1000));
         const prev = this.probePaused.get(kk);
         if (prev && prev.until >= until) continue;
-        this.probePaused.set(kk, { until, status, ref, since: prev?.since ?? now });
+        this.probePaused.set(kk, { until, status, ref, since: prev?.since ?? now, ...(gone ? { gone: true } : {}) });
         local++;
       }
     }

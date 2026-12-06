@@ -1810,51 +1810,41 @@ async function releaseCheck() {
     if (!rel) return;
     if (!INSTALLED) {
       if (relAvail?.version !== rel.version) logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → jen upozornit, stránka', rel.page);
-      relAvail = { version: rel.version, page: rel.page };
-      notifyUpdate(rel.version, false);
+      relAvail = { version: rel.version, page: rel.page, highlights: rel.highlights || [] };
+      rememberUpdate(rel);
       return;
     }
     if (relPending && relPending.version === rel.version) return;
     logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → stahuji', rel.name);
     const file = await releaseUpdate.download(rel, path.join(app.getPath('temp'), 'czek-ai-update'));
-    relPending = { version: rel.version, file };
+    relPending = { version: rel.version, file, highlights: rel.highlights || [] };
     logLine('[update] instalátor připraven', file, rel.sha256 ? 'SHA-256 OK' : '(bez SHA-256 z GitHubu, jen velikost)');
-    notifyUpdate(rel.version, true);
+    rememberUpdate(rel);
   } catch (e) {
     logLine('[update] kontrola/stažení nevyšlo:', e.message);
   } finally { relBusy = false; }
 }
-/** Systémové oznámení o nové verzi – jednou za verzi (pamatuje si settings.updateNotified); klik = okno s lištou
- *  (setup: Restartovat do nové verze), u ručního stažení i stránka vydání. Skryté testy oznámení neukazují, jen zalogují. */
-function notifyUpdate(version, ready) {
-  if (settings.updateNotified === version) return;
-  settings.updateNotified = version; saveSettings();
-  const title = I18N.t('upd.notifyTitle', { v: version });
-  const body = I18N.t(ready ? 'upd.notifyReady' : 'upd.notifyManual', { cur: VERSION });
-  logLine('[update] oznámení:', title, '|', body);
-  if (process.env.ZDARMA_HIDDEN || !Notification.isSupported()) return;
-  try {
-    const n = new Notification({ title, body });
-    n.on('click', () => {
-      if (ocWin && !ocWin.isDestroyed()) { if (ocWin.isMinimized()) ocWin.restore(); ocWin.show(); ocWin.focus(); }
-      if (!ready && relAvail?.page) shell.openExternal(relAvail.page);
-    });
-    n.on('failed', (_e, err) => logLine('[update] oznámení se nezobrazilo:', err));
-    n.show();
-  } catch (e) { logLine('[update] oznámení nejde:', e.message); }
+// Oznámení o nové verzi je karta v okně OpenCode (src/ocPreload.js initUpgradeBar; uživatel 6. 12.: „notifikace mela byt
+// in app, ne windows notifikace“). Známou novější verzi si pamatujeme (settings.updateAvail) → po restartu se karta
+// ukáže hned (kontrola proběhne bez čekání na 6 h), ne až za dalších 6 h.
+function rememberUpdate(rel) {
+  if (settings.updateAvail?.version === rel.version) return;
+  settings.updateAvail = { version: rel.version }; saveSettings();
+  logLine('[update] karta v okně: nová czek-ai', rel.version, '| body:', (rel.highlights || []).join(' · ') || '–');
 }
 // Kontrola 30 s po startu, pak každou hodinu; dotaz na GitHub nejvýš jednou za 6 h (i přes restarty a spánek PC)
 if (UPDATE_KIND) app.whenReady().then(() => {
-  const due = () => Date.now() - (settings.updateCheckedAt || 0) > 6 * 3600000;
-  setTimeout(() => { if (due() || process.env.CZEK_UPDATE_API) releaseCheck(); }, Number(process.env.CZEK_UPDATE_DELAY_MS) || 30000);
-  setInterval(() => { if (due()) releaseCheck(); }, 3600000);
+  const known = () => settings.updateAvail?.version && upgrade.cmp(settings.updateAvail.version, VERSION) > 0;
+  const due = () => known() || Date.now() - (settings.updateCheckedAt || 0) > 6 * 3600000;
+  setTimeout(() => { if (due()) releaseCheck(); }, Number(process.env.CZEK_UPDATE_DELAY_MS) || 30000);
+  setInterval(() => { if (Date.now() - (settings.updateCheckedAt || 0) > 6 * 3600000) releaseCheck(); }, 3600000);
 });
 ipcMain.handle('app:update', () => {
   if (DEV_DIR) return devPending ? { dev: true, current: devPending.head, version: devPending.up, subject: devPending.subject.slice(0, 80) } : null;
-  if (INSTALLED) return relPending ? { release: true, current: VERSION, version: relPending.version } : null;
+  if (INSTALLED) return relPending ? { release: true, current: VERSION, version: relPending.version, highlights: relPending.highlights } : null;
   const nb = (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) ? upgrade.newerBuild(DESKTOP_DIR(), VERSION) : null;
   if (nb) return { current: VERSION, version: nb.version };
-  return relAvail ? { release: true, manual: true, current: VERSION, version: relAvail.version } : null;
+  return relAvail ? { release: true, manual: true, current: VERSION, version: relAvail.version, highlights: relAvail.highlights } : null;
 });
 ipcMain.handle('app:upgrade', (e) => {
   if (!fromOcOrBridge(e)) return false;

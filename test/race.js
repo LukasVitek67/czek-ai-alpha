@@ -33,7 +33,7 @@ const fake = http.createServer((req, res) => {
     const timers = [];
     const later = (ms, fn) => timers.push(setTimeout(fn, ms));
     res.on('close', () => timers.forEach(clearTimeout));
-    if (b.status) { later(b.delay || 0, () => { done = true; res.writeHead(b.status, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'fake ' + b.status } })); }); return; }
+    if (b.status) { later(b.delay || 0, () => { done = true; res.writeHead(b.status, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: b.msg || ('fake ' + b.status) } })); }); return; }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.write(sse(role)); // role hned (OmniRoute to tak dělá), nesmí se počítat jako odpověď
     if (b.hang) return;
@@ -265,6 +265,19 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   behave = { 'm/a': { delay: 30 }, 'm/b': { delay: 900 }, 'm/c': { delay: 900 } };
   r = await ask(url, step());
   assert.ok(!r.text.includes('stream_stalled') && r.text.includes('[DONE]'));
+  proxy.cool.clear();
+
+  // 10g) model u poskytovatele už není (400 „not available in the active live catalog“) → pauza 6 h, ne 60 s;
+  //      obyčejné 400 dál krátce (6. 12.: nemotron-3-ultra a gemini-3.6-flash 76× na čele závodu)
+  behave = { 'm/a': { status: 400, delay: 5, msg: "Model 'nvidia/x' is not available in the active live catalog for provider 'nvidia'." }, 'm/b': { status: 400, delay: 5 }, 'm/c': { delay: 30 } };
+  r = await ask(url, step());
+  assert.strictEqual(r.winner, 'm/c');
+  const coolA = proxy.cool.get('m/a') - Date.now(); const coolB = proxy.cool.get('m/b') - Date.now();
+  assert.ok(coolA > 5.9 * 3600000, 'model, který u poskytovatele není: pauza 6 h (' + Math.round(coolA / 60000) + ' min)');
+  assert.ok(coolB > 0 && coolB <= 60000, 'obyčejné 400: krátká pauza (' + Math.round(coolB / 1000) + ' s)');
+  seen.length = 0; behave = { 'm/a': { delay: 10 }, 'm/b': { delay: 20 }, 'm/c': { delay: 30 } };
+  r = await ask(url, step());
+  assert.ok(!seen.some((x) => x.model === 'm/a'), 'další krok ho už nezkouší');
   proxy.cool.clear();
 
   // 11) OmniRoute neběží → 502, ne pád proxy

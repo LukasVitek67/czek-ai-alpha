@@ -1,7 +1,7 @@
 // Automatická aktualizace nainstalované czek-ai (instalátor czek-ai-X.Y.Z-setup.exe). Do 0.15.48 se nainstalovaná
 // verze neaktualizovala vůbec (app:update vracel null) – 5. 12. běžela 0.15.46, na GitHubu už 0.15.48.
 // Appka se podívá na poslední vydání veřejného repa, novější setup.exe stáhne na pozadí, ověří velikost a SHA-256
-// (digest z GitHub API) a lišta nabídne restart; instalátor pak běží tiše (/S) a appku sám znovu spustí (--force-run).
+// (digest z GitHub API) a karta v okně nabídne restart; instalátor pak běží tiše (/S) a appku sám znovu spustí (--force-run).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +24,18 @@ function pickRelease(rel, current, kind = 'setup') {
   if (!a || !a.browser_download_url) return null;
   const sha = /^sha256:([0-9a-f]{64})$/i.exec(a.digest || '');
   const page = /^https:\/\/github\.com\//.test(rel.html_url || '') ? rel.html_url : `https://github.com/${REPO}/releases/latest`;
-  return { version: m[1], name: a.name, url: a.browser_download_url, size: a.size, sha256: sha ? sha[1].toLowerCase() : null, page };
+  return { version: m[1], name: a.name, url: a.browser_download_url, size: a.size, sha256: sha ? sha[1].toLowerCase() : null, page, highlights: highlights(rel.body) };
+}
+
+/** Hlavní body z poznámek k vydání (řádky „- **Nadpis.** …“ v oddílu „Co je nového“) pro kartu v appce, max 4. */
+function highlights(body) {
+  const text = String(body || '').replace(/\r\n/g, '\n');
+  const start = text.search(/^##\s+(Co je nového|What's new)/im);
+  const sec = start < 0 ? '' : text.slice(start).split(/\n##\s/)[0];
+  return [...sec.matchAll(/^- \*\*(.+?)\*\*/gm)]
+    .map((m) => m[1].replace(/[.:]\s*$/, '').replace(/[`*_]/g, '').trim())
+    .filter(Boolean).slice(0, 4)
+    .map((x) => (x.length > 90 ? x.slice(0, 89) + '…' : x));
 }
 
 async function check(current, { fetchFn = fetch, kind = 'setup', api = process.env.CZEK_UPDATE_API || API } = {}) {
@@ -57,4 +68,4 @@ async function download(rel, dir, { fetchFn = fetch } = {}) {
 /** Argumenty tiché instalace electron-builder NSIS: bez oken, po instalaci appku spustí. */
 const installArgs = () => ['/S', '--force-run'];
 
-module.exports = { REPO, API, ASSET, pickRelease, check, download, installArgs, sha256File };
+module.exports = { REPO, API, ASSET, pickRelease, highlights, check, download, installArgs, sha256File };

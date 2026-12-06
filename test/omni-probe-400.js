@@ -24,6 +24,8 @@ const MODELS = {
   healthy: () => [200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] }],
   silentAt1: (b) => (Number(b.max_tokens) <= 1 ? null : [200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] }]),
   slowTail: 'sse-first-token-then-hold',
+  // model u poskytovatele už není (skutečné tělo z OmniRoute, 6. 12.)
+  gone: () => [400, { error: { message: "Model 'nvidia/gone' is not available in the active live catalog for provider 'nvidia'.", type: 'invalid_request_error' } }],
 };
 const maxTokensSeen = [];
 const streamSeen = [];
@@ -70,10 +72,11 @@ const mock = http.createServer((req, res) => {
       { ref: 'r/healthy', provider: 'r', id: 'healthy' },
       { ref: 's/silentAt1', provider: 's', id: 'silentAt1' },
       { ref: 't/slowTail', provider: 't', id: 'slowTail' },
+      { ref: 'u/gone', provider: 'u', id: 'gone' },
     ]);
 
     const res = await eng.probeHeads({ combos: ['zdarma-max'], timeoutMs: 3000, slowTimeoutMs: 0, concurrency: 5 });
-    assert.strictEqual(res.probed, 5, 'prošlo všech pět modelů');
+    assert.strictEqual(res.probed, 6, 'prošlo všech šest modelů');
     assert.strictEqual(res.results['t/slowTail'], 200, 'první token hned, zbytek pozdě → funkční (kontrola na celou odpověď by za 3 s vypršela)');
     assert.ok(streamSeen.every(Boolean), 'kontrola streamuje');
     const st = await eng.probeOnce('t/slowTail', 'k'.repeat(32), 3000);
@@ -92,11 +95,15 @@ const mock = http.createServer((req, res) => {
     assert.ok(!paused('p', 'reasoner'), 'model, který 400 vrací jen na drobný dotaz, nedostane pauzu');
     assert.ok(paused('q', 'always400'), 'model s trvalým 400 dostane pauzu');
     assert.ok(!paused('r', 'healthy'), 'zdravý model bez pauzy');
+    // „not available in the active live catalog“ = model u poskytovatele není → pauza 12 h (ne 5 min), uložená s gone
+    const g = eng.probePaused.get('u/gone'); const q = eng.probePaused.get('q/always400');
+    assert.ok(g && g.gone === true && g.until - Date.now() > 11.9 * 3600000, 'gone: pauza 12 h: ' + JSON.stringify(g));
+    assert.ok(q && !q.gone && q.until - Date.now() <= 5 * 60 * 1000 + 1000, 'obyčejné trvalé 400 dál 5 min');
 
     const joined = logs.join('\n');
     assert.ok(/400 i po druhém pokusu/.test(joined), 'log vypíše 400 s tělem');
     assert.ok(joined.includes('unknown field thinking_budget'), 'v logu je tělo chyby (důvod se dá zjistit)');
-    assert.ok(/nefunkční 1/.test(joined), 'v souhrnu je jen skutečně nefunkční model');
+    assert.ok(/nefunkční 2/.test(joined), 'v souhrnu jsou jen skutečně nefunkční modely');
     assert.ok(!joined.includes('k'.repeat(32)), 'klíč se do logu nedostane');
 
     console.log('omni-probe-400 OK (max_tokens 16: model mlčící na 1 odpoví; 400 na drobný dotaz → druhý pokus, pauza jen po trvalém 400, tělo chyby v logu)');

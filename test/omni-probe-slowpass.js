@@ -13,7 +13,12 @@ const http = require('node:http');
 const ROOT = path.resolve(__dirname, '..');
 const { OmniRoute } = require(path.join(ROOT, 'src/omniroute'));
 const { createRaceProxy } = require(path.join(ROOT, 'src/race'));
-process.env.ZDARMA_OMNIROUTE_ROOT ||= path.join(os.homedir(), '.local/share/czek-bench/node_modules/omniroute');
+// OmniRoute: Linux bench, jinak instalace czek-ai na Windows (jen spustitelné soubory; data jdou do dočasné složky).
+// Bez OmniRoute test dřív na Windows jen hlásil FAIL („není nainstalovaný“), přitom kód byl v pořádku (6. 12.).
+process.env.ZDARMA_OMNIROUTE_ROOT ||= [
+  path.join(os.homedir(), '.local/share/czek-bench/node_modules/omniroute'),
+  process.env.APPDATA && path.join(process.env.APPDATA, 'czek-ai', 'omniroute-app', 'node_modules', 'omniroute'),
+].find((p) => p && fs.existsSync(path.join(p, 'package.json'))) || path.join(os.homedir(), '.local/share/czek-bench/node_modules/omniroute');
 
 const arg = (n, d) => { const eq = process.argv.find((a) => a.startsWith('--' + n + '=')); return eq ? eq.split('=')[1] : d; };
 const s10 = (ms) => Math.round(ms / 100) / 10;

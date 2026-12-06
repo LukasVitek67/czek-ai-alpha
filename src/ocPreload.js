@@ -469,35 +469,72 @@ function initVideoDock() {
   window.addEventListener('resize', place);
 }
 
-// ------------------------------------------------------------ Nová verze na ploše → lišta s restartem
+// ------------------------------------------------------------ Nová verze → karta v okně
+// Karta vpravo dole (uživatel 6. 12.: „notifikace mela byt in app, ne windows notifikace“): nová verze, co je v ní nového
+// (hlavní body z poznámek k vydání) a tlačítko podle druhu: nainstalovaná / plocha / dev = Restartovat do nové verze,
+// přenosná exe a Linux = Stáhnout (stránka vydání). „Teď ne“ kartu schová do dalšího spuštění (sessionStorage per verze).
+// Barvy = tokeny OpenCode (světlý i tmavý motiv), jeden akcent, žádné gradienty.
+const UPD_CSS = `
+[data-czek-upgrade]{position:fixed;right:16px;bottom:16px;z-index:60;width:320px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:14px 16px 12px;border-radius:10px;
+  background:var(--surface-raised-base,#1c1c1c);color:var(--text-base,#a0a0a0);border:1px solid var(--border-weak-base,rgba(127,127,127,.3));
+  box-shadow:0 8px 28px rgba(0,0,0,.28);font-family:inherit;font-size:13px;line-height:18px;animation:czekUpdIn .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes czekUpdIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){[data-czek-upgrade]{animation:none}}
+[data-czek-upgrade] .cu-top{display:flex;align-items:center;gap:8px}
+[data-czek-upgrade] .cu-dot{width:8px;height:8px;border-radius:50%;background:#2f9e5f;flex:none}
+[data-czek-upgrade] .cu-title{font-size:14px;font-weight:600;color:var(--text-strong,#ededed);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-czek-upgrade] .cu-x{background:transparent;border:0;color:var(--text-base,#a0a0a0);cursor:pointer;font-size:14px;line-height:1;padding:4px;border-radius:6px}
+[data-czek-upgrade] .cu-x:hover{background:var(--surface-base-hover,rgba(127,127,127,.12))}
+[data-czek-upgrade] .cu-sub{margin:2px 0 0 16px;font-size:12px}
+[data-czek-upgrade] ul{margin:10px 0 0 16px;padding:0 0 0 16px;list-style:disc}
+[data-czek-upgrade] li{display:list-item;margin:3px 0;color:var(--text-strong,#ededed)}
+[data-czek-upgrade] li::marker{color:var(--text-base,#a0a0a0)}
+[data-czek-upgrade] .cu-act{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+[data-czek-upgrade] .cu-act button{border-radius:6px;padding:5px 12px;font:inherit;font-weight:600;cursor:pointer}
+[data-czek-upgrade] .cu-go{background:#2f9e5f;color:#fff;border:1px solid #2f9e5f}
+[data-czek-upgrade] .cu-go:hover{background:#278a52}
+[data-czek-upgrade] .cu-go:disabled{opacity:.7;cursor:default}
+[data-czek-upgrade] .cu-later{background:transparent;color:var(--text-strong,#ededed);border:1px solid var(--border-weak-base,rgba(127,127,127,.3))}
+[data-czek-upgrade] button:focus-visible{outline:2px solid #2f9e5f;outline-offset:2px}
+`;
 function initUpgradeBar() {
   let shown = '';
+  const key = (v) => 'czek-upd-later-' + v;
   const check = async () => {
     let u = null;
     try { u = await ipcRenderer.invoke('app:update'); } catch {}
     const old = document.querySelector('[data-czek-upgrade]');
     if (!u) { old?.remove(); shown = ''; return; }
-    if (shown === u.version && old) return;
+    if (shown === u.version) return; // zobrazená, nebo schovaná přes „Teď ne“
+    try { if (sessionStorage.getItem(key(u.version))) { shown = u.version; return; } } catch {}
     old?.remove();
     shown = u.version;
-    const bar = el('div');
-    bar.setAttribute('data-czek-upgrade', '');
-    bar.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:8px;background:#1f6f43;color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35)';
-    bar.append(el('span', null, u.dev ? T('oc.devUpgradeReady', { v: u.version, s: u.subject }) : T(u.manual ? 'oc.releaseManualReady' : u.release ? 'oc.releaseUpgradeReady' : 'oc.upgradeReady', { v: u.version, cur: u.current })));
-    const go = el('button', null, T(u.manual ? 'oc.upgradeDownload' : 'oc.upgradeGo'));
+    if (!document.getElementById('czek-upd-css')) { const st = el('style'); st.id = 'czek-upd-css'; st.textContent = UPD_CSS; document.head.append(st); }
+    const card = el('div');
+    card.setAttribute('data-czek-upgrade', '');
+    card.setAttribute('role', 'status');
+    const top = el('div', 'cu-top');
+    const x = el('button', 'cu-x', '✕');
+    x.title = T('oc.upgradeLater'); x.setAttribute('aria-label', T('oc.upgradeLater'));
+    top.append(el('span', 'cu-dot'), el('span', 'cu-title', u.dev ? T('oc.devUpgradeTitle', { v: u.version }) : T('oc.updCardTitle', { v: u.version })), x);
+    const sub = el('div', 'cu-sub', u.dev ? u.subject : T(u.manual ? 'oc.updCardManual' : u.release ? 'oc.updCardReady' : 'oc.updCardDesktop', { cur: u.current }));
+    card.append(top, sub);
+    const hl = Array.isArray(u.highlights) ? u.highlights.filter((h) => typeof h === 'string' && h).slice(0, 4) : [];
+    if (hl.length) { const ul = el('ul'); for (const h of hl) ul.append(el('li', null, h)); card.append(ul); }
+    const act = el('div', 'cu-act');
+    const later = el('button', 'cu-later', T('oc.upgradeLater'));
+    const go = el('button', 'cu-go', T(u.manual ? 'oc.upgradeDownload' : 'oc.upgradeGo'));
     go.title = T(u.dev ? 'oc.devUpgradeGoTitle' : u.manual ? 'oc.upgradeDownloadTitle' : u.release ? 'oc.releaseUpgradeGoTitle' : 'oc.upgradeGoTitle');
-    go.style.cssText = 'background:#fff;color:#1f6f43;border:0;border-radius:5px;padding:3px 10px;font-weight:600;cursor:pointer';
     // ruční stažení (přenosná exe, Linux): klik jen otevře stránku vydání, appka běží dál
     go.onclick = async () => { if (u.manual) { ipcRenderer.invoke('app:upgrade').catch(() => {}); return; } go.disabled = true; go.textContent = T('oc.upgradeBusy'); const ok = await ipcRenderer.invoke('app:upgrade').catch(() => false); if (!ok) { go.disabled = false; go.textContent = T('oc.upgradeGo'); } };
-    const later = el('button', null, '✕');
-    later.title = T('oc.upgradeLater');
-    later.style.cssText = 'background:transparent;color:#fff;border:0;cursor:pointer;font-size:13px';
-    later.onclick = () => bar.remove();
-    bar.append(go, later);
-    document.body.append(bar);
+    const hide = () => { try { sessionStorage.setItem(key(u.version), '1'); } catch {} card.remove(); };
+    later.onclick = hide; x.onclick = hide;
+    act.append(later, go);
+    card.append(act);
+    document.body.append(card);
   };
   check();
-  setInterval(() => { if (!document.querySelector('[data-czek-upgrade]') || shown) check(); }, 60000);
+  setInterval(check, 60000);
 }
 
 // ------------------------------------------------------------ Presety chatu (uživatel 26. 11.)

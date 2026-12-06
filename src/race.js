@@ -24,6 +24,12 @@ const COOL_LIMIT_MS = 90000; // 429 / vyčerpaný limit
 const COOL_ERROR_MS = 60000; // 5xx, chyba streamu
 const COOL_HANG_MS = 180000; // nezačal odpovídat do FIRST_OUTPUT_MS
 const COOL_TOO_LARGE_MS = 10 * 60000; // 413 – kontext relace pro model moc velký (jen roste; Groq gpt-oss 20. 11. pokaždé)
+// Model u poskytovatele už není (OmniRoute: „not available in the active live catalog“, 404, model_not_found). Dřív 60 s
+// jako běžná chyba → zpátky v čele: 30. 11.–5. 12. u uživatele nvidia/nemotron-3-ultra a gemini/gemini-3.6-flash
+// 76× každý na místě 1 a 2 závodu (2 starty navíc každý krok), přitom nemotron přes kilo/openrouter vyhrál 190×.
+const COOL_GONE_MS = 6 * 3600000;
+const GONE_RE = /not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))/i;
+const isGone = (why) => /^HTTP 404\b/.test(String(why || '')) || (/^HTTP 400\b/.test(String(why || '')) && GONE_RE.test(String(why || '')));
 // 429 „model_cooldown“ od OmniRoute nese reset_seconds (kolik model ještě drží v pauze). Krátká pauza = jen tak dlouho,
 // dlouhá = nejvýš COOL_OMNI_MAX_MS: dlouhodobě model z kandidátů vyřadí OmniRoute.syncCooldowns (i s opakovaným
 // pokusem po 30 min), paměť závodu jen do první synchronizace.
@@ -297,6 +303,7 @@ function createRaceProxy(o) {
   const lag = new Map(); // model → { n, until }
   const lagging = (m) => (lag.get(m)?.until || 0) > Date.now();
   const coolFor = (why, resetMs) => (resetMs ? Math.min(COOL_OMNI_MAX_MS, Math.max(COOL_OMNI_MIN_MS, resetMs))
+    : isGone(why) ? COOL_GONE_MS
     : /^HTTP 413|too large|context.length|maximum context/i.test(why) ? COOL_TOO_LARGE_MS
     : /^HTTP 429|rate.?limit|cooling down|cooldown|quota/i.test(why) ? COOL_LIMIT_MS : /^bez odpovědi/.test(why) ? COOL_HANG_MS : COOL_ERROR_MS);
 
@@ -504,4 +511,4 @@ function createRaceProxy(o) {
   };
 }
 
-module.exports = { friendlyNoQuota, createRaceProxy, meaningful, cooldownResetMs, GRACE_MS };
+module.exports = { friendlyNoQuota, createRaceProxy, meaningful, cooldownResetMs, GRACE_MS, isGone, GONE_RE, COOL_GONE_MS };

@@ -28,6 +28,13 @@ const rel = (tag, extra = {}) => ({
   assert.strictEqual(pickRelease(rel('v0.16.0-alpha', { draft: true }), '0.15.48'), null, 'draft ignored');
   assert.strictEqual(pickRelease({ tag_name: 'v0.16.0', assets: [] }, '0.15.48'), null, 'no setup asset → nothing');
   assert.strictEqual(pickRelease(rel('v0.16.0', { assets: [{ name: 'czek-ai-0.16.0-setup.exe', browser_download_url: 'u', size: 3 }] }), '0.15.48').sha256, null, 'missing digest tolerated');
+  // hlavní body pro kartu v appce: jen „- **…**“ z oddílu „Co je nového“, bez tečky/dvojtečky, max 4, CRLF ok
+  const { highlights } = require('../src/releaseUpdate');
+  assert.deepStrictEqual(highlights('## Co je nového v 1.0\r\n\r\n- **Rychlejší start.** text\r\n  - **podbod** ne\r\n- **Karta:** v okně\r\n- obyčejný bod\r\n\r\n## Stažení\r\n- **soubor.exe** ne'), ['Rychlejší start', 'Karta']);
+  assert.deepStrictEqual(highlights('- **mimo oddíl**'), []);
+  assert.deepStrictEqual(highlights(null), []);
+  assert.strictEqual(highlights('## Co je nového\n' + Array.from({ length: 6 }, (_, i) => `- **Bod ${i}**`).join('\n')).length, 4);
+  assert.strictEqual(pickRelease(rel('v0.15.50-alpha', { body: '## Co je nového\n- **Code Mode.** x' }), '0.15.49').highlights[0], 'Code Mode');
   // druh sestavení: přenosná exe / Linux jen upozorní (stránka vydání); vydání bez souboru pro druh se přeskočí
   const pp = pickRelease(rel('v0.15.50-alpha', { html_url: 'https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v0.15.50-alpha' }), '0.15.49', 'portable');
   assert.deepStrictEqual([pp.version, pp.name, pp.page], ['0.15.50', 'czek-ai-0.15.50-portable.exe', 'https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v0.15.50-alpha'], 'portable picked with page');

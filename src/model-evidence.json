@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06T13:45:20.495Z",
+ "updated": "2026-12-06T16:22:06.592Z",
  "maxAgeDays": 45,
  "minRate": 0.5,
  "models": {
@@ -295,6 +295,13 @@
     "fixture": "session",
     "at": "2026-11-25T20:00:00.524Z",
     "source": "docs/research/2026-11-22-claude-e2e/results/czek-session-zdarma-max-session-0.15.42.json"
+   },
+   {
+    "ok": true,
+    "wallS": 150.8,
+    "fixture": "bugfix",
+    "at": "2026-12-06T15:09:22.044Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-5-flash-IT46-run1.json"
    }
   ],
   "particle-1": [
@@ -864,6 +871,15 @@
     "fixture": "bugfix",
     "at": "2026-12-05T20:44:42.016Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-nemotron-3-5-super-vl-IT42-run2.json"
+   }
+  ],
+  "glm-4.7-flash": [
+   {
+    "ok": true,
+    "wallS": 250.4,
+    "fixture": "bugfix",
+    "at": "2026-12-06T16:14:26.564Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-zai_glm-4.7-flash-IT47-run3.json"
    }
   ]
  }

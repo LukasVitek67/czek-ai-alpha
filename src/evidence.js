@@ -26,9 +26,13 @@ const SLOW_S = 600;
 // 433 id) je jediné 550b id a v katalogu kilo (14:50 UTC) jediné 550b id `nvidia/nemotron-3-ultra-550b-a55b:free`
 // (dva/* jsou cizí provider). Alias jen pro doložené dvojice; nemotron-3-5-lightning vs nemotron-3.5-lightning-30b-a3b
 // zatím oddělené (není doloženo, že je to tentýž model — kilo katalog píše jen nemotron-3.5-lightning).
+// glm: OmniRoute v /v1/models sanitizuje tečky na pomlčky (F22, IT 46) — tečková id se routuje na cizího providera
+// (401 bigmodel), pomlčkové 200 na zai; registr zai i listopadové běhy mají tečkované id, bench skrz OmniRoute
+// pomlčkové → tentýž model (probe-zai-route.js: zai/glm-4.5-flash 200/455 ms, glm-4-5-flash 200/1 778 ms).
 const ALIASES = {
   'ernie-5-5-flash-preview': 'ernie-5.5-flash-preview',
   'nemotron-3-ultra-550b': 'nemotron-3-ultra-550b-a55b',
+  'glm-4-5-flash': 'glm-4.5-flash',
 };
 
 /** Klíč modelu: poslední část id bez cesty poskytovatele a bez přípony :free (stejný model u Kilo, OpenRouteru…). */

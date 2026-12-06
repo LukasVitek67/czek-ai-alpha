@@ -22,7 +22,12 @@ delete env.OPENCODE_CONFIG_DIR;
 const P = `127.0.0.1:${OC_PORT}`;
 const ev = (js) => Promise.race([cdp.evaluate(CDP, P, js), wait(6000).then(() => null)]).catch(() => null);
 const readLog = () => { const p = path.join(ud, 'zdarma.log'); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
-const ocPid = () => { try { return execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "Name='opencode.exe'" | Where-Object { $_.CommandLine -like '*--port ${OC_PORT}*' } | Select-Object -First 1).ProcessId`], { encoding: 'utf8' }).trim(); } catch { return ''; } };
+// PID serveru OpenCode na portu OC_PORT: Windows přes CIM (opencode.exe), Linux/macOS přes pgrep (příkazová řádka obsahuje
+// `serve --port <OC_PORT>`). Dřív jen PowerShell → na Linuxu prázdný PID, restart nešel poznat (6. 12.).
+const ocPid = () => {
+  if (process.platform !== 'win32') { try { return execFileSync('pgrep', ['-f', `serve --port ${OC_PORT}`], { encoding: 'utf8' }).trim().split('\n')[0] || ''; } catch { return ''; } }
+  return (() => { try { return execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "Name='opencode.exe'" | Where-Object { $_.CommandLine -like '*--port ${OC_PORT}*' } | Select-Object -First 1).ProcessId`], { encoding: 'utf8' }).trim(); } catch { return ''; } })();
+};
 // viditelný obsah OpenCode (bez prvků czek-ai); skryté okno testu se nerozkresluje → checkVisibility místo innerText
 const blankState = () => ev(`({ text: [...document.querySelectorAll('body *')].filter((e) => e.childElementCount === 0 && !e.closest('[data-czek-video],[data-czek-teacher],[data-czek-blank],noscript,script,style') && e.checkVisibility({ checkVisibilityCSS: true })).reduce((a, e) => a + (e.textContent || '').trim().length, 0), card: document.querySelector('[data-czek-blank] .cb-title')?.textContent || null })`);
 // „bílá stránka“: obsah OpenCode skrýt (mazání by OpenCode hned vykreslil znovu); prvky czek-ai nechat
@@ -30,7 +35,7 @@ const blankState = () => ev(`({ text: [...document.querySelectorAll('body *')].f
 const emptyPage = () => ev(`(() => { const s = document.createElement('style'); s.textContent = 'body > *:not([data-czek-video]):not([data-czek-teacher]):not([data-czek-upgrade]):not([data-czek-blank]):not(script):not(style):not(noscript){display:none!important}'; document.head.append(s); return document.body.innerText.length; })()`);
 
 (async () => {
-  const app = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore' });
+  const app = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
   try {
     let st = null;
     for (let i = 0; i < 180; i++) { await wait(1000); st = await blankState(); if (st?.text > 20) break; }
@@ -76,7 +81,10 @@ const emptyPage = () => ev(`(() => { const s = document.createElement('style'); 
     assert.deepStrictEqual(errs, [], 'žádné chyby');
     console.log('app-blank OK (stav po 12 s, Načíst znovu, automatická obnova po 45 s, restart OpenCode)');
   } finally {
-    try { execFileSync('taskkill', ['/pid', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+    // ukončit appku i s podprocesy (OpenCode, OmniRoute): Windows taskkill /T, jinde kill skupiny procesů (spawn detached).
+    // Dřív jen taskkill → na Linuxu Electron běžel dál a test visel do časového limitu (6. 12.).
+    if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} }
+    else { try { process.kill(-app.pid, 'SIGKILL'); } catch { try { app.kill('SIGKILL'); } catch {} } }
     setTimeout(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} }, 3000);
   }
 })().catch((e) => { console.error(e.message || e); process.exitCode = 1; });

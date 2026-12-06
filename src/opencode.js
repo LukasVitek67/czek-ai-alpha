@@ -477,7 +477,9 @@ function installGuard() {
   const src = path.join(__dirname, 'guard');
   const dst = GUARD_DIR();
   fs.mkdirSync(dst, { recursive: true });
-  for (const f of ['index.mjs', 'guard-core.mjs', 'autocheck.mjs', 'search.mjs', 'launch.mjs', 'look.mjs', 'look.ps1', 'presets.mjs', 'teacher.mjs', 'design.mjs', 'codemode.mjs']) {
+  // Všechny moduly guardu ze složky (dřív pevný seznam: nový soubor, který index.mjs importuje, se nezkopíroval → import
+  // selhal a OpenCode nenačetl CELÝ guard – 6. 12. footyear.mjs: oc-guard 0/2. V app.asar readdirSync funguje.)
+  for (const f of fs.readdirSync(src).filter((n) => /\.(mjs|ps1)$/.test(n)).sort()) {
     const body = fs.readFileSync(path.join(src, f), 'utf8');
     let cur = null;
     try { cur = fs.readFileSync(path.join(dst, f), 'utf8'); } catch {}

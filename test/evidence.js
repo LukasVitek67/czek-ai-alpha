@@ -13,6 +13,18 @@ assert.strictEqual(E.modelKey('z-kilo/baidu/ernie-5.5-flash-preview:free'), 'ern
 assert.strictEqual(E.modelKey('ernie-5.5-flash-preview'), 'ernie-5.5-flash-preview');
 // ultra-550b: slug = jediné 550b id v OmniRoute i v katalogu kilo (IT 39)
 assert.strictEqual(E.modelKey('nemotron-3-ultra-550b'), 'nemotron-3-ultra-550b-a55b');
+// glm-4.5-flash (IT 46/47): OmniRoute sanitizuje tečky na pomlčky v /v1/models → bench zapíše pomlčkové id,
+// registr zai tečkované; probe-zai-route.js ukázal oba tvary 200 na zai → jeden klíč
+assert.strictEqual(E.modelKey('glm-4-5-flash'), 'glm-4.5-flash');
+assert.strictEqual(E.modelKey('zai/glm-4.5-flash'), 'glm-4.5-flash');
+{
+  const merged = E.summarize([
+    { key: E.modelKey('glm-4.5-flash'), ok: false, wallS: 120.4, fixture: 'feature', at: '2026-11-22T00:48:01Z', source: 'a' },
+    { key: E.modelKey('glm-4-5-flash'), ok: true, wallS: 150.8, fixture: 'bugfix', at: '2026-12-06T15:09:22Z', source: 'b' },
+  ]);
+  assert.strictEqual(merged['glm-4.5-flash'].length, 2, 'dotted and dashed spellings merge into one model');
+  assert.strictEqual(merged['glm-4-5-flash'], undefined, 'no separate record for the dashed spelling');
+}
 {
   const merged = E.summarize([
     { key: E.modelKey('baidu/ernie-5.5-flash-preview:free'), ok: true, wallS: 45, fixture: 'bugfix', at: '2026-11-22T10:00:00Z', source: 'a' },

@@ -14,6 +14,8 @@ const median = (xs) => { const a = xs.filter((x) => Number.isFinite(x)).sort((p,
 const aborted499 = (r) => Number(r.status) === 499 && (Number(r.duration) || 0) < 30000; // poražený v závodě / zrušeno klientem
 const okStatus = (s) => Number(s) >= 200 && Number(s) < 300;
 const isCombo = (m) => /^zdarma-|^auto\//.test(String(m || ''));
+/** Ref modelu z řádku volání OmniRoute: id uzlu → skutečný poskytovatel (stejné mapování všude: tabulka modelů i upozornění). */
+const rowRef = (r, nodeToProv) => (r.requested && !isCombo(r.requested) ? r.requested : `${nodeToProv.get(r.provider) || r.provider}/${r.model}`);
 const pad2 = (n) => String(n).padStart(2, '0');
 /** Čas pro upozornění (místní): „14:05“ dnes, jinak „31. 12. 23:00“, jiný rok i s rokem. */
 const when = (ts, now = Date.now()) => {
@@ -153,7 +155,7 @@ function buildModels(x, omniRows, now) {
   };
   for (const r of omniRows.values()) {
     if (now - r.at > 60 * MIN) continue;
-    const ref = r.requested && !isCombo(r.requested) ? r.requested : `${nodeToProv.get(r.provider) || r.provider}/${r.model}`;
+    const ref = rowRef(r, nodeToProv);
     if (r.status === 0) continue; // rozpracované (OmniRoute ho později přepíše skutečným stavem)
     const m = row(ref);
     m.lastAt = Math.max(m.lastAt, r.at);
@@ -235,9 +237,10 @@ function buildAlerts({ x, models, calls, sessions, guard, components, rows }, no
   const recent = rows.filter((r) => now - r.at <= 10 * MIN && r.status !== 0 && !aborted499(r));
   const bad = recent.filter((r) => !okStatus(r.status));
   if (recent.length >= 5 && bad.length / recent.length > 0.5) add('error', 'mostFail', { bad: bad.length, all: recent.length }, 'mostFail');
-  // jednotlivé modely: ≥ 3 selhání za 10 min
+  // jednotlivé modely: ≥ 3 selhání za 10 min (ref jako v tabulce modelů: id uzlu OmniRoute → poskytovatel)
+  const nodeToProv = x.omniEngine?.nodeToProvider || new Map();
   const perModel = new Map();
-  for (const r of bad) { const k = r.requested && !isCombo(r.requested) ? r.requested : `${r.provider}/${r.model}`; const e = perModel.get(k) || { n: 0, last: r }; e.n++; if (r.at >= e.last.at) e.last = r; perModel.set(k, e); }
+  for (const r of bad) { const k = rowRef(r, nodeToProv); const e = perModel.get(k) || { n: 0, last: r }; e.n++; if (r.at >= e.last.at) e.last = r; perModel.set(k, e); }
   for (const [model, e] of perModel) if (e.n >= 3) add('warn', 'modelFails', { model, n: e.n, status: e.last.status, error: (e.last.error || '').slice(0, 120) }, 'modelFails:' + model);
   // modely v pauze OmniRoute (delší než 10 min): do kdy a kdy je czek-ai zkusí znovu (krátké 429 jsou běžný provoz)
   for (const m of models) {

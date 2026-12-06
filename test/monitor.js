@@ -114,6 +114,15 @@ const m2 = new Monitor({});
 m2.addOmniRows([1, 2, 3, 4, 5].map((k) => row('gemini/gemini-3-flash', 503, k)).concat([row('z-kilo/nemotron:free', 200, 1)]));
 assert.ok(m2.snapshot({ omni: { ready: true }, opencode: { running: true } }, now).alerts.some((a) => a.code === 'mostFail' && a.params.bad === 5 && a.params.all === 6));
 
+// řádky bez requestedModel: id uzlu OmniRoute v upozornění → skutečný poskytovatel (stejné mapování jako tabulka modelů)
+const m3 = new Monitor({});
+m3.addOmniRows([1, 2, 3].map((k) => ({ id: 'n' + k, timestamp: ago(k), provider: 'n-kilo', model: 'nemotron:free', status: 503, duration: 500, error: 'upstream', path: '/v1/chat/completions' })));
+const snap3 = m3.snapshot({ omni: { ready: true }, opencode: { running: true }, omniEngine: { nodeToProvider: new Map([['n-kilo', 'kilo']]) } }, now);
+const mf3 = snap3.alerts.find((a) => a.code === 'modelFails');
+assert.ok(mf3, 'modelFails na řádcích bez requestedModel');
+assert.strictEqual(mf3.params.model, 'kilo/nemotron:free', 'upozornění používá skutečného poskytovatele, ne id uzlu OmniRoute');
+assert.ok(snap3.models.some((y) => y.model === mf3.params.model), 'upozornění sedí na řádek v tabulce modelů');
+
 // změny upozornění pro úplný log: poprvé všechna nová, podruhé nic, po zmizení „skončilo“
 let ch = m.alertChanges(snap.alerts, now);
 assert.strictEqual(ch.added.length, snap.alerts.length);

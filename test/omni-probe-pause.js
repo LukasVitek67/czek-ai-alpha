@@ -158,10 +158,10 @@ async function runConfig(label, probePauseEnv, steps = 3) {
   } catch (e) {
     out.error = String(e.message);
   } finally {
-    try { eng.stop(); } catch {}
+    try { await eng.stop(); } catch {}
     mock.close();
     if (prevEnv === undefined) delete process.env.ZDARMA_PROBE_PAUSE; else process.env.ZDARMA_PROBE_PAUSE = prevEnv;
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }
   return out;
 }

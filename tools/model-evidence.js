@@ -28,7 +28,9 @@ function resultDirs() {
 function ingest(dirs) {
   const old = E.load(FILE);
   const records = [];
-  for (const [key, runs] of Object.entries(old)) for (const r of runs) records.push({ key, ...r });
+  // klíče z hotového souboru procházejí stejnou normalizací jako nové (ALIASES), jinak by se duplicity v souboru
+  // při dalším ingestu zachovaly (IT 38: ernie-5-5-flash-preview zůstal vedle ernie-5.5-flash-preview)
+  for (const [key, runs] of Object.entries(old)) for (const r of runs) records.push({ key: E.modelKey(key), ...r });
   try { records.push(...JSON.parse(fs.readFileSync(SEEDS, 'utf8')).records); } catch {}
   let files = 0;
   for (const d of dirs) {

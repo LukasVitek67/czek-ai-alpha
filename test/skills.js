@@ -30,6 +30,25 @@ for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-
     for (const m of fs.readFileSync(path.join(bundle, n, f), 'utf8').matchAll(/\.\.\/([a-z0-9-]+)\/([A-Za-z0-9_.-]+)/g))
       assert.ok(fs.existsSync(path.join(bundle, m[1], m[2])), `${n}/${f} → ${m[0]}`);
 }
+// 6. 12.: ux-laws (uživatel: 10 zákonů UX jako skill) – všech 10 oddílů, v katalogu cs/en, ve směrovači
+{
+  assert.ok(names.includes('ux-laws'), 'ux-laws');
+  const t = fs.readFileSync(path.join(bundle, 'ux-laws', 'SKILL.md'), 'utf8');
+  for (const law of ["Hick's law", "Fitts's law", "Jakob's law", "Miller's law", 'Peak-end rule', 'Doherty threshold', "Tesler's law", 'Aesthetic-usability effect', 'Von Restorff effect', 'Goal-gradient effect'])
+    assert.match(t, new RegExp('^## \\d+\\. ' + law.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'm'), law);
+  assert.ok(cat.skills.some((s) => s.name === 'ux-laws'), 'ux-laws v katalogu');
+  assert.ok(fs.readFileSync(path.join(bundle, 'czek-method', 'SKILL.md'), 'utf8').includes('`ux-laws`'), 'ux-laws ve směrovači');
+}
+// 6. 12.: motion-rules (uživatel: pulse to confirm, expand the same element, crossfade icons w blur, rubber band, reveal masks, stage the focus)
+{
+  assert.ok(names.includes('motion-rules'), 'motion-rules');
+  const t = fs.readFileSync(path.join(bundle, 'motion-rules', 'SKILL.md'), 'utf8');
+  for (const p of ['Pulse to confirm', 'Expand the same element', 'Crossfade icons with blur', 'Rubber band past the edge', 'Reveal masks', 'Stage the focus'])
+    assert.match(t, new RegExp('^## \\d\\. ' + p + '$', 'm'), p);
+  assert.ok((t.match(/prefers-reduced-motion/g) || []).length >= 6, 'každý vzor má verzi pro omezený pohyb');
+  assert.ok(cat.skills.some((s) => s.name === 'motion-rules'), 'motion-rules v katalogu');
+  assert.ok(fs.readFileSync(path.join(bundle, 'czek-method', 'SKILL.md'), 'utf8').includes('`motion-rules`'), 'motion-rules ve směrovači');
+}
 // 6. 12.: 6 repozitářů (Krehel, garden, elaya, tastemaker, Owl-Listener, Meng To); knihovny bez vnořených SKILL.md, relativní odkazy existují
 for (const n of ['better-accessibility', 'better-interface', 'better-layout', 'better-motion', 'better-writing', 'explain-interface', 'interface-review',
   'state-machine', 'variant', 'build-design', 'web-design-engineer', 'beautiful-article', 'web-video-presentation', 'motion-showreel', 'landing-page-design',

@@ -55,6 +55,7 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | gestures, springs, sheets, swipe, physical motion, Electron app feel | `apple-design` |
 | animations feel janky/random, "make it feel better" | `improve-animations` |
 | adding a new animation / several elements moving together / React Native or Expo motion | `animate` / `choreograph` / `animate-expo` |
+| feedback after an action, card/row opening a detail, icon swap, drag past an edge, reveal on load/scroll, dialog/spotlight; "pulse to confirm", "expand the same element", "crossfade icons", "rubber band", "reveal mask", "stage the focus" | `motion-rules` |
 | drag, swipe, bottom sheet that follows the finger | `gestures` |
 | animation stutters, dropped frames / content jumps while loading (fonts, images, data) | `animation-performance` / `fix-layout-shift` |
 | where to add motion / too much motion / check finished animations / name of an effect | `find-animation-opportunities` / `remove-animations` / `review-animations` / `animation-vocabulary` |
@@ -67,6 +68,7 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | a named style ("brutalism", "bento", "retro", "riso", "editorial") or "suggest a style" | `design-styles` (read only that style's file) |
 | "like Linear / Stripe / Notion / Spotify / Mobbin…" | `brand-looks` (read only that brand's file; its measured check wins) |
 | fast cleanup of a component / page file | `baseline-ui`; existing app to improve step by step → `improve-ui` |
+| form, menu, onboarding, checkout, dashboard, any flow / "check UX", Hick, Fitts, Jakob, Miller, peak-end, Doherty, Tesler, Von Restorff, goal gradient | `ux-laws` (review = one line per finding, law by law) |
 | keyboard, focus, labels, screen reader / janky animation / title, share preview, favicon | `fixing-accessibility` / `fixing-motion-performance` / `fixing-metadata` |
 | "why" behind a design decision, looks vs readability conflict | `typeui-fundamentals` |
 | creative choice left open: name, slogan, idea, palette, page style, game concept, "something original" | `antialgorithm` (name the default first, then avoid it) |
@@ -86,9 +88,9 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | a specific design method: personas, journeys, interviews, usability test, UX laws, onboarding, forms, design tokens | `designer-skills` (read only that guide) |
 | new website / page from scratch, "make it not look AI-made" | `hallmark` |
 | animation in React | `motion-framer` or `react-spring-physics` |
-| React / Next.js performance, data waterfalls, bundle size | `react-best-practices` |
-| React component API design, too many boolean props | `composition-patterns` |
-| page or state transitions in React (View Transitions) | `react-view-transitions` |
+| React / Next.js performance, data waterfalls, bundle size | `vercel-react-best-practices` |
+| React component API design, too many boolean props | `vercel-composition-patterns` |
+| page or state transitions in React (View Transitions) | `vercel-react-view-transitions` |
 | accessible select / menu / dialog / command palette | `ui-sdk` |
 | scroll effects / scroll animation | `gsap-scrolltrigger`, `scroll-reveal-libraries`, `locomotive-scroll` |
 | 3D on the web | `threejs-webgl` or `react-three-fiber`; light effects `lightweight-3d-effects` |

@@ -28,7 +28,7 @@
         "unslop-ui",
         "antislop-ui",
         "ux-laws",
-        "motion-rules",
+        "site-essentials",
         "agent-browser"
       ],
       "goal": "Design and build distinctive, polished marketing websites (landing pages, portfolios, company presentations): a strong visual identity, deliberate typography and spacing, responsive layout from phone to desktop, tasteful motion, accessibility and fast loading. The result must not look like a generic AI-generated template.",
@@ -93,7 +93,7 @@
         "czek-security",
         "verification-before-completion",
         "ux-laws",
-        "motion-rules",
+        "site-essentials",
         "agent-browser"
       ],
       "goal": "Build interactive web applications (React, Vue, Svelte or plain JS): clear component structure, state management, forms with validation, data fetching, authentication flows, loading, error and empty states, and tests for the important logic.",

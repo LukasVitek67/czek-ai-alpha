@@ -1,11 +1,11 @@
 ---
 name: ux-laws
-description: Apply and audit 10 psychology-based UX laws (Hick, Fitts, Jakob, Miller, Peak-End, Doherty, Tesler, Aesthetic-Usability, Von Restorff, Goal Gradient) with concrete numbers for code. Use when designing or reviewing any screen, form, menu, onboarding, checkout, dashboard or flow, or when the user names one of these laws.
+description: Apply and audit 13 psychology-based UX laws (Hick, Fitts, Jakob, Miller, Peak-End, Doherty, Tesler, Aesthetic-Usability, Von Restorff, Goal Gradient, Postel, Frequency of use, Bigger hit areas) with concrete numbers for code. Use when designing or reviewing any screen, form, menu, onboarding, checkout, dashboard or flow, or when the user names one of these laws.
 ---
 
 # UX laws
 
-Ten rules about how people perceive and use interfaces. Each one below has: the idea in one line, what to do in
+Thirteen rules about how people perceive and use interfaces. Each one below has: the idea in one line, what to do in
 code with concrete numbers, what to check, and the typical violation. They are heuristics, not physics: when a law
 conflicts with the user's explicit request, a platform convention or accessibility, the other side wins and you say so.
 
@@ -13,7 +13,7 @@ conflicts with the user's explicit request, a platform convention or accessibili
 
 - **Building:** before writing UI, go through the "Do" lines of the laws that touch this screen (usually 4–6 of them).
 - **Reviewing** ("check this against UX laws", "audit UX"): go law by law, output one line per finding:
-  `law → file:line or element → problem → fix`. Skip laws that do not apply; do not invent findings to fill all 10.
+  `law → file:line or element → problem → fix`. Skip laws that do not apply; do not invent findings to fill all 13.
   End with the 3 fixes that matter most.
 - Prefer measuring (count items, measure target size in px, time a response) over opinion. Say what you measured.
 
@@ -137,9 +137,57 @@ People speed up as they approach a goal, and a visible head start increases comp
 - **Check:** does every flow with > 2 steps show where the user is and how much is left? Does the bar ever go backwards?
 - **Violation:** a wizard with no indication of length; a progress bar stuck at 90 %; "almost done" followed by 5 more screens.
 
+## 11. Postel's law: accept liberally, output strictly
+
+Be tolerant in what you accept from users and precise in what you show back.
+
+- **Do:** accept phone numbers with spaces, dashes, `+420` or `00420`; dates as `6.12.2026`, `6. 12. 2026`, `2026-12-06`;
+  trim whitespace; accept e-mail in any letter case; paste of a full IBAN with spaces; decimal comma or point by
+  locale. Normalise on blur and show the normalised value, so the user sees what will be saved. Search tolerates
+  typos and diacritics (`cesky` finds `český`).
+- **Check:** try 5 realistic variants of each input (with spaces, different separators, pasted with a trailing space,
+  without diacritics). Count how many are rejected.
+- **Violation:** "Phone must be in format +420XXXXXXXXX"; a password field that silently trims a space; a search that
+  finds nothing because of a missing accent.
+- **Limit:** liberal input never means guessing silently on something important (amounts, dates that can be read two
+  ways): normalise visibly or ask.
+
+## 12. Frequency of use: the more often, the closer and bigger
+
+What people do most often must be the fastest to reach; rare things can be further away.
+
+- **Do:** measure or estimate how often each action is used. Daily actions: visible on the main screen, large target,
+  keyboard shortcut, no confirmation (offer undo instead). Weekly: one click away (toolbar, menu). Rare and dangerous
+  (delete account, export all): in settings, behind a confirmation. Remember the last used option and put it first.
+  Power-user paths (shortcuts, command palette) next to the obvious path, not instead of it.
+- **Check:** for the top 3 tasks, count clicks/taps from the home screen. Each should be ≤ 2.
+- **Violation:** the most used action hidden in a "…" menu; the same settings dialog opened 20× a day; a confirm dialog
+  on an everyday reversible action.
+
+## 13. Bigger hit areas: the clickable area can be larger than what you see
+
+Extend the interactive area of small controls without changing the visual design.
+
+- **Do:** icon buttons get padding or a pseudo-element so the hit area is ≥ 44×44 px (touch) / ≥ 32 px (desktop) even if
+  the icon is 16–20 px. Whole cards and list rows clickable (one link stretched over the card), not just the title.
+  Checkbox and radio labels clickable. Sliders with a thumb ≥ 24 px and a taller invisible track.
+- **Code:**
+
+```css
+.icon-btn { position: relative; width: 20px; height: 20px; }
+.icon-btn::before { content: ''; position: absolute; inset: -12px; }   /* 44×44 px hit area, same look */
+.card { position: relative; }
+.card a.stretched::after { content: ''; position: absolute; inset: 0; } /* whole card clickable, one link for screen readers */
+```
+
+- **Check:** in DevTools, inspect the element's box including the pseudo-element; on a phone, tap the edges.
+- **Violation:** a 16 px close icon with a 16 px hit area; a card where only the title text is a link; overlapping
+  enlarged hit areas of neighbours (keep ≥ 8 px gap or shrink the extension).
+
 ## Conflicts between laws (decide, then say which won)
 
-- Hick (fewer visible options) vs Fitts (frequent actions big and close): frequent actions stay visible, rare ones move.
+- Hick (fewer visible options) vs Fitts (frequent actions big and close): frequent actions stay visible, rare ones move (frequency of use decides).
+- Postel vs Tesler: accept loose input, but show the normalised value before saving.
 - Von Restorff vs Aesthetic: one strong accent, not a loud page.
 - Tesler vs Jakob: inferring input is good until it behaves unexpectedly; always let the user see and correct the inferred value.
 - Doherty vs honest feedback: optimistic UI must roll back visibly on failure, never fail silently.

@@ -37,7 +37,7 @@ async function offered() {
 
 async function once(label) {
   const t0 = Date.now();
-  const child = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
   const r = { label };
   try {
     for (let i = 0; i < 600 && r.windowS == null; i++) { if (await cdp.page(CDP, `127.0.0.1:${OC_PORT}`).catch(() => null)) r.windowS = (Date.now() - t0) / 1000; else await wait(500); }

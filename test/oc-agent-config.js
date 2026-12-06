@@ -8,6 +8,7 @@ const path = require('path');
 const http = require('http');
 const { spawn, execFileSync } = require('child_process');
 const { findOpencode, serveEnv } = require('../src/opencodeServer');
+require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) – viz test/opencode-bin.js
 
 (async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-agentcfg-'));

@@ -70,7 +70,7 @@ function launch(rep, exe = process.env.APP_EXE || path.join(root, 'dist', 'win-u
   const fromSrc = !fs.existsSync(exe);
   const bin = fromSrc ? require('electron') : exe;
   const args = [...(fromSrc ? ['.'] : []), `--remote-debugging-port=${rep.cdpPort}`];
-  return spawn(bin, args, { cwd: root, env: rep.env, windowsHide: true, stdio: 'ignore' });
+  return spawn(bin, fromSrc ? require('./electron-args').srcArgs(args) : args, { cwd: root, env: rep.env, windowsHide: true, stdio: 'ignore' });
 }
 
 module.exports = { makeReplica, launch, freePort };

@@ -77,6 +77,37 @@ for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-
     for (const m of md(n).matchAll(/\]\((references\/[^)]+)\)/g)) assert.ok(fs.existsSync(path.join(bundle, n, m[1])), `${n} → ${m[1]}`);
   }
 }
+// 6. 12. večer: slop-fixes (20 oprav), design-terms (20 pojmů), style-recipes (22 stylů) – uživatel: 3 seznamy
+{
+  const md = (n, f = 'SKILL.md') => fs.readFileSync(path.join(bundle, n, f), 'utf8');
+  const has = (n, f, list, re) => { const t = md(n, f); for (const s of list) assert.match(t, re(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `${n}/${f}: ${s}`); };
+  has('slop-fixes', 'SKILL.md', ['Replace the default font', 'Kill the purple gradient', 'Merge nav links', 'Remove extra containers', 'Blend images into the page',
+    'Drop fake badges', 'Cut decorative icons', 'Use one accent colour', 'Pick one primary action', 'Name the offer', 'Use solid text colours', 'Simplify type styles',
+    'Align related elements', 'Hide internal labels', 'Make copy specific', 'Replace vanity metrics', 'Group related content', 'Show evidence', 'Show details on demand',
+    'Pick a distinctive name'], (s) => new RegExp('^\\*\\*\\d+\\. ' + s + '\\.\\*\\*', 'm'));
+  const h2 = (s) => new RegExp('^## ' + s + '\\s*$', 'm');
+  has('design-terms', 'references/type-color.md', ['Kerning', 'Tracking', 'Leading', 'x-height', 'Line length', 'Widow', 'Tabular numbers', 'Optical centre', 'OKLCH', 'Layout shift'], h2);
+  has('design-terms', 'references/interaction.md', ['Touch target', 'Safe area', 'Affordance', 'Combobox', 'Optimistic update', 'Progressive disclosure'], h2);
+  has('design-terms', 'references/motion.md', ['Origin-aware animation', 'Stagger', 'Interruptible animation', 'Shared element transition'], h2);
+  has('style-recipes', 'references/digital-retro.md', ['Claymorphism', 'Cybercore', 'Y2K Aesthetic', 'Pixel Art', 'Synthwave', 'Cyberpunk'], h2);
+  has('style-recipes', 'references/surface-layout.md', ['Glassmorphism', 'Neumorphism', 'Neo-Brutalism', 'Bento Grid'], h2);
+  has('style-recipes', 'references/print-type.md', ['Editorial Design', 'Swiss Design', 'Minimalism', 'Maximalism', 'Luxury Typography'], h2);
+  has('style-recipes', 'references/artsy-handmade.md', ['Scrapbook', 'Surrealism', 'Conceptual Sketch', 'Ethereal', 'Bohemian', 'Victorian', 'Wabi-sabi'], h2);
+  // CSS stylů je ohraničené třídou .st-… (22 ukázek na jedné stránce bez kolizí)
+  for (const f of ['digital-retro.md', 'surface-layout.md', 'print-type.md', 'artsy-handmade.md']) {
+    for (const m of md('style-recipes', 'references/' + f).matchAll(/```css\n([\s\S]*?)```/g)) {
+      for (const line of m[1].split('\n')) if (/^[^\s@}/%][^{]*\{/.test(line) && !/^(from|to)\b/.test(line)) assert.match(line, /^\.st-/, `${f}: selektor mimo .st-: ${line.slice(0, 60)}`);
+    }
+  }
+  const method = md('czek-method');
+  for (const n of ['slop-fixes', 'design-terms', 'style-recipes']) {
+    assert.ok(names.includes(n), n);
+    assert.ok(cat.skills.some((s) => s.name === n), `${n} v katalogu`);
+    assert.ok(JSON.parse(fs.readFileSync(path.join(bundle, 'catalog.en.json'), 'utf8')).skills[n], `${n} v anglickém katalogu`);
+    assert.ok(method.includes('`' + n + '`'), `${n} ve směrovači`);
+    for (const m of md(n).matchAll(/\]\((references\/[^)]+)\)/g)) assert.ok(fs.existsSync(path.join(bundle, n, m[1])), `${n} → ${m[1]}`);
+  }
+}
 // 6. 12.: 6 repozitářů (Krehel, garden, elaya, tastemaker, Owl-Listener, Meng To); knihovny bez vnořených SKILL.md, relativní odkazy existují
 for (const n of ['better-accessibility', 'better-interface', 'better-layout', 'better-motion', 'better-writing', 'explain-interface', 'interface-review',
   'state-machine', 'variant', 'build-design', 'web-design-engineer', 'beautiful-article', 'web-video-presentation', 'motion-showreel', 'landing-page-design',

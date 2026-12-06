@@ -84,7 +84,7 @@ async function cdp(t, method, params = {}) {
   const args = process.env.APP_EXE ? [`--remote-debugging-port=${cdpPort}`] : ['.', `--remote-debugging-port=${cdpPort}`];
   if (OFFLINE_MS) { while (!/:\d{2,}$/.test(env.ZDARMA_NPM_REGISTRY)) await wait(20); offline.start = Date.now(); }
   // Linux: vlastní skupina procesů, ať úklid zabije i OpenCode/OmniRoute (dřív po testu běžely dál a držely porty)
-  const child = spawn(exe, args, { cwd: root, env, windowsHide: true, stdio: 'ignore', detached: process.platform !== 'win32' });
+  const child = spawn(exe, process.env.APP_EXE ? args : require('./electron-args').srcArgs(args), { cwd: root, env, windowsHide: true, stdio: 'ignore', detached: process.platform !== 'win32' });
   const t0 = Date.now();
   const seen = { splashAt: 0, downloadShot: false, steps: null, ocAt: 0, wizAt: 0, splashGoneAt: 0, omniPct: 0, omniDetail: '', omniShot: false };
   try {

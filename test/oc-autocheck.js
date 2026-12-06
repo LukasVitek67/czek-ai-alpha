@@ -11,6 +11,10 @@ const path = require('path');
 const http = require('http');
 const { spawn, execFileSync } = require('child_process');
 const { findOpencode, serveEnv } = require('../src/opencodeServer');
+require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) – viz test/opencode-bin.js
+// Test potřebuje skutečný cargo (guard po editu spouští `cargo check`). Bez Rustu na PC test nic neověří → SKIP, ne pád
+// (6. 12. Linux bez cargo: „one of the two parallel edits carries the check result“ jen proto, že kontrola neměla čím běžet).
+try { execFileSync('cargo', ['--version'], { stdio: 'ignore', windowsHide: true }); } catch { console.log('oc-autocheck SKIP: cargo není nainstalovaný (rustup.rs)'); process.exit(0); }
 
 (async () => {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-autocheck-')));

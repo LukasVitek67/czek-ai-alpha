@@ -19,9 +19,12 @@ const { spawn } = require('child_process');
 
 const REPO = path.resolve(__dirname, '..');
 const { findOpencode, serveEnv } = require(path.join(REPO, 'src', 'opencodeServer'));
+require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) – viz test/opencode-bin.js
 const { FULL_AUTO } = require(path.join(REPO, 'src', 'opencode'));
 
-const RG_SRC = process.env.RG_BIN || '/tmp/rg-dl/rg';
+// ripgrep: RG_BIN, jinak tam, kde ho najde guard / doplní appka (PATH, ~/.local/share|~/.cache/opencode/bin), jinak /tmp/rg-dl
+// (6. 12.: /tmp/rg-dl zmizel restartem PC a tři testy padaly, i když appka rg na disku měla)
+const RG_SRC = process.env.RG_BIN || require('../src/installer').rgPaths().found || '/tmp/rg-dl/rg';
 const MODEL = process.env.REALMODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b';
 const BASE = 'https://integrate.api.nvidia.com/v1';
 const CAP_MS = Number(process.env.REALMODEL_CAP_MS || 300000);

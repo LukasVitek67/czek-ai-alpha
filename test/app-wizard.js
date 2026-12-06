@@ -36,7 +36,7 @@ function launch() {
   const args = ['.', `--remote-debugging-port=${CDP}`, '--password-store=basic'];
   // vlastní skupina procesů: kill(-pid) ukončí i server OpenCode, který appka spustila (jinak zůstane viset
   // a zdědí zásuvku CDP, další běh testu pak na ní čeká donekonečna)
-  return spawn(require('electron'), args, { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  return spawn(require('electron'), require('./electron-args').srcArgs(args), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
 }
 const kill = async (c) => {
   const sig = (s) => { try { if (process.platform === 'win32') c.kill(s); else process.kill(-c.pid, s); } catch {} };

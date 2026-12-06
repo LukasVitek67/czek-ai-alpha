@@ -44,7 +44,7 @@ const state = () => ev(`(() => {
 })()`);
 
 (async () => {
-  const child = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
   let exited = null;
   child.on('exit', (c, s) => { exited = { c, s }; });
   try {

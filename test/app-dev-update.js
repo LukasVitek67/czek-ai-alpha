@@ -58,7 +58,7 @@ const killAll = () => {
     const h1 = push('feat: e2e kód 1', 'e2e 1');
 
     // 1) start: nový commit kódu → sloučit → nové spuštění
-    const child = spawn(require('electron'), [D, '--password-store=basic', `--remote-debugging-port=${CDP}`], { env, stdio: 'ignore' });
+    const child = spawn(require('electron'), require('./electron-args').srcArgs([D, '--password-store=basic', `--remote-debugging-port=${CDP}`]), { env, stdio: 'ignore' });
     const upd = await waitLog(/\[dev\] aktualizováno (\S+)→(\S+) feat: e2e kód 1 → nové spuštění/, 60000);
     console.log('start:', upd && upd[0]);
     assert.ok(upd, 'sloučeno při startu; log:\n' + readLog().slice(-1500));

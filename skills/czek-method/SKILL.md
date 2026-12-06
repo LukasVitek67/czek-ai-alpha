@@ -47,7 +47,7 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | code a design image or Figma frame exactly | `build-design` |
 | "how was this site / effect made?" from a URL or screenshot | `explain-interface` |
 | Apple style, native app feel, Human Interface Guidelines review | `apple-hig` |
-| UI looks generic / "AI slop" / needs polish | `unslop-ui`, `impeccable`, `antislop-ui` |
+| UI looks generic / "AI slop" / needs polish | `slop-fixes` (20 concrete fixes + finish check), `unslop-ui`, `impeccable`, `antislop-ui` |
 | final anti-slop pass before handing in UI work | `antislop` (core filter), then `antislop-ui`; copy → `antislop-copywriting`; phone layout → `antislop-layoutmobile`; contrast/keyboard → `antislop-human` |
 | writing or rewriting copy: headlines, buttons, product text | `antislop-copywriting` |
 | AI-style comments cluttering code ("// Initialize the…") | `antislop-code` |
@@ -70,6 +70,8 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | stress-test UI with worst-case data (long names, empty, huge numbers) | `break-ui` |
 | copy the style of a reference site / screenshot / image | `design-dna` |
 | a named style ("brutalism", "bento", "retro", "riso", "editorial") or "suggest a style" | `design-styles` (read only that style's file) |
+| a design term: kerning, tracking, leading, x-height, line length, widow, tabular numbers, optical centre, OKLCH, layout shift, touch target, safe area, affordance, combobox, optimistic update, progressive disclosure, origin-aware / interruptible animation, stagger, shared element transition | `design-terms` |
+| one of: claymorphism, cybercore, neo-brutalism, scrapbook, surrealism, Y2K, pixel art, synthwave, glassmorphism, neumorphism, bento grid, editorial, Swiss, minimalism, maximalism, luxury typography, conceptual sketch, ethereal, bohemian, Victorian, cyberpunk, wabi-sabi | `style-recipes` (read only that group's file) |
 | "like Linear / Stripe / Notion / Spotify / Mobbin…" | `brand-looks` (read only that brand's file; its measured check wins) |
 | fast cleanup of a component / page file | `baseline-ui`; existing app to improve step by step → `improve-ui` |
 | form, menu, onboarding, checkout, dashboard, any flow / "check UX", Hick, Fitts, Jakob, Miller, peak-end, Doherty, Tesler, Von Restorff, goal gradient, Postel, frequency of use, bigger hit areas | `ux-laws` (review = one line per finding, law by law) |

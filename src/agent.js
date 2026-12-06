@@ -513,7 +513,12 @@ class Agent {
       if (!textMode) {
         body.tools = TOOL_DEFS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }));
       }
-      if (ctxLevel > 0) body.max_tokens = 4096;
+      // Po přetečení kontextu dřív všechna další odpověď v tahu usekával strop 4 096 tokenů (import 0.14.4,
+      // bez měření) – i u modelu se 128k kontextem, přitom proxy jinde posílá DEFAULT_OUT 16 384 a combo
+      // COMBO_OUTPUT 16 000. Teď se strop řídí headroomem po kompresi (kontext − rozpočet zpráv): podlaha
+      // 4 096 (malé modely si původní chování nechávají), strop 16 384 a rezerva 1 000 tokenů, aby odpověď
+      // kontext nepřetekla znovu. Ověřeno test/agent-outcap.js (falešný poskytovatel): před 4 096, po 16 384.
+      if (ctxLevel > 0) body.max_tokens = Math.min(16384, Math.max(4096, ctxTokens - budget - 1000));
       if (settings.temperature != null && settings.temperature !== '') body.temperature = Number(settings.temperature);
 
       emit({ type: 'assistant_start', model: current.key, textMode });

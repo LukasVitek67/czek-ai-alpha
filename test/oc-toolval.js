@@ -66,7 +66,16 @@ const REPLY = process.env.TOOLVAL_REPLY || 'Soubor a.txt obsahuje hello.';
   env.CZEK_GUARD_LOG = guardLogPath;
 
   const port = 4313 + Math.floor(Math.random() * 200);
-  const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
+  // Bez OPENCODE_BIN (nebo opencode v PATH) findOpencode() vrací null → spawn(null) shoze TypeError
+  // a fake provider server (up) zůstane otevřený → test visí do vnějšího timoutu. Radši částečně
+  // a s jasnou zprávou (měřeno IT 3: dřív rc=124 po 120 s se zprávou „file argument… null“).
+  const ocBin = findOpencode();
+  if (!ocBin) {
+    console.error('SELHÁNÍ: OpenCode nenalezen – nastav OPENCODE_BIN=<cesta k opencode> (Linux: viz CLAUDE.md).');
+    up.close();
+    process.exit(1);
+  }
+  const child = spawn(ocBin, ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`;
   const q = '?directory=' + encodeURIComponent(proj);
   const post = async (p, body) => (await fetch(u + p + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();

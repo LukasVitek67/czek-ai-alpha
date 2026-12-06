@@ -41,7 +41,7 @@ const rel = (v, port) => ({
 
 async function runApp(kind, until) {
   const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_BRIDGE_PORT: '4478', ZDARMA_HIDDEN: '1',
-    CZEK_UPDATE_KIND: kind, CZEK_UPDATE_API: `http://127.0.0.1:${gh.address().port}/api`, CZEK_UPDATE_DELAY_MS: '1500', TEMP: tmp, TMP: tmp, CZEK_DESKTOP_DIR: x('desk') };
+    CZEK_UPDATE_KIND: kind, CZEK_UPDATE_API: `http://127.0.0.1:${gh.address().port}/api`, CZEK_UPDATE_WEB: 'http://127.0.0.1:9', CZEK_UPDATE_DELAY_MS: '1500', TEMP: tmp, TMP: tmp, CZEK_DESKTOP_DIR: x('desk') };
   delete env.OPENCODE_CONFIG_DIR; delete env.CZEK_NO_AUTO_UPDATE;
   const app = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore' });
   try { return await until(); } finally {
@@ -49,7 +49,8 @@ async function runApp(kind, until) {
     await wait(2500);
   }
 }
-const CARD = `(() => { const c = document.querySelector('[data-czek-upgrade]'); if (!c) return null; const r = c.getBoundingClientRect(); const cs = getComputedStyle(c);
+// poloha až po vstupní animaci karty (jinak bottom 8 místo 16 – měřeno uprostřed translateY)
+const CARD = `(() => { const c = document.querySelector('[data-czek-upgrade]'); if (!c) return null; if (c.getAnimations().some((a) => a.playState === 'running')) return { title: '' }; const r = c.getBoundingClientRect(); const cs = getComputedStyle(c);
   return { title: c.querySelector('.cu-title')?.textContent, sub: c.querySelector('.cu-sub')?.textContent, items: [...c.querySelectorAll('li')].map((l) => l.textContent),
     go: c.querySelector('.cu-go')?.textContent, later: c.querySelector('.cu-later')?.textContent, pos: cs.position, right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), w: Math.round(r.width) }; })()`;
 const card = async (re) => { let t = null; for (let i = 0; i < 150; i++) { t = await ev(CARD); if (t && re.test(t.title || '')) return t; await wait(1000); } return t; };

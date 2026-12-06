@@ -15,7 +15,9 @@ const REPO = path.resolve(__dirname, '..');
 const { findOpencode, serveEnv } = require(path.join(REPO, 'src', 'opencodeServer'));
 const { FULL_AUTO } = require(path.join(REPO, 'src', 'opencode'));
 
-const RG_SRC = process.env.RG_BIN || '/tmp/rg-dl/rg';
+// ripgrep: RG_BIN, jinak tam, kde ho najde guard / doplní appka (PATH, ~/.local/share|~/.cache/opencode/bin), jinak /tmp/rg-dl
+// (6. 12.: /tmp/rg-dl zmizel restartem PC a tři testy padaly, i když appka rg na disku měla)
+const RG_SRC = process.env.RG_BIN || require('../src/installer').rgPaths().found || '/tmp/rg-dl/rg';
 const NM_SRC = path.join(os.homedir(), '.config', 'opencode', 'node_modules');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -104,7 +106,15 @@ async function runScenario(name) {
   }, null, 1));
 
   const port = 4700 + Math.floor(Math.random() * 200);
-  const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
+  // Stejná pojistka jako v oc-toolval: findOpencode() null → spawn(null) shoze a fake provider server
+  // by držel event loop → test by visl do timoutu místo jasného konce (měřeno IT 3).
+  const ocBin = findOpencode();
+  if (!ocBin) {
+    console.error('SELHÁNÍ: OpenCode nenalezen – nastav OPENCODE_BIN=<cesta k opencode> (Linux: viz CLAUDE.md).');
+    try { up.close(); } catch {}
+    process.exit(1);
+  }
+  const child = spawn(ocBin, ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`;
   const q = '?directory=' + encodeURIComponent(proj);
   const result = { scenario: name, guardPath };

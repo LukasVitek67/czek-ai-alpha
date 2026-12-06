@@ -1169,6 +1169,48 @@
       ],
       "needs": ""
     },
+    "slop-fixes": {
+      "badge": "20 fixes",
+      "summary": "kill the purple gradient, merge nav links, containers, fake badges, icons, one accent, one primary action, specific copy, evidence, distinctive name…",
+      "what": "20 concrete edits that turn an AI-looking website into a designed one: a characterful font, no purple gradient, 3–5 nav links, fewer boxes, images blended into the page, no fake badges or decorative icons, one accent colour, one primary action, a headline that names the offer, solid text colours, simpler type, alignment, no internal labels, specific copy, metrics with sources, grouping, evidence, details on demand and a distinctive name. Each fix: how to spot it, how to fix it, how to check; a finish checklist at the end.",
+      "when": [
+        "A page looks \"AI-generated\" or like a template.",
+        "Before handing in a landing page or client site."
+      ],
+      "examples": [
+        "Go through the landing page with slop-fixes and fix what you find.",
+        "Why does my site look generated? Fix it."
+      ],
+      "needs": ""
+    },
+    "design-terms": {
+      "badge": "20 terms",
+      "summary": "kerning, tracking, leading, x-height, line length, widows, tabular numbers, optical centre, OKLCH, layout shift, touch targets, safe area, combobox…",
+      "what": "20 design terms explained in plain words and turned into working CSS/JS: kerning, tracking, leading, x-height, line length, widows, tabular numbers, optical centre, OKLCH, layout shift (CLS), touch target, safe area, affordance, combobox, optimistic update, progressive disclosure, origin-aware animation, stagger, interruptible animation and shared element transition. Each: what it is, why it matters, how to do it, how to check it.",
+      "when": [
+        "You meet a term you do not know.",
+        "You are fine-tuning typography, interaction or motion."
+      ],
+      "examples": [
+        "What is kerning and how do I set it on a heading?",
+        "Add an optimistic update to the Like button (design-terms)."
+      ],
+      "needs": ""
+    },
+    "style-recipes": {
+      "badge": "22 styles",
+      "summary": "claymorphism, cybercore, neo-brutalism, scrapbook, surrealism, Y2K, pixel art, synthwave, glassmorphism, neumorphism, bento, editorial, Swiss, minimalism…",
+      "what": "22 visual styles as ready recipes: claymorphism, cybercore, neo-brutalism, scrapbook, surrealism, Y2K, pixel art, synthwave, glassmorphism, neumorphism, bento grid, editorial, Swiss design, minimalism, maximalism, luxury typography, conceptual sketch, ethereal, bohemian, Victorian, cyberpunk and wabi-sabi. Each: traits, where it fits and where it hurts, colours and fonts, a working HTML/CSS demo, checked contrast and the mistake that makes AI versions look cheap.",
+      "when": [
+        "You want a site in a named style.",
+        "You are choosing a style that fits the project."
+      ],
+      "examples": [
+        "Build a café site in the wabi-sabi style (style-recipes).",
+        "Which style fits a musician’s portfolio?"
+      ],
+      "needs": ""
+    },
     "improve-ui": {
       "badge": "improve UI",
       "summary": "finds what hurts most on an existing screen and improves it step by step with a plan",

@@ -28,7 +28,7 @@ const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config')
 delete env.OPENCODE_CONFIG_DIR;
 
 (async () => {
-  const child = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
   const logFile = () => { for (const f of ['zdarma.log', 'czek-ai.log']) { const p = path.join(ud, f); if (fs.existsSync(p)) return p; } return null; };
   let log = '', probed = null;
   try {

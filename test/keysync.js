@@ -49,8 +49,8 @@ delete env.CZEK_KEYS_FILE;
 // Na Linuxu nemá čerstvý checkout chrome-sandbox oprávnění root:root 4755 a Electron bez --no-sandbox
 // spadne už při startu (FATAL setuid_sandbox_host, prázdný stdout). V testu (cizí profil, lokální UI)
 // to nevadí; sestavená appka má sandbox správně zabalený, týká se to jen běhu z node_modules.
-const baseArgs = process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'];
-const run = (...args) => spawnSync(electron, [...baseArgs, ...args], { cwd: root, env, encoding: 'utf8', timeout: 60000, windowsHide: true });
+const { srcArgs } = require('./electron-args');
+const run = (...args) => spawnSync(electron, srcArgs(['.', ...args]), { cwd: root, env, encoding: 'utf8', timeout: 60000, windowsHide: true });
 const src = path.join(base, 'in.json');
 fs.writeFileSync(src, JSON.stringify({ format: 'czek-ai-keys', version: 1, providers: { groq: 'test-groq-X', gemini: 'test-gem-Y' }, customProviders: [] }));
 let r = run(`--import-keys=${src}`);

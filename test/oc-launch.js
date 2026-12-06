@@ -7,6 +7,7 @@ const assert = require('assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
 const { spawn, execFileSync } = require('child_process');
 const { findOpencode, serveEnv } = require('../src/opencodeServer');
+require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) – viz test/opencode-bin.js
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
@@ -75,14 +76,18 @@ ps aux | grep -i furrybee`, `cd "${projSh}" && cp furry.js furry-copy.js`];
     const c1 = beat2(); await wait(2500); const c2 = beat2();
     console.log(`  4) ${CMDS[3].replace(/\n/g, ' ⏎ ')}\n     nástroj ${d4.toFixed(1)} s (${t4.state.status}), appka běžela po návratu: ${alive2}; po cp tep ${c1}→${c2}`);
     assert.ok(t4.state.status === 'completed' && d4 < 25, 'exe launch with `& sleep 3; ps aux | grep` returns quickly (20. 11.: hung 120 s, 4×): ' + d4);
-    assert.ok(alive2, 'the app keeps running after the tool returned');
+    // appka běžela, když se nástroj vrátil: guard to sám píše do výstupu (kill -0 po čekání). Tep sám nestačí: falešný model
+    // pošle hned další krok (cp) a guard appku před ním správně ukončí dřív, než hlídač tep uvidí (Linux 6. 12.: kill
+    // tam dřív nefungoval vůbec – ps bez PPID – a tep proto procházel jen náhodou).
+    const out4 = String(t4.state.output || t4.state.metadata?.output || '');
+    assert.ok(alive2 || /běží na pozadí/.test(out4), 'the app keeps running after the tool returned: ' + out4.slice(0, 200));
     assert.strictEqual(c2, c1, 'app stopped before the next cp');
     assert.ok(t5.state.status === 'completed' && fs.existsSync(path.join(proj, 'furry-copy.js')), 'copy ran normally (not in the background)');
     assert.ok(!/czek-guard ran this long-running command/.test(t5.state.output), 'cp is not a launch');
     console.log(`  1) ${CMDS[0]}\n     nástroj ${d1.toFixed(1)} s, appka běžela po návratu: ${aliveAfterLaunch}; výstup: ${String(t1.state.output).replace(/\s+/g, ' ').slice(0, 160)}`);
     console.log(`  2) ${CMDS[1]} → po kopírování tep ${b1}→${b2} (appka ukončená: ${b2 === b1})`);
     assert.ok(d1 < 25, 'launch returns quickly instead of waiting for the 120 s timeout: ' + d1);
-    assert.ok(aliveAfterLaunch, 'the dev server keeps running after the tool returned');
+    assert.ok(aliveAfterLaunch || /běží na pozadí/.test(String(t1.state.output || '')), 'the dev server keeps running after the tool returned'); // viz krok 4: další krok (cp) ho správně ukončí dřív, než hlídač uvidí tep
     assert.ok(/DEV SERVER READY|běží na pozadí/.test(t1.state.output), 'tool output shows the background status / log tail');
     assert.ok(/czek-guard ran this long-running command in the background/.test(t1.state.output), 'note for the model');
     assert.strictEqual(b2, b1, 'app started in this session is stopped before cp (no locked .exe)');

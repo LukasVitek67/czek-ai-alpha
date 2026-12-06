@@ -45,7 +45,45 @@ const rel = (tag, extra = {}) => ({
   // check přes falešné fetch
   const api = (status, json) => async (url) => { assert.ok(url.includes('/releases/latest')); return { ok: status === 200, status, json: async () => json }; };
   assert.strictEqual((await check('0.15.48', { fetchFn: api(200, rel('v0.15.50-alpha')) })).version, '0.15.50');
-  await assert.rejects(check('0.15.48', { fetchFn: api(403, {}) }), /GitHub API 403/, 'rate limit → error, not crash');
+  await assert.rejects(check('0.15.48', { fetchFn: api(403, {}) }), /GitHub API 403; web: stránka vydání 403/, 'rate limit + web down → error, not crash');
+
+  // záloha přes web GitHubu (API v limitu 60/h na IP): tag z přesměrování, soubory + digest z expanded_assets, velikost z HEAD
+  const { checkWeb, notesFromHtml, assetsFromHtml, REPO } = require('../src/releaseUpdate');
+  const T = 'v0.15.60-alpha', D = `/${REPO}/releases/download/${T}/`;
+  const pageHtml = `<html><div class="markdown-body tmp-my-3"><h2>Co je nového v 0.15.60</h2>\n<ul>\n<li><strong>Záloha &amp; web (<code>x</code>).</strong> text</li>\n<li><strong>Druhý:</strong> b</li>\n</ul>\n<h2>Kontrolní součty</h2><pre><code>${'b'.repeat(64)}  czek-ai-0.15.60-portable.exe\n</code></pre></div></html>`;
+  const assetRow = (name, digest) => `<a href="${D}${name}" rel="nofollow">${name}</a>` + (digest ? `<clipboard-copy aria-label="Copy to clipboard digest for ${name}" type="button" value="sha256:${digest}"></clipboard-copy>` : '');
+  const listHtml = (digest = sha) => assetRow('czek-ai-0.15.60-portable.exe') + assetRow('czek-ai-0.15.60-setup.exe', digest) + '<a href="/evil/repo/releases/download/v1/x-setup.exe">x</a><a href="https://evil.example/czek-ai-9-setup.exe">y</a>';
+  const md = notesFromHtml(pageHtml);
+  assert.deepStrictEqual(highlights(md), ['Záloha & web (x)', 'Druhý'], 'highlights from HTML notes');
+  const as = assetsFromHtml(listHtml(), T);
+  assert.deepStrictEqual(as.map((a) => [a.name, !!a.digest]), [['czek-ai-0.15.60-portable.exe', false], ['czek-ai-0.15.60-setup.exe', true]], 'only this repo’s assets');
+  const seen = [];
+  const web = ({ api = 403, page = 200, latestTo = `https://github.com/${REPO}/releases/tag/${T}`, list = listHtml(), len = body.length } = {}) => async (url, opt = {}) => {
+    seen.push((opt.method || 'GET') + ' ' + url.replace('https://github.com', ''));
+    if (url.includes('api.github.com')) return { ok: api === 200, status: api, json: async () => ({}) };
+    if (url.endsWith('/releases/latest')) return { ok: page === 200, status: page, url: latestTo, text: async () => pageHtml };
+    if (url.includes('/expanded_assets/')) return { ok: true, status: 200, text: async () => list };
+    if (opt.method === 'HEAD') return { ok: true, status: 200, headers: new Map([['content-length', String(len)]]) };
+    throw new Error('unexpected ' + url);
+  };
+  const w = await check('0.15.53', { fetchFn: web() });
+  assert.deepStrictEqual([w.version, w.name, w.url, w.size, w.sha256, w.via, w.page], ['0.15.60', 'czek-ai-0.15.60-setup.exe', `https://github.com${D}czek-ai-0.15.60-setup.exe`, body.length, sha, 'web', `https://github.com/${REPO}/releases/tag/${T}`], 'API 403 → release from web');
+  assert.strictEqual(w.highlights[0], 'Záloha & web (x)');
+  assert.ok(seen.some((s) => s.startsWith('HEAD ')), 'size from HEAD');
+  seen.length = 0;
+  assert.strictEqual(await check('0.15.60', { fetchFn: web() }), null, 'same version via web → nothing');
+  assert.ok(!seen.some((s) => s.startsWith('HEAD ')), 'no HEAD when nothing newer');
+  const wp = await check('0.15.53', { fetchFn: web(), kind: 'portable' });
+  assert.deepStrictEqual([wp.name, wp.sha256, wp.size], ['czek-ai-0.15.60-portable.exe', 'b'.repeat(64), undefined], 'portable: digest from notes, no download needed');
+  await assert.rejects(check('0.15.53', { fetchFn: web({ list: listHtml(null) }) }), /bez SHA-256/, 'setup without digest → not downloaded');
+  await assert.rejects(check('0.15.53', { fetchFn: web({ latestTo: 'https://github.com/x' }) }), /bez tagu/);
+  await assert.rejects(check('0.15.53', { fetchFn: web({ len: 0 }) }), /velikost/);
+  await assert.rejects(check('0.15.53', { fetchFn: async () => { throw new Error('ENOTFOUND'); } }), /ENOTFOUND; web: ENOTFOUND/, 'offline → one clear error');
+  // web výsledek projde stažením s kontrolou velikosti + SHA-256
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-relupd-web-'));
+  const f2 = await download(w, dir2, { fetchFn: async () => ({ ok: true, status: 200, arrayBuffer: async () => body }) });
+  assert.ok(fs.readFileSync(f2).equals(body), 'web release downloads + verifies');
+  fs.rmSync(dir2, { recursive: true, force: true });
 
   // stažení
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-relupd-'));
@@ -68,6 +106,10 @@ const rel = (tag, extra = {}) => ({
     const live = await check('0.0.1');
     assert.ok(live && /^\d+\.\d+\.\d+$/.test(live.version) && /-setup\.exe$/.test(live.name) && live.size > 1e7, 'live GitHub latest has setup.exe');
     console.log('živé GitHub API:', live.version, live.name, live.size, live.sha256 ? 'sha256 ' + live.sha256.slice(0, 12) : 'bez digestu');
+    const lw = await checkWeb('0.0.1');
+    assert.deepStrictEqual([lw.version, lw.name, lw.size, lw.sha256], [live.version, live.name, live.size, live.sha256], 'live web fallback = API');
+    assert.ok(lw.highlights.length > 0, 'live web highlights');
+    console.log('živý web GitHubu (záloha):', lw.version, lw.size, lw.sha256.slice(0, 12), lw.highlights.length, 'bodů');
   }
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('release-update OK');

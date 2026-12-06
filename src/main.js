@@ -1822,7 +1822,7 @@ async function releaseCheck() {
       return;
     }
     if (relPending && relPending.version === rel.version) return;
-    logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → stahuji', rel.name);
+    logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → stahuji', rel.name, rel.via === 'web' ? '(GitHub API v limitu → údaje z webu vydání)' : '');
     const file = await releaseUpdate.download(rel, path.join(app.getPath('temp'), 'czek-ai-update'));
     relPending = { version: rel.version, file, highlights: rel.highlights || [] };
     logLine('[update] instalátor připraven', file, rel.sha256 ? 'SHA-256 OK' : '(bez SHA-256 z GitHubu, jen velikost)');

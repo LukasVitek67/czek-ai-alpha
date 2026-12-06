@@ -116,7 +116,7 @@ Spusť "node test.js" a oprav chyby, dokud test neprojde. Nakonec stručně napi
       const args = isEl
         ? [path.join(__dirname, '..', 'tools', 'verify-electron.js'), proj, path.join(root, 'verify-userdata')]
         : [path.join(__dirname, '..', 'tools', 'verify-web.js'), proj];
-      const v = spawnSync(electron, args, { encoding: 'utf8', timeout: 70000, windowsHide: true, env: venv });
+      const v = spawnSync(electron, require('./electron-args').srcArgs(args), { encoding: 'utf8', timeout: 70000, windowsHide: true, env: venv });
       const line = String(v.stdout || '').split('\n').find((l) => l.startsWith('VERIFY '));
       web = line ? JSON.parse(line.slice(7)) : { ok: false, steps: [['ověření proběhlo', false]], errors: [String(v.stderr || '').slice(0, 300)] };
     }

@@ -105,7 +105,9 @@ const KILL_FN = [
   '  [ -n "$p" ] && [ "$(cat /proc/$p/winpid 2>/dev/null)" = "$w0" ] || return 0',
   '  all=" $p "; chg=1',
   '  while [ $chg = 1 ]; do chg=0',
-  '    for c in $(ps | sed \'s/^[^0-9]*//\' | awk -v l="$all" \'NR>1 && index(l, " "$2" ") && !index(l, " "$1" ") {print $1}\'); do all="$all$c "; chg=1; done',
+  // MSYS (Git Bash): `ps` = PID PPID … s hlavičkou; Linux/macOS: `ps -eo pid=,ppid=` (výchozí `ps` tam má ve 2. sloupci
+  // TTY, potomci se nenašli a zabil se jen obal na pozadí – appka běžela dál, oc-launch na Linuxu padal 6. 12.)
+  '    for c in $({ if [ -e /proc/$p/winpid ]; then ps | sed \'s/^[^0-9]*//\' | awk \'NR>1\'; else ps -eo pid=,ppid=; fi; } | awk -v l="$all" \'index(l, " "$2" ") && !index(l, " "$1" ") {print $1}\'); do all="$all$c "; chg=1; done',
   '  done',
   '  for c in $all; do w=$(cat /proc/$c/winpid 2>/dev/null); [ -n "$w" ] && taskkill //F //T //PID "$w" >/dev/null 2>&1; done',
   '  for c in $all; do kill -9 "$c" 2>/dev/null; done',

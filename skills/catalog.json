@@ -1718,6 +1718,60 @@
       "needs": ""
     },
     {
+      "name": "slop-fixes",
+      "group": "visual",
+      "impact": 84,
+      "source": "czek",
+      "badge": "20 oprav",
+      "summary": "pryč fialový přechod, méně odkazů v menu, kontejnery, falešné odznaky, ikony, jedna barva, jedna hlavní akce, konkrétní texty, důkazy, výrazné jméno…",
+      "what": "20 konkrétních úprav, které z webu, co vypadá jako vygenerovaný AI, udělají navržený web: výrazné písmo, žádný fialový přechod, 3–5 odkazů v menu, méně krabic, obrázky splývající se stránkou, žádné falešné odznaky a dekorativní ikony, jedna barva zvýraznění, jedna hlavní akce, nadpis říká, co se nabízí, plné barvy textu, jednodušší písmo, zarovnání, pryč interní štítky, konkrétní texty, metriky se zdrojem, seskupení, důkazy, detaily na vyžádání a výrazné jméno. Každá úprava: jak ji poznat, jak ji opravit, jak ověřit; na konci kontrolní seznam.",
+      "when": [
+        "Stránka vypadá „jako od AI“ nebo jako šablona.",
+        "Před odevzdáním landing page nebo webu pro klienta."
+      ],
+      "examples": [
+        "Projdi landing page podle slop-fixes a oprav, co najdeš.",
+        "Proč můj web vypadá jako vygenerovaný? Oprav to."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "design-terms",
+      "group": "visual",
+      "impact": 80,
+      "source": "czek",
+      "badge": "20 pojmů",
+      "summary": "kerning, prostrkání, řádkování, x-výška, délka řádku, vdovy, tabulkové číslice, optický střed, OKLCH, posun rozvržení, dotykové plochy, safe area, combobox…",
+      "what": "20 pojmů z designu vysvětlených lidsky a převedených na funkční CSS/JS: kerning, prostrkání (tracking), řádkování, x-výška, délka řádku, vdovy, tabulkové číslice, optický střed, OKLCH, posun rozvržení (CLS), dotyková plocha, safe area, affordance, combobox, optimistická aktualizace, postupné odhalování, animace z místa původu, stagger, přerušitelná animace a přechod sdíleného prvku. U každého: co to je, proč na tom záleží, jak to udělat a jak to ověřit.",
+      "when": [
+        "Narazíš na pojem, kterému nerozumíš.",
+        "Ladíš typografii, interakce nebo pohyb do detailu."
+      ],
+      "examples": [
+        "Co je kerning a jak ho nastavit v nadpisu?",
+        "Přidej k tlačítku To se mi líbí optimistickou aktualizaci (design-terms)."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "style-recipes",
+      "group": "visual",
+      "impact": 82,
+      "source": "czek",
+      "badge": "22 stylů",
+      "summary": "claymorphism, cybercore, neo-brutalismus, scrapbook, surrealismus, Y2K, pixel art, synthwave, glassmorphism, neumorphism, bento, editorial, švýcarský styl, minimalismus…",
+      "what": "22 vizuálních stylů jako hotové recepty: claymorphism, cybercore, neo-brutalismus, scrapbook, surrealismus, Y2K, pixel art, synthwave, glassmorphism, neumorphism, bento grid, editorial, švýcarský styl, minimalismus, maximalismus, luxusní typografie, koncepční skica, ethereal, bohémský, viktoriánský, cyberpunk a wabi-sabi. U každého: znaky, kdy se hodí a kdy škodí, barvy a písma, funkční ukázka v HTML/CSS, ověřený kontrast a chyba, kvůli které verze od AI vypadají lacině.",
+      "when": [
+        "Chceš web v pojmenovaném stylu.",
+        "Vybíráš styl, který sedí k projektu."
+      ],
+      "examples": [
+        "Udělej web kavárny ve stylu wabi-sabi (style-recipes).",
+        "Jaký styl se hodí na portfolio hudebníka?"
+      ],
+      "needs": ""
+    },
+    {
       "name": "improve-ui",
       "group": "visual",
       "impact": 82,

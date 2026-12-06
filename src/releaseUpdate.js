@@ -38,10 +38,68 @@ function highlights(body) {
     .map((x) => (x.length > 90 ? x.slice(0, 89) + '…' : x));
 }
 
-async function check(current, { fetchFn = fetch, kind = 'setup', api = process.env.CZEK_UPDATE_API || API } = {}) {
-  const r = await fetchFn(api, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'czek-ai' }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`GitHub API ${r.status}`);
-  return pickRelease(await r.json(), current, kind);
+async function check(current, { fetchFn = fetch, kind = 'setup', api = process.env.CZEK_UPDATE_API || API, web = process.env.CZEK_UPDATE_WEB || WEB } = {}) {
+  let apiErr;
+  try {
+    const r = await fetchFn(api, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'czek-ai' }, signal: AbortSignal.timeout(15000) });
+    if (r.ok) return pickRelease(await r.json(), current, kind);
+    apiErr = new Error(`GitHub API ${r.status}`);
+  } catch (e) { apiErr = e; }
+  // API bez přihlášení má limit 60 dotazů/h na IP – třída za jednou NAT ho vyčerpá (403). Záloha: webové stránky
+  // vydání, které tenhle limit nemají (tag z přesměrování, soubory + SHA-256 ze seznamu souborů, velikost z HEAD).
+  try { return await checkWeb(current, { fetchFn, kind, web }); } catch (e) { throw new Error(`${apiErr.message}; web: ${e.message}`); }
+}
+
+// ---- záloha přes web GitHubu ----
+const WEB = 'https://github.com';
+const decode = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+
+/** Poznámky k vydání z HTML stránky vydání zpět do podoby Markdownu, kterou čte highlights(). */
+function notesFromHtml(html) {
+  const i = String(html || '').indexOf('class="markdown-body');
+  if (i < 0) return '';
+  return decode(html.slice(i, i + 200000)
+    .replace(/<h2[^>]*>/gi, '\n## ').replace(/<li[^>]*>/gi, '\n- ').replace(/<\/?strong>/gi, '**')
+    .replace(/<[^>]+>/g, ''));
+}
+
+/** Soubory vydání ze seznamu expanded_assets: jméno, odkaz (jen do tohoto repa) a digest SHA-256, pokud ho GitHub ukáže. */
+function assetsFromHtml(html, tag, web = WEB) {
+  const prefix = `/${REPO}/releases/download/${tag}/`;
+  const digests = {};
+  for (const m of String(html || '').matchAll(/digest for ([^"]+)"[^>]*?value="sha256:([0-9a-f]{64})"/gi)) digests[decode(m[1])] = m[2].toLowerCase();
+  const out = [];
+  for (const m of String(html || '').matchAll(/href="([^"]+)"/g)) {
+    const href = decode(m[1]);
+    if (!href.startsWith(prefix)) continue;
+    const name = decodeURIComponent(href.slice(prefix.length));
+    if (!name || name.includes('/') || out.some((a) => a.name === name)) continue;
+    out.push({ name, browser_download_url: web + href, digest: digests[name] ? 'sha256:' + digests[name] : undefined });
+  }
+  return out;
+}
+
+async function checkWeb(current, { fetchFn = fetch, kind = 'setup', web = WEB } = {}) {
+  const get = (url, method = 'GET') => fetchFn(url, { method, headers: { 'user-agent': 'czek-ai' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+  const page = await get(`${web}/${REPO}/releases/latest`);
+  if (!page.ok) throw new Error(`stránka vydání ${page.status}`);
+  const tag = /\/releases\/tag\/([^/?#]+)$/.exec(page.url || '');
+  if (!tag) throw new Error('přesměrování bez tagu');
+  const t = decodeURIComponent(tag[1]);
+  const html = await page.text();
+  const list = await get(`${web}/${REPO}/releases/expanded_assets/${encodeURIComponent(t)}`);
+  if (!list.ok) throw new Error(`seznam souborů ${list.status}`);
+  const assets = assetsFromHtml(await list.text(), t, web);
+  // SHA-256 i z poznámek („<sha>  <soubor>“), kdyby seznam souborů digest neukázal
+  const notes = notesFromHtml(html);
+  for (const a of assets) if (!a.digest) { const m = new RegExp(`([0-9a-f]{64})\\s+${a.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').exec(notes); if (m) a.digest = 'sha256:' + m[1].toLowerCase(); }
+  const rel = pickRelease({ tag_name: t, html_url: `https://github.com/${REPO}/releases/tag/${t}`, body: notes, assets }, current, kind);
+  if (!rel || kind !== 'setup') return rel;
+  if (!rel.sha256) throw new Error('bez SHA-256 – instalátor se nestáhne');
+  const head = await get(rel.url, 'HEAD');
+  const size = Number(head.headers && head.headers.get('content-length'));
+  if (!head.ok || !(size > 0)) throw new Error(`velikost instalátoru ${head.status}`);
+  return { ...rel, size, via: 'web' };
 }
 
 const sha256File = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -68,4 +126,4 @@ async function download(rel, dir, { fetchFn = fetch } = {}) {
 /** Argumenty tiché instalace electron-builder NSIS: bez oken, po instalaci appku spustí. */
 const installArgs = () => ['/S', '--force-run'];
 
-module.exports = { REPO, API, ASSET, pickRelease, highlights, check, download, installArgs, sha256File };
+module.exports = { REPO, API, WEB, ASSET, pickRelease, highlights, check, checkWeb, notesFromHtml, assetsFromHtml, download, installArgs, sha256File };

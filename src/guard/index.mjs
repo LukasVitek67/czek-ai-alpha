@@ -7,6 +7,7 @@ import { autoCheck } from './autocheck.mjs';
 import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
 import { designTool } from './design.mjs';
+import { codeModeTools } from './codemode.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, isTitleRequest, loadExtras, extrasOf, extraBlock } from './presets.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
@@ -205,6 +206,17 @@ export const CzekGuard = async (ctx, options) => {
   if (opts.design !== false && (process.env.CZEK_DESIGN_URL || opts.designUrl)) {
     const plug = await loadPluginApi().catch(() => null);
     if (plug?.tool?.schema) tools.design = designTool(plug, ctx, { designUrl: () => opts.designUrl || process.env.CZEK_DESIGN_URL });
+  }
+  // Code Mode: MCP servery z codemode.json (czek-ai je tam přesune z konfigurace OpenCode) jako mcp_search + mcp_execute
+  // místo desítek samostatných nástrojů; codemode:false vypne, opts.codemodeFile = jiný soubor (testy)
+  if (opts.codemode !== false) {
+    const plug = await loadPluginApi().catch(() => null);
+    const cm = plug?.tool?.schema ? codeModeTools(plug, opts.codemodeFile ? { file: opts.codemodeFile } : {}) : null;
+    if (cm) {
+      Object.assign(tools, cm.tools);
+      glog('codemode', `Code Mode: MCP servery ${cm.hub.names.join(', ')} jako mcp_search + mcp_execute`, { servers: cm.hub.names });
+      process.once('exit', () => cm.hub.close());
+    }
   }
   return {
     ...(Object.keys(tools).length ? { tool: tools } : {}),

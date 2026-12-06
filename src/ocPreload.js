@@ -483,11 +483,12 @@ function initUpgradeBar() {
     const bar = el('div');
     bar.setAttribute('data-czek-upgrade', '');
     bar.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:8px;background:#1f6f43;color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35)';
-    bar.append(el('span', null, u.dev ? T('oc.devUpgradeReady', { v: u.version, s: u.subject }) : T(u.release ? 'oc.releaseUpgradeReady' : 'oc.upgradeReady', { v: u.version, cur: u.current })));
-    const go = el('button', null, T('oc.upgradeGo'));
-    go.title = T(u.dev ? 'oc.devUpgradeGoTitle' : u.release ? 'oc.releaseUpgradeGoTitle' : 'oc.upgradeGoTitle');
+    bar.append(el('span', null, u.dev ? T('oc.devUpgradeReady', { v: u.version, s: u.subject }) : T(u.manual ? 'oc.releaseManualReady' : u.release ? 'oc.releaseUpgradeReady' : 'oc.upgradeReady', { v: u.version, cur: u.current })));
+    const go = el('button', null, T(u.manual ? 'oc.upgradeDownload' : 'oc.upgradeGo'));
+    go.title = T(u.dev ? 'oc.devUpgradeGoTitle' : u.manual ? 'oc.upgradeDownloadTitle' : u.release ? 'oc.releaseUpgradeGoTitle' : 'oc.upgradeGoTitle');
     go.style.cssText = 'background:#fff;color:#1f6f43;border:0;border-radius:5px;padding:3px 10px;font-weight:600;cursor:pointer';
-    go.onclick = async () => { go.disabled = true; go.textContent = T('oc.upgradeBusy'); const ok = await ipcRenderer.invoke('app:upgrade').catch(() => false); if (!ok) { go.disabled = false; go.textContent = T('oc.upgradeGo'); } };
+    // ruční stažení (přenosná exe, Linux): klik jen otevře stránku vydání, appka běží dál
+    go.onclick = async () => { if (u.manual) { ipcRenderer.invoke('app:upgrade').catch(() => {}); return; } go.disabled = true; go.textContent = T('oc.upgradeBusy'); const ok = await ipcRenderer.invoke('app:upgrade').catch(() => false); if (!ok) { go.disabled = false; go.textContent = T('oc.upgradeGo'); } };
     const later = el('button', null, '✕');
     later.title = T('oc.upgradeLater');
     later.style.cssText = 'background:transparent;color:#fff;border:0;cursor:pointer;font-size:13px';

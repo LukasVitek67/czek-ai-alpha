@@ -14,6 +14,40 @@ const bundle = path.join(__dirname, '..', 'skills');
 const cat = skills.catalog(bundle);
 const names = skills.bundled(bundle);
 assert.ok(names.length >= 60, names.join(',')); // 2. 12.: 61 (+ frontend-design, 3 ze superpowers, czek-design)
+// 6. 12.: UI Skills, TypeUI, design-skills; knihovny stylů/značek = 1 skill, každý soubor začíná změřenou kontrolou
+for (const n of ['baseline-ui', 'improve-ui', 'fixing-accessibility', 'fixing-motion-performance', 'fixing-metadata', 'typeui-fundamentals', 'design-styles', 'brand-looks']) assert.ok(names.includes(n), n);
+for (const [lib, min] of [['design-styles', 60], ['brand-looks', 80]]) {
+  const refs = fs.readdirSync(path.join(bundle, lib, 'references'));
+  assert.ok(refs.length >= min, `${lib}: ${refs.length}`);
+  for (const f of refs) assert.match(fs.readFileSync(path.join(bundle, lib, 'references', f), 'utf8'), /^<!-- czek-ai: measured [\d-]+ -->\r?\n> \*\*czek-ai check/, `${lib}/${f}`);
+  assert.ok(!refs.some((f) => f === 'SKILL.md'), `${lib}: references nesmí obsahovat SKILL.md`);
+}
+// 6. 12.: emilkowalski/skills – 14 nových + 4 dřívější, odkazy ../<skill>/ mezi nimi vedou na přibalené soubory
+for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-vocabulary', 'choreograph', 'find-animation-opportunities', 'fix-layout-shift',
+  'gestures', 'learn-taste', 'mobile-native', 'pick-ui-library', 'prototype', 'remove-animations', 'review-animations', 'emil-design-eng', 'apple-design', 'break-ui', 'improve-animations']) {
+  assert.ok(names.includes(n), n);
+  for (const f of fs.readdirSync(path.join(bundle, n)).filter((x) => x.endsWith('.md')))
+    for (const m of fs.readFileSync(path.join(bundle, n, f), 'utf8').matchAll(/\.\.\/([a-z0-9-]+)\/([A-Za-z0-9_.-]+)/g))
+      assert.ok(fs.existsSync(path.join(bundle, m[1], m[2])), `${n}/${f} → ${m[0]}`);
+}
+// 6. 12.: 6 repozitářů (Krehel, garden, elaya, tastemaker, Owl-Listener, Meng To); knihovny bez vnořených SKILL.md, relativní odkazy existují
+for (const n of ['better-accessibility', 'better-interface', 'better-layout', 'better-motion', 'better-writing', 'explain-interface', 'interface-review',
+  'state-machine', 'variant', 'build-design', 'web-design-engineer', 'beautiful-article', 'web-video-presentation', 'motion-showreel', 'landing-page-design',
+  'tastemaker', 'designer-skills', 'meng-web', 'meng-3d-games']) assert.ok(names.includes(n), n);
+{
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  for (const [lib, min] of [['designer-skills', 100], ['meng-web', 110], ['meng-3d-games', 70], ['tastemaker', 1]]) {
+    const files = walk(path.join(bundle, lib));
+    assert.deepEqual(files.filter((p) => path.basename(p) === 'SKILL.md' && path.dirname(p) !== path.join(bundle, lib)), [], `${lib}: vnořený SKILL.md = skill navíc v promptu`);
+    const guides = files.filter((p) => /^(GUIDE|RECIPE)\.md$/.test(path.basename(p))).length;
+    if (lib !== 'tastemaker') assert.ok(guides >= min, `${lib}: ${guides}`);
+    for (const f of files.filter((p) => p.endsWith('.md')))
+      for (const m of fs.readFileSync(f, 'utf8').matchAll(/\]\((?!https?:|#|mailto:)([^)\s]+)\)/g)) {
+        const t = m[1].split('#')[0];
+        if (t && lib !== 'tastemaker') assert.ok(fs.existsSync(path.resolve(path.dirname(f), decodeURI(t))), `${path.relative(bundle, f)} → ${m[1]}`);
+      }
+  }
+}
 const remote = require('../src/remoteSkills').manifest(bundle);
 assert.deepEqual(remote.map((s) => s.name), ['design-taste-frontend', 'logo-design'], 'stahované skills (připnutý commit)'); // 5. 12.: + logo-design (knihovna 1 400 log = ochranné známky, ne do instalátoru)
 assert.deepEqual(cat.skills.map((s) => s.name).sort(), [...names, ...remote.map((s) => s.name)].sort(), 'katalog pokrývá přibalené i stahované skills');

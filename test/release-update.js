@@ -28,6 +28,12 @@ const rel = (tag, extra = {}) => ({
   assert.strictEqual(pickRelease(rel('v0.16.0-alpha', { draft: true }), '0.15.48'), null, 'draft ignored');
   assert.strictEqual(pickRelease({ tag_name: 'v0.16.0', assets: [] }, '0.15.48'), null, 'no setup asset → nothing');
   assert.strictEqual(pickRelease(rel('v0.16.0', { assets: [{ name: 'czek-ai-0.16.0-setup.exe', browser_download_url: 'u', size: 3 }] }), '0.15.48').sha256, null, 'missing digest tolerated');
+  // druh sestavení: přenosná exe / Linux jen upozorní (stránka vydání); vydání bez souboru pro druh se přeskočí
+  const pp = pickRelease(rel('v0.15.50-alpha', { html_url: 'https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v0.15.50-alpha' }), '0.15.49', 'portable');
+  assert.deepStrictEqual([pp.version, pp.name, pp.page], ['0.15.50', 'czek-ai-0.15.50-portable.exe', 'https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v0.15.50-alpha'], 'portable picked with page');
+  assert.strictEqual(pickRelease(rel('v0.15.50-alpha'), '0.15.49', 'linux'), null, 'Windows-only release → nothing for Linux');
+  assert.strictEqual(pickRelease(rel('v0.15.50', { assets: [{ name: 'czek-ai-0.15.50-linux-x86_64.AppImage', browser_download_url: 'u', size: 1 }] }), '0.15.49', 'linux').version, '0.15.50', 'Linux AppImage');
+  assert.strictEqual(pickRelease(rel('v0.15.50', { html_url: 'https://evil.example/x' }), '0.15.49').page, 'https://github.com/LukasVitek67/czek-ai-alpha/releases/latest', 'only github.com pages opened');
 
   // check přes falešné fetch
   const api = (status, json) => async (url) => { assert.ok(url.includes('/releases/latest')); return { ok: status === 200, status, json: async () => json }; };

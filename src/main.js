@@ -1789,31 +1789,72 @@ const devArgs = () => process.argv.slice(1).filter((a) => a !== '--dev-updated')
 // Nainstalovaná verze (czek-ai-X.Y.Z-setup.exe): nové vydání z GitHubu stáhne na pozadí (src/releaseUpdate.js),
 // lišta pak nabídne restart do něj. Kontrola 30 s po startu a pak každých 6 h; CZEK_NO_AUTO_UPDATE=1 vypne.
 const releaseUpdate = require('./releaseUpdate');
-const INSTALLED = app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE && !process.env.CZEK_NO_AUTO_UPDATE;
-let relPending = null; // { version, file }
+// Přenosná exe a Linux (uživatel 6. 12.: „chci aby appka sama kontrolovala aktualizace, a pripadne aby na uzivatele
+// vyskocila notifikace na update“) se jen podívají a upozorní: lišta + oznámení s odkazem na stránku vydání.
+// CZEK_UPDATE_KIND=setup|portable|linux vynutí druh (testy ze zdrojáků), CZEK_UPDATE_API = jiná adresa API (testy).
+const UPDATE_KIND = process.env.CZEK_NO_AUTO_UPDATE ? null : process.env.CZEK_UPDATE_KIND
+  || (!app.isPackaged ? null : process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : 'setup') : process.platform === 'linux' ? 'linux' : null);
+const INSTALLED = UPDATE_KIND === 'setup';
+// Oznámení Windows patří k zástupci ze Start menu (instalátor mu dá AUMID = appId). Bez toho by po tiché instalaci
+// (appku spustí instalátor, ne zástupce) oznámení nemusela jít zobrazit.
+if (process.platform === 'win32' && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE) app.setAppUserModelId('cz.lukasvitek.czekai');
+let relPending = null; // { version, file } – stažený instalátor (setup)
+let relAvail = null;   // { version, page } – novější vydání ke stažení ručně (portable, linux)
 let relBusy = false;
 async function releaseCheck() {
-  if (!INSTALLED || relBusy) return;
+  if (!UPDATE_KIND || relBusy) return;
   relBusy = true;
   try {
-    const rel = await releaseUpdate.check(VERSION);
+    const rel = await releaseUpdate.check(VERSION, { kind: UPDATE_KIND });
+    settings.updateCheckedAt = Date.now(); saveSettings();
     if (!rel) return;
+    if (!INSTALLED) {
+      if (relAvail?.version !== rel.version) logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → jen upozornit, stránka', rel.page);
+      relAvail = { version: rel.version, page: rel.page };
+      notifyUpdate(rel.version, false);
+      return;
+    }
     if (relPending && relPending.version === rel.version) return;
     logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → stahuji', rel.name);
     const file = await releaseUpdate.download(rel, path.join(app.getPath('temp'), 'czek-ai-update'));
     relPending = { version: rel.version, file };
     logLine('[update] instalátor připraven', file, rel.sha256 ? 'SHA-256 OK' : '(bez SHA-256 z GitHubu, jen velikost)');
+    notifyUpdate(rel.version, true);
   } catch (e) {
     logLine('[update] kontrola/stažení nevyšlo:', e.message);
   } finally { relBusy = false; }
 }
-if (INSTALLED) app.whenReady().then(() => { setTimeout(releaseCheck, 30000); setInterval(releaseCheck, 6 * 3600000); });
+/** Systémové oznámení o nové verzi – jednou za verzi (pamatuje si settings.updateNotified); klik = okno s lištou
+ *  (setup: Restartovat do nové verze), u ručního stažení i stránka vydání. Skryté testy oznámení neukazují, jen zalogují. */
+function notifyUpdate(version, ready) {
+  if (settings.updateNotified === version) return;
+  settings.updateNotified = version; saveSettings();
+  const title = I18N.t('upd.notifyTitle', { v: version });
+  const body = I18N.t(ready ? 'upd.notifyReady' : 'upd.notifyManual', { cur: VERSION });
+  logLine('[update] oznámení:', title, '|', body);
+  if (process.env.ZDARMA_HIDDEN || !Notification.isSupported()) return;
+  try {
+    const n = new Notification({ title, body });
+    n.on('click', () => {
+      if (ocWin && !ocWin.isDestroyed()) { if (ocWin.isMinimized()) ocWin.restore(); ocWin.show(); ocWin.focus(); }
+      if (!ready && relAvail?.page) shell.openExternal(relAvail.page);
+    });
+    n.on('failed', (_e, err) => logLine('[update] oznámení se nezobrazilo:', err));
+    n.show();
+  } catch (e) { logLine('[update] oznámení nejde:', e.message); }
+}
+// Kontrola 30 s po startu, pak každou hodinu; dotaz na GitHub nejvýš jednou za 6 h (i přes restarty a spánek PC)
+if (UPDATE_KIND) app.whenReady().then(() => {
+  const due = () => Date.now() - (settings.updateCheckedAt || 0) > 6 * 3600000;
+  setTimeout(() => { if (due() || process.env.CZEK_UPDATE_API) releaseCheck(); }, Number(process.env.CZEK_UPDATE_DELAY_MS) || 30000);
+  setInterval(() => { if (due()) releaseCheck(); }, 3600000);
+});
 ipcMain.handle('app:update', () => {
   if (DEV_DIR) return devPending ? { dev: true, current: devPending.head, version: devPending.up, subject: devPending.subject.slice(0, 80) } : null;
   if (INSTALLED) return relPending ? { release: true, current: VERSION, version: relPending.version } : null;
-  if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE) return null;
-  const nb = upgrade.newerBuild(DESKTOP_DIR(), VERSION);
-  return nb ? { current: VERSION, version: nb.version } : null;
+  const nb = (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) ? upgrade.newerBuild(DESKTOP_DIR(), VERSION) : null;
+  if (nb) return { current: VERSION, version: nb.version };
+  return relAvail ? { release: true, manual: true, current: VERSION, version: relAvail.version } : null;
 });
 ipcMain.handle('app:upgrade', (e) => {
   if (!fromOcOrBridge(e)) return false;
@@ -1833,6 +1874,7 @@ ipcMain.handle('app:upgrade', (e) => {
     return true;
   }
   const nb = upgrade.newerBuild(DESKTOP_DIR(), VERSION);
+  if (!nb && relAvail) { shell.openExternal(relAvail.page); logLine('[update] otevřena stránka vydání', relAvail.version); return 'opened'; }
   // spuštěná přenosná exe (electron-builder portable); nová jde vždy na czek-ai.exe (viz upgradeTarget)
   const { to: target, old } = upgrade.upgradeTarget(process.env.PORTABLE_EXECUTABLE_FILE);
   if (!nb || !target) { logLine('[app] přechod na novou verzi nejde:', !nb ? 'žádná novější na ploše' : 'neběží přenosná exe'); return false; }

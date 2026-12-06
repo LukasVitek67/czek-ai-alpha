@@ -3,9 +3,6 @@ name: better-typography
 description: Sets and reviews how text renders, from the type scale and spacing to font features, wrapping, truncation and punctuation.
 ---
 
-<!-- github.com/jakubkrehel/skills @ 672ae44 (MIT) -->
-Other `better-*` skills named below are not bundled: apply their point yourself, do not try to load them.
-
 # Typography
 
 This skill sets and reviews how text renders, from the type scale and spacing to font loading, wrapping and punctuation. It writes every fix in the project's styling system, and the [cheat sheet](css-cheat-sheet.md) gives the Tailwind form of each declaration with no obvious utility.

@@ -80,6 +80,10 @@ const card = async (re) => { let t = null; for (let i = 0; i < 150; i++) { t = a
     assert.strictEqual(settings().updateAvail.version, '9.9.9');
     console.log('ok 1: přenosná exe – karta vpravo dole, body z poznámek, Stáhnout; Teď ne ji schová');
 
+    // 2)+3) nainstalovaná (setup.exe) – jen Windows: na Linuxu je druh sestavení „linux“ a appka jen upozorní (scénář 1),
+    // instalátor nestahuje (src/releaseUpdate.js ASSET) → dřív tu test na Linuxu padal na „karta (setup): null“.
+    if (process.platform !== 'win32') console.log('2)+3) přeskočeno: instalátor setup.exe je jen pro Windows');
+    else {
     // 2) nainstalovaná → stáhne a nabídne restart
     release = rel('9.9.10', port);
     const c2 = await runApp('setup', () => card(/9\.9\.10/));
@@ -97,6 +101,7 @@ const card = async (re) => { let t = null; for (let i = 0; i < 150; i++) { t = a
     assert.ok(apiHits > hits, 'po restartu se podívala hned');
     assert.strictEqual((readLog().match(/karta v okně: nová czek-ai 9\.9\.10/g) || []).length, 1, 'zápis jen jednou za verzi');
     console.log('ok 3: po restartu karta hned, zápis jednou za verzi');
+    }
     console.log('app-update-notify OK');
   } finally {
     gh.close();

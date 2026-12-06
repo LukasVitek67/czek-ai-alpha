@@ -10,7 +10,9 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const REAL_UD = path.join(process.env.APPDATA, 'czek-ai');
+// profil appky: Windows %APPDATA%\czek-ai, Linux $XDG_CONFIG_HOME|~/.config/czek-ai (Electron userData); dřív jen APPDATA →
+// na Linuxu TypeError už při načtení (app-ui.js 6. 12.)
+const REAL_UD = path.join(process.env.APPDATA || process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'czek-ai');
 const REAL_OC_DATA = path.join(os.homedir(), '.local', 'share', 'opencode');
 
 /** První port od `from`, na kterém podle netstat nic neposlouchá (synchronně; jen Windows, jinde vrací `from`). */

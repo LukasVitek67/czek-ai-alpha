@@ -6,6 +6,7 @@ import { Guard, SHELL_ENV, announcesNext } from './guard-core.mjs';
 import { autoCheck } from './autocheck.mjs';
 import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
+import { footYearCheck } from './footyear.mjs';
 import { designTool } from './design.mjs';
 import { codeModeTools } from './codemode.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
@@ -128,6 +129,7 @@ export const CzekGuard = async (ctx, options) => {
   // Presety chatu (presets.mjs): agent zprávy uživatele → plán + skills presetu do systémového promptu relace.
   const presets = opts.presets === false ? {} : loadPresets(opts.presetsFile); // presetsFile jen pro testy
   const presetOf = new Map(); // sessionID → agent presetu
+  const footYearSeen = new Set(); // „relace|soubor“ – poznámka o roku v patičce jen jednou (footyear.mjs)
   const teacherFile = opts.teacherFile; // jen pro testy (jinak teacher.json vedle pluginu)
   const teacherAdopted = new Map(); // sessionID → stav z přepnutí v rozepsaném chatu (pending)
   const teacherSeen = new Map(); // sessionID → naposledy použitý stav (log jen při změně)
@@ -374,6 +376,15 @@ export const CzekGuard = async (ctx, options) => {
         if (remain) broken.set(input.sessionID, Number(remain[1]));
         else if (/after this edit: no errors/.test(rep || '')) broken.delete(input.sessionID);
         if (rep) note = note ? note.replace('\n</system-reminder>', '\n' + rep + '\n</system-reminder>') : '\n\n<system-reminder>\n' + rep + '\n</system-reminder>';
+      }
+      // rok v patičce webu (© 2025 místo aktuálního roku) – footyear.mjs
+      if (opts.footYear !== false && file) {
+        const abs = path.isAbsolute(file) ? file : path.resolve(ctx?.directory || process.cwd(), file);
+        const fy = footYearCheck({ tool: input.tool, file: abs, session: input.sessionID, seen: footYearSeen });
+        if (fy) {
+          glog('foot-year', `relace ${input.sessionID}: zastaralý rok v patičce ${abs}`, { session: input.sessionID, file: abs });
+          note = note ? note.replace('\n</system-reminder>', '\n' + fy + '\n</system-reminder>') : '\n\n<system-reminder>\n' + fy + '\n</system-reminder>';
+        }
       }
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });
       if (note && typeof output.output === 'string') output.output += note;

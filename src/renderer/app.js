@@ -695,6 +695,7 @@ function openSettings(focusId) {
   renderCustom();
   window.api.proxyStatus().then(renderProxy);
   renderFullAuto();
+  renderAutoAllow();
   loadTiers();
   showPage('providers'); // z menu „Klíče a poskytovatelé“ i z postranního panelu začít u klíčů
   if (focusId) setTimeout(() => document.getElementById('prov-' + focusId)?.scrollIntoView({ block: 'center' }), 50);
@@ -917,6 +918,14 @@ function renderTiers() {
 }
 
 // Plný automatický režim: zapnutí jen přes červené varování a výslovné potvrzení
+$('#optVideoDock').onchange = async (e) => { S.settings = await window.api.setSettings({ videoDock: e.target.checked }); };
+function renderAutoAllow() {
+  $('#optVideoDock').checked = S.settings?.videoDock !== false;
+  const on = S.settings?.ocAutoAllow === true;
+  $('#optAutoAllow').checked = on;
+  $('#autoAllowOn').hidden = !on;
+}
+$('#optAutoAllow').onchange = async (e) => { S.settings = await window.api.setSettings({ ocAutoAllow: e.target.checked }); renderAutoAllow(); };
 function renderFullAuto() {
   const on = S.settings?.ocFullAuto === true;
   $('#optFullAuto').checked = on;

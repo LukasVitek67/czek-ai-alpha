@@ -16,6 +16,7 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
   const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache') });
   delete env.OPENCODE_CONFIG_DIR;
+  env.CZEK_RETRY_RESUME_SEC = ''; // tenhle test hlídá jen zastavení; pokračování po přetížení: test/oc-guard-resume.js
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME;
   delete process.env.OPENCODE_CONFIG_DIR;
   const proj = x('proj');

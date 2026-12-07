@@ -187,6 +187,7 @@ const DEFAULTS = {
   router: 'omniroute', // tierlisty směruje OmniRoute (když je nainstalovaný); 'zdarma' = vlastní směrování
   lang: 'cs', // jazyk oken, menu a panelu v OpenCode: 'cs' | 'en'
   showUnfiltered: false, // přepínač Unfiltered v chatu (Nastavení → Pokročilé)
+  ocAutoAllow: false, // „povolit vše“: agent se na oprávnění zeptá, appka sama odpoví „povolit jednou“ (autoAllow v startOcEvents)
   ocFullAuto: false, // plný automatický režim: agent OpenCode se na nic neptá (opencode.js FULL_AUTO)
   modelPopupWidth: 680, // šířka vyskakovací nabídky modelů v OpenCode (px)
   modelPopupHeight: 560, // výška vyskakovací nabídky modelů v OpenCode (px)
@@ -364,6 +365,42 @@ async function visionDescribe(images, prompt) {
   logLine('[vidění] žádný model neodpověděl:', errors.join(' | ').slice(0, 600));
   throw new Error('žádný model s viděním neodpověděl: ' + errors.join('; ').slice(0, 500));
 }
+// Brainstorm (src/brainstorm.js, nástroj brainstorm v czek-guard): slabý agent zadá těžkou úvahu silnému modelu.
+// api = nejsilnější model přes OmniRoute (ostatní ověřené modely jako záloha), web = webový chat, člověk vloží zadání ze
+// schránky a odpověď zkopíruje (karta v okně OpenCode, ocPreload.js initBrainstormCard).
+const brainstormLib = require('./brainstorm');
+const brainCool = new Map();
+async function brainstormApi(question) {
+  if (!omni?.ready) throw new Error('OmniRoute neběží');
+  const key = omni.apiKey || await omni.ensureKey();
+  const base = omni.url.replace(/\/$/, '');
+  const r0 = await fetch(base + '/v1/models', { headers: { authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(15000) });
+  const ids = ((await r0.json()).data || []).map((m) => m.id).filter((id) => omni.baseLists?.has(id));
+  const chat = async (id, messages, timeoutMs) => {
+    if (omni.comboPaused?.(id)) throw new Error('pauza OmniRoute');
+    const r = await fetch(base + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model: id, stream: false, max_tokens: 2500, messages }), signal: AbortSignal.timeout(timeoutMs) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`HTTP ${r.status} ${JSON.stringify(j.error || j).slice(0, 120)}`);
+    const m = j?.choices?.[0]?.message || {};
+    return (Array.isArray(m.content) ? m.content.map((x) => x?.text || '').join('') : m.content) || m.reasoning_content || '';
+  };
+  // bez silného modelu v OmniRoute jako poslední možnost combo Max (stejné jako agent, ale s čistým kontextem)
+  const r = await brainstormLib.askModels(question, { ids, fallback: ['zdarma-max'], chat, cool: brainCool, tries: 3, timeoutMs: 90000 });
+  logLine('[brainstorm]', r.model, 'odpověděl,', r.text.length, 'znaků');
+  return r;
+}
+// Test (test/app-brainstorm.js): CZEK_BRAINSTORM_FAKE_CLIP=<soubor> = schránka je soubor a prohlížeč se neotevře (žádná okna, schránka uživatele nedotčená).
+const fakeClip = process.env.CZEK_BRAINSTORM_FAKE_CLIP;
+const brainWeb = brainstormLib.createWebSession({
+  clipboard: fakeClip
+    ? { read: () => { try { return fs.readFileSync(fakeClip, 'utf8'); } catch { return ''; } }, write: (s) => fs.writeFileSync(fakeClip, s) }
+    : { read: () => require('electron').clipboard.readText(), write: (s) => require('electron').clipboard.writeText(s) },
+  open: (url) => { logLine('[brainstorm] otevírám webový chat', url); if (!fakeClip) shell.openExternal(url).catch(() => {}); },
+});
+ipcMain.handle('app:brainstorm', (e) => (fromOcOrBridge(e) ? brainWeb.state() : null));
+ipcMain.handle('app:brainstormAct', (e, action) => (fromOcOrBridge(e) && ['use', 'cancel', 'reopen'].includes(action) ? brainWeb.act(action) : { ok: false }));
+
 async function startRace() {
   if (raceUrl) return raceUrl;
   raceProxy ||= createRaceProxy({
@@ -374,6 +411,7 @@ async function startRace() {
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
     onCall: (rec) => { if (callLog) callLog.record(rec); },
     vision: (images, prompt) => visionDescribe(images, prompt),
+    brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
     imageDir: () => path.join(DATA(), 'obrazky'),
     log: (msg, data) => {
       if (fullLog) fullLog.write('race', 'race', msg, data);
@@ -383,6 +421,7 @@ async function startRace() {
   try {
     raceUrl = await raceProxy.listen(RACE_PORT);
     process.env.CZEK_VISION_URL = raceUrl + '/czek/vision'; // nástroj look v czek-guard (proces OpenCode dědí prostředí)
+    if (settings.brainstorm !== false) process.env.CZEK_BRAINSTORM_URL = raceUrl + '/czek/brainstorm'; // nástroj brainstorm
     logLine('[závod] proxy', raceUrl, raceN() >= 2 ? `${raceN()} modely` : 'vypnutý');
   }
   catch (e) { logLine('[závod] proxy nenaběhla:', e.message); raceUrl = null; }
@@ -1230,6 +1269,7 @@ async function openOpencodeWindow() {
     if (c) t = I18N.t('win.working', { model: shortModel(c.model), prov: `${c.providerName}${c.tier ? ` · ${a.tierNames[c.tier] || c.tier}` : ''}`, s: Math.round((a.now - c.since) / 1000) });
     else if (a?.last?.ok) t = I18N.t('win.last', { model: shortModel(a.last.model), prov: `${a.last.providerName}${a.last.tier ? ` · ${a.tierNames[a.last.tier] || a.last.tier}` : ''}` });
     if (settings.ocFullAuto) t = `⚠ ${I18N.t('oc.fullAuto')} · ` + t;
+    else if (settings.ocAutoAllow) t = `⚠ ${I18N.t('oc.autoAllow')} · ` + t;
     if (omniInstall.running) t = `⏳ ${I18N.t('win.omniInstalling', { min: Math.floor((Date.now() - omniInstall.started) / 60000) })} · ` + t;
     if (ocWin.getTitle() !== t) ocWin.setTitle(t);
   }, 1000);
@@ -1988,6 +2028,8 @@ ipcMain.handle('settings:set', (_e, patch) => {
     if (ocWin && !ocWin.isDestroyed()) { ocWin.setMenu(opencodeMenu()); ocWin.webContents.reload(); } // menu i panel v OpenCode
     setTimeout(() => refreshOpencodeModels().catch(() => {}), 0); // názvy tierlistů v nabídce modelů OpenCode (restart až v klidu)
   }
+  if ('videoDock' in p) { settings.videoDock = p.videoDock !== false; logLine('[video]', settings.videoDock ? 'mini přehrávač zapnutý' : 'vypnutý'); }
+  if ('ocAutoAllow' in p) { settings.ocAutoAllow = p.ocAutoAllow === true; logLine('[povolit vše]', settings.ocAutoAllow ? 'ZAPNUTO' : 'vypnuto'); }
   if ('ocFullAuto' in p && !!p.ocFullAuto !== !!settings.ocFullAuto) {
     settings.ocFullAuto = p.ocFullAuto === true;
     logLine('[full-auto]', settings.ocFullAuto ? 'ZAPNUTO' : 'vypnuto');
@@ -2506,6 +2548,10 @@ function writeEndpoint() {
   } catch {}
 }
 
+// Režim „povolit vše“ (settings.ocAutoAllow): agent se zeptá, czek-ai za uživatele odpoví „povolit jednou“ (src/autoAllow.js).
+const autoAllowLib = require('./autoAllow');
+const autoAllow = (base, ev) => { if (settings.ocAutoAllow === true) autoAllowLib.autoAllow(base, ev, logLine); };
+
 // Živé události OpenCode (/global/event) → živý záznam: kroky agenta, nástroje s výsledkem a chybou, stav relace.
 let ocEvAbort = null;
 function startOcEvents() {
@@ -2529,7 +2575,7 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); summarize(obj); monitor.onOcEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
           }
         }
       } catch {}
@@ -2571,7 +2617,7 @@ async function diagData(sessionId) {
     models: { usable: (models.models || []).filter((m) => m.usable).length, total: (models.models || []).length },
     cooling: [...registry.cooldown.entries()].filter(([, v]) => v.until > Date.now()).map(([k, v]) => ({ key: k, until: v.until, reason: v.reason })),
     version: VERSION, electron: process.versions.electron, node: process.versions.node, platform: `${process.platform} ${require('os').release()}`,
-    settings: { router: settings.router, lang: settings.lang, ocFullAuto: !!settings.ocFullAuto, ocOnlyTiers: settings.ocOnlyTiers !== false, ocProviders: settings.ocProviders !== false, showUnfiltered: !!settings.showUnfiltered, preferFamilies: settings.preferFamilies, proxyPort: settings.proxyPort, model: settings.model },
+    settings: { router: settings.router, lang: settings.lang, ocFullAuto: !!settings.ocFullAuto, ocAutoAllow: !!settings.ocAutoAllow, videoDock: settings.videoDock !== false, ocOnlyTiers: settings.ocOnlyTiers !== false, ocProviders: settings.ocProviders !== false, showUnfiltered: !!settings.showUnfiltered, preferFamilies: settings.preferFamilies, proxyPort: settings.proxyPort, model: settings.model },
   };
   return {
     at: Date.now(), health, stats, requests: records.slice(-200).reverse(), omniAttempts, providers: provStatus,

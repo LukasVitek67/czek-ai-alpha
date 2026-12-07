@@ -38,14 +38,15 @@ function device(name, providers) {
   const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
     ZDARMA_OC_PORT: String(4459), ZDARMA_HIDDEN: '1', ZDARMA_DEBUG_OPEN: 'settings', ZDARMA_DEBUG_OPEN_MS: '2500', CZEK_VAULT_URL: `http://127.0.0.1:${srv.address().port}` };
   delete env.OPENCODE_CONFIG_DIR;
-  const child = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore' });
+  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore' });
   const kill = () => { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { try { child.kill('SIGKILL'); } catch {} } };
   // bez keyringu (Linux v testu) appka šifrovat neumí: uloží nešifrovaně, ale MUSÍ to zapsat do zdarma.log (src/main.js enc)
   const plainOk = () => { try { return /nešifrovaně/.test(fs.readFileSync(path.join(ud, 'zdarma.log'), 'utf8')); } catch { return false; } };
   return { ud, child, kill, plainOk, settings: () => JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8')) };
 }
 const ev = (js) => Promise.race([cdp.evaluate(CDP, 'index.html', js), wait(8000).then(() => null)]).catch(() => null);
-const waitFor = async (js, ms = 60000) => { for (let t = 0; t < ms; t += 500) { const v = await ev(js); if (v) return v; await wait(500); } return null; };
+// čekání podle skutečného času (dřív počet pokusů × 500 ms – s ev až 8 s na pokus to bylo místo 120 s až 30 min)
+const waitFor = async (js, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await ev(js); if (v) return v; await wait(500); } return null; };
 
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));

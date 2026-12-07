@@ -537,6 +537,52 @@ function initUpgradeBar() {
   setInterval(check, 60000);
 }
 
+// ------------------------------------------------------------ Brainstorm přes webový chat → karta v okně
+// Nástroj brainstorm (via web): zadání je ve schránce a chat otevřený v prohlížeči. Karta vlevo dole čeká, až člověk
+// odpověď zkopíruje (appka sleduje schránku), ukáže náhled a „Použít odpověď“ ji předá agentovi. Zrušit = agent pokračuje sám.
+const BS_CSS = `
+[data-czek-brainstorm]{position:fixed;left:16px;bottom:16px;z-index:60;width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:14px 16px 12px;border-radius:10px;
+  background:var(--surface-raised-base,#1c1c1c);color:var(--text-base,#a0a0a0);border:1px solid var(--border-weak-base,rgba(127,127,127,.3));
+  box-shadow:0 8px 28px rgba(0,0,0,.28);font-family:inherit;font-size:13px;line-height:18px}
+[data-czek-brainstorm] .cb-title{font-size:14px;font-weight:600;color:var(--text-strong,#ededed)}
+[data-czek-brainstorm] .cb-sub{margin:4px 0 0}
+[data-czek-brainstorm] .cb-prev{margin:10px 0 0;padding:8px 10px;border-radius:6px;max-height:72px;overflow:hidden;color:var(--text-strong,#ededed);white-space:pre-wrap;word-break:break-word;
+  box-shadow:inset 0 0 0 1px var(--border-weak-base,rgba(127,127,127,.3))}
+[data-czek-brainstorm] .cb-act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
+[data-czek-brainstorm] .cb-act button{border-radius:6px;padding:5px 12px;font:inherit;font-weight:600;cursor:pointer;background:transparent;color:var(--text-strong,#ededed);border:1px solid var(--border-weak-base,rgba(127,127,127,.3))}
+[data-czek-brainstorm] .cb-use{background:#2f9e5f!important;color:#fff!important;border-color:#2f9e5f!important}
+[data-czek-brainstorm] .cb-use:disabled{opacity:.45;cursor:default}
+[data-czek-brainstorm] button:focus-visible{outline:2px solid #2f9e5f;outline-offset:2px}
+`;
+function initBrainstormCard() {
+  let id = '';
+  const tick = async () => {
+    let s = null;
+    try { s = await ipcRenderer.invoke('app:brainstorm'); } catch {}
+    let card = document.querySelector('[data-czek-brainstorm]');
+    if (!s) { card?.remove(); id = ''; return; }
+    if (!card || id !== s.id) {
+      card?.remove(); id = s.id;
+      if (!document.getElementById('czek-bs-css')) { const st = el('style'); st.id = 'czek-bs-css'; st.textContent = BS_CSS; document.head.append(st); }
+      card = el('div');
+      card.setAttribute('data-czek-brainstorm', ''); card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
+      const act = el('div', 'cb-act');
+      const cancel = el('button', 'cb-cancel', T('oc.bsCancel')); cancel.onclick = () => ipcRenderer.invoke('app:brainstormAct', 'cancel').then(tick);
+      const reopen = el('button', 'cb-reopen', T('oc.bsReopen')); reopen.onclick = () => ipcRenderer.invoke('app:brainstormAct', 'reopen').then(tick);
+      const use = el('button', 'cb-use', T('oc.bsUse')); use.disabled = true; use.onclick = () => ipcRenderer.invoke('app:brainstormAct', 'use').then(tick);
+      act.append(cancel, reopen, use);
+      card.append(el('div', 'cb-title', T('oc.bsTitle', { site: s.siteName })), el('div', 'cb-sub'), el('div', 'cb-prev'), act);
+      document.body.append(card);
+    }
+    card.querySelector('.cb-sub').textContent = s.candidate ? T('oc.bsGot', { n: s.candidate.chars }) : T('oc.bsWait', { site: s.siteName });
+    const prev = card.querySelector('.cb-prev');
+    prev.hidden = !s.candidate; prev.textContent = s.candidate ? s.candidate.preview : '';
+    card.querySelector('.cb-use').disabled = !s.candidate;
+  };
+  tick();
+  setInterval(tick, 1500);
+}
+
 // ------------------------------------------------------------ Presety chatu (uživatel 26. 11.)
 
 // Nová relace (draft /new-session): místo loga OpenCode výběr presetu (src/presets). Preset = primární agent OpenCode
@@ -1207,7 +1253,7 @@ function initBlankWatch() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initLimits, initActive, initModelPopupBar, initNoModelsWatch, initVideoDock, initUpgradeBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initBlankWatch, initFigcraftDock]) {
+  for (const f of [initLimits, initActive, initModelPopupBar, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initPresetPicker, initTeacherSwitch, initVscodeInsert, initBlankWatch, initFigcraftDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

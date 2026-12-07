@@ -11,7 +11,7 @@ const BUILTIN = [
   { id: 'mid', name: 'Mid', desc: 'střední modely', fallback: 'low' },
   { id: 'low', name: 'Low', desc: 'malé a rychlé modely', fallback: 'mid' }, // radši silnější model než chyba
   // modely bez denního limitu a kreditů (Z.ai GLM Flash): záchrana, když všude jinde dojde limit
-  { id: 'unlimited', name: 'Unlimited', desc: 'bez denního limitu', fallback: 'max' }, // Z.ai přetížený (529) → zkusit ostatní tierlisty, ne skončit chybou,
+  { id: 'unlimited', name: 'Záloha', desc: 'bez denního limitu, ale sdílená kapacita – bývá přetížená (529)', fallback: 'max' }, // Z.ai přetížený (529) → zkusit ostatní tierlisty, ne skončit chybou,
   { id: 'unfiltered', name: 'Unfiltered', desc: 'necenzurované modely', fallback: null },
 ];
 const STRENGTH = ['max', 'high', 'mid', 'low'];

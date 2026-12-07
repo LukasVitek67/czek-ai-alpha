@@ -14,6 +14,7 @@
 const http = require('http');
 const { assemble } = require('./callLog');
 const { hasImages, rewriteImages } = require('./vision');
+const brainstorm = require('./brainstorm');
 
 // Přednost silnějšího modelu: vyhraje-li slabší, čeká se ještě GRACE_MS, jestli nezačne model výš v pořadí.
 // 1,2 s bylo málo (bench 20. 11.: Nemotron začíná za 2–3 s, slabší modely za 1 s) → slabší vítězili.
@@ -108,6 +109,7 @@ function parseData(ev) {
  * @param {() => number} o.n počet závodníků (0/1 = vypnuto)
  * @param {(msg: string, data?: object) => void} [o.log]
  * @param {(dataUrls: string[], prompt: string) => Promise<{text: string, model: string}>} [o.vision] popis obrázků modelem s viděním (src/vision.js, nástroj look)
+ * @param {{api: (question: string) => Promise<{text: string, model: string}>, web: object}} [o.brainstorm] nástroj brainstorm (src/brainstorm.js): api = nejsilnější model přes OmniRoute, web = relace přes schránku
  * @param {() => string} [o.imageDir] kam uložit obrázek, když pracovní složka není známá
  * @param {(rec: object) => void} [o.onCall] hotové volání celé (dotaz, odpověď, časy, závod) – úplný záznam, src/callLog.js
  */
@@ -432,9 +434,54 @@ function createRaceProxy(o) {
     });
   };
 
+  const bsPending = new Map(); // id relace webového brainstormu → { dir, question } (kam uložit odpověď)
   const imageCache = new Map(); // otisk obrázku → text, který ho ve zprávách nahradí
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
   const server = http.createServer((req, res) => {
+    // brainstorm pro nástroj brainstorm (czek-guard): api = silný model přes OmniRoute, web = člověk ve smyčce (schránka + karta)
+    if (req.url.startsWith('/czek/brainstorm')) {
+      const bsRoute = o.brainstorm;
+      const ps = []; req.on('data', (c) => ps.push(c));
+      req.on('end', async () => {
+        if (!bsRoute) return json(res, 501, { error: 'brainstorm není k dispozici' });
+        const path = req.url.split('?')[0];
+        try {
+          const b = req.method === 'POST' ? JSON.parse(Buffer.concat(ps).toString('utf8') || '{}') : {};
+          const finish = (r, via, who, dir, question) => {
+            const file = dir ? brainstorm.saveNote(dir, { question, answer: r, via, who }) : '';
+            return { text: brainstorm.trimAnswer(r, brainstorm.MAX_ANSWER, file), file, via, who, chars: r.length };
+          };
+          if (req.method === 'POST' && path === '/czek/brainstorm/api') {
+            const q = String(b.question || '').trim();
+            if (q.length < 10) return json(res, 400, { error: 'chybí zadání (question)' });
+            const r = await bsRoute.api(q);
+            log('brainstorm: odpověděl ' + r.model, { model: r.model, chars: r.text.length });
+            return json(res, 200, finish(r.text, 'api', r.model, b.dir, q));
+          }
+          if (req.method === 'POST' && path === '/czek/brainstorm/web') {
+            const q = String(b.question || '').trim();
+            if (q.length < 10) return json(res, 400, { error: 'chybí zadání (question)' });
+            const s = bsRoute.web.start({ question: q, site: String(b.site || 'deepseek') });
+            bsPending.set(s.id, { dir: b.dir, question: q });
+            log('brainstorm: webový chat ' + s.siteName + ' čeká na člověka', { site: s.site });
+            return json(res, 200, s);
+          }
+          const m = /^\/czek\/brainstorm\/web\/(bs\d+)(\/cancel)?$/.exec(path);
+          if (m && req.method === 'POST' && m[2]) { bsRoute.web.cancel(m[1]); return json(res, 200, { ok: true }); }
+          if (m && req.method === 'GET') {
+            const ms = Math.min(30000, Math.max(0, Number(new URL(req.url, 'http://x').searchParams.get('wait')) * 1000 || 0));
+            const r = await bsRoute.web.wait(m[1], ms);
+            if (r.status !== 'done') return json(res, 200, { status: r.status, site: r.siteName });
+            const p = bsPending.get(m[1]) || {};
+            const out = finish(r.text, 'web', r.siteName, p.dir, p.question || '');
+            log('brainstorm: odpověď z webu ' + r.siteName, { chars: r.text.length });
+            return json(res, 200, { status: 'done', ...out });
+          }
+          json(res, 404, { error: 'neznámá cesta brainstormu' });
+        } catch (e) { json(res, /^(busy|unknown site)/.test(e.message) ? 409 : 502, { error: e.message }); }
+      });
+      return;
+    }
     // vidění pro nástroj look (czek-guard): { images: [data URL], prompt } → { text, model }
     if (req.method === 'POST' && req.url.startsWith('/czek/vision')) {
       const ps = []; req.on('data', (c) => ps.push(c));

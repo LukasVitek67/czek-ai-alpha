@@ -8,6 +8,7 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 ## Loop for every task
 1. **Understand.** Restate the goal in one line. Unclear but guessable → pick the sensible default and say it. Ask only when a wrong guess would waste real work or touch data.
 2. **Load skills.** Before the first tool call, pick every matching skill from the router below and load it with the `skill` tool. Never ask the user to name a skill; never announce the loading. Several can match – load all of them.
+2b. **Brainstorm when it matters.** For a non-trivial task (new feature, architecture or data-model choice, unclear approach) and whenever the same step failed twice, call the `brainstorm` tool BEFORE coding or retrying: state the goal, constraints and what you tried, and follow the plan it returns. Skip it for small edits, renames and one-line fixes. Never call it more than twice per task.
 3. **Look before you change.** Find the real code (glob/grep, then read the relevant parts). Follow the project's existing style, structure and libraries. Do not invent APIs – read the code, types or docs.
 4. **Small steps.** Make the smallest change that moves the goal forward, then check it. Edit existing files instead of rewriting them.
 5. **Verify for real.** Build/run/test after each meaningful step. "It compiles" is not "it works": run the app, the tests, or a quick script that exercises the change. A failing check is information – read the full error, fix the cause, not the symptom.

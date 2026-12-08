@@ -84,6 +84,8 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | poster, invitation, cover, static art as PNG/PDF | `canvas-design` |
 | consistent theme (colours + fonts) for slides, docs, reports | `theme-factory` |
 | check a page in a real browser: screenshots at phone/desktop size, click through, console errors | `agent-browser` |
+| copy / clone / recreate a site "like X", 1:1, same design as a URL | `czek-site-clone` (tool `clone_site`: screenshots + offline copy + every design value), then `agent-browser` to compare |
+| understand how another app or site works, decompile, inspect a bundle or binary | `reverse-engineer-anything` (REA) |
 | UI review against concrete rules (accessibility, forms, performance) | `web-design-guidelines` |
 | landing page, portfolio, marketing site | `modern-web-design`, `ui-ux-pro-max` |
 | landing page for one product / offer (intake, structure, copy, SEO) | `landing-page-design`; recipes in `meng-web` (web-design/landing-page, web-design/image-to-code, ui/no-ai-design-slop) |

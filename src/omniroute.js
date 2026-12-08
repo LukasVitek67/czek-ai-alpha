@@ -202,8 +202,18 @@ const PAUSE_LOG_MS = 10 * 60 * 1000; // do logu jen pauzy delší než tohle (kr
 // zkusil znovu. ZDARMA_PROBE_PAUSE=0 pauzy vypne (pro A/B měření).
 const PROBE_MAX_TOKENS = Number(process.env.ZDARMA_PROBE_MAX_TOKENS) || 16; // strop výstupu kontroly zdraví (probeOnce)
 const PROBE_GONE_MS = Number(process.env.ZDARMA_PROBE_GONE_MS || 12 * 3600000); // model u poskytovatele už není → znovu za 12 h
-const { GONE_RE } = require('./race');
-const PROBE_PAUSE_MS = { 0: 5 * 60 * 1000, 429: 20 * 60 * 1000, 401: REPROBE_MS, 402: REPROBE_MS, 404: REPROBE_MS, 502: 5 * 60 * 1000, 503: 5 * 60 * 1000, 504: 5 * 60 * 1000 };
+const { GONE_RE, FREE_QUOTA_RE, nextUtcMidnight } = require('./race');
+const PROBE_PAUSE_MS = { 0: 5 * 60 * 1000, 429: 20 * 60 * 1000, 529: 20 * 60 * 1000, 401: REPROBE_MS, 402: REPROBE_MS, 404: REPROBE_MS, 502: 5 * 60 * 1000, 503: 5 * 60 * 1000, 504: 5 * 60 * 1000 };
+// Dlouhotrvající přetížení (F23: zai glm-4.7-flash 5× za 3,4 h, 7. 12.) přichází jako 429 i 529 (code 1305
+// „temporarily overloaded“; v logu uživatele 102× 529 vs 25× 429). Pauza 20 min oddálí kontrolu jen o jedno kolo
+// (kontrola čela běží každých 30 min → přetěžovanému providerovi ~48 dotazů denně a model se každou hodinu vrací
+// do závodu). Řadu po sobě jdoucích 429/529 eskaluj jako visení (hangDeadMs): 2. po sobě → 2 h, 3. a dál → 12 h.
+// Řadu drží overloadMemo (zdarma-sync.json, přežije restart); skutečný úspěch (okAt) ji přeruší. Denní free kvóta
+// (free-models-per-day) je limit účtu, ne přetížení modelu → do řady nepatří (pauzuje se do resetu 00:00 UTC).
+// ZDARMA_PROBE_429_ESCALATE=0 eskalaci vypne (A/B: test/omni-probe-429.js).
+const PROBE_429_STREAK2_MS = Number(process.env.ZDARMA_PROBE_429_STREAK2_MS || 2 * 3600000);
+const PROBE_429_MAX_MS = Number(process.env.ZDARMA_PROBE_429_MAX_MS || 12 * 3600000);
+const OVERLOAD_MEMO_MS = 24 * 3600000; // paměť řady: po takhle dlouhé bez 429 se počítá od nuly
 // Timeout u fast probe (10 s) nemusí mean „dead“: pomalý model (12–18 s) jen nedokázal odpovědět v stropu.
 // Druhá round (slowPass, 25 s) rozhodne: odpověděl → jen odsunut na konec combo, ne pauza.
 const TIMEOUT_PAUSE_MS = Number(process.env.ZDARMA_PROBE_TIMEOUT_PAUSE_MS || 60 * 1000);
@@ -274,6 +284,7 @@ class OmniRoute {
     this.slowInfo = new Map(); // klíč → { medianMs, bad, n } (pro zobrazení)
     this.paused = new Map(); // klíč Zdarmy (prov/model) → pauza modelu v OmniRoute { until, reason, since, reprobeAt } (syncCooldowns)
     this.probePaused = new Map(); // klíč Zdarmy → { until, status, ref } – selhání z probeHeads(), které OmniRoute nezapisuje
+    this.overloadMemo = new Map(); // klíč Zdarmy → { n, last } – řada 429 po sobě z kontroly čela (eskalace F23), přežije restart
     this.probeSlow = new Map(); // klíč Zdarmy → { until, ms } – odpověděl až v slowPass: na konec combo, ne pauza
     this.slowChecked = new Map(); // klíč Zdarmy → kdy naposledy ho zkoušela slowPass (strop SLOW_CHECK_MS)
     this.slowSeen = new Map(); // klíč Zdarmy → kdy slowPass dokázala, že model jen odpovídá pomalu (24 h)
@@ -769,6 +780,8 @@ class OmniRoute {
       // pauzy a odsunutí z kontroly zdraví přežijí restart appky (jinak by první kroky po restartu zkoušely modely,
       // které kontrola před chvílí našla mrtvé, než doběhne nová kontrola)
       const now = Date.now();
+      // řada 429 (eskalace pauz F23) přežije restart; mimo okno 24 h se zahazuje (počítá se od nuly)
+      this.overloadMemo = new Map(Object.entries(j.overload || {}).filter(([, m]) => m && Number.isFinite(m.n) && Number.isFinite(m.last) && now - m.last <= OVERLOAD_MEMO_MS));
       for (const [k, v] of Object.entries(j.probePaused || {})) if (v && v.until > now && !this.probePaused.has(k)) this.probePaused.set(k, v);
       for (const [k, v] of Object.entries({ ...(j.slow || {}), ...(j.probeSlow || {}) })) if (v && v.until > now && !this.probeSlow.has(k)) { this.probeSlow.set(k, { ...v, restored: true }); this.restoredSlow++; }
       for (const [k, t] of Object.entries(j.slowSeen || {})) if (Number.isFinite(t) && now - t < SLOW_SUSPECT_MS) this.slowSeen.set(k, t);
@@ -783,7 +796,9 @@ class OmniRoute {
     if (liveIds) for (const id of [...this.keyHashes.keys()]) if (!liveIds.has(id)) this.keyHashes.delete(id);
     const now = Date.now();
     const live = (m) => Object.fromEntries([...(m || [])].filter(([, v]) => v && v.until > now));
-    try { fs.writeFileSync(f, JSON.stringify({ keyHashes: Object.fromEntries(this.keyHashes), hangs: Object.fromEntries(this.hangMemo || []), probePaused: live(this.probePaused), probeSlow: live(this.probeSlow), slowSeen: Object.fromEntries(this.slowSeen || []) })); this.keyHashesDirty = false; this.slowDirty = false; } catch {}
+    // on disk keep only streaks from the 2nd 429 on (n=1 is the default and would pause 20 min anyway)
+    const overload = Object.fromEntries([...(this.overloadMemo || [])].filter(([, m]) => m && m.n >= 2 && now - m.last <= OVERLOAD_MEMO_MS));
+    try { fs.writeFileSync(f, JSON.stringify({ keyHashes: Object.fromEntries(this.keyHashes), hangs: Object.fromEntries(this.hangMemo || []), overload, probePaused: live(this.probePaused), probeSlow: live(this.probeSlow), slowSeen: Object.fromEntries(this.slowSeen || []) })); this.keyHashesDirty = false; this.slowDirty = false; } catch {}
   }
 
   /** Zapíše ověřené free modely k poskytovateli v OmniRoute, aby je jeho vlastní směrování auto/coding i combo viděly. */
@@ -1255,7 +1270,7 @@ class OmniRoute {
       const x = refs.get(ref);
       if (x) {
         const kk = `${x.provider}/${x.id}`;
-        if (r.status === 200) { this.okAt.set(kk, Date.now()); this.skipStreak.set(kk, 0); const mk = this.matchKey(kk); if (this.limited?.delete(mk)) this.limitedAt?.delete(mk); } else this.failAt.set(kk, Date.now());
+        if (r.status === 200) { this.okAt.set(kk, Date.now()); this.skipStreak.set(kk, 0); this.overloadMemo.delete(kk); const mk = this.matchKey(kk); if (this.limited?.delete(mk)) this.limitedAt?.delete(mk); } else this.failAt.set(kk, Date.now());
       }
     }), concurrency).catch(() => {});
     const bad = Object.entries(results).filter(([, s]) => s !== 200);
@@ -1265,6 +1280,7 @@ class OmniRoute {
     // rozhodne, jest model jen pomalý (→ konec combo) nebo skutečně mrtvý (→ dlouhá pauza).
     let local = 0;
     let renewed = 0;
+    let freeClass = 0; // třída pauz :free modelů (free-models-per-day) – musí se uložit i bez per-model pauzy (soudce IT 51)
     if (process.env.ZDARMA_PROBE_PAUSE !== '0') {
       const now = Date.now();
       for (const [ref, status] of bad) {
@@ -1282,15 +1298,51 @@ class OmniRoute {
         // 400 „model u poskytovatele už není“ (OmniRoute: not available in the active live catalog) = jako 404, ale na déle:
         // dřív 5 min → model se vracel do čela combo i závodu (u uživatele 27× nemotron-3-ultra v kontrole, 76× v závodě)
         const gone = status === 400 && GONE_RE.test(why[ref] || '');
-        const until = now + (gone ? PROBE_GONE_MS : status === 0 ? TIMEOUT_PAUSE_MS : (PROBE_PAUSE_MS[status] ?? 5 * 60 * 1000));
+        // Dlouhotrvající 429/529 (F23 – zai vrací přetížení jako 429 i 529, code 1305) escaluj podle řady po sobě
+        // jdoucích 429/529 z kontroly (overloadMemo): provider přetížený hodiny a dál se nedostává dotazu každých 30 min.
+        // Denní free kvóta je limit účtu → mimo řadu (pauza do resetu).
+        let pauseMs = gone ? PROBE_GONE_MS : status === 0 ? TIMEOUT_PAUSE_MS : (PROBE_PAUSE_MS[status] ?? 5 * 60 * 1000);
+        let nOver = 0;
+        if ((status === 429 || status === 529) && !gone && process.env.ZDARMA_PROBE_429_ESCALATE !== '0' && !FREE_QUOTA_RE.test(why[ref] || '')) {
+          const m = this.overloadMemo.get(kk);
+          const okT = Math.max(this.okAt.get(kk) || 0, this.okAt.get(this.matchKey(kk) || kk) || 0);
+          const alive = m && now - m.last <= OVERLOAD_MEMO_MS && !(okT > m.last); // úspěch od poslední 429/529 řadu přeruší
+          nOver = alive ? m.n + 1 : 1;
+          this.overloadMemo.set(kk, { n: nOver, last: now });
+          this.keyHashesDirty = true;
+          if (nOver >= 3) pauseMs = PROBE_429_MAX_MS;
+          else if (nOver === 2) pauseMs = PROBE_429_STREAK2_MS;
+          this.log(`kontrola čela: ${ref} – ${nOver}. ${status} po sobě → pauza ${Math.round(pauseMs / 60000)} min`);
+        }
+        const until = now + pauseMs;
         const prev = this.probePaused.get(kk);
         if (prev && prev.until >= until) continue;
-        this.probePaused.set(kk, { until, status, ref, since: prev?.since ?? now, ...(gone ? { gone: true } : {}) });
+        this.probePaused.set(kk, { until, status, ref, since: prev?.since ?? now, ...(gone ? { gone: true } : {}), ...(nOver ? { over: nOver } : {}) });
         local++;
       }
+      // 429 „free-models-per-day“ je limit celého OpenRouter účtu (50 free requestů/den, reset 00:00 UTC), ne modelu:
+      // 20min pauza na jednom :free modelu jen přesune kontrolu na další :free model, který spadne na stejný limit
+      // (log uživatele 5. 12.: 34× takový 429 za den). Stejně jako v závodě (coolClass v src/race.js): po prvním
+      // takovém 429 vyřadíme kontrolu až do resetu ze všech openrouter :free modelů. ZDARMA_PROBE_FREE_PAUSE=0
+      // vypne (A/B: test/omni-probe-free-quota.js).
+      if (process.env.ZDARMA_PROBE_FREE_PAUSE !== '0' && bad.some(([ref, status]) => status === 429 && FREE_QUOTA_RE.test(why[ref] || ''))) {
+        const until = nextUtcMidnight();
+        let n = 0;
+        for (const base of this.baseLists.values()) for (const x of base) {
+          if (x.provider !== 'openrouter' || !/:free$/i.test(x.id)) continue;
+          const kk = `${x.provider}/${x.id}`;
+          const prev = this.probePaused.get(kk);
+          if (prev && prev.until >= until) continue;
+          this.probePaused.set(kk, { until, status: 429, ref: x.ref, since: prev?.since ?? now, freeQuota: true });
+          n++;
+        }
+        if (n) { freeClass = n; this.log(`kontrola zdraví: OpenRouter free-models-per-day (limit účtu) → všech ${n} openrouter :free modelů do pauzy do resetu ${new Date(until).toISOString()}`); }
+      }
     }
-    if (local) this.keyHashesDirty = true;
-    if (local || renewed) this.saveHashes();
+    // Třída pauz musí být uložená samostatně: i kdyby v tomhle kole nevznikla žádná per-model pauza
+    // (local=0), bez tohoto saveHashes by freeQuota pauzy po restartu zmizly a kontrola by znovu padala na limit účtu.
+    if (local || freeClass) this.keyHashesDirty = true;
+    if (local || renewed || freeClass) this.saveHashes();
     const timedOut = bad.filter(([, s]) => s === 0).map(([ref]) => ref);
     // Druhá round na pozadí: startup nesmí chekat 25 s na visící modely. Promise je uložen, aby test/ladění
     // mohl `await omni.slowPassing`.
@@ -1496,7 +1548,9 @@ class OmniRoute {
       if (p.until <= now) { this.probePaused.delete(key); continue; }
       const cur = next.get(key);
       if (cur && cur.until >= p.until) continue; // OmniRoute pauza je delší, ta stačí
-      next.set(key, { ref: p.ref, until: p.until, reason: `kontrola čela (${p.status || 'timeout'})`, since: p.since, failures: 0, reprobeAt: null });
+      // řada eskalace (over ≥ 2) musí být i v důvodu: monitor a úplný log rozliší první 20min pauzu od
+      // 2h/12h (soudce IT 62). over=1 zůstává holý tvar („kontrola čela (429)“) – prefix startsWith platí.
+      next.set(key, { ref: p.ref, until: p.until, reason: `kontrola čela (${p.status || 'timeout'}${p.over >= 2 ? `, ${p.over}. po sobě` : ''})`, since: p.since, failures: 0, reprobeAt: null });
       fromProbe++;
     }
     for (const [key, s] of this.probeSlow) if (s.until <= now) this.probeSlow.delete(key); // demotion expires

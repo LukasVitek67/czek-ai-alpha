@@ -29,7 +29,9 @@ const until = async (fn, ms = 90000) => { const t0 = Date.now(); for (;;) { cons
   const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ZDARMA_OC_PORT: String(OC_PORT),
     ZDARMA_BRIDGE_PORT: '4479', ZDARMA_HIDDEN: '1', CZEK_BRAINSTORM_FAKE_CLIP: clipFile, CZEK_NO_AUTO_UPDATE: '1', TEMP: x('tmp'), TMP: x('tmp') };
   delete env.OPENCODE_CONFIG_DIR;
-  const app = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore' });
+  // detached: vlastní procesní skupina, ať kill(-pid) na Linuxu zabije celý strom (main + zygote/GPU + opencode);
+  // bez toho sirotící opencode zdědil sokety mainu a držel je i po zabití (stejný pattern jako app-vault, IT 12)
+  const app = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform === 'linux' });
   try {
     // adresa proxy z logu appky
     const proxy = await until(async () => /\[závod\] proxy (http:\/\/127\.0\.0\.1:\d+)/.exec(readLog())?.[1], 300000); // proxy startuje až s OmniRoute (první start čistého profilu)
@@ -77,7 +79,8 @@ const until = async (fn, ms = 90000) => { const t0 = Date.now(); for (;;) { cons
     assert.ok(!/chyba|error/i.test(readLog().split('\n').filter((l) => /brainstorm/i.test(l)).join('\n')), 'bez chyb v logu');
     console.log('app-brainstorm OK (celá appka: zadání → schránka → karta čeká → odpověď → náhled → Použít → odpověď agentovi + soubor; zrušení; cizí web a krátké zadání odmítnuty)');
   } finally {
-    try { execFileSync('taskkill', ['/pid', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+    try { execFileSync('taskkill', ['/pid', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); }
+    catch { try { if (process.platform === 'linux') process.kill(-app.pid, 'SIGKILL'); else app.kill('SIGKILL'); } catch {} }
     await wait(2000);
     try { fs.rmSync(base, { recursive: true, force: true }); } catch {}
   }

@@ -8,8 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
-const { makeReplica, launch } = require('./app-replica');
+const { makeReplica, launch, killTree } = require('./app-replica');
 const cdp = require('./app-cdp');
 
 const OC_PORT = Number(process.env.REPLICA_OC_PORT) || 4419;
@@ -97,7 +96,7 @@ const shots = process.env.UI_SHOTS || path.join(os.tmpdir(), 'zd-ui-shots');
     assert.ok(!/\{[a-z]+\}/.test(totals), 'no unfilled {placeholders}');
     console.log(`app-ui OK (přehrávač hraje bez zvuku → 🔊 zvuk → ▶ další video; úkoly skryté; součty v Kontextu; lišta nové verze) – snímky: ${shots}`);
   } finally {
-    if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { child.kill('SIGKILL'); } catch {} }
+    killTree(child);
     setTimeout(() => { try { fs.rmSync(rep.base, { recursive: true, force: true }); fs.rmSync(desk, { recursive: true, force: true }); } catch {} }, 3000);
   }
 })().catch((e) => { console.error(e.message || e); process.exitCode = 1; });

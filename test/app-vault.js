@@ -38,8 +38,15 @@ function device(name, providers) {
   const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
     ZDARMA_OC_PORT: String(4459), ZDARMA_HIDDEN: '1', ZDARMA_DEBUG_OPEN: 'settings', ZDARMA_DEBUG_OPEN_MS: '2500', CZEK_VAULT_URL: `http://127.0.0.1:${srv.address().port}` };
   delete env.OPENCODE_CONFIG_DIR;
-  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore' });
-  const kill = () => { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { try { child.kill('SIGKILL'); } catch {} } };
+  // detached: Electron dostane vlastní procesní skupinu, ať kill(-pid) na Linuxu zabije celý strom
+  // (main + zygote/GPU + opencode server). Bez toho osiřelý opencode (appka ho spawnuje zděděným fd)
+  // držel CDP port i po zabití mainu → druhé zařízení CDP nevázalo a test v něm neviděl #vaultBox
+  // (hang EXIT=124 z IT 10, měřeno a potvrzeno IT 12: port 9371 držel opencode s zděděným fd 47).
+  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform === 'linux' });
+  const kill = () => {
+    try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); }
+    catch { try { if (process.platform === 'linux') process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL'); } catch {} }
+  };
   // bez keyringu (Linux v testu) appka šifrovat neumí: uloží nešifrovaně, ale MUSÍ to zapsat do zdarma.log (src/main.js enc)
   const plainOk = () => { try { return /nešifrovaně/.test(fs.readFileSync(path.join(ud, 'zdarma.log'), 'utf8')); } catch { return false; } };
   return { ud, child, kill, plainOk, settings: () => JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8')) };
@@ -71,7 +78,7 @@ const waitFor = async (js, ms = 60000) => { const end = Date.now() + ms; while (
     const st = await waitFor(`(() => { const t = document.querySelector('#vaultBox')?.innerText || ''; return /Doplněno: groq/.test(t) ? t : null; })()`, 30000);
     console.log('B:', JSON.stringify((st || '').split('\n').slice(0, 2)));
     assert.ok(st, 'B: klíč z A doplněný');
-    await cdp.shot(CDP, 'index.html', path.join(root, 'docs', 'research', '2026-11-26-presets', 'key-vault-b.png')).catch(() => {});
+    await cdp.shot(CDP, 'index.html', path.join(base, 'key-vault-b.png')).catch(() => {}); // snímek do dočasného profilu – nesmí přepsat sledovaný docs/research/2026-11-26-presets/key-vault-b.png
     const sb = B.settings();
     assert.ok(sb.providers?.groq?.key, 'B: groq v nastavení');
     assert.ok((String(sb.providers.groq.key).startsWith('enc:') && !JSON.stringify(sb).includes('test-groq-from-A')) || B.plainOk(), 'B: klíč uložený šifrovaně (nebo bez keyringu nešifrovaně s varováním v logu)');

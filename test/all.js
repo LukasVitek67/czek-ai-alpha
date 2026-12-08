@@ -2,6 +2,7 @@
 // s falešným modelem. Jeden po druhém (testy mají pevné porty), každý s limitem, na konci tabulka a kód 1 při chybě.
 //   node test/all.js                 # vše offline (~15–25 min)
 //   node test/all.js guard oc-       # jen testy, jejichž název obsahuje některé ze slov
+//   node test/all.js --list omni     # výběr bez běhu: co by se spustilo/přeskočilo a proč (DRY)
 //   OPENCODE_BIN=<opencode> ZDARMA_OMNIROUTE_ROOT=<omniroute>  (bez nich se testy, které je potřebují, přeskočí)
 // Vynechané (potřebují síť / klíče / celou appku se skutečnými modely): app-*, *live*, bench-*, capture-opencode,
 // cdp-console, wizard-links, installer-tools, first-byte, gemini-sig, run.js (živý test staré smyčky).
@@ -30,12 +31,16 @@ process.env.ZDARMA_OMNIROUTE_ROOT ||= guess(path.join(home, '.local/share/czek-b
 const SKIP_NET = /^(installer\.js|class-cache)/;
 const LIMIT_MS = Number(process.env.TEST_LIMIT_MS) || 300000;
 // Měřicí testy smyčky Strata: hypotézy s vlastním „pass" (i v archivu z Linuxu většinou pass:false), každý 8–10 min
-// (5× čerstvý OmniRoute). Nejsou regresní → výchozí běh je přeskočí; spustí se jménem
-// (node test/all.js omni-probe-restart) nebo s ALL_MEASURE=1, s limitem aspoň 15 min.
+// (5× čerstvý OmniRoute). Nejsou regresní → výchozí běh je přeskočí; spustí se jen přesným jménem
+// (node test/all.js omni-probe-restart) nebo s ALL_MEASURE=1, s limitem aspoň 15 min. Široký filtr („omni") je
+// nespustí – výběr ověř bez běhu: node test/all.js --list omni.
 const MEASURE = /^(omni-probe-gate-safety|omni-probe-restart)\.js$/;
 const limitFor = (f) => (MEASURE.test(f) ? Math.max(LIMIT_MS, 900000) : LIMIT_MS);
+const stem = (f) => f.replace(/\.(m?js)$/, '');
 
-const filters = process.argv.slice(2);
+const filters = process.argv.slice(2).filter((a) => a !== '--list');
+const stems = new Set(filters.map(stem)); // filtry jako přesná jména (s příponou i bez) pro měřicí testy
+const DRY = process.argv.includes('--list'); // node test/all.js --list omni → výběr bez běhu (co by šlo/spřeskočilo a proč)
 const all = fs.readdirSync(dir).filter((f) => /\.(m?js)$/.test(f) && fs.statSync(path.join(dir, f)).isFile() && !SKIP.test(f))
   .filter((f) => !filters.length || filters.some((w) => f.includes(w))).sort();
 
@@ -61,10 +66,14 @@ function run(f) {
 (async () => {
   const res = [];
   for (const f of all) {
-    if (MEASURE.test(f) && !process.env.ALL_MEASURE && !filters.some((w) => f.includes(w))) { res.push({ f, skip: 'měření (ALL_MEASURE=1)' }); continue; }
-    if (NEEDS_OC.test(f) && !process.env.OPENCODE_BIN) { res.push({ f, skip: 'bez OPENCODE_BIN' }); continue; }
-    if (NEEDS_CARGO.test(f) && !hasCargo()) { res.push({ f, skip: 'bez cargo' }); continue; }
-    if (NEEDS_OMNI.test(f) && !process.env.ZDARMA_OMNIROUTE_ROOT) { res.push({ f, skip: 'bez ZDARMA_OMNIROUTE_ROOT' }); continue; }
+    let skip = '';
+    // Měřicí testy: jen přesné jméno (omni-probe-restart) nebo ALL_MEASURE=1 – široký filtr „omni" je nespustí
+    if (MEASURE.test(f) && !process.env.ALL_MEASURE && !stems.has(stem(f))) skip = 'měření (jen přesné jméno, nebo ALL_MEASURE=1)';
+    else if (NEEDS_OC.test(f) && !process.env.OPENCODE_BIN) skip = 'bez OPENCODE_BIN';
+    else if (NEEDS_CARGO.test(f) && !hasCargo()) skip = 'bez cargo';
+    else if (NEEDS_OMNI.test(f) && !process.env.ZDARMA_OMNIROUTE_ROOT) skip = 'bez ZDARMA_OMNIROUTE_ROOT';
+    if (DRY) { console.log(skip ? `SKIP ${f} :: ${skip}` : `RUN  ${f}`); continue; }
+    if (skip) { res.push({ f, skip }); continue; }
     const r = await run(f);
     const last = r.out.trim().split('\n').filter((l) => l.trim() && !/^\s+at /.test(l)).slice(-1)[0] || '';
     console.log(`${r.code === 0 ? 'OK  ' : 'FAIL'} ${f} (${(r.ms / 1000).toFixed(1)} s)${r.code === 0 ? '' : ' :: ' + last.slice(0, 160)}`);

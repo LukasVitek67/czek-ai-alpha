@@ -9,7 +9,9 @@
 //     "čerstvý doklad" (2 h) znamenal, že čelo never dostalo kontrolu – tichě mrtvý model by
 //     zůstal v čele combo a závod by do něj sálal dotazy.
 // 5 ramen, each = fresh OmniRoute + fresh mock (real race proxy). No network, no keys, repeatable.
-// Použití: node test/omni-probe-gate-safety.js [--out=docs/research/loop-czek-perf/results/probe-gate-safety-<date>.json]
+// Použití: node test/omni-probe-gate-safety.js [--out=<soubor>]
+// Výsledek se vždy archivuje do docs/research/loop-czek-perf-qwen4/results/ (timestampový název,
+// IT 55); --out určuje cíl pro plná data ramen (výchozí tmp, ať běh nepřepisuje archiv).
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -21,6 +23,29 @@ const { createRaceProxy } = require(path.join(ROOT, 'src/race'));
 process.env.ZDARMA_OMNIROUTE_ROOT ||= path.join(os.homedir(), '.local/share/czek-bench/node_modules/omniroute');
 
 const arg = (n, d) => { const eq = process.argv.find((a) => a.startsWith('--' + n + '=')); return eq ? eq.split('=')[1] : d; };
+// IT 55: auditovatelnost + úklid tmp. (1) Data běhu se archivují pod timestampovým názvem do
+// docs/research/…/results/ – PASS čísla v reportech musí být dohledatelná i v read-only reviu
+// (judge IT 54); timestamp nic nepřepisuje. (2) Běhy zabité timeoutem nechají v tmp složky
+// (finally se nestihne) → na startu je promazat, jakmile jsou starší než 2 h; živý běh se
+// svých složek nedotkne (její mtime je čerstvé).
+const RESULTS_DIR = path.join(ROOT, 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+function sweepStaleTmp(prefix, maxAgeMs = 2 * 3600 * 1000) {
+  try {
+    for (const n of fs.readdirSync(os.tmpdir())) {
+      if (!n.startsWith(prefix)) continue;
+      const p = path.join(os.tmpdir(), n);
+      try { if (Date.now() - fs.statSync(p).mtimeMs > maxAgeMs) fs.rmSync(p, { recursive: true, force: true }); } catch { /* složku právě někdo používá */ }
+    }
+  } catch { /* tmp nedostupné */ }
+}
+sweepStaleTmp('probe-safety-');
 const s10 = (ms) => Math.round(ms / 100) / 10;
 const med = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
 
@@ -204,7 +229,7 @@ async function runArm(cfg) {
     const rows = await eng.api('GET', '/api/usage/call-logs?limit=300');
     for (const r of rows) hist[String(r.status)] = (hist[String(r.status)] || 0) + 1;
     out.statusHistogram = hist;
-    // kolik řádků stavu 0 visí na ZDRAVÝCH modelech čela – to jsou ty, které by gate jako selhání读取
+    // kolik řádků stavu 0 visí na ZDRAVÝCH modelech čela – to jsou ty, které by gate bral za selhání
     out.zeroRowsOnHealthyHeads = rows.filter((r) => Number(r.status) === 0
       && HEAD.some((h) => h.id !== 'die0' && String(r.model || '').includes(h.id))).length;
 
@@ -237,7 +262,9 @@ async function runArm(cfg) {
   } finally {
     for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     if (proxy?.server) { try { proxy.server.closeAllConnections(); } catch {} try { proxy.server.close(); } catch {} }
-    try { eng.stop(); } catch {}
+    // IT 55: await stop() – promise vyřeší, když child opravdu skončí (smlouva src/omniroute.js);
+    // bez await rmSync níže narazí na ENOTEMPTY z flushe childa a složky zůstanou v tmp.
+    try { await eng.stop(); } catch {}
     try { mock.closeAllConnections(); } catch {}
     mock.close();
     // OmniRoute po stop() ještě chvíli dopisuje (záznamy zrušených streamů kontroly) → mazat s opakováním, ne shodit test
@@ -289,9 +316,13 @@ async function runArm(cfg) {
     silentDeathCaughtByRace: D.dieRaceCallsAfterKill === 0 && (D.detectMs ?? 1e9) <= 5000,
   };
   res.pass = Object.values(res.gates).every(Boolean);
-  // výchozí výstup do tmp: běh testu nesmí přepsat archivní měření v docs/research (do archivu jen s --out=…)
+  // výchozí výstup do tmp: běh testu nesmí přepsat archivní měření v docs/research (archivování
+  // timestampovým názvem zajišťuje archiveRun níže, --out je jen pro explicitní cíl)
   const out = arg('out', path.join(os.tmpdir(), 'czek-probe-gate-safety.json'));
   fs.writeFileSync(out, JSON.stringify(res, null, 2));
+  // IT 55: plný výsledek RAMEN+gates+pass se vždy archivuje do docs/research/…/results/ (judge IT 54:
+  // PASS čísla mají být dohledatelná i bez ručního --out=…)
+  archiveRun('omni-probe-gate-safety', res);
   console.log(JSON.stringify({
     probeCalls: { A: A.probeCallsTotal, B: B.probeCallsTotal, C: C.probeCallsTotal, D: D.probeCallsTotal, E: E.probeCallsTotal, F: F.probeCallsTotal, G: G.probeCallsTotal },
     zeroRowsOnHealthyHeads: { B: B.zeroRowsOnHealthyHeads, D: D.zeroRowsOnHealthyHeads, F: F.zeroRowsOnHealthyHeads, G: G.zeroRowsOnHealthyHeads },

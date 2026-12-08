@@ -1302,6 +1302,13 @@ async function openOpencodeWindow() {
   });
   try {
     await ocWin.loadURL(url);
+  } catch (e) {
+    // ERR_ABORTED (-3): navigaci přerušila novější (přesměrování stránky, nebo skutek okna testem) – okno
+    // žije a načítá se dál, není to choroba OpenCode. Kdyby to openMain vyhodnotilo jako „OpenCode se
+    // neotevřel", chybový dialog by v headless (bez DISPLAY) appku shodil na SIGTRAP a zabil celé okno
+    // (IT 28; probe: showErrorBox bez DISPLAY = exit 133 core dumped).
+    if (!/ERR_ABORTED/.test(String((e && e.message) || e))) throw e;
+    logLine('[opencode] loadURL přerušeno novější navigací (ERR_ABORTED), okno živé:', ocWin && !ocWin.isDestroyed() ? ocWin.webContents.getURL().slice(0, 90) : 'zmizlo');
   } finally {
     if (ocWin && !ocWin.isDestroyed() && withSplash && !process.env.ZDARMA_HIDDEN) ocWin.show();
     splashSet('window', 'done');
@@ -3013,7 +3020,9 @@ async function openMain() {
     }
     createWindow('chat');
     closeSplash();
-    dialog.showErrorBox('czek-ai – OpenCode', I18N.t('dlg.ocFailed', { err: e.message }));
+    // Skrytý/testovací režim: nativní dialog v headless ozone (bez DISPLAY) padá na SIGTRAP a shodí celý
+    // main proces (IT 28) → v ZDARMA_HIDDEN necháme chybu jen v fullLog, appka a okno běží dál.
+    if (!process.env.ZDARMA_HIDDEN) dialog.showErrorBox('czek-ai – OpenCode', I18N.t('dlg.ocFailed', { err: e.message }));
   }
 }
 

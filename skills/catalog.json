@@ -154,6 +154,10 @@
     "meng": {
       "url": "https://github.com/MengTo/Skills",
       "license": "MIT"
+    },
+    "rea": {
+      "url": "https://github.com/morluto/rea",
+      "license": "MIT"
     }
   },
   "skills": [
@@ -1770,6 +1774,42 @@
         "Jaký styl se hodí na portfolio hudebníka?"
       ],
       "needs": ""
+    },
+    {
+      "name": "czek-site-clone",
+      "group": "visual",
+      "impact": 90,
+      "source": "czek",
+      "badge": "kopie 1:1",
+      "summary": "věrná kopie živého webu jako vzor: snímky, offline stránka, všechny barvy, písma, rozestupy a stíny v design.json",
+      "what": "Nástroj clone_site otevře web ve skrytém Chrome/Edge, spustí jeho JavaScript, projde stránku a uloží offline kopii (otevře se z disku skoro pixel po pixelu), snímky celé stránky pro desktop i telefon a design.json se všemi barvami, písmy, velikostmi, rádiusy, stíny, rozestupy, CSS proměnnými a breakpointy. Skill říká, jak podle toho postavit vlastní stránku se svým obsahem a ověřit ji proti snímku.",
+      "when": [
+        "Chceš stránku „jako web X“ nebo přesnou kopii vzhledu.",
+        "Redesign podle existujícího webu s přesnými hodnotami."
+      ],
+      "examples": [
+        "Zkopíruj design stránky https://… a postav mi podle něj web s mým obsahem.",
+        "Chci stejný vzhled jako má tenhle web, 1:1."
+      ],
+      "needs": "Chrome nebo Edge v počítači (czek-ai je najde sama)"
+    },
+    {
+      "name": "reverse-engineer-anything",
+      "group": "niche",
+      "impact": 70,
+      "source": "rea",
+      "badge": "REA",
+      "summary": "zpětná analýza aplikací, webů a binárek: jak funkce funguje, důkazy, rekonstrukce (REA, MIT)",
+      "what": "REA (morluto/rea): postup a nástroje pro zpětnou analýzu nativních aplikací, Electron/JavaScript balíčků, Androidu, firmware a webů. Agent zjistí, jak funkce funguje, ukáže důkaz a pomůže ji postavit. Plná síla s MCP serverem REA (npx rea-agents setup); bez něj skill radí postup a použije nástroje, které už v PC jsou.",
+      "when": [
+        "Chceš pochopit, jak funguje cizí aplikace nebo web.",
+        "Porovnání verzí, hledání v balíčku nebo bundlu."
+      ],
+      "examples": [
+        "Zjisti, jak tahle Electron aplikace ukládá nastavení (reverse-engineer-anything).",
+        "Jak funguje přihlášení na tomhle webu? Ukaž důkaz z kódu."
+      ],
+      "needs": "volitelně MCP server REA (npx rea-agents setup)"
     },
     {
       "name": "improve-ui",

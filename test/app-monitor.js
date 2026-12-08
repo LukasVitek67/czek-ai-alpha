@@ -8,8 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
-const { makeReplica, launch, freePort } = require('./app-replica');
+const { makeReplica, launch, freePort, killTree } = require('./app-replica');
 const cdp = require('./app-cdp');
 const { KEY_RES } = require('../src/fullLog');
 const I18N = require('../src/i18n');
@@ -129,7 +128,7 @@ const re = (k) => new RegExp(T(k).split(/\{\w+\}/).map((p) => p.replace(/[.*+?^$
     assert.ok(snap && Array.isArray(snap.models) && snap.components.length >= 6, 'logs/monitor-now.json written');
     console.log(`app-monitor OK (součásti v pořádku, ${st.models.length} modely, ${st.calls} volání, detail s dotazem i odpovědí, záznam ${Math.round(all.length / 1024)} kB bez klíčů, monitor-now.json)`);
   } finally {
-    if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { child.kill('SIGKILL'); } catch {} }
+    killTree(child);
     setTimeout(() => { try { fs.rmSync(rep.base, { recursive: true, force: true }); fs.rmSync(work, { recursive: true, force: true }); } catch {} }, 3000);
   }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

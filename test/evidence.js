@@ -103,4 +103,43 @@ assert.ok(!E.matcher(repo, now).test('gemini-3.9-flash'), 'unmeasured model is n
   assert.ok(p.mixed && p.mixed.fixtures === 1 && p.mixed.rate === 0.5, 'slow success counts as a failed run');
 }
 assert.ok(!E.matcher(repo, now).test('nvidia/z-ai/glm-5.3-flash'), 'GLM 5.3 Flash (780 s) not proven');
+// Regrese IT 47→53: glm-4.5-flash vypadl z ověřených (2 neúspěchy + úspěch 795,8 s > strop SLOW_S → 1/4 = 0,25),
+// dva rychlé běhy přes zai ho vrátily (3/6 = MIN_RATE přesně). Celý scénář musí dávat dohromady sloučení
+// aliasů + strop + práh — model, který se přes přeměření vrátí do formy, se nesmí ztratit znovu.
+{
+  const now53 = Date.parse('2026-12-07T03:00:00Z');
+  // záznamy jak je vypisuje bench (pomlčkový id) i starší prameny (tečkovaný) → ingest je sjednotí aliasy
+  const benchRecs = [
+    { model: 'glm-4-5-flash', success: false, wallS: 484.6, fixture: 'feature', at: '2026-11-19T00:00:00Z', steps: 12, errors: [] },
+    { model: 'glm-4.5-flash', success: false, wallS: 120.4, fixture: 'bugfix', at: '2026-11-22T00:00:00Z', steps: 15, errors: [] },
+    { model: 'glm-4.5-flash', success: true, wallS: 795.8, fixture: 'session', at: '2026-11-25T00:00:00Z', steps: 11, errors: [] },
+    { model: 'glm-4-5-flash', success: true, wallS: 150.8, fixture: 'bugfix', at: '2026-12-06T15:09:00Z', steps: 23, errors: [] },
+    { model: 'glm-4-5-flash', success: true, wallS: 50.6, fixture: 'bugfix', at: '2026-12-07T02:43:00Z', steps: 11, errors: [] },
+    { model: 'glm-4.5-flash', success: true, wallS: 45.8, fixture: 'bugfix', at: '2026-12-07T02:52:00Z', steps: 14, errors: [] },
+  ];
+  const runs = E.summarize(benchRecs.flatMap((r) => E.recordsFrom(r, 'test-it53')));
+  assert.strictEqual(runs['glm-4.5-flash'].length, 6, 'tečkovaný i pomlčkový zápis se sloučí do všech šesti běhů');
+  const p53 = E.proven(runs, now53);
+  assert.ok(p53['glm-4.5-flash'], 'dva rychlé běhy vrátí model mezi ověřené (3/6 = MIN_RATE)');
+  assert.strictEqual(p53['glm-4.5-flash'].ok, 3);
+  assert.strictEqual(p53['glm-4.5-flash'].runs, 6);
+  assert.strictEqual(p53['glm-4.5-flash'].medianS, 50.6, 'medián jen z kvalifikovaných úspěchů (< strop)');
+}
+// IT 56: úspěch pomalejší než SLOW_S se ukládá jako neúspěch (ok:false, slow:true) — počet ok:true v souboru
+// musí sedět s tím, co počítá proven(). Report IT 55 přepsal glm-4.5-flash na 4/6 = 0,67 podle ok:true ve
+// souboru, přitom kvalifikovaných bylo 3/6 = 0,50 (běh 795,8 s proven() vylučoval, soubor z něj měl úspěch).
+{
+  const at = '2026-12-07T00:00:00Z';
+  const slow = E.recordsFrom({ model: 'slow-ok', success: true, wallS: 700, fixture: 'bugfix', at, steps: 10, errors: [] })[0];
+  assert.strictEqual(slow.ok, false, 'úspěch nad stropem se nepočítá jako ověření');
+  assert.strictEqual(slow.slow, true, 'záznam je označen jako pomalý');
+  const fast = E.recordsFrom({ model: 'fast-ok', success: true, wallS: 100, fixture: 'bugfix', at, steps: 10, errors: [] })[0];
+  assert.strictEqual(fast.ok, true);
+  assert.strictEqual(fast.slow, undefined, 'rychlý úspěch se neoznačuje');
+  const sum = E.summarize(E.recordsFrom({ model: 'slow-ok', success: true, wallS: 700, fixture: 'bugfix', at, steps: 10, errors: [] }));
+  assert.strictEqual(sum['slow-ok'][0].slow, true, 'summarize marker nese dál');
+  // integrita souboru v repu: žádný ok:true nad SLOW_S (před fixem jich bylo 2: 795,8 s + 780,8 s)
+  const bad = Object.values(E.load()).flat().filter((r) => r.ok && r.wallS != null && r.wallS > E.SLOW_S);
+  assert.deepStrictEqual(bad.map((r) => r.source), [], 'žádný ok:true záznam nad SLOW_S v model-evidence.json');
+}
 console.log(`evidence OK (${Object.keys(E.proven(repo)).length} ověřených modelů v src/model-evidence.json)`);

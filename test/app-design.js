@@ -3,8 +3,8 @@
 //  2) API nástroje design (jako z guardu): new (šablona), run node.create, batch, inspect, screenshot (PNG), status;
 //     panel se sám otevře v okně OpenCode (iframe vedle chatu, ne nové okno), dokument se uloží do <projekt>/design;
 //  3) Ctrl+S v editoru (uložení uživatelem) → soubor v projektu; znovuotevření okna otevře návrh projektu.
-// Snímek: docs/research/2026-12-02-design/figcraft-panel.png.
-//   OPENCODE_BIN=<opencode> [FIGCRAFT_WEB=<rozbalené figcraft-web-0.19.0>] node test/app-design.js
+// Snímky jdou do dočasného profilu (aby test nepřepisoval sledované důkazy); pro evidence: FIGCRAFT_SHOT_OUT=<adresář>.
+//   OPENCODE_BIN=<opencode> [FIGCRAFT_WEB=<rozbalené figcraft-web-0.19.0>] [FIGCRAFT_SHOT_OUT=<adresář>] node test/app-design.js
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -27,13 +27,14 @@ const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config')
   ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_HIDDEN: '1', ZDARMA_DEBUG: '1' };
 delete env.OPENCODE_CONFIG_DIR;
 const OC = `127.0.0.1:${OC_PORT}`;
-const out = path.join(root, 'docs', 'research', '2026-12-02-design');
+// Snímky do dočasného profilu (test nesmí přepisovat sledované důkazy v docs/research); pro evidence FIGCRAFT_SHOT_OUT=<adresář>.
+const out = process.env.FIGCRAFT_SHOT_OUT ? path.resolve(process.env.FIGCRAFT_SHOT_OUT) : path.join(ud, 'shots');
 fs.mkdirSync(out, { recursive: true });
 const readLog = () => { for (const f of ['zdarma.log', 'czek-ai.log']) { const p = path.join(ud, f); if (fs.existsSync(p)) return fs.readFileSync(p, 'utf8'); } return ''; };
 const evAt = (part, expr) => Promise.race([cdp.evaluate(CDP, part, expr), wait(10000).then(() => ({ err: 'cdp timeout' }))]).catch((e) => ({ err: e.message }));
 
 (async () => {
-  const child = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
   let exited = null;
   child.on('exit', (c, s) => { exited = { c, s }; });
   try {

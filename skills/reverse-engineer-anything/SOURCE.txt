@@ -1,0 +1,2 @@
+REA (Reverse Engineer Anything), https://github.com/morluto/rea, MIT, commit 89b2ad3f334528c6b663428be71c54440c705b05 (.agents/skills/reverse-engineer-anything).
+Beze zmen. Plne funguje s MCP serverem REA (npx rea-agents setup); bez nej radi agentovi postup a nastroje z PC.

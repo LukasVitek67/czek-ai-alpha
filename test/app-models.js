@@ -13,8 +13,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
-const { execFileSync } = require('child_process');
-const { makeReplica, launch } = require('./app-replica');
+const { makeReplica, launch, killTree } = require('./app-replica');
 const cdp = require('./app-cdp');
 
 const OC_PORT = Number(process.env.REPLICA_OC_PORT) || 4096;
@@ -133,7 +132,7 @@ function startProxy(getTarget) {
       console.log(`app-models OK (modely ve výběru od ${firstOk} s${lastEmpty ? `, prázdný naposledy v ${lastEmpty} s` : ', ani jednou prázdný'})`);
     }
   } finally {
-    if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { child.kill('SIGKILL'); } catch {} }
+    killTree(child);
     if (proxy) proxy.srv.close();
     setTimeout(() => { try { fs.rmSync(rep.base, { recursive: true, force: true }); } catch {} }, 3000);
   }

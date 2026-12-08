@@ -31,6 +31,15 @@ const COOL_TOO_LARGE_MS = 10 * 60000; // 413 – kontext relace pro model moc ve
 const COOL_GONE_MS = 6 * 3600000;
 const GONE_RE = /not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))/i;
 const isGone = (why) => /^HTTP 404\b/.test(String(why || '')) || (/^HTTP 400\b/.test(String(why || '')) && GONE_RE.test(String(why || '')));
+// OpenRouter „free-models-per-day“: 429 na celý účet (50 free requestů/den, reset 00:00 UTC), ne na konkrétní model.
+// Log uživatele 5. 12.: 34× takový 429 – particle-1 / ernie-5.5 / nemotron-3-ultra každý 10×: pauza
+// 90 s na jednom :free modelu jen přesune závod na další :free model, který spadne na stejný účetní limit.
+const FREE_QUOTA_RE = /free-models-per-day/i;
+/** Další 00:00 UTC – reset denní free kvóty OpenRouter (x-ratelimit-reset v 429 odpovídá přesně tomuhle). */
+function nextUtcMidnight(now = Date.now()) {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 0, 0);
+}
 // 429 „model_cooldown“ od OmniRoute nese reset_seconds (kolik model ještě drží v pauze). Krátká pauza = jen tak dlouho,
 // dlouhá = nejvýš COOL_OMNI_MAX_MS: dlouhodobě model z kandidátů vyřadí OmniRoute.syncCooldowns (i s opakovaným
 // pokusem po 30 min), paměť závodu jen do první synchronizace.
@@ -297,7 +306,16 @@ function createRaceProxy(o) {
   // Krátká paměť selhání: model, který v závodě vypadl, se chvíli nezkouší (beam-free „cooling down“ 3× za 20 s,
   // než ho odsunul přepočet pořadí).
   const cool = new Map(); // model → do kdy vynechat
-  const cooling = (m) => (cool.get(m) || 0) > Date.now();
+  // Účetový limit (OpenRouter free-models-per-day): celá třída openrouter :free se pauzuje najednou – 90s pauza
+  // jen na jednom modelu přesune závod na další :free model, který spadne na stejný limit účtu (viz FREE_QUOTA_RE).
+  const coolClass = new Map(); // třída → do kdy vynechat všechny modely třídy
+  const CLASS_OR_FREE = 'openrouter:free';
+  const classOf = (m) => (/^openrouter\/.*:free$/i.test(String(m || '')) ? CLASS_OR_FREE : null);
+  const cooling = (m) => {
+    const c = classOf(m);
+    if (c && (coolClass.get(c) || 0) > Date.now()) return true;
+    return (cool.get(m) || 0) > Date.now();
+  };
   // Mlčící: model výš v pořadí, který při výhře slabšího (i po GRACE) ještě nezačal odpovídat. Nevypadne, jen se
   // zruší (krátké 499 statistiky OmniRoute schválně nepočítají), takže by v čele zůstal napořád. Bench 20. 11.:
   // Kimi K3.1 Pro první v každém závodě, ani jednou nezačal → každý krok +1,2 s čekání a dotaz navíc. Po LAG_AFTER
@@ -408,6 +426,15 @@ function createRaceProxy(o) {
         cool.set(r.model, Date.now() + coolFor(why, r.resetMs));
         setRunner(tr, r.model, r.rank, 'vypadl: ' + String(why).slice(0, 80));
         log(`závod: ${r.model} vypadl (${why})`, { model: r.model, why });
+        // 429 free-models-per-day = limit celého účtu, ne modelu → všechny openrouter :free do pauzy do resetu
+        // (00:00 UTC). ZDARMA_RACE_FREE_PAUSE=0 vypne (A/B v test/race-free-quota.js).
+        if (process.env.ZDARMA_RACE_FREE_PAUSE !== '0' && /^HTTP 429\b/.test(String(why)) && FREE_QUOTA_RE.test(String(why))) {
+          const until = nextUtcMidnight();
+          if ((coolClass.get(CLASS_OR_FREE) || 0) < until) {
+            coolClass.set(CLASS_OR_FREE, until);
+            log(`závod: OpenRouter free-models-per-day (limit účtu) → všechny openrouter :free do pauzy do ${new Date(until).toISOString()}`, { until });
+          }
+        }
         // vedoucí vypadl dřív, než přišel čas na další závodníky → startují hned (nečekat na HEDGE)
         if (!committed && !finished && !emitted.size && pending.length) launchPending();
         if (!committed && !finished && !emitted.size && reserve.length) {
@@ -544,6 +571,7 @@ function createRaceProxy(o) {
     /** Právě běžící dotazy (pro monitor): [{ id, combo, kind, ms, runners, winner }] */
     active: () => [...active.values()].map((a) => ({ ...a, ms: Date.now() - a.t, runners: a.runners.map((r) => ({ ...r, ms: Date.now() - r.since })) })),
     cool,
+    coolClass,
     lag,
     // stálý port (adresa je v konfiguraci OpenCode – jiná adresa = změna konfigurace); obsazený → libovolný volný
     listen: (port = 0) => new Promise((resolve, reject) => {
@@ -558,4 +586,4 @@ function createRaceProxy(o) {
   };
 }
 
-module.exports = { friendlyNoQuota, createRaceProxy, meaningful, cooldownResetMs, GRACE_MS, isGone, GONE_RE, COOL_GONE_MS };
+module.exports = { friendlyNoQuota, createRaceProxy, meaningful, cooldownResetMs, GRACE_MS, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE };

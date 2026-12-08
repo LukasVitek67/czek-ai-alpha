@@ -15,14 +15,31 @@ const root = path.join(__dirname, '..');
 const REAL_UD = path.join(process.env.APPDATA || process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'czek-ai');
 const REAL_OC_DATA = path.join(os.homedir(), '.local', 'share', 'opencode');
 
-/** První port od `from`, na kterém podle netstat nic neposlouchá (synchronně; jen Windows, jinde vrací `from`). */
+/** První port od `from`, na kterém nic neposlouchá (synchronně). Windows: netstat; Linux/macOS: ss – dřív jen
+ *  netstat → na Linuxu selhával a vždy vracel `from`, takže sirotek držel 9341 a test na něm visel (IT 22 dluh). */
 function freePort(from) {
-  let out = '';
-  try { out = require('child_process').execFileSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8', windowsHide: true }); } catch { return from; }
-  const busy = new Set([...out.matchAll(/:(\d+)\s+\S+\s+LISTENING/g)].map((m) => Number(m[1])));
+  const busy = new Set();
+  if (process.platform === 'win32') {
+    let out = '';
+    try { out = require('child_process').execFileSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8', windowsHide: true }); } catch { return from; }
+    for (const m of out.matchAll(/:(\d+)\s+\S+\s+LISTENING/g)) busy.add(Number(m[1]));
+  } else {
+    let out = '';
+    try { out = require('child_process').execFileSync('ss', ['-tlnH'], { encoding: 'utf8' }); } catch { return from; }
+    for (const line of out.split('\n')) { const m = (line.trim().split(/\s+/)[3] || '').match(/:(\d+)$/); if (m) busy.add(Number(m[1])); }
+  }
   let p = from;
   while (busy.has(p)) p++;
   return p;
+}
+
+/** Zabít appku i celý její strom (OpenCode, OmniRoute, GPU/zygote). Windows: taskkill /T; jinde kill(-pid) celé
+ *  procesní skupiny (launch spawnuje detached) – jinak sirotci zdědí CDP socket a drží port i po testu (IT 22). */
+function killTree(child) {
+  try {
+    if (process.platform === 'win32') { try { require('child_process').execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} }
+    else { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} } }
+  } catch {}
 }
 
 function makeReplica(o = {}) {
@@ -68,14 +85,26 @@ function makeReplica(o = {}) {
   return { base, ud, env, ocPort, cdpPort, skipped };
 }
 
-function launch(rep, exe = process.env.APP_EXE || path.join(root, 'dist', 'win-unpacked', 'czek-ai.exe')) {
+function launch(rep, exe = process.env.APP_EXE || path.join(root, 'dist', 'win-unpacked', 'czek-ai.exe'), opts = {}) {
   const fromSrc = !fs.existsSync(exe);
   const bin = fromSrc ? require('electron') : exe;
   const args = [...(fromSrc ? ['.'] : []), `--remote-debugging-port=${rep.cdpPort}`];
-  return spawn(bin, fromSrc ? require('./electron-args').srcArgs(args) : args, { cwd: root, env: rep.env, windowsHide: true, stdio: 'ignore' });
+  // opts.log: stdout/stderr main procesu do souboru v rep.base (dřív stdio:'ignore' → pád/záloha mainu nikde
+  // nevidno, IT 25 dluh). child.logPath říká, kde je log; childExit zapisuje pád do logu.
+  let logFd;
+  let stdio = 'ignore';
+  if (opts.log) {
+    logFd = fs.openSync(path.join(rep.base, opts.log), 'a');
+    stdio = ['ignore', logFd, logFd];
+  }
+  // detached: vlastní procesní skupina, ať killTree() umí kill(-pid) na Linuxu/macOS zabít celý strom (vzor IT 12/14)
+  const child = spawn(bin, fromSrc ? require('./electron-args').srcArgs(args) : args, { cwd: root, env: rep.env, windowsHide: true, stdio, detached: process.platform !== 'win32' });
+  child.logPath = opts.log ? path.join(rep.base, opts.log) : null;
+  if (logFd) child.on('exit', (code, signal) => { try { fs.writeSync(logFd, `\n[app exited code=${code} signal=${signal} @ ${new Date().toISOString()}]\n`); fs.closeSync(logFd); } catch {} });
+  return child;
 }
 
-module.exports = { makeReplica, launch, freePort };
+module.exports = { makeReplica, launch, freePort, killTree };
 
 if (require.main === module) {
   const rep = makeReplica();

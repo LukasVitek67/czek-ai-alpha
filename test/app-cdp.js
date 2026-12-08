@@ -5,15 +5,28 @@
 'use strict';
 const fs = require('fs');
 
+// Timeout CDP volání (IT 26): dřív bez timeoutu → když renderer zablokoval (2. start app-models-restart při
+// 503+diskové cache visel ~300 s), test čekal věčně místo rychlé chyby. Přepíná se CDP_TIMEOUT_MS.
+const TIMEOUT_MS = Number(process.env.CDP_TIMEOUT_MS) || 30000;
+
 async function targets(port) {
-  try { return await (await fetch(`http://127.0.0.1:${port}/json`)).json(); } catch { return []; }
+  try { return await (await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(10000) })).json(); } catch { return []; }
 }
 
-async function call(t, method, params = {}) {
+async function call(t, method, params = {}, timeoutMs = TIMEOUT_MS) {
   const ws = new WebSocket(t.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-  const res = await new Promise((r) => { ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === 1) r(d); }; ws.send(JSON.stringify({ id: 1, method, params })); });
-  ws.close();
+  let res;
+  try {
+    res = await new Promise((r, j) => {
+      const timer = setTimeout(() => j(new Error(`CDP timeout ${timeoutMs} ms (${method})`)), timeoutMs);
+      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === 1) { clearTimeout(timer); r(d); } };
+      ws.onerror = () => { clearTimeout(timer); j(new Error(`CDP ws error (${method})`)); };
+      ws.send(JSON.stringify({ id: 1, method, params }));
+    });
+  } finally {
+    try { ws.close(); } catch {}
+  }
   if (res.error) throw new Error(res.error.message);
   return res.result;
 }
@@ -31,10 +44,10 @@ async function evaluate(port, urlPart, expression) {
   return r.result.value;
 }
 
-async function shot(port, urlPart, file) {
+async function shot(port, urlPart, file, timeoutMs = TIMEOUT_MS) {
   const t = await page(port, urlPart);
   if (!t) throw new Error('no page ' + urlPart);
-  const r = await call(t, 'Page.captureScreenshot', { format: 'png' });
+  const r = await call(t, 'Page.captureScreenshot', { format: 'png' }, timeoutMs);
   fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
   return file;
 }

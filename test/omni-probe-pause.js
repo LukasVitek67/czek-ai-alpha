@@ -18,6 +18,25 @@ process.env.ZDARMA_OMNIROUTE_ROOT ||= path.join(os.homedir(), '.local/share/czek
 const SECRET = /(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{8,}|nvapi-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9_-]{8,})/g;
 const arg = (n, d) => { const eq = process.argv.find((a) => a.startsWith('--' + n + '=')); return eq ? eq.split('=')[1] : d; };
 const s10 = (ms) => Math.round(ms / 100) / 10;
+// IT 57: stejná smlouva jako omni-probe-gate-safety/probe-restart (IT 55) – archiv výsledku + úklid tmp.
+const RESULTS_DIR = path.join(ROOT, 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1).replace(SECRET, '***'));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+function sweepStaleTmp(prefix, maxAgeMs = 2 * 3600 * 1000) {
+  try {
+    for (const n of fs.readdirSync(os.tmpdir())) {
+      if (!n.startsWith(prefix)) continue;
+      const p = path.join(os.tmpdir(), n);
+      try { if (Date.now() - fs.statSync(p).mtimeMs > maxAgeMs) fs.rmSync(p, { recursive: true, force: true }); } catch { /* složku právě někdo používá */ }
+    }
+  } catch { /* tmp nedostupné */ }
+}
+sweepStaleTmp('probe-pause-');
 
 // Čelo tieru Max (6 modelů, každý od jiného "poskytovatele" – raceCandidates vyžaduje diverzitu):
 // 2 visící, 1 limit (429), 1 pomalý (12 s = nad strop kontrolu 10 s), 3 rychlé.
@@ -202,11 +221,14 @@ async function unitChecks() {
   // výchozí výstup do tmp: běh testu nesmí přepsat archivní měření v docs/research (do archivu jen s --out=…)
   const out = arg('out', path.join(os.tmpdir(), 'czek-probe-pause.json'));
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const json = JSON.stringify(res, null, 2).replace(SECRET, '***');
-  fs.writeFileSync(out, json);
-  console.log(json);
   const pass = unit.omniRoutePauseWins && unit.localPausesKept && unit.expiredProbeDropped && unit.newProbePauseLogged &&
     (A.candidates?.deadInHead ?? 0) >= 1 && (B.candidates?.deadInHead ?? 0) === 0 && (B.race?.raceFailures ?? 1) === 0;
+  res.pass = pass; // IT 57: pass je součástí archivu (auditovatelnost bez opakování běhu)
+  const json = JSON.stringify(res, null, 2).replace(SECRET, '***');
+  fs.writeFileSync(out, json);
+  // IT 57: plný výsledek ramen+unit+pass se vždy archivuje do docs/research/…/results/ (klíče maskované)
+  archiveRun('omni-probe-pause', res);
+  console.log(json);
   console.log('\n' + (pass ? 'PASS' : 'CHECK') + ' – mrtvé modely v první dvojce závodu: A ' + (A.candidates?.deadInHead ?? '?') +
     ' → B ' + (B.candidates?.deadInHead ?? '?') + '; selhaní v závodě: A ' + (A.race?.raceFailures ?? '?') + ' → B ' + (B.race?.raceFailures ?? '?') +
     '; median krok: A ' + (A.race?.medianMs ?? '?') + ' ms → B ' + (B.race?.medianMs ?? '?') + ' ms; dotazy na mrtvé modely: A ' +

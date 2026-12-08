@@ -22,6 +22,25 @@ process.env.ZDARMA_OMNIROUTE_ROOT ||= [
 
 const arg = (n, d) => { const eq = process.argv.find((a) => a.startsWith('--' + n + '=')); return eq ? eq.split('=')[1] : d; };
 const s10 = (ms) => Math.round(ms / 100) / 10;
+// IT 57: stejná smlouva jako omni-probe-gate-safety/probe-restart (IT 55) – archiv výsledku + úklid tmp.
+const RESULTS_DIR = path.join(ROOT, 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+function sweepStaleTmp(prefix, maxAgeMs = 2 * 3600 * 1000) {
+  try {
+    for (const n of fs.readdirSync(os.tmpdir())) {
+      if (!n.startsWith(prefix)) continue;
+      const p = path.join(os.tmpdir(), n);
+      try { if (Date.now() - fs.statSync(p).mtimeMs > maxAgeMs) fs.rmSync(p, { recursive: true, force: true }); } catch { /* složku právě někdo používá */ }
+    }
+  } catch { /* tmp nedostupné */ }
+}
+sweepStaleTmp('probe-slow-');
 
 // Čelo tieru Max (6 modelů, každý od jiného „poskytovatele“): 1 visící, 1 limit (429),
 // 2 pomalé živé (14 s, 18 s = nad strop 1. round), 3 rychlé.
@@ -244,14 +263,17 @@ async function unitChecks() {
   // výchozí výstup do tmp: běh testu nesmí přepsat archivní měření v docs/research (do archivu jen s --out=…)
   const out = arg('out', path.join(os.tmpdir(), 'czek-probe-slowpass.json'));
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify(res, null, 2));
-  console.log(JSON.stringify(res, null, 2));
   const pass = !A.error && !B.error
     && unit.slowActive && !unit.slowExpired && unit.slowActiveAfterSync && unit.probeSlowPruned
     && (A.candidates?.usableInCombo ?? 0) < (B.candidates?.usableInCombo ?? 0)
     && (A.race?.raceFailures ?? 99) >= (B.race?.raceFailures ?? 99)
     && (B.race?.deadRaceCalls ?? 99) === 0
     && (B.secondRoundCost?.probeCallsAfter ?? 999) - (B.secondRoundCost?.probeCallsBefore ?? 0) <= 7;
+  res.pass = pass; // IT 57: pass je součástí archivu (auditovatelnost bez opakování běhu)
+  fs.writeFileSync(out, JSON.stringify(res, null, 2));
+  // IT 57: plný výsledek ramen+unit+pass se vždy archivuje do docs/research/…/results/
+  archiveRun('omni-probe-slowpass', res);
+  console.log(JSON.stringify(res, null, 2));
   console.log(pass ? 'PASS' : 'FAIL');
   process.exit(pass ? 0 : 1);
 })();

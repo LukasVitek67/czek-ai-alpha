@@ -59,7 +59,13 @@ function recordsFrom(r, source = '') {
     const texts = [...(Array.isArray(r.errors) ? r.errors : []), r.error || '', r.lastRetry || '', ...(r.timedOut ? r.raceFailures || [] : [])].join(' ');
     if (QUOTA.test(texts)) return [];
   }
-  const base = { ok: !!r.success, wallS: Number(r.wallS) || null, fixture: r.fixture, at: r.at, source };
+  // IT 56: úspěch pomalejší než strop se ukládá rovnou jako neúspěch (ok:false + marker slow) — proven() ho
+  // počítal jako neúspěch už dřív, ale soubor v něm držel ok:true a kdokoli, kdo sčítal ok:true, dostal jiný
+  // počet než ověřené (report IT 55: 4/6 namísto 3/6 u glm-4.5-flash). Běh v souboru zůstává (denominator).
+  const wallS = Number(r.wallS) || null;
+  const slow = !!r.success && wallS != null && wallS > SLOW_S;
+  const base = { ok: !!r.success && !slow, wallS, fixture: r.fixture, at: r.at, source };
+  if (slow) base.slow = true;
   if (r.model) return [{ key: modelKey(r.model), ...base }];
   // bench-czek: model, který vyhrál většinu kroků závodu, nese výsledek celé úlohy
   const w = Object.entries(r.raceWinners || {}).sort((a, b) => b[1] - a[1]);
@@ -75,7 +81,7 @@ function summarize(records) {
     const id = `${x.key}|${x.fixture}|${x.at}|${x.source}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    (models[x.key] ||= []).push({ ok: x.ok, wallS: x.wallS, fixture: x.fixture, at: x.at, source: x.source });
+    (models[x.key] ||= []).push({ ok: x.ok, wallS: x.wallS, fixture: x.fixture, at: x.at, source: x.source, ...(x.slow ? { slow: true } : {}) });
   }
   for (const k of Object.keys(models)) models[k].sort((a, b) => a.at.localeCompare(b.at));
   return models;

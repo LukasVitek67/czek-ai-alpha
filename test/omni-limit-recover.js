@@ -14,6 +14,32 @@ const os = require('os');
 const path = require('path');
 const { OmniRoute } = require('../src/omniroute');
 
+// IT 58: smlouva IT 55/57 – výsledek běhu (pass/error/ms + klíčová čísla) se archivuje do
+// docs/research/…/results/ pod timestampovým názvem (auditovatelnost v read-only reviu) a na startu
+// se promažou leftover tmp složky starší než 2 h (zabité běhy je nestihly smazat).
+const SECRET = /(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{8,}|nvapi-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9_-]{8,})/g;
+const RESULTS_DIR = path.join(__dirname, '..', 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1).replace(SECRET, '***'));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+function sweepStaleTmp(prefix, maxAgeMs = 2 * 3600 * 1000) {
+  try {
+    for (const n of fs.readdirSync(os.tmpdir())) {
+      if (!n.startsWith(prefix)) continue;
+      const p = path.join(os.tmpdir(), n);
+      try { if (Date.now() - fs.statSync(p).mtimeMs > maxAgeMs) fs.rmSync(p, { recursive: true, force: true }); } catch { /* složku právě někdo používá */ }
+    }
+  } catch { /* tmp nedostupné */ }
+}
+sweepStaleTmp('zd-limrec-');
+
+const audit = { at: new Date().toISOString(), test: 'omni-limit-recover', pass: false };
+const t0 = Date.now();
+
 const hits = {};
 const mock = http.createServer((req, res) => {
   let raw = ''; req.on('data', (c) => { raw += c; });
@@ -68,8 +94,11 @@ const mock = http.createServer((req, res) => {
     await o.speedStats(Date.now());
     assert.ok(!o.limited.has('openrouter/ernie'), 'po novém úspěchu v logu zůstává mimo limit');
     assert.ok(o.limited.has('gemini/gemma'), 'gemma dál v limitu');
+    audit.pass = true;
+    audit.nums = { probed: r.probed, hits: { ...hits }, limited: [...o.limited].sort() };
     console.log('omni-limit-recover OK (obnovený limit: model zpět v čele hned po úspěchu kontroly; čerstvý limit se nezkouší)');
   } finally {
     mock.closeAllConnections?.(); await new Promise((r) => mock.close(r)); fs.rmSync(dir, { recursive: true, force: true });
   }
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { audit.error = String((e && e.message) || e); console.error(e); process.exitCode = 1; })
+  .finally(() => { audit.ms = Date.now() - t0; archiveRun('omni-limit-recover', audit); });

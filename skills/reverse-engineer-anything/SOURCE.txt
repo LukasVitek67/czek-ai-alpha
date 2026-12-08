@@ -1,2 +1,3 @@
 REA (Reverse Engineer Anything), https://github.com/morluto/rea, MIT, commit 89b2ad3f334528c6b663428be71c54440c705b05 (.agents/skills/reverse-engineer-anything).
 Beze zmen. Plne funguje s MCP serverem REA (npx rea-agents setup); bez nej radi agentovi postup a nastroje z PC.
+czek-ai: příkaz `rea` v PATH agenta (src/rea.js) zajistí Node >= 24.22.1 a rea-agents 7.0.0 do <data>/tools/rea při prvním použití a spustí REA.

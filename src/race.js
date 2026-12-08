@@ -465,6 +465,13 @@ function createRaceProxy(o) {
   const imageCache = new Map(); // otisk obrázku → text, který ho ve zprávách nahradí
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
   const server = http.createServer((req, res) => {
+    // REA (src/rea.js): příkaz `rea` v PATH agenta se tady zeptá, jestli je Node >= 24.22.1 a rea-agents nainstalované (první použití je stáhne)
+    if (req.method === 'GET' && req.url.startsWith('/czek/rea/ensure')) {
+      if (!o.rea) return json(res, 501, { state: 'error', msg: 'REA není k dispozici' });
+      const wait = Math.max(0, Math.min(100, Number(new URL(req.url, 'http://x').searchParams.get('wait')) || 0)) * 1000;
+      o.rea.ensure({ waitMs: wait }).then((r) => json(res, 200, r), (e) => json(res, 200, { state: 'error', msg: e.message }));
+      return;
+    }
     // brainstorm pro nástroj brainstorm (czek-guard): api = silný model přes OmniRoute, web = člověk ve smyčce (schránka + karta)
     if (req.url.startsWith('/czek/brainstorm')) {
       const bsRoute = o.brainstorm;

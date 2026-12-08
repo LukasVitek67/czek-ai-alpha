@@ -401,6 +401,15 @@ const brainWeb = brainstormLib.createWebSession({
 ipcMain.handle('app:brainstorm', (e) => (fromOcOrBridge(e) ? brainWeb.state() : null));
 ipcMain.handle('app:brainstormAct', (e, action) => (fromOcOrBridge(e) && ['use', 'cancel', 'reopen'].includes(action) ? brainWeb.act(action) : { ok: false }));
 
+// REA (src/rea.js, skill reverse-engineer-anything): příkaz `rea` v PATH agenta; Node >= 24.22.1 a rea-agents se stáhnou při prvním použití
+let reaMgr = null;
+function reaManager() {
+  if (!reaMgr) {
+    const inst = require('./installer');
+    reaMgr = require('./rea').createManager({ dataDir: DATA(), nodeLocalDir: NODE_LOCAL_DIR, installNode: (o) => inst.installNode(o), npmCliFor: inst.npmCliFor, log: logLine });
+  }
+  return reaMgr;
+}
 async function startRace() {
   if (raceUrl) return raceUrl;
   raceProxy ||= createRaceProxy({
@@ -412,6 +421,7 @@ async function startRace() {
     onCall: (rec) => { if (callLog) callLog.record(rec); },
     vision: (images, prompt) => visionDescribe(images, prompt),
     brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
+    rea: settings.rea === false ? null : reaManager(),
     imageDir: () => path.join(DATA(), 'obrazky'),
     log: (msg, data) => {
       if (fullLog) fullLog.write('race', 'race', msg, data);
@@ -422,6 +432,7 @@ async function startRace() {
     raceUrl = await raceProxy.listen(RACE_PORT);
     process.env.CZEK_VISION_URL = raceUrl + '/czek/vision'; // nástroj look v czek-guard (proces OpenCode dědí prostředí)
     if (settings.brainstorm !== false) process.env.CZEK_BRAINSTORM_URL = raceUrl + '/czek/brainstorm'; // nástroj brainstorm
+    if (settings.rea !== false) process.env.CZEK_REA_URL = raceUrl + '/czek/rea'; // příkaz rea (src/rea.js)
     logLine('[závod] proxy', raceUrl, raceN() >= 2 ? `${raceN()} modely` : 'vypnutý');
   }
   catch (e) { logLine('[závod] proxy nenaběhla:', e.message); raceUrl = null; }
@@ -2772,6 +2783,7 @@ function setLocalToolDirs() {
   setOcLocalDir(OC_LOCAL_DIR());
   // agent-browser (src/agentBrowser.js): agent ho najde v PATH (server OpenCode dědí prostředí appky), i když se teprve instaluje
   if (settings.agentBrowser !== false) try { require('./agentBrowser').applyEnv(DATA()); } catch {}
+  if (settings.rea !== false) try { require('./rea').applyEnv(DATA()); } catch (e) { logLine('[rea] příkaz se nezapsal:', e.message); }
   setLocalGitDir(GIT_LOCAL_DIR());
   setOmniLocal({ omniDir: OMNI_LOCAL_DIR(), nodeDir: NODE_LOCAL_DIR() });
   // Profil s diakritikou: i `omniroute serve` při každém dalším startu musí běžet na Node, který nepadá na fs.cpSync

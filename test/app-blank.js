@@ -35,7 +35,7 @@ const blankState = () => ev(`({ text: [...document.querySelectorAll('body *')].f
 const emptyPage = () => ev(`(() => { const s = document.createElement('style'); s.textContent = 'body > *:not([data-czek-video]):not([data-czek-teacher]):not([data-czek-upgrade]):not([data-czek-blank]):not(script):not(style):not(noscript){display:none!important}'; document.head.append(s); return document.body.innerText.length; })()`);
 
 (async () => {
-  const app = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  const app = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
   try {
     let st = null;
     for (let i = 0; i < 180; i++) { await wait(1000); st = await blankState(); if (st?.text > 20) break; }

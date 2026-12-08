@@ -57,6 +57,9 @@ contextBridge.exposeInMainWorld('__ZDARMA__', {
 // ------------------------------------------------------------ Limity v panelu Kontext
 
 const BAR_SEL = 'div.h-2.w-full.rounded-full.overflow-hidden.flex';
+// OpenCode 1.19+ z panelu Kontext odstranil lištu využití; místo ní je ve hlavičce relace
+// kruh využití kontextu (progress-circle). Když BAR_SEL chybí, kotvíme součty pod hlavičkou relace.
+const CIRCLE_SEL = '[data-component="progress-circle-v2"], [data-component="progress-circle"]';
 // texty přeložené hlavním procesem (Nastavení → Obecné → Jazyk)
 const T = (k, v) => String((PREFS.strings || {})[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (v && v[x] != null ? String(v[x]) : m));
 const LOC = PREFS.locale || 'cs-CZ';
@@ -239,7 +242,9 @@ function initLimits() {
   const check = () => {
     if (host && host.isConnected) return;
     const bar = [...document.querySelectorAll(BAR_SEL)].find((b) => !b.hasAttribute('data-zdarma-bar') && !b.closest('[data-zdarma-limits]'));
-    const section = bar?.parentElement;
+    // OpenCode 1.19+ nemá lištu využití → kroužek kontextu v hlavičce relace; součty dáme pod hlavičku
+    const circle = bar ? null : [...document.querySelectorAll(CIRCLE_SEL)].find((c) => !c.closest('[data-zdarma-limits]'));
+    const section = bar?.parentElement || circle?.closest('[data-session-title]') || null;
     if (!section) return;
     host = el('div', 'flex flex-col gap-2');
     host.setAttribute('data-zdarma-limits', '');

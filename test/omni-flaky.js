@@ -5,6 +5,25 @@
 const assert = require('assert');
 const { OmniRoute } = require('../src/omniroute');
 
+// IT 59: smlouva IT 55/57/58 – výsledek běhu (pass/error/ms + klíčová čísla) se archivuje do
+// docs/research/…/results/ pod timestampovým názvem (auditovatelnost v read-only reviu). Archivuje
+// se přes process.on('exit') na KAŽDÉ cestě ukončení – pokrývá i process.exit(0)/exit(1) a selhání
+// symetricky; chybí-li success marker, v archivu je pass:false + error.
+const fs = require('fs');
+const path = require('path');
+const SECRET = /(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{8,}|nvapi-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9_-]{8,})/g;
+const RESULTS_DIR = path.join(__dirname, '..', 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1).replace(SECRET, '***'));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+const audit = { at: new Date().toISOString(), test: 'omni-flaky', pass: false };
+const t0 = Date.now();
+process.on('exit', (code) => { audit.ms = Date.now() - t0; if (!audit.pass && !audit.error) audit.error = `test neskončil success markerem (exit code ${code})`; archiveRun('omni-flaky', audit); });
+
 const base = [
   { ref: 'zai/glm-4.7-flash', provider: 'zai', id: 'glm-4.7-flash' },
   { ref: 'zai/glm-4.5-flash', provider: 'zai', id: 'glm-4.5-flash' },
@@ -67,5 +86,6 @@ const order = async (rows) => { const o = mk(); o.api = async () => rows; await 
   o2.api = async () => [row('n-kilo', 'nvidia/nemotron', 200, 2, 3000), row('n-kilo', 'nvidia/nemotron:free', 429, 1, 300)];
   await o2.loadSpeed();
   assert.strictEqual(o2.flaky.size, 0, 'úspěch pod jedním jménem a 429 pod druhým = ne jen selhání');
+  audit.pass = true;
   console.log('omni-flaky OK');
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { audit.error = String((e && e.message) || e); console.error(e); process.exit(1); });

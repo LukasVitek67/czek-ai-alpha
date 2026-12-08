@@ -9,6 +9,7 @@ import { lookTool } from './look.mjs';
 import { footYearCheck } from './footyear.mjs';
 import { designTool } from './design.mjs';
 import { brainstormTool } from './brainstorm.mjs';
+import { cloneSiteTool } from './clonesite.mjs';
 import { codeModeTools } from './codemode.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, isTitleRequest, loadExtras, extrasOf, extraBlock } from './presets.mjs';
@@ -241,6 +242,12 @@ export const CzekGuard = async (ctx, options) => {
   if (opts.brainstorm !== false && (process.env.CZEK_BRAINSTORM_URL || opts.brainstormUrl)) {
     const plug = await loadPluginApi().catch(() => null);
     if (plug?.tool?.schema) tools.brainstorm = brainstormTool(plug, ctx, { brainstormUrl: () => opts.brainstormUrl || process.env.CZEK_BRAINSTORM_URL });
+  }
+  // clone_site: věrná kopie živého webu jako vzor pro design (Chrome/Edge skrytě → offline/index.html, snímky, design.json), clonesite.mjs;
+  // cloneSite:false vypne. Vždy dostupný (potřebuje jen Chrome/Edge v počítači).
+  if (opts.cloneSite !== false) {
+    const plug = await loadPluginApi().catch(() => null);
+    if (plug?.tool?.schema) tools.clone_site = cloneSiteTool(plug, ctx);
   }
   // Code Mode: MCP servery z codemode.json (czek-ai je tam přesune z konfigurace OpenCode) jako mcp_search + mcp_execute
   // místo desítek samostatných nástrojů; codemode:false vypne, opts.codemodeFile = jiný soubor (testy)

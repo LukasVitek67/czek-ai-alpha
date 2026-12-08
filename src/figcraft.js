@@ -87,8 +87,11 @@ function createServer(o) {
   const token = o.token || crypto.randomBytes(18).toString('hex');
   const tokOk = (t) => { const a = Buffer.from(String(t || '')), b = Buffer.from(token); return a.length === b.length && crypto.timingSafeEqual(a, b); };
   const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+  // Ladění: CZEK_FC_REQLOG=<soubor> = záznam každé požadavku (kdo přišel, co vyšlo, kde stah stihl)
+  const reqLog = process.env.CZEK_FC_REQLOG ? (m) => { try { fs.appendFileSync(process.env.CZEK_FC_REQLOG, new Date().toISOString() + ' ' + m + '\n'); } catch {} } : () => {};
   const srv = http.createServer(async (req, res) => {
     try {
+      reqLog('REQ ' + req.method + ' ' + req.url);
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(String(req.headers.host || ''))) return json(res, 403, { error: 'host' });
       const u = new URL(req.url, 'http://x');
       const seg = u.pathname.split('/');

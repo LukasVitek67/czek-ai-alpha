@@ -209,4 +209,20 @@ assert.equal(p.models[0].key, 'g/b', 'modely podle spotřeby');
 assert.equal(u.allProjects().projects, 2);
 assert.equal(u.project('E:/nic'), null);
 console.log('projekty ok');
+// 8. 12.: czek-site-clone (kopie webu 1:1, nástroj clone_site) a reverse-engineer-anything (REA, MIT, pevný commit) v katalogu cs/en a ve směrovači
+{
+  for (const n of ['czek-site-clone', 'reverse-engineer-anything']) {
+    assert.ok(names.includes(n), n);
+    assert.ok(cat.skills.some((x) => x.name === n && x.summary && x.what), n + ' v katalogu');
+    assert.ok(JSON.parse(fs.readFileSync(path.join(bundle, 'catalog.en.json'), 'utf8')).skills[n]?.summary, n + ' v anglickém katalogu');
+    assert.match(fs.readFileSync(path.join(bundle, 'czek-method', 'SKILL.md'), 'utf8'), new RegExp('`' + n + '`'), n + ' ve směrovači');
+  }
+  const t = fs.readFileSync(path.join(bundle, 'czek-site-clone', 'SKILL.md'), 'utf8');
+  for (const s of ['clone_site', 'desktop.png', 'design.json', 'offline/index.html', 'Compare', 'own content']) assert.ok(t.includes(s), 'czek-site-clone: ' + s);
+  const rea = fs.readFileSync(path.join(bundle, 'reverse-engineer-anything', 'SKILL.md'), 'utf8');
+  assert.match(rea, /^name: reverse-engineer-anything$/m);
+  assert.match(fs.readFileSync(path.join(bundle, 'reverse-engineer-anything', 'LICENSE'), 'utf8'), /^MIT License/);
+  for (const m of rea.matchAll(/\]\((references\/[A-Za-z0-9_.-]+\.md)/g)) assert.ok(fs.existsSync(path.join(bundle, 'reverse-engineer-anything', m[1])), 'REA odkaz ' + m[1]);
+  assert.strictEqual(cat.sources?.rea?.license, 'MIT');
+}
 console.log('skills test OK');

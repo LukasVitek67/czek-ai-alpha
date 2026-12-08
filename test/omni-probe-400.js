@@ -16,6 +16,32 @@ const os = require('os');
 const path = require('path');
 const { OmniRoute } = require('../src/omniroute');
 
+// IT 58: smlouva IT 55/57 – výsledek běhu (pass/error/ms + klíčová čísla) se archivuje do
+// docs/research/…/results/ pod timestampovým názvem (auditovatelnost v read-only reviu) a na startu
+// se promažou leftover tmp složky starší než 2 h (zabité běhy je nestihly smazat).
+const SECRET = /(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{8,}|nvapi-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9_-]{8,})/g;
+const RESULTS_DIR = path.join(__dirname, '..', 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1).replace(SECRET, '***'));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+function sweepStaleTmp(prefix, maxAgeMs = 2 * 3600 * 1000) {
+  try {
+    for (const n of fs.readdirSync(os.tmpdir())) {
+      if (!n.startsWith(prefix)) continue;
+      const p = path.join(os.tmpdir(), n);
+      try { if (Date.now() - fs.statSync(p).mtimeMs > maxAgeMs) fs.rmSync(p, { recursive: true, force: true }); } catch { /* složku právě někdo používá */ }
+    }
+  } catch { /* tmp nedostupné */ }
+}
+sweepStaleTmp('zd-probe400-');
+
+const audit = { at: new Date().toISOString(), test: 'omni-probe-400', pass: false };
+const t0 = Date.now();
+
 const MODELS = {
   reasoner: (b) => (Number(b.max_tokens) < 32
     ? [400, { error: { message: 'max_tokens must be at least 32 for reasoning models' } }]
@@ -106,10 +132,13 @@ const mock = http.createServer((req, res) => {
     assert.ok(/nefunkční 2/.test(joined), 'v souhrnu jsou jen skutečně nefunkční modely');
     assert.ok(!joined.includes('k'.repeat(32)), 'klíč se do logu nedostane');
 
+    audit.pass = true;
+    audit.nums = { probed: res.probed, hits: { ...hits } };
     console.log('omni-probe-400 OK (max_tokens 16: model mlčící na 1 odpoví; 400 na drobný dotaz → druhý pokus, pauza jen po trvalém 400, tělo chyby v logu)');
   } finally {
     mock.closeAllConnections?.();
     await new Promise((r) => mock.close(r));
     fs.rmSync(dir, { recursive: true, force: true });
   }
-})().catch((e) => { console.error(e); process.exitCode = 1; });
+})().catch((e) => { audit.error = String((e && e.message) || e); console.error(e); process.exitCode = 1; })
+  .finally(() => { audit.ms = Date.now() - t0; archiveRun('omni-probe-400', audit); });

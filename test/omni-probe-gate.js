@@ -20,6 +20,25 @@ process.env.ZDARMA_OMNIROUTE_ROOT ||= path.join(os.homedir(), '.local/share/czek
 const arg = (n, d) => { const eq = process.argv.find((a) => a.startsWith('--' + n + '=')); return eq ? eq.split('=')[1] : d; };
 const s10 = (ms) => Math.round(ms / 100) / 10;
 const med = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
+// IT 57: stejná smlouva jako omni-probe-gate-safety/probe-restart (IT 55) – archiv výsledku + úklid tmp.
+const RESULTS_DIR = path.join(ROOT, 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+function sweepStaleTmp(prefix, maxAgeMs = 2 * 3600 * 1000) {
+  try {
+    for (const n of fs.readdirSync(os.tmpdir())) {
+      if (!n.startsWith(prefix)) continue;
+      const p = path.join(os.tmpdir(), n);
+      try { if (Date.now() - fs.statSync(p).mtimeMs > maxAgeMs) fs.rmSync(p, { recursive: true, force: true }); } catch { /* složku právě někdo používá */ }
+    }
+  } catch { /* tmp nedostupné */ }
+}
+sweepStaleTmp('probe-gate-');
 
 // Čelo tieru Max: 6 modelů (strop RACE_TOP = 6). Jeden z nich („die0“) uprostřed rep
 // zemře – mock z něj začne vracet 503. Rest are healthy and fast.
@@ -197,10 +216,12 @@ async function runRep(freshMs) {
     return out;
   } finally {
     if (prev === undefined) delete process.env.ZDARMA_PROBE_FRESH_MS; else process.env.ZDARMA_PROBE_FRESH_MS = prev;
-    try { eng.stop(); } catch {}
+    // IT 57: await stop() (smlouva src/omniroute.js: promise vyřeší, když child opravdu skončí) +
+    // rmSync s opakováním – bez tego ENOTEMPTY z flushe childa nechá probe-gate-* složky v tmp.
+    try { await eng.stop(); } catch {}
     try { mock.closeAllConnections(); } catch {}
     mock.close();
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }
 }
 
@@ -226,9 +247,12 @@ async function runRep(freshMs) {
     },
   };
   res.pass = Object.values(res.gates).every(Boolean);
-  // výchozí výstup do tmp: běh testu nesmí přepsat archivní měření v docs/research (do archivu jen s --out=…)
+  // výchozí výstup do tmp: běh testu nesmí přepsat archivní měření v docs/research (archiv timestampovým
+  // názvem zajišťuje archiveRun níže, --out je jen pro explicitní cíl)
   const out = arg('out', path.join(os.tmpdir(), 'czek-probe-gate.json'));
   fs.writeFileSync(out, JSON.stringify(res, null, 2));
+  // IT 57: plný výsledek ramen+gates+pass se vždy archivuje do docs/research/…/results/ (auditovatelnost, judge IT 54)
+  archiveRun('omni-probe-gate', res);
   console.log(JSON.stringify({ rounds: { A: res.A.rounds, B: res.B.rounds }, probeCalls: { A: res.A.probeCallsTotal, B: res.B.probeCallsTotal }, detectMs: { A: res.A.detectMs, B: res.B.detectMs }, failures: { A: res.A.failuresAfterKill, B: res.B.failuresAfterKill }, stepMsMedian: { A: res.A.stepMsMedian, B: res.B.stepMsMedian }, gates: res.gates, pass: res.pass }, null, 2));
-  process.exit(0);
+  process.exit(res.pass ? 0 : 1);
 })();

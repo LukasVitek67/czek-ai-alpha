@@ -23,12 +23,20 @@ const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config')
   ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_BRIDGE_PORT: String(BRIDGE), ZDARMA_HIDDEN: '1', CZEK_BRIDGE_DEBUG: '1' };
 delete env.OPENCODE_CONFIG_DIR;
 const b64 = (d) => Buffer.from(d).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const findChrome = () => ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', path.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe')].find((p) => fs.existsSync(p));
+// Chrome/Edge: cesty Windows + Linux (systémové balíčky a puppeteer cache, jinak test na Linuxu spadl na assertu)
+const findChrome = () => {
+  const puppeteer = (() => { try { const d = path.join(os.homedir(), '.cache', 'puppeteer', 'chrome');
+    return fs.readdirSync(d).sort().reverse().map((v) => path.join(d, v, 'chrome-linux64', 'chrome')); } catch { return []; } })();
+  return ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', path.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe'),
+    ...puppeteer, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => p && fs.existsSync(p));
+};
 
 (async () => {
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   env.ZDARMA_TEST_MODEL_URL = `http://127.0.0.1:${fake.address().port}/v1/chat/completions`;
-  const app = spawn(require('electron'), ['.', '--password-store=basic'], { cwd: root, env, stdio: 'ignore' });
+  // detached: vlastní procesní skupina, ať kill(-pid) na Linuxu zabije celý strom (main + zygote/GPU + opencode);
+  // bez toho sirotící opencode zdědil sokety mainu a držel je i po zabití (stejný pattern jako app-vault, IT 12)
+  const app = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic']), { cwd: root, env, stdio: 'ignore', detached: process.platform === 'linux' });
   let chrome = null;
   const B = `http://127.0.0.1:${BRIDGE}`;
   try {
@@ -52,7 +60,9 @@ const findChrome = () => ['C:/Program Files/Google/Chrome/Application/chrome.exe
     // stránka mostu v obyčejném Chrome
     const exe = findChrome();
     assert.ok(exe, 'Chrome/Edge pro test');
-    chrome = spawn(exe, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${CHROME_CDP}`, `--user-data-dir=${x('chrome')}`, '--window-size=1280,900', `${B}/${b64(proj)}/session`], { stdio: 'ignore' });
+    // --no-sandbox na Linuxu: Ubuntu 23.10+ ořezává unprivileged user namespaces (AppArmor) → Chrome bez toho padá
+    // na „No usable sandbox!“ (FATAL zygote_host) a CDP neváže; stránka je jen z localhostu, testovací Chrome takže bez sandboxu.
+    chrome = spawn(exe, ['--headless=new', '--disable-gpu', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), `--remote-debugging-port=${CHROME_CDP}`, `--user-data-dir=${x('chrome')}`, '--window-size=1280,900', `${B}/${b64(proj)}/session`], { stdio: 'ignore', detached: process.platform === 'linux' });
     const page = `127.0.0.1:${BRIDGE}`;
     const ev = (js) => Promise.race([cdp.evaluate(CHROME_CDP, page, js), wait(8000).then(() => null)]).catch(() => null);
     let st = null;
@@ -104,7 +114,11 @@ const findChrome = () => ['C:/Program Files/Google/Chrome/Application/chrome.exe
     await cdp.shot(CHROME_CDP, page, path.join(root, 'docs', 'research', '2026-11-26-presets', 'vscode-bridge-chrome.png')).catch(() => {});
     console.log('app-vscode-bridge OK (token, HTML se skriptem, IPC přes most, výběr + přepínač v Chrome, vložení z VS Code, modely /__czek/v1)');
   } finally {
-    for (const c of [chrome, app]) if (c) { try { execFileSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} }
+    // Windows taskkill /T; Linux kill celé skupiny (detached spawn výše) – jinak sirotící opencode/Chrome children
+    for (const c of [chrome, app]) if (c) {
+      try { execFileSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); }
+      catch { try { if (process.platform === 'linux') process.kill(-c.pid, 'SIGKILL'); else c.kill('SIGKILL'); } catch {} }
+    }
     fake.close();
     if (process.env.SHOWLOG) { try { console.log(fs.readFileSync(path.join(ud, 'zdarma.log'), 'utf8').split(/\r?\n/).filter((l) => /most/.test(l)).slice(0, 30).join('\n')); } catch {} }
     setTimeout(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} }, 3000);

@@ -30,7 +30,12 @@ function ingest(dirs) {
   const records = [];
   // klíče z hotového souboru procházejí stejnou normalizací jako nové (ALIASES), jinak by se duplicity v souboru
   // při dalším ingestu zachovaly (IT 38: ernie-5-5-flash-preview zůstal vedle ernie-5.5-flash-preview)
-  for (const [key, runs] of Object.entries(old)) for (const r of runs) records.push({ key: E.modelKey(key), ...r });
+  // IT 56: migrace starých záznamů — úspěch nad strop SLOW_S se ukládá jako neúspěch (ok:false, slow:true),
+  // ať počet ok:true v souboru sedí s tím, co počítá proven() (dřív v souboru byly 2 takové záznamy)
+  for (const [key, runs] of Object.entries(old)) for (const r of runs) {
+    const slow = r.ok && r.wallS != null && r.wallS > E.SLOW_S;
+    records.push({ key: E.modelKey(key), ...r, ...(slow ? { ok: false, slow: true } : {}) });
+  }
   try { records.push(...JSON.parse(fs.readFileSync(SEEDS, 'utf8')).records); } catch {}
   let files = 0;
   for (const d of dirs) {

@@ -6,6 +6,25 @@ const http = require('http');
 const assert = require('assert');
 const { createProxy, listen } = require('../src/proxy');
 
+// IT 59: smlouva IT 55/57/58 – výsledek běhu (pass/error/ms + klíčová čísla) se archivuje do
+// docs/research/…/results/ pod timestampovým názvem (auditovatelnost v read-only reviu). Archivuje
+// se přes process.on('exit') na KAŽDÉ cestě ukončení – pokrývá i process.exit(0)/exit(1) a selhání
+// symetricky; chybí-li success marker, v archivu je pass:false + error.
+const fs = require('fs');
+const path = require('path');
+const SECRET = /(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{8,}|nvapi-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9_-]{8,})/g;
+const RESULTS_DIR = path.join(__dirname, '..', 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1).replace(SECRET, '***'));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+const audit = { at: new Date().toISOString(), test: 'omni-stream', pass: false };
+const t0 = Date.now();
+process.on('exit', (code) => { audit.ms = Date.now() - t0; if (!audit.pass && !audit.error) audit.error = `test neskončil success markerem (exit code ${code})`; archiveRun('omni-stream', audit); });
+
 const sse = (res, chunks) => {
   res.writeHead(200, { 'content-type': 'text/event-stream' });
   for (const c of chunks) res.write(`data: ${typeof c === 'string' ? c : JSON.stringify(c)}\n\n`);
@@ -100,5 +119,6 @@ const SCENARIOS = {
   assert.equal(t.calls.length, 0);
 
   server.close(); up.close();
+  audit.pass = true;
   console.log('omni-stream OK');
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { audit.error = String((e && e.message) || e); console.error(e); process.exit(1); });

@@ -5,6 +5,25 @@ const assert = require('assert');
 const http = require('http');
 const { createRaceProxy } = require('../src/race');
 
+// IT 59: smlouva IT 55/57/58 – výsledek běhu (pass/error/ms + klíčová čísla) se archivuje do
+// docs/research/…/results/ pod timestampovým názvem (auditovatelnost v read-only reviu). Archivuje
+// se přes process.on('exit') na KAŽDÉ cestě ukončení – pokrývá i process.exit(0)/exit(1) a selhání
+// symetricky; chybí-li success marker, v archivu je pass:false + error.
+const fs = require('fs');
+const path = require('path');
+const SECRET = /(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{8,}|nvapi-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9_-]{8,})/g;
+const RESULTS_DIR = path.join(__dirname, '..', 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1).replace(SECRET, '***'));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+const audit = { at: new Date().toISOString(), test: 'race-hedge', pass: false };
+const t0 = Date.now();
+process.on('exit', (code) => { audit.ms = Date.now() - t0; if (!audit.pass && !audit.error) audit.error = `test neskončil success markerem (exit code ${code})`; archiveRun('race-hedge', audit); });
+
 const sse = (o) => `data: ${typeof o === 'string' ? o : JSON.stringify(o)}\n\n`;
 let delays = {};
 let hits = [];
@@ -80,6 +99,8 @@ const up = http.createServer((req, res) => {
   assert.ok(g3 >= 1900 && g3 < 2600, 'learned hedge = lower bound 2 s for a fast leader: ' + g3 + ' ms');
   assert.ok(hedged.stats.calls < conc.stats.calls * 2, 'stats count requests');
   up.closeAllConnections?.(); up.close();
+  audit.pass = true;
+  audit.nums = { hedgeCalls, concCalls, gapMs: gap, learnedGapMs: g3 };
   console.log(`race-hedge OK (zdravý vedoucí 1 dotaz na krok místo 2: ${hedgeCalls} vs ${concCalls} za 5 kroků; mlčící vedoucí → druhý po ${gap} ms; vypadlý → hned; naučený odstup ${g3} ms)`);
   process.exit(0);
-})().catch((e) => { console.error('race-hedge FAILED:', e.message); process.exit(1); });
+})().catch((e) => { audit.error = String((e && e.message) || e); console.error('race-hedge FAILED:', e.message); process.exit(1); });

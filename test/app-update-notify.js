@@ -7,11 +7,13 @@
 //   OPENCODE_BIN=<opencode> node test/app-update-notify.js
 'use strict';
 const assert = require('assert');
-const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http'); const crypto = require('crypto');
+const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http'); const crypto = require('crypto'); const net = require('net');
 const { spawn, execFileSync } = require('child_process');
 const cdp = require('./app-cdp');
 
-const CDP = 9383, OC_PORT = 4477;
+// Vlastní porty (pravidlo „vlastní porty“): dřív 4477/9383 držel pozůstalý cizí opencode → appka ho přebrala,
+// CDP appky nevázl a test visel ~17 min bez jediného hlášení.
+const CDP = 9393, OC_PORT = 4493;
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-updnotify-'));
@@ -43,9 +45,12 @@ async function runApp(kind, until) {
   const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_BRIDGE_PORT: '4478', ZDARMA_HIDDEN: '1',
     CZEK_UPDATE_KIND: kind, CZEK_UPDATE_API: `http://127.0.0.1:${gh.address().port}/api`, CZEK_UPDATE_WEB: 'http://127.0.0.1:9', CZEK_UPDATE_DELAY_MS: '1500', TEMP: tmp, TMP: tmp, CZEK_DESKTOP_DIR: x('desk') };
   delete env.OPENCODE_CONFIG_DIR; delete env.CZEK_NO_AUTO_UPDATE;
-  const app = spawn(require('electron'), ['.', '--password-store=basic', `--remote-debugging-port=${CDP}`], { cwd: root, env, stdio: 'ignore' });
+  // detached: vlastní procesní skupina, ať kill(-pid) na Linuxu zabije celý strom (main + zygote/GPU + opencode);
+  // bez toho sirotící opencode zdědil sokety mainu a držel je i po zabití (stejný pattern jako app-vault, IT 12)
+  const app = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform === 'linux' });
   try { return await until(); } finally {
-    try { execFileSync('taskkill', ['/pid', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+    try { execFileSync('taskkill', ['/pid', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); }
+    catch { try { if (process.platform === 'linux') process.kill(-app.pid, 'SIGKILL'); else app.kill('SIGKILL'); } catch {} }
     await wait(2500);
   }
 }
@@ -56,6 +61,9 @@ const CARD = `(() => { const c = document.querySelector('[data-czek-upgrade]'); 
 const card = async (re) => { let t = null; for (let i = 0; i < 150; i++) { t = await ev(CARD); if (t && re.test(t.title || '')) return t; await wait(1000); } return t; };
 
 (async () => {
+  // Obsazený CDP/OC port → appka by visela bez hlášení (převzala by cizí opencode, vlastní CDP by nevázl) → raději hned padnout.
+  const taken = (port) => new Promise((r) => { const s = net.createServer(); s.once('error', () => r(true)); s.listen(port, '127.0.0.1', () => s.close(() => r(false))); });
+  for (const p of [CDP, OC_PORT]) if (await taken(p)) { console.error(`port ${p} je obsazený – uvolni ho nebo v testu změň port (jinak test visí)`); try { fs.rmSync(base, { recursive: true, force: true }); } catch {} process.exit(1); }
   await new Promise((r) => gh.listen(0, '127.0.0.1', r));
   const port = gh.address().port;
   try {

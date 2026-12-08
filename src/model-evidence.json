@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06T16:22:06.592Z",
+ "updated": "2026-12-07T09:32:59.754Z",
  "maxAgeDays": 45,
  "minRate": 0.5,
  "models": {
@@ -290,11 +290,12 @@
     "source": "docs/research/2026-11-22-claude-e2e/results/e2e-feature-zai-glm-4.5-flash.json"
    },
    {
-    "ok": true,
+    "ok": false,
     "wallS": 795.8,
     "fixture": "session",
     "at": "2026-11-25T20:00:00.524Z",
-    "source": "docs/research/2026-11-22-claude-e2e/results/czek-session-zdarma-max-session-0.15.42.json"
+    "source": "docs/research/2026-11-22-claude-e2e/results/czek-session-zdarma-max-session-0.15.42.json",
+    "slow": true
    },
    {
     "ok": true,
@@ -302,6 +303,34 @@
     "fixture": "bugfix",
     "at": "2026-12-06T15:09:22.044Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-5-flash-IT46-run1.json"
+   },
+   {
+    "ok": true,
+    "wallS": 50.6,
+    "fixture": "bugfix",
+    "at": "2026-12-07T02:43:33.037Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-5-flash-IT53-run1.json"
+   },
+   {
+    "ok": true,
+    "wallS": 45.8,
+    "fixture": "bugfix",
+    "at": "2026-12-07T02:45:03.584Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-5-flash-IT53-run2.json"
+   },
+   {
+    "ok": true,
+    "wallS": 300.5,
+    "fixture": "bugfix",
+    "at": "2026-12-07T05:35:44.714Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-5-flash-IT56-run3.json"
+   },
+   {
+    "ok": true,
+    "wallS": 175.3,
+    "fixture": "bugfix",
+    "at": "2026-12-07T09:24:34.131Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-5-flash-IT60-run4.json"
    }
   ],
   "particle-1": [
@@ -589,11 +618,12 @@
   ],
   "glm-5.3-flash": [
    {
-    "ok": true,
+    "ok": false,
     "wallS": 780.8,
     "fixture": "bugfix",
     "at": "2026-11-25T21:27:31.293Z",
-    "source": "docs/research/model-evidence-runs/2026-11-25/e2e-bugfix-nvidia-z-ai_glm-5.3-flash.json"
+    "source": "docs/research/model-evidence-runs/2026-11-25/e2e-bugfix-nvidia-z-ai_glm-5.3-flash.json",
+    "slow": true
    },
    {
     "ok": false,

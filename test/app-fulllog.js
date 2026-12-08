@@ -8,8 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
-const { makeReplica, launch } = require('./app-replica');
+const { makeReplica, launch, killTree } = require('./app-replica');
 const cdp = require('./app-cdp');
 const { KEY_RES } = require('../src/fullLog');
 
@@ -83,7 +82,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.deepStrictEqual(missing, [], 'missing in full log: ' + missing.join(', '));
     console.log('app-fulllog OK');
   } finally {
-    if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { child.kill('SIGKILL'); } catch {} }
+    killTree(child);
     setTimeout(() => { try { fs.rmSync(rep.base, { recursive: true, force: true }); fs.rmSync(work, { recursive: true, force: true }); } catch {} }, 3000);
   }
 })().catch((e) => { console.error(e.message || e); process.exitCode = 1; });

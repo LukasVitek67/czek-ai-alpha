@@ -1211,6 +1211,34 @@
       ],
       "needs": ""
     },
+    "czek-site-clone": {
+      "badge": "1:1 copy",
+      "summary": "faithful copy of a live site as a reference: screenshots, offline page, every color, font, spacing and shadow in design.json",
+      "what": "The clone_site tool opens a site in a hidden Chrome/Edge, runs its JavaScript, scrolls the page and saves an offline copy (opens from disk almost pixel for pixel), full-page desktop and phone screenshots and design.json with every color, font, size, radius, shadow, spacing, CSS variable and breakpoint. The skill explains how to build your own page with your own content from it and check it against the screenshot.",
+      "when": [
+        "You want a page \"like site X\" or an exact copy of the look.",
+        "A redesign based on an existing site with exact values."
+      ],
+      "examples": [
+        "Copy the design of https://… and build me a site from it with my content.",
+        "I want the same look as this site, 1:1."
+      ],
+      "needs": "Chrome or Edge on the PC (czek-ai finds it itself)"
+    },
+    "reverse-engineer-anything": {
+      "badge": "REA",
+      "summary": "reverse engineering of apps, sites and binaries: how a feature works, evidence, reconstruction (REA, MIT)",
+      "what": "REA (morluto/rea): a method and tools for reverse engineering native apps, Electron/JavaScript packages, Android, firmware and websites. The agent finds out how a feature works, shows the evidence and helps build it. Full power with the REA MCP server (npx rea-agents setup); without it the skill gives the method and uses the tools already on the PC.",
+      "when": [
+        "You want to understand how another app or site works.",
+        "Comparing versions, searching a package or bundle."
+      ],
+      "examples": [
+        "Find out how this Electron app stores its settings (reverse-engineer-anything).",
+        "How does the login on this site work? Show evidence from the code."
+      ],
+      "needs": "optionally the REA MCP server (npx rea-agents setup)"
+    },
     "improve-ui": {
       "badge": "improve UI",
       "summary": "finds what hurts most on an existing screen and improves it step by step with a plan",

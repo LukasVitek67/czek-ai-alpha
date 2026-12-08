@@ -3,6 +3,25 @@
 'use strict';
 const assert = require('assert');
 const { OmniRoute } = require('../src/omniroute');
+
+// IT 59: smlouva IT 55/57/58 – výsledek běhu (pass/error/ms + klíčová čísla) se archivuje do
+// docs/research/…/results/ pod timestampovým názvem (auditovatelnost v read-only reviu). Archivuje
+// se přes process.on('exit') na KAŽDÉ cestě ukončení – pokrývá i process.exit(0)/exit(1) a selhání
+// symetricky; chybí-li success marker, v archivu je pass:false + error.
+const fs = require('fs');
+const path = require('path');
+const SECRET = /(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{8,}|nvapi-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9_-]{8,})/g;
+const RESULTS_DIR = path.join(__dirname, '..', 'docs/research/loop-czek-perf-qwen4/results');
+function archiveRun(name, payload) {
+  try {
+    const ts = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS_DIR, `${name}-${ts}.json`), JSON.stringify(payload, null, 1).replace(SECRET, '***'));
+  } catch { /* archiv je best-effort – kvůli FS ať test nepadá */ }
+}
+const audit = { at: new Date().toISOString(), test: 'omni-dead', pass: false };
+const t0 = Date.now();
+process.on('exit', (code) => { audit.ms = Date.now() - t0; if (!audit.pass && !audit.error) audit.error = `test neskončil success markerem (exit code ${code})`; archiveRun('omni-dead', audit); });
 const o = new OmniRoute({ dataDir: '.' });
 o.nodeToProvider = new Map([['n-hf', 'huggingface'], ['n-nv', 'nvidia'], ['n-kilo', 'kilo']]);
 o.baseLists = new Map([['zdarma-max', [
@@ -107,8 +126,9 @@ assert.ok(dBare.deadProviders.has('huggingface'), 'huggingface 402 se počítá 
   await o3.speedStats(now);
   assert.strictEqual(o3.speedDiag.skipped['openai-compatible-chat-zz'], 1);
   assert.strictEqual(o3.speedDiag.skipped['n-nv'], 3, 'řádky z callHist bez mapy se počítají také');
+  audit.pass = true;
   console.log('omni-dead OK');
-})().catch((e) => { console.error(e); process.exitCode = 1; });
+})().catch((e) => { audit.error = String((e && e.message) || e); console.error(e); process.exitCode = 1; });
 // 402 (bez kreditu) platí 3 dny, 404 jen 6 h
 {
   const H = 3600e3;

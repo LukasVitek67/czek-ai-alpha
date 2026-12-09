@@ -1100,9 +1100,34 @@ html.czek-fc-open body{margin-right:var(--czek-fc-w,50vw)!important;width:auto!i
 [data-czek-fc] iframe{flex:1;width:100%;border:0;background:#2c2c2c}
 [data-czek-fc] .fc-msg{flex:1;display:grid;place-items:center;padding:24px;text-align:center;font:13px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base,#a0a0a0)}
 [data-czek-fc] .fc-grip{position:absolute;left:-3px;top:0;bottom:0;width:6px;cursor:col-resize}
-[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
+[data-czek-hdr]{display:flex;flex-shrink:0;align-items:center;gap:6px;-webkit-app-region:no-drag;app-region:no-drag}
+body>[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45}
+[data-czek-fc-btn]{order:2;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-fc-btn]:hover,[data-czek-fc-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
 html.czek-fc-open [data-czek-fc-btn]{display:none}`;
+// Tlačítka czek-ai patří do hlavičky OpenCode do toku (dřív position:fixed → překryla „Nová relace“ a další prvky).
+// Hlavička se překresluje, proto slot hlídá MutationObserver; bez hlavičky zůstane tlačítko plovoucí (záloha).
+const hdrBtns = [];
+function placeHeaderBtns() {
+  const row = document.querySelector('header[data-slot="titlebar-v2"] > div');
+  if (!row) { for (const b of hdrBtns) if (!b.isConnected) document.body.append(b); return; }
+  let slot = row.querySelector(':scope > [data-czek-hdr]');
+  if (!slot) { slot = document.createElement('div'); slot.setAttribute('data-czek-hdr', ''); }
+  const kids = [...row.children].filter((c) => c !== slot);
+  const right = kids[kids.length - 1] || null;
+  if (slot.parentNode !== row || slot.nextElementSibling !== right) row.insertBefore(slot, right);
+  for (const b of hdrBtns) if (b.parentNode !== slot) slot.append(b);
+}
+let hdrQueued = false;
+function headerBtn(btn) {
+  hdrBtns.push(btn); placeHeaderBtns();
+  if (hdrBtns.length > 1) return;
+  new MutationObserver(() => {
+    if (hdrQueued) return; hdrQueued = true;
+    requestAnimationFrame(() => { hdrQueued = false; const s = document.querySelector('header[data-slot="titlebar-v2"] > div > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
 function initFigcraftDock() {
   if (window.__CZEK_WEB__) return; // ve VS Code (webový most) agent rám panelu nevidí → jen v okně czek-ai
   const style = document.createElement('style');
@@ -1121,7 +1146,7 @@ function initFigcraftDock() {
   const grip = el('div', 'fc-grip');
   dock.append(grip, bar, body);
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-fc-btn', ''); btn.textContent = T('oc.fcTitle'); btn.title = T('oc.fcBtnTitle');
-  document.body.append(dock, btn);
+  document.body.append(dock); headerBtn(btn);
   let frame = null; let url = null;
   const mount = (u) => {
     if (!u) return;
@@ -1177,7 +1202,8 @@ html.czek-br-open body{margin-right:var(--czek-br-w,48vw)!important;width:auto!i
 [data-czek-br] .br-done{all:unset;flex:none;height:28px;padding:0 12px;border-radius:7px;background:var(--text-strong,#ededed);color:var(--background-base,#0c0c0c);font:600 12px/28px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-br] .br-view{flex:1;display:grid;place-items:center;padding:24px;text-align:center;font:13px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base,#a0a0a0)}
 [data-czek-br] .br-grip{position:absolute;left:-3px;top:0;bottom:0;width:6px;cursor:col-resize}
-[data-czek-br-btn]{position:fixed;top:12px;right:var(--czek-br-btn-r,140px);z-index:45;display:inline-flex;align-items:center;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
+body>[data-czek-br-btn]{position:fixed;top:12px;right:var(--czek-br-btn-r,140px);z-index:45}
+[data-czek-br-btn]{order:1;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-br-btn]:hover,[data-czek-br-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
 html.czek-br-open [data-czek-br-btn],html.czek-fc-open [data-czek-br-btn]{display:none}`;
 function initBrowserDock() {
@@ -1202,7 +1228,7 @@ function initBrowserDock() {
   const grip = el('div', 'br-grip');
   dock.append(grip, bar, hand, view);
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-br-btn', ''); btn.textContent = T('oc.brTitle'); btn.title = T('oc.brBtnTitle');
-  document.body.append(dock, btn);
+  document.body.append(dock); headerBtn(btn);
   const fcBtn = () => document.querySelector('[data-czek-fc-btn]');
   const placeBtn = () => { const f = fcBtn(); root.style.setProperty('--czek-br-btn-r', (f && f.offsetWidth ? 56 + f.offsetWidth + 8 : 56) + 'px'); };
   const isOpen = () => root.classList.contains('czek-br-open');

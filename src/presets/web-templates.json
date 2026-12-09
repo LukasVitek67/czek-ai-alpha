@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "note": "Galerie šablon webu (uživatel 9. 12.: „website presety jako z Framer“). Jen typy webů a struktura sekcí podle běžných kategorií (Framer Marketplace: Portfolio, SaaS, Agency, Ecommerce, Restaurants, Blogs, Events, Resume, Services, Apps) – žádný obsah ani vzhled cizích šablon. Klik v galerii (src/ocPreload.js initWebTemplates) zapne preset web-design a vloží do promptu zadání ze sekcí a stylu. layout = bloky náhledu (wireframe).",
+  "templates": [
+    {
+      "id": "portfolio",
+      "color": "#C8552B",
+      "name": { "cs": "Portfolio", "en": "Portfolio" },
+      "tag": { "cs": "Designér, fotograf, tvůrce", "en": "Designer, photographer, maker" },
+      "layout": ["nav", "hero-big", "gallery", "quote", "list", "cta", "footer"],
+      "sections": {
+        "cs": ["navigace se jménem", "úvod: velké jméno a jedna věta, co dělám", "výběr prací (mřížka projektů s náhledem a rokem)", "krátce o mně", "služby nebo dovednosti", "kontakt s výrazným odkazem na e-mail", "patička se sítěmi"],
+        "en": ["nav with name", "intro: large name and one line on what I do", "selected work (project grid with thumbnail and year)", "short about", "services or skills", "contact with a prominent e-mail link", "footer with socials"]
+      },
+      "style": {
+        "cs": "práce je hlavní, rozhraní ustupuje: hodně prostoru, výrazná typografie jména, střídmé barvy, plynulé přechody mezi projekty",
+        "en": "the work leads and the UI steps back: generous space, bold name typography, restrained colour, smooth project transitions"
+      }
+    },
+    {
+      "id": "saas",
+      "color": "#2D6BE0",
+      "name": { "cs": "SaaS / startup", "en": "SaaS / startup" },
+      "tag": { "cs": "Produkt, aplikace, služba", "en": "Product, app, service" },
+      "layout": ["nav", "hero-split", "logos", "bento", "stats", "pricing", "faq", "cta", "footer"],
+      "sections": {
+        "cs": ["navigace s tlačítkem Vyzkoušet", "hero: přínos jednou větou, podnadpis, hlavní tlačítko a náhled produktu", "loga zákazníků nebo čísla důvěry", "funkce (bento mřížka s ukázkami)", "jak to funguje ve 3 krocích", "reference", "ceník (3 tarify, prostřední zvýrazněný)", "časté dotazy", "závěrečná výzva", "patička"],
+        "en": ["nav with a Try it button", "hero: value in one line, subheading, primary button and product preview", "customer logos or trust numbers", "features (bento grid with previews)", "how it works in 3 steps", "testimonials", "pricing (3 plans, middle highlighted)", "FAQ", "closing call to action", "footer"]
+      },
+      "style": {
+        "cs": "čisté a sebevědomé: ostré rozhraní produktu jako hlavní obraz, jedna akcentní barva, krátké texty, žádné generické ilustrace",
+        "en": "clean and confident: a crisp product UI as the main image, one accent colour, short copy, no generic illustrations"
+      }
+    },
+    {
+      "id": "agency",
+      "color": "#2A8A5C",
+      "name": { "cs": "Agentura / studio", "en": "Agency / studio" },
+      "tag": { "cs": "Kreativní tým, služby", "en": "Creative team, services" },
+      "layout": ["nav", "hero-big", "cards2", "grid3", "team", "quote", "form", "footer"],
+      "sections": {
+        "cs": ["navigace", "hero: výrazné prohlášení studia", "vybrané zakázky (velké karty s výsledkem)", "služby", "jak pracujeme (proces)", "tým", "reference klientů", "poptávkový formulář", "patička s adresou"],
+        "en": ["nav", "hero: a bold studio statement", "selected cases (large cards with results)", "services", "how we work (process)", "team", "client testimonials", "enquiry form", "footer with address"]
+      },
+      "style": {
+        "cs": "s osobností: odvážná typografie, nečekaná kompozice, zakázky ukazují výsledek, ne jen obrázek",
+        "en": "full of character: daring typography, unexpected composition, cases show results, not just images"
+      }
+    },
+    {
+      "id": "shop",
+      "color": "#C98A14",
+      "name": { "cs": "E-shop / produkt", "en": "Shop / product" },
+      "tag": { "cs": "Prodej, značka, katalog", "en": "Sales, brand, catalogue" },
+      "layout": ["nav", "hero-split", "products", "cards2", "quote", "faq", "footer"],
+      "sections": {
+        "cs": ["navigace s košíkem", "hero s hlavním produktem a cenou", "nejprodávanější produkty (karty s cenou a tlačítkem do košíku)", "proč my (doprava, vrácení, kvalita)", "recenze zákazníků", "časté dotazy k nákupu", "newsletter", "patička s obchodními podmínkami"],
+        "en": ["nav with cart", "hero with the main product and price", "best sellers (cards with price and add-to-cart)", "why us (shipping, returns, quality)", "customer reviews", "purchase FAQ", "newsletter", "footer with terms"]
+      },
+      "style": {
+        "cs": "produkt v hlavní roli: velké fotky, jasné ceny, klidné pozadí, rychlá cesta do košíku",
+        "en": "product first: large photos, clear prices, calm background, a fast path to the cart"
+      }
+    },
+    {
+      "id": "restaurant",
+      "color": "#C2362F",
+      "name": { "cs": "Restaurace / kavárna", "en": "Restaurant / café" },
+      "tag": { "cs": "Menu, rezervace, atmosféra", "en": "Menu, booking, atmosphere" },
+      "layout": ["nav", "hero", "menu", "gallery", "schedule", "map", "footer"],
+      "sections": {
+        "cs": ["navigace s tlačítkem Rezervovat", "hero s atmosférickou fotkou a názvem", "menu (kategorie, jídla, ceny)", "galerie prostoru a jídla", "otevírací doba", "rezervace nebo telefon", "mapa a adresa", "patička"],
+        "en": ["nav with a Book button", "hero with an atmospheric photo and name", "menu (categories, dishes, prices)", "gallery of the space and food", "opening hours", "booking or phone", "map and address", "footer"]
+      },
+      "style": {
+        "cs": "teplá a smyslová: barvy a písmo podle charakteru podniku, velké fotky, menu čitelné i na mobilu",
+        "en": "warm and sensory: colour and type matching the place, large photos, a menu readable on phones"
+      }
+    },
+    {
+      "id": "blog",
+      "color": "#5A6878",
+      "name": { "cs": "Blog / magazín", "en": "Blog / magazine" },
+      "tag": { "cs": "Články, newsletter", "en": "Articles, newsletter" },
+      "layout": ["nav", "hero-split", "list", "grid3", "cta", "footer"],
+      "sections": {
+        "cs": ["navigace s kategoriemi", "hlavní článek (velký náhled)", "nejnovější články (seznam s datem a časem čtení)", "kategorie", "o autorovi nebo redakci", "přihlášení k newsletteru", "patička"],
+        "en": ["nav with categories", "featured article (large preview)", "latest articles (list with date and read time)", "categories", "about the author or team", "newsletter sign-up", "footer"]
+      },
+      "style": {
+        "cs": "čtení na prvním místě: pohodlná šířka textu, výrazná sazba nadpisů, střídmé barvy, rychlé načítání",
+        "en": "reading first: comfortable measure, strong headline typesetting, restrained colour, fast loading"
+      }
+    },
+    {
+      "id": "event",
+      "color": "#0F8584",
+      "name": { "cs": "Akce / konference", "en": "Event / conference" },
+      "tag": { "cs": "Program, řečníci, vstupenky", "en": "Agenda, speakers, tickets" },
+      "layout": ["nav", "hero", "stats", "team", "schedule", "pricing", "map", "footer"],
+      "sections": {
+        "cs": ["navigace s tlačítkem Vstupenky", "hero: název, datum, místo, odpočet", "čísla akce", "řečníci nebo účinkující", "program po hodinách", "vstupenky (typy a ceny)", "místo konání s mapou", "partneři", "patička"],
+        "en": ["nav with a Tickets button", "hero: name, date, venue, countdown", "event numbers", "speakers or performers", "hour-by-hour agenda", "tickets (types and prices)", "venue with map", "partners", "footer"]
+      },
+      "style": {
+        "cs": "energická: silná barva akce, velké datum, přehledný program, výzva ke koupi vstupenky stále po ruce",
+        "en": "energetic: a strong event colour, a big date, a clear agenda, the ticket CTA always at hand"
+      }
+    },
+    {
+      "id": "personal",
+      "color": "#8B6F47",
+      "name": { "cs": "Osobní web / CV", "en": "Personal site / CV" },
+      "tag": { "cs": "Životopis, odkazy, kontakt", "en": "Résumé, links, contact" },
+      "layout": ["nav", "hero-split", "list", "grid3", "form", "footer"],
+      "sections": {
+        "cs": ["jméno a fotka", "krátké představení", "zkušenosti (časová osa)", "projekty nebo dovednosti", "vzdělání", "kontakt a odkazy (LinkedIn, GitHub)", "ke stažení CV"],
+        "en": ["name and photo", "short introduction", "experience (timeline)", "projects or skills", "education", "contact and links (LinkedIn, GitHub)", "CV download"]
+      },
+      "style": {
+        "cs": "osobní a jednoduchá: jedna stránka, přehledná časová osa, jeden akcent, působí lidsky, ne jako šablona",
+        "en": "personal and simple: one page, a clear timeline, one accent, feels human rather than templated"
+      }
+    },
+    {
+      "id": "local",
+      "color": "#7A4FB5",
+      "name": { "cs": "Místní služba", "en": "Local service" },
+      "tag": { "cs": "Řemeslník, salon, ordinace", "en": "Trades, salon, clinic" },
+      "layout": ["nav", "hero-split", "grid3", "gallery", "quote", "pricing", "form", "footer"],
+      "sections": {
+        "cs": ["navigace s telefonem", "hero: co děláme a kde, tlačítko Objednat", "služby s cenou od", "ukázky práce (před a po)", "recenze zákazníků", "ceník", "objednávkový formulář nebo kalendář", "kontakt, mapa, otevírací doba"],
+        "en": ["nav with phone", "hero: what we do and where, a Book button", "services with starting prices", "work samples (before and after)", "customer reviews", "price list", "booking form or calendar", "contact, map, hours"]
+      },
+      "style": {
+        "cs": "důvěryhodná a praktická: telefon a objednání hned vidět, skutečné fotky práce, jasné ceny",
+        "en": "trustworthy and practical: phone and booking visible at once, real work photos, clear prices"
+      }
+    },
+    {
+      "id": "app",
+      "color": "#B54F7A",
+      "name": { "cs": "Mobilní aplikace", "en": "Mobile app" },
+      "tag": { "cs": "Stažení z obchodu", "en": "Store download" },
+      "layout": ["nav", "hero-phone", "grid3", "cards2", "quote", "cta", "footer"],
+      "sections": {
+        "cs": ["navigace", "hero s telefonem a tlačítky App Store / Google Play", "hlavní funkce (3 až 4 s obrazovkami)", "jak začít", "recenze a hodnocení", "závěrečná výzva ke stažení", "patička"],
+        "en": ["nav", "hero with a phone and App Store / Google Play buttons", "key features (3 to 4 with screens)", "how to start", "reviews and ratings", "closing download call", "footer"]
+      },
+      "style": {
+        "cs": "hravá, ale přehledná: obrazovky aplikace jako hlavní obraz, barva aplikace, krátké texty",
+        "en": "playful but clear: app screens as the main image, the app's colour, short copy"
+      }
+    }
+  ]
+}

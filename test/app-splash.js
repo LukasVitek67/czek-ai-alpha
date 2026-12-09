@@ -17,7 +17,7 @@ const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), proces
 const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
 const shots = process.env.SPLASH_SHOTS || x('shots');
 fs.mkdirSync(shots, { recursive: true }); // SPLASH_SHOTS zvenku nemusí existovat → první snímek padal na ENOENT
-const cdpPort = 9339;
+const cdpPort = Number(process.env.SPLASH_CDP_PORT) || 9339; // jiný port, když 9339 drží mrtvá zásuvka (Windows)
 const env = {
   ...process.env,
   ZDARMA_USER_DATA: x('userdata'), XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),

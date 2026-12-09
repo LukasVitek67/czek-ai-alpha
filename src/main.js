@@ -1618,6 +1618,7 @@ ipcMain.on('oc:prefs', (e) => {
       modelPopupWidth: Number(settings.modelPopupWidth) || 680,
       modelPopupHeight: Number(settings.modelPopupHeight) || 560,
       presets: settings.presets !== false ? uiPresets() : [],
+      webTemplates: settings.presets !== false ? uiWebTemplates() : [],
       teacher: settings.teacher !== false && opencode.teacherAvailable(),
     }
     : {};
@@ -1680,6 +1681,14 @@ ipcMain.handle('presets:extras:set', (e, d) => {
   return { extras, explicit: true };
 });
 // Presety chatu pro výběr v nové relaci (src/presets): jen ty s plánem (= agent v konfiguraci OpenCode) + obecný chat
+// Galerie šablon webu (src/presets/web-templates.json) pro výběr presetu web-design; přeložené předem (preload je v sandboxu).
+function uiWebTemplates() {
+  try {
+    const spec = JSON.parse(fs.readFileSync(path.join(__dirname, 'presets', 'web-templates.json'), 'utf8'));
+    const L = (o) => (o && (o[I18N.lang] || o.en || o.cs)) || '';
+    return (spec.templates || []).map((t) => ({ id: t.id, color: t.color, name: L(t.name), tag: L(t.tag), layout: t.layout || [], sections: L(t.sections) || [], style: L(t.style) }));
+  } catch { return []; }
+}
 function uiPresets() {
   try {
     return opencode.presetsData(I18N.lang, settings.customPresets).filter((p) => p.plan || p.agent === 'build')

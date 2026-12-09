@@ -272,6 +272,8 @@ function initActive() {
   style.textContent = '@keyframes zdarmaPulse{0%,100%{opacity:1}50%{opacity:.25}}[data-zdarma-active] .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:middle}';
   document.head.append(style);
   let tick = 0;
+  // uživatel 9. 12.: „ať je vidět přesně jaký model aktuálně pracuje, stačí drobně pod chatem“ → řádek pod polem promptu
+  const formOf = () => (document.querySelector('[aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form') || null;
   const update = async () => {
     let a = null;
     try { a = await ipcRenderer.invoke('oc:active'); } catch {}
@@ -286,26 +288,27 @@ function initActive() {
       btn.after(kb);
     }
     let pill = document.querySelector('[data-zdarma-active]');
-    if (!btn || !a) { pill?.remove(); return false; }
-    if (!pill || pill.previousElementSibling !== btn) {
+    const form = formOf();
+    if (!form || !a) { pill?.remove(); return false; }
+    if (!pill || pill.previousElementSibling !== form) {
       pill?.remove();
-      pill = el('span', 'text-12-regular text-text-weak');
+      pill = el('div', 'text-text-weak');
       pill.setAttribute('data-zdarma-active', '');
-      pill.style.cssText = 'display:inline-flex;align-items:center;white-space:nowrap;margin-left:6px;max-width:340px;overflow:hidden;text-overflow:ellipsis';
-      btn.after(pill);
+      pill.style.cssText = 'display:flex;align-items:center;min-width:0;margin:6px 6px 0;font-size:11.5px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85';
+      form.after(pill);
     }
     const c = a.current?.[0];
-    const short = (k) => String(k || '').slice(String(k || '').indexOf('/') + 1);
     const dot = el('span', 'dot');
     let text;
     if (c) {
       dot.style.background = '#3fb86b';
       dot.style.animation = 'zdarmaPulse 1.2s ease-in-out infinite';
-      text = `${short(c.model)} · ${c.providerName} · ${Math.round((a.now - c.since) / 1000)} s`;
+      const more = (a.current?.length || 0) > 1 ? ` · ${T('oc.mlRace', { n: a.current.length - 1 })}` : '';
+      text = `${T('oc.mlNow')}: ${c.model} · ${c.providerName} · ${Math.round((a.now - c.since) / 1000)} s${more}`;
       pill.title = T('oc.now', { model: c.model }) + (c.tier ? T('oc.nowTier', { t: a.tierNames[c.tier] || c.tier }) : '');
     } else if (a.last) {
       dot.style.background = a.last.ok ? '#8a8a8a' : '#e5534b';
-      text = a.last.ok ? T('oc.lastShort', { model: short(a.last.model), prov: a.last.providerName }) : T('oc.error', { e: a.last.error || '' });
+      text = a.last.ok ? `${T('oc.mlLast')}: ${a.last.model} · ${a.last.providerName}` : T('oc.error', { e: a.last.error || '' });
       pill.title = a.last.ok ? T('oc.last', { model: a.last.model, s: (a.last.ms / 1000).toFixed(1) }) : (a.last.error || '');
     } else if (!a.fullAuto) { pill.remove(); return false; }
     const parts = text ? [dot, document.createTextNode(text)] : [];
@@ -628,7 +631,32 @@ const PRESET_CSS = `
 [data-czek-presets] .cp-add:hover .cp-name{color:var(--text-strong,#ededed)}
 @media (max-height:720px){[data-czek-presets] .cp-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}[data-czek-presets] .cp-desc,[data-czek-presets] .cp-hint{display:none}[data-czek-presets] .cp-opt{grid-template-columns:8px minmax(0,1fr);height:32px}[data-czek-presets] .cp-name{overflow:hidden;text-overflow:ellipsis}}
 @media (max-height:720px){[data-czek-presets] .cp-cell>.cp-opt{padding-right:34px}[data-czek-presets] .cp-plus{right:5px;width:22px;height:22px;margin-top:-11px}}
-@media (prefers-reduced-motion:reduce){[data-czek-presets] .cp-opt,[data-czek-presets] .cp-plus{transition:none}}`;
+@media (prefers-reduced-motion:reduce){[data-czek-presets] .cp-opt,[data-czek-presets] .cp-plus{transition:none}}
+[data-czek-presets] .wt{margin:10px 0 0}
+[data-czek-presets] .wt[hidden]{display:none}
+[data-czek-presets] .wt-head{display:flex;align-items:baseline;gap:10px;margin:0 2px 8px}
+[data-czek-presets] .wt-title{font-size:13px;line-height:18px;font-weight:500;color:var(--text-strong,#ededed)}
+[data-czek-presets] .wt-hint{font-size:12px;line-height:16px}
+[data-czek-presets] .wt-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+[data-czek-presets] .wt-card{all:unset;box-sizing:border-box;flex:0 0 140px;width:140px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:8px;cursor:pointer;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 11%,transparent);transition:background-color .16s cubic-bezier(.25,1,.5,1),box-shadow .16s cubic-bezier(.25,1,.5,1)}
+[data-czek-presets] .wt-card:hover{background:var(--surface-base-hover,rgba(127,127,127,.08));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 22%,transparent)}
+[data-czek-presets] .wt-card[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 75%,transparent)}
+[data-czek-presets] .wt-card:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+[data-czek-presets] .wt-name{font-size:12.5px;line-height:16px;font-weight:500;color:var(--text-strong,#ededed);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-czek-presets] .wt-tag{font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+[data-czek-presets] .wt-pg{--k:color-mix(in srgb,var(--text-strong,#ededed) 24%,transparent);--k2:color-mix(in srgb,var(--text-strong,#ededed) 10%,transparent);
+  height:104px;overflow:hidden;border-radius:5px;padding:5px;display:flex;flex-direction:column;gap:5px;background:var(--surface-raised-base,#161616);box-shadow:inset 0 0 0 1px var(--k2)}
+[data-czek-presets] .wt-pg i{display:block;font-style:normal;background:var(--k);border-radius:1px;height:2px}
+[data-czek-presets] .wt-pg b{display:block;background:var(--k2);border-radius:2px}
+[data-czek-presets] .wt-pg .a{background:var(--c)}
+[data-czek-presets] .wt-pg .r{display:flex;gap:4px;align-items:center}
+[data-czek-presets] .wt-pg .r>*{flex:1}
+[data-czek-presets] .wt-pg .c{display:flex;flex-direction:column;gap:3px}
+[data-czek-presets] .wt-pg .ctr{align-items:center}
+[data-czek-presets] .wt-pg .t{height:4px}
+[data-czek-presets] .wt-pg .T{height:7px;border-radius:2px}
+@media (prefers-reduced-motion:reduce){[data-czek-presets] .wt-card{transition:none}}`;
 
 function initPresetPicker() {
   const list = Array.isArray(PREFS.presets) ? PREFS.presets.filter((p) => p && typeof p.agent === 'string') : [];
@@ -681,6 +709,8 @@ function initPresetPicker() {
         if (plus.getAttribute('aria-pressed') !== x) { plus.setAttribute('aria-pressed', x); plus.textContent = x === 'true' ? '−' : '+'; plus.title = T(x === 'true' ? 'oc.presetUncombine' : 'oc.presetCombine'); plus.setAttribute('aria-label', `${plus.title}: ${b.querySelector('.cp-name')?.textContent || a}`); }
       }
     }
+    const wt = host.querySelector('.wt');
+    if (wt) { const hide = cur !== 'web-design'; if (wt.hidden !== hide) wt.hidden = hide; }
     const failing = Date.now() < failUntil;
     const maxed = Date.now() < maxUntil;
     const want = failing ? 'fail' : maxed ? 'max' : `active:${cur}:${extras.join('+')}`;
@@ -724,6 +754,93 @@ function initPresetPicker() {
     } finally {
       busy = false; host?.removeAttribute('aria-busy'); update(); focusPrompt();
     }
+  }
+
+  // ---- Galerie šablon webu (uživatel 9. 12.: „website presety jako z Framer“, galerie s náhledy).
+  // Klik = preset web-design + zadání (sekce, styl) do promptu; uživatel doplní jen obsah. Zadání je vidět a dá se upravit.
+  const TEMPLATES = Array.isArray(PREFS.webTemplates) ? PREFS.webTemplates.filter((t) => t && t.id && Array.isArray(t.layout)) : [];
+  let lastBrief = '';
+  const W = (tag, cls, n = 1) => Array.from({ length: n }, () => { const e = document.createElement(tag); if (cls) e.className = cls; return e; });
+  const box = (h, cls = '') => { const b = document.createElement('b'); if (cls) b.className = cls; b.style.height = h + 'px'; return b; };
+  const ln = (w, cls = '') => { const i = document.createElement('i'); if (cls) i.className = cls; i.style.width = w + '%'; return i; };
+  const grp = (cls, kids) => { const d = document.createElement('div'); d.className = cls; d.append(...kids); return d; };
+  const BLOCKS = {
+    nav: () => { const g = grp('r', [ln(20, 'a'), document.createElement('span'), ln(10), ln(10), ln(10)]); [...g.children].forEach((x, i) => { x.style.flex = i === 1 ? '1' : i ? '0 0 9px' : '0 0 18px'; }); return g; },
+    hero: () => grp('c ctr', [ln(70, 'T'), ln(50, 'T'), ln(55), box(6, 'a')]),
+    'hero-big': () => grp('c', [ln(92, 'T'), ln(78, 'T'), ln(46, 'T'), ln(40)]),
+    'hero-split': () => grp('r', [grp('c', [ln(95, 'T'), ln(70, 'T'), ln(80), box(6, 'a')]), box(34)]),
+    'hero-phone': () => grp('r', [grp('c', [ln(95, 'T'), ln(70, 'T'), grp('r', [box(6, 'a'), box(6)])]), grp('c ctr', [box(40)])]),
+    logos: () => grp('r', [ln(0), ln(0), ln(0), ln(0), ln(0)]),
+    grid3: () => grp('r', [box(18), box(18), box(18)]),
+    bento: () => grp('c', [grp('r', [box(16), box(16), box(16)].map((b, i) => { if (i === 0) b.style.flex = '2'; return b; })), grp('r', [box(12), box(12)])]),
+    cards2: () => grp('r', [box(26), box(26)]),
+    gallery: () => grp('c', [grp('r', [box(14), box(14), box(14)]), grp('r', [box(14), box(14), box(14)])]),
+    list: () => grp('c', [0, 1, 2].map(() => grp('r', [box(8), grp('c', [ln(90), ln(60)])].map((x, i) => { if (i === 0) x.style.flex = '0 0 12px'; else x.style.flex = '1'; return x; })))),
+    stats: () => grp('r', [0, 1, 2].map(() => grp('c ctr', [ln(50, 'T'), ln(70)]))),
+    quote: () => grp('c ctr', [ln(80), ln(60), ln(20, 'a')]),
+    pricing: () => grp('r', [box(26), box(30, 'a'), box(26)].map((b, i) => { if (i === 1) { b.className = ''; b.style.boxShadow = 'inset 0 0 0 1px var(--c)'; } return b; })),
+    faq: () => grp('c', [box(5), box(5), box(5)]),
+    cta: () => grp('c ctr', [ln(55), box(6, 'a')].map((x, i) => { if (i === 1) x.style.width = '28%'; return x; })),
+    form: () => grp('c', [box(6), box(6), box(6, 'a')].map((x, i) => { if (i === 2) x.style.width = '30%'; return x; })),
+    schedule: () => grp('c', [0, 1, 2].map(() => grp('r', [ln(0, 'a'), ln(0)].map((x, i) => { x.style.flex = i ? '4' : '1'; return x; })))),
+    menu: () => grp('r', [0, 1].map(() => grp('c', [ln(80), ln(60), ln(70)]))),
+    map: () => box(20),
+    products: () => grp('r', [0, 1, 2, 3].map(() => grp('c', [box(16), ln(70), ln(40, 'a')]))),
+    team: () => grp('r', [0, 1, 2, 3].map(() => { const b = box(12); b.style.borderRadius = '50%'; b.style.flex = '0 0 12px'; return b; })),
+    footer: () => grp('r', [ln(0), ln(0), ln(0), ln(0)]),
+  };
+  function wire(t) {
+    const pg = el('div', 'wt-pg');
+    pg.setAttribute('aria-hidden', 'true');
+    for (const k of t.layout) { const f = BLOCKS[k]; if (f) pg.append(f()); }
+    return pg;
+  }
+  const briefOf = (t) => [T('oc.wtBrief', { name: t.name }), `${T('oc.wtSections')}: ${t.sections.join('; ')}.`, `${T('oc.wtStyle')}: ${t.style}.`, T('oc.wtOwn'), T('oc.wtContent')].join('\n');
+  // naše nezměněné zadání poznáme i po znovunačtení okna (OpenCode koncept obnoví, lastBrief je pryč): bez mezer = shoda
+  const squash = (s) => String(s || '').replace(/s+/g, '');
+  const ours = (s) => !!s && (squash(s) === squash(lastBrief) || TEMPLATES.some((t) => squash(briefOf(t)) === squash(s)));
+  function putBrief(text) {
+    const pb = promptBox();
+    if (!pb) return;
+    pb.focus();
+    let cur = (pb.isContentEditable ? pb.innerText : pb.value).trim();
+    if (ours(cur)) { lastBrief = cur; }
+    const sel = window.getSelection();
+    // předchozí zadání ze šablony (nezměněné) se nahradí, vlastní text uživatele zůstane a zadání se přidá za něj
+    if (pb.isContentEditable && sel) { sel.selectAllChildren(pb); if (cur && cur !== lastBrief.trim()) sel.collapseToEnd(); }
+    else if (!pb.isContentEditable && (!cur || cur === lastBrief.trim())) pb.value = '';
+    const pre = cur && cur !== lastBrief.trim() ? '\n\n' : '';
+    if (!document.execCommand('insertText', false, pre + text)) {
+      if (pb.isContentEditable) pb.append(document.createTextNode(pre + text)); else pb.value += pre + text;
+      pb.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }
+    lastBrief = text;
+  }
+  function renderTemplates() {
+    const wt = el('div', 'wt');
+    wt.hidden = true;
+    const hd = el('div', 'wt-head');
+    hd.append(el('div', 'wt-title', T('oc.wtTitle')), el('div', 'wt-hint', T('oc.wtHint')));
+    const row = el('div', 'wt-row');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', T('oc.wtGroup'));
+    for (const t of TEMPLATES) {
+      const c = el('button', 'wt-card');
+      c.type = 'button';
+      c.dataset.tpl = t.id;
+      c.setAttribute('aria-pressed', 'false');
+      c.style.setProperty('--c', /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#8A8F98');
+      c.title = t.sections.join(' · ');
+      c.append(wire(t), el('span', 'wt-name', t.name), el('span', 'wt-tag', t.tag));
+      c.addEventListener('click', async () => {
+        if (current() !== 'web-design') await choose('web-design');
+        for (const x of row.querySelectorAll('.wt-card')) x.setAttribute('aria-pressed', String(x.dataset.tpl === t.id));
+        putBrief(briefOf(t));
+      });
+      row.append(c);
+    }
+    wt.append(hd, row);
+    return wt;
   }
 
   function render() {
@@ -783,6 +900,7 @@ function initPresetPicker() {
     add.addEventListener('mouseleave', update);
     grid.append(add);
     h.append(head, grid, status);
+    if (TEMPLATES.length) h.append(renderTemplates());
     return h;
   }
 

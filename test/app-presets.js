@@ -87,6 +87,26 @@ const state = () => ev(`(() => {
     console.log('ruční přepnutí:', JSON.stringify({ agent: s.agent, checked: s.checked, status: s.status }));
     assert.strictEqual(s.agent, 'web-design');
     assert.deepStrictEqual(s.checked, ['web-design'], 'výběr následuje nativního agenta');
+    // galerie šablon webu (9. 12.): u web-design vidět, klik vloží zadání do promptu, další klik ho nahradí, vlastní text zůstane
+    const gal = () => ev(`(() => { const w = document.querySelector('[data-czek-presets] .wt'); const p = document.querySelector('[aria-label="Prompt"]');
+      return { shown: !!w && !w.hidden, cards: w ? w.querySelectorAll('.wt-card').length : 0, pressed: [...document.querySelectorAll('.wt-card[aria-pressed="true"]')].map((c) => c.dataset.tpl), text: p ? p.innerText : '' }; })()`);
+    const typeIn = (t) => ev(`(() => { const p = document.querySelector('[aria-label="Prompt"]'); p.focus(); document.getSelection().selectAllChildren(p); document.execCommand('delete'); if (${JSON.stringify(t)}) document.execCommand('insertText', false, ${JSON.stringify(t)}); return true; })()`);
+    let g = await gal();
+    assert.ok(g.shown && g.cards === 10, 'galerie u web-design: ' + JSON.stringify(g));
+    await ev(`document.querySelector('.wt-card[data-tpl="saas"]').click()`); await wait(500);
+    g = await gal();
+    assert.ok(/SaaS \/ startup/.test(g.text) && /Sekce: /.test(g.text) && /Styl: /.test(g.text), 'zadání SaaS v promptu: ' + g.text.slice(0, 120));
+    assert.deepStrictEqual(g.pressed, ['saas']);
+    await ev(`document.querySelector('.wt-card[data-tpl="restaurant"]').click()`); await wait(500);
+    g = await gal();
+    assert.ok(/Restaurace/.test(g.text) && !/SaaS/.test(g.text), 'druhá šablona nahradí první: ' + g.text.slice(0, 120));
+    await typeIn('Web pro kavárnu Pražírna'); await wait(200);
+    await ev(`document.querySelector('.wt-card[data-tpl="portfolio"]').click()`); await wait(500);
+    g = await gal();
+    assert.ok(g.text.startsWith('Web pro kavárnu Pražírna') && /Portfolio/.test(g.text), 'vlastní text zůstane, zadání za ním: ' + g.text.slice(0, 120));
+    await cdp.shot(CDP, OC, path.join(root, 'docs', 'research', '2026-12-09-web-templates', 'galerie.png')).catch((e) => console.log('snímek nevyšel:', e.message));
+    await typeIn(''); await wait(200);
+    console.log('galerie šablon: OK (10 karet, vložení, nahrazení, vlastní text)');
     // kombinace presetů: „+“ u Backendu k primárnímu Web designu → označená dlaždice, stav v řádku, pending pro guard
     const combo = () => ev(`(() => { const h = document.querySelector('[data-czek-presets]'); if (!h) return null;
       const cell = (a) => h.querySelector('.cp-opt[data-agent="' + a + '"]')?.parentElement;

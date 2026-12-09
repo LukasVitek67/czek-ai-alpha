@@ -1225,6 +1225,22 @@
       ],
       "needs": "Chrome or Edge on the PC (czek-ai finds it itself)"
     },
+    "web-reverse": {
+      "badge": "browser",
+      "summary": "the agent really sees the web: in-app browser, clicking, network and API, JavaScript, breakpoints, cache to disk",
+      "what": "The browser and browser_js tools drive a real Chromium inside czek-ai (you see it in a panel next to the chat). The agent opens a page, sees its interactive elements, clicks, reads network requests and API response shapes, searches and debugs the JavaScript (breakpoints, variables), saves screenshots and the whole page to .czek/web/. It does not try to defeat bot protection: a blocked site is reported, or it asks you to pass the check in the panel yourself.",
+      "when": [
+        "You want to know how another site or web app works.",
+        "A button or page does not work and you do not know why.",
+        "You need a site's API (URLs, data, login)."
+      ],
+      "examples": [
+        "Find out how search works on https://… and which API it calls.",
+        "Why does the Send button on my localhost:3000 not work?",
+        "Cache this site and describe its structure."
+      ],
+      "needs": "nothing (the browser is part of czek-ai)"
+    },
     "reverse-engineer-anything": {
       "badge": "REA",
       "summary": "reverse engineering of apps, sites and binaries: how a feature works, evidence, reconstruction (REA, MIT)",

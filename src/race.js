@@ -472,6 +472,21 @@ function createRaceProxy(o) {
       o.rea.ensure({ waitMs: wait }).then((r) => json(res, 200, r), (e) => json(res, 200, { state: 'error', msg: e.message }));
       return;
     }
+    // prohlížeč pro agenta (src/browserMain.js): nástroje browser/browser_js z czek-guard → { text, png? }
+    if (req.method === 'POST' && req.url.startsWith('/czek/browser/')) {
+      const action = req.url.slice('/czek/browser/'.length).split('?')[0];
+      const ps = []; req.on('data', (c) => ps.push(c));
+      req.on('end', async () => {
+        if (!o.browser) return json(res, 501, { error: 'prohlížeč není k dispozici' });
+        try {
+          const b = JSON.parse(Buffer.concat(ps).toString('utf8') || '{}');
+          const r = await o.browser.call(action, b);
+          log('prohlížeč: ' + action, { action, chars: (r.text || '').length });
+          json(res, 200, r);
+        } catch (e) { json(res, 200, { error: e.message }); }
+      });
+      return;
+    }
     // brainstorm pro nástroj brainstorm (czek-guard): api = silný model přes OmniRoute, web = člověk ve smyčce (schránka + karta)
     if (req.url.startsWith('/czek/brainstorm')) {
       const bsRoute = o.brainstorm;

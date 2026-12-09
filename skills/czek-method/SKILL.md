@@ -83,7 +83,7 @@ description: Always-on working method of czek-ai (how a senior engineer like Cla
 | critique a finished screen from a screenshot: hierarchy / type / colour / composition / clickability | `critique-visual-hierarchy` / `critique-typography` / `critique-color` / `critique-composition` / `critique-affordance` |
 | poster, invitation, cover, static art as PNG/PDF | `canvas-design` |
 | consistent theme (colours + fonts) for slides, docs, reports | `theme-factory` |
-| check a page in a real browser: screenshots at phone/desktop size, click through, console errors | `agent-browser` |
+| check a page in a real browser: screenshots at phone/desktop size, click through, console errors | tool `browser` (skill `web-reverse`); `agent-browser` for scripted runs |
 | copy / clone / recreate a site "like X", 1:1, same design as a URL | `czek-site-clone` (tool `clone_site`: screenshots + offline copy + every design value), then `agent-browser` to compare |
 | understand how another app or site works, decompile, inspect a bundle or binary | `reverse-engineer-anything` (REA) |
 | UI review against concrete rules (accessibility, forms, performance) | `web-design-guidelines` |

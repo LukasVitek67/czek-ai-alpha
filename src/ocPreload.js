@@ -1157,6 +1157,92 @@ function initFigcraftDock() {
   addEventListener('resize', () => setW(w));
 }
 
+// ------------------------------------------------------------ Prohlížeč pro agenta (src/browserMain.js)
+// Panel vpravo jako plátno; samotná stránka je nativní WebContentsView, který main.js položí přesně na .br-view
+// (obdélník posílá br:rect). Uživatel tu vidí, co agent dělá, může klikat sám a při „předání“ (captcha, přihlášení,
+// cookie lišta) agentovi dá vědět tlačítkem Hotovo, pokračuj.
+const BR_CSS = `[data-czek-br]{position:fixed;top:0;right:0;bottom:0;z-index:44;display:none;flex-direction:column;width:var(--czek-br-w,48vw);min-width:360px;max-width:calc(100vw - 360px);background:var(--background-base,#0c0c0c);box-shadow:-1px 0 0 color-mix(in srgb,var(--text-strong,#ededed) 12%,transparent)}
+html.czek-br-open [data-czek-br]{display:flex}
+html.czek-br-open body{margin-right:var(--czek-br-w,48vw)!important;width:auto!important}
+[data-czek-br] .br-bar{display:flex;align-items:center;gap:6px;height:36px;padding:0 8px 0 12px;font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base,#a0a0a0)}
+[data-czek-br] .br-bar b{color:var(--text-strong,#ededed);font-weight:600;margin-right:4px}
+[data-czek-br] .br-url{flex:1;min-width:0;height:24px;padding:0 8px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);color:var(--text-strong,#ededed);font:12px/24px ui-monospace,SFMono-Regular,Menlo,monospace;outline:none}
+[data-czek-br] .br-url:focus-visible{box-shadow:0 0 0 1.5px var(--text-strong,#ededed)}
+[data-czek-br] .br-b{all:unset;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;cursor:pointer;color:var(--text-base,#a0a0a0);font-size:14px}
+[data-czek-br] .br-b:hover{color:var(--text-strong,#ededed);background:color-mix(in srgb,var(--text-strong,#ededed) 8%,transparent)}
+[data-czek-br] .br-b:focus-visible,[data-czek-br-btn]:focus-visible,[data-czek-br] .br-done:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
+[data-czek-br] .br-hand{display:none;align-items:center;gap:10px;padding:10px 12px;font:13px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-strong,#ededed);background:color-mix(in srgb,#e5a50a 16%,var(--background-base,#0c0c0c));border-top:1px solid color-mix(in srgb,#e5a50a 45%,transparent);border-bottom:1px solid color-mix(in srgb,#e5a50a 45%,transparent)}
+[data-czek-br].br-handoff .br-hand{display:flex}
+[data-czek-br] .br-hand span{flex:1}
+[data-czek-br] .br-done{all:unset;flex:none;height:28px;padding:0 12px;border-radius:7px;background:var(--text-strong,#ededed);color:var(--background-base,#0c0c0c);font:600 12px/28px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
+[data-czek-br] .br-view{flex:1;display:grid;place-items:center;padding:24px;text-align:center;font:13px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base,#a0a0a0)}
+[data-czek-br] .br-grip{position:absolute;left:-3px;top:0;bottom:0;width:6px;cursor:col-resize}
+[data-czek-br-btn]{position:fixed;top:12px;right:var(--czek-br-btn-r,140px);z-index:45;display:inline-flex;align-items:center;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
+[data-czek-br-btn]:hover,[data-czek-br-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
+html.czek-br-open [data-czek-br-btn],html.czek-fc-open [data-czek-br-btn]{display:none}`;
+function initBrowserDock() {
+  if (window.__CZEK_WEB__) return; // webový most (VS Code): nativní view tam není
+  const style = document.createElement('style');
+  style.textContent = BR_CSS;
+  document.head.append(style);
+  const root = document.documentElement;
+  const W_KEY = 'czek-br-w';
+  let w = 0; try { w = Number(localStorage.getItem(W_KEY)) || 0; } catch {}
+  const setW = (px) => { w = Math.max(360, Math.min(innerWidth - 360, Math.round(px))); root.style.setProperty('--czek-br-w', w + 'px'); };
+  setW(w || innerWidth * 0.48);
+  const dock = el('div'); dock.setAttribute('data-czek-br', '');
+  const bar = el('div', 'br-bar');
+  const mk = (txt, title) => { const b = el('button', 'br-b', txt); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); return b; };
+  const back = mk('\u2190', T('oc.brBack')); const reload = mk('\u21bb', T('oc.brReload')); const close = mk('\u00d7', T('oc.brClose'));
+  const url = document.createElement('input'); url.className = 'br-url'; url.spellcheck = false; url.placeholder = 'https://…'; url.setAttribute('aria-label', T('oc.brUrl'));
+  bar.append(el('b', '', T('oc.brTitle')), back, reload, url, close);
+  const hand = el('div', 'br-hand'); const handText = el('span', '', ''); const done = el('button', 'br-done', T('oc.brDone')); done.type = 'button';
+  hand.append(handText, done);
+  const view = el('div', 'br-view', T('oc.brEmpty'));
+  const grip = el('div', 'br-grip');
+  dock.append(grip, bar, hand, view);
+  const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-br-btn', ''); btn.textContent = T('oc.brTitle'); btn.title = T('oc.brBtnTitle');
+  document.body.append(dock, btn);
+  const fcBtn = () => document.querySelector('[data-czek-fc-btn]');
+  const placeBtn = () => { const f = fcBtn(); root.style.setProperty('--czek-br-btn-r', (f && f.offsetWidth ? 56 + f.offsetWidth + 8 : 56) + 'px'); };
+  const isOpen = () => root.classList.contains('czek-br-open');
+  let dragging = false;
+  const report = () => {
+    if (!isOpen() || dragging) { ipcRenderer.send('br:rect', { open: false }); return; }
+    const r = view.getBoundingClientRect();
+    ipcRenderer.send('br:rect', { open: true, x: r.left, y: r.top, w: r.width, h: r.height });
+  };
+  const open = () => { root.classList.remove('czek-fc-open'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
+  const hide = () => { root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
+  const apply = (s) => {
+    if (!s) return;
+    if (document.activeElement !== url) url.value = s.url && s.url !== 'about:blank' ? s.url : '';
+    view.textContent = s.url && s.url !== 'about:blank' ? '' : T('oc.brEmpty');
+    dock.classList.toggle('br-handoff', !!s.handoff);
+    handText.textContent = s.handoff ? T('oc.brHandoff', { reason: s.handoff }) : '';
+    reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
+  };
+  btn.addEventListener('click', () => { open(); ipcRenderer.invoke('br:state').then(apply).catch(() => {}); });
+  close.addEventListener('click', hide);
+  back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
+  reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
+  url.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; let u = url.value.trim(); if (!u) return; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; ipcRenderer.send('br:nav', { type: 'url', url: u }); url.blur(); });
+  done.addEventListener('click', () => ipcRenderer.send('br:done'));
+  ipcRenderer.on('br:show', (_e, s) => { open(); apply(s); });
+  ipcRenderer.on('br:state', (_e, s) => apply(s));
+  // plátno a prohlížeč sdílí pravý okraj: otevření plátna prohlížeč zavře
+  new MutationObserver(() => { if (root.classList.contains('czek-fc-open') && isOpen()) hide(); placeBtn(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; report();
+    const mv = (m) => setW(innerWidth - m.clientX);
+    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); dragging = false; try { localStorage.setItem(W_KEY, String(w)); } catch {} report(); };
+    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
+  });
+  addEventListener('resize', () => { setW(w); report(); });
+  new ResizeObserver(() => report()).observe(view);
+  setTimeout(placeBtn, 500); setTimeout(placeBtn, 3000);
+}
+
 // ------------------------------------------------------------ Vložení textu z VS Code (rozšíření czek-ai, src/webBridge.js)
 // „Zeptat se na výběr“, „Opravit chybu“ … ve VS Code → text do pole promptu (jen stránka se stejnou složkou projektu).
 function initVscodeInsert() {
@@ -1258,7 +1344,7 @@ function initBlankWatch() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initLimits, initActive, initModelPopupBar, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initPresetPicker, initTeacherSwitch, initVscodeInsert, initBlankWatch, initFigcraftDock]) {
+  for (const f of [initLimits, initActive, initModelPopupBar, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initPresetPicker, initTeacherSwitch, initVscodeInsert, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

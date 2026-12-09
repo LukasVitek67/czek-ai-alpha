@@ -1794,6 +1794,26 @@
       "needs": "Chrome nebo Edge v počítači (czek-ai je najde sama)"
     },
     {
+      "name": "web-reverse",
+      "group": "niche",
+      "impact": 85,
+      "source": "czek",
+      "badge": "prohlížeč",
+      "summary": "agent web opravdu vidí: prohlížeč v appce, klikání, síť a API, JavaScript, breakpointy, cache na disk",
+      "what": "Nástroje browser a browser_js ovládají skutečné Chromium uvnitř czek-ai (vidíš ho v panelu vedle chatu). Agent stránku otevře, vidí aktivní prvky, kliká, čte síťové požadavky a tvar odpovědí API, prohledává a ladí JavaScript (breakpointy, proměnné), ukládá screenshoty a celý web do .czek/web/. Ochrany proti botům nehledá, jak obejít: zablokovaný web nahlásí nebo tě požádá, ať ověření uděláš v panelu sám.",
+      "when": [
+        "Chceš vědět, jak funguje cizí web nebo webová aplikace.",
+        "Tlačítko nebo stránka nefunguje a nevíš proč.",
+        "Potřebuješ API webu (adresy, data, přihlášení)."
+      ],
+      "examples": [
+        "Zjisti, jak funguje vyhledávání na https://… a jaké API volá.",
+        "Proč na mém localhost:3000 nefunguje tlačítko Odeslat?",
+        "Nacachuj tenhle web a popiš jeho strukturu."
+      ],
+      "needs": "nic (prohlížeč je součást czek-ai)"
+    },
+    {
       "name": "reverse-engineer-anything",
       "group": "niche",
       "impact": 70,

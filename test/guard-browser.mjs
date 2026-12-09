@@ -1,0 +1,74 @@
+// Brzda smyček prohlížeče (src/guard/browser.mjs BrowserBudget) + nástroje proti falešnému HTTP serveru czek-ai.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { BrowserBudget, browserTools } from '../src/guard/browser.mjs';
+
+let ok = 0;
+const t = (name, fn) => { fn(); ok++; console.log('OK  ', name); };
+
+t('same call with same result 3× → block, different result → allowed', () => {
+  const b = new BrowserBudget();
+  const k = 'browser:{"action":"snapshot"}';
+  assert.equal(b.before('s', k).block, undefined); b.after('s', k, 'same');
+  assert.equal(b.before('s', k).block, undefined); b.after('s', k, 'same');
+  assert.match(b.before('s', k).block, /already ran 2 times in a row/);
+  const b2 = new BrowserBudget();
+  const k2 = 'browser:{"action":"act","do":"click","ref":"@e9"}';
+  for (let i = 0; i < 5; i++) { assert.equal(b2.before('s', k2).block, undefined); b2.after('s', k2, 'page ' + i); } // stránkování: výsledek se mění
+});
+
+t('timings do not make results different', () => {
+  const b = new BrowserBudget(); const k = 'k';
+  b.after('s', k, 'Opened x 120 ms'); b.after('s', k, 'Opened x 340 ms');
+  assert.match(b.before('s', k).block, /already ran/);
+});
+
+t('budget: note at 30, block at 50, reset on user message', () => {
+  const b = new BrowserBudget(); let note = '';
+  for (let i = 0; i < 30; i++) { assert.equal(b.before('s', 'k' + i).block, undefined); note = b.after('s', 'k' + i, 'r' + i); }
+  assert.match(note, /30 browser calls/);
+  for (let i = 30; i < 50; i++) b.after('s', 'k' + i, 'r' + i);
+  assert.match(b.before('s', 'new').block, /50 browser calls/);
+  assert.match(b.before('s', 'other').block, /browser calls/);
+  b.userTurn('s');
+  assert.equal(b.before('s', 'new').block, undefined);
+  assert.equal(b.before('t', 'x').block, undefined); // jiná relace nezávisle
+});
+
+t('same host blocked twice → stop note', () => {
+  const b = new BrowserBudget();
+  assert.equal(b.after('s', 'a', 'Opened shop.example/ – HTTP 403\nBLOCKED: cloudflare-challenge'), '');
+  assert.match(b.after('s', 'b', 'Opened shop.example/x – HTTP 403\nBLOCKED: cloudflare-challenge'), /shop\.example blocked you 2×.*handoff/);
+});
+
+// nástroje: schéma přes jednoduchý shim (jako bez @opencode-ai/plugin), HTTP na falešný server
+const zs = new Proxy({}, { get: () => (...a) => { const o = { optional: () => o, describe: () => o, a }; return o; } });
+const plug = { tool: Object.assign((d) => d, { schema: zs }) };
+const seen = [];
+const srv = http.createServer((req, res) => {
+  let body = ''; req.on('data', (c) => { body += c; });
+  req.on('end', () => {
+    const a = req.url.split('/').pop(); const b = JSON.parse(body); seen.push({ a, b });
+    res.writeHead(200, { 'content-type': 'application/json' });
+    if (a === 'open') return res.end(JSON.stringify({ text: 'Opened example.com/ – HTTP 200\nstate: abc123 (changed)' }));
+    if (a === 'js_eval') return res.end(JSON.stringify({ text: 'result: 42' }));
+    res.end(JSON.stringify({ error: 'boom' }));
+  });
+});
+await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${srv.address().port}/czek/browser`;
+const { tools } = browserTools(plug, { directory: '/proj' }, { browserUrl: () => url });
+const ctx = { sessionID: 'S1', directory: 'C:/proj' };
+let r = await tools.browser.execute({ action: 'open', url: 'https://example.com' }, ctx);
+assert.match(r, /HTTP 200/); assert.equal(seen[0].b.dir, 'C:/proj'); assert.equal(seen[0].b.url, 'https://example.com'); ok++; console.log('OK   tool → HTTP with project dir');
+r = await tools.browser_js.execute({ action: 'eval', js: '6*7' }, ctx);
+assert.equal(seen[1].a, 'js_eval'); assert.match(r, /42/); ok++; console.log('OK   browser_js eval → js_eval');
+r = await tools.browser.execute({ action: 'snapshot' }, ctx);
+assert.match(r, /browser snapshot failed: boom/); ok++; console.log('OK   error text for the model');
+await tools.browser.execute({ action: 'snapshot' }, ctx);
+r = await tools.browser.execute({ action: 'snapshot' }, ctx);
+assert.match(r, /Blocked by czek-guard: this exact browser call/); assert.equal(seen.length, 4); ok++; console.log('OK   3rd identical failing call blocked without HTTP');
+const { tools: none } = browserTools(plug, {}, { browserUrl: () => '' });
+assert.match(await none.browser.execute({ action: 'open', url: 'x' }, ctx), /not available/); ok++; console.log('OK   outside czek-ai → explanation');
+srv.close();
+console.log(`\n${ok} OK`);

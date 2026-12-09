@@ -1,0 +1,1 @@
+js-beautify 2.0.3 (npm), js/lib/beautify.js beze změny. https://github.com/beautifier/js-beautify (MIT)

@@ -10,6 +10,7 @@ import { footYearCheck } from './footyear.mjs';
 import { designTool } from './design.mjs';
 import { brainstormTool } from './brainstorm.mjs';
 import { cloneSiteTool } from './clonesite.mjs';
+import { browserTools } from './browser.mjs';
 import { codeModeTools } from './codemode.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, isTitleRequest, loadExtras, extrasOf, extraBlock } from './presets.mjs';
@@ -249,6 +250,17 @@ export const CzekGuard = async (ctx, options) => {
     const plug = await loadPluginApi().catch(() => null);
     if (plug?.tool?.schema) tools.clone_site = cloneSiteTool(plug, ctx);
   }
+  // browser + browser_js: prohlížeč czek-ai pro agenta (browser.mjs → src/browserMain.js); browser:false vypne.
+  // Jen když běží v czek-ai (CZEK_BROWSER_URL) nebo v testu (opts.browserUrl). Brzda smyček: browserBudget.
+  let browserBudget = null;
+  if (opts.browser !== false && (process.env.CZEK_BROWSER_URL || opts.browserUrl)) {
+    const plug = await loadPluginApi().catch(() => null);
+    if (plug?.tool?.schema) {
+      const bt = browserTools(plug, ctx, { browserUrl: () => opts.browserUrl || process.env.CZEK_BROWSER_URL });
+      Object.assign(tools, bt.tools);
+      browserBudget = bt.budget;
+    }
+  }
   // Code Mode: MCP servery z codemode.json (czek-ai je tam přesune z konfigurace OpenCode) jako mcp_search + mcp_execute
   // místo desítek samostatných nástrojů; codemode:false vypne, opts.codemodeFile = jiný soubor (testy)
   if (opts.codemode !== false) {
@@ -270,7 +282,7 @@ export const CzekGuard = async (ctx, options) => {
     // nová zpráva uživatele → počty „za úkol“ od nuly
     'chat.message': async (input, output) => {
       // stav překladu jen z editů v tomto kole (dotaz uživatele bez editů → žádné pokračování „oprav build“)
-      if (input?.sessionID) { guardOf(input.sessionID, opts).userTurn(); lastAsst.delete(input.sessionID); broken.delete(input.sessionID); }
+      if (input?.sessionID) { guardOf(input.sessionID, opts).userTurn(); lastAsst.delete(input.sessionID); broken.delete(input.sessionID); browserBudget?.userTurn(input.sessionID); }
       if (input?.sessionID && input.model?.providerID && input.model?.modelID) { lastModel.set(input.sessionID, { providerID: input.model.providerID, modelID: input.model.modelID, agent: input.agent }); if (lastModel.size > 200) lastModel.delete(lastModel.keys().next().value); }
       if (input?.sessionID && resumeTimers.has(input.sessionID)) {
         const said0 = (output?.parts || []).filter((p) => p?.type === 'text' && !p.synthetic).map((p) => p.text || '').join(' ');

@@ -187,6 +187,8 @@ const DEFAULTS = {
   router: 'omniroute', // tierlisty směruje OmniRoute (když je nainstalovaný); 'zdarma' = vlastní směrování
   lang: 'cs', // jazyk oken, menu a panelu v OpenCode: 'cs' | 'en'
   showUnfiltered: false, // přepínač Unfiltered v chatu (Nastavení → Pokročilé)
+  browser: true, // prohlížeč pro agenta (src/browserMain.js, nástroje browser/browser_js); false = vypnuto
+  browserAutoShow: true, // první browser open za minutu otevře panel prohlížeče v okně OpenCode
   ocAutoAllow: false, // „povolit vše“: agent se na oprávnění zeptá, appka sama odpoví „povolit jednou“ (autoAllow v startOcEvents)
   ocFullAuto: false, // plný automatický režim: agent OpenCode se na nic neptá (opencode.js FULL_AUTO)
   modelPopupWidth: 680, // šířka vyskakovací nabídky modelů v OpenCode (px)
@@ -410,6 +412,12 @@ function reaManager() {
   }
   return reaMgr;
 }
+// Prohlížeč pro agenta (src/browserMain.js): panel v okně OpenCode + nástroje browser/browser_js v czek-guard.
+let browserCtl = null;
+function browserControl() {
+  if (!browserCtl) browserCtl = require('./browserMain').initBrowser({ settings: () => settings, log: logLine, ocWin: () => ocWin });
+  return browserCtl;
+}
 async function startRace() {
   if (raceUrl) return raceUrl;
   raceProxy ||= createRaceProxy({
@@ -422,6 +430,7 @@ async function startRace() {
     vision: (images, prompt) => visionDescribe(images, prompt),
     brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
     rea: settings.rea === false ? null : reaManager(),
+    browser: settings.browser === false ? null : browserControl(),
     imageDir: () => path.join(DATA(), 'obrazky'),
     log: (msg, data) => {
       if (fullLog) fullLog.write('race', 'race', msg, data);
@@ -433,6 +442,7 @@ async function startRace() {
     process.env.CZEK_VISION_URL = raceUrl + '/czek/vision'; // nástroj look v czek-guard (proces OpenCode dědí prostředí)
     if (settings.brainstorm !== false) process.env.CZEK_BRAINSTORM_URL = raceUrl + '/czek/brainstorm'; // nástroj brainstorm
     if (settings.rea !== false) process.env.CZEK_REA_URL = raceUrl + '/czek/rea'; // příkaz rea (src/rea.js)
+    if (settings.browser !== false) process.env.CZEK_BROWSER_URL = raceUrl + '/czek/browser'; // nástroje browser/browser_js (src/browserMain.js)
     logLine('[závod] proxy', raceUrl, raceN() >= 2 ? `${raceN()} modely` : 'vypnutý');
   }
   catch (e) { logLine('[závod] proxy nenaběhla:', e.message); raceUrl = null; }

@@ -504,6 +504,16 @@
     'oc.fcLoading': ['Načítám FigCraft…', 'Loading FigCraft…'],
     'oc.fcDownloading': ['Stahuji FigCraft (~13 MB, jen poprvé)…', 'Downloading FigCraft (~13 MB, first time only)…'],
     'oc.fcError': ['FigCraft se nepodařilo stáhnout: {err}', 'FigCraft could not be downloaded: {err}'],
+    // ---- panel prohlížeče v okně OpenCode (ocPreload initBrowserDock, src/browserMain.js)
+    'oc.brTitle': ['Prohlížeč', 'Browser'],
+    'oc.brBtnTitle': ['Prohlížeč agenta – stránky, které agent otevře nástrojem browser (screenshoty, reverse engineering). Můžeš v něm klikat i ty.', 'Agent browser – pages the agent opens with the browser tool (screenshots, reverse engineering). You can click in it too.'],
+    'oc.brClose': ['Zavřít prohlížeč', 'Close the browser'],
+    'oc.brBack': ['Zpět', 'Back'],
+    'oc.brReload': ['Načíst znovu', 'Reload'],
+    'oc.brUrl': ['Adresa stránky', 'Page address'],
+    'oc.brEmpty': ['Zatím žádná stránka. Agent ji otevře sám, nebo napiš adresu nahoře.', 'No page yet. The agent opens one itself, or type an address above.'],
+    'oc.brDone': ['Hotovo, pokračuj', 'Done, continue'],
+    'oc.brHandoff': ['Agent potřebuje tvou pomoc: {reason}', 'The agent needs your help: {reason}'],
     // ---- okno Monitor (src/renderer/monitor.*, src/monitor.js)
     'mon.title': ['Monitor', 'Monitor'],
     'mon.allOk': ['Vše v pořádku', 'All OK'],

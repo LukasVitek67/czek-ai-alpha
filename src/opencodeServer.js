@@ -75,7 +75,15 @@ class OpencodeServer {
     const get = async (p) => (await fetch(base + p, { signal: AbortSignal.timeout(3000) })).json();
     try {
       const projects = await get('/project');
-      const dirs = [undefined, ...(Array.isArray(projects) ? projects.map((p) => p.worktree).filter(Boolean) : [])];
+      // IT 43: kořenový worktree ('/' a kořeny disků Windows) z dotazu vynecháme – GET
+      // /session/status?directory=/ na serveru instanci s directory=/ VYTVOŘÍ a rozběhne její
+      // bootstrap (sken celého filesystemu, 1–2 jádra CPU), který blokuje vydávání dokumentů →
+      // obnova okna si tím svůj vlastní zásah zhoršila (živý záznam IT 42: run-1 fulllog
+      // 12:18:56.005, 7 ms po frozen verdictu; deterministicky test/oc-busy-root.js). Agent v '/'
+      // neběží – root URL vždy nasměruje na projekt (IT 35) – a výchozí instanci (cwd) dotaz
+      // bez directory pořád pokryje.
+      const isRootDir = (d) => d === '/' || /^[A-Za-z]:[\\/]?$/i.test(d);
+      const dirs = [undefined, ...(Array.isArray(projects) ? projects.map((p) => p.worktree).filter((d) => d && !isRootDir(d)) : [])];
       for (const d of dirs) {
         const st = await get('/session/status' + (d ? `?directory=${encodeURIComponent(d)}` : ''));
         if (Object.values(st || {}).some((s) => s && s.type && s.type !== 'idle')) return true;

@@ -87,26 +87,40 @@ const state = () => ev(`(() => {
     console.log('ruční přepnutí:', JSON.stringify({ agent: s.agent, checked: s.checked, status: s.status }));
     assert.strictEqual(s.agent, 'web-design');
     assert.deepStrictEqual(s.checked, ['web-design'], 'výběr následuje nativního agenta');
-    // galerie šablon webu (9. 12.): u web-design vidět, klik vloží zadání do promptu, další klik ho nahradí, vlastní text zůstane
-    const gal = () => ev(`(() => { const w = document.querySelector('[data-czek-presets] .wt'); const p = document.querySelector('[aria-label="Prompt"]');
-      return { shown: !!w && !w.hidden, cards: w ? w.querySelectorAll('.wt-card').length : 0, pressed: [...document.querySelectorAll('.wt-card[aria-pressed="true"]')].map((c) => c.dataset.tpl), text: p ? p.innerText : '' }; })()`);
-    const typeIn = (t) => ev(`(() => { const p = document.querySelector('[aria-label="Prompt"]'); p.focus(); document.getSelection().selectAllChildren(p); document.execCommand('delete'); if (${JSON.stringify(t)}) document.execCommand('insertText', false, ${JSON.stringify(t)}); return true; })()`);
-    let g = await gal();
-    assert.ok(g.shown && g.cards === 10, 'galerie u web-design: ' + JSON.stringify(g));
-    await ev(`document.querySelector('.wt-card[data-tpl="saas"]').click()`); await wait(500);
-    g = await gal();
-    assert.ok(/SaaS \/ startup/.test(g.text) && /Sekce: /.test(g.text) && /Styl: /.test(g.text), 'zadání SaaS v promptu: ' + g.text.slice(0, 120));
-    assert.deepStrictEqual(g.pressed, ['saas']);
-    await ev(`document.querySelector('.wt-card[data-tpl="restaurant"]').click()`); await wait(500);
-    g = await gal();
-    assert.ok(/Restaurace/.test(g.text) && !/SaaS/.test(g.text), 'druhá šablona nahradí první: ' + g.text.slice(0, 120));
-    await typeIn('Web pro kavárnu Pražírna'); await wait(200);
-    await ev(`document.querySelector('.wt-card[data-tpl="portfolio"]').click()`); await wait(500);
-    g = await gal();
-    assert.ok(g.text.startsWith('Web pro kavárnu Pražírna') && /Portfolio/.test(g.text), 'vlastní text zůstane, zadání za ním: ' + g.text.slice(0, 120));
-    await cdp.shot(CDP, OC, path.join(root, 'docs', 'research', '2026-12-09-web-templates', 'galerie.png')).catch((e) => console.log('snímek nevyšel:', e.message));
-    await typeIn(''); await wait(200);
-    console.log('galerie šablon: OK (10 karet, vložení, nahrazení, vlastní text)');
+    // šablony z Framer Marketplace (9. 12.): proužek jen u web-design, tlačítko otevře framer.com/marketplace v panelu Prohlížeč
+    const fr = () => ev(`(() => { const f = document.querySelector('[data-czek-presets] .fr'); return { shown: !!f && !f.hidden, text: f ? f.innerText : '', open: document.documentElement.classList.contains('czek-br-open'), url: document.querySelector('[data-czek-br] .br-url')?.value || '' }; })()`);
+    let g = await fr();
+    assert.ok(g.shown && /Framer Marketplace/.test(g.text), 'proužek Framer u web-design: ' + JSON.stringify(g));
+    await ev(`document.querySelector('[data-czek-presets] .fr-go').click()`);
+    for (let i = 0; i < 40; i++) { await wait(500); g = await fr(); if (/framer\.com\/marketplace/.test(g.url)) break; }
+    console.log('Framer v panelu:', JSON.stringify({ open: g.open, url: g.url }));
+    assert.ok(g.open, 'panel Prohlížeč otevřený');
+    assert.match(g.url, /framer\.com\/marketplace/, 'panel načetl Framer Marketplace');
+    await cdp.shot(CDP, OC, path.join(root, 'docs', 'research', '2026-12-09-web-templates', 'framer-panel.png')).catch((e) => console.log('snímek nevyšel:', e.message));
+    // první šablona z výpisu (jako klik uživatele) → panel ukáže „Framer Marketplace · název“ a povolí Použít v czek-ai
+    const view = (await cdp.targets(CDP)).find((t) => t.type === 'page' && /framer\.com\/marketplace/.test(t.url));
+    let href = null;
+    for (let i = 0; i < 20 && view && !href; i++) {
+      await wait(1000);
+      const r = await cdp.call(view, 'Runtime.evaluate', { expression: `[...document.querySelectorAll('a[href*="/marketplace/templates/"]')].map((a) => a.href).find((h) => /\\/marketplace\\/templates\\/[^/?#]+\\/?$/.test(h) && !/\\/category\\//.test(h)) || null`, returnByValue: true }).catch(() => null);
+      href = r?.result?.value || null;
+    }
+    console.log('šablona z výpisu:', href);
+    assert.ok(href, 'na Framer Marketplace je odkaz na šablonu');
+    await ev(`(() => { const u = document.querySelector('[data-czek-br] .br-url'); u.value = ${JSON.stringify(href)}; u.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
+    const frBar = () => ev(`(() => { const d = document.querySelector('[data-czek-br]'); return { on: d.classList.contains('br-framer'), text: d.querySelector('.br-fr span').innerText, disabled: d.querySelector('.br-fr button').disabled }; })()`);
+    let fb = null;
+    for (let i = 0; i < 30; i++) { await wait(1000); fb = await frBar(); if (fb.on && !fb.disabled) break; }
+    console.log('proužek šablony:', JSON.stringify(fb));
+    assert.ok(fb.on && !fb.disabled && /Framer Marketplace/.test(fb.text), 'proužek na stránce šablony');
+    await ev(`document.querySelector('[data-czek-br] .br-fr button').click()`); await wait(1200);
+    const pt = await ev(`document.querySelector('[aria-label="Prompt"]').innerText`);
+    console.log('zadání:', String(pt).slice(0, 160).replace(/\n/g, ' / '));
+    assert.ok(String(pt).includes(href) && /Framer Marketplace/.test(pt) && /clone_site/.test(pt), 'Použít v czek-ai vloží odkaz a pravidla');
+    await cdp.shot(CDP, OC, path.join(root, 'docs', 'research', '2026-12-09-web-templates', 'framer-pouzit.png')).catch(() => {});
+    await ev(`(() => { const p = document.querySelector('[aria-label="Prompt"]'); p.focus(); document.getSelection().selectAllChildren(p); document.execCommand('delete'); return true; })()`);
+    await ev(`document.querySelector('[data-czek-br] .br-bar .br-b:last-of-type')?.click(); true`);
+    console.log('šablony Framer: OK (proužek, panel s marketplace)');
     // kombinace presetů: „+“ u Backendu k primárnímu Web designu → označená dlaždice, stav v řádku, pending pro guard
     const combo = () => ev(`(() => { const h = document.querySelector('[data-czek-presets]'); if (!h) return null;
       const cell = (a) => h.querySelector('.cp-opt[data-agent="' + a + '"]')?.parentElement;

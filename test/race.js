@@ -26,6 +26,10 @@ function archiveRun(name, payload) {
 }
 const audit = { at: new Date().toISOString(), test: 'race', pass: false };
 const t0 = Date.now();
+// IT 96: sync selhání (uncaught exception, např. assert) se zapíše do archivu jako text – dřív v archivu
+// zůstal jen „test neskončil success markerem (exit code 1)" bez textu assertionu (podnět soudce IT 93).
+// Stack dál míří na stderr (synchroní zápis na fd 2, ať process.exit(1) nesrazí output v rourě), exit code 1 platí.
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} process.exit(1); });
 process.on('exit', (code) => { audit.ms = Date.now() - t0; if (!audit.pass && !audit.error) audit.error = `test neskončil success markerem (exit code ${code})`; archiveRun('race', audit); });
 
 const GRACE = 300;
@@ -227,15 +231,26 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   r = await ask(url, step());
   assert.deepStrictEqual(seen.map((x) => x.model).sort(), ['m/c', 'm/d', 'm/e'], 'nedávno vypadlí vynecháni: ' + seen.map((x) => x.model));
   assert.strictEqual(r.winner, 'm/c');
-  assert.ok(proxy.cool.get('m/a') - Date.now() > 60000, '429 → 90 s');
-  assert.ok(proxy.cool.get('m/b') - Date.now() < 61000, 'chyba streamu → 60 s');
+  assert.ok(proxy.cool.get('m/a').until - Date.now() > 60000, '429 → 90 s');
+  assert.strictEqual(proxy.cool.get('m/a').why, 'limit poskytovatele', '429 → důvod pauzy (IT 89)');
+  assert.ok(proxy.cool.get('m/b').until - Date.now() < 61000, 'chyba streamu → 60 s');
+  assert.strictEqual(proxy.cool.get('m/b').why, 'chyba', 'chyba streamu → důvod pauzy (IT 89)');
   // 413 (kontext moc velký pro model) → 10 min
   proxy.cool.delete('m/a'); behave['m/a'] = { status: 413, delay: 5 }; seen.length = 0;
   await ask(url, step());
-  assert.ok(proxy.cool.get('m/a') - Date.now() > 500000, '413 → 10 min');
+  assert.ok(proxy.cool.get('m/a').until - Date.now() > 500000, '413 → 10 min');
+  assert.strictEqual(proxy.cool.get('m/a').why, 'kontext relace pro model moc velký', '413 → důvod pauzy (IT 89)');
   behave['m/a'] = { delay: 10 };
+  // IT 83 (F23 zai): 529 „temporarily overloaded“ je limit na straně poskytovatele (stejně jako 429), ne generické
+  // zhroucení → pauza jako u 429 (90 s). Dřív padlo do COOL_ERROR_MS (60 s) – IT 62 opravilo jen probe stranu.
+  proxy.cool.delete('m/a'); proxy.cool.delete('m/b');
+  behave['m/a'] = { status: 529, delay: 5, msg: '[1305][The service may be temporarily overloaded, please try again later]' }; seen.length = 0;
+  await ask(url, step());
+  assert.ok(proxy.cool.get('m/a').until - Date.now() > 89000, '529 overload → 90 s (COOL_LIMIT_MS), ne generických 60 s');
+  behave['m/a'] = { delay: 10 };
+  proxy.cool.set('m/b', { until: Date.now() + 60000, why: 'chyba' }); // fixture dalšího scénáře: m/b má pauzu (byla z předchozího streamError)
   // všichni kromě jednoho vypadlí → jen přeposlat na combo (OmniRoute je zkusí po jednom)
-  for (const m of ['m/c', 'm/d', 'm/e']) proxy.cool.set(m, Date.now() + 60000);
+  for (const m of ['m/c', 'm/d', 'm/e']) proxy.cool.set(m, { until: Date.now() + 60000, why: 'chyba' });
   proxy.cool.delete('m/a');
   seen.length = 0;
   behave['zdarma-max'] = { delay: 10 };
@@ -277,7 +292,8 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.strictEqual(r.winner, 'm/a');
   assert.ok(r.total >= 800 && r.total < 1600, `ukončeno po stallMs (${r.total} ms)`);
   assert.ok(r.text.includes('"code":"stream_stalled"'), 'chyba ve streamu pro klienta');
-  assert.ok(proxy.cool.get('m/a') - Date.now() > 100000, 'zmlklý vítěz na pauze');
+  assert.ok(proxy.cool.get('m/a').until - Date.now() > 100000, 'zmlklý vítěz na pauze');
+  assert.strictEqual(proxy.cool.get('m/a').why, 'zmlkl za běhu', 'důvod pauzy zmlklého vítěze (IT 89)');
   assert.ok(logs.some((l) => l.includes('vítěz m/a') && l.includes('neposlal data')));
   // běžný stream do konce hlídač nezastaví
   proxy.cool.clear();
@@ -291,7 +307,7 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   behave = { 'm/a': { status: 400, delay: 5, msg: "Model 'nvidia/x' is not available in the active live catalog for provider 'nvidia'." }, 'm/b': { status: 400, delay: 5 }, 'm/c': { delay: 30 } };
   r = await ask(url, step());
   assert.strictEqual(r.winner, 'm/c');
-  const coolA = proxy.cool.get('m/a') - Date.now(); const coolB = proxy.cool.get('m/b') - Date.now();
+  const coolA = proxy.cool.get('m/a').until - Date.now(); const coolB = proxy.cool.get('m/b').until - Date.now();
   assert.ok(coolA > 5.9 * 3600000, 'model, který u poskytovatele není: pauza 6 h (' + Math.round(coolA / 60000) + ' min)');
   assert.ok(coolB > 0 && coolB <= 60000, 'obyčejné 400: krátká pauza (' + Math.round(coolB / 1000) + ' s)');
   seen.length = 0; behave = { 'm/a': { delay: 10 }, 'm/b': { delay: 20 }, 'm/c': { delay: 30 } };

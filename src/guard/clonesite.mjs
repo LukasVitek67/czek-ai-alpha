@@ -142,6 +142,11 @@ export async function cloneSite(o) {
   let u;
   try { u = new URL(o.url); } catch { throw new Error('Neplatná adresa: ' + o.url); }
   if (!/^https?:$/.test(u.protocol)) throw new Error('Jen adresy http:// a https://');
+  // Framer (šablony z Marketplace, weby *.framer.website/app): podmínky Frameru zakazují automatické kopírování obsahu
+  // (Acceptable Use Policy §2.17) → jen předloha: prohlédnout nástrojem browser a postavit vlastním kódem.
+  if (/(^|\.)framer\.(com|website|app|ai|media|photos|wiki)$/i.test(u.hostname) || /(^|\.)framerusercontent\.com$/i.test(u.hostname)) {
+    throw new Error('Weby a šablony na Frameru clone_site nekopíruje (podmínky Frameru zakazují automatické kopírování). Prohlédni si je nástrojem browser (snapshot, shot) a postav podobný web vlastním kódem a vlastním obsahem.');
+  }
   const exe = findBrowser();
   if (!exe) throw new Error('Nenašel jsem Chrome ani Edge (nastav CZEK_CLONE_BROWSER na cestu k prohlížeči).');
   const width = Math.max(320, Math.min(2560, Number(o.width) || 1440));

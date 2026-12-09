@@ -1,6 +1,6 @@
 // Nástroj clone_site na skutečném OpenCode (czek-guard): falešný model zavolá clone_site na lokální stránku → kopie v
 // <projekt>/.czek/clone/<host>/ (offline/index.html, snímky, design.json) a agent dostane stručný souhrn s hodnotami.
-// OPENCODE_BIN=<opencode> node test/oc-clonesite.js   (potřebuje Chrome/Edge)
+// OPENCODE_BIN=<opencode> node test/oc-clonesite.js   (potřebuje Chrome/Edge; bez prohlížeče SKIP jako guard-clonesite)
 'use strict';
 const assert = require('assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
@@ -11,6 +11,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const pluginSrc = process.env.OMNI_PLUGIN_DIR || require('../src/omniroute').findPlugin();
   if (!pluginSrc) { console.log('oc-clonesite SKIP (plugin OmniRoute není nainstalovaný)'); return; }
+  // stejná smlouva jako guard-clonesite: bez Chrome/Edge test nemůže běžet → SKIP, ne FAIL (na tomto Linux PC
+  // systémový prohlížeč není; Chrome z puppeteer cache by u AppArmor bez --no-sandbox nenaběhl)
+  const { findBrowser } = await import('../src/guard/clonesite.mjs');
+  if (!findBrowser()) { console.log('oc-clonesite SKIP (Chrome/Edge není nainstalovaný)'); return; }
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-occlone-')));
   const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache') });

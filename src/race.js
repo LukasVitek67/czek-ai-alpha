@@ -31,6 +31,12 @@ const COOL_TOO_LARGE_MS = 10 * 60000; // 413 – kontext relace pro model moc ve
 const COOL_GONE_MS = 6 * 3600000;
 const GONE_RE = /not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))/i;
 const isGone = (why) => /^HTTP 404\b/.test(String(why || '')) || (/^HTTP 400\b/.test(String(why || '')) && GONE_RE.test(String(why || '')));
+// 402 = účet poskytovatele bez kreditů (HuggingFace „Purchase pre-paid credits“): kredit se sám neobnoví, na rozdíl
+// od denních limitů (429). Stejné okno jako CREDIT_WINDOW_MS v omniroute.js (3 dny). Log uživatele 5. 12.: 4 HF modely
+// daly 402 v jednom kole; před IT 92 to padalo do generických 60 s → závod každou minutu zkoušel mrtvý model znovu.
+const COOL_CREDIT_MS = 72 * 3600000;
+// Pozor: „Add 10 credits to unlock“ (OpenRouter free-models-per-day, 429) nesmí odpovídat – to je denní limit, ne kredity.
+const CREDIT_RE = /pre-?paid credit|credit balance|out of credits?|insufficient credit/i;
 // OpenRouter „free-models-per-day“: 429 na celý účet (50 free requestů/den, reset 00:00 UTC), ne na konkrétní model.
 // Log uživatele 5. 12.: 34× takový 429 – particle-1 / ernie-5.5 / nemotron-3-ultra každý 10×: pauza
 // 90 s na jednom :free modelu jen přesune závod na další :free model, který spadne na stejný účetní limit.
@@ -40,11 +46,31 @@ function nextUtcMidnight(now = Date.now()) {
   const d = new Date(now);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 0, 0);
 }
+// Třída modelů pauzovaná při účtovém 429 jako celek (coolClass v createRaceProxy, exportuje se pro monitor –
+// single source of truth, kdo do třídy openrouter :free patří).
+const CLASS_OR_FREE = 'openrouter:free';
+const classOf = (m) => (/^openrouter\/.*:free$/i.test(String(m || '')) ? CLASS_OR_FREE : null);
 // 429 „model_cooldown“ od OmniRoute nese reset_seconds (kolik model ještě drží v pauze). Krátká pauza = jen tak dlouho,
 // dlouhá = nejvýš COOL_OMNI_MAX_MS: dlouhodobě model z kandidátů vyřadí OmniRoute.syncCooldowns (i s opakovaným
 // pokusem po 30 min), paměť závodu jen do první synchronizace.
 const COOL_OMNI_MIN_MS = 15000;
 const COOL_OMNI_MAX_MS = 10 * 60000;
+
+// Proč vypadl + jak dlouhá pauza, na jednom místě (jeden zdroj pravdy): do monitoru putuje krátký český text
+// důvodu (jako u důvodů pauz v OmniRoute.syncCooldowns). IT 89.
+const coolSpec = (why, resetMs) => {
+  const w = String(why || '');
+  if (resetMs) return { ms: Math.min(COOL_OMNI_MAX_MS, Math.max(COOL_OMNI_MIN_MS, resetMs)), why: 'pauza OmniRoute (reset_seconds)' };
+  if (isGone(w)) return { ms: COOL_GONE_MS, why: 'model zmizel z katalogu' };
+  // 402 / došlé kredity → 3 dny ven z závodu (kredit se sám neobnoví; stejné okno jako CREDIT_WINDOW_MS v omniroute.js,
+  // který podle toho věcně vyřazuje poskytovatele z combo). Dřív generických 60 s. IT 92.
+  if (/^HTTP 402\b/.test(w) || CREDIT_RE.test(w)) return { ms: COOL_CREDIT_MS, why: 'došly kredity poskytovatele' };
+  if (/^HTTP 413|too large|context.length|maximum context/i.test(w)) return { ms: COOL_TOO_LARGE_MS, why: 'kontext relace pro model moc velký' };
+  // 529 = přetížený poskytovatel (zai 1305, Anthropic overloaded) → třída limitu jako 429 (IT 83; dřív 60s generika)
+  if (/^HTTP 429|^HTTP 529|rate.?limit|cooling down|cooldown|quota/i.test(w)) return { ms: COOL_LIMIT_MS, why: 'limit poskytovatele' };
+  if (/^bez odpovědi/.test(w)) return { ms: COOL_HANG_MS, why: 'nezačal odpovídat' };
+  return { ms: COOL_ERROR_MS, why: 'chyba' };
+};
 
 // Věrnost vítězi: model, který vyhrál předchozí krok TÉŽE konverzace, jde v dalším kroku na první místo (dostane
 // přednost GRACE). Závod dál chrání dostupnost, ale konverzaci vede jeden model. 22. 11. (bench-czek bugfix): závod
@@ -133,10 +159,29 @@ function upHeaders(req, host, extra) {
 // česky, co se stalo a co dělat. 22. 11. po dni měření: OpenCode ukazoval „All credentials for model zdarma-max are
 // cooling down“ – student neví, že stačí počkat nebo si přidat vlastní free klíče (limity bez klíče sdílí celá třída).
 const QUOTA_RE = /cooling down|rate.?limit|quota|too many requests|credits?|insufficient|exhausted|sign up/i;
+// IT 83 (F23 zai): „temporarily overloaded“ (kód 1305, bývá jako 429 i 529) je dočasná přetíženost poskytovatele, ne
+// limit účtu – navrhnout klíče by byla špatná rada a syrová anglická chyba nesrozumitelná. Probe stranu (omniroute.js)
+// to IT 62 řešilo eskalací; závodní straně to chybělo: 529 padalo do 60s generika, 429 dostalo kvóto hlášku.
+const OVERLOAD_RE = /overloaded|temporarily unavailable/i;
+// IT 84 (F24 přes kilo): „temporarily rate-limited upstream“ (kilo gemma :free → OpenRouter → sdílený pool Google AI
+// Studio, živý archiv results/kilo-gemma-probe-2026-12-09T05-31-54*) je dočasný limit sdíleného zdroje, ne limit účtu –
+// model je zdravý a klíče nepomohou (kilo je bez klíče). Stejná signatura jako na probe straně (omniroute.js, IT 68);
+// závodní straně chyběla – 429 padalo do kvóto hlášky s návrhem klíčů (tá samá díra co 1305 v IT 83).
+const UPSTREAM_LIMIT_RE = /rate.?limited upstream|upstream_provider/i;
 function friendlyNoQuota(status, raw, combo, keyed, t) {
   let msg = raw;
   try { const j = JSON.parse(raw); msg = j?.error?.message || j?.message || raw; } catch {}
   msg = String(msg || '').replace(/\s+/g, ' ').trim();
+  if ((status === 429 || status === 529) && OVERLOAD_RE.test(msg)) {
+    const text = t('race.overloaded', { combo: combo || 'tier', orig: msg.slice(0, 160) });
+    return JSON.stringify({ error: { message: text, type: 'czek_provider_overloaded', code: status, original: msg.slice(0, 300) } });
+  }
+  if ((status === 429 || status === 529) && (UPSTREAM_LIMIT_RE.test(msg) || UPSTREAM_LIMIT_RE.test(raw))) {
+    let orig = msg; // kilovo/openrouterovské obaly mají detail v metadata.raw, ne v error.message
+    try { const r0 = JSON.parse(raw)?.error?.metadata?.raw; if (r0 && UPSTREAM_LIMIT_RE.test(String(r0))) orig = String(r0); } catch {}
+    const text = t('race.upstream', { combo: combo || 'tier', orig: String(orig).slice(0, 160) });
+    return JSON.stringify({ error: { message: text, type: 'czek_provider_upstream', code: status, original: String(orig).slice(0, 300) } });
+  }
   if (!(status === 402 || status === 429 || (status >= 500 && QUOTA_RE.test(msg)) || QUOTA_RE.test(msg))) return null;
   let wait = null;
   try { const s = Number(JSON.parse(raw)?.error?.reset_seconds); if (s > 0) wait = Math.ceil(s / 60); } catch {}
@@ -305,16 +350,15 @@ function createRaceProxy(o) {
   // 429 / chyba streamu, třetí visel 45 s, pak combo dalších 52 s; Nemotron dál v pořadí odpovídal do 2 s.
   // Krátká paměť selhání: model, který v závodě vypadl, se chvíli nezkouší (beam-free „cooling down“ 3× za 20 s,
   // než ho odsunul přepočet pořadí).
-  const cool = new Map(); // model → do kdy vynechat
+  const cool = new Map(); // model → { until, why }: do kdy vynechat a proč vypadl (IT 89 – monitor ukazuje i důvod)
   // Účetový limit (OpenRouter free-models-per-day): celá třída openrouter :free se pauzuje najednou – 90s pauza
   // jen na jednom modelu přesune závod na další :free model, který spadne na stejný limit účtu (viz FREE_QUOTA_RE).
-  const coolClass = new Map(); // třída → do kdy vynechat všechny modely třídy
-  const CLASS_OR_FREE = 'openrouter:free';
-  const classOf = (m) => (/^openrouter\/.*:free$/i.test(String(m || '')) ? CLASS_OR_FREE : null);
+  const coolClass = new Map(); // třída → do kdy vynechat všechny modely třídy (CLASS_OR_FREE/classOf module scope)
   const cooling = (m) => {
     const c = classOf(m);
     if (c && (coolClass.get(c) || 0) > Date.now()) return true;
-    return (cool.get(m) || 0) > Date.now();
+    const e = cool.get(m);
+    return !!(e && e.until > Date.now());
   };
   // Mlčící: model výš v pořadí, který při výhře slabšího (i po GRACE) ještě nezačal odpovídat. Nevypadne, jen se
   // zruší (krátké 499 statistiky OmniRoute schválně nepočítají), takže by v čele zůstal napořád. Bench 20. 11.:
@@ -322,10 +366,6 @@ function createRaceProxy(o) {
   // takových závodech za sebou jde na LAG_MS mezi náhradníky (dál se může dosadit za vypadlé).
   const lag = new Map(); // model → { n, until }
   const lagging = (m) => (lag.get(m)?.until || 0) > Date.now();
-  const coolFor = (why, resetMs) => (resetMs ? Math.min(COOL_OMNI_MAX_MS, Math.max(COOL_OMNI_MIN_MS, resetMs))
-    : isGone(why) ? COOL_GONE_MS
-    : /^HTTP 413|too large|context.length|maximum context/i.test(why) ? COOL_TOO_LARGE_MS
-    : /^HTTP 429|rate.?limit|cooling down|cooldown|quota/i.test(why) ? COOL_LIMIT_MS : /^bez odpovědi/.test(why) ? COOL_HANG_MS : COOL_ERROR_MS);
 
   const race = (req, res, body, pool, n, tr = null, conv = null) => {
     const t0 = tr ? tr.t : Date.now();
@@ -393,7 +433,7 @@ function createRaceProxy(o) {
         stall = setTimeout(() => {
           if (finished) return;
           finished = true; stats.stalls++;
-          cool.set(w.model, Date.now() + COOL_HANG_MS);
+          cool.set(w.model, { until: Date.now() + COOL_HANG_MS, why: 'zmlkl za běhu' });
           log(`závod: vítěz ${w.model} ${STALL / 1000} s neposlal data → ukončeno chybou, model na pauze`, { model: w.model });
           w.abort();
           const err = { error: { message: `czek-ai: model ${w.model} přestal odpovídat (${STALL / 1000} s bez dat)`, type: 'stream_stalled', code: 'stream_stalled' } };
@@ -423,7 +463,8 @@ function createRaceProxy(o) {
     const cb = {
       onOutput: (r) => { emitted.add(r); setRunner(tr, r.model, r.rank, 'odpovídá'); decide(); },
       onFail: (r, why) => {
-        cool.set(r.model, Date.now() + coolFor(why, r.resetMs));
+        const spec = coolSpec(why, r.resetMs);
+        cool.set(r.model, { until: Date.now() + spec.ms, why: spec.why });
         setRunner(tr, r.model, r.rank, 'vypadl: ' + String(why).slice(0, 80));
         log(`závod: ${r.model} vypadl (${why})`, { model: r.model, why });
         // 429 free-models-per-day = limit celého účtu, ne modelu → všechny openrouter :free do pauzy do resetu
@@ -444,7 +485,7 @@ function createRaceProxy(o) {
         }
         decide();
       },
-      onBroken: (r) => { cool.set(r.model, Date.now() + COOL_ERROR_MS); log(`závod: ${r.model} přerušil odpověď`, { model: r.model }); decide(); },
+      onBroken: (r) => { cool.set(r.model, { until: Date.now() + COOL_ERROR_MS, why: 'přerušil odpověď' }); log(`závod: ${r.model} přerušil odpověď`, { model: r.model }); decide(); },
     };
     const hedge = n >= 2 ? hedgeFor(pool[0]) : 0;
     if (hedge > 0) {
@@ -608,4 +649,4 @@ function createRaceProxy(o) {
   };
 }
 
-module.exports = { friendlyNoQuota, createRaceProxy, meaningful, cooldownResetMs, GRACE_MS, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE };
+module.exports = { friendlyNoQuota, createRaceProxy, meaningful, cooldownResetMs, GRACE_MS, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec };

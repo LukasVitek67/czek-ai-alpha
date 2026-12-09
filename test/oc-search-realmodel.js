@@ -10,7 +10,14 @@
 // (záznam oc-search-e2e-*.json) — tady se měří CHOVÁNÍ modelu nad nimi.
 // Klíč: private/keys.json (providers.nvidia), nikdy netiskne; veškerý výstup je maskovaný přesnou
 // hodnotou klíče i prefixovym regexem.
-// Spuštění: OPENCODE_BIN=<opencode> node test/oc-search-realmodel.js
+// Spuštění: CZEK_REALMODEL=1 OPENCODE_BIN=<opencode> node test/oc-search-realmodel.js
+// IT 90: test volá skutečné nvidia API (~9 k tokenů/běh) — není součástí offline suitu test/all.js (SKIP) a
+// spustí se jen explicitním opt-inem; denní kvóty jsou vzácné (TASK.md), stejné měření neopakujeme zbytečně.
+// (REALMODEL zůstává přepis modelu, REALMODEL_CAP_MS strop – viz níž.)
+if (process.env.CZEK_REALMODEL !== '1') {
+  console.error('Tento test volá skutečné nvidia API – spuštění jen explicitně: CZEK_REALMODEL=1 OPENCODE_BIN=<opencode> node test/oc-search-realmodel.js');
+  process.exit(1);
+}
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

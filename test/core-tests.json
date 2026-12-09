@@ -1,0 +1,16 @@
+{
+  "note": "Seznam jádrových testů pro tests.json drivera (tools/strata-loop/loop.mjs, core-tests.js). Soudce vidí pass/fail jen těchto testů před a po každém kole – každý by tu měl být, pokud měří jádro appky. Přidání testu = commit tady; driver si přečte soubor při svém startu.",
+  "tests": [
+    "test/guard.mjs",
+    "test/tiers.js",
+    "test/i18n.js",
+    "test/race.js",
+    "test/race-hf402.js",
+    "test/monitor.js",
+    "test/race-free-quota.js",
+    "test/omni-probe-free-quota.js",
+    "test/evidence.js",
+    "test/agent-outcap.js",
+    "test/strata-core-tests.mjs"
+  ]
+}

@@ -89,8 +89,9 @@ function render(s) {
     // „funguje“ jen s aspoň jedním úspěšným pokusem (jinak je model v tabulce jen kvůli závodu / pauze)
     if (!m.states.length) st.append(el('span', m.ok ? 'ok' : 'muted', m.ok ? t('mon.ms.ok') : '–'));
     for (const x of m.states) {
-      const tag = el('span', 'tag' + (x === 'dead' ? ' err' : ' warn'), tx('mon.ms.', x, { until: when(m.pausedUntil), reason: m.pausedReason || '?', retry: when(m.reprobeAt || m.pausedUntil) }));
+      const tag = el('span', 'tag' + (x === 'dead' ? ' err' : ' warn'), tx('mon.ms.', x, { until: when(m.pausedUntil || m.classUntil || m.coolUntil), reason: m.pausedReason || '?', retry: when(m.reprobeAt || m.pausedUntil || m.classUntil || m.coolUntil) }));
       if (x === 'paused') tag.title = t('mon.ms.pausedTip', { reason: m.pausedReason || '?', retry: when(m.reprobeAt || m.pausedUntil) });
+      if (x === 'cooling') tag.title = t('mon.ms.coolingTip', { why: m.coolWhy || '?', until: when(m.coolUntil) });
       st.append(tag);
     }
     const okCls = m.okPct == null ? '' : m.okPct >= 80 ? 'num ok' : m.okPct >= 50 ? 'num warn' : 'num err';

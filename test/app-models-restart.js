@@ -14,23 +14,8 @@ const cdp = require('./app-cdp');
 const OC_PORT = Number(process.env.REPLICA_OC_PORT) || 4096;
 const b64 = (d) => Buffer.from(d).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-// PICKER_JS sjednocený s test/app-models.js (IT 25): plain .click() v aktuálním OpenCode neotevře výběr a
-// popup nemá li/option → starý selector vracel 0 položek, i když appka modely má (falešné selhání 1. startu).
-const PICKER_JS = `(async () => {
-  const btn = [...document.querySelectorAll('button')].find(b => /Tier ·|modelů|auto\\/|Select model|Flash|GLM|Default model|Big Pickle/i.test(b.innerText) && b.closest('[data-dock-surface], form'))
-    || [...document.querySelectorAll('button')].find(b => /Tier ·|modelů|Select model/.test(b.innerText));
-  if (!btn) return { button: null };
-  for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) btn.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); // jen .click() výběr neotevře
-  await new Promise(r => setTimeout(r, 1500));
-  const pop = document.querySelector('[data-slot="model-selector-scroll"]') || document.querySelector('[role="dialog"]');
-  const text = pop ? pop.innerText : '';
-  const empty = /No model results/i.test(text);
-  const items = pop ? Math.max(pop.querySelectorAll('[data-slot="list-item"], [role="option"], li').length, text.split('\\n').filter(l => /·|\\(/.test(l)).length) : 0; // popup v aktuální verzi nemá li/option, položky jsou řádky s „·“ nebo závorkou
-  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  document.activeElement && document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  await new Promise(r => setTimeout(r, 400));
-  return { button: btn.innerText.slice(0, 40), empty, items };
-})()`;
+// sonda výběru modelu je sdílená v test/picker-js.js (IT 46 dluh: dřív doslova duplikovaná tady a v app-models.js)
+const { PICKER_JS } = require('./picker-js');
 
 function proxyServer(getTarget) {
   const st = { mode: 'up', down: 0, up: 0 };
@@ -99,11 +84,11 @@ async function diagnose(rep, child, tag) {
   return d.join('\n');
 }
 
-async function run(rep, label, maxS, logName) {
+async function run(rep, label, maxS, logName, postRenderS) {
   const t0 = Date.now();
   const s = () => Math.round((Date.now() - t0) / 1000);
   const child = launch(rep, undefined, { log: logName });
-  const out = { label, firstOk: 0, emptySeen: 0, lines: [] };
+  const out = { label, firstOk: 0, emptySeen: 0, emptySeenPost: 0, postRenderS: postRenderS || 0, lines: [] };
   try {
     let ocAt = 0;
     for (let i = 0; i < 300 && !ocAt; i++) { if (await cdp.page(rep.cdpPort, `127.0.0.1:${OC_PORT}`)) ocAt = s(); else await wait(1000); }
@@ -113,15 +98,21 @@ async function run(rep, label, maxS, logName) {
     await cdp.evaluate(rep.cdpPort, `127.0.0.1:${OC_PORT}`, `location.href = '/${b64(last.directory)}/session/${last.id}'; 1`);
     out.lines.push(`${label} ${s()} s: okno (${ocAt} s), relace otevřena`);
     let diagDone = false;
+    let postDeadline = 0; // >0 = po firstOk ještě sledujeme pickér (otráva cache může přijít až po prvním vykreslení, IT 58)
     while (s() < maxS) {
       await wait(5000);
       let pick;
       try { pick = await cdp.evaluate(rep.cdpPort, `127.0.0.1:${OC_PORT}`, PICKER_JS); } catch (e) { pick = { err: e.message }; }
       const ok = !!(pick && pick.button && !pick.empty && pick.items > 0);
-      if (pick && (pick.empty || !pick.button)) out.emptySeen++;
-      out.lines.push(`${label} ${s()} s: výběr ${pick?.err ? 'chyba: ' + String(pick.err).slice(0, 120) : !pick?.button ? 'bez tlačítka modelu' : pick.empty ? 'PRÁZDNÝ' : pick.items + ' položek'}`);
-      if ((pick?.err || !pick?.button) && !diagDone) { diagDone = true; const diag = await diagnose(rep, child, label.replace(/\W+/g, '-')); out.lines.push(diag); }
-      if (ok) { out.firstOk = s(); break; }
+      const isEmpty = !!(pick && (pick.empty || !pick.button));
+      if (isEmpty) { if (postDeadline) out.emptySeenPost++; else out.emptySeen++; }
+      out.lines.push(`${label} ${s()} s: výběr ${pick?.err ? 'chyba: ' + String(pick.err).slice(0, 120) : !pick?.button ? 'bez tlačítka modelu' : pick.empty ? 'PRÁZDNÝ' : pick.items + ' položek'}${postDeadline ? ' [po-firstOk]' : ''}`);
+      if ((pick?.err || !pick?.button) && !diagDone && !postDeadline) { diagDone = true; const diag = await diagnose(rep, child, label.replace(/\W+/g, '-')); out.lines.push(diag); }
+      if (ok && !out.firstOk) {
+        out.firstOk = s();
+        if (postRenderS > 0) { postDeadline = s() + postRenderS; out.lines.push(`${label} ${s()} s: firstOk – sleduji pickér ještě ${postRenderS} s (otráva cache až po firstOk, IT 58)`); }
+      }
+      if (out.firstOk && (!postDeadline || s() >= postDeadline)) break;
     }
   } finally {
     killTree(child);
@@ -143,16 +134,19 @@ async function run(rep, label, maxS, logName) {
   const proxy = await proxyServer(readOmni);
   rep.env.ZDARMA_TEST_PLUGIN_URL = proxy.url;
   try {
-    const a = await run(rep, '1. start', 300, 'app-1.log');
+    const a = await run(rep, '1. start', 300, 'app-1.log', 0);
     const snap = path.join(rep.base, 'data', 'opencode', 'plugins');
     const files = fs.existsSync(snap) ? fs.readdirSync(snap) : [];
     proxy.st.mode = 'down';
-    const b = await run(rep, '2. start (OmniRoute pro plugin nedostupný)', 240, 'app-2.log');
+    const b = await run(rep, '2. start (OmniRoute pro plugin nedostupný)', 240, 'app-2.log', Number(process.env.RESTART_POSTRENDER_S || 0));
     console.log([...a.lines, `--- disková cache pluginu po 1. startu: ${files.join(', ') || '(nic)'}`, ...b.lines].join('\n'));
     assert.ok(a.firstOk, '1st start never showed models');
     assert.ok(files.some((f) => /^omniroute-/.test(f)), 'plugin disk cache was not kept after the 1st start');
-    assert.ok(b.firstOk, '2nd start with OmniRoute unreachable showed NO models (disk cache fallback missing)');
-    console.log(`app-models-restart OK (2. start bez OmniRoute: modely ve výběru z diskové cache, ${b.emptySeen}× prázdný)`);
+    // IT 45 (focus soudu): dřív „disk cache fallback missing" – LŽIVÉ, disková cache funguje (plugin z ní
+    // warm-startuje ~1020 modelů, viz fulllog „plugin warm startup" + assert výše, že cache soubor zůstal).
+    // Skutečné selhání: 2. start UI zůstane prázdná skořápka (isLoading visí, picker se nikdy nevyrenderuje).
+    assert.ok(b.firstOk, '2nd start with OmniRoute unreachable: model picker never rendered (empty-shell UI, page stuck loading) — plugin disk cache WAS kept and warm-starts from it (assert above), so this is a UI/load failure, not a missing cache');
+    console.log(`app-models-restart OK (2. start bez OmniRoute: modely ve výběru z diskové cache, ${b.emptySeen}× prázdný${b.postRenderS ? `, po firstOk (${b.postRenderS} s): ${b.emptySeenPost}× prázdný` : ''})`);
   } finally {
     proxy.srv.close();
     // REPLICA_DIAG_DIR: uchovat diagnózy (screenshoty, stdout appky) i po smazání dočasného profilu

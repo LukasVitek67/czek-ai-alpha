@@ -61,6 +61,12 @@ const NO_DEP_MARK = '/*czek-no-plugin-dep*/';
 // s viděním (src/vision.js), takže je model bez vidění dostane jako text.
 const VISION_MARK = '/*czek-vision*/';
 const VISION_RE = '/^(zdarma-|auto\\/)/';
+// Warm snapshot do úspěšného refreshe (root cause C z IT 54): když pozadí pluginu stáhne /v1/models a selže
+// (OmniRoute nedostupný na 2. startu), dosázelo in-memory cache katalogu prázdným seznamem modelů
+// (localRawModels = []) s budoucím TTL. Další vyhodnocení configu pak místo teplého katalogu (stovky modelů
+// z diskové snapshoty) publikovalo prázdný „stub“ provider entry → catalog.updated → SPA stahla /provider
+// znovu a pickér se dokreslil až po druhé vlně. Patch drží v cache data warm snapshotu, dokud refresh uspěje.
+const WARM_HOLD_MARK = '/*czek-warm-hold*/';
 const NO_DEP_SHIM = `${NO_DEP_MARK} const tool = Object.assign((def) => def, { schema: { string() { const s = { optional: () => s, describe: () => s }; return s; } } });`;
 
 /** Nainstaluje oficiální @omniroute/opencode-plugin do <CONFIG_DIR>/plugins/omniroute (jako `omniroute setup opencode`). */
@@ -78,7 +84,8 @@ function installOmniPlugin(pluginSrc) {
       && fs.readFileSync(dstEntry, 'utf8').includes('/*zdarma-combo-display*/')
       && fs.readFileSync(dstEntry, 'utf8').includes(AUTO_MARK)
       && fs.readFileSync(dstEntry, 'utf8').includes(NO_DEP_MARK)
-      && fs.readFileSync(dstEntry, 'utf8').includes(VISION_MARK);
+      && fs.readFileSync(dstEntry, 'utf8').includes(VISION_MARK)
+      && fs.readFileSync(dstEntry, 'utf8').includes(WARM_HOLD_MARK);
   } catch {}
   if (!same) {
     fs.mkdirSync(target, { recursive: true });
@@ -121,6 +128,26 @@ function installOmniPlugin(pluginSrc) {
         '  const comboApiBlock = (() => {',
         () => `  ${VISION_MARK} if (${VISION_RE}.test(String(combo.name || ""))) { capabilities.attachment = true; capabilities.input.image = true; }\n  const comboApiBlock = (() => {`,
       )
+      // Warm snapshot do úspěšného refreshe (viz WARM_HOLD_MARK): při selhání pozadí (modelsFetchThrew) a
+      // přítomné diskové snapshoty nestorovat cache prázdným lokálním výsledkem, ale daty ze snapshotu.
+      .replace(
+        '        cache.set(cacheKey, {\n          rawModels: localRawModels,\n          rawCombos: localRawCombos,\n          rawEnrichment: localRawEnrichment,\n          rawCompressionCombos: localRawCompressionCombos,\n          rawConnections: localRawConnections,\n          expiresAt: now() + resolved.modelCacheTtl\n        });',
+        () => `        ${WARM_HOLD_MARK} cache.set(cacheKey, modelsFetchThrew && warmSnapshot ? {
+          rawModels: warmSnapshot.rawModels,
+          rawCombos: warmSnapshot.rawCombos,
+          rawEnrichment: warmSnapshot.rawEnrichment,
+          rawCompressionCombos: warmSnapshot.rawCompressionCombos,
+          rawConnections: warmSnapshot.rawConnections,
+          expiresAt: now() + resolved.modelCacheTtl
+        } : {
+          rawModels: localRawModels,
+          rawCombos: localRawCombos,
+          rawEnrichment: localRawEnrichment,
+          rawCompressionCombos: localRawCompressionCombos,
+          rawConnections: localRawConnections,
+          expiresAt: now() + resolved.modelCacheTtl
+        });`,
+      )
       .replace(/config: configWithSyncCommand,\s*tool: \{\s*omniroute_sync_models: syncTool\s*\}/, 'config: baseConfigHook');    fs.writeFileSync(dstEntry, code, 'utf8');
   }
   return dstEntry.replace(/\\/g, '/');
@@ -131,6 +158,15 @@ function clearOmniPluginCache() {
   for (const id of ['opencode-omniroute', 'omniroute']) {
     try { fs.unlinkSync(path.join(DATA_DIR(), 'plugins', `omniroute-${id}.json`)); } catch {}
   }
+}
+
+/** Existuje disková cache katalogu pluginu OmniRoute? Z ní plugin warm-startuje instanci, takže u ní
+ *  není třeba čekat, než OmniRoute /v1/models odpoví (IT 52: 2. start mohl otevřít okno dřív). */
+function omniPluginCacheExists() {
+  for (const id of ['opencode-omniroute', 'omniroute']) {
+    try { if (fs.existsSync(path.join(DATA_DIR(), 'plugins', `omniroute-${id}.json`))) return true; } catch {}
+  }
+  return false;
 }
 
 /** Zapíše API klíč a adresu OmniRoute do auth.json OpenCode (ostatní přihlášení uživatele zachová). */
@@ -917,4 +953,4 @@ function isConfigured(port, omniUrl) {
   } catch { return false; }
 }
 
-module.exports = { applyCodeMode, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };
+module.exports = { applyCodeMode, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };

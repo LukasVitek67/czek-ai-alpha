@@ -33,6 +33,9 @@ const ALIASES = {
   'ernie-5-5-flash-preview': 'ernie-5.5-flash-preview',
   'nemotron-3-ultra-550b': 'nemotron-3-ultra-550b-a55b',
   'glm-4-5-flash': 'glm-4.5-flash',
+  // IT 79: táž sanitizace i u 4.7 — archiv IT46-run2 napsal pomlčkové id, jeho vlastní chyba jmenuje
+  // zai/glm-4.7-flash (tečkované) → tentýž model, jinak by timeout F23 připisoval smyšlený klíč
+  'glm-4-7-flash': 'glm-4.7-flash',
 };
 
 /** Klíč modelu: poslední část id bez cesty poskytovatele a bez přípony :free (stejný model u Kilo, OpenRouteru…). */
@@ -50,7 +53,14 @@ function modelKey(id) {
 function recordsFrom(r, source = '') {
   if (!r || typeof r !== 'object' || !r.at || !r.fixture) return [];
   const errs = Array.isArray(r.errors) ? r.errors.length : (r.error ? 1 : 0);
-  if ((r.steps || 0) <= 2 && errs) return [];
+  // IT 79: vyloučení níže platí i po částečné progressi agenta, kromě timeoutů přetíženého poskytovatele —
+  // to je skutečný neúspěch modelu (IT79-run5: glm-4.5-flash combo_target_timeout 504 po 2/8 testů by
+  // jinak z evidence zmizel bez stopy). Chyby protokolu (400 thought_signature, 413 request too large)
+  // neříkají o modelu nic ani s progressem (archivy gemini-3.8-flash, qwen3.8-27b).
+  const errText = [...(Array.isArray(r.errors) ? r.errors : []), r.error || '', r.lastRetry || ''].join(' ');
+  const timeoutErr = /timed out|\b504\b|\b529\b|overloaded|combo_target_timeout/i.test(errText);
+  const progress = (r.testsPass || 0) > 0 || ((r.finishes || {})['tool-calls'] || 0) > 0;
+  if ((r.steps || 0) <= 2 && errs && !(progress && timeoutErr)) return [];
   if (r.noKeys) return []; // profil bez klíčů měří limity poskytovatelů, ne modely
   // Neúspěch kvůli vyčerpanému limitu (429, „cooling down“, kredit) není neúspěch modelu: týdenní přeměření běží na
   // sdílených free kvótách a jinak by dobrý model vyřadilo jen proto, že zrovna došla kvóta (22. 11. večer po dni

@@ -51,7 +51,11 @@ function saveNote(dir, { question, answer, via, who }) {
     const d = path.join(dir, '.czek', 'brainstorm');
     fs.mkdirSync(d, { recursive: true });
     const slug = String(question || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'brainstorm';
-    const file = path.join(d, `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${slug}.md`);
+    // Milisekundy v razítku + počítadlo při shodě: dvě poznámky ze stejného zadání ve stejné sekundě se nesmějí
+    // přepsat (jinak zmizí ta první; test/oc-brainstorm.js volí brainstorm 2× se stejným zadáním).
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);
+    let file = path.join(d, `${stamp}-${slug}.md`);
+    for (let n = 2; fs.existsSync(file); n++) file = path.join(d, `${stamp}-${slug}-${n}.md`);
     fs.writeFileSync(file, `# Brainstorm (${via}: ${who})\n\n## Question\n\n${String(question || '').trim()}\n\n## Answer\n\n${String(answer || '').trim()}\n`);
     return file;
   } catch { return ''; }

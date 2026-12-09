@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const http = require('http');
-const { createRaceProxy, friendlyNoQuota } = require('../src/race');
+const { createRaceProxy, friendlyNoQuota, coolSpec } = require('../src/race');
 const I18N = require('../src/i18n');
 
 // IT 59: smlouva IT 55/57/58 – výsledek běhu (pass/error/ms + klíčová čísla) se archivuje do
@@ -23,6 +23,10 @@ function archiveRun(name, payload) {
 }
 const audit = { at: new Date().toISOString(), test: 'race-quota', pass: false };
 const t0 = Date.now();
+// IT 96: sync selhání (uncaught exception, např. assert) se zapíše do archivu jako text – dřív v archivu
+// zůstal jen „test neskončil success markerem (exit code 1)" bez textu assertionu (podnět soudce IT 93).
+// Stack dál míří na stderr (synchroní zápis na fd 2, ať process.exit(1) nesrazí output v rourě), exit code 1 platí.
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} process.exit(1); });
 process.on('exit', (code) => { audit.ms = Date.now() - t0; if (!audit.pass && !audit.error) audit.error = `test neskončil success markerem (exit code ${code})`; archiveRun('race-quota', audit); });
 
 const t = (k, v) => I18N.t(k, v);
@@ -37,6 +41,42 @@ const b = JSON.parse(friendlyNoQuota(429, cool, 'zdarma-max', 0, t));
 assert.match(b.error.message, /celá třída/, 'no keys → explains the shared IP limit');
 assert.strictEqual(friendlyNoQuota(400, JSON.stringify({ error: { message: 'messages: invalid tool schema' } }), 'zdarma-max', 1, t), null, 'other errors unchanged');
 assert.ok(friendlyNoQuota(402, '{"error":{"message":"Insufficient credits"}}', 'zdarma-high', 1, t), '402 counts');
+
+// IT 92/93: 402 / došlé kredity (HuggingFace „Purchase pre-paid credits“, OpenRouter „Insufficient credits“) = účet
+// poskytovatele bez kreditů → 72 h ven z závodu (stejné okno jako CREDIT_WINDOW_MS v omniroute.js), ne generických 60 s.
+// Kredit se sám neobnoví (na rozdíl od denního limitu 429). Dřív 402 padalo do COOL_ERROR_MS 60 s → závod každou
+// minutu znovu zkoušel mrtvý model (log uživatele 5. 12.: 4 HF modely daly 402 v jednom kole).
+assert.strictEqual(coolSpec('HTTP 402 {"error":{"message":"Insufficient credits"}}').ms, 72 * 3600000, '402 → 72 h pauza');
+assert.strictEqual(coolSpec('HTTP 402 {"error":{"message":"Insufficient credits"}}').why, 'došly kredity poskytovatele');
+assert.strictEqual(coolSpec('HTTP 402 {"error":{"message":"Purchase pre-paid credits to use this model"}}').why, 'došly kredity poskytovatele', 'HF pre-paid credits varianta');
+assert.strictEqual(coolSpec('HTTP 400 {"error":{"message":"You are out of credits"}}').ms, 72 * 3600000, 'out of credits i bez 402');
+// Pozor: upsell OpenRouter free-models-per-day (429, „Add 10 credits to unlock“) je denní limit, ne kredity → 90 s.
+const upsell = coolSpec('HTTP 429 {"error":{"message":"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"}}');
+assert.strictEqual(upsell.ms, 90000, 'free-models-per-day upsell ≠ kredity → denní limit 90 s');
+assert.strictEqual(upsell.why, 'limit poskytovatele');
+
+// IT 83 (F23 zai): „temporarily overloaded“ (429/529, kód 1305) je dočasná přetíženost poskytovatele, ne limit účtu –
+// navrhovat klíče by byla špatná rada a syrová anglická hláška nesrozumitelná. Dřív: 529 → null (syrá chyba), 429 → kvóta.
+const ovl = JSON.stringify({ error: { code: '1305', message: 'The service may be temporarily overloaded, please try again later' } });
+const o529 = JSON.parse(friendlyNoQuota(529, ovl, 'zdarma-max', 1, t));
+assert.match(o529.error.message, /přetížený/, '529 overload → česká hláška o přetížení');
+assert.strictEqual(o529.error.type, 'czek_provider_overloaded');
+assert.strictEqual(o529.error.code, 529);
+assert.ok(!/Průvodce klíči/.test(o529.error.message), 'overload ≠ kvóta → nenavrhovat klíče');
+const o429 = JSON.parse(friendlyNoQuota(429, ovl, 'zdarma-max', 1, t));
+assert.match(o429.error.message, /přetížený/, 'zai vrací overload i jako 429 (kód 1305)');
+assert.ok(!/Průvodce klíči/.test(o429.error.message), '429 overload nesmí dostat kvóto hlášku (špatná rada)');
+
+// IT 84 (F24 přes kilo): gemma :free přes kilo vrací 429 „temporarily rate-limited upstream“ (sdílený pool Google AI
+// Studio přes OpenRouter; živý archiv results/kilo-gemma-probe-2026-12-09T05-31-54*). Detail je v metadata.raw, ne v
+// error.message – tvářit se to jako limit účtu a navrhovat klíče by byla špatná rada (kilo je bez klíče, pool je sdílený).
+const kilo = JSON.stringify({ error: { message: 'Provider returned error', code: 429, metadata: { raw: 'google/gemma-4-31b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok', provider_name: 'Google AI Studio', limit_source: 'upstream_provider_shared_pool' } } });
+const u429 = JSON.parse(friendlyNoQuota(429, kilo, 'zdarma-max', 0, t));
+assert.match(u429.error.message, /sdílený zdroj/, '429 upstream → česká hláška o dočasném limitu sdíleného zdroje');
+assert.strictEqual(u429.error.type, 'czek_provider_upstream');
+assert.ok(!/Průvodce klíči/.test(u429.error.message), 'upstream limit ≠ kvóta účtu → nenavrhovat klíče');
+assert.ok(!/vyčerpaný limit/.test(u429.error.message), 'nejde o vyčerpaný limit');
+assert.match(u429.error.original, /rate-limited upstream/, 'detail z metadata.raw se zachová v original');
 
 // celá cesta: falešný OmniRoute vrací 429 na všechno
 (async () => {
@@ -63,6 +103,31 @@ assert.ok(friendlyNoQuota(402, '{"error":{"message":"Insufficient credits"}}', '
   up.closeAllConnections?.();
   await proxy.close();
   up.close();
+
+  // IT 92/93 celá cesta s falešným poskytovatelem: 402 „Insufficient credits“ na všechno → všichni závodníci
+  // 72 h ven z závodu s důvodem „došly kredity poskytovatele“ (dřív generických 60 s → mrtvý model znovu každou minutu).
+  const CRED_BODY = JSON.stringify({ error: { message: 'Insufficient credits' } });
+  const up2 = http.createServer((req, res) => {
+    let b = ''; req.on('data', (c) => { b += c; });
+    req.on('end', () => { res.writeHead(402, { 'content-type': 'application/json' }); res.end(CRED_BODY); });
+  });
+  await new Promise((r) => up2.listen(0, '127.0.0.1', r));
+  const target2 = `http://127.0.0.1:${up2.address().port}`;
+  const proxy2 = createRaceProxy({ target: () => target2, candidates: () => ['m1', 'm2', 'm3'], n: () => 2, keyedCount: () => 0, graceMs: 50, firstOutputMs: 2000 });
+  const url2 = await proxy2.listen(0);
+  const r2 = await fetch(url2 + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  assert.strictEqual(r2.status, 402, '402 status zachován (OpenCode/guard vidí platební stav)');
+  const T72 = 72 * 3600000;
+  for (const m of ['m1', 'm2', 'm3']) {
+    const c = proxy2.cool.get(m);
+    assert.ok(c, `${m} v cool mapě (72 h pauza po 402)`);
+    const left = c.until - Date.now();
+    assert.ok(left > T72 - 60000 && left <= T72, `${m} pauza ~72 h (je ${Math.round(left / 3600000)} h)`);
+    assert.strictEqual(c.why, 'došly kredity poskytovatele', `${m} důvod = došly kredity`);
+  }
+  up2.closeAllConnections?.();
+  await proxy2.close();
+  up2.close();
   audit.pass = true;
-  console.log('race-quota OK (hláška s průvodcem klíči, status 429 zachován, jiné chyby beze změny)');
+  console.log('race-quota OK (hláška s průvodcem klíči, status 429/402 zachován, 402 → 72 h pauza kreditů, free-models-per-day ≠ kredity, jiné chyby beze změny)');
 })().catch((e) => { audit.error = String((e && e.message) || e); console.error('race-quota FAILED:', e.message); process.exit(1); });

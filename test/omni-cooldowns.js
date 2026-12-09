@@ -28,6 +28,10 @@ function archiveRun(name, payload) {
 }
 const audit = { at: new Date().toISOString(), test: 'omni-cooldowns', pass: false };
 const t0 = Date.now();
+// IT 96: sync selhání (uncaught exception, např. assert) se zapíše do archivu jako text – dřív v archivu
+// zůstal jen „test neskončil success markerem (exit code 1)" bez textu assertionu (podnět soudce IT 93).
+// Stack dál míří na stderr (synchroní zápis na fd 2, ať process.exit(1) nesrazí output v rourě), exit code 1 platí.
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} process.exit(1); });
 process.on('exit', (code) => { audit.ms = Date.now() - t0; if (!audit.pass && !audit.error) audit.error = `test neskončil success markerem (exit code ${code})`; archiveRun('omni-cooldowns', audit); });
 
 const H = 3600e3;
@@ -133,8 +137,9 @@ const base = [
   const txt = await r.text();
   assert.ok(/ok/.test(txt), txt);
   const now = Date.now();
-  const coolLong = proxy.cool.get('z-ovh/long') - now;
-  const coolShort = proxy.cool.get('gemini/short') - now;
+  const coolLong = proxy.cool.get('z-ovh/long').until - now;
+  const coolShort = proxy.cool.get('gemini/short').until - now;
+  assert.strictEqual(proxy.cool.get('z-ovh/long').why, 'pauza OmniRoute (reset_seconds)', 'reset_seconds → důvod pauzy v paměti závodu (IT 89)');
   assert.ok(coolLong > 9.5 * 60e3 && coolLong <= 10 * 60e3, 'dlouhá pauza OmniRoute: paměť závodu 10 min (dál syncCooldowns), ne 90 s: ' + coolLong);
   assert.ok(coolShort > 18e3 && coolShort <= 20e3, 'krátká pauza OmniRoute: jen reset_seconds (20 s), ne 90 s: ' + coolShort);
   await proxy.close(); fake.close();

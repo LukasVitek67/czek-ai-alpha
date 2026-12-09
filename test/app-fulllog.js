@@ -85,4 +85,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     killTree(child);
     setTimeout(() => { try { fs.rmSync(rep.base, { recursive: true, force: true }); fs.rmSync(work, { recursive: true, force: true }); } catch {} }, 3000);
   }
-})().catch((e) => { console.error(e.message || e); process.exitCode = 1; });
+})().catch((e) => {
+  // IT 61 (focus soudu IT 60 #2): samotné „fetch failed" nemá diagnostickou hodnotu – podstatná příčina
+  // je v e.cause (IT 60 run3/4: undici TypeError „fetch failed", cause ECONNRESET – OpenCode server
+  // restartoval stránkový hlídač zatímco běžel message fetch). Tiskneme stack + celý řetěz cause.
+  console.error(e && e.stack ? e.stack : String(e));
+  let c = e && e.cause;
+  for (let i = 0; c && i < 6; i++) { console.error(`cause[${i}]:`, (c && c.message) || String(c), c && c.code ? `(code ${c.code})` : ''); c = c.cause; }
+  process.exitCode = 1;
+});

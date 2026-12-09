@@ -71,8 +71,10 @@ async function run(oc, env, proj, port, upPort) {
     assert.ok(!(cfg.instructions || []).includes(oc.METHOD_FILE()) && !fs.existsSync(oc.METHOD_FILE()), 'method removed when off');
     const off = await run(oc, env, proj, 4322, upPort + 1);
     assert.ok(off.length >= 1 && off.every((sys) => !/How you work \(always on\)/.test(sys)), 'no method when off');
-    // každý skill zmíněný ve směrovači existuje ve skills/ (jinak by ho agent nemohl načíst)
-    const routed = [...fs.readFileSync(SKILL, 'utf8').split('## Skill router')[1].matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]);
+    // každý skill zmíněný ve směrovači existuje ve skills/ (jinak by ho agent nemohl načíst).
+    // `tool `X`` ve směrovači je nástroj czek-guardu (browser/browser_js z 92f00d8), ne skill – regex by
+    // jinak sebral `browser` a chtěl po něm bundle, který nikdy nebude (návod je v popisu nástroje, skill je web-reverse).
+    const routed = [...fs.readFileSync(SKILL, 'utf8').split('## Skill router')[1].replace(/tool `([a-z0-9_-]+)`/g, '').matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]);
     const remote = new Set(require('../src/remoteSkills').manifest(path.join(__dirname, '..', 'skills')).map((x) => x.name)); // stahované na pozadí
     // OpenCode zná skill pod jménem z frontmatteru (`name:`), ne podle složky (6. 12.: vercel-* ve složkách bez předpony)
     const bundleDir = path.join(__dirname, '..', 'skills');

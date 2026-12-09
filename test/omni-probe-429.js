@@ -15,6 +15,10 @@
 //      FREE_QUOTA_RE – limit účtu, ne přetížení modelu).
 //   9) řada eskalace je i v důvodu pauzy („kontrola čela (529, 3. po sobě)“): monitor a úplný log rozliší
 //      první 20min pauzu od 3. dvanáctihodinové (soudce IT 62 – kontrola pauz „kontrola čela (529)“).
+//  10) F24 (IT 68): 429 „temporarily rate-limited upstream“ (gemma-4-31b-it:free na OpenRouter, limit_source
+//      upstream_provider_shared_pool = sdílený pool Google AI Studio) není přetížení modelu (F23) ani kvóta
+//      účtu – model může být zdravý. Pauza nese příznak upstream → monitor ukáže důvod „kontrola čela
+//      (429, upstream limit)“, eskalace řady platí stejně, free-quota třída se nespouští, příznak přežije restart.
 // Žádná síť, žádná kvóta, nikdy nesahá na profil uživatele. Použití: node test/omni-probe-429.js
 const assert = require('assert');
 const fs = require('fs');
@@ -47,18 +51,27 @@ sweepStaleTmp('zd-probe429-');
 
 const audit = { at: new Date().toISOString(), test: 'omni-probe-429', pass: false };
 const t0 = Date.now();
+// IT 97: totéž co IT 96, jen pro testy archivující přes .finally – při neošetřené výjimce process umírá
+// dřív, než .finally doběhne, a archiv nevznikne vůbec (podnět soudce IT 96, bod 2). Handler zapíše text
+// selhání do archivu synchroně; stack míří na stderr, exit code 1 platí.
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} if (!audit.pass) { audit.ms = Date.now() - t0; archiveRun('omni-probe-429', audit); } process.exit(1); });
 
 // Tělo chyby skutečné z F23 (zai glm-4.7-flash, 429/code 1305, bez retry-after).
 const OVERLOAD_BODY = { error: { code: '1305', message: 'The service may be temporarily overloaded, please try again later' } };
 // 529 je stejný stav přetížení jen s jiným statusem (guard/index.mjs: zai vracel 529 „[1305] temporarily
 // overloaded“; v logu uživatele 102× 529 vs 25× 429). Tělo přebírá tvar z guard komentáře.
 const OVERLOAD_BODY_529 = { error: { code: '1305', message: '[1305] The service may be temporarily overloaded, please try again later' } };
+// Tělo chyby skutečné z F24 (OpenRouter gemma-4-31b-it:free, 429, limit sdíleného poolu Google AI Studio;
+// archiv results/openrouter-quota-2026-12-08T00-07-47.json). probeOnce tělo zkracuje na 300 znaků –
+// fráze „rate-limited upstream" je v prvních ~140 znacích, regex v appce na ni může spolehlivě sahat.
+const UPSTREAM_BODY = { error: { message: 'Provider returned error', code: 429, metadata: { raw: 'google/gemma-4-31b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok', provider_name: 'Google AI Studio', is_byok: false, provider_error_code: '429', limit_source: 'upstream_provider_shared_pool', remedy_hint: 'Add your own provider key or retry shortly' } } };
 let overloadMode = '429'; // '429' = přetížený (F23), 'ok' = uzdravený (přerušení řady)
 const MODELS = {
   overload: () => overloadMode === '429' ? [429, OVERLOAD_BODY] : [200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] }],
   ok: () => [200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] }],
   o529: () => [529, OVERLOAD_BODY_529],
   fq429: () => [429, { error: { message: 'OpenRouter: free-models-per-day quota exceeded (50/50)' } }],
+  u429: () => [429, UPSTREAM_BODY], // F24: limit upstream poolu, ne přetížení modelu
 };
 const hits = {}; // id modelu → kolik dotazů dostal (1 za kolo = poskytovatel se nepřetěžuje)
 const mock = http.createServer((req, res) => {
@@ -225,7 +238,7 @@ const expirePause = (eng, key) => {
     // uživatele bylo 102× 529 vs 25× 429, ale appka dávala 529 plochých 5min pauz (PROBE_PAUSE_MS[529] chyběl
     // a eskalace kryla jen 429) → trvalý výpadek 529 znamenal opět ~48 dotazů denně přetěžovanému providerovi
     // a model se každou hodinu vracel do závodu. 529 musí eskalovat stejně jako 429.
-    const dir529 = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-probe429-529-'));
+    dir529 = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-probe429-529-')); // přiřazení do vnější let (ř. 100), ne const stínící — finally (ř. 367) jinak maže null a adresář unikat
     const eng529 = new OmniRoute({ dataDir: dir529, log: () => {} });
     eng529.ready = true;
     eng529.port = mock.address().port;
@@ -289,6 +302,57 @@ const expirePause = (eng, key) => {
     console.log(`  529 ve 12h okně: dřív ${probes529Old} dotazů, ted ${probes529New}`);
     assert.ok(probes529Old >= 20 && probes529New <= 4, `529 ve 12h okně: čekáno ~24 vs ~3, je ${probes529Old} vs ${probes529New}`);
 
+    // --- Scénář 10 (F24, IT 68): gemma-4-31b-it:free vrací 429 „temporarily rate-limited upstream"
+    // (limit_source upstream_provider_shared_pool – sdílený pool Google AI Studio na OpenRouter; 7. 12. 5× za
+    // 35 min, kontrolní flint probe ve stejném okně 200 → limit poolu, ne účtu). Není to přetížení modelu
+    // (F23) ani denní kvóta: model může být zdravý, limituje upstream pool. Pauza musí nést příznak upstream,
+    // aby monitor rozlišel důvod („kontrola čela (429, upstream limit)"), eskalace řady platí stejně a
+    // free-quota třída se nespouští. Před fixem IT 68: pauza bez příznaku, holý důvod „kontrola čela (429)".
+    const dirU = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-probe429-u-'));
+    const engU = new OmniRoute({ dataDir: dirU, log: () => {} });
+    engU.ready = true;
+    engU.port = mock.address().port;
+    engU.apiKey = 'k'.repeat(32);
+    const mU = new Map();
+    mU.set('zdarma-max', [
+      { ref: 'z/u429', provider: 'z', id: 'u429' },
+      { ref: 'g/ok', provider: 'g', id: 'ok' },
+    ]);
+    engU.baseLists = mU;
+    const rU = await engU.probeHeads(PAUSE);
+    assert.strictEqual(rU.results['z/u429'], 429, 'upstream 429 se počítá jako selhání kontroly');
+    assert.strictEqual(hits.u429, 1, 'upstream 429 se neopakuje → přesně 1 dotaz za kolo');
+    const u1 = engU.probePaused.get('z/u429');
+    assert.ok(u1 && u1.status === 429, 'upstream 429 dostane lokální pauzu: ' + JSON.stringify(u1));
+    const uMin = pauseMin(u1);
+    assert.ok(uMin > 19 && uMin < 21, `upstream 429: 20min pauza jako ostatní 429: ${uMin} min`);
+    assert.ok(u1.upstream === true, 'pauza nese příznak upstream (limit poolu poskytovatele), ne přetížení modelu: ' + JSON.stringify(u1));
+    assert.ok(!u1.freeQuota, 'upstream limit není denní free quota účtu (free-quota třída se nespouští)');
+    assert.strictEqual(engU.overloadMemo.get('z/u429')?.n, 1, 'upstream 429 eskaluje jako řada (n=1)');
+    // syncCooldowns: důvod rozliší limit upstream poolu od přetížení modelu (F23) i kvóty účtu
+    engU.api = async () => ({ items: [] });
+    await engU.syncCooldowns();
+    const reasonU1 = engU.paused.get('z/u429')?.reason || '';
+    assert.match(reasonU1, /kontrola čela \(429, upstream limit\)/, 'monitor uvidí „upstream limit" (F24): ' + reasonU1);
+    // kolo 2: eskalace na 2 h, příznak přežije
+    expirePause(engU, 'z/u429');
+    await engU.probeHeads(PAUSE);
+    const u2 = engU.probePaused.get('z/u429');
+    const uMin2 = pauseMin(u2);
+    assert.ok(uMin2 > 119 && uMin2 < 121, `2. upstream 429 po sobě → 2 h (eskalace): ${uMin2} min`);
+    assert.strictEqual(u2.over, 2, 'upstream řada: over=2');
+    assert.strictEqual(u2.upstream, true, 'příznak upstream přežije eskalaci');
+    await engU.syncCooldowns();
+    const reasonU2 = engU.paused.get('z/u429')?.reason || '';
+    assert.match(reasonU2, /kontrola čela \(429, upstream limit, 2\. po sobě\)/, 'důvod nese i řadu eskalace: ' + reasonU2);
+    // perzistence: příznak v zdarma-sync.json a po loadHashes (restart appky)
+    const syncU = JSON.parse(fs.readFileSync(path.join(dirU, 'zdarma-sync.json'), 'utf8'));
+    assert.ok(syncU.probePaused && syncU.probePaused['z/u429'] && syncU.probePaused['z/u429'].upstream === true, 'příznak upstream uložen do zdarma-sync.json');
+    const engU2 = new OmniRoute({ dataDir: dirU, log: () => {} });
+    engU2.loadHashes();
+    assert.ok(engU2.probePaused.get('z/u429')?.upstream === true, 'příznak upstream obnoven po restartu (loadHashes)');
+    fs.rmSync(dirU, { recursive: true, force: true });
+
     audit.pass = true;
     audit.nums = {
       hits: { ...hits }, pauseMin: { kolo1: d1, kolo2: d2, kolo3: d3, kolo4: d4, poRestartu: d5, poUzdraveni: d6, abOff: d7 },
@@ -297,8 +361,9 @@ const expirePause = (eng, key) => {
       pause529Min: { kolo1: e1, kolo2: e2, kolo3: e3, abOff: e4 }, freeQuota429Min: fqMin,
       reason529: { first: reasonOver1, third: reasonOver3 },
       dotazy12h529: { pred: probes529Old, po: probes529New },
+      upstream429Min: { kolo1: uMin, kolo2: uMin2 }, reasonUpstream: { first: reasonU1, second: reasonU2 },
     };
-    console.log(`omni-probe-429 OK (429/529/1305: 1 dotaz za kolo; eskalace ${d1}→${d2}→${d3} min, strop ${d4}; 529 stejně ${e1}→${e2}→${e3}; free-quota mimo řadu; řada přežije restart; úspěch ji přeruší; 12h okno ${probesOld}→${probesNew} / 529 ${probes529Old}→${probes529New} dotazů)`);
+    console.log(`omni-probe-429 OK (429/529/1305: 1 dotaz za kolo; eskalace ${d1}→${d2}→${d3} min, strop ${d4}; 529 stejně ${e1}→${e2}→${e3}; free-quota mimo řadu; upstream limit (F24) ${uMin}→${uMin2} min s důvodem „${reasonU1}“; řada přežije restart; úspěch ji přeruší; 12h okno ${probesOld}→${probesNew} / 529 ${probes529Old}→${probes529New} dotazů)`);
   } finally {
     mock.closeAllConnections?.();
     await new Promise((r) => mock.close(r));

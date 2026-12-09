@@ -26,6 +26,10 @@ function archiveRun(name, payload) {
 }
 const audit = { at: new Date().toISOString(), test: 'race-free-quota', pass: false };
 const t0 = Date.now();
+// IT 96: sync selhání (uncaught exception, např. assert) se zapíše do archivu jako text – dřív v archivu
+// zůstal jen „test neskončil success markerem (exit code 1)" bez textu assertionu (podnět soudce IT 93).
+// Stack dál míří na stderr (synchroní zápis na fd 2, ať process.exit(1) nesrazí output v rourě), exit code 1 platí.
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} process.exit(1); });
 process.on('exit', (code) => { audit.ms = Date.now() - t0; if (!audit.pass && !audit.error) audit.error = `test neskončil success markerem (exit code ${code})`; archiveRun('race-free-quota', audit); });
 
 // jednotkově: reset = další 00:00 UTC
@@ -36,7 +40,8 @@ assert.strictEqual(nextUtcMidnight(Date.parse('2026-12-07T12:00:00Z')), Date.par
 const FREE = ['openrouter/google/gemma-4-31b-it:free', 'openrouter/baidu/ernie-5.5-flash-preview:free'];
 const OK = 'kilo/z-ai/glm-4.7-flash'; // ne-openrouter → falešný upstream odpoví 200
 const COMBO = 'zdarma-max';
-const FREE_BODY = JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day', type: 'rate_limit_error' } });
+// Přesné tělo 429 z produkce (8. 12. 2026): free-models-per-day + upsell odkaz na kredity.
+const FREE_BODY = JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit', type: 'rate_limit_error' } });
 
 const hits = {};
 const up = http.createServer((req, res) => {

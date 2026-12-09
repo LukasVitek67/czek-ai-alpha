@@ -632,31 +632,15 @@ const PRESET_CSS = `
 @media (max-height:720px){[data-czek-presets] .cp-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}[data-czek-presets] .cp-desc,[data-czek-presets] .cp-hint{display:none}[data-czek-presets] .cp-opt{grid-template-columns:8px minmax(0,1fr);height:32px}[data-czek-presets] .cp-name{overflow:hidden;text-overflow:ellipsis}}
 @media (max-height:720px){[data-czek-presets] .cp-cell>.cp-opt{padding-right:34px}[data-czek-presets] .cp-plus{right:5px;width:22px;height:22px;margin-top:-11px}}
 @media (prefers-reduced-motion:reduce){[data-czek-presets] .cp-opt,[data-czek-presets] .cp-plus{transition:none}}
-[data-czek-presets] .wt{margin:10px 0 0}
-[data-czek-presets] .wt[hidden]{display:none}
-[data-czek-presets] .wt-head{display:flex;align-items:baseline;gap:10px;margin:0 2px 8px}
-[data-czek-presets] .wt-title{font-size:13px;line-height:18px;font-weight:500;color:var(--text-strong,#ededed)}
-[data-czek-presets] .wt-hint{font-size:12px;line-height:16px}
-[data-czek-presets] .wt-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
-[data-czek-presets] .wt-card{all:unset;box-sizing:border-box;flex:0 0 140px;width:140px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:8px;cursor:pointer;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 11%,transparent);transition:background-color .16s cubic-bezier(.25,1,.5,1),box-shadow .16s cubic-bezier(.25,1,.5,1)}
-[data-czek-presets] .wt-card:hover{background:var(--surface-base-hover,rgba(127,127,127,.08));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 22%,transparent)}
-[data-czek-presets] .wt-card[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 75%,transparent)}
-[data-czek-presets] .wt-card:focus-visible{outline:2px solid var(--c);outline-offset:2px}
-[data-czek-presets] .wt-name{font-size:12.5px;line-height:16px;font-weight:500;color:var(--text-strong,#ededed);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-czek-presets] .wt-tag{font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
-[data-czek-presets] .wt-pg{--k:color-mix(in srgb,var(--text-strong,#ededed) 24%,transparent);--k2:color-mix(in srgb,var(--text-strong,#ededed) 10%,transparent);
-  height:104px;overflow:hidden;border-radius:5px;padding:5px;display:flex;flex-direction:column;gap:5px;background:var(--surface-raised-base,#161616);box-shadow:inset 0 0 0 1px var(--k2)}
-[data-czek-presets] .wt-pg i{display:block;font-style:normal;background:var(--k);border-radius:1px;height:2px}
-[data-czek-presets] .wt-pg b{display:block;background:var(--k2);border-radius:2px}
-[data-czek-presets] .wt-pg .a{background:var(--c)}
-[data-czek-presets] .wt-pg .r{display:flex;gap:4px;align-items:center}
-[data-czek-presets] .wt-pg .r>*{flex:1}
-[data-czek-presets] .wt-pg .c{display:flex;flex-direction:column;gap:3px}
-[data-czek-presets] .wt-pg .ctr{align-items:center}
-[data-czek-presets] .wt-pg .t{height:4px}
-[data-czek-presets] .wt-pg .T{height:7px;border-radius:2px}
-@media (prefers-reduced-motion:reduce){[data-czek-presets] .wt-card{transition:none}}`;
+[data-czek-presets] .fr{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:12px;line-height:16px}
+[data-czek-presets] .fr[hidden]{display:none}
+[data-czek-presets] .fr-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-czek-presets] .fr-txt b{font-weight:500;color:var(--text-strong,#ededed)}
+[data-czek-presets] .fr-go{all:unset;box-sizing:border-box;flex-shrink:0;height:26px;padding:0 10px;border-radius:7px;font-size:12px;font-weight:500;cursor:pointer;color:var(--text-strong,#ededed);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 22%,transparent)}
+[data-czek-presets] .fr-go:hover{background:var(--surface-base-hover,rgba(127,127,127,.08))}
+[data-czek-presets] .fr-go:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
+`;
 
 function initPresetPicker() {
   const list = Array.isArray(PREFS.presets) ? PREFS.presets.filter((p) => p && typeof p.agent === 'string') : [];
@@ -709,8 +693,8 @@ function initPresetPicker() {
         if (plus.getAttribute('aria-pressed') !== x) { plus.setAttribute('aria-pressed', x); plus.textContent = x === 'true' ? '−' : '+'; plus.title = T(x === 'true' ? 'oc.presetUncombine' : 'oc.presetCombine'); plus.setAttribute('aria-label', `${plus.title}: ${b.querySelector('.cp-name')?.textContent || a}`); }
       }
     }
-    const wt = host.querySelector('.wt');
-    if (wt) { const hide = cur !== 'web-design'; if (wt.hidden !== hide) wt.hidden = hide; }
+    const fr = host.querySelector('.fr');
+    if (fr) { const hide = cur !== 'web-design'; if (fr.hidden !== hide) fr.hidden = hide; }
     const failing = Date.now() < failUntil;
     const maxed = Date.now() < maxUntil;
     const want = failing ? 'fail' : maxed ? 'max' : `active:${cur}:${extras.join('+')}`;
@@ -756,92 +740,20 @@ function initPresetPicker() {
     }
   }
 
-  // ---- Galerie šablon webu (uživatel 9. 12.: „website presety jako z Framer“, galerie s náhledy).
-  // Klik = preset web-design + zadání (sekce, styl) do promptu; uživatel doplní jen obsah. Zadání je vidět a dá se upravit.
-  const TEMPLATES = Array.isArray(PREFS.webTemplates) ? PREFS.webTemplates.filter((t) => t && t.id && Array.isArray(t.layout)) : [];
-  let lastBrief = '';
-  const W = (tag, cls, n = 1) => Array.from({ length: n }, () => { const e = document.createElement(tag); if (cls) e.className = cls; return e; });
-  const box = (h, cls = '') => { const b = document.createElement('b'); if (cls) b.className = cls; b.style.height = h + 'px'; return b; };
-  const ln = (w, cls = '') => { const i = document.createElement('i'); if (cls) i.className = cls; i.style.width = w + '%'; return i; };
-  const grp = (cls, kids) => { const d = document.createElement('div'); d.className = cls; d.append(...kids); return d; };
-  const BLOCKS = {
-    nav: () => { const g = grp('r', [ln(20, 'a'), document.createElement('span'), ln(10), ln(10), ln(10)]); [...g.children].forEach((x, i) => { x.style.flex = i === 1 ? '1' : i ? '0 0 9px' : '0 0 18px'; }); return g; },
-    hero: () => grp('c ctr', [ln(70, 'T'), ln(50, 'T'), ln(55), box(6, 'a')]),
-    'hero-big': () => grp('c', [ln(92, 'T'), ln(78, 'T'), ln(46, 'T'), ln(40)]),
-    'hero-split': () => grp('r', [grp('c', [ln(95, 'T'), ln(70, 'T'), ln(80), box(6, 'a')]), box(34)]),
-    'hero-phone': () => grp('r', [grp('c', [ln(95, 'T'), ln(70, 'T'), grp('r', [box(6, 'a'), box(6)])]), grp('c ctr', [box(40)])]),
-    logos: () => grp('r', [ln(0), ln(0), ln(0), ln(0), ln(0)]),
-    grid3: () => grp('r', [box(18), box(18), box(18)]),
-    bento: () => grp('c', [grp('r', [box(16), box(16), box(16)].map((b, i) => { if (i === 0) b.style.flex = '2'; return b; })), grp('r', [box(12), box(12)])]),
-    cards2: () => grp('r', [box(26), box(26)]),
-    gallery: () => grp('c', [grp('r', [box(14), box(14), box(14)]), grp('r', [box(14), box(14), box(14)])]),
-    list: () => grp('c', [0, 1, 2].map(() => grp('r', [box(8), grp('c', [ln(90), ln(60)])].map((x, i) => { if (i === 0) x.style.flex = '0 0 12px'; else x.style.flex = '1'; return x; })))),
-    stats: () => grp('r', [0, 1, 2].map(() => grp('c ctr', [ln(50, 'T'), ln(70)]))),
-    quote: () => grp('c ctr', [ln(80), ln(60), ln(20, 'a')]),
-    pricing: () => grp('r', [box(26), box(30, 'a'), box(26)].map((b, i) => { if (i === 1) { b.className = ''; b.style.boxShadow = 'inset 0 0 0 1px var(--c)'; } return b; })),
-    faq: () => grp('c', [box(5), box(5), box(5)]),
-    cta: () => grp('c ctr', [ln(55), box(6, 'a')].map((x, i) => { if (i === 1) x.style.width = '28%'; return x; })),
-    form: () => grp('c', [box(6), box(6), box(6, 'a')].map((x, i) => { if (i === 2) x.style.width = '30%'; return x; })),
-    schedule: () => grp('c', [0, 1, 2].map(() => grp('r', [ln(0, 'a'), ln(0)].map((x, i) => { x.style.flex = i ? '4' : '1'; return x; })))),
-    menu: () => grp('r', [0, 1].map(() => grp('c', [ln(80), ln(60), ln(70)]))),
-    map: () => box(20),
-    products: () => grp('r', [0, 1, 2, 3].map(() => grp('c', [box(16), ln(70), ln(40, 'a')]))),
-    team: () => grp('r', [0, 1, 2, 3].map(() => { const b = box(12); b.style.borderRadius = '50%'; b.style.flex = '0 0 12px'; return b; })),
-    footer: () => grp('r', [ln(0), ln(0), ln(0), ln(0)]),
-  };
-  function wire(t) {
-    const pg = el('div', 'wt-pg');
-    pg.setAttribute('aria-hidden', 'true');
-    for (const k of t.layout) { const f = BLOCKS[k]; if (f) pg.append(f()); }
-    return pg;
+  // ---- Šablony z Framer Marketplace (nepovinné): tlačítko otevře framer.com/marketplace v panelu Prohlížeč; tam
+  // „Použít v czek-ai“ (initBrowserDock) vloží odkaz na šablonu do promptu a přes událost czek:preset zapne web-design.
+  const FRAMER = 'https://www.framer.com/marketplace/templates/';
+  function renderFramer() {
+    const fr = el('div', 'fr');
+    fr.hidden = true;
+    const txt = el('span', 'fr-txt');
+    txt.append(el('b', '', T('oc.frTitle')), document.createTextNode(' · ' + T('oc.frHint')));
+    const go = el('button', 'fr-go', T('oc.frOpen')); go.type = 'button';
+    go.addEventListener('click', () => window.dispatchEvent(new CustomEvent('czek:br-open', { detail: { url: FRAMER } })));
+    fr.append(txt, go);
+    return fr;
   }
-  const briefOf = (t) => [T('oc.wtBrief', { name: t.name }), `${T('oc.wtSections')}: ${t.sections.join('; ')}.`, `${T('oc.wtStyle')}: ${t.style}.`, T('oc.wtOwn'), T('oc.wtContent')].join('\n');
-  // naše nezměněné zadání poznáme i po znovunačtení okna (OpenCode koncept obnoví, lastBrief je pryč): bez mezer = shoda
-  const squash = (s) => String(s || '').replace(/s+/g, '');
-  const ours = (s) => !!s && (squash(s) === squash(lastBrief) || TEMPLATES.some((t) => squash(briefOf(t)) === squash(s)));
-  function putBrief(text) {
-    const pb = promptBox();
-    if (!pb) return;
-    pb.focus();
-    let cur = (pb.isContentEditable ? pb.innerText : pb.value).trim();
-    if (ours(cur)) { lastBrief = cur; }
-    const sel = window.getSelection();
-    // předchozí zadání ze šablony (nezměněné) se nahradí, vlastní text uživatele zůstane a zadání se přidá za něj
-    if (pb.isContentEditable && sel) { sel.selectAllChildren(pb); if (cur && cur !== lastBrief.trim()) sel.collapseToEnd(); }
-    else if (!pb.isContentEditable && (!cur || cur === lastBrief.trim())) pb.value = '';
-    const pre = cur && cur !== lastBrief.trim() ? '\n\n' : '';
-    if (!document.execCommand('insertText', false, pre + text)) {
-      if (pb.isContentEditable) pb.append(document.createTextNode(pre + text)); else pb.value += pre + text;
-      pb.dispatchEvent(new InputEvent('input', { bubbles: true }));
-    }
-    lastBrief = text;
-  }
-  function renderTemplates() {
-    const wt = el('div', 'wt');
-    wt.hidden = true;
-    const hd = el('div', 'wt-head');
-    hd.append(el('div', 'wt-title', T('oc.wtTitle')), el('div', 'wt-hint', T('oc.wtHint')));
-    const row = el('div', 'wt-row');
-    row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', T('oc.wtGroup'));
-    for (const t of TEMPLATES) {
-      const c = el('button', 'wt-card');
-      c.type = 'button';
-      c.dataset.tpl = t.id;
-      c.setAttribute('aria-pressed', 'false');
-      c.style.setProperty('--c', /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#8A8F98');
-      c.title = t.sections.join(' · ');
-      c.append(wire(t), el('span', 'wt-name', t.name), el('span', 'wt-tag', t.tag));
-      c.addEventListener('click', async () => {
-        if (current() !== 'web-design') await choose('web-design');
-        for (const x of row.querySelectorAll('.wt-card')) x.setAttribute('aria-pressed', String(x.dataset.tpl === t.id));
-        putBrief(briefOf(t));
-      });
-      row.append(c);
-    }
-    wt.append(hd, row);
-    return wt;
-  }
+  window.addEventListener('czek:preset', (e) => { const a = e.detail?.agent; if (a && isNew() && list.some((p) => p.agent === a)) choose(a); });
 
   function render() {
     const h = el('div');
@@ -900,7 +812,7 @@ function initPresetPicker() {
     add.addEventListener('mouseleave', update);
     grid.append(add);
     h.append(head, grid, status);
-    if (TEMPLATES.length) h.append(renderTemplates());
+    h.append(renderFramer());
     return h;
   }
 
@@ -1316,6 +1228,13 @@ html.czek-br-open body{margin-right:var(--czek-br-w,48vw)!important;width:auto!i
 [data-czek-br] .br-b:focus-visible,[data-czek-br-btn]:focus-visible,[data-czek-br] .br-done:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
 [data-czek-br] .br-hand{display:none;align-items:center;gap:10px;padding:10px 12px;font:13px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-strong,#ededed);background:color-mix(in srgb,#e5a50a 16%,var(--background-base,#0c0c0c));border-top:1px solid color-mix(in srgb,#e5a50a 45%,transparent);border-bottom:1px solid color-mix(in srgb,#e5a50a 45%,transparent)}
 [data-czek-br].br-handoff .br-hand{display:flex}
+[data-czek-br] .br-fr{display:none;align-items:center;gap:10px;padding:8px 12px;font:12.5px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base,#a0a0a0);border-bottom:1px solid color-mix(in srgb,var(--text-strong,#ededed) 12%,transparent)}
+[data-czek-br].br-framer .br-fr{display:flex}
+[data-czek-br] .br-fr span{flex:1;min-width:0}
+[data-czek-br] .br-fr b{font-weight:600;color:var(--text-strong,#ededed)}
+[data-czek-br] .br-fr button{all:unset;box-sizing:border-box;flex-shrink:0;height:28px;padding:0 12px;border-radius:7px;font-weight:500;cursor:pointer;background:var(--text-strong,#ededed);color:var(--background-base,#0c0c0c)}
+[data-czek-br] .br-fr button[disabled]{opacity:.45;cursor:default}
+[data-czek-br] .br-fr button:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
 [data-czek-br] .br-hand span{flex:1}
 [data-czek-br] .br-done{all:unset;flex:none;height:28px;padding:0 12px;border-radius:7px;background:var(--text-strong,#ededed);color:var(--background-base,#0c0c0c);font:600 12px/28px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-br] .br-view{flex:1;display:grid;place-items:center;padding:24px;text-align:center;font:13px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base,#a0a0a0)}
@@ -1344,7 +1263,37 @@ function initBrowserDock() {
   hand.append(handText, done);
   const view = el('div', 'br-view', T('oc.brEmpty'));
   const grip = el('div', 'br-grip');
-  dock.append(grip, bar, hand, view);
+  // Framer Marketplace (uživatel 9. 12.): na stránce šablony nebo jejím náhledu proužek „Framer · název“ + Použít v czek-ai
+  const fr = el('div', 'br-fr'); const frText = el('span'); const frUse = el('button', '', T('oc.frUse')); frUse.type = 'button';
+  fr.append(frText, frUse);
+  dock.append(grip, bar, fr, hand, view);
+  let frCur = null;
+  const framerOf = (s) => {
+    let u; try { u = new URL(s.url || ''); } catch { return null; }
+    const host = u.hostname.toLowerCase();
+    const isPage = /(^|\.)framer\.com$/.test(host) && /^\/marketplace\/templates\/[^/]+\/?$/.test(u.pathname);
+    const isList = /(^|\.)framer\.com$/.test(host) && /^\/marketplace(\/|$)/.test(u.pathname) && !isPage;
+    const isPreview = /\.framer\.(website|app|ai|media|photos|wiki)$/.test(host);
+    if (!isPage && !isList && !isPreview) return null;
+    const title = String(s.title || '').replace(/\s*[|–—-]\s*(Free\s+)?(Website\s+)?Template\s+(for|in)\s+Framer.*$/i, '').replace(/\s*[|–—-]\s*Framer.*$/i, '').trim() || u.hostname;
+    return { url: u.href, title, kind: isPage ? 'page' : isPreview ? 'preview' : 'list' };
+  };
+  const insertPrompt = (text) => {
+    const pb = document.querySelector('[aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]');
+    if (!pb) return false;
+    pb.focus();
+    const sel = window.getSelection();
+    if (pb.isContentEditable && sel) { sel.selectAllChildren(pb); sel.collapseToEnd(); }
+    const pre = (pb.isContentEditable ? pb.innerText : pb.value || '').trim() ? '\n\n' : '';
+    if (!document.execCommand('insertText', false, pre + text)) { pb.append(document.createTextNode(pre + text)); pb.dispatchEvent(new InputEvent('input', { bubbles: true })); }
+    return true;
+  };
+  frUse.addEventListener('click', () => {
+    if (!frCur || frCur.kind === 'list') return;
+    window.dispatchEvent(new CustomEvent('czek:preset', { detail: { agent: 'web-design' } }));
+    setTimeout(() => insertPrompt(T('oc.frBrief', { title: frCur.title, url: frCur.url })), 400);
+  });
+  window.addEventListener('czek:br-open', (e) => { const u = e.detail?.url; if (!/^https:\/\//.test(u || '')) return; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); });
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-br-btn', ''); btn.textContent = T('oc.brTitle'); btn.title = T('oc.brBtnTitle');
   document.body.append(dock); headerBtn(btn);
   const fcBtn = () => document.querySelector('[data-czek-fc-btn]');
@@ -1363,6 +1312,13 @@ function initBrowserDock() {
     if (document.activeElement !== url) url.value = s.url && s.url !== 'about:blank' ? s.url : '';
     view.textContent = s.url && s.url !== 'about:blank' ? '' : T('oc.brEmpty');
     dock.classList.toggle('br-handoff', !!s.handoff);
+    frCur = framerOf(s);
+    dock.classList.toggle('br-framer', !!frCur);
+    if (frCur) {
+      frText.replaceChildren(el('b', '', 'Framer Marketplace'), document.createTextNode(' · ' + (frCur.kind === 'list' ? T('oc.frPick') : frCur.title + ' · ' + T('oc.frOwner'))));
+      frUse.disabled = frCur.kind === 'list';
+      frUse.title = frCur.kind === 'list' ? T('oc.frPick') : T('oc.frUseTitle');
+    }
     handText.textContent = s.handoff ? T('oc.brHandoff', { reason: s.handoff }) : '';
     reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
   };

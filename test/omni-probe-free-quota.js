@@ -39,12 +39,17 @@ sweepStaleTmp('zd-probefq-'); // pokrývá dirA/dirB/dirC (zd-probefq-a/b/c-)
 
 const audit = { at: new Date().toISOString(), test: 'omni-probe-free-quota', pass: false };
 const t0 = Date.now();
+// IT 97: totéž co IT 96, jen pro testy archivující přes .finally – při neošetřené výjimce process umírá
+// dřív, než .finally doběhne, a archiv nevznikne vůbec (podnět soudce IT 96, bod 2). Handler zapíše text
+// selhání do archivu synchroně; stack míří na stderr, exit code 1 platí.
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} if (!audit.pass) { audit.ms = Date.now() - t0; archiveRun('omni-probe-free-quota', audit); } process.exit(1); });
 
 // jednotkově: reset = další 00:00 UTC (stejně jako test/race-free-quota.js)
 assert.strictEqual(nextUtcMidnight(Date.parse('2026-12-06T23:59:59Z')), Date.parse('2026-12-07T00:00:00Z'));
 assert.strictEqual(nextUtcMidnight(Date.parse('2026-12-07T00:00:01Z')), Date.parse('2026-12-08T00:00:00Z'));
 
-const FREE_BODY = JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day', type: 'rate_limit_error' } });
+// Přesné tělo 429 z produkce (8. 12. 2026): free-models-per-day + upsell odkaz na kredity.
+const FREE_BODY = JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit', type: 'rate_limit_error' } });
 // 4× openrouter :free (jako v combo uživatele) + 1 zdravý model jinde; k=3 → kontrola zkouší první tři,
 // čtvrtý :free model (llama) a zdravý model v tomhle kole nezakusí
 const LIST = [
@@ -126,6 +131,12 @@ const round = (eng) => eng.probeHeads({ combos: ['zdarma-max'], k: 3, timeoutMs:
     assert.strictEqual(b2.probed, 1, 'nové: další kolo kontroly už :free modely nezkouší (jen zdravý model)');
     assert.ok(PROBED.every((id) => hits[id] - base[id] === 1), 'nové: 0 pokusů o :free modely navíc – 3 dotazy v 1. kole, v dalším 0');
     assert.strictEqual(hits[FREE_IDS[3]], undefined, 'nové: nezakoušený :free model zůstal bez dotazu');
+    // syncCooldowns() musí v důvodu rozlišit denní free kvótu účtu od přechodného 429 přetížení (monitor)
+    engB.api = async () => ({ items: [] });
+    await engB.syncCooldowns();
+    const syncedFq = engB.paused.get(FREE_KEYS[0]);
+    assert.ok(syncedFq && syncedFq.reason.startsWith('kontrola čela') && /free kvót/i.test(syncedFq.reason),
+      `synced důvod pauzy rozlišuje free kvótu (je: ${syncedFq && syncedFq.reason})`);
     // pauza třídy přežije restart (zdarma-sync.json)
     const saved = JSON.parse(fs.readFileSync(path.join(dirB, 'zdarma-sync.json'), 'utf8'));
     for (const kk of FREE_KEYS) assert.ok(saved.probePaused?.[kk]?.until > Date.now(), `nové: pauza ${kk} uložená pro restart`);

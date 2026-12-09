@@ -21,9 +21,14 @@ const omniEngine = {
     { ref: 'gemini/gemini-3-flash', provider: 'gemini', id: 'gemini-3-flash' },
     { ref: 'nvidia/kimi-k3.1-pro', provider: 'nvidia', id: 'kimi-k3.1-pro' },
     { ref: 'huggingface/x', provider: 'huggingface', id: 'x' },
+    // modely jen se stavem z historie volání, bez volání za poslední hodinu (okno řádků monitoru je 1 h,
+    // okno 429 limitu 2 h, okno mrtvých 6 h) – tabulka je musí přesto vidět (nález IT 77)
+    { ref: 'kilo/codestral', provider: 'kilo', id: 'codestral' },
+    { ref: 'gemini/gemini-2.5-pro', provider: 'gemini', id: 'gemini-2.5-pro' },
+    { ref: 'zai/glm-4.7-flash', provider: 'zai', id: 'glm-4.7-flash' },
   ]]]),
   nodeToProvider: new Map([['n-kilo', 'kilo']]),
-  deadProviders: new Set(['huggingface']), deadModels: new Set(), limited: new Set(['gemini/gemini-3-flash']), flaky: new Set(), slow: new Set(['nvidia/kimi-k3.1-pro']),
+  deadProviders: new Set(['huggingface']), deadModels: new Set(['zai/glm-4.7-flash']), limited: new Set(['gemini/gemini-3-flash', 'kilo/codestral']), flaky: new Set(['gemini/gemini-2.5-pro']), slow: new Set(['nvidia/kimi-k3.1-pro']),
 };
 let id = 0;
 const row = (requested, status, min, duration = 3000, error = '') => ({ id: 'r' + (++id), timestamp: ago(min), provider: 'p', model: requested.split('/').pop(), requestedModel: requested, status, duration, error, path: '/v1/chat/completions' });
@@ -67,7 +72,8 @@ fs.writeFileSync(path.join(dir, 'guard.jsonl'), [
   { t: ago(3), kind: 'continue', msg: 'projekt nejde přeložit → pokračování', why: 'broken', session: 's1' },
 ].map((x) => JSON.stringify(x)).join('\n') + '\n');
 
-const coolMap = new Map([['gemini/gemini-3-flash', now + 60000]]);
+// IT 89: pauza závodu nese vedle doby i důvod vypadnutí (cool { until, why }) – monitor ho musí ukázat
+const coolMap = new Map([['gemini/gemini-3-flash', { until: now + 60000, why: 'limit poskytovatele' }]]);
 const lagMap = new Map([['nvidia/kimi-k3.1-pro', { n: 0, until: now + 300000 }]]);
 const x = {
   version: '0.15.22',
@@ -88,9 +94,22 @@ assert.strictEqual(kilo.calls, 7); assert.strictEqual(kilo.ok, 6); assert.strict
 assert.strictEqual(kilo.medianMs, 2500); assert.strictEqual(kilo.ttftMs, 2100); assert.strictEqual(kilo.tokPerS, 61); assert.strictEqual(kilo.winsTotal, 9);
 const gem = mod('gemini/gemini-3-flash');
 assert.deepStrictEqual(gem.states, ['limited', 'cooling']); assert.strictEqual(gem.okPct, 0); assert.strictEqual(gem.lastErr.status, 429);
+assert.strictEqual(gem.coolUntil, now + 60000); assert.strictEqual(gem.coolWhy, 'limit poskytovatele', 'důvod pauzy závodu musí být v monitoru vidět (IT 89)');
 assert.deepStrictEqual(mod('nvidia/kimi-k3.1-pro').states, ['slow', 'lagging']);
 assert.strictEqual(mod('nvidia/kimi-k3.1-pro').fail, 1, 'visení 45 s je selhání');
-assert.ok(!mod('huggingface/x'), 'volání starší než hodina v tabulce ne');
+const hf = mod('huggingface/x');
+assert.ok(hf, 'mrtvý poskytovatel má řádek i bez čerstvých volání (402 byl před 70 min, okno mrtvých je 6 h)');
+assert.deepStrictEqual(hf.states, ['dead'], 'mrtvý poskytovatel → stav dead');
+assert.strictEqual(hf.calls, 0, 'volání starší než hodina se do řádku nepočítá');
+// stavy z historie volání s delším oknem než řádky monitoru (1 h): limit 429 2 h, mrtví 6 h, nespolehlivý 30 min.
+// Model, o který appka combos přesunula jen z tohoto důvodu, v tabulce nesmí úplně zmizet (nález IT 77).
+const cod = mod('kilo/codestral');
+assert.ok(cod && cod.states.includes('limited'), 'model v limitu bez volání za poslední hodinu má řádek se stavem limited');
+assert.strictEqual(cod?.calls, 0, 'řádek z limitu bez volání');
+const fl = mod('gemini/gemini-2.5-pro');
+assert.ok(fl && fl.states.includes('flaky'), 'nespolehlivý model bez volání za poslední hodinu má řádek se stavem flaky');
+const glm = mod('zai/glm-4.7-flash');
+assert.ok(glm && glm.states.includes('dead'), 'mrtvý model (deadModels) bez volání za poslední hodinu má řádek se stavem dead');
 assert.strictEqual(snap.models[0].model, 'z-kilo/nemotron:free', 'řazeno podle počtu pokusů');
 
 // součásti
@@ -149,4 +168,28 @@ const ap = snap4.alerts.find((a) => a.code === 'omniPaused' && a.params.model ==
 assert.ok(ap, 'omniPaused upozornění pro pauzu z kontroly čela');
 assert.match(alertText(ap), /kontrola čela \(529, 3\. po sobě\)/, 'text upozornění nese řadu eskalace');
 
-console.log(`monitor OK (${snap.models.length} modely se stavem a rychlostí, ${snap.alerts.length} upozornění ze 13 druhů, pauza z kontroly čela s řadou v tabulce i upozornění, relace, guard, změny pro log)`);
+// IT 88: race.js pauzuje při účtovém 429 (free-models-per-day) celou třídu openrouter :free do 00:00 UTC
+// (coolClass). Modely třídy pak nemají volání a nejsou ani v pauze OmniRoute → bez vlastního zdroje řádků z
+// tabulky zmizí (poučení IT 74/77). Monitor je musí ukázat (state classPaused + alert raceClassPaused) a po
+// vypršení pauzy třídy mají z tabulky i alertu zmizet.
+const m5 = new Monitor({});
+const omni5 = { ...omniEngine, baseLists: new Map([['zdarma-max', [
+  { ref: 'openrouter/google/gemma-4-31b-it:free', provider: 'openrouter', id: 'google/gemma-4-31b-it:free' },
+  { ref: 'openrouter/meta-llama/llama-3.3-70b', provider: 'openrouter', id: 'meta-llama/llama-3.3-70b' },
+]]]) };
+const raceX = (coolClass) => ({ omni: { ready: true }, opencode: { running: true }, omniEngine: omni5, race: { url: 'r', n: 3, stats: {}, cool: new Map(), lag: new Map(), coolClass } });
+const snap5 = m5.snapshot(raceX(new Map([['openrouter:free', now + 6 * 3600000]])), now);
+const g5 = snap5.models.find((y) => y.model === 'openrouter/google/gemma-4-31b-it:free');
+assert.ok(g5, 'model třídy openrouter :free v pauze závodu má řádek i bez volání za poslední hodinu');
+assert.ok(g5.states.includes('classPaused'), 'state classPaused pro pauzu třídy z coolClass');
+assert.strictEqual(g5.classUntil, now + 6 * 3600000, 'classUntil nese konec pauzy třídy');
+const a5 = snap5.alerts.find((a) => a.code === 'raceClassPaused' && a.params.model === 'openrouter/google/gemma-4-31b-it:free');
+assert.ok(a5, 'raceClassPaused alert pro pauzu třídy delší než 10 min');
+assert.match(alertText(a5), /denní free kvóta/, 'text upozornění zmiňuje denní free kvótu účtu');
+assert.ok(!snap5.alerts.some((a) => a.code === 'omniPaused' && a.params.model === 'openrouter/google/gemma-4-31b-it:free'), 'pauza třídy z závodu není pauza OmniRoute');
+assert.ok(!snap5.models.some((y) => y.model === 'openrouter/meta-llama/llama-3.3-70b'), 'openrouter modely mimo :free třídou pauzy dotčené nejsou');
+const snap5b = m5.snapshot(raceX(new Map([['openrouter:free', now - 1000]])), now);
+assert.ok(!snap5b.models.some((y) => y.model === 'openrouter/google/gemma-4-31b-it:free'), 'vypršelá pauza třídy řádek nevytvoří');
+assert.ok(!snap5b.alerts.some((a) => a.code === 'raceClassPaused'), 'vypršelá pauza třídy alert nevytvoří');
+
+console.log(`monitor OK (${snap.models.length} modely se stavem a rychlostí, ${snap.alerts.length} upozornění ze 13 druhů, pauza z kontroly čela s řadou v tabulce i upozornění, pauza třídy openrouter :free z coolClass závodu v tabulce + alertu, relace, guard, změny pro log)`);

@@ -203,6 +203,11 @@ const PAUSE_LOG_MS = 10 * 60 * 1000; // do logu jen pauzy delší než tohle (kr
 const PROBE_MAX_TOKENS = Number(process.env.ZDARMA_PROBE_MAX_TOKENS) || 16; // strop výstupu kontroly zdraví (probeOnce)
 const PROBE_GONE_MS = Number(process.env.ZDARMA_PROBE_GONE_MS || 12 * 3600000); // model u poskytovatele už není → znovu za 12 h
 const { GONE_RE, FREE_QUOTA_RE, nextUtcMidnight } = require('./race');
+// F24 (IT 68): 429/529 s textem „rate-limited upstream" / limit_source upstream_provider_shared_pool = limit
+// sdíleného poolu upstream poskytovatele (OpenRouter gemma-4-31b-it:free → Google AI Studio; 7. 12. 5× za 35 min,
+// kontrolní flint probe ve stejném okně 200 → limit poolu, ne účtu). Jiná povaha než přetížení modelu (F23) i
+// kvóta účtu: model může být zdravý. Pouze příznak pro důvod pauzy v monitoru (eskalace řady platí stejně).
+const UPSTREAM_LIMIT_RE = /rate.?limited upstream|upstream_provider/i;
 const PROBE_PAUSE_MS = { 0: 5 * 60 * 1000, 429: 20 * 60 * 1000, 529: 20 * 60 * 1000, 401: REPROBE_MS, 402: REPROBE_MS, 404: REPROBE_MS, 502: 5 * 60 * 1000, 503: 5 * 60 * 1000, 504: 5 * 60 * 1000 };
 // Dlouhotrvající přetížení (F23: zai glm-4.7-flash 5× za 3,4 h, 7. 12.) přichází jako 429 i 529 (code 1305
 // „temporarily overloaded“; v logu uživatele 102× 529 vs 25× 429). Pauza 20 min oddálí kontrolu jen o jedno kolo
@@ -1261,7 +1266,7 @@ class OmniRoute {
       return { probed: 0, spanMs: 0 };
     }
     const results = {};
-    const why = {}; // tělo ne-200 odpovědi (max 160 znaků) – podle něj se 400 rozliší od mrtvého modelu
+    const why = {}; // tělo ne-200 odpovědi (max 300 znaků) – podle něj se 400 rozliší od mrtvého modelu
     const t0 = Date.now();
     await runPool([...refs.keys()].map((ref) => async () => {
       const r = await this.probeModel(ref, key, timeoutMs);
@@ -1298,6 +1303,9 @@ class OmniRoute {
         // 400 „model u poskytovatele už není“ (OmniRoute: not available in the active live catalog) = jako 404, ale na déle:
         // dřív 5 min → model se vracel do čela combo i závodu (u uživatele 27× nemotron-3-ultra v kontrole, 76× v závodě)
         const gone = status === 400 && GONE_RE.test(why[ref] || '');
+        // F24: 429/529 s limit upstream poolu (gemma na OpenRouter, „rate-limited upstream") – model může být
+        // zdravý, limituje sdílený pool poskytovatele. Jen příznak pro důvod pauzy; řada eskaluje stejně.
+        const upstream = (status === 429 || status === 529) && !FREE_QUOTA_RE.test(why[ref] || '') && UPSTREAM_LIMIT_RE.test(why[ref] || '');
         // Dlouhotrvající 429/529 (F23 – zai vrací přetížení jako 429 i 529, code 1305) escaluj podle řady po sobě
         // jdoucích 429/529 z kontroly (overloadMemo): provider přetížený hodiny a dál se nedostává dotazu každých 30 min.
         // Denní free kvóta je limit účtu → mimo řadu (pauza do resetu).
@@ -1312,12 +1320,12 @@ class OmniRoute {
           this.keyHashesDirty = true;
           if (nOver >= 3) pauseMs = PROBE_429_MAX_MS;
           else if (nOver === 2) pauseMs = PROBE_429_STREAK2_MS;
-          this.log(`kontrola čela: ${ref} – ${nOver}. ${status} po sobě → pauza ${Math.round(pauseMs / 60000)} min`);
+          this.log(`kontrola čela: ${ref} – ${nOver}. ${status} po sobě → pauza ${Math.round(pauseMs / 60000)} min${upstream ? ' (limit upstream poskytovatele)' : ''}`);
         }
         const until = now + pauseMs;
         const prev = this.probePaused.get(kk);
         if (prev && prev.until >= until) continue;
-        this.probePaused.set(kk, { until, status, ref, since: prev?.since ?? now, ...(gone ? { gone: true } : {}), ...(nOver ? { over: nOver } : {}) });
+        this.probePaused.set(kk, { until, status, ref, since: prev?.since ?? now, ...(gone ? { gone: true } : {}), ...(nOver ? { over: nOver } : {}), ...(upstream ? { upstream: true } : {}) });
         local++;
       }
       // 429 „free-models-per-day“ je limit celého OpenRouter účtu (50 free requestů/den, reset 00:00 UTC), ne modelu:
@@ -1550,7 +1558,13 @@ class OmniRoute {
       if (cur && cur.until >= p.until) continue; // OmniRoute pauza je delší, ta stačí
       // řada eskalace (over ≥ 2) musí být i v důvodu: monitor a úplný log rozliší první 20min pauzu od
       // 2h/12h (soudce IT 62). over=1 zůstává holý tvar („kontrola čela (429)“) – prefix startsWith platí.
-      next.set(key, { ref: p.ref, until: p.until, reason: `kontrola čela (${p.status || 'timeout'}${p.over >= 2 ? `, ${p.over}. po sobě` : ''})`, since: p.since, failures: 0, reprobeAt: null });
+      // freeQuota (429 free-models-per-day = limit celého účtu do resetu 00:00 UTC) se od přechodného 429
+      // přetížení liší: monitor musí uživateli říct, že nejde o výpadek modelu, ale o denní kvótu (soudce IT 66).
+      // upstream (F24, IT 68): „rate-limited upstream" = limit sdíleného poolu poskytovatele (gemma na OpenRouter)
+      // – model může být zdravý; monitor musí odlišit i tenhle důvod od přetížení modelu (F23).
+      // gone (IT 72): model u poskytovatele už není (400 „not available in the active live catalog“) → 12h pauza;
+      // bez tohohle propisu se ztrácel v holém „kontrola čela (400)“ a monitor neřekl, proč je model pryč na 12 h.
+      next.set(key, { ref: p.ref, until: p.until, reason: `kontrola čela (${p.status || 'timeout'}${p.gone ? ', model zmizel z katalogu' : ''}${p.freeQuota ? ', denní free kvóta' : ''}${p.upstream ? ', upstream limit' : ''}${p.over >= 2 ? `, ${p.over}. po sobě` : ''})`, since: p.since, failures: 0, reprobeAt: null });
       fromProbe++;
     }
     for (const [key, s] of this.probeSlow) if (s.until <= now) this.probeSlow.delete(key); // demotion expires

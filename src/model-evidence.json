@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07T09:32:59.754Z",
+ "updated": "2026-12-09T02:27:29.738Z",
  "maxAgeDays": 45,
  "minRate": 0.5,
  "models": {
@@ -331,6 +331,13 @@
     "fixture": "bugfix",
     "at": "2026-12-07T09:24:34.131Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-5-flash-IT60-run4.json"
+   },
+   {
+    "ok": false,
+    "wallS": 235.5,
+    "fixture": "bugfix",
+    "at": "2026-12-09T00:32:45.630Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-5-flash-IT79-run5.json"
    }
   ],
   "particle-1": [
@@ -905,11 +912,48 @@
   ],
   "glm-4.7-flash": [
    {
+    "ok": false,
+    "wallS": 70.1,
+    "fixture": "bugfix",
+    "at": "2026-12-06T15:18:07.462Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-glm-4-7-flash-IT46-run2.json"
+   },
+   {
     "ok": true,
     "wallS": 250.4,
     "fixture": "bugfix",
     "at": "2026-12-06T16:14:26.564Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-zai_glm-4.7-flash-IT47-run3.json"
+   },
+   {
+    "ok": false,
+    "wallS": 220.7,
+    "fixture": "bugfix",
+    "at": "2026-12-09T01:24:27.759Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-zai_glm-4.7-flash-IT80-run1.json"
+   },
+   {
+    "ok": true,
+    "wallS": 161.2,
+    "fixture": "bugfix",
+    "at": "2026-12-09T02:23:43.189Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-zai_glm-4.7-flash-IT81-run1.json"
+   }
+  ],
+  "flint-latest": [
+   {
+    "ok": true,
+    "wallS": 255.4,
+    "fixture": "bugfix",
+    "at": "2026-12-08T01:45:15.309Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-openrouter__recursive_flint-latest_free-IT68.json"
+   },
+   {
+    "ok": true,
+    "wallS": 171.1,
+    "fixture": "bugfix",
+    "at": "2026-12-09T00:04:52.339Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-openrouter__recursive_flint-latest_free-IT78-repro.json"
    }
   ]
  }

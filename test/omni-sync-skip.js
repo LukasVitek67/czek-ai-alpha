@@ -32,6 +32,10 @@ sweepStaleTmp('zd-synchash-');
 
 const audit = { at: new Date().toISOString(), test: 'omni-sync-skip', pass: false };
 const t0 = Date.now();
+// IT 97: totéž co IT 96, jen pro testy archivující přes .finally – při neošetřené výjimce process umírá
+// dřív, než .finally doběhne, a archiv nevznikne vůbec (podnět soudce IT 96, bod 2). Handler zapíše text
+// selhání do archivu synchroně; stack míří na stderr, exit code 1 platí.
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} if (!audit.pass) { audit.ms = Date.now() - t0; archiveRun('omni-sync-skip', audit); } process.exit(1); });
 
 const PROVIDERS = [
   { p: { id: 'groq', name: 'Groq' }, enabled: true, key: 'test-key-groq' },

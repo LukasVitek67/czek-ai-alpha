@@ -8,6 +8,8 @@
 //      posílá max_tokens 16),
 //   5) kontrola streamuje a stačí jí první token: model, který pošle první token hned a pak spojení drží, je funkční
 //      (kontrola na celou odpověď by vypršela); stream bez obsahu se pozná (firstToken false).
+//   6) gone model (400 „not available in the active live catalog“) má v syncCooldowns důvod pauzy s zmínkou
+//      katalogu (monitor rozliší 12h pauzu mrtvého modelu od přechodného 400) a příznak přežije restart.
 // Žádná síť, žádná kvóta, nikdy nesahá na profil uživatele. Použití: node test/omni-probe-400.js
 const assert = require('assert');
 const fs = require('fs');
@@ -41,6 +43,10 @@ sweepStaleTmp('zd-probe400-');
 
 const audit = { at: new Date().toISOString(), test: 'omni-probe-400', pass: false };
 const t0 = Date.now();
+// IT 97: totéž co IT 96, jen pro testy archivující přes .finally – při neošetřené výjimce process umírá
+// dřív, než .finally doběhne, a archiv nevznikne vůbec (podnět soudce IT 96, bod 2). Handler zapíše text
+// selhání do archivu synchroně; stack míří na stderr, exit code 1 platí.
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} if (!audit.pass) { audit.ms = Date.now() - t0; archiveRun('omni-probe-400', audit); } process.exit(1); });
 
 const MODELS = {
   reasoner: (b) => (Number(b.max_tokens) < 32
@@ -125,6 +131,21 @@ const mock = http.createServer((req, res) => {
     const g = eng.probePaused.get('u/gone'); const q = eng.probePaused.get('q/always400');
     assert.ok(g && g.gone === true && g.until - Date.now() > 11.9 * 3600000, 'gone: pauza 12 h: ' + JSON.stringify(g));
     assert.ok(q && !q.gone && q.until - Date.now() <= 5 * 60 * 1000 + 1000, 'obyčejné trvalé 400 dál 5 min');
+
+    // syncCooldowns() musí propsat důvod gone do důvodu pauzy (monitor): dvanáctihodinová pauza modelu,
+    // který u poskytovatele už není, se nesmí ztratit v holém „kontrola čela (400)“ – příznak gone se ukládal,
+    // ale nikdy se nezobrazil (u uživatele nemotron-3-ultra 27× v kontrole, 76× v závodě).
+    eng.api = async () => ({ items: [] });
+    await eng.syncCooldowns();
+    const reasonGone = eng.paused.get('u/gone')?.reason || '';
+    assert.match(reasonGone, /kontrola čela \(400, model zmizel z katalogu\)/,
+      'důvod pauzy gone modelu řekne, že zmizel z katalogu (monitor uvidí proč 12 h): ' + reasonGone);
+    const reason400 = eng.paused.get('q/always400')?.reason || '';
+    assert.ok(reason400.startsWith('kontrola čela (400)') && !/zmizel/.test(reason400),
+      'obyčejné trvalé 400 si drží holý důvod: ' + reason400);
+    // příznak gone musí přežít restart (zdarma-sync.json – saveHashes ukládá celou položku)
+    const savedSync = JSON.parse(fs.readFileSync(path.join(dir, 'zdarma-sync.json'), 'utf8'));
+    assert.ok(savedSync.probePaused?.['u/gone']?.gone === true, 'příznak gone uložený pro restart');
 
     const joined = logs.join('\n');
     assert.ok(/400 i po druhém pokusu/.test(joined), 'log vypíše 400 s tělem');

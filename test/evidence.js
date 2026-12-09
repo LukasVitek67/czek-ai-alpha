@@ -17,6 +17,9 @@ assert.strictEqual(E.modelKey('nemotron-3-ultra-550b'), 'nemotron-3-ultra-550b-a
 // registr zai tečkované; probe-zai-route.js ukázal oba tvary 200 na zai → jeden klíč
 assert.strictEqual(E.modelKey('glm-4-5-flash'), 'glm-4.5-flash');
 assert.strictEqual(E.modelKey('zai/glm-4.5-flash'), 'glm-4.5-flash');
+// glm-4.7-flash (IT 79): táž sanitizace F22 — archiv IT46-run2 (529 overloaded) napsal pomlčkové id,
+// chyba v archivu sama jmenuje zai/glm-4.7-flash → jeden klíč, jinak by F23 patřil smyšlenému modelu
+assert.strictEqual(E.modelKey('glm-4-7-flash'), 'glm-4.7-flash');
 {
   const merged = E.summarize([
     { key: E.modelKey('glm-4.5-flash'), ok: false, wallS: 120.4, fixture: 'feature', at: '2026-11-22T00:48:01Z', source: 'a' },
@@ -36,6 +39,13 @@ assert.strictEqual(E.modelKey('zai/glm-4.5-flash'), 'glm-4.5-flash');
 
 // bench-e2e: jeden model; chyba protokolu po ≤ 2 krocích se nepočítá (nic neříká o modelu)
 assert.deepStrictEqual(E.recordsFrom({ model: 'gemini-3-flash-preview', fixture: 'feature', at: '2026-11-22T00:00:00Z', steps: 2, errors: ['400 Function call is missing'], success: false }), []);
+// IT 79: vyloučení „≤ 2 kroky a chyba“ se vyjímá jen z timeoutů přetíženého poskytovatele PO částečné
+// progressi agenta (passed testy / úspěšné tool cally) — to je skutečný neúspěch, měřeno:
+// e2e-bugfix-omni-glm-4-5-flash-IT79-run5 (combo_target_timeout 504, 2/8 testů, 1 tool call, 2 kroky).
+// Chyby protokolu (400 thought_signature, 413) se nepočítají ani s progressem — nic neříkají o modelu.
+assert.strictEqual(E.recordsFrom({ model: 'glm-4-5-flash', fixture: 'bugfix', at: '2026-12-09T00:32:45Z', steps: 2, errors: ['{"message":"Model zai/glm-4.5-flash timed out (HTTP 504)","code":"combo_target_timeout"}'], testsPass: 2, finishes: { 'tool-calls': 1 }, success: false })[0].ok, false, 'timeout po částečné progressu se počítá jako neúspěch');
+assert.deepStrictEqual(E.recordsFrom({ model: 'gemini-3.8-flash', fixture: 'bugfix', at: '2026-12-05T08:55:40Z', steps: 2, errors: ['{"message":"Bad Request: 400 Function call is missing a thought_signature"}'], testsPass: 2, finishes: { stop: 1, ERR: 1 }, success: false }), [], '400 protokolu ani s progressem (měřeno: e2e-bugfix-gemini-gemini-3.8-flash)');
+assert.deepStrictEqual(E.recordsFrom({ model: 'groq/qwen3.8-27b', fixture: 'bugfix', at: '2026-12-05T10:27:35Z', steps: 1, errors: ['[413]: Request too large for model'], testsPass: 2, finishes: { ERR: 1 }, success: false }), [], '413 bez timeoutu zůstává vyloučeno');
 assert.strictEqual(E.recordsFrom({ model: 'glm-4.5-flash', fixture: 'feature', at: '2026-11-22T00:00:00Z', steps: 20, errors: [], success: false })[0].ok, false);
 // bench-czek: výsledek nese model, který vyhrál většinu kroků; profil bez klíčů se nepočítá
 // neúspěch kvůli limitu se nepočítá (týdenní přeměření na sdílených kvótách), skutečný neúspěch ano

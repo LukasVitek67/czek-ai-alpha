@@ -17,6 +17,11 @@ const PICKER_RE = new RegExp(
 // rozvržení s taby (`kS=!1,nbe=!0,rbe=new Date(2026,8,14),jP="1.17.19"`). Kód starého rozvržení v rozhraní
 // zůstal; posunutím data ho jde znovu zapnout nastavením general.newLayoutDesigns=false (dělá ocPreload.js).
 const LAYOUT_CUTOFF_RE = new RegExp(`(${ID}=!1,${ID}=!0,${ID}=)new Date\\(\\d{4},\\d{1,2},\\d{1,2}\\)(,${ID}="\\d+\\.\\d+\\.\\d+")`, 'g');
+// Jednorázová „migrace“ na nové rozvržení (1.19.x): při prvním načtení s prázdným app-version.v1 zapíše
+// newLayoutDesigns=true a dokud běží, vynucuje taby (`x=E(()=>l.classified&&!l.migrationApplied?abe(l.previous,e.version):!1)`).
+// Stránka si app-version.v1 uloží až později, takže migrace proběhla i po reloadu stráže layoutFixGuard
+// a nové profily zůstaly na tabech (10. 12. 2026). V czek-ai rozvržení volí ocPreload (classicLayout) → migrace vypnutá.
+const LAYOUT_MIGRATION_RE = new RegExp(`(${ID}\\.classified&&!${ID}\\.migrationApplied\\?)(${ID}\\(${ID}\\.previous,${ID}\\.version\\))`, 'g');
 
 /** @returns {{code: string, patched: number, layout: number}} */
 function patchBundle(code) {
@@ -28,7 +33,10 @@ function patchBundle(code) {
   });
   const cutoffs = out.match(LAYOUT_CUTOFF_RE) || [];
   if (cutoffs.length === 1) out = out.replace(LAYOUT_CUTOFF_RE, (_a, pre, post) => { layout++; return `${pre}new Date(9999,0,1)${post}`; });
-  return { code: out, patched, layout };
+  let migration = 0;
+  const migs = out.match(LAYOUT_MIGRATION_RE) || [];
+  if (migs.length === 1) out = out.replace(LAYOUT_MIGRATION_RE, (_a, pre, call) => { migration++; return `${pre}!window.__ZDARMA__&&${call}`; });
+  return { code: out, patched, layout, migration };
 }
 
 // Vzhled vkládaný do okna OpenCode (insertCSS). „Rozdělení kontextu“ je pruh segmentů s barvami
@@ -80,4 +88,4 @@ const TODO_HIDE_CSS = `
 /** Hlavní skript rozhraní: /assets/index-<hash>.js */
 const isMainBundle = (url) => /\/assets\/index-[\w-]+\.js(\?|$)/.test(url);
 
-module.exports = { patchBundle, isMainBundle, PICKER_RE, LAYOUT_CUTOFF_RE, OC_CSS, TODO_HIDE_CSS };
+module.exports = { patchBundle, isMainBundle, PICKER_RE, LAYOUT_CUTOFF_RE, LAYOUT_MIGRATION_RE, OC_CSS, TODO_HIDE_CSS };

@@ -86,6 +86,26 @@ const HEDGE_MIN_MS = 2000;
 const HEDGE_MAX_MS = 6000;
 const STICKY_MS = 30 * 60000; // konverzace bez kroku déle → zapomenout
 const STICKY_MAX = 300;
+const AVOID_MS = 60 * 60000; // zaseknutý vítěz konverzace jde na tak dlouho na konec pořadí
+/** Model se točí na místě: poslední 2 kroky vrátily stejný výsledek nástroje a ten je chyba/blok, nebo i volání bylo
+ *  stejné (název + argumenty). Samotné stejné „ok“ z různých volání (design batch) je postup, ne zaseknutí. */
+const TOOL_ERR_RE = /\b(fail(ed|s)?|error|invalid|not valid|required|blocked|not found|cannot|unknown)\b/i;
+function repeatedToolResult(messages) {
+  const msgs = Array.isArray(messages) ? messages : [];
+  const txt = (m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content || '')).trim();
+  const steps = []; // [{ result, call }] od konce
+  let cur = null;
+  for (let i = msgs.length - 1; i >= 0 && steps.length < 2; i--) {
+    const m = msgs[i];
+    if (!m) continue;
+    if (m.role === 'tool') { if (!cur) cur = { result: txt(m) }; }
+    else if (m.role === 'assistant') {
+      if (cur) { cur.call = JSON.stringify((m.tool_calls || []).map((c) => [c.function?.name, c.function?.arguments])); steps.push(cur); cur = null; }
+    } else if (m.role === 'user') break; // nová zpráva uživatele → nový začátek
+  }
+  if (steps.length < 2 || !steps[0].result || steps[0].result !== steps[1].result) return false;
+  return steps[0].call === steps[1].call || TOOL_ERR_RE.test(steps[0].result.slice(0, 400));
+}
 /** Klíč konverzace: combo + první zadání uživatele (u OpenCode stejné ve všech krocích relace). */
 function convKey(body) {
   const msgs = Array.isArray(body?.messages) ? body.messages : [];
@@ -207,6 +227,7 @@ function createRaceProxy(o) {
   };
   const STICKY = o.sticky ?? process.env.ZDARMA_RACE_STICKY !== '0';
   const sticky = new Map(); // klíč konverzace → { model, at }
+  const avoid = new Map(); // klíč konverzace → { model, until }: zaseknutý vítěz jde na konec
   // Právě běžící dotazy na modely (monitor): id → { id, t, combo, kind, runners: [{ model, rank, state }], winner }
   const active = new Map();
   let seq = 0;
@@ -617,8 +638,19 @@ function createRaceProxy(o) {
       // věrnost vítězi předchozího kroku téže konverzace: na první místo (jen když je mezi závodníky, nevypadl a nemlčí)
       const conv = STICKY && cand.length ? convKey(body) : null;
       const st = conv && sticky.get(conv);
-      if (st && Date.now() - st.at > STICKY_MS) sticky.delete(conv);
-      else if (st && front.includes(st.model) && front.indexOf(st.model) > 0) {
+      // vítěz se zasekl (2 poslední výsledky nástroje stejné, např. pořád stejná chyba) → věrnost pryč a model pro tuto
+      // konverzaci na konec; jinak ho sticky vracel dokola (živý test 10. 12.: scaledown/toolcall 12× „commands required“)
+      const av = conv && avoid.get(conv);
+      if (av && Date.now() > av.until) avoid.delete(conv);
+      if (st && conv && repeatedToolResult(body.messages)) {
+        sticky.delete(conv); avoid.set(conv, { model: st.model, until: Date.now() + AVOID_MS });
+        if (avoid.size > STICKY_MAX) avoid.delete(avoid.keys().next().value);
+        stats.unstuck = (stats.unstuck || 0) + 1;
+        log(`závod: ${st.model} opakuje stejný výsledek nástroje → jiný model`);
+      } else if (st && Date.now() - st.at > STICKY_MS) sticky.delete(conv);
+      const avm = conv && avoid.get(conv)?.model;
+      if (avm && pool.length > 2 && pool.includes(avm)) pool = [...pool.filter((m) => m !== avm), avm];
+      if (st && sticky.get(conv) === st && st.model !== avm && front.includes(st.model) && front.indexOf(st.model) > 0) {
         pool = [st.model, ...pool.filter((m) => m !== st.model)];
         stats.sticky++;
       }
@@ -649,4 +681,4 @@ function createRaceProxy(o) {
   };
 }
 
-module.exports = { friendlyNoQuota, createRaceProxy, meaningful, cooldownResetMs, GRACE_MS, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec };
+module.exports = { friendlyNoQuota, createRaceProxy, repeatedToolResult, meaningful, cooldownResetMs, GRACE_MS, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec };

@@ -15,6 +15,7 @@ import { codeModeTools } from './codemode.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, isTitleRequest, loadExtras, extrasOf, extraBlock } from './presets.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
+import { originNote } from './origin.mjs';
 
 // Úplný log czek-ai: každé rozhodnutí guardu (blok, přepis příkazu, poznámka modelu, kontrola po editu,
 // zastavení opakování, zkrácení kontextu) jako JSON řádek do souboru z CZEK_GUARD_LOG (nastaví czek-ai).
@@ -326,6 +327,8 @@ export const CzekGuard = async (ctx, options) => {
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)
     'experimental.chat.system.transform': async (input, output) => {
       if (!Array.isArray(output?.system) || isTitleRequest(output.system)) return;
+      const elsewhere = input?.sessionID ? originNote(input.sessionID, opts.originsFile || process.env.CZEK_ORIGINS_FILE) : '';
+      if (elsewhere) output.system.push(elsewhere);
       // pravidla učitele (Agentic Starter Kit): zapnuto → platí; vypnuto → bloky kitu pryč z promptu + „ignoruj i dřívější“
       const t = loadTeacher(teacherFile);
       if (t && input?.sessionID) {

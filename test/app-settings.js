@@ -1,0 +1,63 @@
+// CELÁ appka (skrytě, dočasný profil): nové nastavení v okně OpenCode se otevře, dostane stav z hlavního procesu
+// (přes preload), přepínač se uloží, klíč jde uložit z panelu a synchronizace do místního repozitáře projde.
+// OPENCODE_BIN=<opencode> node test/app-settings.js
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn, execFileSync } = require('child_process');
+const cdp = require('./app-cdp');
+
+const root = path.join(__dirname, '..');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const CDP = Number(process.env.SETTINGS_CDP_PORT) || 9461;
+const OC_PORT = Number(process.env.SETTINGS_OC_PORT) || 4531;
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-appset-'));
+const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
+const ud = x('userdata');
+const bare = path.join(base, 'sync.git');
+execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
+fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true }));
+const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
+  ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_HIDDEN: '1', ZDARMA_SKIP_NET: '1', CZEK_NO_AUTO_UPDATE: '1', CZEK_SYNC_URL: bare, CZEK_KEYS_FILE: path.join(base, 'keys.json') };
+delete env.OPENCODE_CONFIG_DIR;
+const OC = `127.0.0.1:${OC_PORT}`;
+const ev = (js) => cdp.evaluate(CDP, OC, js);
+const saved = () => JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
+const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++) { const v = await ev(js).catch(() => null); if (v) return v; await wait(500); } throw new Error('nedočkal jsem se: ' + label); };
+
+(async () => {
+  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore' });
+  try {
+    await until('!!window.__czekOpenSettings && !!document.querySelector("[data-czek-profile]")', 'okno OpenCode se skriptem nastavení', 360);
+    await ev('window.__czekOpenSettings("agent")');
+    await until('document.querySelectorAll("[data-czek-settings] [role=switch]").length >= 5', 'přepínače agenta');
+    await ev('[...document.querySelectorAll("[data-czek-settings] [role=switch]")][0].click()');
+    await until('document.querySelector("[data-czek-settings] [role=switch]").getAttribute("aria-checked") === "false"', 'přepínač vypnutý');
+    assert.strictEqual(saved().caveman, false, 'caveman uložený jako vypnutý');
+    console.log('přepínač se uložil');
+
+    await ev('window.__czekOpenSettings("keys")');
+    await until('!!document.querySelector("[data-czek-settings] [data-provider=groq] input")', 'seznam poskytovatelů');
+    await ev('(() => { const r = document.querySelector("[data-czek-settings] [data-provider=groq]"); r.querySelector("input").value = "testovaci-klic-123"; r.querySelector("[data-btn]").click(); })()');
+    await until('!!document.querySelector("[data-czek-settings] [data-provider=groq] [data-ok]")', 'klíč uložený');
+    assert.ok(saved().providers.groq.key, 'klíč v settings.json');
+    console.log('klíč se uložil');
+
+    await ev('window.__czekOpenSettings("sync")');
+    await until('!!document.querySelector("[data-czek-settings] [role=switch]")', 'synchronizace');
+    await ev('document.querySelector("[data-czek-settings] [role=switch]").click()');
+    await until('document.querySelector("[data-czek-settings] [role=switch]").getAttribute("aria-checked") === "true"', 'synchronizace zapnutá', 120);
+    const log = execFileSync('git', ['--git-dir', bare, 'ls-tree', '-r', '--name-only', 'main'], { encoding: 'utf8' });
+    assert.match(log, /devices\/pc-[0-9a-f]{12}\.json/);
+    assert.match(log, /keys\.json/);
+    console.log('synchronizace nahrála:', log.trim().split('\n').join(', '));
+    await cdp.shot(CDP, OC, path.join(base, 'nastaveni.png')).catch(() => {});
+    await ev('document.querySelector("[data-czek-settings] [data-back]").click()');
+    assert.ok(await ev('!document.querySelector("[data-czek-settings]")'), 'nastavení zavřené');
+    console.log('app-settings OK');
+  } finally {
+    try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); }
+  }
+})().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

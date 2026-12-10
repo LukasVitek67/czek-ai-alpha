@@ -172,13 +172,33 @@ function initDesign(o) {
       case 'run': {
         if (!body.command) throw new Error('command required (e.g. node.create, node.set, file.newFromTemplate); list them with action "commands"');
         const cmd = String(body.command);
+        // modely píšou parentId/parent_id (živý test 10. 12.) – FigCraft zná jen parent
+        if (body.params && typeof body.params === 'object' && body.params.parent == null) {
+          const alt = body.params.parentId ?? body.params.parent_id;
+          if (alt != null) { body.params.parent = alt; delete body.params.parentId; delete body.params.parent_id; }
+        }
         const r = await exec(cmd, body.params && typeof body.params === 'object' ? body.params : {});
-        return { text: out(r === undefined || r === null ? 'ok' : r) + (READONLY.test(cmd) ? '' : await autosave()) };
+        // živý test 10. 12.: sekce bez parent skončily vedle rámu Desktop 1440 → render rámu prázdný
+        const p0 = body.params && typeof body.params === 'object' ? body.params : {};
+        const orphan = cmd === 'node.create' && p0.type !== 'frame' && p0.type !== 'section' && p0.parent == null && p0.parentId == null
+          ? '\nnote: created at the top level of the page (no parent) – to put it inside a frame or section pass params.parent = its id.' : '';
+        const orphanFrame = cmd === 'node.create' && (p0.type === 'frame' || p0.type === 'section') && p0.parent == null && p0.parentId == null && !/desktop|phone|mobile|tablet|page|screen|artboard/i.test(String(p0.name || '')) && ![320, 360, 375, 390, 393, 412, 430, 768, 1024, 1280, 1366, 1440, 1536, 1920].includes(Number(p0.width))
+          ? '\nnote: top-level frame (no parent) – if it is a section of a page frame, pass params.parent = the page frame id.' : '';
+        return { text: out(r === undefined || r === null ? 'ok' : r) + orphan + orphanFrame + (READONLY.test(cmd) ? '' : await autosave()) };
       }
       case 'batch': {
-        if (!Array.isArray(body.commands) || !body.commands.length) throw new Error('commands: [{command, params, as?}, …] required');
-        const r = await exec('command.batch', { commands: body.commands, ...(body.label ? { label: String(body.label) } : {}), ...(body.onError ? { onError: body.onError } : {}) });
-        return { text: out(r === undefined || r === null ? 'ok' : r) + await autosave() };
+        if (!Array.isArray(body.commands) || !body.commands.length) throw new Error('batch needs the parameter commands = a JSON array of steps (template/name/method/path are not batch parameters). Example: commands=[{"command":"node.create","as":"hero","params":{"type":"frame","name":"Hero","width":1440,"height":800}},{"command":"node.create","params":{"type":"text","parent":{"$ref":"hero"},"text":"Title"}}]. A new document from a template is action "new" with template, not batch. Look up a command with action "commands" + filter.');
+        // free modely posílají params kroku jako JSON řetězec (dvojí kódování, živý test 10. 12.) → rozbalit
+        const steps = body.commands.map((s, i) => {
+          if (!s || typeof s !== 'object' || !s.command) throw new Error(`step ${i + 1}: needs {"command": "…", "params": {…}}`);
+          if (typeof s.params === 'string') { try { s = { ...s, params: JSON.parse(s.params) }; } catch (e) { throw new Error(`step ${i + 1} (${s.command}): params is not valid JSON: ${e.message}`); } }
+          if (s.params && typeof s.params === 'object' && s.params.parent == null && (s.params.parentId ?? s.params.parent_id) != null) {
+            const { parentId, parent_id, ...rest } = s.params; s = { ...s, params: { ...rest, parent: parentId ?? parent_id } };
+          }
+          return s;
+        });
+        const r = await exec('command.batch', { commands: steps, ...(body.label ? { label: String(body.label) } : {}), ...(body.onError ? { onError: body.onError } : {}) });
+        return { text: out(r === undefined || r === null ? `ok (${steps.length} steps: ${steps.map((s) => s.command + (s.as ? ' as ' + s.as : '')).join(', ').slice(0, 300)})` : r) + await autosave() };
       }
       case 'inspect': {
         const opt = {};
@@ -207,6 +227,10 @@ function initDesign(o) {
       case 'save': { const f = await saveActive(body.path); return { text: `Saved the active document to ${rel(p, f)}.` }; }
       case 'new': {
         const r = body.template ? await exec('file.newFromTemplate', { template: String(body.template), ...(body.name ? { name: String(body.name) } : {}) }) : await exec('file.new');
+        // file.new jméno nebere → prázdný dokument s name uložit rovnou jako design/<name>.figcraft (dřív vždy Untitled)
+        if (!body.template && body.name) {
+          try { const f = await saveActive(path.join('design', safeName(String(body.name)) + '.figcraft')); return { text: out(r === undefined || r === null ? 'ok' : r) + `\n(saved to ${rel(p, f)})` }; } catch {}
+        }
         return { text: out(r === undefined || r === null ? 'ok' : r) + await autosave() };
       }
       case 'raw': {

@@ -124,6 +124,20 @@ app.whenReady().then(async () => {
     ok('cache: all files', abs && need.every((f) => fs.existsSync(path.join(abs, f))), r.text + '\nmissing: ' + need.filter((f) => !abs || !fs.existsSync(path.join(abs, f))).join(','));
     ok('cache: node_modules sources skipped', abs && !fs.existsSync(path.join(abs, 'sources', 'shop', 'node_modules')), r.text);
 
+    // design: změřený vzhled pro FigCraft (sekce, typografie, paleta) + JSON a PNG v .czek/web/<host>/
+    r = await call('design');
+    const dj = /files: (\S+\.json)/.exec(r.text)?.[1];
+    ok('design: sections + type scale + palette', /sections\)/.test(r.text) && /type scale/.test(r.text) && /palette: bg #/.test(r.text) && /\n  S1 /.test(r.text), r.text);
+    ok('design: json + png saved', dj && fs.existsSync(path.join(proj, dj)) && fs.existsSync(path.join(proj, dj.replace(/\.json$/, '.png'))), r.text);
+
+    ok('design: measured at 1440 (not panel width)', /viewport 1440×/.test(r.text), r.text.split('\n')[0]);
+    const vwAfter = await call('eval', { js: 'innerWidth' });
+    ok('design: emulation restored after measuring', !/\b1440\b/.test(vwAfter.text), vwAfter.text);
+    r = await call('design', { width: 390 });
+    ok('design width=390', /viewport 390×/.test(r.text), r.text.split('\n')[0]);
+    r = await call('design', { mobile: true });
+    ok('design mobile:true = phone (390, 980 bez meta viewport)', /viewport (390|980)×/.test(r.text), r.text.split('\n')[0]);
+
     r = await call('open', { url: base + '/cf' });
     ok('cloudflare challenge detected', /BLOCKED: cloudflare-challenge/.test(r.text) && /HTTP 403/.test(r.text) && /handoff/.test(r.text), r.text);
     r = await call('handoff', { reason: 'x' });

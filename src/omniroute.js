@@ -1158,7 +1158,8 @@ class OmniRoute {
     const base = this.baseLists.get(comboName) || this.baseLists.get(this.comboIdName?.get(comboName));
     if (!base || !base.length || !(n >= 2)) return [];
     // model v pauze OmniRoute by OmniRoute odmítl hned (429 model_cooldown) – ani jako náhradník (syncCooldowns)
-    const arranged = this.arrange(base).filter((x) => !this.isPaused(x));
+    // směrovače nástrojů (…/toolcall) z uložených combo a seznamů z minula: k práci agenta nejsou (~128 tokenů výstupu, živý test 10. 12.)
+    const arranged = this.arrange(base).filter((x) => !this.isPaused(x) && !/\/toolcall(:free)?$/i.test(String(x.id)));
     const bad = (x) => (this.flaky || new Set()).has(`${x.provider}/${x.id}`) || (this.crowd || new Set()).has(`${x.provider}/${x.id}`) || (this.limited || new Set()).has(`${x.provider}/${x.id}`) || this.isSlow(x);
     // stejný model u různých poskytovatelů: „nvidia/nemotron-3-ultra-550b-a55b:free“ = „nemotron-3-ultra-550b-a55b“
     const fam = (x) => String(x.id).toLowerCase().split('/').pop().replace(/:[a-z-]+$/, '');

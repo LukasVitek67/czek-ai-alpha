@@ -49,6 +49,18 @@ if (process.argv[1] && import.meta.url.endsWith(encodeURI(process.argv[1].replac
   if (cmd === 'check') console.log(rest.map(check).join('\n'));
   else if (cmd === 'list') for (const p of D.pairs) console.log(`${p.id}: ${p.display} + ${p.body} – ${p.mood.split(' / ')[0]}`);
   else {
+    // Stavba podle šablony: browser design změřil písma předlohy (.czek/web/<host>/design-*.json) → ta mají přednost
+    // (živý test 10. 12.: agent 3× vyměnil Saira Semi Condensed šablony NOVAK za pár z tohoto seznamu)
+    try {
+      const web = '.czek/web';
+      const found = fs.existsSync(web) ? fs.readdirSync(web).flatMap((h) => { try { return fs.readdirSync(`${web}/${h}`).filter((f) => /^design-.*\.json$/.test(f)).map((f) => `${web}/${h}/${f}`); } catch { return []; } }) : [];
+      const fonts = [...new Set(found.flatMap((f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')).fonts || []; } catch { return []; } }))].filter((f) => !/^(system-ui|sans-serif|serif|-apple-system|inter var)$/i.test(f));
+      if (fonts.length && process.env.CZEK_FONTS_IGNORE_TEMPLATE !== '1') {
+        const p = { display: fonts[0], body: fonts[1] || fonts[0], dw: '700', bw: '400;500', tracking: '-0.01em', size: 1, leading: 1.05 };
+        console.log(`Písmo předlohy (změřeno v ${found[0]}): ${fonts.join(', ')} – při stavbě podle šablony použij TOHLE, nevybírej jiné.\n${fonts.map(check).join('\n')}\n\n${css(p)}\n\n(Jiné písmo jen když předloha nemá volné písmo: CZEK_FONTS_IGNORE_TEMPLATE=1 node pick.mjs "…")`);
+        process.exit(0);
+      }
+    } catch {}
     const exact = D.pairs.find((p) => p.id === cmd);
     const r = exact ? [{ p: exact }] : rank([cmd, ...rest].join(' ')).slice(0, 3);
     console.log(`Písmo: ${r[0].p.display} + ${r[0].p.body} (${r[0].p.note})\n\n${css(r[0].p)}`);

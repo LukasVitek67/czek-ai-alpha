@@ -14,8 +14,13 @@ let PREFS = {};
 function applyPopupSize(w, h) {
   const width = Math.max(320, Math.min(1400, Number(w) || 640));
   const height = Math.max(260, Math.min(1100, Number(h) || 560));
-  document.documentElement.style.setProperty('--czek-model-w', width + 'px');
-  document.documentElement.style.setProperty('--czek-model-h', height + 'px');
+  // Preload běží dřív, než vznikne <html>: document.documentElement je null a dřív to tu vyhodilo chybu, která
+  // přeskočila zbytek startovního bloku (klasické rozvržení, jazyk) – proto OpenCode 1.19 běželo s taby (10. 12.).
+  const set = () => {
+    document.documentElement.style.setProperty('--czek-model-w', width + 'px');
+    document.documentElement.style.setProperty('--czek-model-h', height + 'px');
+  };
+  if (document.documentElement) set(); else document.addEventListener('DOMContentLoaded', set, { once: true });
   PREFS.modelPopupWidth = width;
   PREFS.modelPopupHeight = height;
 }
@@ -268,12 +273,20 @@ function initLimits() {
 // Štítek hned za výběrem modelu (tlačítko s názvem tierlistu, např. „High · 12 modelů“):
 // za tierlistem je vidět skutečný model, který odpovídá (tečka pulzuje, když zrovna pracuje).
 function initActive() {
+  // nastavení (src/ocSettings.js) běží ve stránce a k ipcRenderer nemá přístup – dotazy přenáší preload
+  window.addEventListener('message', async (e) => {
+    const q = e.source === window && e.data?.czekReq;
+    if (!q) return;
+    let res;
+    try { res = await ipcRenderer.invoke('oc:panel', String(q.op), q.arg); } catch (err) { res = { error: err.message }; }
+    window.postMessage({ czekRes: { n: q.n, res } }, location.origin);
+  });
   const style = document.createElement('style');
   style.textContent = '@keyframes zdarmaPulse{0%,100%{opacity:1}50%{opacity:.25}}[data-zdarma-active] .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:middle}';
   document.head.append(style);
   let tick = 0;
   // uživatel 9. 12.: „ať je vidět přesně jaký model aktuálně pracuje, stačí drobně pod chatem“ → řádek pod polem promptu
-  const formOf = () => (document.querySelector('[aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form') || null;
+  const formOf = () => (document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form') || null;
   const update = async () => {
     let a = null;
     try { a = await ipcRenderer.invoke('oc:active'); } catch {}
@@ -290,12 +303,13 @@ function initActive() {
     let pill = document.querySelector('[data-zdarma-active]');
     const form = formOf();
     if (!form || !a) { pill?.remove(); return false; }
-    if (!pill || pill.previousElementSibling !== form) {
+    const box = form.parentElement; // rámeček chatu = formulář + řada s presetem a modelem
+    if (!pill || pill.previousElementSibling !== box) {
       pill?.remove();
       pill = el('div', 'text-text-weak');
       pill.setAttribute('data-zdarma-active', '');
       pill.style.cssText = 'display:flex;align-items:center;min-width:0;margin:6px 6px 0;font-size:11.5px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85';
-      form.after(pill);
+      box.after(pill);
     }
     const c = a.current?.[0];
     const dot = el('span', 'dot');
@@ -593,6 +607,9 @@ function initBrainstormCard() {
 
 // ------------------------------------------------------------ Presety chatu (uživatel 26. 11.)
 
+// Nová (rozepsaná) relace: nové rozvržení /new-session, klasické rozvržení (chaty vlevo) /<složka base64>/session bez id.
+const isNewPath = (p) => p.includes('new-session') || /^\/[\w-]+\/session\/?$/.test(p);
+
 // Nová relace (draft /new-session): místo loga OpenCode výběr presetu (src/presets). Preset = primární agent OpenCode
 // (src/opencode.js applyPresets), plán a povinné skills mu do promptu přidá czek-guard. Klik přepne NATIVNÍ výběr agenta
 // v liště promptu (stejné menu jako pod tlačítkem „Build“), takže stav drží OpenCode a ruční přepnutí se tu srovná.
@@ -650,10 +667,11 @@ function initPresetPicker() {
   document.head.append(style);
   const known = new Set([...list.map((p) => p.agent), 'build', 'plan']);
   let host = null; let logo = null; let busy = false; let failUntil = 0;
-  const isNew = () => location.pathname.includes('new-session');
-  const promptBox = () => document.querySelector('[aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]');
+  const isNew = () => isNewPath(location.pathname);
+  const promptBox = () => document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]');
   // tlačítko agenta v liště promptu: aria-label je podle jazyka, poznáme ho podle textu = jméno aktuálního agenta
-  const trigger = () => [...document.querySelectorAll('form button[aria-haspopup]')].find((b) => known.has(b.textContent.trim().toLowerCase()));
+  // výběr agenta: v rozvržení s taby uvnitř formuláře promptu, v klasickém ve spodní liště pod ním (mimo <form>)
+  const trigger = () => [...document.querySelectorAll('form button[aria-haspopup], [data-component="session-prompt-dock"] button[aria-haspopup]')].find((b) => known.has(b.textContent.trim().toLowerCase()));
   const current = () => trigger()?.textContent.trim().toLowerCase() || null;
   const ptr = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true };
   const press = (e) => { e.dispatchEvent(new PointerEvent('pointerdown', ptr)); e.dispatchEvent(new MouseEvent('mousedown', ptr)); e.dispatchEvent(new PointerEvent('pointerup', ptr)); e.dispatchEvent(new MouseEvent('mouseup', ptr)); e.click(); };
@@ -724,11 +742,20 @@ function initPresetPicker() {
     if (!t) { fail(); return; }
     busy = true; host?.setAttribute('aria-busy', 'true');
     try {
-      t.dispatchEvent(new PointerEvent('pointerdown', ptr)); t.click();
-      let items = [];
-      for (let i = 0; i < 25 && !items.length; i++) { await wait(40); items = [...document.querySelectorAll('[role="menuitemradio"]')]; }
-      const it = items.find((x) => x.textContent.trim().toLowerCase() === agent);
-      if (!it) { items[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); fail(); return; }
+      // rozvržení s taby: menu (menuitemradio, otevře klik); klasické: listbox Select (option, otevře pointerdown, klik by ho zavřel)
+      const listbox = t.getAttribute('aria-haspopup') === 'listbox';
+      // hned po startu OpenCode menu agentů ještě nemá agenty presetů (načítá konfiguraci) → zavřít a zkusit znovu
+      // (živý test 10. 12.: první klik na Web design po startu 2× nezabral, relace běžela s build)
+      let it = null;
+      for (let attempt = 0; attempt < 15 && !it; attempt++) { // až ~30 s: OpenCode po startu znovu načte konfiguraci
+        if (attempt) { await wait(2000); t = trigger() || t; }
+        t.dispatchEvent(new PointerEvent('pointerdown', ptr)); if (!listbox) t.click();
+        let items = [];
+        for (let i = 0; i < 25 && !items.length; i++) { await wait(40); items = [...document.querySelectorAll(listbox ? '[role="option"]' : '[role="menuitemradio"]')]; }
+        it = items.find((x) => x.textContent.trim().toLowerCase() === agent) || null;
+        if (!it) { items[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80); }
+      }
+      if (!it) { fail(); return; }
       it.dispatchEvent(new PointerEvent('pointermove', ptr));
       it.dispatchEvent(new PointerEvent('pointerenter', { ...ptr, bubbles: false }));
       await wait(30);
@@ -1067,7 +1094,7 @@ function initTeacherSwitch() {
   const refresh = async () => {
     const p = location.pathname;
     if (p === lastPath || busy) return;
-    const wasDraft = (lastPath || '').includes('new-session');
+    const wasDraft = isNewPath(lastPath || '');
     lastPath = p;
     const id = sidOf();
     busy = true;
@@ -1103,7 +1130,7 @@ function initTeacherSwitch() {
     }
     if (btn.parentElement !== document.body) { document.body.append(btn); btn.classList.remove('ct-inline'); }
     // pole promptu: v otevřené relaci „shell“ docku, v nové relaci (draft) formulář s polem Prompt
-    const pb = document.querySelector('[aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]') || document.querySelector('textarea');
+    const pb = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]') || document.querySelector('textarea');
     const r = [document.querySelector('[data-dock-surface="shell"]'), pb?.closest('form'), pb].map((e) => e?.getBoundingClientRect()).find((b) => b && b.width > 0);
     if (!r) { if (btn.style.display !== 'none') btn.style.display = 'none'; return; }
     btn.style.display = 'inline-flex';
@@ -1138,14 +1165,23 @@ html.czek-fc-open [data-czek-fc-btn]{display:none}`;
 // Tlačítka czek-ai patří do hlavičky OpenCode do toku (dřív position:fixed → překryla „Nová relace“ a další prvky).
 // Hlavička se překresluje, proto slot hlídá MutationObserver; bez hlavičky zůstane tlačítko plovoucí (záloha).
 const hdrBtns = [];
+// Kam do hlavičky: nové rozvržení (taby) = řádek titlebar-v2 před poslední skupinu; klasické rozvržení (chaty vlevo)
+// = pravá skupina ikon v mřížce hlavičky, na začátek (vlevo od přepínače panelu).
+function headerSlotPlace() {
+  const v2 = document.querySelector('header[data-slot="titlebar-v2"] > div');
+  if (v2) return { row: v2, ref: (kids) => kids[kids.length - 1] || null };
+  const classic = document.querySelector('header > div.grid > div:last-child > div');
+  if (classic) return { row: classic, ref: (kids) => kids[0] || null };
+  return null;
+}
 function placeHeaderBtns() {
-  const row = document.querySelector('header[data-slot="titlebar-v2"] > div');
-  if (!row) { for (const b of hdrBtns) if (!b.isConnected) document.body.append(b); return; }
+  const at = headerSlotPlace();
+  if (!at) { for (const b of hdrBtns) if (!b.isConnected) document.body.append(b); return; }
+  const { row } = at;
   let slot = row.querySelector(':scope > [data-czek-hdr]');
   if (!slot) { slot = document.createElement('div'); slot.setAttribute('data-czek-hdr', ''); }
-  const kids = [...row.children].filter((c) => c !== slot);
-  const right = kids[kids.length - 1] || null;
-  if (slot.parentNode !== row || slot.nextElementSibling !== right) row.insertBefore(slot, right);
+  const ref = at.ref([...row.children].filter((c) => c !== slot));
+  if (slot.parentNode !== row || slot.nextElementSibling !== ref) row.insertBefore(slot, ref);
   for (const b of hdrBtns) if (b.parentNode !== slot) slot.append(b);
 }
 let hdrQueued = false;
@@ -1154,7 +1190,7 @@ function headerBtn(btn) {
   if (hdrBtns.length > 1) return;
   new MutationObserver(() => {
     if (hdrQueued) return; hdrQueued = true;
-    requestAnimationFrame(() => { hdrQueued = false; const s = document.querySelector('header[data-slot="titlebar-v2"] > div > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });
+    requestAnimationFrame(() => { hdrQueued = false; const at = headerSlotPlace(); const s = at?.row.querySelector(':scope > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });
   }).observe(document.body, { childList: true, subtree: true });
 }
 
@@ -1234,6 +1270,9 @@ html.czek-br-open body{margin-right:var(--czek-br-w,48vw)!important;width:auto!i
 [data-czek-br] .br-fr b{font-weight:600;color:var(--text-strong,#ededed)}
 [data-czek-br] .br-fr button{all:unset;box-sizing:border-box;flex-shrink:0;height:28px;padding:0 12px;border-radius:7px;font-weight:500;cursor:pointer;background:var(--text-strong,#ededed);color:var(--background-base,#0c0c0c)}
 [data-czek-br] .br-fr button[disabled]{opacity:.45;cursor:default}
+[data-czek-br] .br-fr button[hidden]{display:none}
+[data-czek-br] .br-fr button.br-fr-2{background:transparent;color:var(--text-strong,#ededed);box-shadow:inset 0 0 0 1px var(--border-weak-base,#3a3a3a)}
+[data-czek-br] .br-fr{flex-wrap:wrap}
 [data-czek-br] .br-fr button:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
 [data-czek-br] .br-hand span{flex:1}
 [data-czek-br] .br-done{all:unset;flex:none;height:28px;padding:0 12px;border-radius:7px;background:var(--text-strong,#ededed);color:var(--background-base,#0c0c0c);font:600 12px/28px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
@@ -1263,23 +1302,34 @@ function initBrowserDock() {
   hand.append(handText, done);
   const view = el('div', 'br-view', T('oc.brEmpty'));
   const grip = el('div', 'br-grip');
-  // Framer Marketplace (uživatel 9. 12.): na stránce šablony nebo jejím náhledu proužek „Framer · název“ + Použít v czek-ai
-  const fr = el('div', 'br-fr'); const frText = el('span'); const frUse = el('button', '', T('oc.frUse')); frUse.type = 'button';
-  fr.append(frText, frUse);
+  // Framer (uživatel 9.–10. 12.): na framer.com/marketplace, stránce šablony, náhledu nebo Framer projektu proužek „Framer · …“.
+  // Šablona zdarma + přihlášený Framer účet → Remixovat zdarma → projekt → Upravit v czek-ai (oficiální Framer MCP, šablona 1:1).
+  // Placená šablona / bez účtu → Postavit podle šablony (agent ji změří akcí browser design, rovnou postaví kód, bez FigCraftu).
+  const fr = el('div', 'br-fr'); const frText = el('span');
+  const frLogin = el('button', 'br-fr-2'); frLogin.type = 'button';
+  const frAlt = el('button', 'br-fr-2'); frAlt.type = 'button';
+  const frUse = el('button'); frUse.type = 'button';
+  fr.append(frText, frLogin, frAlt, frUse);
   dock.append(grip, bar, fr, hand, view);
-  let frCur = null;
+  let frCur = null; let frAuth = { on: false, status: 'off' }; let frLast = null;
+  const curDir = () => { try { const seg = location.pathname.split('/')[1] || ''; const b = seg.replace(/-/g, '+').replace(/_/g, '/'); return seg ? decodeURIComponent(escape(atob(b + '='.repeat((4 - b.length % 4) % 4)))) : ''; } catch { return ''; } };
+  const frRefresh = () => ipcRenderer.invoke('fr:status', curDir()).then((r) => { if (r) { frAuth = r; if (frLast) apply(frLast); } }).catch(() => {});
+  ipcRenderer.on('fr:state', (_e, st) => { frAuth = { ...frAuth, on: st?.status !== 'off' && frAuth.on !== false, status: st?.status || 'off' }; if (frLast) apply(frLast); });
   const framerOf = (s) => {
     let u; try { u = new URL(s.url || ''); } catch { return null; }
     const host = u.hostname.toLowerCase();
-    const isPage = /(^|\.)framer\.com$/.test(host) && /^\/marketplace\/templates\/[^/]+\/?$/.test(u.pathname);
-    const isList = /(^|\.)framer\.com$/.test(host) && /^\/marketplace(\/|$)/.test(u.pathname) && !isPage;
+    const isFr = /(^|\.)framer\.com$/.test(host);
+    const isPage = isFr && /^\/marketplace\/templates\/[^/]+\/?$/.test(u.pathname);
+    const isList = isFr && /^\/marketplace(\/|$)/.test(u.pathname) && !isPage;
+    const isProject = isFr && /^\/projects\/[^/]+/.test(u.pathname);
     const isPreview = /\.framer\.(website|app|ai|media|photos|wiki)$/.test(host);
-    if (!isPage && !isList && !isPreview) return null;
+    if (!isPage && !isList && !isPreview && !isProject) return null;
     const title = String(s.title || '').replace(/\s*[|–—-]\s*(Free\s+)?(Website\s+)?Template\s+(for|in)\s+Framer.*$/i, '').replace(/\s*[|–—-]\s*Framer.*$/i, '').trim() || u.hostname;
-    return { url: u.href, title, kind: isPage ? 'page' : isPreview ? 'preview' : 'list' };
+    const info = s.framer || {};
+    return { url: u.href, title, kind: isPage ? 'page' : isPreview ? 'preview' : isProject ? 'project' : 'list', remix: info.remix || '', preview: info.preview || (isPreview ? u.href : ''), price: info.price || '' };
   };
   const insertPrompt = (text) => {
-    const pb = document.querySelector('[aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]');
+    const pb = document.querySelector('[data-component="prompt-input"]') || document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]');
     if (!pb) return false;
     pb.focus();
     const sel = window.getSelection();
@@ -1288,10 +1338,21 @@ function initBrowserDock() {
     if (!document.execCommand('insertText', false, pre + text)) { pb.append(document.createTextNode(pre + text)); pb.dispatchEvent(new InputEvent('input', { bubbles: true })); }
     return true;
   };
+  const toAgent = (text) => { window.dispatchEvent(new CustomEvent('czek:preset', { detail: { agent: 'web-design' } })); setTimeout(() => insertPrompt(text), 400); };
+  const frBuild = () => { if (frCur) toAgent(T('oc.frBuildBrief', { title: frCur.title, url: frCur.url, preview: frCur.preview ? ` – ${T('oc.frPreviewAt')} ${frCur.preview}` : '' })); };
+  const frLoggedIn = () => frAuth.status === 'connected';
+  frLogin.addEventListener('click', async () => {
+    if (frLoggedIn()) { if (confirm(T('oc.frLogoutAsk'))) { await ipcRenderer.invoke('fr:logout', curDir()); frRefresh(); } return; }
+    frAuth = { on: true, status: 'auth' }; if (frLast) apply(frLast);
+    const r = await ipcRenderer.invoke('fr:login', curDir()).catch((e) => ({ status: 'error', error: e.message }));
+    if (r?.status === 'error') { frAuth = { on: false, status: 'error' }; frText.textContent = T('oc.frLoginFail', { err: r.error || '' }); }
+  });
+  frAlt.addEventListener('click', frBuild);
   frUse.addEventListener('click', () => {
-    if (!frCur || frCur.kind === 'list') return;
-    window.dispatchEvent(new CustomEvent('czek:preset', { detail: { agent: 'web-design' } }));
-    setTimeout(() => insertPrompt(T('oc.frBrief', { title: frCur.title, url: frCur.url })), 400);
+    if (!frCur) return;
+    if (frCur.kind === 'project') return toAgent(T('oc.frEditBrief', { url: frCur.url }));
+    if (frCur.kind === 'page' && frCur.remix && frLoggedIn()) { ipcRenderer.send('br:nav', { type: 'url', url: frCur.remix }); return; }
+    if (frCur.kind !== 'list') frBuild();
   });
   window.addEventListener('czek:br-open', (e) => { const u = e.detail?.url; if (!/^https:\/\//.test(u || '')) return; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); });
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-br-btn', ''); btn.textContent = T('oc.brTitle'); btn.title = T('oc.brBtnTitle');
@@ -1312,12 +1373,28 @@ function initBrowserDock() {
     if (document.activeElement !== url) url.value = s.url && s.url !== 'about:blank' ? s.url : '';
     view.textContent = s.url && s.url !== 'about:blank' ? '' : T('oc.brEmpty');
     dock.classList.toggle('br-handoff', !!s.handoff);
+    const wasFr = !!frCur;
+    frLast = s;
     frCur = framerOf(s);
     dock.classList.toggle('br-framer', !!frCur);
     if (frCur) {
-      frText.replaceChildren(el('b', '', 'Framer Marketplace'), document.createTextNode(' · ' + (frCur.kind === 'list' ? T('oc.frPick') : frCur.title + ' · ' + T('oc.frOwner'))));
-      frUse.disabled = frCur.kind === 'list';
-      frUse.title = frCur.kind === 'list' ? T('oc.frPick') : T('oc.frUseTitle');
+      if (!wasFr) frRefresh();
+      const logged = frLoggedIn();
+      const k = frCur.kind;
+      const free = k === 'page' && !!frCur.remix;
+      const paid = k === 'page' && !frCur.remix && !!frCur.price;
+      const note = k === 'list' ? T('oc.frPick') : k === 'project' ? (logged ? T('oc.frProjectNote') : T('oc.frProjectLogin'))
+        : free ? (logged ? T('oc.frFreeNote') : T('oc.frFreeLogin')) : paid ? T('oc.frPaidNote', { price: frCur.price }) : T('oc.frOwner');
+      frText.replaceChildren(el('b', '', k === 'project' ? T('oc.frProject') : 'Framer Marketplace'), document.createTextNode(' · ' + (k === 'list' || k === 'project' ? '' : frCur.title + ' · ') + note));
+      frLogin.textContent = logged ? T('oc.frLogged') : frAuth.status === 'auth' ? T('oc.frLogging') : T('oc.frLogin');
+      frLogin.title = logged ? T('oc.frLogoutTitle') : T('oc.frLoginTitle');
+      frLogin.hidden = !(k === 'list' || k === 'project' || free || logged);
+      frLogin.disabled = frAuth.status === 'auth';
+      // hlavní tlačítko: projekt → Upravit v czek-ai; šablona zdarma s účtem → Remixovat zdarma; jinak Postavit podle šablony
+      if (k === 'project') { frUse.textContent = T('oc.frEdit'); frUse.title = T('oc.frEditTitle'); frUse.disabled = !logged; frUse.hidden = false; }
+      else if (free && logged) { frUse.textContent = T('oc.frRemix'); frUse.title = T('oc.frRemixTitle'); frUse.disabled = false; frUse.hidden = false; }
+      else { frUse.textContent = T('oc.frBuild'); frUse.title = T('oc.frBuildTitle'); frUse.disabled = k === 'list'; frUse.hidden = k === 'list'; }
+      frAlt.textContent = T('oc.frBuild'); frAlt.title = T('oc.frBuildTitle'); frAlt.hidden = !(free && logged);
     }
     handText.textContent = s.handoff ? T('oc.brHandoff', { reason: s.handoff }) : '';
     reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
@@ -1359,7 +1436,7 @@ function initVscodeInsert() {
   const insert = (d) => {
     const here = dirOfPage();
     if (d.dir && here && norm(d.dir) !== norm(here)) return false;
-    const box = document.querySelector('[aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]') || document.querySelector('textarea');
+    const box = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]') || document.querySelector('textarea');
     if (!box) return false;
     box.focus();
     const sel = window.getSelection();
@@ -1402,7 +1479,7 @@ function initBlankWatch() {
     const b = document.body;
     if (!b) return true;
     const vis = (e) => (typeof e.checkVisibility === 'function' ? e.checkVisibility({ checkVisibilityCSS: true }) : !!e.getClientRects().length);
-    const pb = document.querySelector('[aria-label="Prompt"], form [contenteditable="true"]');
+    const pb = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]');
     if (pb && vis(pb)) return false;
     // viditelný text mimo vlastní prvky: textové uzly + checkVisibility (innerText u nerozkresleného okna vrací i skrytý text)
     const tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.parentElement && !t.parentElement.closest(OWN) && t.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });

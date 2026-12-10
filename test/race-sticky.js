@@ -86,6 +86,29 @@ const up = http.createServer((req, res) => {
   assert.strictEqual(await ask2('úloha Z', 0), 'm/b');
   delays = { 'm/a': 50, 'm/b': 150 };
   assert.strictEqual(await ask2('úloha Z', 1), 'm/a', 'without loyalty the normal order wins');
+  // zaseknutý vítěz (živý test 10. 12.): m/b vyhraje, pak 2 kroky se stejným výsledkem nástroje → věrnost pryč a m/b na konec
+  const { repeatedToolResult } = require('../src/race');
+  const tc = (i) => ({ role: 'assistant', content: '', tool_calls: [{ id: 'c' + i, type: 'function', function: { name: 'design', arguments: '{"action":"batch"}' } }] });
+  const tr = (i, s) => ({ role: 'tool', tool_call_id: 'c' + i, content: s });
+  const loopMsgs = [{ role: 'user', content: 'úloha S' }, tc(1), tr(1, 'batch failed: commands required'), tc(2), tr(2, 'batch failed: commands required')];
+  assert.ok(repeatedToolResult(loopMsgs), 'two identical tool results in a row = stuck');
+  assert.ok(!repeatedToolResult([...loopMsgs.slice(0, 3), tc(2), tr(2, 'ok: created 12 layers')]), 'different results = progress');
+  assert.ok(!repeatedToolResult([...loopMsgs, { role: 'user', content: 'zkus znovu' }]), 'a new user message resets it');
+  const tcA = (i, args) => ({ role: 'assistant', content: '', tool_calls: [{ id: 'c' + i, type: 'function', function: { name: 'design', arguments: args } }] });
+  assert.ok(!repeatedToolResult([{ role: 'user', content: 'u' }, tcA(1, '{"n":1}'), tr(1, 'ok'), tcA(2, '{"n":2}'), tr(2, 'ok')]), 'same "ok" from different calls = progress');
+  assert.ok(repeatedToolResult([{ role: 'user', content: 'u' }, tcA(1, '{"n":1}'), tr(1, 'ok'), tcA(2, '{"n":1}'), tr(2, 'ok')]), 'same call + same result = stuck');
+  const pS = createRaceProxy({ target: () => target, candidates: () => ['m/a', 'm/b', 'm/c'], n: () => 2, graceMs: 300, firstOutputMs: 3000, hedgeMs: 0 });
+  const urlS = await pS.listen(0);
+  const askS = async (msgs) => {
+    const body = JSON.stringify({ model: 'zdarma-max', stream: true, tools: [{ type: 'function', function: { name: 'read', parameters: { type: 'object' } } }], messages: msgs });
+    return (/od (m\/[abc])/.exec(await (await fetch(urlS + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body })).text()) || [])[1];
+  };
+  delays = { 'm/a': 1000, 'm/b': 50, 'm/c': 1000 };
+  assert.strictEqual(await askS(loopMsgs.slice(0, 1)), 'm/b');
+  delays = { 'm/a': 150, 'm/b': 50, 'm/c': 150 };
+  assert.strictEqual(await askS(loopMsgs.slice(0, 3)), 'm/b', 'loyal while it makes progress');
+  assert.notStrictEqual(await askS(loopMsgs), 'm/b', 'stuck winner (same tool result twice) is not raced first any more');
+  assert.ok(pS.stats.unstuck >= 1, 'unstuck counted');
   up.close();
   audit.pass = true;
   audit.nums = { sticky: proxy.stats.sticky };

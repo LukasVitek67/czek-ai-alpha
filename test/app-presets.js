@@ -9,6 +9,8 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const cdp = require('./app-cdp');
+// nová (rozepsaná) relace: rozvržení s taby /new-session, klasické (chaty vlevo, výchozí) /<složka>/session bez id
+const isNewPath = (p) => p.includes('new-session') || /^\/[\w-]+\/session\/?$/.test(p);
 
 const CDP = Number(process.env.PRESETS_CDP_PORT) || 9365;
 const OC_PORT = Number(process.env.PRESETS_OC_PORT) || 4451;
@@ -18,7 +20,7 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-apppresets-'));
 const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
 const ud = x('userdata');
 const proj = x('proj');
-fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true, lastCwd: proj }));
+fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true, lastCwd: proj, ...(process.env.PRESETS_LOOK ? { ocLook: process.env.PRESETS_LOOK } : {}) }));
 const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
   ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_HIDDEN: '1', ZDARMA_DEBUG: '1' };
 delete env.OPENCODE_CONFIG_DIR;
@@ -37,7 +39,7 @@ const readLog = () => { for (const f of ['zdarma.log', 'czek-ai.log']) { const p
 const state = () => ev(`(() => {
   const h = document.querySelector('[data-czek-presets]');
   const opts = h ? [...h.querySelectorAll('.cp-opt[data-agent]')] : [];
-  const trig = [...document.querySelectorAll('form button[aria-haspopup]')].find((b) => /^(build|plan|web-design|ui-design|web-app|backend|bugfix|game-3d|school|refactor|my-[a-z0-9-]+)$/.test(b.textContent.trim().toLowerCase()));
+  const trig = [...document.querySelectorAll('form button[aria-haspopup], [data-component="session-prompt-dock"] button[aria-haspopup]')].find((b) => /^(build|plan|web-design|ui-design|web-app|backend|bugfix|game-3d|school|refactor|my-[a-z0-9-]+)$/.test(b.textContent.trim().toLowerCase()));
   const svg = [...document.querySelectorAll('svg')].find((s) => s.getBoundingClientRect().width > 200);
   return { path: location.pathname, picker: !!h, options: opts.map((o) => o.dataset.agent), checked: opts.filter((o) => o.getAttribute('aria-checked') === 'true').map((o) => o.dataset.agent),
     agent: trig ? trig.textContent.trim().toLowerCase() : null, status: h ? h.querySelector('.cp-status').textContent : null, bigLogoVisible: !!(svg && svg.getBoundingClientRect().height > 0) };
@@ -55,7 +57,7 @@ const state = () => ev(`(() => {
       if (exited) break;
       s = await state();
       if (s?.picker && s.agent) break;
-      if (i >= 30 && s && !s.err && s.path && !s.path.includes('new-session') && i % 15 === 0) {
+      if (i >= 30 && s && !s.err && s.path && !isNewPath(s.path) && i % 15 === 0) {
         await ev(`location.href = '/' + btoa(unescape(encodeURIComponent(${JSON.stringify(proj)}))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '') + '/session'`);
       }
     }
@@ -75,9 +77,10 @@ const state = () => ev(`(() => {
     // ruční přepnutí v liště promptu (nativní menu) → výběr se srovná
     await ev(`(async () => {
       const ptr = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true };
-      const t = [...document.querySelectorAll('form button[aria-haspopup]')].find((b) => b.textContent.trim().toLowerCase() === 'bugfix');
-      t.dispatchEvent(new PointerEvent('pointerdown', ptr)); t.click();
-      let it = null; for (let i = 0; i < 25 && !it; i++) { await new Promise((r) => setTimeout(r, 40)); it = [...document.querySelectorAll('[role="menuitemradio"]')].find((m) => m.textContent.trim().toLowerCase() === 'web-design'); }
+      const t = [...document.querySelectorAll('form button[aria-haspopup], [data-component="session-prompt-dock"] button[aria-haspopup]')].find((b) => b.textContent.trim().toLowerCase() === 'bugfix');
+      const lb = t.getAttribute('aria-haspopup') === 'listbox'; // klasické rozvržení: listbox Select
+      t.dispatchEvent(new PointerEvent('pointerdown', ptr)); if (!lb) t.click();
+      let it = null; for (let i = 0; i < 25 && !it; i++) { await new Promise((r) => setTimeout(r, 40)); it = [...document.querySelectorAll(lb ? '[role="option"]' : '[role="menuitemradio"]')].find((m) => m.textContent.trim().toLowerCase() === 'web-design'); }
       it.dispatchEvent(new PointerEvent('pointermove', ptr)); it.dispatchEvent(new PointerEvent('pointerenter', { ...ptr, bubbles: false }));
       await new Promise((r) => setTimeout(r, 30));
       for (const k of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) it.dispatchEvent(new (k.startsWith('pointer') ? PointerEvent : MouseEvent)(k, ptr));
@@ -108,19 +111,47 @@ const state = () => ev(`(() => {
     console.log('šablona z výpisu:', href);
     assert.ok(href, 'na Framer Marketplace je odkaz na šablonu');
     await ev(`(() => { const u = document.querySelector('[data-czek-br] .br-url'); u.value = ${JSON.stringify(href)}; u.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
-    const frBar = () => ev(`(() => { const d = document.querySelector('[data-czek-br]'); return { on: d.classList.contains('br-framer'), text: d.querySelector('.br-fr span').innerText, disabled: d.querySelector('.br-fr button').disabled }; })()`);
+    const frBar = () => ev(`(() => { const d = document.querySelector('[data-czek-br]'); const m = d.querySelector('.br-fr button:not(.br-fr-2)'); const lg = d.querySelectorAll('.br-fr button.br-fr-2')[0]; return { on: d.classList.contains('br-framer'), text: d.querySelector('.br-fr span').innerText, main: m.textContent, disabled: m.disabled, login: lg.hidden ? '' : lg.textContent }; })()`);
     let fb = null;
-    for (let i = 0; i < 30; i++) { await wait(1000); fb = await frBar(); if (fb.on && !fb.disabled) break; }
+    for (let i = 0; i < 30; i++) { await wait(1000); fb = await frBar(); if (fb.on && !fb.disabled && /zdarma|free|placen|paid/.test(fb.text)) break; }
     console.log('proužek šablony:', JSON.stringify(fb));
     assert.ok(fb.on && !fb.disabled && /Framer Marketplace/.test(fb.text), 'proužek na stránce šablony');
-    await ev(`document.querySelector('[data-czek-br] .br-fr button').click()`); await wait(1200);
-    const pt = await ev(`document.querySelector('[aria-label="Prompt"]').innerText`);
-    console.log('zadání:', String(pt).slice(0, 160).replace(/\n/g, ' / '));
-    assert.ok(String(pt).includes(href) && /Framer Marketplace/.test(pt) && /clone_site/.test(pt), 'Použít v czek-ai vloží odkaz a pravidla');
+    assert.ok(/zdarma|free|placen|paid/.test(fb.text), 'proužek pozná šablonu zdarma / placenou: ' + JSON.stringify(fb));
+    if (/zdarma|free/.test(fb.text)) assert.ok(fb.login, 'šablona zdarma bez účtu → tlačítko Přihlásit k Frameru');
+    await ev(`document.querySelector('[data-czek-br] .br-fr button:not(.br-fr-2)').click()`); await wait(1200);
+    let pt = '';
+    for (let i = 0; i < 10; i++) { pt = await ev(`(() => { const p = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'); return p ? p.innerText : 'bez promptu: ' + [...document.querySelectorAll('[contenteditable]')].map((x) => x.getAttribute('aria-label')).join(','); })()`); if (typeof pt === 'string' && pt.includes(href)) break; await wait(800); }
+    console.log('zadání:', typeof pt === 'string' ? pt.slice(0, 160).replace(/\n/g, ' / ') : JSON.stringify(pt));
+    assert.ok(String(pt).includes(href) && /Framer Marketplace/.test(pt) && /clone_site/.test(pt) && /browser design/.test(pt) && /index\.html/.test(pt) && !/design new/.test(pt), 'Postavit podle šablony vloží odkaz a postup přes FigCraft');
     await cdp.shot(CDP, OC, path.join(root, 'docs', 'research', '2026-12-09-web-templates', 'framer-pouzit.png')).catch(() => {});
-    await ev(`(() => { const p = document.querySelector('[aria-label="Prompt"]'); p.focus(); document.getSelection().selectAllChildren(p); document.execCommand('delete'); return true; })()`);
+    // Přihlásit k Frameru: OpenCode přidá MCP server framer a panel otevře přihlášení Frameru (OAuth přes OpenCode)
+    if (fb.login && process.env.FRAMER_LOGIN !== '0') {
+      await ev(`document.querySelectorAll('[data-czek-br] .br-fr button.br-fr-2')[0].click()`);
+      let lu = '';
+      for (let i = 0; i < 30; i++) { await wait(1000); lu = await ev(`document.querySelector('[data-czek-br] .br-url').value`); if (/framer\.com\/(auth|login|signup)|api\.framer\.com/.test(lu)) break; }
+      console.log('přihlášení Framer v panelu:', String(lu).slice(0, 90));
+      assert.match(String(lu), /framer\.com/, 'Přihlásit k Frameru otevře přihlášení Frameru v panelu');
+      const st = await ev(`fetch(location.origin + '/mcp?directory=' + encodeURIComponent((() => { const seg = location.pathname.split('/')[1] || ''; const b = seg.replace(/-/g, '+').replace(/_/g, '/'); return decodeURIComponent(escape(atob(b + '='.repeat((4 - b.length % 4) % 4)))); })())).then((r) => r.json()).then((j) => j.framer ? j.framer.status : 'chybí')`);
+      console.log('Framer MCP v OpenCode:', st);
+      assert.ok(/needs_auth|connected|failed|disabled/.test(String(st)), 'MCP server framer přidán do OpenCode: ' + st);
+    }
     await ev(`document.querySelector('[data-czek-br] .br-bar .br-b:last-of-type')?.click(); true`);
-    console.log('šablony Framer: OK (proužek, panel s marketplace)');
+    // zadání z promptu pryč (OpenCode rozepsaný text drží i přes restart): výběr všeho + Backspace, ověřit prázdno
+    for (let i = 0; i < 5; i++) {
+      const left = await ev(`(() => { const p = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]'); if (!p) return 'bez promptu'; p.focus(); document.getSelection().selectAllChildren(p); document.execCommand('delete'); return p.innerText.trim().length; })()`);
+      console.log('mazání promptu', i, JSON.stringify(left));
+      if (left === 0) break;
+      const tab = await cdp.page(CDP, OC);
+      const rc = await ev(`(() => { const p = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]'); p.scrollIntoView({ block: 'center' }); const r = p.getBoundingClientRect(); return { x: r.left + 20, y: r.top + 12 }; })()`);
+      if (rc && Number.isFinite(rc.x)) for (const type of ['mousePressed', 'mouseReleased']) await cdp.call(tab, 'Input.dispatchMouseEvent', { type, x: rc.x, y: rc.y, button: 'left', clickCount: 1 }).catch((e) => console.log('klik', e.message));
+      for (const type of ['keyDown', 'keyUp']) await cdp.call(tab, 'Input.dispatchKeyEvent', { type, key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 }).catch((e) => console.log('ctrl+a', e.message));
+      for (const type of ['keyDown', 'keyUp']) await cdp.call(tab, 'Input.dispatchKeyEvent', { type, key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 }).catch((e) => console.log('backspace', e.message));
+      await wait(400);
+    }
+    const leftLen = await ev(`document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]').innerText.trim().length`);
+    if (leftLen !== 0) await cdp.shot(CDP, OC, path.join(base, 'prompt-left.png')).then(() => console.log('snímek', path.join(base, 'prompt-left.png'), 'zbylo', JSON.stringify(leftLen))).catch(() => {});
+    assert.strictEqual(leftLen, 0, 'prompt po zkoušce Framer prázdný');
+    console.log('šablony Framer: OK (proužek zdarma/placená, Postavit podle šablony, přihlášení Framer)');
     // kombinace presetů: „+“ u Backendu k primárnímu Web designu → označená dlaždice, stav v řádku, pending pro guard
     const combo = () => ev(`(() => { const h = document.querySelector('[data-czek-presets]'); if (!h) return null;
       const cell = (a) => h.querySelector('.cp-opt[data-agent="' + a + '"]')?.parentElement;
@@ -183,7 +214,7 @@ const state = () => ev(`(() => {
     // OpenCode se restartuje (nic neběží) a okno se načte znovu → nový preset ve výběru
     const toNew = () => ev(`location.href = '/' + btoa(unescape(encodeURIComponent(${JSON.stringify(proj)}))).split('+').join('-').split('/').join('_').replace(/=+$/, '') + '/session'`);
     let s2 = null;
-    for (let i = 0; i < 120; i++) { await wait(1000); s2 = await state(); if (s2?.options?.includes('my-slohovka')) break; if (i % 20 === 19 && s2 && !s2.err && !String(s2.path).includes('new-session')) await toNew(); }
+    for (let i = 0; i < 120; i++) { await wait(1000); s2 = await state(); if (s2?.options?.includes('my-slohovka')) break; if (i % 20 === 19 && s2 && !s2.err && !isNewPath(String(s2.path))) await toNew(); }
     console.log('po obnovení:', JSON.stringify(s2?.options));
     assert.ok(s2?.options?.includes('my-slohovka'), 'vlastní preset ve výběru');
     assert.ok(s2.options.indexOf('my-slohovka') < s2.options.indexOf('build'), 'před obecným chatem');
@@ -195,8 +226,8 @@ const state = () => ev(`(() => {
     for (let i = 0; i < 20; i++) { await wait(250); s2 = await state(); if (s2.agent === 'my-slohovka') break; }
     console.log('zvolen vlastní:', JSON.stringify({ agent: s2.agent, status: s2.status }));
     if (s2.agent !== 'my-slohovka') {
-      console.log('tlačítka:', JSON.stringify(await ev(`[...document.querySelectorAll('form button[aria-haspopup]')].map((b) => b.textContent.trim())`)));
-      console.log('menu:', JSON.stringify(await ev(`(async () => { const t = [...document.querySelectorAll('form button[aria-haspopup]')][0]; t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true })); t.click(); await new Promise((r) => setTimeout(r, 400)); return [...document.querySelectorAll('[role="menuitemradio"],[role="option"],[role="menuitem"]')].map((m) => m.textContent.trim()); })()`)));
+      console.log('tlačítka:', JSON.stringify(await ev(`[...document.querySelectorAll('form button[aria-haspopup], [data-component="session-prompt-dock"] button[aria-haspopup]')].map((b) => b.textContent.trim())`)));
+      console.log('menu:', JSON.stringify(await ev(`(async () => { const t = [...document.querySelectorAll('form button[aria-haspopup], [data-component="session-prompt-dock"] button[aria-haspopup]')][0]; t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true })); t.click(); await new Promise((r) => setTimeout(r, 400)); return [...document.querySelectorAll('[role="menuitemradio"],[role="option"],[role="menuitem"]')].map((m) => m.textContent.trim()); })()`)));
       const agents = await (await fetch(`http://${OC}/agent?directory=${encodeURIComponent(proj)}`)).json().catch((e) => e.message);
       console.log('agenti OpenCode:', JSON.stringify(Array.isArray(agents) ? agents.map((a) => a.name + ':' + a.mode) : agents));
     }
@@ -205,17 +236,20 @@ const state = () => ev(`(() => {
     assert.ok(pj.agents['my-slohovka']?.plan.includes('## Plan'), 'guard má plán vlastního presetu');
     // odeslání rozepsaného chatu s kombinací → po vzniku relace patří kombinace jí (preset-extras.json sessions)
     assert.deepStrictEqual((await combo()).extra, ['backend'], 'kombinace přežila obnovení OpenCode');
-    await ev(`document.querySelector('[aria-label="Prompt"], form [contenteditable="true"]').focus()`);
+    await ev(`document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]').focus()`);
     const tab = await cdp.page(CDP, OC);
     await cdp.call(tab, 'Input.insertText', { text: 'napiš sloh' });
     await wait(500);
+    console.log('před odesláním:', JSON.stringify(await ev(`(() => { const p = document.querySelector('[data-component="prompt-input"]'); return { text: p && p.innerText, focus: document.activeElement === p, inForm: !!(p && p.closest('form')) }; })()`)));
     for (const type of ['keyDown', 'keyUp']) await cdp.call(tab, 'Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: String.fromCharCode(13) } : {}) });
-    let sent = null;
+    let sent = null; let via = 'Enter';
     for (let i = 0; i < 40 && !sent; i++) {
       await wait(500);
+      // CDP Enter ve skrytém okně občas skončí v keydown větvi bez odeslání (zjištěno 10. 12., oba vzhledy) → klik na Odeslat
+      if (i === 6) { const k = await ev(`(() => { const b = document.querySelector('[data-component="prompt-input"]')?.closest('form')?.querySelector('button[type="submit"]'); if (!b) return false; b.click(); return true; })()`); if (k === true) via = 'Enter → klik Odeslat'; }
       try { const j = JSON.parse(fs.readFileSync(xfile, 'utf8')); const ids = Object.keys(j.sessions); if (ids.length) sent = { sessions: j.sessions, pending: j.pending, path: (await state()).path }; } catch {}
     }
-    console.log('po odeslání:', JSON.stringify(sent));
+    console.log('po odeslání (' + via + '):', JSON.stringify(sent));
     assert.ok(sent, 'nová relace převzala kombinaci');
     const sid = Object.keys(sent.sessions)[0];
     assert.ok(String(sent.path).includes(sid), 'kombinace je u otevřené relace');

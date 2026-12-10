@@ -53,8 +53,16 @@ function initBrowser(o) {
     return s;
   };
 
+  // Stránka šablony na framer.com/marketplace: odkaz Remix (zdarma), náhled a cena (placená) pro proužek Framer v panelu
+  let frInfo = { url: '' };
+  const FR_JS = `(() => { const a = [...document.querySelectorAll('a')]; const rem = a.find((x) => /duplicateType=siteTemplate|framer\\.link\\//.test(x.href) && /remix|free|zdarma/i.test(x.textContent)); const pre = a.find((x) => /preview|náhled/i.test(x.textContent) && /^https:/.test(x.href)); const buy = a.concat([...document.querySelectorAll('button')]).find((x) => /\\b(buy|purchase|koupit)\\b/i.test(x.textContent)); const price = buy ? ((buy.textContent.match(/[$€]\\s?\\d+[.,]?\\d*/) || [])[0] || 'paid') : ''; return { remix: rem ? rem.href : '', preview: pre ? pre.href : '', price: rem ? '' : price }; })()`;
+  const frScan = async (wc) => {
+    const u = wc.getURL();
+    if (!/^https:\/\/(www\.)?framer\.com\/marketplace\/templates\/[^/?#]+/i.test(u)) return;
+    try { const r = await wc.executeJavaScript(FR_JS, false); frInfo = { url: u, ...r }; pushState(); } catch {}
+  };
   const sendOc = (ch, data) => { const w = o.ocWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, data); };
-  const state = () => ({ url: view && !view.webContents.isDestroyed() ? view.webContents.getURL() : '', title: view && !view.webContents.isDestroyed() ? view.webContents.getTitle() : '', loading: !!(view && !view.webContents.isDestroyed() && view.webContents.isLoading()), handoff: handoff ? handoff.reason : null });
+  const state = () => ({ framer: view && !view.webContents.isDestroyed() && frInfo.url === view.webContents.getURL() ? frInfo : null, url: view && !view.webContents.isDestroyed() ? view.webContents.getURL() : '', title: view && !view.webContents.isDestroyed() ? view.webContents.getTitle() : '', loading: !!(view && !view.webContents.isDestroyed() && view.webContents.isLoading()), handoff: handoff ? handoff.reason : null });
   const pushState = () => sendOc('br:state', state());
 
   function placeView() {
@@ -86,6 +94,7 @@ function initBrowser(o) {
       wc.on('will-navigate', (e, url) => { if (!/^(https?:|about:blank|data:)/i.test(url)) { e.preventDefault(); log('[prohlížeč] navigace zablokována', url.slice(0, 120)); } });
       wc.on('will-redirect', (e, url) => { if (!/^https?:/i.test(url)) e.preventDefault(); });
       for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-stop-loading', 'did-start-loading']) wc.on(ev, pushState);
+      wc.on('did-stop-loading', () => { frScan(wc); setTimeout(() => frScan(wc), 2500); }); // Framer dokresluje tlačítka až po hydrataci
       wc.on('render-process-gone', (_e, d) => { log('[prohlížeč] stránka spadla', d.reason); destroy(); });
       placeView();
       await wc.loadURL('about:blank');
@@ -128,8 +137,11 @@ function initBrowser(o) {
 
   ipcMain.on('br:rect', (e, r) => {
     const w = o.ocWin(); if (!w || e.sender !== w.webContents) return;
+    const wasOpen = panel.open;
     panel = { open: !!r?.open, rect: r?.open ? { x: +r.x || 0, y: +r.y || 0, w: +r.w || 0, h: +r.h || 0 } : null };
     placeView();
+    // zavřený panel nesmí držet fokus (stránka v něm by dál dostávala klávesy místo promptu OpenCode)
+    if (wasOpen && !panel.open && view && !view.webContents.isDestroyed() && view.webContents.isFocused()) w.webContents.focus();
   });
   ipcMain.handle('br:state', (e) => { const w = o.ocWin(); return w && e.sender === w.webContents ? state() : null; });
   ipcMain.on('br:done', (e) => { const w = o.ocWin(); if (!w || e.sender !== w.webContents) return; if (handoff) { handoff.done('done'); handoff = null; pushState(); } });
@@ -166,7 +178,7 @@ function initBrowser(o) {
     open: (s, b) => { const r = s.open(b); if (o.settings().browserAutoShow !== false && Date.now() - lastShowAt > 60000 && !panel.open) showPanel(); return r; },
     snapshot: (s, b) => s.snapshot(b), act: (s, b) => s.act(b), shot: (s, b) => s.shot(b),
     console: (s, b) => s.consoleText(b), network: (s, b) => s.network(b), storage: (s) => s.storage(),
-    eval: (s, b) => s.evaluate(b), cache: (s, b) => s.cache(b),
+    eval: (s, b) => s.evaluate(b), cache: (s, b) => s.cache(b), design: (s, b) => s.design(b),
     scripts: (s, b) => s.jsScripts(b), source: (s, b) => s.jsSource(b), search: (s, b) => s.jsSearch(b),
     listeners: (s, b) => s.jsListeners(b), framework: (s) => s.jsFramework(), break: (s, b) => s.jsBreak(b),
     paused: (s) => s.jsPaused(), step: (s, b) => s.jsStep(b), resume: (s) => s.jsResume(), js_eval: (s, b) => s.jsEval(b),

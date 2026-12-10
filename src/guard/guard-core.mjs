@@ -227,5 +227,7 @@ export const announcesNext = (text) => {
   const t = String(text || '').trim();
   if (!t || /\?$/.test(t)) return false;
   const last = t.split(/(?<=[.!:…])\s+|\n+/).filter((s) => /\p{L}/u.test(s)).pop() || '';
-  return last.length < 300 && (NEXT_EN.test(last.trim().replace(/’/g, "'")) || NEXT_CS.test(last.trim()));
+  if (last.length < 300 && (NEXT_EN.test(last.trim().replace(/’/g, "'")) || NEXT_CS.test(last.trim()))) return true;
+  // „… Ready to build the website. Next step: create index.html …“ (živý test 10. 12.: konec po FigCraftu, web nevznikl)
+  return /(?:^|[.!\n]\s*)(?:next steps?|další (?:krok|fáze)|následuje)\s*[:\-–]\s*\S[^\n]{0,240}$/iu.test(t.slice(-300));
 };

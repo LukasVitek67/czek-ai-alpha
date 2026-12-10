@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const DESIGN = require('./browserDesign');
 
 const PAGE = 60; // prvků na stránku snapshotu
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -325,8 +326,9 @@ class BrowserSession {
     this.setDir(dir, url);
     this.net = []; this.netById.clear(); this.inflight.clear(); this.consoleLog = []; this.docResp = null; this.lastHash = '';
     this.scripts.clear(); this.srcCache.clear();
-    if (mobile) await this.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
-    else await this.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
+    // this.emu = trvalá emulace stránky (mobil); shot/design ji po dočasné změně vrátí, ne smažou
+    this.emu = mobile ? { width: 390, height: 844, deviceScaleFactor: 3, mobile: true } : null;
+    await this.restoreEmu();
     await this.send('Emulation.setTouchEmulationEnabled', { enabled: !!mobile }).catch(() => {});
     const t0 = Date.now(); let navErr = '';
     try { await Promise.race([this.wc.loadURL(url), wait(45000).then(() => { throw new Error('page load timed out after 45 s (continuing with what loaded)'); })]); }
@@ -496,12 +498,12 @@ class BrowserSession {
       if (full && !clipBox) {
         const m = await this.send('Page.getLayoutMetrics');
         const vw = Math.round(m.cssLayoutViewport.clientWidth); const h = Math.min(12000, Math.ceil(m.cssContentSize.height));
-        await this.send('Emulation.setDeviceMetricsOverride', { width: vw, height: h, deviceScaleFactor: 1, mobile: false }); overridden = true;
+        await this.send('Emulation.setDeviceMetricsOverride', { width: vw, height: h, deviceScaleFactor: 1, mobile: !!this.emu?.mobile }); overridden = true;
         await wait(300);
       }
       // po přesunu view mezi okny první snímek čeká na nový snímek kompozitoru → krátký pokus, invalidate, znovu
       for (let i = 0; i < 3 && !data; i++) { try { data = (await this.send('Page.captureScreenshot', { format: 'png', ...(clipBox ? { clip: clipBox } : {}) }, [2500, 4000, 8000][i])).data; } catch (e) { if (i === 2) throw e; try { this.wc.invalidate(); } catch {} await wait(300); } }
-    } finally { if (overridden) await this.send('Emulation.clearDeviceMetricsOverride').catch(() => {}); }
+    } finally { if (overridden) await this.restoreEmu(); }
     const buf = Buffer.from(data, 'base64');
     const f = this.out('shots', `${stamp()}${ref ? '-' + safe(ref) : full ? '-full' : ''}.png`);
     fs.writeFileSync(f, buf);
@@ -571,6 +573,39 @@ class BrowserSession {
         throw e;
       });
     return { text: `result: ${clip(v ?? 'undefined', 4000)}` };
+  }
+
+  // ------------------------------------------------ design: změřený vzhled jako podklad pro FigCraft
+  async restoreEmu() {
+    if (this.emu) await this.send('Emulation.setDeviceMetricsOverride', this.emu).catch(() => {});
+    else await this.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
+  }
+
+  // Měří na šířce rámu FigCraftu (desktop 1440, po open mobile:true 390), ne na šířce panelu (~600 px):
+  // jinak agent dostal tablet/mobilní rozvržení jako „desktop“ (živý test 10. 12.: viewport 666×762).
+  async design({ dir, width, mobile }) {
+    if (this.paused) throw new Error('page is paused in the debugger (resume first)');
+    const url = this.wc.getURL();
+    if (dir) this.setDir(dir, url);
+    const prev = this.emu;
+    // mobile:true měří telefon (390) i bez předchozího open mobile (živý test 10. 12.: naměřil 1440)
+    const mob = mobile != null ? !!mobile : !!prev?.mobile;
+    const w = Math.max(320, Math.min(2560, Number(width) || (mob ? 390 : 1440)));
+    this.emu = { width: w, height: mob ? 844 : 900, deviceScaleFactor: mob ? 3 : 1, mobile: mob };
+    const files = [];
+    let d;
+    try {
+      await this.restoreEmu();
+      await wait(900); // přepočet rozvržení + lazy obrázky / breakpointy Frameru
+      d = await this.main(DESIGN.DESIGN_JS, 12000);
+      if (!d || !Array.isArray(d.sections)) throw new Error('could not measure the page');
+      if (this.dir) {
+        const name = `design-${w}-${stamp()}`;
+        const f = this.out(`${name}.json`); fs.writeFileSync(f, JSON.stringify(d, null, 1)); files.push(this.rel(f));
+        try { const s = await this.shot({ full: true }); const p = this.out(`${name}.png`); fs.renameSync(s.png, p); files.push(this.rel(p)); } catch {}
+      }
+    } finally { this.emu = prev; await this.restoreEmu(); }
+    return { text: DESIGN.summary(d, files) };
   }
 
   // ------------------------------------------------ cache: celý balík na disk

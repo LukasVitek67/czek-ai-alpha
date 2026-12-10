@@ -18,6 +18,10 @@ const opencode = require('./opencode');
 const ocWatch = require('./ocWatch');
 const { OpencodeServer } = require('./opencodeServer');
 const ocPatch = require('./ocPatch');
+const { LOOK_CSS } = require('./ocLook');
+const { chatsScript } = require('./ocChats');
+const { settingsScript } = require('./ocSettings');
+const { withReason } = require('./lastCall');
 const { reloadDidntHelp: it32ReloadDidntHelp, healthyReset: it36HealthyReset, noPickerRecover: it38NoPickerRecover, frozenConfirmed: it39FrozenConfirmed, frozenRecoverBlocked: it39FrozenRecoverBlocked, frozenVerdict: it41FrozenVerdict, agentBusy: it61AgentBusy } = require('./blankRecovery'); // IT 33: rozhodnutí eskalace obnovy okna → src/blankRecovery.js (deterministicky testovatelné, test/blank-recovery.js); IT 36: healthyReset = kdy zahodit poslední obnovu; IT 38: noPickerRecover = kdy stránku bez výběru modelu obnovit; IT 39: frozenConfirmed/frozenRecoverBlocked = zmrazený renderer při načítání pod zátěží; IT 41: frozenVerdict = corroboration serverem před crashem zmrazeného rendereru; IT 61: agentBusy = signály „agent zrovna pracuje" před destruktivní obnovou
 const createLayoutFixGuard = require('./layoutFixGuard'); // IT 47: jednorázový layout-fix reload s claimem před awaitem (race = 2× reload v 2. startu, IT 46); test/test/layout-fix-guard.js
 const WIZARD = require('./wizard');
@@ -445,6 +449,45 @@ function browserControl() {
   if (!browserCtl) browserCtl = require('./browserMain').initBrowser({ settings: () => settings, log: logLine, ocWin: () => ocWin });
   return browserCtl;
 }
+// Framer účet (oficiální Framer MCP přes OpenCode, přihlášení v panelu Prohlížeč) – src/framerMcp.js
+let framerCtl = null;
+function framerControl() {
+  if (!framerCtl) {
+    framerCtl = require('./framerMcp').framerMcp({
+      ocUrl: () => ocServer.url,
+      log: logLine,
+      openUrl: async (url) => { const s = await browserControl().ensure(); browserControl().showPanel(); await s.wc.loadURL(url).catch(() => {}); },
+      onState: (s) => {
+        // do konfigurace OpenCode (další starty) až po dokončeném přihlášení: nedokončené by při každém startu čekalo na OAuth
+        if (s?.status === 'connected' && settings.framer !== true) { settings.framer = true; saveSettings(); syncOpencodeConfig().catch((err) => logLine('[framer] zápis konfigurace', err.message)); }
+        if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('fr:state', s);
+      },
+    });
+  }
+  return framerCtl;
+}
+ipcMain.handle('fr:status', async (e, dir) => (fromOcOrBridge(e) ? { on: settings.framer === true, status: await framerControl().status(dir) } : null));
+ipcMain.handle('fr:login', async (e, dir) => {
+  if (!fromOcOrBridge(e)) return null;
+  try { return await framerControl().login(dir); } catch (err) { logLine('[framer] přihlášení selhalo', err.message); return { status: 'error', error: err.message }; }
+});
+ipcMain.handle('fr:logout', async (e, dir) => {
+  if (!fromOcOrBridge(e)) return null;
+  settings.framer = false; saveSettings(); syncOpencodeConfig().catch(() => {});
+  return framerControl().logout(dir);
+});
+
+// Verze appky v titulku každého okna (uživatel 10. 12.: v náhledu po najetí myší na appku má být vždy i verze)
+const APP_VER = app.getVersion();
+function withVersion(t) {
+  t = String(t || 'czek-ai');
+  if (t.includes('czek-ai ' + APP_VER)) return t;
+  return t.includes('czek-ai') ? t.replace('czek-ai', 'czek-ai ' + APP_VER) : t + ' · czek-ai ' + APP_VER;
+}
+app.on('browser-window-created', (_e, w) => {
+  setImmediate(() => { try { if (!w.isDestroyed() && w !== ocWin) w.setTitle(withVersion(w.getTitle())); } catch {} });
+  w.on('page-title-updated', (ev, title) => { if (w === ocWin) return; ev.preventDefault(); w.setTitle(withVersion(title)); });
+});
 async function startRace() {
   if (raceUrl) return raceUrl;
   raceProxy ||= createRaceProxy({
@@ -466,6 +509,7 @@ async function startRace() {
   });
   try {
     raceUrl = await raceProxy.listen(RACE_PORT);
+    panel.env(process.env); // soubor s původem chatů a ID počítače pro czek-guard
     process.env.CZEK_VISION_URL = raceUrl + '/czek/vision'; // nástroj look v czek-guard (proces OpenCode dědí prostředí)
     if (settings.brainstorm !== false) process.env.CZEK_BRAINSTORM_URL = raceUrl + '/czek/brainstorm'; // nástroj brainstorm
     if (settings.rea !== false) process.env.CZEK_REA_URL = raceUrl + '/czek/rea'; // příkaz rea (src/rea.js)
@@ -1272,6 +1316,7 @@ async function syncOpencodeConfig(so = {}) {
         extrasState: extrasState(), // kombinace presetů po relacích
         teacher: settings.teacher !== false && opencode.teacherAvailable(), teacherState: teacherState(), // pravidla učitele: příkazy kitu + stav po relacích
         customPresets: settings.customPresets, // vlastní presety uživatele (editor ve výběru presetu)
+        framer: settings.framer === true, // Framer MCP (přihlášení Framer účtem v panelu šablon)
         cavemanSkill: path.join(SKILLS_BUNDLE(), 'caveman', 'SKILL.md'),
         methodSkill: path.join(SKILLS_BUNDLE(), 'czek-method', 'SKILL.md'), // postup práce + směrovač skills, trvale
         sysInfo: settings.sysContext !== false ? sysInfo() : null,
@@ -1291,6 +1336,7 @@ async function syncOpencodeConfig(so = {}) {
     presets: settings.presets !== false,
     teacher: settings.teacher !== false && opencode.teacherAvailable(), teacherState: teacherState(), extrasState: extrasState(),
     customPresets: settings.customPresets,
+    framer: settings.framer === true,
     sysInfo: settings.sysContext !== false ? sysInfo() : null,
     settings,
     registry,
@@ -1398,6 +1444,10 @@ function opencodeMenu() {
         {
           label: I18N.t('menu.classicLayout'), type: 'checkbox', checked: settings.ocClassicLayout !== false,
           click: (item) => { settings.ocClassicLayout = item.checked; saveSettings(); ocWin?.webContents.reload(); },
+        },
+        {
+          label: I18N.t('menu.claudeLook'), type: 'checkbox', checked: settings.ocLook !== 'opencode',
+          click: (item) => { settings.ocLook = item.checked ? 'claude' : 'opencode'; saveSettings(); ocWin?.webContents.reload(); },
         },
         { type: 'separator' },
         { label: I18N.t('menu.reloadPage'), accelerator: 'Ctrl+R', click: () => ocWin?.webContents.reload() },
@@ -1640,6 +1690,7 @@ async function openOpencodeWindow() {
     if (settings.ocFullAuto) t = `⚠ ${I18N.t('oc.fullAuto')} · ` + t;
     else if (settings.ocAutoAllow) t = `⚠ ${I18N.t('oc.autoAllow')} · ` + t;
     if (omniInstall.running) t = `⏳ ${I18N.t('win.omniInstalling', { min: Math.floor((Date.now() - omniInstall.started) / 60000) })} · ` + t;
+    t = withVersion(t);
     if (ocWin.getTitle() !== t) ocWin.setTitle(t);
   }, 1000);
   // Hlídání instancí: složka bez modelů („No model results“) → instance znovu načtená (viz ocWatch.js)
@@ -1656,7 +1707,14 @@ async function openOpencodeWindow() {
   watchLoop(5000);
   ocWin.webContents.on('did-navigate-in-page', () => watchLoop(2000));
   ocWin.on('closed', () => { ocWin = null; clearInterval(titleTimer); clearTimeout(watchTimer); });
-  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS)).catch(() => {}); });
+  // vzhled jako Claude Code (src/ocLook.js) je výchozí; menu Zobrazení → Vzhled jako Claude Code ho vypne
+  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? '' : LOOK_CSS)).catch(() => {}); });
+  // se vzhledem Claude není horní lišta okna: její nabídky jsou pod „Profil“ v levém panelu (zkratky platí dál)
+  ocWin.webContents.on('dom-ready', () => { ocWin?.setMenuBarVisibility(settings.ocLook === 'opencode'); });
+  // nastavení přes celé okno (src/ocSettings.js, hlavní proces src/panelMain.js)
+  ocWin.webContents.on('dom-ready', () => { if (settings.ocLook !== 'opencode') ocWin?.webContents.executeJavaScript(settingsScript(I18N.lang)).catch((e) => logLine(`[vzhled] nastavení: ${e.message}`)); });
+  // levý panel s chaty ze všech složek a šířka pravého panelu (src/ocChats.js), součást stejného vzhledu
+  ocWin.webContents.on('dom-ready', () => { if (settings.ocLook !== 'opencode') ocWin?.webContents.executeJavaScript(chatsScript(I18N.lang)).catch((e) => logLine(`[vzhled] panel chatů: ${e.message}`)); });
   // Při úplně prvním spuštění OpenCode jednorázově přepne nové instalace na nové rozvržení (a přepíše
   // volbu z ocPreload.js). Další načtení už to nedělá, takže stačí jednou znovu načíst.
   // IT 47: stráž single-shot žije v src/layoutFixGuard.js – claim před 1,5s awaitem, jinak dvě
@@ -2547,6 +2605,7 @@ function pollOmniLast() {
     const rl = raceProxy?.stats.last;
     omniLast = {
       ok: Number(r.status) >= 200 && Number(r.status) < 300,
+      status: Number(r.status) || 0,
       model: `${provId}/${r.model}`,
       providerName: provName,
       tier: rl && rl.winner === req && Date.now() - rl.at < 10 * 60000 ? rl.combo : req,
@@ -2560,8 +2619,18 @@ function activeInfo() {
   const a = proxy.server?.activity;
   const names = Object.fromEntries(tiers.tierDefs(settings).map((d) => [d.id, d.name]));
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
-  return { current: cur, last: omniLast || a?.last || null, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
+  return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
 }
+const panel = require('./panelMain').createPanel({
+  settings: () => settings, saveSettings, I18N, menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
+  dataDir: () => DATA(), version: () => app.getVersion(), log: (m) => logLine(m), openUrl: (u) => shell.openExternal(u),
+  keysChanged: () => registry.invalidate(), cleanKey: (k) => WIZARD.cleanKey(k),
+  langChanged: () => {
+    if (ocWin && !ocWin.isDestroyed()) { ocWin.setMenu(opencodeMenu()); ocWin.webContents.reload(); }
+    setTimeout(() => refreshOpencodeModels().catch(() => {}), 0);
+  },
+});
+ipcMain.handle('oc:panel', (e, op, arg) => (ocWin && !ocWin.isDestroyed() && e.sender === ocWin.webContents ? panel.handle(op, arg) : { error: 'forbidden' }));
 ipcMain.handle('oc:active', (e) => (fromOcOrBridge(e) ? activeInfo() : null));
 ipcMain.handle('proxy:opencode', async () => {
   try {

@@ -8,7 +8,7 @@ const horde = require('./horde');
 const UNCENSORED = /uncensor|abliterat|heretic|unfilter|unrestrict|unaligned|dolphin|venice|nsfw|lexi\b|hermes|stheno|rocinante|behemoth|cydonia|magnum|euryale|lunaris|mythomax|remm-|weaver|meromero|hauhau|thedrummer|pygmalion|airoboros|wizard-?vicuna|tiger-gemma|big-tiger|nous-capybara|wicked|eclipse|bluestar/i;
 const isUncensored = (m) => UNCENSORED.test(`${m.id} ${m.name || ''} ${m.desc || ''}`);
 
-const NOT_CHAT = /orpheus|playai|-image|image-|nano-banana|-live|live-|robotics|computer-use|translate|customtools|embed|rerank|whisper|tts|speech|transcri|guard|safety|moderation|reward|imagen|veo|lyria|image-gen|dall-e|audio|aqa|clip|ocr|parse|retriever|nv-embed|bge|e5-/i;
+const NOT_CHAT = /orpheus|playai|-image|image-|nano-banana|-live|live-|robotics|computer-use|translate|customtools|embed|rerank|whisper|tts|speech|transcri|guard|safety|moderation|reward|imagen|veo|lyria|image-gen|dall-e|audio|aqa|clip|ocr|parse|retriever|nv-embed|bge|e5-|\/toolcall(:free)?$/i; // toolcall = směrovač nástrojů s ~128 tokeny výstupu (živý test 10. 12.)
 
 async function getJson(url, headers = {}, timeoutMs = 12000) {
   const ctrl = new AbortController();

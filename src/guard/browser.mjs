@@ -91,18 +91,20 @@ export function browserTools(plug, ctx, o = {}) {
       '- shot (full, ref, question): screenshot PNG into .czek/web/<host>/shots/; with question a vision model describes it.',
       '- network (filter, type: api|script|document|…, body=<#n>): request log; body=#n shows the request body and the JSON shape of the response.',
       '- console (level: error|warning), storage (cookies, localStorage, sessionStorage, IndexedDB), eval js="<expression>" (runs in the page, 5 s limit).',
+      '- design: measure how the open page looks – section order, heights, backgrounds, columns, type scale (font, size, weight, line height), palette, radii, content width, image slots – as a brief for building a similar design on the FigCraft canvas (design tool). Full JSON + full-page PNG in .czek/web/<host>/. Measures at 1440 px wide (390 after open mobile:true; width overrides) whatever the panel size. Use it before rebuilding a site or template in your own design.',
       '- cache: save everything for offline analysis to .czek/web/<host>/<time>/ (page.html, page.mhtml, page.png, snapshot.md, network.json, console.json, scripts/, original sources from source maps). Then read/grep those files instead of reloading.',
       '- handoff (reason): when the page shows a captcha/bot check, cookie wall or login, ask the user to do it in the panel; waits until they click Done. Never solve captchas or bypass protections yourself, never type the user\'s passwords.',
       '- close, reset (clear cookies/storage of the browser profile).',
       'Example: {"action":"open","url":"https://example.com"} then {"action":"act","ref":"@e3","do":"click"}.',
     ].join('\n'),
     args: {
-      action: z.enum(['open', 'snapshot', 'act', 'shot', 'network', 'console', 'storage', 'eval', 'cache', 'handoff', 'close', 'reset']).describe('What to do.'),
+      action: z.enum(['open', 'snapshot', 'act', 'shot', 'network', 'console', 'storage', 'eval', 'design', 'cache', 'handoff', 'close', 'reset']).describe('What to do.'),
       url: z.string().optional().describe('open: the http(s) URL.'),
       wait: z.enum(['load', 'idle', 'selector', 'js']).optional().describe('open: when the page counts as loaded (idle = no network for 0.6 s).'),
       selector: z.string().optional().describe('open wait=selector: CSS selector to wait for; snapshot: only inside this element.'),
       js: z.string().optional().describe('eval: JavaScript expression (await allowed); open wait=js: condition to wait for.'),
-      mobile: z.boolean().optional().describe('open: emulate a phone (390x844, touch).'),
+      mobile: z.boolean().optional().describe('open: emulate a phone (390x844, touch); design: measure the phone layout at 390.'),
+      width: z.number().optional().describe('design: viewport width to measure at (default 1440, or 390 on a mobile page).'),
       page: z.number().optional().describe('snapshot: page of the element list (60 per page).'),
       ref: z.string().optional().describe('act/shot: element ref from open/snapshot, e.g. "@e12".'),
       do: z.enum(['click', 'dblclick', 'hover', 'fill', 'type', 'press', 'select', 'scroll']).optional().describe('act: what to do with the element.'),
@@ -118,7 +120,7 @@ export function browserTools(plug, ctx, o = {}) {
     },
     async execute(args, toolCtx) {
       const a = args.action;
-      return run('browser', a, args, toolCtx, a === 'handoff' ? 16 * 60e3 : a === 'cache' ? 240e3 : a === 'open' ? 90e3 : 60e3);
+      return run('browser', a, args, toolCtx, a === 'handoff' ? 16 * 60e3 : a === 'cache' ? 240e3 : a === 'open' ? 90e3 : a === 'design' ? 90e3 : 60e3);
     },
   });
 

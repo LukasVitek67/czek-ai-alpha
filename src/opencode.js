@@ -670,6 +670,15 @@ function applyGuard(cfg, on) {
 // každou operaci MCP dostane jen 2 (mcp_search + mcp_execute, src/guard/codemode.mjs) a píše krátký JS.
 // Bez přesunu: servery s OAuth (objekt oauth nebo uložené přihlášení OpenCode v mcp-auth.json) – přihlašování
 // umí jen OpenCode; servery, které si uživatel vypnul sám. Vypnutí (on=false) vrátí servery do původního stavu.
+// Framer MCP (src/framerMcp.js): po přihlášení Framer účtem zůstane v konfiguraci i pro další starty. Objekt oauth
+// ho drží mimo Code Mode (OAuth umí jen OpenCode). Vlastní záznam uživatele „framer“ s jinou adresou se nemění.
+function applyFramer(cfg, on) {
+  const { CONFIG } = require('./framerMcp');
+  const mcp = cfg.mcp && typeof cfg.mcp === 'object' ? cfg.mcp : {};
+  const ours = mcp.framer && mcp.framer.url === CONFIG.url;
+  if (on && (!mcp.framer || ours)) { mcp.framer = { ...CONFIG, ...(ours ? { enabled: mcp.framer.enabled } : {}) }; if (mcp.framer.enabled === undefined) delete mcp.framer.enabled; cfg.mcp = mcp; }
+  else if (!on && ours) { delete mcp.framer; cfg.mcp = mcp; }
+}
 const CODEMODE_FILE = () => path.join(GUARD_DIR(), 'codemode.json');
 function applyCodeMode(cfg, on) {
   let prev = {};
@@ -873,6 +882,7 @@ function writeConfig(port, models, o = {}) {
   applySkills(cfg, o.skillsAllow);
   applySnapshot(cfg, o.snapshotOff ?? !!homeInGit());
   applyGuard(cfg, o.guard !== false);
+  applyFramer(cfg, o.framer === true);
   applyCodeMode(cfg, o.guard !== false && o.codemode !== false); // MCP servery → mcp_search + mcp_execute v czek-guard
   // presety jen s guardem (plán a skills do promptu přidává on); o.presets === false = vypnuto
   applyPresets(cfg, o.guard !== false && o.presets !== false, Array.isArray(o.skillsAllow) ? new Set(o.skillsAllow) : null, o.customPresets);
@@ -953,4 +963,4 @@ function isConfigured(port, omniUrl) {
   } catch { return false; }
 }
 
-module.exports = { applyCodeMode, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };
+module.exports = { applyCodeMode, applyFramer, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };

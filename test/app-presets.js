@@ -135,6 +135,13 @@ const state = () => ev(`(() => {
       console.log('Framer MCP v OpenCode:', st);
       assert.ok(/needs_auth|connected|failed|disabled/.test(String(st)), 'MCP server framer přidán do OpenCode: ' + st);
     }
+    // přihlašovací stránka Frameru v panelu: rada k přihlášení e-mailem + tlačítko Vložit odkaz
+    await ev(`(() => { const u = document.querySelector('[data-czek-br] .br-url'); u.value = 'https://framer.com/login/'; u.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
+    let mail = null;
+    for (let i = 0; i < 30; i++) { await wait(1000); mail = await ev(`(() => { const h = document.querySelector('[data-czek-br] .br-hand'); const b = [...h.querySelectorAll('button')].filter((x) => x.offsetWidth).map((x) => x.textContent); return { text: h.innerText, buttons: b }; })()`); if (/Vložit odkaz|Paste link/.test(mail.buttons.join())) break; }
+    console.log('přihlášení e-mailem:', JSON.stringify(mail));
+    assert.ok(mail.buttons.length === 1 && /Vložit odkaz|Paste link/.test(mail.buttons[0]), 'na přihlašovací stránce Frameru je tlačítko Vložit odkaz: ' + JSON.stringify(mail));
+    await cdp.shot(CDP, OC, path.join(root, 'docs', 'research', '2026-12-09-web-templates', 'framer-email.png')).catch(() => {});
     await ev(`document.querySelector('[data-czek-br] .br-bar .br-b:last-of-type')?.click(); true`);
     // zadání z promptu pryč (OpenCode rozepsaný text drží i přes restart): výběr všeho + Backspace, ověřit prázdno
     for (let i = 0; i < 5; i++) {

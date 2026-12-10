@@ -26,7 +26,12 @@ app.whenReady().then(async () => {
   const base = `http://127.0.0.1:${srv.address().port}/`;
   const win = new BrowserWindow({ show: false, width: 900, height: 700 });
   const opened = [];
-  const br = initBrowser({ settings: () => ({}), ocWin: () => win, openExternal: (u) => opened.push(u) });
+  let clip = 'neni to odkaz';
+  const br = initBrowser({ settings: () => ({}), ocWin: () => win, openExternal: (u) => opened.push(u), readClipboard: () => clip });
+  const sent = []; const send = win.webContents.send.bind(win.webContents);
+  win.webContents.send = (ch, ...a) => { sent.push(ch); return send(ch, ...a); };
+  let paste; // handler „Vložit odkaz“
+  paste = () => ipcMain._invokeHandlers.get('br:paste')({ sender: win.webContents });
   const s = await br.ensure();
   ipcMain.emit('br:rect', { sender: win.webContents }, { open: true, x: 0, y: 0, w: 600, h: 600 });
   await s.wc.loadURL(base);
@@ -48,6 +53,21 @@ app.whenReady().then(async () => {
   assert.strictEqual(opened.length, 3, 'přesměrování serveru na Google → také ven');
   assert.ok(!/accounts\.google/.test(s.wc.getURL()));
 
-  console.log('browser-google OK (klik, popup, přesměrování → systémový prohlížeč)', opened);
+  // Framer: Google tlačítko spustí přihlášení účtu, systémový prohlížeč se stránkou loginu se neotvírá (falešný framer.com, bez sítě)
+  s.wc.session.protocol.handle('https', () => new Response(`<a id="a" href="${G}">Google</a>`, { headers: { 'content-type': 'text/html' } }));
+  await sleep(10000);
+  await s.wc.loadURL('https://framer.com/login/');
+  await s.wc.executeJavaScript('document.getElementById("a").click()', true);
+  await sleep(1000);
+  assert.ok(sent.includes('br:framer-login'), 'Framer → přihlášení účtu');
+  assert.strictEqual(opened.length, 3, 'stránka loginu se ven neotvírá');
+
+  assert.strictEqual(await paste(), false, 've schránce není odkaz');
+  clip = '  https://framer.com/magic?token=abc  ';
+  assert.strictEqual(await paste(), true);
+  await sleep(1000);
+  assert.strictEqual(s.wc.getURL(), 'https://framer.com/magic?token=abc', 'odkaz z e-mailu otevřen v panelu');
+
+  console.log('browser-google OK (klik, popup, přesměrování → systémový prohlížeč; Framer → přihlášení účtu; vložení odkazu)', opened);
   br.destroy(); srv.close(); app.exit(0);
 }).catch((e) => { console.error('browser-google FAILED:', e.message); app.exit(1); });

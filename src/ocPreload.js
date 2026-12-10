@@ -1306,7 +1306,8 @@ function initBrowserDock() {
   const url = document.createElement('input'); url.className = 'br-url'; url.spellcheck = false; url.placeholder = 'https://…'; url.setAttribute('aria-label', T('oc.brUrl'));
   bar.append(el('b', '', T('oc.brTitle')), back, reload, url, close);
   const hand = el('div', 'br-hand'); const handText = el('span', '', ''); const done = el('button', 'br-done', T('oc.brDone')); done.type = 'button';
-  hand.append(handText, done);
+  const paste = el('button', 'br-done', T('oc.frPaste')); paste.type = 'button'; paste.hidden = true;
+  hand.append(handText, done, paste);
   const view = el('div', 'br-view', T('oc.brEmpty'));
   const grip = el('div', 'br-grip');
   // Framer (uživatel 9.–10. 12.): na framer.com/marketplace, stránce šablony, náhledu nebo Framer projektu proužek „Framer · …“.
@@ -1348,20 +1349,33 @@ function initBrowserDock() {
   const toAgent = (text) => { window.dispatchEvent(new CustomEvent('czek:preset', { detail: { agent: 'web-design' } })); setTimeout(() => insertPrompt(text), 400); };
   const frBuild = () => { if (frCur) toAgent(T('oc.frBuildBrief', { title: frCur.title, url: frCur.url, preview: frCur.preview ? ` – ${T('oc.frPreviewAt')} ${frCur.preview}` : '' })); };
   const frLoggedIn = () => frAuth.status === 'connected';
-  frLogin.addEventListener('click', async () => {
-    if (frLoggedIn()) { if (confirm(T('oc.frLogoutAsk'))) { await ipcRenderer.invoke('fr:logout', curDir()); frRefresh(); } return; }
-    frAuth = { on: true, status: 'auth' }; if (frLast) apply(frLast);
-    const r = await ipcRenderer.invoke('fr:login', curDir()).catch((e) => ({ status: 'error', error: e.message }));
   // proužek „otevřel jsem to v tvém prohlížeči“ (stejné místo jako předání, bez tlačítka), sám za minutu zmizí
   let note = ''; let noteTimer = null;
+  const strip = () => {
+    const reason = frLast?.handoff;
+    // přihlášení e-mailem: odkaz z pošty by se otevřel v běžném prohlížeči a panel by zůstal odhlášený
+    const mail = !reason && /^https:\/\/(www\.)?framer\.com\/login/i.test(frLast?.url || '');
+    const text = reason ? T('oc.brHandoff', { reason }) : note || (mail ? T('oc.frMailLink') : '');
+    done.hidden = !reason; paste.hidden = !mail;
+    handText.textContent = text; dock.classList.toggle('br-handoff', !!text);
+  };
   const notice = (text) => {
     note = text; clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => notice(''), 60000);
-    if (frLast?.handoff) return;
-    done.hidden = true; handText.textContent = text; dock.classList.toggle('br-handoff', !!text);
+    strip();
   };
+  const frSignIn = async () => {
+    frAuth = { on: true, status: 'auth' }; if (frLast) apply(frLast);
+    const r = await ipcRenderer.invoke('fr:login', curDir()).catch((e) => ({ status: 'error', error: e.message }));
     if (r?.status === 'error') { frAuth = { on: false, status: 'error' }; frText.textContent = T('oc.frLoginFail', { err: r.error || '' }); }
+    else if (r?.status === 'auth') notice(T('oc.frLoginOut')); // ať je po kliknutí vidět, že se otevřel prohlížeč
+    else if (r?.status === 'connected') { frAuth = r; notice(T('oc.frAlready')); }
+  };
+  frLogin.addEventListener('click', async () => {
+    if (frLoggedIn()) { if (confirm(T('oc.frLogoutAsk'))) { await ipcRenderer.invoke('fr:logout', curDir()); frRefresh(); } return; }
+    frSignIn();
   });
+  paste.addEventListener('click', async () => { if (!await ipcRenderer.invoke('br:paste').catch(() => false)) notice(T('oc.frPasteEmpty')); else notice(''); });
   frAlt.addEventListener('click', frBuild);
   frUse.addEventListener('click', () => {
     if (!frCur) return;
@@ -1388,7 +1402,6 @@ function initBrowserDock() {
     if (!s) return;
     if (document.activeElement !== url) url.value = s.url && s.url !== 'about:blank' ? s.url : '';
     view.textContent = s.url && s.url !== 'about:blank' ? '' : T('oc.brEmpty');
-    dock.classList.toggle('br-handoff', !!s.handoff);
     const wasFr = !!frCur;
     frLast = s;
     frCur = framerOf(s);
@@ -1412,9 +1425,7 @@ function initBrowserDock() {
       else { frUse.textContent = T('oc.frBuild'); frUse.title = T('oc.frBuildTitle'); frUse.disabled = k === 'list'; frUse.hidden = k === 'list'; }
       frAlt.textContent = T('oc.frBuild'); frAlt.title = T('oc.frBuildTitle'); frAlt.hidden = !(free && logged);
     }
-    done.hidden = !s.handoff;
-    if (s.handoff) handText.textContent = T('oc.brHandoff', { reason: s.handoff });
-    else { dock.classList.toggle('br-handoff', !!note); handText.textContent = note; }
+    strip();
     reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
   };
   btn.addEventListener('click', () => { open(); ipcRenderer.invoke('br:state').then(apply).catch(() => {}); });
@@ -1433,11 +1444,13 @@ function initBrowserDock() {
   done.addEventListener('click', () => ipcRenderer.send('br:done'));
   ipcRenderer.on('br:show', (_e, s) => { open(); apply(s); });
   ipcRenderer.on('br:state', (_e, s) => apply(s));
+  ipcRenderer.on('br:external', () => notice(T('oc.brExternal')));
+  // „Pokračovat přes Google“ na Frameru v panelu → rovnou přihlášení účtu v prohlížeči
+  ipcRenderer.on('br:framer-login', () => frSignIn());
   // plátno a prohlížeč sdílí pravý okraj: otevření plátna prohlížeč zavře
   new MutationObserver(() => { if (root.classList.contains('czek-fc-open') && isOpen()) hide(); placeBtn(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; report();
-  ipcRenderer.on('br:external', () => notice(T('oc.brExternal')));
     const mv = (m) => setW(innerWidth - m.clientX);
     const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); dragging = false; try { localStorage.setItem(W_KEY, String(w)); } catch {} report(); };
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);

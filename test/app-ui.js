@@ -40,12 +40,13 @@ const shots = process.env.UI_SHOTS || path.join(os.tmpdir(), 'zd-ui-shots');
     let v = null;
     for (let i = 0; i < 60; i++) {
       await wait(2000);
-      v = await ev(`(() => { const w = document.querySelector('[data-czek-video]'); const s = document.querySelector('[data-dock-surface="shell"]'); if (!w || !s) return null; const a = w.getBoundingClientRect(), b = s.getBoundingClientRect(); return { shown: getComputedStyle(w).display !== 'none', src: w.querySelector('iframe').src, muted: w.dataset.muted, idx: w.dataset.idx, wRight: Math.round(a.right), wBottom: Math.round(a.bottom), sRight: Math.round(b.right), sTop: Math.round(b.top) }; })()`).catch(() => null);
+      await ev(`(() => { if (document.querySelector('#review-panel .scroll-view__viewport > div > div.grid')) return 1; const c = [...document.querySelectorAll('button,[role=tab]')].find((b) => /^\\s*(Context|Kontext)\\s*$/i.test(b.innerText) || /(con|kon)text/i.test(b.getAttribute('aria-label') || '')); c?.click(); return 1; })()`).catch(() => {});
+      v = await ev(`(() => { const w = document.querySelector('[data-czek-video]'); const s = document.getElementById('review-panel'); if (!w || !s) return null; const a = w.getBoundingClientRect(), b = s.getBoundingClientRect(); return { shown: getComputedStyle(w).display !== 'none', src: w.querySelector('iframe').src, muted: w.dataset.muted, idx: w.dataset.idx, wRight: Math.round(a.right), wLeft: Math.round(a.left), wBottom: Math.round(a.bottom), sLeft: Math.round(b.left), sRight: Math.round(b.right), sBottom: Math.round(b.bottom) }; })()`).catch(() => null);
       if (v?.shown) break;
     }
     console.log('přehrávač:', JSON.stringify(v));
-    assert.ok(v?.shown, 'video dock not shown above the prompt');
-    assert.ok(Math.abs(v.wRight - v.sRight) <= 2 && v.wBottom <= v.sTop, 'video dock sits above the right edge of the prompt');
+    assert.ok(v?.shown, 'video dock not shown in the right panel');
+    assert.ok(v.wLeft >= v.sLeft && v.wRight <= v.sRight && v.wBottom <= v.sBottom, 'video dock sits inside the right panel');
     assert.match(v.src, /youtube-nocookie\.com\/embed\/YAgJ9XugGBo\?.*mute=1/, 'first video, muted');
     // rámeček YouTube: hraje? (OOPIF = vlastní cíl CDP typu iframe)
     let playing = null;

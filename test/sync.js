@@ -56,6 +56,11 @@ const { syncOnce, run } = require('../src/sync');
   r = await syncOnce(a.o);
   assert.deepStrictEqual([r.pulled, r.pushed, r.keys], [0, 0, 0], 'beze změn se nic nepřenáší');
 
+  a.chats.set('ses_velky', chat('ses_velky', 300, 'x'.repeat(2000)));
+  r = await syncOnce({ ...a.o, maxBytes: 1000 });
+  assert.deepStrictEqual([r.pushed, r.failed], [0, 1], 'moc velký chat se přeskočí a zbytek projde');
+  a.chats.delete('ses_velky');
+
   await syncOnce({ ...a.o, keys: null });
   assert.ok(!fs.existsSync(path.join(a.o.dir, 'keys.json')), 'vypnuté klíče z repozitáře zmizí');
   console.log('sync OK');

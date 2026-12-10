@@ -14,7 +14,7 @@ const TEXT = {
     tools: 'Modely',
     syncOn: 'Synchronizovat přes GitHub', syncOnD: 'Chaty, jejich historie a API klíče se ukládají do tvého soukromého repozitáře a na jiném počítači se z něj načtou.',
     syncKeys: 'Synchronizovat i API klíče', syncKeysD: 'Klíče budou v soukromém repozitáři čitelně. Kdo má přístup k tvému GitHubu, uvidí je.',
-    syncNow: 'Synchronizovat teď', device: 'Tento počítač', deviceD: 'Podle tohoto ID agent pozná, že chat vznikl na jiném počítači.', repo: 'Repozitář', last: 'Naposledy',
+    syncNow: 'Synchronizovat teď', syncing: 'Synchronizuju… poprvé to může trvat i několik minut. Nastavení můžeš zavřít.', device: 'Tento počítač', deviceD: 'Podle tohoto ID agent pozná, že chat vznikl na jiném počítači.', repo: 'Repozitář', last: 'Naposledy',
     never: 'ještě neproběhla', needGh: 'Chybí přihlášený GitHub CLI. Nainstaluj ho z cli.github.com a v terminálu spusť: gh auth login',
     auto: 'Zálohovat projekty automaticky', autoD: 'Každý projekt dostane vlastní soukromý repozitář. Klíče, .env a podobné soubory se nikdy nenahrají.',
     backup: 'Zálohovat', noProjects: 'Zatím žádné projekty',
@@ -40,7 +40,7 @@ const TEXT = {
     tools: 'Models',
     syncOn: 'Sync through GitHub', syncOnD: 'Chats, their history and API keys are stored in your private repository and loaded from it on another computer.',
     syncKeys: 'Sync API keys too', syncKeysD: 'Keys are stored readable in the private repository. Anyone with access to your GitHub can see them.',
-    syncNow: 'Sync now', device: 'This computer', deviceD: 'The agent uses this ID to tell that a chat started on another computer.', repo: 'Repository', last: 'Last sync',
+    syncNow: 'Sync now', syncing: 'Syncing… the first time can take a few minutes. You can close settings.', device: 'This computer', deviceD: 'The agent uses this ID to tell that a chat started on another computer.', repo: 'Repository', last: 'Last sync',
     never: 'not yet', needGh: 'GitHub CLI is not signed in. Install it from cli.github.com and run: gh auth login',
     auto: 'Back up projects automatically', autoD: 'Each project gets its own private repository. Keys, .env and similar files are never uploaded.',
     backup: 'Back up', noProjects: 'No projects yet',
@@ -133,8 +133,8 @@ function page(T) {
         row(T.syncOn, T.syncOnD, toggle(T.syncOn, s.enabled, (v) => act('syncSet', { enabled: v }))),
         row(T.syncKeys, T.syncKeysD, toggle(T.syncKeys, s.keys, (v) => act('syncSet', { keys: v }))),
         s.ready ? null : el('p', { 'data-warn': '' }, T.needGh),
-        row(T.repo, s.repo || '—', s.enabled ? button(T.syncNow, () => act('syncNow')) : null),
-        row(T.last, s.error ? T.failed + s.error : (s.at ? new Date(s.at).toLocaleString() + (s.summary ? ' · ' + s.summary : '') : T.never)),
+        row(T.repo, s.repo || '—', s.enabled && !s.running ? button(T.syncNow, () => act('syncNow')) : null),
+        row(T.last, s.running ? T.syncing : s.error ? T.failed + s.error : (s.at ? new Date(s.at).toLocaleString() + (s.summary ? ' · ' + s.summary : '') : T.never)),
         row(T.device, s.device.name + ' · ' + s.device.id + ' — ' + T.deviceD),
       ];
     },
@@ -148,8 +148,15 @@ function page(T) {
       row(T.quit, '', button(T.quit, () => ask('menu', 'menu.quit')))],
   };
 
+  let polling = 0;
   function draw() {
     if (!root) return;
+    if (state?.sync.running && !polling) polling = setTimeout(async () => {
+      const r = await ask('get');
+      polling = 0;
+      if (r && !r.error) state = r;
+      draw();
+    }, 1500);
     const nav = root.querySelector('[data-nav]');
     nav.querySelectorAll('button[data-section]').forEach((b) => b.toggleAttribute('data-active', b.dataset.section === section));
     const main = root.querySelector('[data-main]');

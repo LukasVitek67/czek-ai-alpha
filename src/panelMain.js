@@ -113,14 +113,16 @@ function createPanel(app) {
 
   async function state() {
     if (ghReady !== true) ghReady = testUrl ? true : offline ? false : await sync.github.ready();
+    // nejdřív všechno, na co se čeká: stav synchronizace se musí číst až úplně nakonec, jinak pozdní odpověď ukáže starý
+    const list = await projects();
     const s = S();
     return {
       lang: app.I18N.lang,
       version: app.version(),
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
       providers: PROVIDERS.filter((p) => p.keyUrl).map((p) => ({ id: p.id, name: p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key })),
-      sync: { enabled: !!s.sync?.enabled, keys: s.sync?.keys !== false, ready: ghReady, repo: s.sync?.repo || '', device: device(), ...last },
-      projects: { auto: !!s.projectsAuto, list: await projects() },
+      sync: { enabled: !!s.sync?.enabled, keys: s.sync?.keys !== false, ready: ghReady, repo: s.sync?.repo || '', device: device(), running: !!running, ...last },
+      projects: { auto: !!s.projectsAuto, list },
     };
   }
 
@@ -150,9 +152,9 @@ function createPanel(app) {
       } else if (op === 'syncSet') {
         S().sync = { ...S().sync, ...(typeof arg?.enabled === 'boolean' ? { enabled: arg.enabled } : {}), ...(typeof arg?.keys === 'boolean' ? { keys: arg.keys } : {}) };
         app.saveSettings();
-        if (arg?.enabled) await syncNow();
+        if (arg?.enabled) syncNow(); // běží na pozadí, panel se ptá na stav
       } else if (op === 'syncNow') {
-        if (S().sync?.enabled) await syncNow();
+        if (S().sync?.enabled) syncNow();
       } else if (op === 'projectsAuto') {
         S().projectsAuto = arg === true;
         app.saveSettings();

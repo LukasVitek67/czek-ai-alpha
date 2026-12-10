@@ -3,8 +3,10 @@
 // přidání serveru za běhu, OAuth adresa → otevření v panelu, čekání na connected, odhlášení; konfigurace bez cizích zásahů.
 const assert = require('assert');
 const http = require('http');
+process.env.CZEK_FRAMER_PORT = '19978'; // 19877 může držet běžící appka
 const { applyFramer } = require('../src/opencode');
 const { framerMcp, CONFIG } = require('../src/framerMcp');
+const AUTH = 'https://api.framer.com/auth/oauth/authorize?x=1&state=s';
 
 (async () => {
   // applyFramer: zapnutí, vlastní záznam uživatele se nemění, vypnutí maže jen náš
@@ -28,7 +30,8 @@ const { framerMcp, CONFIG } = require('../src/framerMcp');
       const j = (o) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); };
       if (req.method === 'GET' && u.pathname === '/mcp') return j(st === 'off' ? {} : { framer: { status: st } });
       if (req.method === 'POST' && u.pathname === '/mcp') { const p = JSON.parse(b); assert.strictEqual(p.name, 'framer'); assert.deepStrictEqual(p.config, CONFIG); st = 'needs_auth'; return j(true); }
-      if (req.method === 'POST' && u.pathname === '/mcp/framer/auth') return j({ authorizationUrl: 'https://api.framer.com/auth/oauth/authorize?x=1', oauthState: 's' });
+      if (req.method === 'POST' && u.pathname === '/mcp/framer/auth') return j({ authorizationUrl: AUTH });
+      if (req.method === 'POST' && u.pathname === '/mcp/framer/auth/callback') { assert.strictEqual(JSON.parse(b).code, 'kod'); st = 'connected'; return j({ status: st }); }
       if (req.method === 'DELETE' && u.pathname === '/mcp/framer/auth') { st = 'needs_auth'; return j(true); }
       if (req.method === 'POST' && u.pathname === '/mcp/framer/disconnect') return j(true);
       res.statusCode = 404; res.end('no');
@@ -41,18 +44,20 @@ const { framerMcp, CONFIG } = require('../src/framerMcp');
   assert.strictEqual(await fm.status('C:/p'), 'off');
   const r = await fm.login('C:/p');
   assert.strictEqual(r.status, 'auth');
-  assert.deepStrictEqual(opened, ['https://api.framer.com/auth/oauth/authorize?x=1'], 'adresa přihlášení otevřena v panelu');
+  assert.deepStrictEqual(opened, [AUTH], 'adresa přihlášení otevřena');
   assert.ok(calls.includes('POST /mcp dir') && calls.includes('POST /mcp/framer/auth dir'), 'server přidán a OAuth spuštěn s directory: ' + calls.join(', '));
-  st = 'connected';
-  for (let i = 0; i < 20 && !states.includes('connected'); i++) await new Promise((x) => setTimeout(x, 250));
+  const back = await fetch(CONFIG.oauth.redirectUri + '?code=kod&state=s');
+  assert.strictEqual(back.status, 200, 'zpětné volání přijato');
+  assert.ok(calls.includes('POST /mcp/framer/auth/callback dir'), 'kód předán OpenCode');
   assert.ok(states.includes('connected'), 'po přihlášení stav connected');
   const r2 = await fm.login('C:/p');
   assert.strictEqual(r2.status, 'connected', 'už přihlášen → nic neotevře');
   assert.strictEqual(opened.length, 1);
+  await assert.rejects(fetch(CONFIG.oauth.redirectUri), 'po přihlášení už na portu nic neposlouchá');
   await fm.logout('C:/p');
   assert.ok(calls.includes('DELETE /mcp/framer/auth dir'), 'odhlášení');
   assert.strictEqual(states[states.length - 1], 'off');
   assert.ok(/^error: /.test(await framerMcp({ ocUrl: () => null, openUrl: async () => {} }).status()), 'bez OpenCode → chyba, ne pád');
   srv.close();
-  console.log('framer-mcp OK (applyFramer, přidání za běhu, OAuth v panelu, connected, odhlášení)');
+  console.log('framer-mcp OK (applyFramer, přidání za běhu, OAuth adresa, zpětné volání, connected, odhlášení)');
 })().catch((e) => { console.error('framer-mcp FAILED:', e.message); process.exit(1); });

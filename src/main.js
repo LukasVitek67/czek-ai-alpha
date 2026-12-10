@@ -450,7 +450,7 @@ function browserControl() {
   return browserCtl;
 }
 // Framer účet (oficiální Framer MCP přes OpenCode, přihlášení v systémovém prohlížeči – Google ve vestavěném
-// panelu přihlášení odmítá; zpětné volání na 127.0.0.1 chytí OpenCode odkudkoli) – src/framerMcp.js
+// panelu přihlášení odmítá; zpětné volání na 127.0.0.1 přijme czek-ai a předá OpenCode) – src/framerMcp.js
 let framerCtl = null;
 function framerControl() {
   if (!framerCtl) {

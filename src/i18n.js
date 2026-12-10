@@ -406,7 +406,7 @@
     'oc.frMailLink': ['Přihlášení e-mailem: v e-mailu na odkaz neklikej, jen ho zkopíruj (pravé tlačítko → Kopírovat adresu odkazu) a stiskni Vložit odkaz.', 'E-mail sign-in: don’t click the link in the e-mail, just copy it (right-click → Copy link address) and press Paste link.'],
     'oc.frPaste': ['Vložit odkaz', 'Paste link'],
     'oc.frPasteEmpty': ['Ve schránce není odkaz. V e-mailu na něj klikni pravým tlačítkem → Kopírovat adresu odkazu.', 'No link in the clipboard. Right-click it in the e-mail → Copy link address.'],
-    'oc.frAlready': ['K Frameru už jsi přihlášený, agent s tvými projekty může pracovat.', 'You’re already signed in to Framer; the agent can work with your projects.'],
+    'oc.frAlready': ['Jsi přihlášený k Frameru, agent s tvými projekty může pracovat.', 'You’re signed in to Framer; the agent can work with your projects.'],
     'oc.brExternal': ["Google nedovolí přihlášení v tomto panelu, otevřel jsem stránku ve tvém prohlížeči. Pro úpravy šablony agentem použij tlačítko Přihlásit k Frameru.", "Google doesn’t allow sign-in inside this panel, so I opened the page in your browser. To let the agent edit templates, use the Sign in to Framer button."],
     'oc.frLogged': ["Framer: přihlášen", "Framer: signed in"],
     'oc.frLogoutTitle': ["Klik = odhlásit Framer účet z czek-ai", "Click to sign the Framer account out of czek-ai"],

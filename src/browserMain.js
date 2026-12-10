@@ -4,7 +4,7 @@
 // (uživatel vidí a může klikat sám); jinak je ve skrytém okně (ověřeno 9. 12.: odpojený view nekreslí → bez
 // screenshotu). Agent ji ovládá nástroji browser/browser_js (src/guard/browser.mjs) přes race proxy
 // POST /czek/browser/<akce> → call(). Jádro akcí: src/browserCdp.js.
-const { app, BrowserWindow, WebContentsView, session, ipcMain } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, clipboard } = require('electron');
 const { BrowserSession } = require('./browserCdp');
 
 const PARTITION = 'persist:czek-browser';
@@ -96,6 +96,12 @@ function initBrowser(o) {
     if (Date.now() - externalAt > 10000) {
       externalAt = Date.now();
       const from = view?.webContents.getURL() || '';
+      // Framer: otevřít jeho přihlašovací stránku by panel nepřihlásilo. Rovnou přihlášení účtu, které si appka převezme.
+      if (/^https:\/\/([\w-]+\.)?framer\.com\//i.test(from)) {
+        log('[prohlížeč] Google přihlášení na Frameru → přihlášení Framer účtu');
+        sendOc('br:framer-login');
+        return true;
+      }
       const target = /^https?:/i.test(from) && !isGoogleLogin(from) ? from : url;
       log('[prohlížeč] Google přihlášení → systémový prohlížeč', target.slice(0, 120));
       o.openExternal(target);
@@ -166,6 +172,14 @@ function initBrowser(o) {
   });
   ipcMain.handle('br:state', (e) => { const w = o.ocWin(); return w && e.sender === w.webContents ? state() : null; });
   ipcMain.on('br:done', (e) => { const w = o.ocWin(); if (!w || e.sender !== w.webContents) return; if (handoff) { handoff.done('done'); handoff = null; pushState(); } });
+  // „Vložit odkaz z e-mailu“: přihlašovací odkaz z pošty otevřít v panelu (jen na klik uživatele)
+  ipcMain.handle('br:paste', async (e) => {
+    const w = o.ocWin(); if (!w || e.sender !== w.webContents) return false;
+    const u = String((o.readClipboard || (() => clipboard.readText()))() || '').trim();
+    if (!/^https:\/\/\S+$/i.test(u)) return false;
+    const s = await ensure(); s.wc.loadURL(u).catch((err) => log('[prohlížeč] vložený odkaz', err.message));
+    return true;
+  });
   ipcMain.on('br:nav', async (e, cmd) => {
     const w = o.ocWin(); if (!w || e.sender !== w.webContents) return;
     try {

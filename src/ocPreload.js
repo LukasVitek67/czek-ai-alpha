@@ -1322,7 +1322,10 @@ function initBrowserDock() {
   let frCur = null; let frAuth = { on: false, status: 'off' }; let frLast = null;
   const curDir = () => { try { const seg = location.pathname.split('/')[1] || ''; const b = seg.replace(/-/g, '+').replace(/_/g, '/'); return seg ? decodeURIComponent(escape(atob(b + '='.repeat((4 - b.length % 4) % 4)))) : ''; } catch { return ''; } };
   const frRefresh = () => ipcRenderer.invoke('fr:status', curDir()).then((r) => { if (r) { frAuth = r; if (frLast) apply(frLast); } }).catch(() => {});
-  ipcRenderer.on('fr:state', (_e, st) => { frAuth = { ...frAuth, on: st?.status !== 'off' && frAuth.on !== false, status: st?.status || 'off' }; if (frLast) apply(frLast); });
+  ipcRenderer.on('fr:state', (_e, st) => { frAuth = { ...frAuth, on: st?.status !== 'off' && frAuth.on !== false, status: st?.status || 'off' }; if (frLast) apply(frLast);
+    // výsledek přihlášení z prohlížeče ukázat v panelu (nahradí „dokonči ho tam“)
+    if (st?.status === 'connected') notice(T('oc.frAlready')); else if (st?.error) notice(T('oc.frLoginFail', { err: st.error })); else if (st?.timeout) notice('');
+  });
   const framerOf = (s) => {
     let u; try { u = new URL(s.url || ''); } catch { return null; }
     const host = u.hostname.toLowerCase();

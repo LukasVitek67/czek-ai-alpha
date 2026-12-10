@@ -35,6 +35,8 @@ async function computer(name, port) {
   return { url, cwd, panel, use, settings };
 }
 
+const done = async (pc) => { for (;;) { const st = await pc.panel.handle('get'); if (!st.sync.running) return st; await new Promise((r) => setTimeout(r, 300)); } };
+
 (async () => {
   const bare = path.join(base, 'remote.git');
   await run('git', ['init', '-q', '--bare', '-b', 'main', bare]);
@@ -48,7 +50,9 @@ async function computer(name, port) {
   a.use();
   let r = await a.panel.handle('syncSet', { enabled: true, keys: false });
   assert.strictEqual(r.error, undefined, r.error);
-  assert.strictEqual(r.state.sync.error, '', r.state.sync.error);
+  assert.strictEqual(r.state.sync.running, true, 'zapnutí odpoví hned, synchronizace běží na pozadí');
+  let st = await done(a);
+  assert.strictEqual(st.sync.error, '', st.sync.error);
 
   stop(); // server A pryč, jinak složku projektu na Windows nejde smazat
   await new Promise((r) => setTimeout(r, 1500));
@@ -56,8 +60,9 @@ async function computer(name, port) {
   const b = await computer('b', 4573);
   b.use();
   r = await b.panel.handle('syncSet', { enabled: true, keys: false });
-  assert.strictEqual(r.state.sync.error, '', r.state.sync.error);
-  console.log('B:', r.state.sync.summary);
+  st = await done(b);
+  assert.strictEqual(st.sync.error, '', st.sync.error);
+  console.log('B:', st.sync.summary);
   const list = await (await fetch(b.url + '/experimental/session?limit=50')).json();
   const got = list.find((x) => x.id === s.id);
   assert.ok(got, 'chat na B chybí: ' + JSON.stringify(list.map((x) => x.id)));

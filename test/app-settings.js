@@ -48,7 +48,8 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
     await ev('window.__czekOpenSettings("sync")');
     await until('!!document.querySelector("[data-czek-settings] [role=switch]")', 'synchronizace');
     await ev('document.querySelector("[data-czek-settings] [role=switch]").click()');
-    await until('document.querySelector("[data-czek-settings] [role=switch]").getAttribute("aria-checked") === "true"', 'synchronizace zapnutá', 120);
+    await until('document.querySelector("[data-czek-settings] [role=switch]").getAttribute("aria-checked") === "true"', 'synchronizace zapnutá', 20);
+    await until('document.querySelector("[data-czek-settings]").textContent.includes("↑")', 'synchronizace doběhla a panel to ukázal', 120).catch(async (e) => { console.log('panel:', await ev('document.querySelector("[data-czek-settings] [data-column]").innerText')); throw e; });
     const log = execFileSync('git', ['--git-dir', bare, 'ls-tree', '-r', '--name-only', 'main'], { encoding: 'utf8' });
     assert.match(log, /devices\/pc-[0-9a-f]{12}\.json/);
     assert.match(log, /keys\.json/);

@@ -10,6 +10,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const REPO_NAME = 'czek-ai-sync';
+const MAX_CHAT = 95 * 1024 * 1024;
 
 function run(cmd, args, opts = {}) {
   return new Promise((resolve, reject) => {
@@ -111,7 +112,10 @@ async function exchange(o) {
     const r = remote.get(id);
     if (r && r.updated >= s.time.updated) continue;
     try {
-      writeJson(path.join(chats, `${id}.json`), { device: o.device, updated: s.time.updated, data: await o.oc.read(id) });
+      const chat = { device: o.device, updated: s.time.updated, data: await o.oc.read(id) };
+      // GitHub soubor nad 100 MB odmítne a s ním celé nahrání → takový chat zůstane jen tady
+      if (Buffer.byteLength(JSON.stringify(chat)) > (o.maxBytes || MAX_CHAT)) throw new Error('chat je pro GitHub moc velký');
+      writeJson(path.join(chats, `${id}.json`), chat);
       pushed++;
     } catch (e) { failed.push(`${id}: ${e.message}`); }
   }

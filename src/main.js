@@ -346,7 +346,7 @@ let omniStartRetries = 0;
 // Závod modelů (src/race.js): každý krok agenta jde současně na raceN modelů tieru, vyhraje první, který začne
 // odpovídat. Proxy mezi pluginem OpenCode a OmniRoute běží pořád (stálý port → konfigurace OpenCode se nemění);
 // vypínač v menu mění jen počet závodníků (0 = jen přeposílá), bez restartu OpenCode.
-const RACE_PORT = 20139;
+const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139; // env jen pro testy
 const raceN = () => (settings.race === false ? 0 : Math.min(4, Math.max(2, Number(settings.raceN) || 2))); // výchozí 2 (uživatel 20. 11.: šetřit free kvóty; 3 = ~3× dotazů)
 let raceProxy = null;
 let raceUrl = null;
@@ -446,17 +446,21 @@ function reaManager() {
 // Prohlížeč pro agenta (src/browserMain.js): panel v okně OpenCode + nástroje browser/browser_js v czek-guard.
 let browserCtl = null;
 function browserControl() {
-  if (!browserCtl) browserCtl = require('./browserMain').initBrowser({ settings: () => settings, log: logLine, ocWin: () => ocWin });
+  if (!browserCtl) browserCtl = require('./browserMain').initBrowser({ settings: () => settings, log: logLine, ocWin: () => ocWin, openExternal: process.env.ZDARMA_HIDDEN ? null : (u) => shell.openExternal(u).catch(() => {}) });
   return browserCtl;
 }
-// Framer účet (oficiální Framer MCP přes OpenCode, přihlášení v panelu Prohlížeč) – src/framerMcp.js
+// Framer účet (oficiální Framer MCP přes OpenCode, přihlášení v systémovém prohlížeči – Google ve vestavěném
+// panelu přihlášení odmítá; zpětné volání na 127.0.0.1 chytí OpenCode odkudkoli) – src/framerMcp.js
 let framerCtl = null;
 function framerControl() {
   if (!framerCtl) {
     framerCtl = require('./framerMcp').framerMcp({
       ocUrl: () => ocServer.url,
       log: logLine,
-      openUrl: async (url) => { const s = await browserControl().ensure(); browserControl().showPanel(); await s.wc.loadURL(url).catch(() => {}); },
+      openUrl: async (url) => {
+        if (!process.env.ZDARMA_HIDDEN) return shell.openExternal(url);
+        const s = await browserControl().ensure(); browserControl().showPanel(); await s.wc.loadURL(url).catch(() => {}); // testy: žádná okna
+      },
       onState: (s) => {
         // do konfigurace OpenCode (další starty) až po dokončeném přihlášení: nedokončené by při každém startu čekalo na OAuth
         if (s?.status === 'connected' && settings.framer !== true) { settings.framer = true; saveSettings(); syncOpencodeConfig().catch((err) => logLine('[framer] zápis konfigurace', err.message)); }
@@ -492,6 +496,7 @@ async function startRace() {
   if (raceUrl) return raceUrl;
   raceProxy ||= createRaceProxy({
     target: () => (omni?.ready ? omni.url : null),
+    warm: () => (omniWarming && proxy.port ? `http://127.0.0.1:${proxy.port}` : null),
     candidates: (model, total, racers) => { try { return omni?.raceCandidates(model, total, racers) || []; } catch { return []; } },
     n: raceN,
     keyedCount: () => WIZARD.keyed(settings), // hláška při vyčerpaném limitu: s klíči / bez klíčů
@@ -518,6 +523,38 @@ async function startRace() {
   }
   catch (e) { logLine('[závod] proxy nenaběhla:', e.message); raceUrl = null; }
   return raceUrl;
+}
+
+// Rychlý start (uživatel 10. 12.: „chci start urychlit, ale musí po naběhnutí ui být model hned ready pracovat“):
+// boot OmniRoute trvá 20–45 s. Když z minula zbyl katalog modelů a klíč, okno se otevře hned, OmniRoute startuje na
+// pozadí a dotazy mezitím obslouží vlastní záložní proxy (stejné tierlisty, stejné klíče). Konfigurace OpenCode je
+// stejná jako s OmniRoute, takže se po jeho naběhnutí nic nerestartuje.
+let omniWarming = false;
+function savedOmniKey() {
+  try { return JSON.parse(fs.readFileSync(path.join(DATA(), 'omniroute', 'zdarma-opencode.key'), 'utf8')).key || null; } catch { return null; }
+}
+
+async function startOmniOrWarm() {
+  if (omni?.ready || omniWarming) return;
+  const key = savedOmniKey();
+  // plugin OmniRoute použije uložený seznam modelů jen pro stejnou adresu a klíč jako minule → jiný port (obsazený) = čekat
+  if (settings.fastStart !== false && key && findOmni() && opencode.omniPluginCacheExists() && await startRace() === settings.warmUrl) {
+    const st = await startProxy({ fallbackPort: true });
+    if (st.running || proxy.portBusy) {
+      omniWarming = true;
+      logLine('[start] rychlý start: okno hned, OmniRoute na pozadí, dotazy zatím přes záložní proxy');
+      const t0 = Date.now();
+      startOmni().then(async (o) => {
+        if (!o?.ready) return;
+        logLine(`[start] OmniRoute naběhl za ${Math.round((Date.now() - t0) / 1000)} s → dotazy jdou přes něj`);
+        // klíč z minula přestal platit (nový profil OmniRoute) → zapsat nový, jinak by dotazy padaly na 401
+        const now = o.apiKey || await o.ensureKey().catch(() => null);
+        if (now && now !== key) await refreshOpencodeModels();
+      }).catch((e) => logLine('[start] OmniRoute na pozadí:', e.message));
+      return;
+    }
+  }
+  await startOmni();
 }
 
 async function startOmni() {
@@ -1295,9 +1332,11 @@ function leanSkills() {
 }
 
 async function syncOpencodeConfig(so = {}) {
-  if (omni?.ready) {
-    const apiKey = omni.apiKey || await omni.ensureKey().catch(() => null);
+  const warmKey = !omni?.ready && omniWarming && settings.router !== 'zdarma' ? savedOmniKey() : null;
+  if (omni?.ready || warmKey) {
+    const apiKey = warmKey || omni.apiKey || await omni.ensureKey().catch(() => null);
     if (apiKey) {
+      if (raceUrl && settings.warmUrl !== raceUrl) { settings.warmUrl = raceUrl; saveSettings(); }
       return opencode.writeConfig(proxy.port || settings.proxyPort, [], {
         // ZDARMA_TEST_PLUGIN_URL jen pro test/app-models.js: plugin jde přes proxy testu, který řídí,
         // jestli OmniRoute „odpovídá“ (start appky, kdy /v1/models nestihne odpovědět)
@@ -1625,8 +1664,8 @@ async function watchInstances(why = 'timer') {
 
 async function openOpencodeWindow() {
   if (ocWin && !ocWin.isDestroyed()) { if (ocWin.isMinimized()) ocWin.restore(); ocWin.focus(); return; }
-  if (settings.router !== 'zdarma' && !omni?.ready) await startOmni();
-  if (!omni?.ready && !proxy.server) {
+  if (settings.router !== 'zdarma') await startOmniOrWarm();
+  if (!omni?.ready && !proxy.server && !proxy.portBusy) {
     // Záložní cesta jen když OmniRoute není k dispozici.
     const st = await startProxy({ fallbackPort: true });
     if (!st.running && !proxy.portBusy) throw new Error(`Proxy se nespustila: ${st.error}`);
@@ -3608,11 +3647,11 @@ app.whenReady().then(async () => {
     omniReady = installOmniBackground();
   } else {
     splashSet('omni', 'run', I18N.t('splash.omniWait'));
-    const o = await startOmni(); // OmniRoute s nástěnkou a auto/coding běží přímo pro OpenCode
-    if (o?.ready) splashSet('omni', 'done');
+    await startOmniOrWarm(); // OmniRoute s nástěnkou a auto/coding běží přímo pro OpenCode
+    if (omni?.ready || omniWarming) splashSet('omni', 'done');
     else splashSet('omni', 'skip', omniState.error || I18N.t('main.omniMissing'));
   }
-  startProxy({ fallbackPort: true }); // záložní směrování (než je OmniRoute) a diagnostika
+  if (!proxy.server) startProxy({ fallbackPort: true }); // záložní směrování (než je OmniRoute) a diagnostika
   await toolsReady;
   // Nováček bez jediného klíče z průvodce: průvodce klíči se otevře sám (bez klíčů ve škole free modely hned
   // narazí na limit na IP, docs/SCORECARD.md „Bez registrace“). Testy (ZDARMA_HIDDEN) jen se ZDARMA_WIZARD=1.

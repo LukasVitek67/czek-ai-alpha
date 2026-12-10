@@ -159,6 +159,7 @@ function parseData(ev) {
 /**
  * @param {object} o
  * @param {() => string|null} o.target URL OmniRoute (http://127.0.0.1:port)
+ * @param {() => string|null} [o.warm] záložní proxy pro dotazy na modely, dokud OmniRoute nenaběhl (rychlý start)
  * @param {(model: string, total: number, racers: number) => string[]} o.candidates modely závodu pro combo: prvních
  *   racers závodí, další jsou náhradníci (prázdné = nezávodit)
  * @param {() => number} o.n počet závodníků (0/1 = vypnuto)
@@ -257,7 +258,9 @@ function createRaceProxy(o) {
 
   /** Přeposlání na OmniRoute; u chat dotazu (trace) se odpověď zároveň skládá do úplného záznamu. */
   const forward = (req, res, body, tr = null, chat = false) => {
-    const t = o.target();
+    // OmniRoute ještě startuje → dotaz na model obslouží záložní proxy. Katalog a ostatní adresy ne: plugin
+    // OmniRoute by si z nich přepsal seznam modelů, takhle zůstane u toho z minula.
+    const t = o.target() || (chat && o.warm ? o.warm() : null);
     if (!t) {
       res.writeHead(502, { 'content-type': 'application/json' }); res.end('{"error":{"message":"OmniRoute neběží"}}');
       finishTrace(tr, { error: 'OmniRoute neběží', upstream: { status: 502 } });

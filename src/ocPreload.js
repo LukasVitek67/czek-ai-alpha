@@ -422,9 +422,9 @@ function initNoModelsWatch() {
   new MutationObserver(() => check()).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 }
 
-// ------------------------------------------------------------ Mini přehrávač nad promptem (vpravo)
+// ------------------------------------------------------------ Mini přehrávač v pravém panelu (u Kontextu)
 // Uživatel 14. 11.: okénko nad promptovacím polem vpravo, objeví se po každém spuštění, tři videa, přepínání,
-// zvuk zap/vyp (výchozí vypnutý). YouTube v rámečku (youtube-nocookie), ovládání přes IFrame API (postMessage).
+// zvuk zap/vyp (výchozí vypnutý). Od 10. 12. není nad promptem, ale dole v pravém panelu u Kontextu. YouTube v rámečku (youtube-nocookie), ovládání přes IFrame API (postMessage).
 const VIDEOS = [
   { id: 'YAgJ9XugGBo', title: 'Spinning fish' },
   { id: 'coaN2VBNgYA', title: 'chip' },
@@ -468,7 +468,7 @@ function initVideoDock() {
     wrap.dataset.muted = muted ? '1' : '0';
   };
   const go = (d) => { idx = (idx + d + VIDEOS.length) % VIDEOS.length; frame.src = src(); paint(); };
-  bar.append(btn('◀', T('oc.videoPrev'), () => go(-1)), name, btn('▶', T('oc.videoNext'), () => go(1)), sound, btn('✕', T('oc.videoHide'), () => { hidden = true; frame.src = 'about:blank'; wrap.style.display = 'none'; }));
+  bar.append(btn('◀', T('oc.videoPrev'), () => go(-1)), name, btn('▶', T('oc.videoNext'), () => go(1)), sound, btn('✕', T('oc.videoHide'), () => { hidden = true; frame.src = 'about:blank'; wrap.style.display = 'none'; const v = document.querySelector('#review-panel .scroll-view__viewport'); if (v) v.style.paddingBottom = ''; }));
   wrap.append(frame, bar);
   document.body.append(wrap);
   // src až po „load“ okna: rámeček s adresou nastavenou dřív je součástí načítání stránky, takže když YouTube neodpovídá
@@ -477,15 +477,21 @@ function initVideoDock() {
   const start = () => { if (!hidden) frame.src = src(); };
   if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true });
   paint();
-  // poloha: nad pravým okrajem pole pro prompt; bez pole (úvodní obrazovka) schované
+  // poloha: dole v pravém panelu na záložce Kontext; jinde (Recenze, zavřený panel) schované
   const place = () => {
     if (hidden) return;
-    const shell = document.querySelector('[data-dock-surface="shell"]') || document.querySelector('textarea')?.closest('form');
-    const r = shell?.getBoundingClientRect();
-    if (!r || !r.width) { wrap.style.display = 'none'; return; }
+    const view = document.querySelector('#review-panel .scroll-view__viewport > div > div.grid')?.closest('.scroll-view__viewport');
+    const r = view?.getBoundingClientRect();
+    if (!r || r.width < 200 || r.height < 200 || r.right > window.innerWidth + 1) { wrap.style.display = 'none'; return; }
+    const w = Math.min(Math.round(r.width) - 32, 420);
     wrap.style.display = 'block';
-    wrap.style.left = `${Math.max(8, r.right - W)}px`;
-    wrap.style.top = `${Math.max(8, r.top - wrap.offsetHeight - 8)}px`;
+    wrap.style.width = `${w}px`;
+    frame.style.width = `${w}px`;
+    frame.style.height = `${Math.round(w * 9 / 16)}px`;
+    wrap.style.left = `${Math.round(r.left + (r.width - w) / 2)}px`;
+    wrap.style.top = `${Math.round(r.bottom - wrap.offsetHeight - 16)}px`;
+    // místo pod obsahem Kontextu, ať se dá doscrollovat nad video
+    view.style.paddingBottom = `${wrap.offsetHeight + 32}px`;
   };
   setInterval(place, 400);
   window.addEventListener('resize', place);
@@ -1281,6 +1287,7 @@ html.czek-br-open body{margin-right:var(--czek-br-w,48vw)!important;width:auto!i
 body>[data-czek-br-btn]{position:fixed;top:12px;right:var(--czek-br-btn-r,140px);z-index:45}
 [data-czek-br-btn]{order:1;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-br-btn]:hover,[data-czek-br-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
+[data-czek-br] .br-done[hidden]{display:none}
 html.czek-br-open [data-czek-br-btn],html.czek-fc-open [data-czek-br-btn]{display:none}`;
 function initBrowserDock() {
   if (window.__CZEK_WEB__) return; // webový most (VS Code): nativní view tam není
@@ -1345,13 +1352,22 @@ function initBrowserDock() {
     if (frLoggedIn()) { if (confirm(T('oc.frLogoutAsk'))) { await ipcRenderer.invoke('fr:logout', curDir()); frRefresh(); } return; }
     frAuth = { on: true, status: 'auth' }; if (frLast) apply(frLast);
     const r = await ipcRenderer.invoke('fr:login', curDir()).catch((e) => ({ status: 'error', error: e.message }));
+  // proužek „otevřel jsem to v tvém prohlížeči“ (stejné místo jako předání, bez tlačítka), sám za minutu zmizí
+  let note = ''; let noteTimer = null;
+  const notice = (text) => {
+    note = text; clearTimeout(noteTimer);
+    if (text) noteTimer = setTimeout(() => notice(''), 60000);
+    if (frLast?.handoff) return;
+    done.hidden = true; handText.textContent = text; dock.classList.toggle('br-handoff', !!text);
+  };
     if (r?.status === 'error') { frAuth = { on: false, status: 'error' }; frText.textContent = T('oc.frLoginFail', { err: r.error || '' }); }
   });
   frAlt.addEventListener('click', frBuild);
   frUse.addEventListener('click', () => {
     if (!frCur) return;
     if (frCur.kind === 'project') return toAgent(T('oc.frEditBrief', { url: frCur.url }));
-    if (frCur.kind === 'page' && frCur.remix && frLoggedIn()) { ipcRenderer.send('br:nav', { type: 'url', url: frCur.remix }); return; }
+    // Remix potřebuje přihlášený web Frameru → systémový prohlížeč; adresu projektu pak uživatel vloží nahoru
+    if (frCur.kind === 'page' && frCur.remix && frLoggedIn()) { ipcRenderer.invoke('open:external', frCur.remix); notice(T('oc.frRemixOut')); return; }
     if (frCur.kind !== 'list') frBuild();
   });
   window.addEventListener('czek:br-open', (e) => { const u = e.detail?.url; if (!/^https:\/\//.test(u || '')) return; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); });
@@ -1389,21 +1405,31 @@ function initBrowserDock() {
       frLogin.textContent = logged ? T('oc.frLogged') : frAuth.status === 'auth' ? T('oc.frLogging') : T('oc.frLogin');
       frLogin.title = logged ? T('oc.frLogoutTitle') : T('oc.frLoginTitle');
       frLogin.hidden = !(k === 'list' || k === 'project' || free || logged);
-      frLogin.disabled = frAuth.status === 'auth';
+      frLogin.disabled = false; // zavřel kartu v prohlížeči → další klik ji otevře znovu
       // hlavní tlačítko: projekt → Upravit v czek-ai; šablona zdarma s účtem → Remixovat zdarma; jinak Postavit podle šablony
       if (k === 'project') { frUse.textContent = T('oc.frEdit'); frUse.title = T('oc.frEditTitle'); frUse.disabled = !logged; frUse.hidden = false; }
       else if (free && logged) { frUse.textContent = T('oc.frRemix'); frUse.title = T('oc.frRemixTitle'); frUse.disabled = false; frUse.hidden = false; }
       else { frUse.textContent = T('oc.frBuild'); frUse.title = T('oc.frBuildTitle'); frUse.disabled = k === 'list'; frUse.hidden = k === 'list'; }
       frAlt.textContent = T('oc.frBuild'); frAlt.title = T('oc.frBuildTitle'); frAlt.hidden = !(free && logged);
     }
-    handText.textContent = s.handoff ? T('oc.brHandoff', { reason: s.handoff }) : '';
+    done.hidden = !s.handoff;
+    if (s.handoff) handText.textContent = T('oc.brHandoff', { reason: s.handoff });
+    else { dock.classList.toggle('br-handoff', !!note); handText.textContent = note; }
     reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
   };
   btn.addEventListener('click', () => { open(); ipcRenderer.invoke('br:state').then(apply).catch(() => {}); });
   close.addEventListener('click', hide);
   back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
   reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
-  url.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; let u = url.value.trim(); if (!u) return; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; ipcRenderer.send('br:nav', { type: 'url', url: u }); url.blur(); });
+  url.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter') return; let u = url.value.trim(); if (!u) return; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; url.blur();
+    // adresa Framer projektu z prohlížeče uživatele: panel přihlášený není → rovnou zadání pro agenta (Framer MCP)
+    if (/^https:\/\/(www\.)?framer\.com\/projects\/[^/]+/i.test(u)) {
+      const r = await ipcRenderer.invoke('fr:status', curDir()).catch(() => null);
+      if (r?.status === 'connected') { notice(''); toAgent(T('oc.frEditBrief', { url: u })); return; }
+    }
+    ipcRenderer.send('br:nav', { type: 'url', url: u });
+  });
   done.addEventListener('click', () => ipcRenderer.send('br:done'));
   ipcRenderer.on('br:show', (_e, s) => { open(); apply(s); });
   ipcRenderer.on('br:state', (_e, s) => apply(s));
@@ -1411,6 +1437,7 @@ function initBrowserDock() {
   new MutationObserver(() => { if (root.classList.contains('czek-fc-open') && isOpen()) hide(); placeBtn(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; report();
+  ipcRenderer.on('br:external', () => notice(T('oc.brExternal')));
     const mv = (m) => setW(innerWidth - m.clientX);
     const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); dragging = false; try { localStorage.setItem(W_KEY, String(w)); } catch {} report(); };
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);

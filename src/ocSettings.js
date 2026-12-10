@@ -9,6 +9,7 @@ const TEXT = {
     title: 'Nastavení', back: 'Zpět do chatu', loading: 'Načítám…', failed: 'Nepovedlo se: ',
     general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
     open: 'Otevřít', run: 'Spustit', save: 'Uložit', getKey: 'Získat klíč', saved: 'Klíč je uložený – vložením nového ho přepíšeš', paste: 'Vlož klíč', noKeyNeeded: 'Funguje i bez klíče',
+    profileName: 'Jméno profilu', profileNameD: 'Zobrazuje se vlevo dole. Prázdné pole = jméno účtu tohoto počítače.',
     language: 'Jazyk', languageD: 'Jazyk czek-ai. Okno se po změně načte znovu.',
     providers: 'API klíče', providersD: 'Klíče zůstávají na tomto počítači (zašifrované), dokud si nezapneš synchronizaci.',
     tools: 'Modely',
@@ -35,6 +36,7 @@ const TEXT = {
     title: 'Settings', back: 'Back to chat', loading: 'Loading…', failed: 'Failed: ',
     general: 'General', keys: 'Keys and models', agent: 'Agent', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
     open: 'Open', run: 'Run', save: 'Save', getKey: 'Get a key', saved: 'Key saved – paste a new one to replace it', paste: 'Paste key', noKeyNeeded: 'Works without a key',
+    profileName: 'Profile name', profileNameD: 'Shown at the bottom left. Leave empty to use this computer account name.',
     language: 'Language', languageD: 'czek-ai language. The window reloads after a change.',
     providers: 'API keys', providersD: 'Keys stay on this computer (encrypted) unless you turn on sync.',
     tools: 'Models',
@@ -120,7 +122,11 @@ function page(T) {
       const lang = el('select', { 'aria-label': T.language }, el('option', { value: 'cs' }, 'Čeština'), el('option', { value: 'en' }, 'English'));
       lang.value = state.lang;
       lang.addEventListener('change', () => ask('lang', lang.value));
-      return [row(T.language, T.languageD, lang), menuRow('menu.claudeLook'), menuRow('menu.classicLayout'),
+      const name = el('input', { type: 'text', maxlength: '40', placeholder: state.profile.auto, 'aria-label': T.profileName, 'data-profile-name': '', spellcheck: 'false' });
+      name.value = state.profile.custom;
+      const saveName = async () => { await act('profileName', name.value); window.dispatchEvent(new Event('czek-profile')); };
+      name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
+      return [row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang), menuRow('menu.claudeLook'), menuRow('menu.classicLayout'),
         menuRow('menu.zoomIn'), menuRow('menu.zoomOut'), menuRow('menu.zoomReset'), menuRow('menu.fullscreen'),
         row(T.ocSettings, T.ocSettingsD, button(T.open, () => { close(); document.querySelector('[data-component="sidebar-rail"] button[data-icon="settings-gear"]')?.click(); }))];
     },

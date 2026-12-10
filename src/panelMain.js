@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { PROVIDERS } = require('./providers');
 const keysync = require('./keysync');
 const sync = require('./sync');
+const { profile } = require('./profile');
 const { backupProject } = require('./projectBackup');
 
 const MENU_KEYS = ['wizard', 'keys', 'models', 'omni', 'reload', 'skills', 'shareStats', 'publicTier', 'bench', 'fullLog', 'monitor', 'design', 'openLogs', 'selfReport', 'caveman', 'presets', 'teacherDefault', 'zen', 'race', 'allSkills', 'about', 'quit', 'classicLayout', 'claudeLook', 'reloadPage', 'zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'devtools'].map((k) => 'menu.' + k);
@@ -115,8 +116,10 @@ function createPanel(app) {
     if (ghReady !== true) ghReady = testUrl ? true : offline ? false : await sync.github.ready();
     // nejdřív všechno, na co se čeká: stav synchronizace se musí číst až úplně nakonec, jinak pozdní odpověď ukáže starý
     const list = await projects();
+    const me = await profile(S());
     const s = S();
     return {
+      profile: me,
       lang: app.I18N.lang,
       version: app.version(),
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
@@ -129,7 +132,11 @@ function createPanel(app) {
   async function handle(op, arg) {
     try {
       let message = '';
-      if (op === 'menu') {
+      if (op === 'profile') return await profile(S());
+      if (op === 'profileName') {
+        S().profileName = String(arg || '').trim().slice(0, 40);
+        app.saveSettings();
+      } else if (op === 'menu') {
         const item = menuItems()[arg];
         if (!item) return { error: 'neznámá volba' };
         const w = app.win();

@@ -11,6 +11,10 @@ const PARTITION = 'persist:czek-browser';
 const IDLE_MS = 30 * 60 * 1000;
 const HANDOFF_MS = 15 * 60 * 1000;
 
+// Google přihlášení ve vestavěném prohlížeči odmítá („tento prohlížeč nemá dostatečné zabezpečení“) → patří do
+// systémového prohlížeče. UA ani nic jiného neobcházíme.
+const isGoogleLogin = (url) => /^https:\/\/accounts\.google\.com\/(o\/oauth2|v3\/signin|signin|AccountChooser|InteractiveLogin)/i.test(String(url));
+
 // UA jako běžné Chromium stejné verze (bez tokenů Electron/ a názvu appky) – stránka vidí, co skutečně je.
 function chromeUA() {
   const major = String(process.versions.chrome || '150').split('.')[0];
@@ -32,7 +36,7 @@ function acceptLanguages() {
   return [...new Set([loc, base, 'en-US', 'en'])].map((l, i) => (i ? `${l};q=${(1 - i * 0.1).toFixed(1)}` : l)).join(',');
 }
 
-/** @param {{ settings: () => object, log?: Function, ocWin: () => Electron.BrowserWindow|null }} o */
+/** @param {{ settings: () => object, log?: Function, ocWin: () => Electron.BrowserWindow|null, openExternal?: (url: string) => any }} o */
 function initBrowser(o) {
   const log = o.log || (() => {});
   let host = null; let view = null; let sess = null; let ready = null;
@@ -83,6 +87,23 @@ function initBrowser(o) {
     }
   }
 
+  // Uživatel v panelu klikl na „přihlásit Googlem“: stránku, ze které šel, otevřeme v jeho prohlížeči (samotná
+  // Google adresa je svázaná s cookies panelu, jinde by nedoběhla). Jen s otevřeným panelem – agentovi v pozadí
+  // nic neotvíráme.
+  let externalAt = 0;
+  function googleOut(url) {
+    if (!isGoogleLogin(url) || !panel.open || !o.openExternal) return false;
+    if (Date.now() - externalAt > 10000) {
+      externalAt = Date.now();
+      const from = view?.webContents.getURL() || '';
+      const target = /^https?:/i.test(from) && !isGoogleLogin(from) ? from : url;
+      log('[prohlížeč] Google přihlášení → systémový prohlížeč', target.slice(0, 120));
+      o.openExternal(target);
+      sendOc('br:external');
+    }
+    return true;
+  }
+
   async function ensure() {
     if (ready) return ready;
     ready = (async () => {
@@ -90,9 +111,9 @@ function initBrowser(o) {
       host.on('closed', () => { host = null; });
       view = new WebContentsView({ webPreferences: { session: ses(), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, webSecurity: true, spellcheck: false } });
       const wc = view.webContents;
-      wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) setImmediate(() => wc.loadURL(url).catch(() => {})); return { action: 'deny' }; });
-      wc.on('will-navigate', (e, url) => { if (!/^(https?:|about:blank|data:)/i.test(url)) { e.preventDefault(); log('[prohlížeč] navigace zablokována', url.slice(0, 120)); } });
-      wc.on('will-redirect', (e, url) => { if (!/^https?:/i.test(url)) e.preventDefault(); });
+      wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url) && !googleOut(url)) setImmediate(() => wc.loadURL(url).catch(() => {})); return { action: 'deny' }; });
+      wc.on('will-navigate', (e, url) => { if (!/^(https?:|about:blank|data:)/i.test(url)) { e.preventDefault(); log('[prohlížeč] navigace zablokována', url.slice(0, 120)); } else if (googleOut(url)) e.preventDefault(); });
+      wc.on('will-redirect', (e, url, _inPlace, isMainFrame) => { if (!/^https?:/i.test(url) || (isMainFrame && googleOut(url))) e.preventDefault(); });
       for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-stop-loading', 'did-start-loading']) wc.on(ev, pushState);
       wc.on('did-stop-loading', () => { frScan(wc); setTimeout(() => frScan(wc), 2500); }); // Framer dokresluje tlačítka až po hydrataci
       wc.on('render-process-gone', (_e, d) => { log('[prohlížeč] stránka spadla', d.reason); destroy(); });
@@ -207,4 +228,4 @@ function initBrowser(o) {
   return { call, destroy, showPanel, state, ensure, get session() { return sess; } };
 }
 
-module.exports = { initBrowser, chromeUA, PARTITION };
+module.exports = { initBrowser, chromeUA, isGoogleLogin, PARTITION };

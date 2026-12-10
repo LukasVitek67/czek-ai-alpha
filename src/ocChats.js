@@ -51,13 +51,30 @@ function page(T) {
     tick();
   };
 
+  // jméno a fotka účtu z hlavního procesu (přes preload, stejně jako nastavení)
+  let me = null;
+  const paintProfile = () => {
+    if (!me || !me.name) return;
+    document.querySelectorAll('[data-czek-profile]').forEach((b) => {
+      b.querySelector('span').textContent = me.name;
+      b.querySelector('i').replaceChildren(me.picture ? el('img', { src: me.picture, alt: '' }) : me.name[0].toUpperCase());
+    });
+  };
+  const askProfile = () => window.postMessage({ czekReq: { n: 'profile', op: 'profile' } }, location.origin);
+  window.addEventListener('message', (e) => {
+    const r = e.data && e.data.czekRes;
+    if (r && r.n === 'profile' && r.res && !r.res.error) { me = r.res; paintProfile(); }
+  });
+  window.addEventListener('czek-profile', askProfile);
+  askProfile();
+
   const railClick = (nav, icon) => nav.querySelector(`[data-component="sidebar-rail"] button[data-icon="${icon}"]`)?.click();
 
   const build = (nav) => {
     const search = el('button', { type: 'button', 'data-czek-search': '' }, el('span', {}, T.search), el('kbd', {}, 'Ctrl+P'));
     search.addEventListener('click', () => document.querySelector('header button:has([data-component="keybind"])')?.click());
     const tabs = el('div', { 'data-czek-tabs': '' });
-    for (const v of ['chats', 'folders']) {
+    for (const v of ['folders', 'chats']) {
       const b = el('button', { type: 'button', 'data-view': v }, T[v]);
       b.addEventListener('click', () => { view = v; localStorage.setItem(VIEW, v); tick(); });
       tabs.append(b);
@@ -83,10 +100,11 @@ function page(T) {
     const root = el('div', { 'data-czek-chats': '' },
       search,
       tabs,
-      el('a', { 'data-czek-new': '', 'data-czek-only-chats': '' }, el('i', { 'aria-hidden': 'true' }, '+'), el('span', {}, T.newChat), el('small', {})),
+      el('a', { 'data-czek-new': '', 'data-czek-only-chats': '' }, el('i', { 'aria-hidden': 'true' }), el('span', {}, T.newChat), el('small', {})),
       el('div', { 'data-czek-list': '', 'data-czek-only-chats': '' }),
       el('div', { 'data-czek-foot': '', 'data-czek-only-chats': '' }, menu, profile));
     nav.append(root);
+    paintProfile();
     return root;
   };
 
@@ -226,17 +244,13 @@ const CHATS_CSS = `
 [data-czek-chats] [data-czek-tabs] button[aria-pressed="true"] { background: var(--surface-base-active); color: var(--text-strong); }
 [data-czek-new] { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: 8px; color: var(--text-strong) !important; }
 [data-czek-new]:hover { background: var(--surface-base-hover); }
+/* plus kreslený z pruhů: znak „+“ z písma neseděl ve středu */
 [data-czek-new] i {
-  display: grid;
-  place-items: center;
+  flex-shrink: 0;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--czek-accent-strong);
-  color: #ffffff;
-  font-style: normal;
-  font-size: 15px;
-  line-height: 1;
+  background: linear-gradient(#ffffff, #ffffff) center / 10px 2px no-repeat, linear-gradient(#ffffff, #ffffff) center / 2px 10px no-repeat, var(--czek-accent-strong);
 }
 [data-czek-new] small { margin-left: auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-weaker); }
 [data-czek-list] { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
@@ -250,7 +264,9 @@ const CHATS_CSS = `
 [data-czek-foot] { position: relative; flex-shrink: 0; padding-top: 6px; border-top: 1px solid var(--v2-border-border-muted); }
 [data-czek-chats] [data-czek-profile] { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border-radius: 8px; color: var(--text-strong); }
 [data-czek-chats] [data-czek-profile]:hover, [data-czek-chats] [data-czek-profile][aria-expanded="true"] { background: var(--surface-base-hover); }
-[data-czek-profile] i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-raised-strong); font-style: normal; font-size: 12px; }
+[data-czek-profile] i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-raised-strong); font-style: normal; font-size: 12px; overflow: hidden; flex-shrink: 0; }
+[data-czek-profile] img { width: 100%; height: 100%; object-fit: cover; }
+[data-czek-profile] span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-czek-menu] {
   position: absolute;
   bottom: calc(100% + 4px);

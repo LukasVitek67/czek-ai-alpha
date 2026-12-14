@@ -658,10 +658,13 @@ function applyZen(cfg, on) {
   if (Object.keys(next).length) prov.opencode = next; else delete prov.opencode;
   if (Object.keys(prov).length) cfg.provider = prov; else delete cfg.provider;
 }
-function applyGuard(cfg, on) {
+function applyGuard(cfg, on, zenTiers, zenTierAliases) {
   const isGuard = (p) => String(Array.isArray(p) ? p[0] : p).includes('czek-guard');
   const list = Array.isArray(cfg.plugin) ? cfg.plugin.filter((p) => !isGuard(p)) : [];
-  if (on) list.push(installGuard());
+  if (on) {
+    const entry = installGuard();
+    list.push(zenTiers?.length ? [entry, { zenTiers, zenTierAliases }] : entry);
+  }
   if (list.length) cfg.plugin = list; else delete cfg.plugin;
 }
 
@@ -891,7 +894,7 @@ function writeConfig(port, models, o = {}) {
   applyFullAuto(cfg, !!o.fullAuto, o.todo === true);
   applySkills(cfg, o.skillsAllow, o.skillsDeny);
   applySnapshot(cfg, o.snapshotOff ?? !!homeInGit());
-  applyGuard(cfg, o.guard !== false);
+  applyGuard(cfg, o.guard !== false, o.builtinFree === true ? o.zenTiers : null, o.zenTierAliases);
   applyFramer(cfg, o.framer === true);
   applyCodeMode(cfg, o.guard !== false && o.codemode !== false); // MCP servery → mcp_search + mcp_execute v czek-guard
   // presety jen s guardem (plán a skills do promptu přidává on); o.presets === false = vypnuto

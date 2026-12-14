@@ -786,6 +786,10 @@ class OmniRoute {
     for (const p of pending) placeCombo(...p);
     await this.importCombos(fresh, writes);
     await runPool(writes, SYNC_POOL);
+    if (fresh.some((c) => c.body.description === 'zdarma-tier')) {
+      const { combos = [] } = await this.api('GET', '/api/combos').catch(() => ({}));
+      for (const c of combos) if (c?.id && c?.name) this.comboIdName.set(c.id, c.name);
+    }
     const out = [...(this.deadProviders || []), ...(this.deadModels || [])];
     if (out.length || this.slow.size || this.flaky?.size) this.log(`OmniRoute: při synchronizaci mimo combo (mrtvé): ${out.join(', ') || 'žádné'}; nespolehlivé: ${[...(this.flaky || [])].join(', ') || 'žádné'}; na konci (pomalé): ${[...this.slow].join(', ') || 'žádné'}; zapsáno combo: ${writes.length}`);
     if (reasons.length) this.log(`OmniRoute: zapsaná combo (${reasons.length}), důvod: ${reasons.slice(0, 8).join(' | ')}${reasons.length > 8 ? ' | …' : ''}`);

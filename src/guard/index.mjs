@@ -24,6 +24,7 @@ import { toolDescHook } from './tooldesc.mjs';
 import { basePromptTrim } from './baseprompt.mjs';
 import { omission, OMIT_TEXT, lazyEnding, LAZY_TEXT } from './lazy.mjs';
 import { parseRalph, promisedDone, roundText, STOP_TAG } from './ralph.mjs';
+import { zenTierRouter } from './zen-tiers.mjs';
 
 // Úplný log czek-ai: každé rozhodnutí guardu (blok, přepis příkazu, poznámka modelu, kontrola po editu,
 // zastavení opakování, zkrácení kontextu) jako JSON řádek do souboru z CZEK_GUARD_LOG (nastaví czek-ai).
@@ -113,9 +114,11 @@ export const CzekGuard = async (ctx, options) => {
   // Free modely OpenCode Zen (vestavěný poskytovatel „opencode“, src/opencode.js applyZen): limit / chyba / utnutý
   // stream → pokračovat na tieru czek-ai (OmniRoute, záloha a hlídání zaseknutí). Uživatel 26. 11.: dsh-our-free-model.
   const ZEN_FALLBACK = opts.zenFallback || { providerID: 'opencode-omniroute', modelID: 'zdarma-max' };
+  const nativeTiers = zenTierRouter(ctx?.client, opts.zenTiers, opts.zenTierAliases);
+  const nativeRoute = new Map(); // sessionID → native model and the tier selected by the user
   const zenFail = new Map(); // sessionID → důvod selhání Zen (při nečinnosti relace → pokračování na tieru Max)
   const zenAborted = new Set(); // relace, kde opakování na Zen zastavil guard (ne uživatel)
-  const ZEN_TEXT = (why) => `The previous model (a free OpenCode Zen model) stopped: ${String(why).replace(/[.\s]+$/, '')}. czek-ai switched this chat to its Max tier. Continue the task exactly where it stopped; do not repeat steps that already finished.`;
+  const ZEN_TEXT = (why, target) => `The previous model (a free OpenCode Zen model) stopped: ${String(why).replace(/[.\s]+$/, '')}. czek-ai continued this chat through ${target}. Continue the task exactly where it stopped; do not repeat steps that already finished.`;
   // Zastavení opakování (retry-abort) nesmí skončit stojící relací: poskytovatel je přetížený (529) nebo v limitu, ale za chvíli
   // se vrátí. Guard počká (5 → 30 → 90 → 240 s), přepne tier Unlimited na Max a sám pošle pokračování. Zpráva od
   // uživatele čekání zruší; úspěšná odpověď počítadlo vynuluje. retryResumeSec: [] vypne.
@@ -220,13 +223,13 @@ export const CzekGuard = async (ctx, options) => {
       : why === 'announced' ? `relace ${id}: model oznámil další krok, ale skončil bez nástroje → posílám výzvu pokračovat (${recent.length + 1}. za 10 min)`
       : why === 'lazy' ? `relace ${id}: model kus práce přehodil na uživatele („${la.lazyPhrase}“) → posílám výzvu to dodělat (${recent.length + 1}. za 10 min)`
       : why === 'tooltext' ? `odpověď relace ${id} obsahovala volání nástroje jako text → posílám výzvu zavolat ho správně (${recent.length + 1}. za 10 min)`
-      : why === 'zen' ? `free model Zen v relaci ${id} skončil (${la.zenWhy}) → pokračuji na tieru Max ${model.providerID}/${model.modelID} (${recent.length + 1}. za 10 min)`
+      : why === 'zen' ? `free model Zen v relaci ${id} skončil (${la.zenWhy}) → pokračuji na ${model.providerID}/${model.modelID} (${recent.length + 1}. za 10 min)`
       : why === 'stalled' ? `model v relaci ${id} zmlkl uprostřed odpovědi (závod modelů krok ukončil) → posílám pokračování (${recent.length + 1}. za 10 min)`
       : why === 'toolval' ? `relace ${id}: předchozí volání nástroje odmítl provider (validace schématu / nástroj není k dispozici) → posílám výzvu zopakovat ho správně (${recent.length + 1}. za 10 min)`
       : why === 'compaction' ? `relace ${id} po kompresi (falešné přetečení, syntetická zpráva vypnuta) zůstala stát → posílám pokračování se shrnutím (${recent.length + 1}. za 10 min)`
       : why === 'broken' ? `relace ${id} skončila, ale projekt nejde přeložit (${errs} chyb po posledním editu) → posílám pokračování (${recent.length + 1}. za 10 min)`
         : `odpověď relace ${id} skončila limitem výstupu → posílám pokračování (${recent.length + 1}. za 10 min)`, { session: id, ...model, agent: la.agent, count: recent.length + 1, why, ...(why === 'broken' ? { errors: errs } : {}) });
-    const text = why === 'zen' ? ZEN_TEXT(la.zenWhy) : why === 'promised' ? PROMISED_TEXT : why === 'announced' ? ANNOUNCED_TEXT : why === 'lazy' ? LAZY_TEXT(la.lazyPhrase) : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
+    const text = why === 'zen' ? ZEN_TEXT(la.zenWhy, model.modelID) : why === 'promised' ? PROMISED_TEXT : why === 'announced' ? ANNOUNCED_TEXT : why === 'lazy' ? LAZY_TEXT(la.lazyPhrase) : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
     // zprávu, kterou guard sám odesílá, si zapamatuj: chat.message na ni nesmí přepsat askOf (IT 17)
     const own = (guardSent.get(id) || []).filter((g) => now - g.at < 600000).slice(-4);
     guardSent.set(id, [...own, { text, at: now }]);
@@ -375,6 +378,18 @@ export const CzekGuard = async (ctx, options) => {
         // again…") jinak nastavil action=true a odpověď „Hotovo…“ spustila falešné promised (běh 0715)
         const fromGuard = !!said && (guardSent.get(input.sessionID) || []).some((g) => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
         const ownText = fromGuard || said.startsWith('You answered as if') || /^(You announced|Your previous reply|The model stopped|The project still|The conversation was compacted|You left part of the task|czek-ai loop, round)/.test(said);
+        const selected = output?.message?.model;
+        if (said && !ownText && selected) {
+          if (selected.providerID !== 'opencode' || nativeRoute.get(input.sessionID)?.modelID !== selected.modelID) nativeRoute.delete(input.sessionID);
+          const native = await nativeTiers.select(selected, output.parts || []);
+          if (native) {
+            output.message.model = native;
+            nativeRoute.set(input.sessionID, { modelID: native.modelID, fallback: selected });
+            if (nativeRoute.size > 200) nativeRoute.delete(nativeRoute.keys().next().value);
+            lastModel.set(input.sessionID, { ...native, agent: input.agent });
+            glog('zen-tier', `relace ${input.sessionID}: ${selected.modelID} → ${native.modelID}`, { session: input.sessionID, tier: selected.modelID, model: native.modelID });
+          }
+        }
         if (said && !ownText) askOf.set(input.sessionID, { action: ACTION_ASK.test(said), tool: false, sent: false });
         if (askOf.size > 200) askOf.delete(askOf.keys().next().value);
         // smyčka /ralph: příkaz ji spustí, /ralph-stop nebo jakákoli další zpráva uživatele ukončí
@@ -591,7 +606,8 @@ export const CzekGuard = async (ctx, options) => {
         // Zen selhal (limit, chyba, utnutý stream; ne zastavení uživatelem) → po doběhnutí pokračovat na tieru Max
         if (m?.role === 'assistant' && m.sessionID && m.providerID === 'opencode' && m.error && (m.error.name !== 'MessageAbortedError' || zenAborted.has(m.sessionID))) {
           if (!zenFail.has(m.sessionID)) glog('zen-fail', `free model Zen ${m.modelID} v relaci ${m.sessionID} selhal: ${m.error?.data?.message || m.error?.name}`, { session: m.sessionID, model: m.modelID, error: m.error });
-          zenFail.set(m.sessionID, String(m.error?.data?.message || m.error?.name || 'error').replace(/s+/g, ' ').slice(0, 200));
+          zenFail.set(m.sessionID, String(m.error?.data?.message || m.error?.name || 'error').replace(/\s+/g, ' ').slice(0, 200));
+          if (nativeRoute.get(m.sessionID)?.modelID === m.modelID) nativeTiers.failed(m.modelID);
           if (zenFail.size > 200) zenFail.delete(zenFail.keys().next().value);
         }
         if (m?.role === 'assistant' && m.sessionID && m.finish && !m.error) resumeCount.delete(m.sessionID);
@@ -637,7 +653,11 @@ export const CzekGuard = async (ctx, options) => {
           const contBefore = (continued.get(id) || []).length;
           const zenWhy = zenFail.get(id);
           zenFail.delete(id); zenAborted.delete(id);
-          if (zenWhy && !overflowIdle) autoContinue(id, { ...(la || {}), ...ZEN_FALLBACK, zenWhy }, 'zen');
+          if (zenWhy && !overflowIdle) {
+            const route = nativeRoute.get(id);
+            nativeRoute.delete(id);
+            autoContinue(id, { ...(lastModel.get(id) || {}), ...(la || {}), ...(route?.fallback || ZEN_FALLBACK), zenWhy }, 'zen');
+          }
           else if (la?.finish === 'length' && !overflowIdle) autoContinue(id, la);
           // vítěz závodu modelů zmlkl uprostřed odpovědi a proxy krok ukončila chybou (src/race.js) → pokračovat
           else if (la?.stalled && !overflowIdle) autoContinue(id, la, 'stalled');
@@ -687,7 +707,9 @@ export const CzekGuard = async (ctx, options) => {
         // opakování na Zen (limit free modelů je na IP a hodiny, čekání nepomůže) → hned zastavit a jít na tier Max
         if (id && lastAsst.get(id)?.providerID === 'opencode' && !zenAborted.has(id)) {
           zenAborted.add(id);
-          glog('zen-retry-abort', `relace ${id}: Zen opakuje (${st.message}) → zastavuji a pokračuji na tieru Max`, { session: id, attempt: st.attempt, message: st.message });
+          const route = nativeRoute.get(id);
+          if (route) nativeTiers.failed(route.modelID);
+          glog('zen-retry-abort', `relace ${id}: Zen opakuje (${st.message}) → zastavuji a pokračuji na ${(route?.fallback || ZEN_FALLBACK).modelID}`, { session: id, attempt: st.attempt, message: st.message });
           if (!zenFail.has(id)) zenFail.set(id, String(st.message || 'retry').slice(0, 200));
           try { await ctx?.client?.session?.abort({ path: { id } }); } catch (e) { glog('retry-abort-error', `zastavení relace ${id} selhalo: ${e?.message || e}`, { session: id }); }
           return;

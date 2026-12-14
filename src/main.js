@@ -1405,6 +1405,8 @@ async function syncOpencodeConfig(so = {}) {
         omniUrl: process.env.ZDARMA_TEST_PLUGIN_URL || raceUrl || omni.url,
         omniKey: apiKey,
         builtinFree: settings.ocBuiltinFree !== false, // free modely OpenCode Zen (26. 11. výchozí zapnuto; guard hlídá limit)
+        zenTiers: ['auto', ...tiers.tierDefs(settings).filter((t) => t.builtIn && !t.models && !t.contextOverride).map((t) => t.id)],
+        zenTierAliases: Object.fromEntries([...(omni?.comboIdName || [])].filter(([, name]) => /^zdarma-(auto|max|high|mid|low)$/.test(name))),
         onlyTiers: settings.ocOnlyTiers !== false,
         fullAuto: settings.ocFullAuto === true,
         routed: settings.ocDirectProviders === true ? [] : routedOcProviders(),

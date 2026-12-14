@@ -46,7 +46,8 @@ const state = () => ev(`(() => {
 })()`);
 
 (async () => {
-  const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  const args = ['--password-store=basic', `--remote-debugging-port=${CDP}`];
+  const child = spawn(process.env.APP_EXE || require('electron'), process.env.APP_EXE ? args : require('./electron-args').srcArgs(['.', ...args]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
   let exited = null;
   child.on('exit', (c, s) => { exited = { c, s }; });
   try {
@@ -64,7 +65,29 @@ const state = () => ev(`(() => {
     console.log('nová relace:', JSON.stringify(s));
     assert.ok(!exited, 'appka běží');
     assert.ok(s?.picker, 'výběr presetu v nové relaci');
-    assert.deepStrictEqual(s.options, ['web-design', 'ui-design', 'web-app', 'backend', 'bugfix', 'game-3d', 'school', 'refactor', 'build'], '9 voleb v pořadí presets.json');
+    const rules = 'dialog[data-output-rules]';
+    for (const edit of [true, false]) {
+      await ev("document.querySelector('.cp-rules').click()");
+      for (let i = 0; i < 50 && !await ev(`!!document.querySelector('${rules}')`); i++) await wait(100);
+      const values = await ev(`(() => {
+        const dialog = document.querySelector('${rules}');
+        const pick = dialog.querySelector('select'), input = dialog.querySelector('textarea');
+        const result = [];
+        for (const key of ['*', 'bugfix']) {
+          pick.value = key; pick.dispatchEvent(new Event('change'));
+          if (${edit}) { input.value = 'rule-' + key; input.dispatchEvent(new Event('input')); }
+          result.push(input.value);
+        }
+        dialog.querySelector('.ce-primary').click();
+        return result;
+      })()`);
+      assert.deepStrictEqual(values, ['rule-*', 'rule-bugfix']);
+      for (let i = 0; i < 50 && await ev(`!!document.querySelector('${rules}')`); i++) await wait(100);
+      assert.strictEqual(await ev(`!!document.querySelector('${rules}')`), false);
+    }
+    console.log('output rules UI OK');
+    if (process.env.CZEK_RULES_ONLY) { fakeModel.close(); return; }
+    assert.deepStrictEqual(s.options, ['web-design', 'ui-design', 'web-app', 'backend', 'bugfix', 'game-3d', 'school', 'refactor', 'architecture', 'build'], '10 voleb v pořadí presets.json');
     assert.ok(!s.bigLogoVisible, 'logo OpenCode místo výběru skryté');
     assert.deepStrictEqual(s.checked, [s.agent], 'vybraná volba = aktuální agent OpenCode');
     // klik na „Oprava chyby“ → nativní agent bugfix

@@ -90,6 +90,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
     const cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
     assert.ok(cfg.agent?.['web-design']?.mode === 'primary', 'agent web-design v konfiguraci');
     assert.ok(fs.existsSync(path.join(oc.GUARD_DIR(), 'presets.json')), 'presets.json pro guard');
+    fs.writeFileSync(path.join(oc.GUARD_DIR(), 'output-rules.json'), JSON.stringify({ '*': 'GLOBAL_RULE_85', 'web-design': 'WEB_RULE_85' }));
     if (process.env.CZEK_PRESET_EXERCISE === '1') {
       const configured = JSON.parse(fs.readFileSync(path.join(oc.GUARD_DIR(), 'presets.json'), 'utf8')).agents[exercisedPreset.agent].skills;
       assert.deepStrictEqual(configured, exercisedSkills);
@@ -125,9 +126,14 @@ async function run(env, proj, port, upPort, turns, calls = []) {
     assert.ok(on.agents.some((a) => a.name === 'web-design' && a.mode === 'primary'), 'OpenCode zná primárního agenta web-design');
     const [first, second, plain] = on.per;
     assert.ok(first.sys.length >= 1 && second.sys.length >= 1 && plain.sys.length >= 1, `kroky agenta zachycené: ${on.per.map((t) => t.sys.length)}`);
+    for (const sys of plain.sys) {
+      assert.match(sys, /GLOBAL_RULE_85/);
+      assert.doesNotMatch(sys, /WEB_RULE_85/);
+    }
     for (const [i, t] of [first, second].entries()) {
       for (const sys of t.sys) {
         assert.match(sys, /czek-ai preset: Web design/, `zpráva ${i + 1}: blok presetu`);
+        assert.match(sys, /GLOBAL_RULE_85\s+WEB_RULE_85/);
         assert.ok(wd.skills.every((n) => sys.includes('`' + n + '`')), `zpráva ${i + 1}: povinné skills`);
         assert.match(sys, /## Plan/, `zpráva ${i + 1}: plán postupu`);
         assert.match(sys, /How you work \(always on\)/, `zpráva ${i + 1}: czek-method zůstává`);

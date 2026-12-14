@@ -14,7 +14,7 @@ import { browserTools } from './browser.mjs';
 import { webaiTool } from './webai.mjs';
 import { codeModeTools } from './codemode.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
-import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock } from './presets.mjs';
+import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock, outputRules } from './presets.mjs';
 import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 import { originNote } from './origin.mjs';
@@ -425,8 +425,9 @@ export const CzekGuard = async (ctx, options) => {
         if (p) {
           if (presetOf.get(input.sessionID) !== input.agent) glog('preset', `relace ${input.sessionID}: preset ${p.name} (${p.skills.length} skills)`, { session: input.sessionID, preset: p.id });
           presetOf.set(input.sessionID, input.agent);
-          if (presetOf.size > 200) presetOf.delete(presetOf.keys().next().value);
-        } else presetOf.delete(input.sessionID);
+        } else if (input.agent === 'build') presetOf.set(input.sessionID, 'build');
+        else presetOf.delete(input.sessionID);
+        if (presetOf.size > 200) presetOf.delete(presetOf.keys().next().value);
       }
     },
     // staré dlouhé výstupy nástrojů v dotazu zkrátit (trim.mjs), ať OpenCode nemusí shrnovat celou historii
@@ -482,6 +483,8 @@ export const CzekGuard = async (ctx, options) => {
           extrasSeen.set(input.sessionID, key);
           if (extrasSeen.size > 200) extrasSeen.delete(extrasSeen.keys().next().value);
         }
+        const rules = outputRules(a, extra, opts.presetsFile);
+        if (rules) output.system.push(rules);
       }
     },
     // Po kompresi se OpenCode ptá pluginu hookem experimental.compaction.autocontinue, jestli má vpravit

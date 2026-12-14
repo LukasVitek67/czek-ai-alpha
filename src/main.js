@@ -2264,6 +2264,29 @@ function skillChoices() {
   });
 }
 const slugify = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'preset';
+const rulesPath = () => path.join(opencode.GUARD_DIR(), 'output-rules.json');
+ipcMain.handle('presets:rules', (e, changes) => {
+  if (!fromOc(e)) return null;
+  const file = rulesPath();
+  const agents = uiPresets();
+  let rules = {};
+  try {
+    if (fs.existsSync(file)) rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!rules || typeof rules !== 'object' || Array.isArray(rules)) return null;
+    if (changes !== undefined) {
+      const allowed = new Set(['*', ...agents.map(p => p.agent)]);
+      for (const [key, value] of Object.entries(changes)) {
+        if (!allowed.has(key) || typeof value !== 'string' || value.length > 4000) return null;
+        if (value.trim()) rules[key] = value.trim();
+        else delete rules[key];
+      }
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file + '.tmp', JSON.stringify(rules), { mode: 0o600 });
+      fs.renameSync(file + '.tmp', file);
+    }
+    return { rules, agents };
+  } catch { return null; }
+});
 ipcMain.handle('presets:custom', (e) => {
   if (!fromOc(e)) return null;
   return { presets: (settings.customPresets || []).map((p) => ({ ...p })), skills: skillChoices(), colors: PRESET_COLORS };

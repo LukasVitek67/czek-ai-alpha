@@ -417,7 +417,7 @@ function createRaceProxy(o) {
   };
 
   /** Přeposlání na OmniRoute; u chat dotazu (trace) se odpověď zároveň skládá do úplného záznamu. */
-  const forward = (req, res, body, tr = null, chat = false) => {
+  const forward = (req, res, body, tr = null, chat = false, backup = false) => {
     // OmniRoute ještě startuje → dotaz na model obslouží záložní proxy. Katalog a ostatní adresy ne: plugin
     // OmniRoute by si z nich přepsal seznam modelů, takhle zůstane u toho z minula.
     const t = o.target() || (chat && o.warm ? o.warm() : null);
@@ -427,8 +427,9 @@ function createRaceProxy(o) {
       return;
     }
     const u = new URL(req.url, t);
-    const headers = body != null ? upHeaders(req, u.host, { 'content-length': Buffer.byteLength(body), ...(tr ? { 'accept-encoding': 'identity' } : {}) }) : { ...req.headers, host: u.host };
-    if (tr) setRunner(tr, tr.combo, 0, 'čeká');
+    const headers = body != null ? upHeaders(req, u.host, { 'content-length': Buffer.byteLength(body), ...(chat || tr ? { 'accept-encoding': 'identity' } : {}) }) : { ...req.headers, host: u.host };
+    const activeModel = tr?.fallback || tr?.combo;
+    if (tr) setRunner(tr, activeModel, 0, 'čeká');
     const up = http.request(u, { method: req.method, headers }, (r) => {
       // dotaz agenta, na který combo odpovědělo chybou limitu → srozumitelná hláška (status zůstává)
       if ((tr || chat) && r.statusCode >= 400 && !/event-stream/.test(String(r.headers['content-type'] || '')) && !/gzip|br|deflate/i.test(String(r.headers['content-encoding'] || ''))) {
@@ -436,10 +437,21 @@ function createRaceProxy(o) {
         r.setEncoding('utf8');
         r.on('data', (c) => { if (raw.length < 65536) raw += c; });
         r.on('end', () => {
+          if (res.destroyed || res.writableEnded) return;
           const combo = tr?.combo || (() => { try { return JSON.parse(body || '{}').model; } catch { return ''; } })();
+          const route = o.resolveTier?.(combo) || combo;
+          if (!backup && chat && r.statusCode === 429 && /all targets were skipped|model_cooldown/i.test(raw)
+            && o.isUnited?.(route) && o.hasCombo?.('zdarma-max')) {
+            const next = 'zdarma-max';
+            const data = JSON.stringify({ ...JSON.parse(body), model: next });
+            if (tr) { tr.fallback = next; setRunner(tr, combo, 0, 'selhal'); }
+            log(`závod: všechny trasy ${route} dočasně nedostupné → ${next}`, { combo, fallback: next, status: 429 });
+            return forward(req, res, data, tr, chat, true);
+          }
           const nice = friendlyNoQuota(r.statusCode, raw, combo, o.keyedCount ? o.keyedCount() : 1, tr18);
           const out = nice || raw;
-          try { res.writeHead(r.statusCode, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(out) }); res.end(out); } catch {}
+          const wait = r.headers['retry-after'];
+          try { res.writeHead(r.statusCode, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(out), ...(wait ? { 'retry-after': wait } : {}) }); res.end(out); } catch {}
           if (nice) log('závod: combo bez volného limitu → hláška s průvodcem klíči', { combo, status: r.statusCode });
           finishTrace(tr, { error: 'HTTP ' + r.statusCode + ' ' + raw.slice(0, 300), upstream: { status: r.statusCode } });
         });
@@ -462,7 +474,7 @@ function createRaceProxy(o) {
         if (sse) {
           buf += c;
           const sp = splitEvents(buf); buf = sp.rest;
-          for (const ev of sp.events) { const j = parseData(ev); if (j) { objs.push(j); if (!first && !j.done && meaningful(j)) { first = Date.now(); setRunner(tr, tr.combo, 0, 'odpovídá'); } } }
+          for (const ev of sp.events) { const j = parseData(ev); if (j) { objs.push(j); if (!first && !j.done && meaningful(j)) { first = Date.now(); setRunner(tr, activeModel, 0, 'odpovídá'); } } }
         } else if (raw.length < 5 * 1024 * 1024) raw += c;
       });
       r.on('end', () => {
@@ -479,7 +491,9 @@ function createRaceProxy(o) {
       try { res.writeHead(502, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'OmniRoute: ' + e.message } })); } catch {}
       finishTrace(tr, { error: 'OmniRoute: ' + e.message, upstream: { status: 502 } });
     });
-    res.on('close', () => { if (!res.writableEnded) { up.destroy(); finishTrace(tr, { error: 'zrušeno klientem (OpenCode)' }); } });
+    const cancel = () => { if (!res.writableEnded) { up.destroy(); finishTrace(tr, { error: 'zrušeno klientem (OpenCode)' }); } };
+    res.once('close', cancel);
+    up.once('close', () => res.removeListener('close', cancel));
     if (body != null) up.end(body); else req.pipe(up);
   };
 

@@ -134,6 +134,9 @@ async function run(env, proj, port, upPort, turns, calls = []) {
       for (const sys of t.sys) {
         assert.match(sys, /czek-ai preset: Web design/, `zpráva ${i + 1}: blok presetu`);
         assert.match(sys, /GLOBAL_RULE_85\s+WEB_RULE_85/);
+        for (const rule of ['CSS coaching v11', 'one pixel below', 'minmax(0, 1fr)', 'overflow-wrap: anywhere', ':focus-visible']) {
+          assert.ok(sys.includes(rule), 'Web design coaching missing: ' + rule);
+        }
         assert.ok(wd.skills.every((n) => sys.includes('`' + n + '`')), `zpráva ${i + 1}: povinné skills`);
         assert.match(sys, /## Plan/, `zpráva ${i + 1}: plán postupu`);
         assert.match(sys, /How you work \(always on\)/, `zpráva ${i + 1}: czek-method zůstává`);

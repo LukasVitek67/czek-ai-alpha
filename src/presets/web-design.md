@@ -34,6 +34,14 @@ Build a website (landing page, portfolio, company site) that looks designed by a
 6. Judge the desktop screenshot once with critique-visual-hierarchy (entry point, eye flow, weight, emphasis; load that short skill now). Fix everything that round found in one batch of edits: sloplint FAILs, antislop-ui hits, anything off in the screenshots (edges, overflow, contrast, missing sections). Where hallmark and impeccable disagree, keep the stricter rule.
 7. Last check: one phone screenshot and the scrollWidth check again (sloplint once more only if it had FAILs). Fix what is still wrong without another round, then delete the screenshots and report in a few lines (what was built, assumptions, anything left).
 
+## Responsive layout checks (CSS coaching v11)
+Use the reference or brief to decide which states exist. During the existing build and verification passes:
+1. Make a compact table per sample: viewport, main inline size, hero and grid track counts, gaps, padding, featured span. Derive each component's transitions separately. Preserve intermediate states such as a two-column grid between one and three columns.
+2. For a fixed outer gutter and capped width, derive total gutter G = viewport minus main width from an uncapped sample and cap C from the desktop plateau. Verify min(viewport - G, C) against every sample. When measured relative to the viewport use `width: min(calc(100vw - var(--gutter)), var(--cap))` with total gutter and cap set. Check scrollbar effects and avoid double gutters when a single card already fills main.
+3. For thresholds measured on main, use `container-type: inline-size` on main and `@container` for descendants. Test one pixel below and exactly at each threshold using the actual container width. For viewport-driven layouts use viewport queries.
+4. Use `minmax(0, 1fr)`, shrinkable children and `overflow-wrap: anywhere` for long tokens. Span two tracks only in the intended state (e.g. at three columns), counting the internal gap. At 320px check document scrollWidth and long unbroken text without hiding overflow.
+5. Match sampled RGB values exactly when reconstructing. Put persistent state colors and keyboard focus styles outside breakpoint queries. Tab through links and controls, verify `:focus-visible` on the focusable element itself and match the observed outline width. Never suppress focus without a visible replacement.
+
 ## Quality bar
 - Someone could not tell at a glance that AI made it: distinct palette and type, no template look - not a default dark or cream page with Inter.
 - Body text contrast >= 4.5:1, large text >= 3:1 (compute it, do not guess).

@@ -615,6 +615,29 @@ const PROVIDERS = [
     listModels(key) { return listOpenAIModels(this, key).then((l) => l.map((m) => ({ ...m, tools: null }))); },
   },
   {
+    id: 'freellmapi',
+    name: 'FreeLLMAPI',
+    baseUrl: 'http://127.0.0.1:31415/v1',
+    needsKey: true,
+    local: true,
+    keyUrl: 'http://127.0.0.1:31415',
+    note: 'Spusť desktopový FreeLLMAPI, připoj v něm své účty s free kvótou a vlož sem jeho sjednocený API klíč. Načtou se dostupné modely pro chat.',
+    headers: (key) => bearer(key),
+    async listModels(key) {
+      if (!key) return [];
+      const { data } = await getJson(`${this.baseUrl}/models?execution_status=ready`, this.headers(key));
+      if (!Array.isArray(data)) throw new Error('FreeLLMAPI /v1/models: chybí seznam modelů');
+      return data
+        .filter((m) => typeof m?.id === 'string' && m.id && m.execution_status === 'ready' && !NOT_CHAT.test(m.id))
+        .map((m) => ({
+          id: m.id,
+          name: m.name,
+          context: m.context_length || m.context_window || null,
+          tools: Array.isArray(m.supported_parameters) ? m.supported_parameters.includes('tools') : null,
+        }));
+    },
+  },
+  {
     id: 'omniroute',
     name: 'OmniRoute (lokálně)',
     baseUrl: 'http://localhost:20128/v1',
@@ -720,6 +743,7 @@ const EN = {
   horde: ['Network of volunteers with their own GPUs, mostly uncensored community models. Works without a key; a free key from sign-up gives queue priority. No native tools, smaller context, the reply arrives at once.', 'AI Horde (community)'],
   ollama: ['Models running on your PC. Free forever, no limits, only as fast as your GPU.', 'Ollama (local)'],
   lmstudio: ['LM Studio’s local server (Developer → Start Server).', 'LM Studio (local)'],
+  freellmapi: ['Start the FreeLLMAPI desktop app, connect your accounts with free quotas there and paste its unified API key here. Available chat models are loaded.'],
   omniroute: ['Local AI gateway (npm i -g omniroute && omniroute). Combines other free accounts you set up in it.', 'OmniRoute (local)'],
 };
 for (const p of PROVIDERS) {

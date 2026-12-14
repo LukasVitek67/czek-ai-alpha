@@ -20,6 +20,8 @@ export const DEFAULTS = {
   turnEdits: 8, // tolik editů téhož souboru od poslední zprávy uživatele → poznámka „přepiš to naráz“
   todoStreak: 3, // tolik todowrite za sebou bez jiné práce → blok
   todoShrink: true, // výstup todowrite zkrátit na potvrzení (celý seznam zpět = smyčka, viz níže)
+  loopRun: 3, // tolik zablokovaných volání za sebou = model blok ignoruje → zastavit relaci
+  loopTurn: 8, // nebo tolik zablokovaných celkem od poslední zprávy uživatele (proložených něčím jiným)
 };
 const EDIT_TOOLS = /^(edit|multiedit|apply_patch|write)$/;
 const fileOf = (args) => base(args?.filePath || args?.file_path || args?.path);
@@ -43,6 +45,9 @@ export class Guard {
     this.edits = []; // poslední edity { file, old, new } kvůli poznání vracení změn tam a zpět
     this.todoRun = 0; // todowrite za sebou bez jiného nástroje
     this.widened = new Map(); // rozšířený příkaz → původní počet řádků (kvůli poznámce po doběhnutí)
+    this.blockRun = 0; // zablokovaná volání za sebou
+    this.blockTurn = 0; // zablokovaná volání od poslední zprávy uživatele
+    this.loopStops = 0; // kolikrát už se kvůli nim relace zastavila
   }
 
   /**
@@ -64,14 +69,34 @@ export class Guard {
     return true;
   }
 
-  /** Nová zpráva uživatele: počty „za úkol“ se nulují (smyčky přes víc zpráv asistenta zůstávají). */
-  userTurn() {
+  /** Nová zpráva uživatele: počty „za úkol“ se nulují (smyčky přes víc zpráv asistenta zůstávají).
+   * own = výzva samotného hlídače po zastavené smyčce: ta nesmí vynulovat, že už se jednou zastavovalo. */
+  userTurn(own = false) {
     this.turn.clear();
     this.todoRun = 0;
+    this.blockRun = 0;
+    this.blockTurn = 0;
+    if (!own) this.loopStops = 0;
+  }
+
+  /** Po zablokovaném volání: ignoruje model blok a zkouší to dál? null = ještě ne, 'nudge' = zastavit a jednou
+   * poradit jinou cestu, 'stop' = zastavit úplně. Skutečné chaty 8.–10. 12.: 38 takových smyček, 675
+   * zablokovaných kroků (jednou 130 za sebou), 57 minut zbytečné práce. */
+  loopVerdict() {
+    if (this.blockRun < this.o.loopRun && this.blockTurn < this.o.loopTurn) return null;
+    this.blockRun = 0;
+    this.blockTurn = 0;
+    return ++this.loopStops === 1 ? 'nudge' : 'stop';
   }
 
   /** Před voláním: vrátí text chyby, když se má volání zablokovat. */
   before(tool, args) {
+    const msg = this.check(tool, args);
+    if (msg) { this.blockRun++; this.blockTurn++; }
+    return msg;
+  }
+
+  check(tool, args) {
     if (tool === 'bash' && POLL.test(String(args?.command || ''))) return null;
     const input = hash([tool, args]);
     const recent = this.calls.slice(-this.o.window);
@@ -128,6 +153,7 @@ export class Guard {
   /** Po volání: vrátí poznámku k připojení na konec výstupu (nebo ''). */
   after(tool, args, output) {
     this.n++;
+    this.blockRun = 0; // něco proběhlo → řada zablokovaných skončila
     const cmd = tool === 'bash' ? String(args?.command || '') : '';
     const poll = tool === 'bash' && POLL.test(cmd);
     const input = hash([tool, args]);

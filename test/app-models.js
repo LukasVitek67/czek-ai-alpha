@@ -26,13 +26,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // spočítá položky ve výběru modelu (otevře ho, přečte, zavře) – sonda sdílená v test/picker-js.js
 const { PICKER_JS } = require('./picker-js');
 
-// proxy plugin → OmniRoute; mode 'down' = 503 (OmniRoute „neodpovídá“), 'up' = přeposílá
+// proxy plugin → race proxy závodu → OmniRoute; mode 'down' = 503 (OmniRoute „neodpovídá“), 'up' = přeposílá
+// IT 94: cíl = raceUrl z logu („[závod] proxy <url>“), ne OmniRoute přímo – main.js:1301 dává pluginu raceUrl
+// před omni.url, takže test reconstructuje produkční topologii (plugin → race proxy → OmniRoute); proxy testu
+// už jen řídí 503. Fallback OmniRoute = přesně jako main.js, když raceUrl null („proxy nenaběhla“).
 function startProxy(getTarget) {
-  const st = { mode: 'down', hits: { down: 0, up: 0 } };
+  const st = { mode: 'down', hits: { down: 0, up: 0 }, targets: {} };
   const srv = http.createServer((req, res) => {
     const target = getTarget();
     if (st.mode === 'down' || !target) { st.hits.down++; res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"error":{"message":"OmniRoute starting"}}'); return; }
     st.hits.up++;
+    st.targets[target] = (st.targets[target] || 0) + 1;
     const u = new URL(req.url, target);
     const up = http.request(u, { method: req.method, headers: { ...req.headers, host: u.host } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
     up.on('error', () => { try { res.writeHead(502); res.end(); } catch {} });
@@ -49,9 +53,18 @@ function startProxy(getTarget) {
     try { omniUrl = /OmniRoute [\d.]+ běží na (http:\/\/127\.0\.0\.1:\d+)/.exec(fs.readFileSync(path.join(rep.ud, 'zdarma.log'), 'utf8'))[1]; } catch {}
     return omniUrl;
   };
+  // IT 94: adresa race proxy z logu appky (race.listen vrací skutečný port – při obsazeném 20139 padá
+  // na libovolný, proto čtení z logu, ne hardcode); poslední výskyt = aktuální start
+  const readRace = () => {
+    try {
+      const all = fs.readFileSync(path.join(rep.ud, 'zdarma.log'), 'utf8').match(/\[závod\] proxy (http:\/\/127\.0\.0\.1:\d+)/g);
+      return all && all.length ? all[all.length - 1].replace('[závod] proxy ', '') : '';
+    } catch { return ''; }
+  };
+  const readTarget = () => readRace() || readOmni();
   let proxy = null;
   if (INDUCE === 'startup') {
-    proxy = await startProxy(readOmni);
+    proxy = await startProxy(readTarget);
     rep.env.ZDARMA_TEST_PLUGIN_URL = proxy.url;
   }
   const t0 = Date.now();
@@ -108,7 +121,7 @@ function startProxy(getTarget) {
     const log = fs.readFileSync(path.join(rep.ud, 'zdarma.log'), 'utf8').split(/\r?\n/).filter((l) => /\[app\] start|\[omniroute\] (OmniRoute|katalog)|\[opencode\] (instance|výběr|start|restart|hlíd|stránka)/.test(l));
     console.log(timeline.join('\n'));
     console.log('--- log appky\n' + log.map((l) => l.slice(0, 220)).join('\n'));
-    if (proxy) console.log(`--- proxy: ${proxy.st.hits.down}× 503, ${proxy.st.hits.up}× přeposláno`);
+    if (proxy) console.log(`--- proxy: ${proxy.st.hits.down}× 503, ${proxy.st.hits.up}× přeposláno, cíle ${JSON.stringify(proxy.st.targets)}`);
     if (INDUCE === 'startup') {
       assert.ok(emptySeen >= 2, 'bug not reproduced (picker never empty while OmniRoute was unreachable for the plugin)');
       assert.ok(firstOk, `app did NOT recover by itself within ${Math.round((Date.now() - t0) / 1000) - restored} s after OmniRoute came back`);

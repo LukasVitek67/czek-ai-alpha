@@ -7,7 +7,7 @@
 const TEXT = {
   cs: {
     title: 'Nastavení', back: 'Zpět do chatu', loading: 'Načítám…', failed: 'Nepovedlo se: ',
-    general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
+    general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', webai: 'Web AI', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
     open: 'Otevřít', run: 'Spustit', save: 'Uložit', getKey: 'Získat klíč', saved: 'Klíč je uložený – vložením nového ho přepíšeš', paste: 'Vlož klíč', noKeyNeeded: 'Funguje i bez klíče',
     profileName: 'Jméno profilu', profileNameD: 'Zobrazuje se vlevo dole. Prázdné pole = jméno účtu tohoto počítače.',
     language: 'Jazyk', languageD: 'Jazyk czek-ai. Okno se po změně načte znovu.',
@@ -21,6 +21,15 @@ const TEXT = {
     backup: 'Zálohovat', noProjects: 'Zatím žádné projekty',
     ocSettings: 'Nastavení OpenCode', ocSettingsD: 'Motiv, písmo, zvuky a klávesové zkratky editoru.',
     quit: 'Ukončit czek-ai', version: 'Verze',
+    webaiLead: 'Czek-ai předá prompt zdarma chatu na webu (cizí služba) a počká na celou odpověď. Silný model na webu je „mozek“, agent v okně je „ruce“.',
+    webaiWarn: 'Varování: text promptu se odešle třetí straně (služby níže). Může to být proti jejím podmínkám a účet může být omezen. Přihlášení dělá jen uživatel v panelu Prohlížeč – appka se sama nepřihlašuje, nevydává se za cizí klienty a ochrany jako CAPTCHA neobchází (jen nahlásí stav). Klíče se před odesláním hlídají.',
+    webaiOn: 'Web AI zapnuto',
+    webaiOnD: 'Hlavní přepínač. Výchozí stav je VYPNUTO. Zapni ho po přečtení varování a pak zapni konkrétní službu níže. Nástroj web_ai se v okně OpenCode objeví po jeho restartu.',
+    webaiSvcOff: 'vypnuto',
+    webaiNoState: 'zatím neověřeno (žádný dotaz)',
+    webaiLogin: 'Přihlásit',
+    webaiTry: 'Vyzkoušet',
+    webaiSt: { ok: 'odpovídá', limit: 'denní limit – pauza do obnovení', 'stale-selectors': 'výběry zastaraly – změna vzhledu webu', 'login-required': 'vyžaduje přihlášení (panel Prohlížeč)', captcha: 'vyžaduje člověka (CAPTCHA)', timeout: 'timeout – odpověď nedopišla', error: 'chyba', 'blocked-secret': 'prompt zablokován před odesláním (obsahoval tajemství)' },
     desc: {
       'menu.wizard': 'Krok za krokem založíš bezplatné účty a vložíš klíče.', 'menu.keys': 'Vlastní poskytovatelé, sdílený kód klíčů a pokročilé volby.',
       'menu.models': 'Tierlisty a pořadí modelů.', 'menu.omni': 'Přehled směrovače modelů v prohlížeči.', 'menu.reload': 'Znovu načte seznam modelů.',
@@ -34,7 +43,7 @@ const TEXT = {
   },
   en: {
     title: 'Settings', back: 'Back to chat', loading: 'Loading…', failed: 'Failed: ',
-    general: 'General', keys: 'Keys and models', agent: 'Agent', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
+    general: 'General', keys: 'Keys and models', agent: 'Agent', webai: 'Web AI', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
     open: 'Open', run: 'Run', save: 'Save', getKey: 'Get a key', saved: 'Key saved – paste a new one to replace it', paste: 'Paste key', noKeyNeeded: 'Works without a key',
     profileName: 'Profile name', profileNameD: 'Shown at the bottom left. Leave empty to use this computer account name.',
     language: 'Language', languageD: 'czek-ai language. The window reloads after a change.',
@@ -48,6 +57,14 @@ const TEXT = {
     backup: 'Back up', noProjects: 'No projects yet',
     ocSettings: 'OpenCode settings', ocSettingsD: 'Theme, fonts, sounds and editor shortcuts.',
     quit: 'Quit czek-ai', version: 'Version',
+    webaiLead: 'czek-ai hands the prompt to a free web chat (a third-party service) and waits for the complete answer. The strong web model is the brain, the agent in the window is the hands.',
+    webaiWarn: 'Warning: the prompt text is sent to a third party (the services below). It may be against their terms and the account can be limited. Login is done only by the user in the Browser panel – the app never logs in on its own, never poses as foreign clients, and does not bypass protections like CAPTCHA (it only reports the state). Keys are checked before sending.',
+    webaiOn: 'Web AI enabled',
+    webaiOnD: 'Master switch. Default is OFF. Enable it after reading the warning, then enable a specific service below. The web_ai tool appears in the OpenCode window after its restart.',
+    webaiSvcOff: 'off',
+    webaiNoState: 'not verified yet (no request yet)',
+    webaiLogin: 'Log in', webaiTry: 'Try',
+    webaiSt: { ok: 'responding', limit: 'daily limit – paused until reset', 'stale-selectors': 'selectors outdated – site changed', 'login-required': 'login required (Browser panel)', captcha: 'needs a human (CAPTCHA)', timeout: 'timeout – no answer arrived', error: 'error', 'blocked-secret': 'prompt blocked before sending (contained a secret)' },
     desc: {},
   },
 };
@@ -113,7 +130,8 @@ function page(T) {
     const save = () => (input.value.trim() ? act('key', { id: p.id, key: input.value }) : null);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     return el('div', { 'data-row': '', 'data-provider': p.id },
-      el('div', { 'data-text': '' }, el('b', {}, p.name, p.hasKey ? el('span', { 'data-ok': '' }) : null), p.needsKey ? null : el('p', {}, T.noKeyNeeded)),
+      el('div', { 'data-text': '' }, el('b', {}, p.name, p.hasKey ? el('span', { 'data-ok': '' }) : null),
+        p.note ? el('p', {}, p.note) : p.needsKey ? null : el('p', {}, T.noKeyNeeded)),
       el('div', { 'data-keyline': '' }, input, button(T.save, save), p.keyUrl ? button(T.getKey, () => ask('keyUrl', p.id)) : null));
   };
 
@@ -133,6 +151,31 @@ function page(T) {
     keys: () => [el('h2', {}, T.providers), el('p', { 'data-lead': '' }, T.providersD), ...state.providers.map(providerRow),
       el('h2', {}, T.tools), ...['menu.wizard', 'menu.keys', 'menu.models', 'menu.reload', 'menu.omni'].map(menuRow)],
     agent: () => ['menu.caveman', 'menu.presets', 'menu.teacherDefault', 'menu.race', 'menu.zen', 'menu.allSkills', 'menu.skills'].map(menuRow),
+    // Web AI (fáze 4): varování + hlavní přepínač + přepínače služeb se stavem z enginu. Výchozí stav VYPNUTO.
+    webai: () => {
+      const w = state.webai || {};
+      const st = (s) => (s.enabled ? (s.status ? T.webaiSt[s.status] || s.status : T.webaiNoState) : T.webaiSvcOff);
+      return [
+        el('p', { 'data-lead': '' }, T.webaiLead),
+        el('p', { 'data-warn': '' }, T.webaiWarn),
+        row(T.webaiOn, T.webaiOnD, toggle(T.webaiOn, w.enabled, (v) => act('webaiSet', { enabled: v }))),
+        ...w.services.map((s) => {
+          // Přihlásit/Vyzkoušet (fáze 4): Přihlásit otevře stránku služby v panelu Prohlížeč (přihlášení dělá
+          // jen uživatel), Vyzkoušet pošle malý testovací dotaz přes frontu služby a ukáže stav. Tlačítka jsou
+          // vidět i při vypnutém Web AI – odpověď pak řekne, že služba není zapnutá (žádný provoz ven).
+          const sbtn = (label, attr, run) => {
+            const b = el('button', { type: 'button', 'data-btn': '', [attr]: s.id }, label);
+            b.addEventListener('click', async () => { b.disabled = true; try { await run(); } finally { b.disabled = false; } });
+            return b;
+          };
+          return row(s.name, s.url + ' · ' + st(s),
+            el('div', { 'data-service': s.id, 'data-keyline': '' },
+              sbtn(T.webaiLogin, 'data-webai-login', () => act('webaiLogin', { service: s.id })),
+              sbtn(T.webaiTry, 'data-webai-try', () => act('webaiTry', { service: s.id })),
+              toggle(s.name, s.enabled, (v) => act('webaiSet', { service: s.id, serviceEnabled: v }))));
+        }),
+      ];
+    },
     sync: () => {
       const s = state.sync;
       return [
@@ -209,6 +252,8 @@ function settingsScript(lang) {
 
 const SETTINGS_CSS = `
 [data-czek-settings] { position: fixed; inset: 0; z-index: 200; display: flex; background: var(--background-base); color: var(--text-base); font-size: 14px; line-height: 20px; outline: none; -webkit-app-region: no-drag; }
+/* Native browser content already sits above Settings. Its toolbar must sit there too. */
+body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-nav] { display: flex; flex-direction: column; gap: 2px; flex: 0 0 248px; padding: 16px 12px; overflow-y: auto; border-right: 1px solid var(--v2-border-border-muted); }
 [data-czek-settings] [data-nav] strong { padding: 16px 10px 8px; color: var(--text-strong); font-size: 16px; }
 [data-czek-settings] [data-nav] button { padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-base); text-align: left; cursor: pointer; }

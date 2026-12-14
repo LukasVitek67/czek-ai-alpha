@@ -24,19 +24,6 @@ function healthyReset(lastFix, healthySince, now = Date.now()) {
   return !!(lastFix && healthySince && now - healthySince >= HEALTHY_RESET_MS);
 }
 
-// IT 38 (focus soudu IT 37 #1): stránka má text, ale bez výběru modelu (2. start při nedostupném
-// OmniRoute; run IT 37: text=32 znaků, picker chyběl 245 s) dřív spadla do větve „zdravá" → žádná
-// obnova a healthyReset jibral eskalaci. Teď je to nemocný stav: picker chybí → větev „bez výběru"
-// (ocHealthySince = 0, eskalace přežije) a po PICKER_MISSING_MS v kuse → recoverBlank (reload →
-// restart serveru; po restartu se plugin ohřeje z diskové cache katalogu).
-// picker: 1 = tlačítko výběru existuje, 0 = chybí, -1/-2 = probe selhal/time out → NEVÍME → neobnovovat
-// (selhání probe nemá spouštět obnovy; na slepého rendereru je větev „neodezva").
-const PICKER_MISSING_MS = 60000;
-
-function noPickerRecover(picker, missingSince, now = Date.now()) {
-  return picker === 0 && !!missingSince && now - missingSince >= PICKER_MISSING_MS;
-}
-
 // IT 39 (focus soudu IT 38 #1): falešný poplach „zmrazený renderer při načítání" pod zátěží CPU.
 // Runy IT 38 2/3 (zátěž ~7): dokument se dočítá pomalu (iframe v ocPreload.js drží isLoading),
 // renderer je zabraný, ale živý → probe time outuje → 2× timeout = „zmrazen" → crash+root →
@@ -88,13 +75,127 @@ function frozenVerdict(streak, serverAlive) {
 const PROXY_BUSY_RECENT_MS = 15000;
 const BUSY_EVENT_WINDOW_MS = 15000;
 
-// Pravda, když některý signál říká, že agent zrovna pracuje nebo dotaz na model dolehl před chvílí.
+// IT 62 (focus soudu IT 61 #1): režim run4 – model zavolal nástroj question (nebo žádá o povolení) a čeká na
+// odpověď uživatele. session.status při tom přejde do 'idle' (žádné volání modelu), takže všechny signály IT 61
+// vyhasnou (15s okno) a hlídač restartuje server → zabije rozjetý fetch zprávy, který legitimně čeká na uživatele
+// (IT 61 run4: question.asked v 18:27:34Z, signály nebyly držené od 18:28:52Z, restart 18:29:57Z). Čtvrtý signál:
+// počet nevyřízených žádostí (question.asked, permission.asked … do question.replied/rejected, permission.replied).
+// Tvar událostí z /global/event ověřen na logu run4: { directory, payload: { type, properties } },
+// properties.id = id žádosti (que_…/per_…), properties.requestID u replied/rejected.
+const ASK_ADD_EVENTS = new Set(['question.asked', 'permission.asked']);
+const ASK_REMOVE_EVENTS = new Set(['question.replied', 'question.rejected', 'permission.replied']);
+
+// Čistý reduker událostí → množina nevyřízených žádostí (Set<id>); vrací NOVOU množinu (vstup nemutuje),
+// nežádoucí události vrací stejnou referenci. main.js jen krmení událostmi a čte .size.
+function applyAskEvent(pending, payload) {
+  const t = payload && payload.type;
+  if (!t) return pending;
+  const pr = payload.properties || {};
+  if (ASK_ADD_EVENTS.has(t)) {
+    const id = pr.id != null ? String(pr.id) : null;
+    if (!id || pending.has(id)) return pending;
+    const next = new Set(pending); next.add(id); return next;
+  }
+  if (ASK_REMOVE_EVENTS.has(t)) {
+    const id = pr.requestID != null ? String(pr.requestID) : null;
+    if (!id || !pending.has(id)) return pending;
+    const next = new Set(pending); next.delete(id); return next;
+  }
+  return pending;
+}
+
+// Pravda, když některý signál říká, že agent zrovna pracuje, dotaz na model dolehl před chvílí,
+// nebo model čeká na odpověď/uživatelské povolení (IT 62).
 function agentBusy(o = {}, now = Date.now()) {
   if ((o.raceActive || 0) > 0) return true;
   if ((o.proxyInflight || 0) > 0) return true;
   if (o.proxyLastAt && now - o.proxyLastAt < PROXY_BUSY_RECENT_MS) return true;
   if (o.busyEventAt && now - o.busyEventAt < BUSY_EVENT_WINDOW_MS) return true;
+  if ((o.pendingAsks || 0) > 0) return true; // IT 62: nevyřízená žádost → fetch legitimně čeká na uživatele
   return false;
 }
 
-module.exports = { reloadDidntHelp, healthyReset, noPickerRecover, frozenConfirmed, frozenRecoverBlocked, frozenVerdict, agentBusy, RELOAD_WINDOW_MS, HEALTHY_RESET_MS, PICKER_MISSING_MS, FROZEN_STREAK_MAX, FROZEN_RETRY_MS, PROXY_BUSY_RECENT_MS, BUSY_EVENT_WINDOW_MS };
+// Čítač prázdné stránky resetujeme až po skutečné obnově, aby po skončení práce
+// agenta mohl hlídač jednat hned při dalším tiku.
+function recoverProceeds(result) {
+  return !!(result && result.ok);
+}
+
+// IT 68 (focus #1 soudu IT 67): po odpojení SSE streamu /global/event už nesmíme slepě mazat nevyřízené
+// žádosti (IT 62 je resetla). Run IT 67 run2: question.asked 01:56:33Z, reconnect streamu 01:56:44Z množinu
+// vyčistil, 01:57:16Z obnova neproběhla blokována a zabilа fetch visící na otázce modelu. Místo mazání se
+// množina znovu načte ze serveru (GET /question + GET /permission = zdroj pravdy). Čistý rebuild z obou
+// seznamů (pole objektů s .id) → nová množina id; neplatební vstup (null / není pole / HTML SPA) se bere
+// jako prázdný. main.js volá přesně tuhle funkci (žádná duplicitní logika).
+function rebuildPendingAsks(questionList, permissionList) {
+  const next = new Set();
+  for (const list of [questionList, permissionList]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const id = item && item.id != null ? String(item.id) : null;
+      if (id) next.add(id);
+    }
+  }
+  return next;
+}
+
+// IT 70 (focus #2 soudu IT 67): větev „prázdná stránka" (ocBlankSince) měla stejný defekt jako větev
+// „picker chybí" (IT 67) – čítač se v main.js resetoval PŘED voláním recoverBlank, i na zablokovaném
+// pokusu (busy: pendingAsks/race/proxy, nebo strop 3×/10 min) → další pokus až za BLANK_MISSING_MS (20 s):
+// po odpovědi modelu čekala obnova zbytečně až 20 s. Stejný vzor jako IT 67: práh v tuhle funkci
+// (deterministicky testovatelná) a reset podmíněný recoverProceeds; main.js volá přesně tuhle funkci
+// (žádná duplicitní logika). Druhý defekt téže větve: chyběl in-flight guard – pomalá obnova (>20 s,
+// třeba visící restart serveru) by po uplynutí 20 s od resetu při volání spustila obnovu DRUHOU,
+// zatímco ta první ještě await-uje (dřív synchronous reset čítače chránil jen proti druhému pokusu
+// do 20 s od volání, ne proti pomalému await-u). Guard je sdílený s větví „picker chybí" (IT 67).
+const BLANK_MISSING_MS = 20000;
+
+// Pravda, když stránka je bez <body>/text aspoň BLANK_MISSING_MS v kuse (práh větev „prázdná").
+function blankRecover(blankSince, now = Date.now()) {
+  return !!blankSince && now - blankSince >= BLANK_MISSING_MS;
+}
+
+// IT 72 (focus #3 soudu IT 70): zablokovaný pokus obnovy (busy – model čeká na odpověď/povolení, race,
+// proxy) se v main.js loguje KAŽDÝ tick hlídače (5 s ≈ 12 řádků/min při dlouhé blokaci; měření IT 72:
+// 16 řádků bloků za 75 s blokace v test/app-asks.js; IT 67 open #3, IT 70 open #5). Throttle: první
+// zablokovaný pokus zalogovaný ihned, další po BLOCK_LOG_THROTTLE_MS, s čítačem po sobě jdoucích bloků
+// („blokován N× po sobě" – diagnostika zůstává, jen max 1 řádek/min). Stav drží main.js (ocBlockLog);
+// reset po obnově (ok:true) a na zdravé stránce → nový blok loguje ihned. Čistý predikát + čítač,
+// deterministicky testovatelný (test/blank-recovery.js: simulace 5 min blokace 60 → 5 řádků).
+const BLOCK_LOG_THROTTLE_MS = 60000;
+
+function blockedTickLog(state, now) {
+  const prev = state || { blocks: 0, at: 0 };
+  const blocks = prev.blocks + 1;
+  const due = prev.at === 0 || now - prev.at >= BLOCK_LOG_THROTTLE_MS;
+  return { log: due, blocks, at: due ? now : prev.at };
+}
+
+// IT 77 (focus #1 soudu IT 76): label zablokovaného pokusu obnovy dával PŘEDnost race signálu před
+// pendingAsks – při flaku (IT 75 run5, IT 76 after1: startup race na reálné poskytovatele z replikovaného
+// profilu + nevyřízená žádost modelu současně) label zněl „(race: 1× dotaz na model)" místo
+// „(model čeká na odpověď/povolení: 1×)" → test app-asks, který čeká na pendingAsks signál, selhal
+// (environment flake, ne regrese – rozhodnutí block přes agentBusy bylo správně). Model čekající na
+// odpověď/povolení je konkrétnější a akčnější (TREBA ODPOVĚT) než probíhající dotaz na model →
+// pendingAsks má před race. Rozhodnutí block se nemění – jen text labelu v logu. main.js volá přesně
+// tuhle funkci (žádná duplicitní logika).
+function busyLabel(o = {}) {
+  if ((o.pendingAsks || 0) > 0) return `(model čeká na odpověď/povolení: ${o.pendingAsks}×)`;
+  if ((o.raceActive || 0) > 0) return `(race: ${o.raceActive}× dotaz na model)`;
+  if (o.busyEventAt) return '(relace hlásí busy)';
+  return '(proxy aktivní)';
+}
+
+// IT 81 (focus #2 soudu IT 80): waitOmniCatalog v main.js čeká na /v1/models až 60 s, dokud katalog
+// nebude mít modely. Katalog se plní jen z poskytovatelů, které appka synchronizuje do OmniRoute –
+// 0 povolených poskytovatelů (fakeOmni test profil IT 78: každé id má enabled:false; uživatel, který
+// vypne všechny poskytovatele) → OmniRoute nesynchronizuje nic → katalog bude NAVŽDY prázdný → čekat
+// 60 s je čistá ztráta (měření IT 78/80: wall +~50 s oproti reálnému profilu). Počet povolených
+// poskytovatelů počítá main.js stejnou logikou jako ModelRegistry.providers() (src/agent.js:
+// cfg.enabled !== false, vestavěné PROVIDERS + customProviders s baseUrl) – tady jen čistý predikát.
+function catalogWorthWaiting(enabledProviders) {
+  return enabledProviders > 0;
+}
+
+module.exports = { reloadDidntHelp, healthyReset, frozenConfirmed, frozenRecoverBlocked, frozenVerdict, agentBusy, applyAskEvent, recoverProceeds, rebuildPendingAsks, blankRecover, blockedTickLog, busyLabel, catalogWorthWaiting, BLOCK_LOG_THROTTLE_MS, RELOAD_WINDOW_MS, HEALTHY_RESET_MS, BLANK_MISSING_MS, FROZEN_STREAK_MAX, FROZEN_RETRY_MS, PROXY_BUSY_RECENT_MS, BUSY_EVENT_WINDOW_MS };
+

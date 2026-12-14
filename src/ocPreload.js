@@ -1517,7 +1517,7 @@ function initBlankWatch() {
   let card = null; let auto = false; let busy = false;
   // obsah OpenCode bez vlastních prvků czek-ai (tento stav, přehrávač, lišty) – jinak by se stav sám „vyplnil“ a blikal
   // noscript: jeho text („You need to enable JavaScript…“) innerText vrací, i když se nekreslí → prázdná stránka by nebyla prázdná
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],dialog[data-czek-cpe],[data-czek-fc],[data-czek-fc-btn]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],dialog[data-czek-cpe]';
   const empty = () => {
     const b = document.body;
     if (!b) return true;

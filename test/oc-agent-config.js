@@ -15,6 +15,7 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
   const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache') });
   delete env.OPENCODE_CONFIG_DIR;
+  env.ZDARMA_SKILL_LIST = 'full'; // tady se měří popisy skills, jak je vypisuje OpenCode (zkrácený seznam: test/context-trim.mjs)
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME;
   delete process.env.OPENCODE_CONFIG_DIR;
 

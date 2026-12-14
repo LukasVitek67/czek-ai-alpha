@@ -19,6 +19,7 @@
         "cs": "Landing page, portfolio, web firmy. Výrazný vzhled, typografie, animace.",
         "en": "Landing page, portfolio, company site. Distinct look, typography, motion."
       },
+      "core": ["czek-frontend", "czek-fonts", "impeccable", "unslop-ui"],
       "skills": [
         "czek-frontend",
         "czek-design",
@@ -52,6 +53,7 @@
         "cs": "Agent navrhne obrazovky a varianty ve FigCraftu (open-source Figma) v panelu vedle chatu; ty to vidíš živě a můžeš upravovat.",
         "en": "The agent designs screens and variants in FigCraft (open-source Figma) in a panel next to the chat; you watch live and can edit."
       },
+      "core": ["czek-design", "czek-fonts", "impeccable", "unslop-ui"],
       "skills": [
         "czek-design",
         "czek-fonts",
@@ -83,6 +85,7 @@
         "cs": "Interaktivní appka v prohlížeči: formuláře, data, přihlášení, React/Vue.",
         "en": "Interactive browser app: forms, data, sign-in, React/Vue."
       },
+      "core": ["czek-frontend", "czek-fonts", "czek-new-project", "impeccable"],
       "skills": [
         "czek-frontend",
         "czek-fonts",
@@ -170,6 +173,7 @@
         "cs": "Hra v prohlížeči, 3D scéna, canvas, fyzika, animace.",
         "en": "Browser game, 3D scene, canvas, physics, animation."
       },
+      "core": ["czek-performance", "verification-before-completion"],
       "skills": [
         "threejs-webgl",
         "react-three-fiber",
@@ -233,6 +237,21 @@
         "verification-before-completion"
       ],
       "goal": "Improve existing code without changing its behavior: first make sure tests cover what will change (add them if missing), refactor in small verified steps, measure before and after for any performance work, and keep the public interface stable."
+    },
+    {
+      "id": "architecture",
+      "core": ["czek-debugging"],
+      "agent": "architecture",
+      "color": "#397B86",
+      "icon": "code",
+      "name": { "cs": "Zpětná analýza", "en": "Reverse engineering" },
+      "tag": { "cs": "Architektura a datové toky", "en": "Architecture and data flow" },
+      "desc": {
+        "cs": "Vysleduje funkci v lokálním zdrojovém kódu od vstupu po výstup a doloží chování testem.",
+        "en": "Trace a feature in local sources from input to output and verify its behavior with a test."
+      },
+      "skills": ["czek-debugging", "czek-testing", "verification-before-completion"],
+      "goal": "Recover the architecture and observable behavior of an existing local application from source, tests and documented interfaces."
     },
     {
       "id": "general",

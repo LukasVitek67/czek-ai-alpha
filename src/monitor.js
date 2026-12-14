@@ -259,6 +259,16 @@ function buildComponents(x, now) {
   const badKeys = (kh.items || []).filter((i) => !i.ok);
   c.push({ id: 'keys', ok: !badKeys.length, state: !kh.at ? 'unknown' : badKeys.length ? 'warn' : 'ok', detail: { checked: kh.at || null, total: (kh.items || []).length, bad: badKeys.map((b) => b.provider) } });
   if (x.diskFree != null) c.push({ id: 'disk', ok: x.diskFree > 2 * 1024 ** 3, state: x.diskFree > 2 * 1024 ** 3 ? 'ok' : 'warn', detail: { free: x.diskFree } });
+  // Web AI (fáze 4): stav služeb z enginu (states v src/webai/control.js). Výchozí stav VYPNUTO → „off";
+  // po zapnutí varování, když služba hlásí limit / přihlášení / CAPTCHA / zastaralé výběry / timeout.
+  // Success-rate: pokusy/úspěchy ze statistik control (st) – renderer zobrazí „úspěšnost X/Y" při prvním pokusu.
+  if (x.webai) {
+    const svcs = x.webai.services || [];
+    const bad = svcs.filter((s) => s.status && s.status !== 'ok');
+    const calls = svcs.reduce((a, s) => a + (s.st?.attempts || 0), 0);
+    const ok = svcs.reduce((a, s) => a + (s.st?.ok || 0), 0);
+    c.push({ id: 'webai', ok: !bad.length, state: !x.webai.enabled ? 'off' : bad.length ? 'warn' : 'ok', detail: { services: svcs, calls, ok } });
+  }
   return c;
 }
 
@@ -271,6 +281,7 @@ function buildAlerts({ x, models, calls, sessions, guard, components, rows }, no
     if (c.id === 'race' && c.state === 'down') add('warn', 'raceDown', {}, 'raceDown');
     if (c.id === 'keys' && c.state === 'warn') add('warn', 'badKeys', { list: c.detail.bad.join(', ') }, 'badKeys');
     if (c.id === 'disk' && c.state === 'warn') add('warn', 'disk', { gb: Math.round((c.detail.free / 1024 ** 3) * 10) / 10 }, 'disk');
+    if (c.id === 'webai' && c.state === 'warn') add('warn', 'webaiAttention', { services: c.detail.services.filter((s) => s.status && s.status !== 'ok').map((s) => `${s.name || s.id}: ${s.status}`).join(', ') }, 'webaiAttention');
   }
   // celkově: většina pokusů o model za 10 min selhává
   const recent = rows.filter((r) => now - r.at <= 10 * MIN && r.status !== 0 && !aborted499(r));
@@ -324,6 +335,7 @@ function alertText(a) {
   const T = {
     omniDown: `OmniRoute neběží${p.error ? ': ' + p.error : ''}`, ocDown: 'server OpenCode neběží', raceDown: 'proxy závodu nenaběhla – dotazy jdou přímo na OmniRoute',
     badKeys: `neplatné nebo odmítnuté klíče: ${p.list}`, disk: `málo místa na disku (${p.gb} GB)`, mostFail: `většina pokusů o model selhává (${p.bad} z ${p.all} za 10 min)`,
+    webaiAttention: `Web AI potřebuje pozornost: ${p.services} – zkontroluj Nastavení → Web AI (přihlášení, limit, zastaralé výběry)`,
     modelFails: `${p.model}: ${p.n} selhání za 10 min (poslední ${p.status}${p.error ? ' ' + p.error : ''})`, slowCall: `krok modelu ${p.model} trval ${p.s} s`,
     omniPaused: `${p.model}: OmniRoute ho po limitu poskytovatele drží v pauze do ${p.until} (${p.reason}); czek-ai ho do závodu nedá, znovu zkusí v ${p.retry}`,
     raceClassPaused: `${p.model}: OpenRouter denní free kvóta (limit účtu) – celá třída openrouter :free v pauze do ${p.until}; czek-ai ji do závodu nedá, znovu zkusí v ${p.retry}`,

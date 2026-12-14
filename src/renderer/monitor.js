@@ -45,6 +45,13 @@ function compDetail(c) {
     case 'calllog': return c.state === 'ok' ? `${d.dir} · ${t('mon.cd.today', { size: bytes(d.bytes) })}` : t('mon.cd.callLogOff');
     case 'keys': return d.checked ? t('mon.cd.keys', { total: d.total, bad: d.bad.length ? d.bad.join(', ') : '0' }) : t('mon.cd.keysNotYet');
     case 'disk': return t('mon.cd.disk', { size: bytes(d.free) });
+    case 'webai': {
+      const base = c.state === 'off' ? t('mon.cd.webaiOff')
+        : (d.services || []).length
+          ? (d.services || []).map((s) => `${s.name || s.id}: ${tx('mon.ws.', s.status)}${s.ms != null ? ' · ' + ms(s.ms) : ''}`).join(' · ')
+          : t('mon.cd.webaiIdle');
+      return d.calls ? base + ' · ' + t('mon.cd.webaiRate', { ok: d.ok, calls: d.calls }) : base; // success-rate (fáze 4)
+    }
     default: return JSON.stringify(d);
   }
 }

@@ -7,6 +7,7 @@ const { PROVIDERS, PROVEN, makeCustomProvider, scoreModel, isUncensored, chatUrl
 const TAIL_PROVIDERS = new Set(['huggingface', 'groq']);
 const tiers = require('./tiers');
 const horde = require('./horde');
+const COACHING = require('./coaching');
 const { streamChat, ProviderError } = require('./llm');
 const { TOOL_DEFS, executeTool, resolvePath, isInside } = require('./tools');
 
@@ -121,7 +122,8 @@ class ModelRegistry {
         status[p.id] = { state: usable ? 'ok' : 'nokey', count: list.length };
       } catch (e) {
         if (p.needsKey && !key) status[p.id] = { state: 'nokey' }; // seznam bez klíče nejde, není to chyba
-        else status[p.id] = { state: p.local ? 'offline' : 'error', error: p.local ? 'neběží' : e.message };
+        else if (p.local && (!p.needsKey || e.cause?.code === 'ECONNREFUSED')) status[p.id] = { state: 'offline', error: 'neběží' };
+        else status[p.id] = { state: 'error', error: e.message };
       }
     }));
     this.saveLists();
@@ -243,6 +245,8 @@ function systemPrompt({ cwd, model, textMode, unfiltered }) {
       .map((e) => (e.isDirectory() ? e.name + '/' : e.name)).join('  ');
   } catch {}
   let p = `Jsi czek-ai, kódovací agent v desktopové aplikaci (podobně jako Claude Code, Codex nebo Qwen Code). Pomáháš uživateli s programováním přímo v jeho souborech pomocí nástrojů.
+
+${COACHING}
 
 # Prostředí
 - Pracovní složka: ${cwd}
@@ -477,7 +481,15 @@ class Agent {
         const same = unitedList.find((m) => !exclude.has(m.key) && !this.registry.isCooling(m.key));
         if (same || !fallback) return same || null;
       }
-      const order = this.registry.autoOrder(models, unfiltered);
+      let order;
+      if (model === 'auto' && !unfiltered) {
+        const tokens = Math.ceil(JSON.stringify(session.messages).length / 3.2);
+        const route = tiers.routeAuto(session.messages, true, tokens);
+        order = tiers.order(route, models, settings, this.registry)
+          .filter((m) => !tiers.knownContext(m) || tiers.knownContext(m) >= tokens + 1024);
+      } else {
+        order = this.registry.autoOrder(models, unfiltered);
+      }
       return order.find((m) => !exclude.has(m.key) && !this.registry.isCooling(m.key)) || null;
     };
 

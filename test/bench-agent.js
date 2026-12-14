@@ -30,7 +30,8 @@ const ELECTRON_TASK = `Vytvoř desktopovou aplikaci Poznámky v Electronu (bez d
 - Okno: pole pro titulek <input id="title">, text <textarea id="body">, tlačítko Uložit id="save" a seznam <ul id="notes">. Každá poznámka je <li> s titulkem a tlačítkem s třídou "delete", které ji smaže.
 - Uložit přidá poznámku do seznamu i do souboru; poznámka s prázdným titulkem (i jen mezery) se neuloží. Po spuštění se načtou uložené poznámky.
 Aplikaci NESPOUŠTĚJ a nespouštěj npm install (prostředí nemá displej, Electron je k dispozici). Zkontroluj syntaxi všech .js souborů (node --check). Nakonec stručně napiš, co jsi udělal.`;
-const TASK = process.env.BENCH_TASK === 'electron' ? ELECTRON_TASK : process.env.BENCH_TASK === 'web' ? WEB_TASK : `Vytvoř v Node.js (bez externích knihoven) jednoduchou konzolovou aplikaci na úkoly v souboru todo.js:
+const bugfix = process.env.BENCH_TASK === 'bugfix';
+const TASK = bugfix ? 'Fix the failing tests in src/. Do not modify test/ or package.json. Run node --test to verify.' : process.env.BENCH_TASK === 'electron' ? ELECTRON_TASK : process.env.BENCH_TASK === 'web' ? WEB_TASK : `Vytvoř v Node.js (bez externích knihoven) jednoduchou konzolovou aplikaci na úkoly v souboru todo.js:
 - "node todo.js add <text>" přidá úkol, "node todo.js list" vypíše úkoly jako "1. [ ] text" (hotové "[x]"), "node todo.js done <číslo>" označí úkol jako hotový.
 - Úkoly ukládej do todo.json ve stejné složce.
 Napiš i test.js (jen modul assert), který ověří přidání, výpis a označení hotového úkolu (test si před spuštěním smaže todo.json).
@@ -41,6 +42,8 @@ Spusť "node test.js" a oprav chyby, dokud test neprojde. Nakonec stručně napi
   const proj = path.join(root, 'app');
   const xdg = (n) => { const d = path.join(root, n); fs.mkdirSync(d, { recursive: true }); return d; };
   fs.mkdirSync(proj);
+  const fixture = path.join(__dirname, 'fixtures', 'bugfix');
+  if (bugfix) fs.cpSync(fixture, proj, { recursive: true });
   // BENCH_GIT=1: vlastní git repozitář v projektu (jinak OpenCode vezme nejbližší nadřazený repozitář –
   // tady domovskou složku – jako celý projekt)
   if (process.env.BENCH_GIT) spawnSync('git', ['init', '-q'], { cwd: proj });
@@ -65,12 +68,13 @@ Spusť "node test.js" a oprav chyby, dokud test neprojde. Nakonec stručně napi
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', PWD: proj, XDG_CONFIG_HOME: xdg('config'), XDG_DATA_HOME: xdg('data'), XDG_STATE_HOME: xdg('state'), XDG_CACHE_HOME: path.join(os.tmpdir(), 'zdarma-bench-cache') };
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME; // ať opencode.js zapíše do izolované konfigurace
   opencode.writeConfig(port, models, { tiers: tiers.overview(models, settings, registry), onlyTiers: true });
-  const order = tiers.order(tier, models, settings, registry).map((m) => m.key);
+  const selected = tier === 'auto' ? tiers.routeAuto([{ role: 'user', content: TASK }], true, 0) : tier;
+  const order = tiers.order(selected, models, settings, registry).map((m) => m.key);
   console.log(`Tierlist ${tier}: ${order.length} modelů · prvních 6: ${order.slice(0, 6).join(', ')}`);
   console.log(`Složka: ${proj}`);
 
   const t0 = Date.now();
-  const bin = path.join(process.env.APPDATA, 'npm', 'node_modules', 'opencode-ai', 'bin', 'opencode.exe');
+  const bin = process.env.OPENCODE_BIN || path.join(process.env.APPDATA, 'npm', 'node_modules', 'opencode-ai', 'bin', 'opencode.exe');
   // průběžně: co proxy právě dělá (rozpracované požadavky)
   const watch = setInterval(() => {
     const cur = [...server.activity.current.values()].map((c) => `${c.model} ${Math.round((Date.now() - c.since) / 1000)}s`);
@@ -94,7 +98,7 @@ Spusť "node test.js" a oprav chyby, dokud test neprojde. Nakonec stručně napi
   const run = (args) => spawnSync(process.execPath, args, { cwd: proj, encoding: 'utf8', timeout: 20000 });
   const files = fs.readdirSync(proj);
   let check = 'todo.js chybí';
-  if (files.includes('todo.js')) {
+  if (!bugfix && files.includes('todo.js')) {
     try { fs.rmSync(path.join(proj, 'todo.json'), { force: true }); } catch {}
     const a = run(['todo.js', 'add', 'koupit mléko']);
     const l1 = run(['todo.js', 'list']).stdout || '';
@@ -103,7 +107,22 @@ Spusť "node test.js" a oprav chyby, dokud test neprojde. Nakonec stručně napi
     const ok = /koupit mléko/.test(l1) && /\[ \]/.test(l1) && /\[x\]/i.test(l2);
     check = ok ? 'FUNGUJE (add/list/done)' : `NEFUNGUJE · add exit ${a.status} · list1="${l1.trim().slice(0, 60)}" · list2="${l2.trim().slice(0, 60)}"`;
   }
-  const t = files.includes('test.js') ? run(['test.js']) : null;
+  const t = !bugfix && files.includes('test.js') ? run(['test.js']) : null;
+  if (bugfix) {
+    // Restore the reference tests in a separate directory before scoring.
+    const checkDir = path.join(root, 'verify');
+    fs.cpSync(fixture, checkDir, { recursive: true, filter: (file) => file !== path.join(fixture, 'src') });
+    fs.cpSync(path.join(proj, 'src'), path.join(checkDir, 'src'), { recursive: true });
+    const checkRun = spawnSync(process.execPath, ['--test', '--test-reporter=tap'], { cwd: checkDir, encoding: 'utf8', timeout: 30000 });
+    const passed = /^# pass (\d+)/m.exec(checkRun.stdout);
+    const total = /^# tests (\d+)/m.exec(checkRun.stdout);
+    if (!passed || !total) throw new Error('Missing TAP score');
+    console.log('bugfix score ' + passed[1] + '/' + total[1]);
+    if (checkRun.status !== 0 || passed[1] !== total[1]) {
+      console.log(checkRun.stdout.split(/\r?\n/).filter((line) => /^not ok /.test(line)).join('\n'));
+      process.exitCode = 1;
+    }
+  }
   let web = null;
   if (process.env.BENCH_TASK === 'web' || process.env.BENCH_TASK === 'electron') {
     const isEl = process.env.BENCH_TASK === 'electron';
@@ -140,7 +159,7 @@ Spusť "node test.js" a oprav chyby, dokud test neprojde. Nakonec stručně napi
     for (const [name, ok] of web.steps) console.log(`  ${ok ? '✓' : '✗'} ${name}`);
     if (web.errors?.length) console.log(`  chyby: ${web.errors.slice(0, 3).join(' | ')}`);
     if (web.mainErrors?.length) console.log(`  chyby main: ${web.mainErrors.slice(0, 3).join(' | ')}`);
-  } else {
+  } else if (!bugfix) {
     console.log(`aplikace: ${check}`);
     console.log(`test.js modelu: ${t ? (t.status === 0 ? 'projde' : `neprojde (exit ${t.status})`) : 'chybí'}`);
   }

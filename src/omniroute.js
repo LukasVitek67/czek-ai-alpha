@@ -59,6 +59,25 @@ const NATIVE = {
   deepseek: 'deepseek',
 };
 const NATIVE_IDS = new Set(Object.values(NATIVE));
+
+function nativeCatalogIndex(payload, prefixes) {
+  const index = new Map();
+  for (const entry of (Array.isArray(payload?.data) ? payload.data : [])) {
+    const ref = entry?.id;
+    if (typeof ref !== 'string' || entry.owned_by === 'combo') continue;
+    const slash = ref.indexOf('/');
+    if (slash < 1 || slash === ref.length - 1) continue;
+    const provider = ref.slice(0, slash);
+    if (!prefixes.has(provider)) continue;
+    if (!index.has(provider)) index.set(provider, new Set());
+    index.get(provider).add(ref);
+  }
+  return index;
+}
+
+function catalogSupportsNative(index, prefix, ref) {
+  return index.get(prefix)?.has(ref) ?? true;
+}
 const WIN = process.platform === 'win32';
 
 // Vlastní instalace czek-ai (src/installer.js): OmniRoute v <data>/omniroute-app, přenosný Node v <data>/node.
@@ -196,6 +215,9 @@ const FLAKY_SHARE = 0.25;
 // zablokuje znovu (1 rychlé 429 za REPROBE_MS) – žádný model tak není kvůli jedné odpovědi venku týdny.
 const REPROBE_MS = 30 * 60 * 1000;
 const PAUSE_LOG_MS = 10 * 60 * 1000; // do logu jen pauzy delší než tohle (krátké 429 jsou běžný provoz)
+const SIGN_IN_RE = /sign in to use this model|log ?in to use this model/i; // healExpired()
+const SIGN_IN_PAUSE_MS = 7 * 24 * 3600000;
+const HEAL_EVERY_MS = 60000; // jedno připojení netestovat častěji
 // Pauzy z kontroly čela tierů (probeHeads): OmniRoute zapisuje cooldown jen u některých selhání – timeout ani
 // část 429 se do /api/resilience/model-cooldowns nedostane, takže syncCooldowns() pauzu nevidí a mrtvý model se
 // vrátí do čela combo i do závodu. lokalní pauza = kratší než OmniRoute reprobe (REPROBE_MS), aby se model
@@ -445,10 +467,10 @@ class OmniRoute {
   }
 
   /** Počítá volání API během synchronizace (jen pro souhrnný řádek v logu): počet a součet ms na METHOD cesta. */
-  async api(method, p, body) {
+  async api(method, p, body, timeoutMs) {
     const t0 = Date.now();
     try {
-      return await this.request(method, p, body);
+      return await this.request(method, p, body, timeoutMs);
     } finally {
       if (this.stat) {
         const k = method + ' ' + p.split('?')[0].split('/').map((s, i) => (i === 3 && (/\d/.test(s) || s.length >= 20) ? ':id' : s)).join('/');
@@ -459,13 +481,13 @@ class OmniRoute {
     }
   }
 
-  async request(method, p, body) {
+  async request(method, p, body, timeoutMs = 30000) {
     const r = await fetch(this.url + p, {
       method,
       headers: { accept: 'application/json', 'content-type': 'application/json', 'x-omniroute-cli-token': this.tokenValue || '' },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const text = await r.text();
     let data = null;
@@ -502,7 +524,15 @@ class OmniRoute {
    * Zapíše do OmniRoute poskytovatele, klíče a tierlisty. Idempotentní (uzly/combo Zdarmy se aktualizují,
    * přebytečné se smažou; cizí věci v OmniRoute se nemění).
    */
-  async sync(o) {
+  sync(o) {
+    // Synchronizace mění společné mapy i vzdálené combo. Každá musí doběhnout celá.
+    const previous = this.syncQueue || Promise.resolve();
+    const result = previous.then(() => this.runSync(o));
+    this.syncQueue = result.catch(() => {});
+    return result;
+  }
+
+  async runSync(o) {
     if (!this.ready) throw new Error('OmniRoute neběží');
     const t0 = Date.now();
     this.stat = new Map();
@@ -584,9 +614,16 @@ class OmniRoute {
 
     // tierlisty → combo (priority) + sjednocené modely napříč poskytovateli → combo (lkgp)
     const combosNow = (await this.api('GET', '/api/combos')).combos || [];
+    // OmniRoute can reject a model from its native provider even while our upstream cache still lists it.
+    // A provider with an absent/empty live catalog can still be synchronizing. Only reconcile families with evidence.
+    const nativePrefixes = new Set([...want.values()].filter((w) => w.native).map((w) => w.ref));
+    const liveCatalog = nativePrefixes.size
+      ? await this.api('GET', '/v1/models', undefined, 3500).catch(() => null)
+      : null;
+    const nativeLive = nativeCatalogIndex(liveCatalog, nativePrefixes);
     // id combo (UUID) → název: dynamický katalog pluginu posílá jako model id combo, statický název (závod modelů)
     this.comboIdName = new Map(combosNow.filter((c) => c?.id && c?.name).map((c) => [c.id, c.name]));
-    const defs = [...tiers.tierDefs(settings).map((d) => d.id), 'auto'];
+    const defs = [...tiers.activeTiers(settings).map((d) => d.id), 'auto'];
     this.combos.clear();
     this.comboModels.clear();
     this.comboMeta.clear();
@@ -657,16 +694,17 @@ class OmniRoute {
         const w = want.get(m.provider);
         if (!w || m.tools === false) continue;
         const ref = `${w.ref}/${m.id}`;
+        if (w.native && !catalogSupportsNative(nativeLive, w.ref, ref)) continue;
         if (seenRef.has(ref)) continue;
         seenRef.add(ref);
-        picked.push({ ref, provider: m.provider, id: m.id });
+        picked.push({ ref, provider: m.provider, id: m.id, context: tiers.knownContext(m) });
       }
       const base = picked.slice(0, 60);
       if (!base.length) continue;
       const name = comboName(tid);
       this.combos.set(tid, name);
       const tDef = tiers.tierDefs(settings).find((d) => d.id === tid);
-      const displayName = tDef ? `Tier · ${tDef.name} (${base.length} modelů)` : `Tier · Auto (${base.length} modelů)`;
+      const displayName = tDef ? `Tier · ${tDef.name} (${base.length} modelů)` : `Auto (${base.length} modelů)`;
       upsertCombo(name, base, {
         strategy: 'priority',
         displayName,
@@ -682,9 +720,15 @@ class OmniRoute {
     const unitedList = tiers.uniteModels(models, settings, registry);
     const syncedUnited = [];
     const rawIds = new Set();
+    const availableRef = (w, m) => {
+      const ref = `${w.ref}/${m.id}`;
+      return !w.native || catalogSupportsNative(nativeLive, w.ref, ref) ? ref : null;
+    };
     for (const m of models) {
       const w = want.get(m.provider);
-      if (w && m.usable) rawIds.add(`${w.ref}/${m.id}`);
+      if (!w || !m.usable) continue;
+      const ref = availableRef(w, m);
+      if (ref) rawIds.add(ref);
     }
     this.rawModelIds = [...rawIds];
 
@@ -695,20 +739,25 @@ class OmniRoute {
       for (const m of u.usable) {
         const w = want.get(m.provider);
         if (!w || m.tools === false) continue;
-        const ref = `${w.ref}/${m.id}`;
-        if (seenRef.has(ref)) continue;
+        const ref = availableRef(w, m);
+        if (!ref || seenRef.has(ref)) continue;
         seenRef.add(ref);
         picked.push({ ref, provider: m.provider, id: m.id, providerName: w.prov.p.name || m.provider });
       }
       if (!picked.length) continue;
       const name = u.slug;
+      if (name === 'nemotron-3-ultra-550b') {
+        // Na těchto trasách vrací Nemotron vlastní identitu. Ostatní dostupné varianty zůstávají rezervou.
+        const verified = (p) => p.provider === 'nvidia' || p.provider === 'openrouter';
+        picked.sort((a, b) => Number(verified(b)) - Number(verified(a)));
+      }
       if (wanted.has(name)) continue;
       this.combos.set(name, name);
       this.combos.set('united:' + name, name);
       const provNames = picked.map((p) => p.providerName).join(', ');
       const displayName = `${u.title} · ${picked.length}× (${provNames})`.slice(0, 180);
       upsertCombo(name, picked, {
-        strategy: 'lkgp',
+        strategy: name === 'nemotron-3-ultra-550b' ? 'priority' : 'lkgp',
         displayName,
         description: 'zdarma-united',
         context_length: u.context,
@@ -872,7 +921,9 @@ class OmniRoute {
       }
       const recent = now - t <= (st === 402 ? CREDIT_WINDOW_MS : DEAD_WINDOW_MS);
       if ([401, 402, 403].includes(st)) { if (recent && !(t < (this.keyChangedAt?.get(prov) || 0))) deadProviders.add(prov); }
-      else if (st === 404) { if (recent) deadModels.add(this.matchKey(key)); }
+      else if (st === 404 || (st === 400 && r.routeGone === true)) {
+        if (recent) deadModels.add(this.matchKey(key));
+      }
       // nezačal odpovídat (NVIDIA DeepSeek V4.1 Flash: 504 po 110 s celé odpoledne; od FETCH_TIMEOUT_MS 45 s ho
       // OmniRoute loguje jako 499 „Request aborted“). Počítá se řada bez úspěchu mezi: přetížený model, který
       // mezitím odpovídá (GLM 4.7 Flash visel 13× za 2 dny, 263× odpověděl), se úspěchem vynuluje.
@@ -904,7 +955,9 @@ class OmniRoute {
     for (const r of list) {
       if (!r || isTestRow(r) || !Number.isFinite(Date.parse(r.timestamp))) continue;
       const k = histKey(r);
-      this.callHist.set(k, { id: k, timestamp: r.timestamp, provider: r.provider, model: r.model, status: r.status, duration: r.duration });
+      const error = typeof r.error === 'string' ? r.error : r.error?.message;
+      const routeGone = Number(r.status) === 400 && GONE_RE.test(String(error || ''));
+      this.callHist.set(k, { id: k, timestamp: r.timestamp, provider: r.provider, model: r.model, status: r.status, duration: r.duration, routeGone });
     }
     for (const [id, r] of this.callHist) if (!(now - Date.parse(r.timestamp) <= HANG_HISTORY_MS)) this.callHist.delete(id);
     const hist = [...this.callHist.values()];
@@ -1154,12 +1207,13 @@ class OmniRoute {
    * Pořadí výběru: spolehlivý a nový model → spolehlivý → nespolehlivý a nový model → ostatní.
    * Vrací řetězce modelů pro OmniRoute (jako v combo); [] = nezávodit.
    */
-  raceCandidates(comboName, n, racers = n) {
+  raceCandidates(comboName, n, racers = n, inputTokens = 0) {
     const base = this.baseLists.get(comboName) || this.baseLists.get(this.comboIdName?.get(comboName));
     if (!base || !base.length || !(n >= 2)) return [];
     // model v pauze OmniRoute by OmniRoute odmítl hned (429 model_cooldown) – ani jako náhradník (syncCooldowns)
     // směrovače nástrojů (…/toolcall) z uložených combo a seznamů z minula: k práci agenta nejsou (~128 tokenů výstupu, živý test 10. 12.)
-    const arranged = this.arrange(base).filter((x) => !this.isPaused(x) && !/\/toolcall(:free)?$/i.test(String(x.id)));
+    const arranged = this.arrange(base).filter((x) => !this.isPaused(x) && !/\/toolcall(:free)?$/i.test(String(x.id))
+      && (!inputTokens || !x.context || x.context >= inputTokens + 1024));
     const bad = (x) => (this.flaky || new Set()).has(`${x.provider}/${x.id}`) || (this.crowd || new Set()).has(`${x.provider}/${x.id}`) || (this.limited || new Set()).has(`${x.provider}/${x.id}`) || this.isSlow(x);
     // stejný model u různých poskytovatelů: „nvidia/nemotron-3-ultra-550b-a55b:free“ = „nemotron-3-ultra-550b-a55b“
     const fam = (x) => String(x.id).toLowerCase().split('/').pop().replace(/:[a-z-]+$/, '');
@@ -1188,6 +1242,28 @@ class OmniRoute {
     const sorted = [...eligible, ...out.filter((r) => !top.has(r))];
     out.splice(0, out.length, ...sorted);
     out.racers = eligible.length || Math.min(racers, out.length); // žádný spolehlivý → závodí první jako dřív
+    // málo poskytovatelů (ostatní v pauze/mrtví) → na konec i druhý a třetí model téhož poskytovatele jako náhradník,
+    // až do požadovaného součtu (A3, IT 3). Živě 9.–10. 12. (zavod-steps.json, 971 kroků): velikost poolu se rovná
+    // počtu poskytovatelů s živým modelem (jeden model na poskytovatele) a ve 66 % závodů bylo jen 2–3 modely; po jejich
+    // selhání celé combo (150–200 s). Náhradník smějí být i nespolehlivé/limitované/pomalé – arrange() už vyhodilo
+    // mrtvé a v pauze. Z.ai zůstává venku (1 souběžný dotaz). Kill switch ZDARMA_RACE_DEEPRES=0 = staré chování
+    // (nejvýš 3, jen spolehlivé, jeden navíc na poskytovatele).
+    const deepRes = process.env.ZDARMA_RACE_DEEPRES !== '0';
+    const second = new Set(); // staré chování: jeden navíc na poskytovatele
+    const extra = new Map();  // deepRes: nejvýš dva navíc na poskytovatele
+    for (const x of arranged) {
+      if (out.length >= (deepRes ? n : Math.min(n, 3))) break;
+      if (out.includes(x.ref) || x.provider === 'zai') continue; // Z.ai: 1 souběžný dotaz
+      if (deepRes) {
+        const c = extra.get(x.provider) || 0;
+        if (c >= 2) continue;
+        extra.set(x.provider, c + 1);
+      } else {
+        if (second.has(x.provider) || bad(x)) continue;
+        second.add(x.provider);
+      }
+      out.push(x.ref);
+    }
     // pořadí = pořadí průchodů (v každém pořadí combo): závodí prvních n, další jsou náhradníci (src/race.js)
     return out.length >= 2 ? out : [];
   }
@@ -1514,6 +1590,42 @@ class OmniRoute {
   }
 
   /**
+   * Po 401 od JEDNOHO modelu, který chce přihlášení, označí OmniRoute celé připojení bez klíče za „expired“ a všechny
+   * jeho modely pak vrací 401 do dalšího testu připojení. Živě 10. 12.: kontrola čela zkusila kilo/recursive/flint-v1.1
+   * (21:24) → celé Kilo mrtvé, i beam-contributor s odpovědí za 2 s; ruční test připojení ho hned oživil.
+   * Model, který přihlášení chtěl, jde na 7 dní do pauzy a připojení se znovu otestuje (levný test bez generování).
+   * Jiné chyby klíče (neplatný, prošlý) se neřeší. Vrací { healed, paused }.
+   */
+  async healExpired(now = Date.now()) {
+    const conns = (await this.api('GET', '/api/providers?limit=500'))?.connections || [];
+    const bad = conns.filter((c) => c.id && String(c.testStatus || c.test_status) === 'expired' && SIGN_IN_RE.test(String(c.lastError || c.last_error || ''))
+      && now - (this.healedAt?.get(c.id) || 0) >= HEAL_EVERY_MS);
+    if (!bad.length) return { healed: 0, paused: [] };
+    const rows = await this.api('GET', '/api/usage/call-logs?limit=300').catch(() => []);
+    const paused = [];
+    let healed = 0;
+    for (const c of bad) {
+      for (const r of Array.isArray(rows) ? rows : []) {
+        if (r?.connectionId !== c.id || Number(r.status) !== 401 || !r.model || !SIGN_IN_RE.test(String(r.error || ''))) continue;
+        const prov = this.nodeToProvider.get(r.provider) || r.provider;
+        const key = `${prov}/${r.model}`;
+        if ((this.probePaused.get(key)?.until || 0) > now) continue;
+        const ref = `${NATIVE_IDS.has(r.provider) || !this.nodeToProvider.has(r.provider) ? r.provider : PREFIX + prov}/${r.model}`;
+        this.probePaused.set(key, { until: now + SIGN_IN_PAUSE_MS, status: 401, ref, since: now });
+        paused.push(key);
+      }
+      (this.healedAt ||= new Map()).set(c.id, now);
+      try {
+        const t = await this.api('POST', '/api/providers/' + encodeURIComponent(c.id) + '/test', {});
+        if (t?.valid !== false) healed++;
+      } catch (e) { this.log(`OmniRoute: připojení nejde znovu otestovat: ${e.message}`); }
+    }
+    if (paused.length) { this.keyHashesDirty = true; this.saveHashes(); }
+    if (healed || paused.length) this.log(`OmniRoute: připojení označené za neplatné kvůli modelu s přihlášením → znovu otestováno (${healed}), bez přihlášení nejde: ${paused.join(', ') || '?'}`);
+    return { healed, paused };
+  }
+
+  /**
    * Pauzy modelů, které teď drží OmniRoute (GET /api/resilience/model-cooldowns: provider = id uzlu, model,
    * remainingMs, reason) → this.paused (klíč Zdarmy prov/model). Pauzu, kterou czek-ai vidí déle než reprobeMs,
    * v OmniRoute smaže (model se zkusí znovu). Vrací { paused, reprobed }.
@@ -1585,4 +1697,4 @@ class OmniRoute {
   }
 }
 
-module.exports = { OmniRoute, find, findPlugin, findNode, setLocal, splitChatUrl, comboName, PREFIX, NATIVE, isTestRow };
+module.exports = { OmniRoute, find, findPlugin, findNode, setLocal, splitChatUrl, comboName, PREFIX, NATIVE, isTestRow, nativeCatalogIndex, catalogSupportsNative };

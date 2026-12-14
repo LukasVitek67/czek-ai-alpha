@@ -2,6 +2,9 @@
 'use strict';
 const assert = require('assert');
 const { patchBundle, isMainBundle } = require('../src/ocPatch');
+const cleanup = 'a.objectStore("blobs").openKeyCursor();u.addEventListener("success",()=>{const d=u.result;d&&(c.has(String(d.key))||d.delete(),d.continue())})';
+assert.equal(patchBundle(cleanup).code, cleanup.replace('openKeyCursor', 'openCursor'));
+assert.equal(patchBundle(cleanup.replace('blobs', 'other')).code, cleanup.replace('blobs', 'other'));
 
 // Tvar kódu z OpenCode 1.19.x (zkrácený): minifikované názvy obsahují i "$".
 const src = 'function B2(){const e=rr();return r=>{if(C$e(e.platform,r.server)==="native"&&e.platform==="desktop"){e.openDirectoryPickerDialog({title:r.title,multiple:r.multiple}).then(r.onSelect);return}n.show(()=>f(_$e,se(r,{onSelect:s})),o)}}';

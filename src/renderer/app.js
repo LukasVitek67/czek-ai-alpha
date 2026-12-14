@@ -746,7 +746,7 @@ const STRENGTH_LABEL = { max: 'Max', high: 'High', mid: 'Mid', low: 'Low' };
 
 async function loadTiers(force) {
   T.data = await window.api.getTiers(force);
-  if (!T.data.tiers.some((x) => x.id === T.sel)) T.sel = T.data.tiers[0]?.id || 'max';
+  if (T.sel !== 'auto' && !T.data.tiers.some((x) => x.id === T.sel)) T.sel = T.data.tiers[0]?.id || 'max';
   $('#optOnlyTiers').checked = T.data.onlyTiers;
   $('#optOcProviders').checked = S.settings.ocProviders !== false;
   if (document.activeElement !== $('#optPrefer')) $('#optPrefer').value = (S.settings.preferFamilies || []).join(', ');
@@ -762,6 +762,18 @@ async function saveTier(id, patch) {
     const isCustom = def ? def.custom : !!patch.custom;
     const base = cur[id] || (isCustom ? { custom: true, name: def?.name || t('tiers.custom'), models: [] } : {});
     cur[id] = { ...base, ...patch };
+    if (!def && isCustom) {
+      const slots = T.data.tiers.filter((item) => !['max', 'high', 'low'].includes(item.id));
+      const keep = slots.find((item) => item.custom) || slots[0];
+      for (const key of Object.keys(cur)) {
+        if (cur[key].active) {
+          cur[key] = { ...cur[key] };
+          delete cur[key].active;
+        }
+      }
+      if (keep) cur[keep.id] = { ...cur[keep.id], active: true };
+      cur[id].active = true;
+    }
   }
   S.settings = await window.api.setSettings({ tiers: cur });
   await loadTiers();
@@ -774,6 +786,9 @@ function renderTiers() {
   if (!T.data) return;
   const tabs = $('#tierTabs');
   tabs.replaceChildren();
+  const auto = el('button', 'tier-tab' + (T.sel === 'auto' ? ' on' : ''), 'Auto');
+  auto.onclick = () => { T.sel = 'auto'; renderTiers(); };
+  tabs.append(auto);
   for (const tier of T.data.tiers) {
     const b = el('button', 'tier-tab' + (tier.id === T.sel ? ' on' : ''));
     b.append(el('span', null, tier.name), el('span', 'cnt', String(tier.keys.filter((k) => modelInfo(k)).length)));
@@ -787,11 +802,36 @@ function renderTiers() {
     await saveTier(id, { custom: true, name: t('tiers.custom'), models: [] });
     setTimeout(() => $('#tierName')?.select(), 30);
   };
-  tabs.append(add);
+  if (T.data.tiers.filter((item) => item.custom).length < 2) tabs.append(add);
 
   const tier = T.data.tiers.find((x) => x.id === T.sel);
   const box = $('#tierEdit');
   box.replaceChildren();
+  if (T.sel === 'auto') {
+    box.append(el('strong', null, t('tier.auto')), el('p', 'muted', t('tier.routing')));
+    const optional = (T.data.profiles || []).filter((p) => !['max', 'high', 'low'].includes(p.id));
+    const slots = optional.filter((p) => T.data.tiers.some((d) => d.id === p.id));
+    if (slots.length) box.append(el('p', 'muted', t('tiers.slots')));
+    slots.forEach((slot, index) => {
+      const label = el('label', null, t('tiers.slot', { n: index + 1 }) + ' ');
+      const select = el('select');
+      for (const p of optional) {
+        if (p.id === slot.id || !slots.includes(p)) select.add(new Option(p.name, p.id));
+      }
+      select.value = slot.id;
+      select.onchange = async () => {
+        select.disabled = true;
+        const tiers = structuredClone(S.settings.tiers || {});
+        for (const item of Object.values(tiers)) delete item.active;
+        for (const s of slots) (tiers[s === slot ? select.value : s.id] ||= {}).active = true;
+        S.settings = await window.api.setSettings({ tiers });
+        await loadTiers();
+      };
+      label.append(select);
+      box.append(label);
+    });
+    return;
+  }
   if (!tier) return;
 
   const head = el('div', 'tier-head');
@@ -1385,7 +1425,7 @@ function renderProviders() {
         kr.append(del);
       }
     }
-    const get = el('button', 'link', p.local ? t('prov.download') : t('prov.getKey'));
+    const get = el('button', 'link', p.local && !p.needsKey ? t('prov.download') : t('prov.getKey'));
     get.onclick = () => window.api.openExternal(p.keyUrl);
     const test = el('button', 'btn small', t('common.test'));
     const res = el('div', 'test');

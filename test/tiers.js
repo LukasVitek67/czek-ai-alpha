@@ -109,3 +109,36 @@ console.log('tiers OK');
   assert.equal(reg2.unitedOrder('kimi-k3', sample)[0].key, 'nvidia/moonshotai/kimi-k3.1-pro');
   console.log('tiers proven OK');
 }
+
+{
+  const catalog = Array.from({ length: 65 }, (_, i) => ({
+    id: 'kimi-k2.6-' + i, provider: 'one', key: 'one/' + i, usable: true, tools: true, context: 64000,
+  }));
+  const extra = { id: 'other', provider: 'freellmapi', key: 'freellmapi/other', usable: true, tools: true, context: 512000 };
+  catalog.push(extra);
+  const position = (id) => t.order(id, catalog, {}, reg).findIndex((m) => m.key === extra.key);
+  assert.equal(position('max'), 8);
+  assert.equal(position('mid'), 0);
+  assert.equal(position('unlimited'), 0);
+  const reserve = { id: 'gemini-3.1-flash-lite', provider: 'gemini', key: 'gemini/gemini-3.1-flash-lite', usable: true, tools: true, context: 128000 };
+  const withReserve = t.order('max', [...catalog, reserve], {}, reg).map((m) => m.key);
+  assert.deepEqual(withReserve.slice(0, 8), t.order('max', catalog, {}, reg).slice(0, 8).map((m) => m.key));
+  assert.equal(withReserve[8], reserve.key);
+  const manual = { tiers: { max: { models: catalog.map((m) => m.key) } } };
+  assert.deepEqual(t.order('max', catalog, manual, reg).map((m) => m.key), manual.tiers.max.models);
+  assert.equal(t.activeTiers({}).length + 1, 6);
+  assert.equal(t.activeTiers(s).length + 1, 6);
+  const restored = { tiers: t.sanitize({ ...s.tiers, mid: { active: true }, unlimited: { active: true } }) };
+  assert.deepEqual(t.activeTiers(restored).map((d) => d.id), ['max','high','mid','low','unlimited']);
+  assert.ok(t.isTier('c-x', restored));
+  assert.ok(block.models.auto);
+  const route = (content, tokens = 500) => t.routeAuto([{ role: 'user', content }], false, tokens);
+  assert.equal(route('Fix failing tests'), 'high');
+  assert.equal(route('Trace the flow'), 'mid');
+  assert.equal(t.routeAuto([{ role: 'system', content: [{ type: 'text', text: '# czek-ai preset: Zpětná analýza' }] }], true, 500), 'mid');
+  assert.equal(route('Translate this'), 'low');
+  assert.equal(route('Translate this', 60000), 'mid');
+  assert.equal(route('Design a scheduler'), 'max');
+  assert.ok(t.activeTiers(s).some((d) => d.id === 'c-x'));
+  console.log('FreeLLMAPI position', position('max') + 1);
+}

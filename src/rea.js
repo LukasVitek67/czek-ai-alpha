@@ -120,7 +120,15 @@ function createManager(deps) {
         state = 'installing';
         job = run().catch((e) => { state = 'error'; msg = e.message; log('[rea] selhalo:', e.message); }).finally(() => { job = null; if (state === 'installing') state = 'idle'; });
       }
-      if (waitMs > 0) await Promise.race([job, new Promise((r) => setTimeout(r, waitMs))]);
+      if (waitMs > 0) {
+        let timer;
+        try {
+          const timeout = new Promise((resolve) => { timer = setTimeout(resolve, waitMs); });
+          await Promise.race([job, timeout]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
       if (state === 'ready') return { state: 'ready', node, script: scriptOf(deps.dataDir) };
       if (state === 'error') { const m = msg; if (!job) { state = 'idle'; msg = ''; } return { state: 'error', msg: m }; }
       return { state: 'installing', msg };

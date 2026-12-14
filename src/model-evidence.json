@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-09T02:27:29.738Z",
+ "updated": "2026-12-13T04:59:11.794Z",
  "maxAgeDays": 45,
  "minRate": 0.5,
  "models": {
@@ -10,6 +10,13 @@
     "fixture": "bugfix-5files",
     "at": "2026-11-08T12:00:00Z",
     "source": "test/capture-opencode.js bugfix (8/8, 6 kroků), komentář src/providers.js"
+   },
+   {
+    "ok": true,
+    "wallS": 340.7,
+    "fixture": "bugfix",
+    "at": "2026-12-13T04:42:04.288Z",
+    "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-kilo-stealth_glyph-cluster.json"
    }
   ],
   "beam-free": [
@@ -238,6 +245,13 @@
     "fixture": "bugfix",
     "at": "2026-12-05T17:35:27.917Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-nemotron-3-ultra-550b-IT39-run1.json"
+   },
+   {
+    "ok": true,
+    "wallS": 250.6,
+    "fixture": "bugfix",
+    "at": "2026-12-13T04:08:14.579Z",
+    "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-kilo-nvidia_nemotron-3-ultra-550b-a55b_free.json"
    }
   ],
   "north-mini-code": [
@@ -256,6 +270,13 @@
     "fixture": "feature",
     "at": "2026-11-19T20:00:00Z",
     "source": "docs/research/2026-11-19-audit/results/feature-0.15.17-gemini-3-6-flash.json"
+   },
+   {
+    "ok": true,
+    "wallS": 85.1,
+    "fixture": "bugfix",
+    "at": "2026-12-13T04:03:47.804Z",
+    "source": "docs/research/model-evidence-runs/2026-12-13/czek-bugfix-zdarma-max-weekly.json"
    }
   ],
   "gemini-3-flash-preview": [
@@ -621,6 +642,14 @@
     "fixture": "bugfix",
     "at": "2026-12-01T13:22:53.024Z",
     "source": "docs/research/model-evidence-runs/2026-12-01/e2e-bugfix-nvidia-moonshotai_kimi-k3.1-pro.json"
+   },
+   {
+    "ok": false,
+    "wallS": 610.8,
+    "fixture": "bugfix",
+    "at": "2026-12-13T04:12:28.096Z",
+    "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-nvidia-moonshotai_kimi-k3.1-pro.json",
+    "slow": true
    }
   ],
   "glm-5.3-flash": [
@@ -638,6 +667,14 @@
     "fixture": "bugfix",
     "at": "2026-12-01T13:32:50.240Z",
     "source": "docs/research/model-evidence-runs/2026-12-01/e2e-bugfix-nvidia-z-ai_glm-5.3-flash.json"
+   },
+   {
+    "ok": false,
+    "wallS": 901,
+    "fixture": "bugfix",
+    "at": "2026-12-13T04:22:41.720Z",
+    "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-nvidia-z-ai_glm-5.3-flash.json",
+    "slow": true
    }
   ],
   "nemotron-3.5-bolt-e4b": [
@@ -876,6 +913,20 @@
     "fixture": "bugfix",
     "at": "2026-12-05T13:52:55.297Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-beam-contributor-run2.json"
+   },
+   {
+    "ok": true,
+    "wallS": 80.1,
+    "fixture": "feature",
+    "at": "2026-12-13T04:01:36.325Z",
+    "source": "docs/research/model-evidence-runs/2026-12-13/czek-feature-zdarma-max-weekly.json"
+   },
+   {
+    "ok": true,
+    "wallS": 60.4,
+    "fixture": "project",
+    "at": "2026-12-13T04:06:00.551Z",
+    "source": "docs/research/model-evidence-runs/2026-12-13/czek-project-zdarma-max-weekly.json"
    }
   ],
   "flint": [
@@ -954,6 +1005,15 @@
     "fixture": "bugfix",
     "at": "2026-12-09T00:04:52.339Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-openrouter__recursive_flint-latest_free-IT78-repro.json"
+   }
+  ],
+  "glm-4.6v-flash": [
+   {
+    "ok": false,
+    "wallS": 515.8,
+    "fixture": "bugfix",
+    "at": "2026-12-13T04:50:33.994Z",
+    "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-zai-glm-4.6v-flash.json"
    }
   ]
  }

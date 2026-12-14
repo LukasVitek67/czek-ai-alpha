@@ -3,7 +3,8 @@
 //     i když instance vznikne dřív, než si OpenCode balík doinstaluje) a nástroj omniroute_sync_models není;
 //  2) combo zdarma-* / auto/* má výstup COMBO_OUTPUT (plugin jinak hlásí minimum přes členy, 8192) → max_tokens;
 //  3) skillsAllow: v systémovém promptu jsou jen povolené skills (soukromé skills uživatele a caveman ne);
-//     pravidlo permission.skill, které si uživatel napsal sám, se nemění; null = bez omezení.
+//     pravidlo permission.skill, které si uživatel napsal sám, se nemění; null = bez omezení;
+//  4) bez omezení se přesto nenabízí cizí skill jen na ruční vyvolání (disable-model-invocation: true).
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -45,10 +46,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const skills = require('../src/skills');
   const bundle = path.join(__dirname, '..', 'skills');
   const allow = [...skills.bundled(bundle).filter((n) => !/^(caveman|cavecrew)/.test(n)), 'customize-opencode'];
-  const write = (skillsAllow) => oc.writeConfig(0, [], { omniUrl: upUrl, omniKey: 'sk-test-local', onlyTiers: true, routed: [], caveman: true, cavemanSkill: path.join(bundle, 'caveman', 'SKILL.md'), skillsAllow });
+  const write = (skillsAllow, skillsDeny) => oc.writeConfig(0, [], { omniUrl: upUrl, omniKey: 'sk-test-local', onlyTiers: true, routed: [], caveman: true, cavemanSkill: path.join(bundle, 'caveman', 'SKILL.md'), skillsAllow, skillsDeny });
   write(allow);
   const cfgDir = path.join(env.XDG_CONFIG_HOME, 'opencode');
   skills.sync({ bundleDir: bundle, targetDir: path.join(cfgDir, 'skills'), version: 'test' });
+  fs.mkdirSync(path.join(cfgDir, 'skills', 'jen-rucne'), { recursive: true });
+  fs.writeFileSync(path.join(cfgDir, 'skills', 'jen-rucne', 'SKILL.md'), '---\nname: jen-rucne\ndescription: test skill\ndisable-model-invocation: true\n---\ntext\n');
 
   // 1) kopie pluginu bez závislosti
   const entry = path.join(cfgDir, 'plugins', 'omniroute', 'dist', 'index.js');
@@ -74,7 +77,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const chat = seen.find((j) => (j.tools || []).length);
     assert.ok(chat, 'agent request reached the model');
     const sys = chat.messages.filter((m) => m.role === 'system').map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n');
-    return { chat, sys, names: [...sys.matchAll(/<skill>\s*<name>([^<]*)<\/name>/g)].map((m) => m[1]) };
+    return { chat, sys, // czek-guard seznam zkracuje na „- jméno: popis“ (src/guard/skilllist.mjs), krátký nechává jako XML
+      names: [...sys.matchAll(/<skill>\s*<name>([^<]*)<\/name>/g), ...((/<available_skills>([\s\S]*?)<\/available_skills>/.exec(sys) || [])[1] || '').matchAll(/^- ([a-z0-9:_-]+)(?::|$)/gim)].map((m) => m[1]) };
   };
   let child = start();
   try {
@@ -103,6 +107,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     child = start(); await upWait();
     const b = await ask();
     assert.ok(b.names.length > a.names.length && b.names.some((n) => /^caveman/.test(n)), 'unrestricted lists more skills');
+    assert.ok(b.names.includes('jen-rucne'), 'OpenCode itself ignores disable-model-invocation');
+
+    // bez omezení, ale cizí skill jen na ruční vyvolání se modelu nenabízí; ostatní zůstanou
+    await stop(child);
+    const deny = skills.manualOnly([path.join(cfgDir, 'skills')]).filter((n) => !skills.bundled(bundle).includes(n));
+    assert.deepStrictEqual(deny, ['jen-rucne']);
+    write(null, deny);
+    child = start(); await upWait();
+    const c = await ask();
+    assert.ok(!c.names.includes('jen-rucne'), 'manual-only skill hidden');
+    assert.strictEqual(c.names.length, b.names.length - 1, 'everything else still listed');
 
     // vlastní pravidlo uživatele se nepřepisuje
     const own = { '*': 'allow', remotion: 'deny' };

@@ -14,7 +14,7 @@ import { browserTools } from './browser.mjs';
 import { webaiTool } from './webai.mjs';
 import { codeModeTools } from './codemode.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
-import { loadPresets, presetBlock, isTitleRequest, loadExtras, extrasOf, extraBlock } from './presets.mjs';
+import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock } from './presets.mjs';
 import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 import { originNote } from './origin.mjs';
@@ -192,13 +192,6 @@ export const CzekGuard = async (ctx, options) => {
   const teacherSeen = new Map(); // sessionID → naposledy použitý stav (log jen při změně)
   const extrasFile = opts.extrasFile; // jen pro testy (jinak preset-extras.json vedle pluginu)
   const extrasAdopted = new Map(); // sessionID → přidané presety z rozepsaného chatu (pending)
-  const skillsRead = new Map();
-  const missingPresetSkills = (id) => {
-    if (!presetOf.has(id) && !Object.keys(presets).length) return [];
-    const agents = [presetOf.get(id), ...extrasOf(loadExtras(extrasFile), id, extrasAdopted)];
-    const required = new Set(agents.flatMap((agent) => presets[agent]?.skills || []));
-    return [...required].filter((name) => !skillsRead.get(id)?.has(name));
-  };
   const extrasSeen = new Map(); // sessionID → naposledy zalogovaná kombinace
   const autoContinue = (id, la, why = 'length') => {
     if (!la.providerID || !la.modelID) return;
@@ -227,16 +220,13 @@ export const CzekGuard = async (ctx, options) => {
       : why === 'announced' ? `relace ${id}: model oznámil další krok, ale skončil bez nástroje → posílám výzvu pokračovat (${recent.length + 1}. za 10 min)`
       : why === 'lazy' ? `relace ${id}: model kus práce přehodil na uživatele („${la.lazyPhrase}“) → posílám výzvu to dodělat (${recent.length + 1}. za 10 min)`
       : why === 'tooltext' ? `odpověď relace ${id} obsahovala volání nástroje jako text → posílám výzvu zavolat ho správně (${recent.length + 1}. za 10 min)`
-      : why === 'skills' ? `relace ${id}: preset má nenačtené skills → vyžaduji pokračování`
       : why === 'zen' ? `free model Zen v relaci ${id} skončil (${la.zenWhy}) → pokračuji na tieru Max ${model.providerID}/${model.modelID} (${recent.length + 1}. za 10 min)`
       : why === 'stalled' ? `model v relaci ${id} zmlkl uprostřed odpovědi (závod modelů krok ukončil) → posílám pokračování (${recent.length + 1}. za 10 min)`
       : why === 'toolval' ? `relace ${id}: předchozí volání nástroje odmítl provider (validace schématu / nástroj není k dispozici) → posílám výzvu zopakovat ho správně (${recent.length + 1}. za 10 min)`
       : why === 'compaction' ? `relace ${id} po kompresi (falešné přetečení, syntetická zpráva vypnuta) zůstala stát → posílám pokračování se shrnutím (${recent.length + 1}. za 10 min)`
       : why === 'broken' ? `relace ${id} skončila, ale projekt nejde přeložit (${errs} chyb po posledním editu) → posílám pokračování (${recent.length + 1}. za 10 min)`
         : `odpověď relace ${id} skončila limitem výstupu → posílám pokračování (${recent.length + 1}. za 10 min)`, { session: id, ...model, agent: la.agent, count: recent.length + 1, why, ...(why === 'broken' ? { errors: errs } : {}) });
-    const text = why === 'skills'
-      ? `Continue the user task after reading these remaining preset skills with the skill tool: ${missingPresetSkills(id).join(', ')}.`
-      : why === 'zen' ? ZEN_TEXT(la.zenWhy) : why === 'promised' ? PROMISED_TEXT : why === 'announced' ? ANNOUNCED_TEXT : why === 'lazy' ? LAZY_TEXT(la.lazyPhrase) : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
+    const text = why === 'zen' ? ZEN_TEXT(la.zenWhy) : why === 'promised' ? PROMISED_TEXT : why === 'announced' ? ANNOUNCED_TEXT : why === 'lazy' ? LAZY_TEXT(la.lazyPhrase) : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
     // zprávu, kterou guard sám odesílá, si zapamatuj: chat.message na ni nesmí přepsat askOf (IT 17)
     const own = (guardSent.get(id) || []).filter((g) => now - g.at < 600000).slice(-4);
     guardSent.set(id, [...own, { text, at: now }]);
@@ -469,12 +459,8 @@ export const CzekGuard = async (ctx, options) => {
       if (input?.sessionID) {
         const extra = extrasOf(loadExtras(extrasFile), input.sessionID, extrasAdopted).filter((x) => x !== a && presets[x]);
         for (const x of extra) output.system.push(extraBlock(presets[x], p));
-        if (p || extra.length) {
-          const missing = missingPresetSkills(input.sessionID);
-          output.system[output.system.length - 1] += missing.length
-            ? `\n\nPreset skill checklist, still unread: ${missing.join(', ')}.`
-            : '\n\nPreset skill checklist complete for this session. Use their guidance.';
-        }
+        const names = new Set([...(p?.skills || []), ...extra.flatMap((x) => presets[x].skills)]);
+        if (names.size) output.system[output.system.length - 1] += '\n\n' + presetSkillsBlock(names, opts.presetsFile, opts.userSkills);
         const key = extra.join('+');
         if ((extrasSeen.get(input.sessionID) || '') !== key) {
           glog('preset-combo', `relace ${input.sessionID}: ${extra.length ? 'kombinace ' + [p?.name, ...extra.map((x) => presets[x].name)].filter(Boolean).join(' + ') : 'bez přidaných presetů'}`, { session: input.sessionID, primary: p?.id || null, extras: extra.map((x) => presets[x].id) });
@@ -503,10 +489,6 @@ export const CzekGuard = async (ctx, options) => {
     // B6: popisy bash/compress/task (10 860 znaků dohromady) jsou verbose → zkrácené popisy stejné sémantiky.
     'tool.definition': async (input, output) => toolDescHook(input, output),
     'tool.execute.before': async (input, output) => {
-      if (['edit', 'write', 'apply_patch', 'multiedit', 'bash'].includes(input.tool)) {
-        const missing = missingPresetSkills(input.sessionID);
-        if (missing.length) throw new Error(`Read these preset skills with the skill tool before editing or running shell commands: ${missing.join(', ')}`);
-      }
       pending.set(input.callID, output.args);
       if (pending.size > 200) pending.delete(pending.keys().next().value);
       const g = guardOf(input.sessionID, opts);
@@ -559,14 +541,6 @@ export const CzekGuard = async (ctx, options) => {
     'tool.execute.after': async (input, output) => {
       const args = input.args ?? pending.get(input.callID);
       pending.delete(input.callID);
-      if (input.tool === 'skill' && args?.name && typeof output.output === 'string' && output.output.trim()) {
-        const name = args.name;
-        if (missingPresetSkills(input.sessionID).includes(name)) {
-          if (!skillsRead.has(input.sessionID)) skillsRead.set(input.sessionID, new Set());
-          skillsRead.get(input.sessionID).add(name);
-          if (skillsRead.size > 200) skillsRead.delete(skillsRead.keys().next().value);
-        }
-      }
       const g = guardOf(input.sessionID, opts);
       const short = g.shrink(input.tool, args, output.output);
       if (short != null && typeof output.output === 'string') { glog('shrink', `výstup ${input.tool} zkrácen pro model`, { session: input.sessionID, tool: input.tool, original: output.output, shortened: short }); output.output = short; }
@@ -675,7 +649,6 @@ export const CzekGuard = async (ctx, options) => {
             const ask = askOf.get(id);
             const lazy = text != null && ask?.action && !ask.lazySent && la.agent !== 'plan' && !la.summary ? lazyEnding(text) : null;
             if (text != null && TOOL_AS_TEXT.test(text)) autoContinue(id, la, 'tooltext');
-            else if (!la.summary && (text == null || !/\?\s*$/.test(text)) && missingPresetSkills(id).length) autoContinue(id, la, 'skills');
             // smyčka /ralph: dokud model nepotvrdí DONE, další kolo (má vlastní strop kol); shrnutí historie není odpověď
             else if (ralph.has(id) && !la.summary) ralphNext(id, la, rec && rec.messageID === la.id ? [...rec.texts.values()].join(' ') : '');
             // úkol od uživatele, celé kolo bez nástroje, odpověď „hotovo/tady to máš“ nebo kód v chatu (ne otázka, ne odmítnutí)

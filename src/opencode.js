@@ -748,11 +748,18 @@ function applyPresets(cfg, on, available = null, custom = []) {
   const agents = cfg.agent && typeof cfg.agent === 'object' ? { ...cfg.agent } : {};
   for (const [k, v] of Object.entries(agents)) if (typeof v?.description === 'string' && v.description.startsWith(PRESET_MARK)) delete agents[k];
   const data = {};
+  const skillRules = typeof cfg.permission === 'string' ? cfg.permission : cfg.permission?.skill ?? cfg.permission?.['*'];
+  const permitted = (name) => {
+    if (!skillRules || skillRules === 'allow') return true;
+    if (typeof skillRules !== 'object') return false;
+    const rule = Object.entries(skillRules).findLast(([pattern]) => path.matchesGlob(name, pattern));
+    return rule?.[1] === 'allow';
+  };
   if (on) {
     for (const p of presetsData('en', custom)) {
       if (!p.plan || p.agent === 'build' || p.agent === 'plan' || agents[p.agent]) continue;
       agents[p.agent] = { mode: 'primary', description: `${PRESET_MARK} ${p.nameEn} – ${p.descEn}` };
-      data[p.agent] = { id: p.id, name: p.nameEn, skills: available ? p.skills.filter((s) => available.has(s)) : p.skills, ...(p.core ? { core: p.core } : {}), plan: p.plan };
+      data[p.agent] = { id: p.id, name: p.nameEn, skills: p.skills.filter((s) => (!available || available.has(s)) && permitted(s)), ...(p.core ? { core: p.core } : {}), plan: p.plan };
     }
   }
   if (Object.keys(agents).length) cfg.agent = agents; else delete cfg.agent;

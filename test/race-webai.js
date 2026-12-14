@@ -38,7 +38,7 @@ const fake = http.createServer((req, res) => {
     const timers = [];
     const later = (ms, fn) => timers.push(setTimeout(fn, ms));
     res.on('close', () => timers.forEach(clearTimeout));
-    if (b.status) { later(b.delay || 0, () => { done = true; res.writeHead(b.status, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'fake ' + b.status } })); }); return; }
+    if (b.status) { later(b.delay || 0, () => { done = true; res.writeHead(b.status, { 'content-type': 'application/json', 'retry-after': '93' }); res.end(JSON.stringify({ error: { message: b.message || 'fake ' + b.status } })); }); return; }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.write(sse(role));
     later(b.delay, () => {
@@ -69,7 +69,7 @@ const proxy = createRaceProxy({
   sticky: false,
   resolveTier: (name) => name === 'test-auto-id' ? 'zdarma-auto' : name,
   isUnited: (name) => name === 'nemotron-3-ultra-550b',
-  hasCombo: (name) => name === 'zdarma-high',
+  hasCombo: (name) => name === 'zdarma-high' || name === 'zdarma-max',
   target: () => `http://127.0.0.1:${fake.address().port}`,
   candidates: (model, k) => (['zdarma-max', 'zdarma-unlimited', 'nemotron-3-ultra-550b'].includes(model) ? cands.slice(0, Math.min(k, cands.length)) : []),
   n: () => 3,
@@ -86,7 +86,7 @@ function ask(url, body) {
     const req = http.request(url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer test' } }, (res) => {
       let out = ''; res.setEncoding('utf8');
       res.on('data', (c) => { out += c; });
-      res.on('end', () => resolve({ status: res.statusCode, winner: res.headers['x-czek-race-winner'], text: out }));
+      res.on('end', () => resolve({ status: res.statusCode, winner: res.headers['x-czek-race-winner'], retryAfter: res.headers['retry-after'], text: out }));
     });
     req.on('error', reject);
     req.end(JSON.stringify(body));
@@ -99,6 +99,16 @@ const reset = () => { proxy.cool.clear(); webaiCalls = []; webaiBehave = {}; };
 async function main() {
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   const url = await proxy.listen(0);
+  const allSkipped = { status: 429, message: 'Service temporarily unavailable: all targets were skipped by pre-dispatch filters reset after 1m 33s' };
+  const selected = toolStep({ model: 'nemotron-3-ultra-550b' });
+  behave = { [selected.model]: allSkipped };
+  const recovered = await ask(url, selected);
+  ok('Nemotron 429 před odesláním → Max', recovered.status === 200 && recovered.text.includes('od zdarma-max'), recovered.text);
+  behave['zdarma-max'] = allSkipped;
+  const limited = await ask(url, selected);
+  ok('Max také 429 → konec s Retry-After', limited.status === 429 && limited.retryAfter === '93');
+  behave = { [selected.model]: { status: 429 } };
+  ok('Jiný důvod 429 nevyvolá přepnutí', (await ask(url, selected)).status === 429);
 
   // 0) lastUserText: poslední zadání, pole částí (obrázky pryč), bez user → ''
   ok('lastUserText: string obsah', lastUserText([{ role: 'user', content: 'ahoj' }]) === 'ahoj');

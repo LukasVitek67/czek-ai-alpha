@@ -4,10 +4,38 @@
 // zůstává (vlastní „prompt“ u agenta by ho nahradil a model by hůř zacházel s nástroji).
 // Data zapisuje czek-ai vedle pluginu: presets.json = { agents: { <agent>: { id, name, skills, plan } } }.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PRESETS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'presets.json');
+
+/** Include the complete installed instructions even after compaction or a model switch. */
+export function presetSkillsBlock(names, file = PRESETS_FILE, userSkills = process.env.ZDARMA_CLAUDE_SKILLS || path.join(os.homedir(), '.claude', 'skills')) {
+  const roots = [path.resolve(path.dirname(file), '..', '..', 'skills'), userSkills, path.join(os.homedir(), '.agents', 'skills')];
+  const loaded = [];
+  const missing = [];
+  for (const name of names) {
+    let found = false;
+    for (const root of roots) {
+      const directory = path.resolve(root, name);
+      try {
+        const doc = fs.readFileSync(path.join(directory, 'SKILL.md'), 'utf8');
+        const body = doc.replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').trim();
+        if (!body) continue;
+        loaded.push(`## Preset skill: ${name}\nBase directory: ${directory}\n\n${body}`);
+        found = true;
+        break;
+      } catch {}
+    }
+    if (!found) missing.push(name);
+  }
+  return [
+    loaded.length ? 'The complete instructions for the installed preset skills follow. Read and apply every one. Use the skill tool only if you need to open a skill separately.' : '',
+    ...loaded,
+    missing.length ? `Preset skills unavailable in the installed library: ${missing.join(', ')}. Continue with the instructions available and mention any missing skill that affects the result.` : '',
+  ].filter(Boolean).join('\n\n');
+}
 
 /** Presety podle jména agenta; poškozený nebo chybějící soubor = žádné presety. */
 export function loadPresets(file = PRESETS_FILE) {
@@ -31,7 +59,7 @@ export function loadPresets(file = PRESETS_FILE) {
 export function presetBlock(p) {
   const list = (a) => a.map((s) => '`' + s + '`').join(', ');
   const skills = !p.skills.length ? ''
-    : `Read every preset skill through the skill tool before edits or completion: ${list(p.skills)}. Load them one at a time and keep concise actionable notes so compaction preserves their guidance. `;
+    : `Follow the instructions for all preset skills: ${list(p.skills)}. `;
   // Plány píše model (tools/presets-generate.js) a občas napíše, že skill něco „spustí / vygeneruje / nahlásí“ – skill je
   // ale jen návod. Jedna věta to srovná pro všechny plány bez ohledu na formulaci.
   return `# czek-ai preset: ${p.name}\nThe user started this chat with the "${p.name}" preset. ${skills}Then work by the playbook below; it takes priority over generic habits, but explicit instructions from the user always win. Skills are instructions you read and then follow yourself: wherever the playbook says a skill runs, scaffolds, reviews or reports something, do that work yourself as the skill describes.\n\n${p.plan}`;
@@ -75,7 +103,7 @@ export function extrasOf(state, sessionID, adopted) {
 export function extraBlock(p, primary) {
   const names = (a) => a.map((s) => '`' + s + '`').join(', ');
   const skills = !p.skills.length ? ''
-    : `Read every additional skill with the skill tool before edits or completion: ${names(p.skills)}. `;
+    : `Follow the instructions for all additional skills: ${names(p.skills)}. `;
   const lead = primary
     ? `The user combined the "${primary.name}" preset with "${p.name}". Follow both playbooks together; where they conflict, the "${primary.name}" playbook wins.`
     : `The user added the "${p.name}" preset to this chat. Follow its playbook below.`;

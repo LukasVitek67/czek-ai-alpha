@@ -31,13 +31,21 @@ const sse = (model, text) => {
   env.CZEK_GUARD_LOG = guardLog;
   const proj = x('proj');
   const oc = require('../src/opencode');
+  const live = process.env.CZEK_LIVE_ZEN === '1';
+  const liveTier = process.env.CZEK_TEST_ZEN_TIER || 'high';
+  if (live) {
+    env.OPENCODE_DISABLE_EXTERNAL_SKILLS = '1';
+    for (const key of ['OPENCODE_API_KEY', 'OPENCODE_CONFIG', 'OPENCODE_CONFIG_CONTENT']) delete env[key];
+  }
   let mode = '429';
-  const zenHits = [], maxHits = [];
+  const zenHits = [], maxHits = [], calls = [];
   const zen = http.createServer((req, res) => {
     let b = ''; req.on('data', (c) => { b += c; });
     req.on('end', () => {
       if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[]}'); return; }
       zenHits.push(mode);
+      const request = JSON.parse(b);
+      if (request.tools?.length) calls.push({ provider: 'zen', ...request });
       const err = JSON.stringify({ type: 'error', error: { type: 'FreeUsageLimitError', message: 'Free usage limit reached.' } });
       if (mode === '429') { res.writeHead(429, { 'content-type': 'application/json' }); res.end(err); return; }
       if (mode === '403') { res.writeHead(403, { 'content-type': 'application/json' }); res.end(JSON.stringify({ type: 'error', error: { type: 'AuthError', message: 'Region not allowed.' } })); return; }
@@ -54,6 +62,7 @@ const sse = (model, text) => {
     req.on('end', () => {
       if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[{"id":"zdarma-max"}]}'); return; }
       const j = JSON.parse(b);
+      if (j.tools?.length) calls.push({ provider: 'tier', ...j });
       const last = [...j.messages].reverse().find((m) => m.role === 'user');
       const t = typeof last?.content === 'string' ? last.content : JSON.stringify(last?.content);
       if ((j.tools || []).length) maxHits.push(t);
@@ -66,22 +75,67 @@ const sse = (model, text) => {
   let child = null;
   try {
     // konfigurace czek-ai (guard apod.), pak Zen a „OmniRoute“ přesměrované na falešné servery
-    oc.writeConfig(mp, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, method: false, presets: false });
+    const codeId = '95cced27-de0b-469d-aa53-a6a54a45475e';
+    oc.writeConfig(mp, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, method: false, builtinFree: true, zenTiers: [live ? liveTier : 'high'], zenTierAliases: { [codeId]: 'zdarma-high' } });
+    fs.writeFileSync(path.join(oc.GUARD_DIR(), 'presets.json'), JSON.stringify({ agents: {
+      'game-3d': { name: 'Game & 3D', plan: 'Regression preset instructions.', skills: ['preset-zen-test'] },
+    } }));
+    const skill = path.join(path.dirname(oc.CONFIG_FILE()), 'skills', 'preset-zen-test');
+    fs.mkdirSync(skill, { recursive: true });
+    fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: preset-zen-test\ndescription: Test-only skill\n---\nSpecific test-only skill instructions.\n');
     const cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
     delete cfg.enabled_providers;
     cfg.disabled_providers = (cfg.disabled_providers || []).filter((p) => p !== 'opencode');
     cfg.provider = { ...(cfg.provider || {}),
-      opencode: { options: { baseURL: `http://127.0.0.1:${zp}/v1`, apiKey: 'public', chunkTimeout: 3000 } },
+      opencode: { options: live ? { chunkTimeout: 20000 } : { baseURL: `http://127.0.0.1:${zp}/v1`, apiKey: 'public', chunkTimeout: 3000 } },
       'opencode-omniroute': { npm: '@ai-sdk/openai-compatible', name: 'czek-ai', options: { baseURL: `http://127.0.0.1:${mp}/v1`, apiKey: 'x' }, models: { 'zdarma-max': { name: 'Max', tool_call: true, limit: { context: 96000, output: 8000 } } } } };
+    cfg.provider['opencode-omniroute'].models[codeId] = { ...cfg.provider['opencode-omniroute'].models['zdarma-max'], name: 'Code' };
+    if (live && liveTier !== 'high') cfg.provider['opencode-omniroute'].models[`zdarma-${liveTier}`] = { ...cfg.provider['opencode-omniroute'].models['zdarma-max'], name: liveTier };
     fs.writeFileSync(oc.CONFIG_FILE(), JSON.stringify(cfg, null, 2));
     // a výstup applyZen v konfiguraci appky
     const appCfg = {};
     oc._applyZen?.(appCfg, true);
-    child = spawn(findOpencode(), ['serve', '--port', '4343', '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
-    const u = 'http://127.0.0.1:4343', q = '?directory=' + encodeURIComponent(proj);
-    const post = async (p, body) => (await fetch(u + p + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json().catch(() => null);
+    const ocPort = String(zp + 800);
+    child = spawn(findOpencode(), ['serve', '--port', ocPort, '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
+    const u = `http://127.0.0.1:${ocPort}`, q = '?directory=' + encodeURIComponent(proj);
+    const post = async (p, body) => (await fetch(u + p + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(75000) })).json().catch(() => null);
     for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await wait(500); }
     const glog = () => (fs.existsSync(guardLog) ? fs.readFileSync(guardLog, 'utf8') : '');
+    const tierPrompt = async (tier, text = 'Regression check, reply OK.') => {
+      const s = await post('/session', {});
+      return post(`/session/${s.id}/message`, { agent: 'game-3d', model: { providerID: 'opencode-omniroute', modelID: tier === 'high' ? codeId : `zdarma-${tier}` }, parts: [{ type: 'text', text }] });
+    };
+    if (live) {
+      fs.writeFileSync(path.join(proj, 'sample.css'), '.native { padding: 18px; }\n');
+      const last = await tierPrompt(liveTier, 'Run the skill tool for preset-zen-test, then css_inspect on sample.css. Then use write to create result.txt containing the padding declaration exactly. Do all three tool calls.');
+      const session = last?.info?.sessionID;
+      assert.ok(session && /zen-tier/.test(glog()), 'selected Code reached native Zen');
+      const history = await (await fetch(`${u}/session/${session}/message${q}`, { signal: AbortSignal.timeout(5000) })).json();
+      const completed = history.flatMap((m) => m.parts).filter((p) => p.type === 'tool' && p.state?.status === 'completed');
+      assert.ok(['skill', 'css_inspect', 'write'].every((name) => completed.some((p) => p.tool === name)), JSON.stringify(completed.map((p) => p.tool)));
+      assert.match(fs.readFileSync(path.join(proj, 'result.txt'), 'utf8'), /padding: 18px/);
+      assert.equal(last.info.providerID, 'opencode');
+      console.log(`Live ${liveTier} ${last.info.modelID}: skill + CSS + write OK`);
+      return;
+    }
+    mode = 'ok';
+    await tierPrompt('max');
+    await tierPrompt('high');
+    const native = calls.find((r) => r.provider === 'zen');
+    const regular = calls.find((r) => r.provider === 'tier');
+    assert.ok(native && regular, 'enabled Code uses native OpenCode, disabled Max stays with OmniRoute');
+    const tools = (r) => r.tools.map((t) => t.function?.name).sort();
+    const absent = tools(regular).filter((name) => !tools(native).includes(name));
+    assert.deepEqual(absent, [], `Zen is missing tools: ${absent.join(', ')}`);
+    assert.ok(['skill', 'css_inspect', 'bash'].every((name) => tools(native).includes(name)));
+    assert.ok([native, regular].every((r) => JSON.stringify(r.messages).includes('Specific test-only skill instructions.')));
+    mode = '403';
+    const beforeTierFailure = calls.length;
+    await tierPrompt('high');
+    for (let i = 0; i < 80 && !calls.slice(beforeTierFailure).some((r) => r.provider === 'tier'); i++) await wait(250);
+    assert.ok(calls.slice(beforeTierFailure).some((r) => r.provider === 'tier' && r.model === codeId), 'Zen 403 returns to the selected Code tier');
+    assert.equal(calls.slice(beforeTierFailure).filter((r) => r.provider === 'zen').length, 1, 'fallback cannot be re-routed to Zen');
+    console.log(`native Code: ${native.model}, all ${tools(regular).length} shared tools, full skill text, fallback Code OK`);
     const run = async (m, ms = 60000) => {
       mode = m;
       const before = maxHits.length;

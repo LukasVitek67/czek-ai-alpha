@@ -1,0 +1,37 @@
+// Native OpenCode sessions keep the standard tools, skills and preset hooks.
+const fast = ['deepseek-v4.1-flash-free', 'mimo-v2.6-flash-free', 'nemotron-3.5-lightning-free', 'hy4-flash-free', 'iceman-free'];
+const code = ['deepseek-v4.1-flash-free', 'mimo-v2.6-flash-free', 'muse-ember-1.1-free', 'flint-v1.1-free', 'big-pickle'];
+const context = ['nemotron-3.5-super-vl-free', 'muse-ember-1.1-free', 'tidepool-alpha-free', 'subq-savant-1.4-free', 'hy4-flash-free'];
+const max = [...context, ...code];
+const candidates = { auto: code, max, high: code, mid: context, low: fast };
+const contextFloor = { auto: 128000, max: 128000, high: 128000, mid: 512000, low: 128000 };
+const tierProviders = new Set(['zdarma', 'opencode-omniroute']);
+const freeWithTools = (model) => model?.providerID === 'opencode' && model.cost?.input === 0 && model.cost?.output === 0
+  && model.capabilities?.toolcall === true;
+
+export function zenTierRouter(client, enabled, aliases = {}) {
+  const tiers = new Set(Array.isArray(enabled) ? enabled : []);
+  const cooling = new Map();
+  let catalog;
+  let expires = 0;
+  return {
+    async select(model, parts) {
+      if (!tiers.size || !tierProviders.has(model?.providerID)) return null;
+      const tier = (Object.hasOwn(aliases, model.modelID) ? aliases[model.modelID] : model.modelID)?.replace(/^zdarma-/, '');
+      if (!tiers.has(tier) || !Object.hasOwn(candidates, tier) || parts.some((p) => p?.type === 'file')) return null;
+      if (Date.now() >= expires) {
+        try {
+          const result = await client?.config?.providers({ signal: AbortSignal.timeout(1500) });
+          catalog = result?.data?.providers?.find((p) => p.id === 'opencode')?.models;
+          expires = Date.now() + (catalog ? 60000 : 10000);
+        } catch { return null; }
+      }
+      const id = candidates[tier].find((key) => (cooling.get(key) || 0) <= Date.now()
+        && freeWithTools(catalog?.[key]) && catalog[key].limit?.context >= contextFloor[tier]);
+      return id ? { providerID: 'opencode', modelID: id } : null;
+    },
+    failed(modelID) {
+      if (modelID) cooling.set(modelID, Date.now() + 10 * 60000);
+    },
+  };
+}

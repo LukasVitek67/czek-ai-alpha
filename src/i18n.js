@@ -534,7 +534,7 @@
     'oc.blankHint': ["První otevření velké složky nebo start po probuzení počítače trvá déle. Když se nic nezmění, czek-ai to za chvíli zkusí opravit sama.", "Opening a large folder for the first time or starting after the computer wakes up takes longer. If nothing changes, czek-ai will try to fix it on its own shortly."],
     'oc.blankReload': ["Načíst znovu", "Reload"],
     'oc.blankRestart': ["Restartovat OpenCode", "Restart OpenCode"],
-    'menu.zen': ['Free modely OpenCode Zen (DeepSeek V4.1 Flash, GLM 5.3 Flash…; při limitu sám přejde na Max)', 'Free OpenCode Zen models (DeepSeek V4.1 Flash, GLM 5.3 Flash…; switches to Max on limit)'],
+    'menu.zen': ['Free modely OpenCode Zen i v automatických tierech', 'Free OpenCode Zen models in automatic tiers'],
     'menu.race': ['Závod modelů: každý krok na 2 modely najednou, vyhraje nejrychlejší', 'Model race: each step goes to 2 models at once, the fastest wins'],
     'menu.monitor': ['Monitor modelů a appky', 'Models and app monitor'],
     'win.monitor': ['Monitor · czek-ai', 'Monitor · czek-ai'],

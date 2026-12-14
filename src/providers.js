@@ -66,7 +66,7 @@ const PROVIDERS = [
     baseUrl: 'https://opencode.ai/inference/v1', // 14. 10. 2026 přesunuto ze /zen/v1
     needsKey: true,
     keyUrl: 'https://opencode.ai/auth',
-    note: 'Free modely z OpenCode (Big Pickle, GLM, DeepSeek Flash, Nemotron…). Bez klíče je czek-ai nabízí přímo v OpenCode (skupina OpenCode Zen, při limitu sama přejde na Max); klíč z opencode.ai je přidá i do tierlistů.',
+    note: 'Free modely OpenCode (DeepSeek Flash, MiMo, Nemotron…). Přímo v OpenCode fungují bez klíče i v automaticky spravovaných tierech. Při výpadku pokračuje původní tier přes czek-ai.',
     headers: (key) => ({ ...bearer(key) }),
     async listModels(key) {
       const j = await getJson(`${this.baseUrl}/models`, {});
@@ -705,7 +705,7 @@ function chatUrlOf(p, key) {
 
 // Anglické popisy a názvy pro okno nastavení (jazyk English). Česky zůstává `note` přímo u poskytovatele.
 const EN = {
-  opencode: ['Free models from OpenCode (Big Pickle, GLM, DeepSeek Flash, Nemotron…). Without a key czek-ai offers them directly in OpenCode (OpenCode Zen group, switches to Max on limit); a key from opencode.ai adds them to the tier lists too.'],
+  opencode: ['Free OpenCode models (DeepSeek Flash, MiMo, Nemotron…). OpenCode uses them without a key in automatically managed tiers. On failure, czek-ai continues through the selected tier.'],
   openrouter: ['Models with the :free suffix. About 50 requests/day free, 1000/day after a $10 top-up.'],
   pollinations: ['Works without a key or sign-up (anonymous tier). Slower, smaller models; a good backup.'],
   groq: ['Very fast. Free tier without a card (~30 req/min, ~1000 req/day per model).'],

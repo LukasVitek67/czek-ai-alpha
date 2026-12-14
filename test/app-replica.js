@@ -5,6 +5,7 @@
 // (data OmniRoute), Partitions/opencode (localStorage webu OpenCode), auth.json + opencode.db OpenCode.
 'use strict';
 const fs = require('fs');
+const http = require('http');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -46,6 +47,11 @@ function makeReplica(o = {}) {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-replica-')));
   const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const ud = x('userdata');
+  // IT 78 (focus #1 soudu IT 77): fakeOmni = fake OmniRoute profil – replika nekopíruje reálná data
+  // (settings.json s klíči, omniroute/, Partitions) → OmniRoute startuje čerstvý bez poskytovatelů,
+  // závod nemá kandidáty, 0 skutečných volání na modely, label bloku deterministický (jen pendingAsks).
+  // Instalaci OmniRoute podstrčíme přes ZDARMA_OMNIROUTE_ROOT (jinak by appka 6 min instalovala).
+  const fakeOmni = !!o.fakeOmni;
   // po souborech: zamčený soubor (běžící appka uživatele drží Partitions, OmniRoute) se přeskočí, ne celé kopírování
   const skipped = [];
   const cp = (from, to) => {
@@ -58,12 +64,64 @@ function makeReplica(o = {}) {
     }
     try { fs.copyFileSync(from, to); } catch { skipped.push(from); }
   };
-  for (const f of ['settings.json', 'Local State', 'usage.json', 'usage-projects.json']) cp(path.join(REAL_UD, f), path.join(ud, f));
-  if (o.omniroute !== false) cp(path.join(REAL_UD, 'omniroute'), path.join(ud, 'omniroute'));
-  if (o.uiState !== false) cp(path.join(REAL_UD, 'Partitions', 'opencode'), path.join(ud, 'Partitions', 'opencode'));
+  let catalog = null; // IT 87: naplní se při seedCatalog (fakeOmni), vrací se v rep.catalog
+  if (!fakeOmni) {
+    for (const f of ['settings.json', 'Local State', 'usage.json', 'usage-projects.json']) cp(path.join(REAL_UD, f), path.join(ud, f));
+    if (o.omniroute !== false) cp(path.join(REAL_UD, 'omniroute'), path.join(ud, 'omniroute'));
+    if (o.uiState !== false) cp(path.join(REAL_UD, 'Partitions', 'opencode'), path.join(ud, 'Partitions', 'opencode'));
+  } else {
+    // Fake profil: vypne všechny vestavěné providery. registry.providers() vrací celý katalog PROVIDERS
+    // a `enabled` je výchozně true → i s prázdným settings.json by se syncнули bezklíčoví poskytovatelé
+    // (kilo, ovh, llm7…) a závod/i generátor titulků by volaly reální modely (smoke IT 78: zdarma-low → 429).
+    // Vypnutím katalog zůstane prázdný → 0 skutečných volání, deterministický label bloku (jen pendingAsks).
+    const { PROVIDERS } = require('../src/providers');
+    const st = { providers: Object.fromEntries(PROVIDERS.map((p) => [p.id, { enabled: false }])) };
+    // IT 79: lastCwd = testovací projekt → ocCwd() appky je temp adresář (ne ~/Documents) → refetch
+    // SSE (/question?directory=ocCwd()) najde žádost v téže instanci, jako kdyby ji položil uživatel.
+    if (o.lastCwd) st.lastCwd = o.lastCwd;
+    // IT 87 (focus #1 soudu IT 86): seedCatalog = deterministický katalog pro fakeOmni. Custom provider
+    // s pevným seznamem modelů (registry.listModels vrací `models` bez sítě → usable hned) + lokální HTTP
+    // server pro OmniRoute (probe /models → katalog, chat completions → canned odpověď). Vestavěné providery
+    // zůstávají vypnuté → 0 reálných volání; katalog → sync do OmniRoute → disková cache pluginu → warm
+    // 2. start deterministický (app-models-restart/app-blank bez driftu počtu položek podle zdraví providerů).
+    if (o.seedCatalog) {
+      const port = freePort(4480);
+      // IT 92: jména modelů MUSTÍ odpovídat sondě výběru modelu (src/main.js OC_PICKER_PROBE_JS:
+      // /Tier ·|modelů|auto\/|Select model|Flash|GLM|Default model|Big Pickle/i) – picker tlačítko zobrazí id
+      // modelu, 'fake-a/b/c' neodpovídají ničemu → picker=0 i na zdravé stránce → větev hlídače „bez výběru"
+      // (60 s) přeruší fázi 2 testu dřív než renderácké auto (45 s). 'GLM-…' sonda chytne (/GLM/i).
+      const MODELS = ['GLM-fake-a', 'GLM-fake-b', 'GLM-fake-c'];
+      catalog = { port, url: `http://127.0.0.1:${port}`, models: MODELS, calls: { models: 0, chat: 0, other: 0 }, srv: null, close() {} };
+      const srv = http.createServer((req, res) => {
+        let pathname = '/';
+        try { pathname = new URL(req.url, 'http://127.0.0.1').pathname; } catch {}
+        const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+        if (req.method === 'GET' && /\/(v1\/)?models\/?$/.test(pathname)) {
+          catalog.calls.models++;
+          send(200, { object: 'list', data: MODELS.map((id) => ({ id, object: 'model' })) });
+        } else if (req.method === 'POST' && /\/(v1\/)?(chat\/)?completions\/?$/.test(pathname)) {
+          catalog.calls.chat++;
+          send(200, { id: 'chatcmpl-fake', object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: MODELS[0],
+            choices: [{ index: 0, message: { role: 'assistant', content: 'fake-ok' }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 1, completion_tokens: 2, total_tokens: 3 } });
+        } else {
+          catalog.calls.other++;
+          send(404, { error: { message: 'not found' } });
+        }
+      });
+      srv.on('error', (e) => { catalog.err = e.message; });
+      srv.listen(port, '127.0.0.1'); // bind asynchronní; appka startuje o secs později (launch)
+      catalog.close = () => { try { srv.close(); } catch {} };
+      catalog.srv = srv;
+      st.customProviders = [{ id: 'fake', name: 'Fake local', baseUrl: catalog.url, models: MODELS.join(' '), key: 'fake' }];
+    }
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify(st));
+  }
   const ocData = path.join(x('data'), 'opencode');
   fs.mkdirSync(ocData, { recursive: true });
-  for (const f of ['auth.json', ...(o.sessions !== false ? ['opencode.db', 'opencode.db-wal', 'opencode.db-shm'] : [])]) cp(path.join(REAL_OC_DATA, f), path.join(ocData, f));
+  // fakeOmni nemá co kopírovat z oprávnění (auth.json, relace) – žádné skutečné pověření, jen fake provider.
+  const ocFiles = fakeOmni ? [] : ['auth.json', ...(o.sessions !== false ? ['opencode.db', 'opencode.db-wal', 'opencode.db-shm'] : [])];
+  for (const f of ocFiles) cp(path.join(REAL_OC_DATA, f), path.join(ocData, f));
   // OpenCode konfiguraci napíše appka sama (do dočasného XDG_CONFIG_HOME)
   const ocPort = o.ocPort || Number(process.env.REPLICA_OC_PORT) || 4419; // 4096 = stejný původ jako u uživatele → jeho localStorage webu OpenCode platí
   // Port CDP: první volný od 9341. Po násilně ukončeném běhu zůstává port „LISTENING“ pod neexistujícím PID
@@ -77,12 +135,12 @@ function makeReplica(o = {}) {
   // Replika kopíruje jen DATA OmniRoute (omniroute/), ne jeho instalaci (omniroute-app/). Bez toho by appka
   // OmniRoute v dočasném profilu nenašla a 6 min ho instalovala → okno OpenCode naběhne pozdě a test spadne na
   // „window did not appear“ / timeout. Podstrčíme existující instalaci přes ZDARMA_OMNIROUTE_ROOT (když je).
-  if (o.omniroute !== false && !env.ZDARMA_OMNIROUTE_ROOT) {
+  if ((fakeOmni || o.omniroute !== false) && !env.ZDARMA_OMNIROUTE_ROOT) {
     const installed = path.join(REAL_UD, 'omniroute-app', 'node_modules', 'omniroute');
     if (fs.existsSync(path.join(installed, 'bin', 'omniroute.mjs'))) env.ZDARMA_OMNIROUTE_ROOT = installed;
   }
   delete env.OPENCODE_CONFIG_DIR;
-  return { base, ud, env, ocPort, cdpPort, skipped };
+  return { base, ud, env, ocPort, cdpPort, skipped, catalog };
 }
 
 function launch(rep, exe = process.env.APP_EXE || path.join(root, 'dist', 'win-unpacked', 'czek-ai.exe'), opts = {}) {

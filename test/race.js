@@ -75,6 +75,10 @@ let cands = ['m/a', 'm/b', 'm/c'];
 let racersN = null; // jako OmniRoute.raceCandidates: kolik prvních smí závodit
 let poolSize = 3; // kolik kandidátů vrací falešné OmniRoute (víc než n = náhradníci)
 const logs = [];
+// A4 (IT 4): řazení čela podle naměřeného TTFT (ZDARMA_RACE_TTFT) mění pořadí závodníků – scénáře níže počítají
+// s pořadím tieru (GRACE přednost čela, odsunutí mlčícího čela). Nové řazení ověřuje test/race-ttft.js; tady zapni
+// kill switch, aby tento test zůstal u své původní mechaniky závodu (stejné chování jako před A4).
+process.env.ZDARMA_RACE_TTFT = '0';
 const proxy = createRaceProxy({
   hedgeMs: 0, // souběžný závod (logika přednosti, náhradníků, pauz); odstupňovaný start: test/race-hedge.js
   sticky: false, // testy jednotlivých závodů (stejné zprávy = jedna konverzace); věrnost vítězi: test/race-sticky.js

@@ -65,12 +65,14 @@ async function run(oc, env, proj, port, upPort) {
       assert.match(sys, /Skill router – load these automatically/, `request ${i + 1}: skill router in system prompt`);
       assert.match(sys, /`czek-frontend`, `impeccable`, `ui-ux-pro-max`/, `request ${i + 1}: design skills routed`);
       assert.match(sys, /Finish properly/, `request ${i + 1}: full method body`);
+      assert.match(sys, /Verification and coaching/, `request ${i + 1}: coaching in system prompt`);
     }
-    oc.writeConfig(upPort + 1, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, method: false, methodSkill: SKILL });
+    oc.writeConfig(upPort + 1, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, agentTips: false, method: false, methodSkill: SKILL });
     cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
     assert.ok(!(cfg.instructions || []).includes(oc.METHOD_FILE()) && !fs.existsSync(oc.METHOD_FILE()), 'method removed when off');
     const off = await run(oc, env, proj, 4322, upPort + 1);
     assert.ok(off.length >= 1 && off.every((sys) => !/How you work \(always on\)/.test(sys)), 'no method when off');
+    assert.ok(off.every((sys) => /Verification and coaching/.test(sys)), 'coaching stays active with optional tips disabled');
     // každý skill zmíněný ve směrovači existuje ve skills/ (jinak by ho agent nemohl načíst).
     // `tool `X`` ve směrovači je nástroj czek-guardu (browser/browser_js z 92f00d8), ne skill – regex by
     // jinak sebral `browser` a chtěl po něm bundle, který nikdy nebude (návod je v popisu nástroje, skill je web-reverse).

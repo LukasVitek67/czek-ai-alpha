@@ -17,15 +17,17 @@ async function getJson(url, ms = 60000) {
 /** Počet modelů očekávaného poskytovatele v instanci složky (0 = chybí nebo je prázdný). */
 async function modelsIn(base, dir, providerID) {
   const j = await getJson(base + '/config/providers' + q(dir));
-  const p = (j.providers || []).find((x) => x.id === providerID);
+  if (!Array.isArray(j?.providers)) throw new Error('Invalid OpenCode provider catalog');
+  const p = j.providers.find((x) => x?.id === providerID);
   return p ? Object.keys(p.models || {}).length : 0;
 }
 
 async function busyIn(base, dir) {
   try {
     const st = await getJson(base + '/session/status' + q(dir), 15000);
-    return Object.values(st || {}).some((s) => s && s.type && s.type !== 'idle');
-  } catch { return false; }
+    if (!st || typeof st !== 'object' || Array.isArray(st)) return true;
+    return Object.values(st).some((s) => s && s.type && s.type !== 'idle');
+  } catch { return true; } // Nepodařilo se zjistit stav. Zahození instance by mohlo přerušit práci.
 }
 
 /**
@@ -40,8 +42,11 @@ async function heal(base, dir, providerID, o = {}) {
   try {
     models = await modelsIn(base, dir, providerID);
     for (let i = 0; models === 0 && i < tries; i++) {
-      if (await busyIn(base, dir)) return { ok: false, models, healed, error: 'busy' };
-      await fetch(base + '/instance/dispose' + q(dir), { method: 'POST', signal: AbortSignal.timeout(20000) });
+      if (o.canHeal?.() === false || await busyIn(base, dir) || o.canHeal?.() === false) {
+        return { ok: false, models, healed, error: 'busy' };
+      }
+      const disposed = await fetch(base + '/instance/dispose' + q(dir), { method: 'POST', signal: AbortSignal.timeout(20000) });
+      if (!disposed.ok) throw new Error('OpenCode instance disposal HTTP ' + disposed.status);
       healed = true;
       models = await modelsIn(base, dir, providerID);
       if (models === 0 && i < tries - 1) await new Promise((r) => setTimeout(r, wait));

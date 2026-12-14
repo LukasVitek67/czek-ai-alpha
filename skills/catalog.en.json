@@ -1737,6 +1737,162 @@
         "With meng-3d-games, add an inventory and HUD to the game."
       ],
       "needs": ""
+    },
+    "brainstorming": {
+      "badge": "design",
+      "summary": "think the idea through first: one question at a time, options, an approved design",
+      "what": "From superpowers: before building, works out with you what should exist – one question at a time, 2–3 approaches, then a written design you approve.",
+      "when": [
+        "You have an idea but no spec."
+      ],
+      "examples": [
+        "Use brainstorming: I want a timetable app."
+      ],
+      "needs": ""
+    },
+    "writing-plans": {
+      "badge": "plan",
+      "summary": "write a plan of small verifiable steps before touching code",
+      "what": "From superpowers: turns a spec into a plan with exact files, code and a test for every step, so even a weaker model can follow it.",
+      "when": [
+        "A bigger feature with several steps."
+      ],
+      "examples": [
+        "Use writing-plans: add sign-in to the app."
+      ],
+      "needs": ""
+    },
+    "executing-plans": {
+      "badge": "plan execution",
+      "summary": "work through a plan task by task, checking after each",
+      "what": "From superpowers: runs a written plan task by task, verifies each one and stops when something does not match.",
+      "when": [
+        "You have a plan (for example from writing-plans)."
+      ],
+      "examples": [
+        "Use executing-plans with docs/plan.md."
+      ],
+      "needs": ""
+    },
+    "subagent-driven-development": {
+      "badge": "subagents",
+      "summary": "a fresh subagent does each plan task, then it is reviewed",
+      "what": "From superpowers: the main agent coordinates, each plan task goes to a new subagent and another one reviews it.",
+      "when": [
+        "A long plan with independent tasks."
+      ],
+      "examples": [
+        "Use subagent-driven-development for this plan."
+      ],
+      "needs": "subagents (task tool)"
+    },
+    "dispatching-parallel-agents": {
+      "badge": "parallel",
+      "summary": "several subagents solve independent problems at once",
+      "what": "From superpowers: splits two or more independent problems between subagents that run side by side.",
+      "when": [
+        "Several unrelated bugs or tasks."
+      ],
+      "examples": [
+        "Use dispatching-parallel-agents to fix these 3 tests."
+      ],
+      "needs": "subagents (task tool)"
+    },
+    "requesting-code-review": {
+      "badge": "review",
+      "summary": "have a subagent review the work before calling it done",
+      "what": "From superpowers: hands a reviewer the requirements and the diff for a fresh-eyed check.",
+      "when": [
+        "A bigger change is finished, before merging."
+      ],
+      "examples": [
+        "Use requesting-code-review on today's changes."
+      ],
+      "needs": "subagents (task tool)"
+    },
+    "receiving-code-review": {
+      "badge": "feedback",
+      "summary": "check review comments before acting on them",
+      "what": "From superpowers: verifies every comment, pushes back with reasons on wrong ones instead of agreeing blindly.",
+      "when": [
+        "You received review feedback."
+      ],
+      "examples": [
+        "Use receiving-code-review on these comments."
+      ],
+      "needs": ""
+    },
+    "using-git-worktrees": {
+      "badge": "git",
+      "summary": "work in a separate folder so the main one stays clean",
+      "what": "From superpowers: builds a feature in a git worktree so it does not mix with your work in progress.",
+      "when": [
+        "You want to try something on the side."
+      ],
+      "examples": [
+        "Use using-git-worktrees to try the new design."
+      ],
+      "needs": "git"
+    },
+    "finishing-a-development-branch": {
+      "badge": "git",
+      "summary": "when done: tests, then merge, pull request or discard",
+      "what": "From superpowers: verifies tests and offers how to wrap up the branch.",
+      "when": [
+        "A feature is finished on its branch."
+      ],
+      "examples": [
+        "Use finishing-a-development-branch."
+      ],
+      "needs": "git"
+    },
+    "unlazy": {
+      "badge": "rigor",
+      "summary": "write down what \"done\" means first, then prove it with commands",
+      "what": "Against half-done work: writes acceptance gates before starting, runs them after, and does not report done until they pass. Also /unlazy.",
+      "when": [
+        "A long task that keeps coming back half done."
+      ],
+      "examples": [
+        "/unlazy fix all tests and lint"
+      ],
+      "needs": "Node.js (for the check scripts)"
+    },
+    "webapp-testing": {
+      "badge": "web testing",
+      "summary": "test a web app with a browser script (Playwright)",
+      "what": "From awesome-claude-skills: writes a Python Playwright script that opens the app, clicks through it, takes screenshots and collects console errors.",
+      "when": [
+        "You want your site clicked through automatically."
+      ],
+      "examples": [
+        "Use webapp-testing: check that sign-in works."
+      ],
+      "needs": "Python and Playwright"
+    },
+    "mcp-builder": {
+      "badge": "MCP",
+      "summary": "build an MCP server that gives the model new tools",
+      "what": "From awesome-claude-skills: a guide for an MCP server (TypeScript or Python) from tool design to testing.",
+      "when": [
+        "You want the model to reach some service."
+      ],
+      "examples": [
+        "Use mcp-builder: a server for our school timetable."
+      ],
+      "needs": "Node.js or Python"
+    },
+    "changelog-generator": {
+      "badge": "changelog",
+      "summary": "turn commits into readable release notes",
+      "what": "From awesome-claude-skills: reads the commits and writes notes for people (new, fixed, improved).",
+      "when": [
+        "You are releasing a version."
+      ],
+      "examples": [
+        "Use changelog-generator since the last tag."
+      ],
+      "needs": "git"
     }
   }
 }

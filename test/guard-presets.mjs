@@ -42,6 +42,16 @@ let s = await sys('s1');
 assert.strictEqual(s.length, 2, 'preset přidán');
 assert.strictEqual(s[0], BASE, 'základní prompt OpenCode zůstává');
 assert.match(s[1], /czek-ai preset: Web design[\s\S]*Do the design thing/);
+const edit = { sessionID: 's1', tool: 'write', callID: 'regression-write' };
+const finishSkill = (name) => h['tool.execute.after'](
+  { sessionID: 's1', tool: 'skill', callID: name, args: { name } },
+  { output: 'The full skill document' }
+);
+await assert.rejects(h['tool.execute.before'](edit, { args: {} }), /impeccable, ui-ux-pro-max/);
+await finishSkill('impeccable');
+await assert.rejects(h['tool.execute.before'](edit, { args: {} }), /tool before editing or running shell commands: ui-ux-pro-max/);
+await finishSkill('ui-ux-pro-max');
+assert.match((await sys('s1'))[1], /checklist complete/);
 assert.strictEqual((await sys('s1')).length, 2, 'i v dalších krocích téže relace');
 assert.strictEqual((await sys('s2')).length, 1, 'jiná relace bez presetu');
 const t = { system: ['You are a title generator. Output only a title.'] };

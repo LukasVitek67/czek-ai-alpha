@@ -158,6 +158,14 @@
     "rea": {
       "url": "https://github.com/morluto/rea",
       "license": "MIT"
+    },
+    "unlazy": {
+      "url": "https://github.com/Leonxlnx/unlazy",
+      "license": "MIT"
+    },
+    "awesome": {
+      "url": "https://github.com/ComposioHQ/awesome-claude-skills",
+      "license": "Apache-2.0"
     }
   },
   "skills": [
@@ -2473,6 +2481,214 @@
         "Podle meng-3d-games přidej do hry inventář a HUD."
       ],
       "needs": ""
+    },
+    {
+      "name": "brainstorming",
+      "group": "work",
+      "impact": 70,
+      "badge": "návrh",
+      "source": "superpowers",
+      "summary": "nejdřív promyslet nápad: otázky po jedné, varianty, schválený návrh",
+      "what": "Ze superpowers: než se začne stavět, projde s tebou, co má vzniknout – ptá se po jedné otázce, navrhne 2–3 cesty a sepíše schválený návrh.",
+      "when": [
+        "Máš nápad, ale ne zadání."
+      ],
+      "examples": [
+        "Použij brainstorming: chci appku na rozvrh hodin."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "writing-plans",
+      "group": "work",
+      "impact": 70,
+      "badge": "plán",
+      "source": "superpowers",
+      "summary": "sepsat plán po malých ověřitelných krocích, než se sáhne na kód",
+      "what": "Ze superpowers: ze zadání udělá plán s přesnými soubory, kódem a testem ke každému kroku, aby ho zvládl i slabší model.",
+      "when": [
+        "Větší funkce o víc krocích."
+      ],
+      "examples": [
+        "Použij writing-plans: přidej do appky přihlášení."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "executing-plans",
+      "group": "work",
+      "impact": 65,
+      "badge": "plnění plánu",
+      "source": "superpowers",
+      "summary": "projít plán krok po kroku s kontrolou po každém",
+      "what": "Ze superpowers: plní sepsaný plán po úkolech, po každém ověří, že funguje, a zastaví se, když něco nesedí.",
+      "when": [
+        "Máš plán (třeba z writing-plans)."
+      ],
+      "examples": [
+        "Použij executing-plans podle docs/plan.md."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "subagent-driven-development",
+      "group": "work",
+      "impact": 55,
+      "badge": "podagenti",
+      "source": "superpowers",
+      "summary": "každý úkol plánu udělá čerstvý podagent, po něm kontrola",
+      "what": "Ze superpowers: hlavní agent jen řídí, každý úkol plánu dostane nový podagent a jiný ho zkontroluje.",
+      "when": [
+        "Dlouhý plán s nezávislými úkoly."
+      ],
+      "examples": [
+        "Použij subagent-driven-development na tenhle plán."
+      ],
+      "needs": "podagenty (nástroj task)"
+    },
+    {
+      "name": "dispatching-parallel-agents",
+      "group": "work",
+      "impact": 50,
+      "badge": "paralelně",
+      "source": "superpowers",
+      "summary": "nezávislé problémy řeší několik podagentů najednou",
+      "what": "Ze superpowers: rozdělí 2 a víc nezávislých problémů mezi podagenty, aby běžely souběžně.",
+      "when": [
+        "Několik nesouvisejících chyb nebo úkolů."
+      ],
+      "examples": [
+        "Použij dispatching-parallel-agents: oprav tyhle 3 testy."
+      ],
+      "needs": "podagenty (nástroj task)"
+    },
+    {
+      "name": "requesting-code-review",
+      "group": "work",
+      "impact": 55,
+      "badge": "kontrola",
+      "source": "superpowers",
+      "summary": "před dokončením nechat práci zkontrolovat podagentem",
+      "what": "Ze superpowers: připraví pro kontrolora zadání a rozdíl, ať práci zhodnotí s čistou hlavou.",
+      "when": [
+        "Hotová větší změna před sloučením."
+      ],
+      "examples": [
+        "Použij requesting-code-review na dnešní změny."
+      ],
+      "needs": "podagenty (nástroj task)"
+    },
+    {
+      "name": "receiving-code-review",
+      "group": "work",
+      "impact": 45,
+      "badge": "připomínky",
+      "source": "superpowers",
+      "summary": "připomínky nejdřív ověřit, pak teprve upravovat",
+      "what": "Ze superpowers: ke každé připomínce ověří, jestli platí; neplatné s důvodem odmítne místo slepého přikývnutí.",
+      "when": [
+        "Dostal jsi recenzi nebo výtky."
+      ],
+      "examples": [
+        "Použij receiving-code-review na tyhle připomínky od učitele."
+      ],
+      "needs": ""
+    },
+    {
+      "name": "using-git-worktrees",
+      "group": "work",
+      "impact": 35,
+      "badge": "git",
+      "source": "superpowers",
+      "summary": "rozdělaná práce v oddělené složce, hlavní zůstane čistá",
+      "what": "Ze superpowers: novou funkci dělá v git worktree, takže se nemíchá s tím, co máš rozdělané.",
+      "when": [
+        "Chceš zkusit něco bokem."
+      ],
+      "examples": [
+        "Použij using-git-worktrees a zkus nový vzhled bokem."
+      ],
+      "needs": "git"
+    },
+    {
+      "name": "finishing-a-development-branch",
+      "group": "work",
+      "impact": 35,
+      "badge": "git",
+      "source": "superpowers",
+      "summary": "po dokončení: testy, pak sloučit, PR nebo zahodit",
+      "what": "Ze superpowers: ověří testy a nabídne, jak práci uzavřít (sloučit, pull request, nechat, zahodit).",
+      "when": [
+        "Funkce je hotová ve své větvi."
+      ],
+      "examples": [
+        "Použij finishing-a-development-branch."
+      ],
+      "needs": "git"
+    },
+    {
+      "name": "unlazy",
+      "group": "work",
+      "impact": 75,
+      "badge": "důslednost",
+      "source": "unlazy",
+      "summary": "nejdřív napsat, co znamená „hotovo“, a to pak ověřit příkazy",
+      "what": "Proti odbytým úkolům: před prací zapíše kontrolní brány, po práci je spustí a bez splnění neohlásí hotovo. Spustí se i příkazem /unlazy.",
+      "when": [
+        "Dlouhý úkol, který se vrací napůl hotový."
+      ],
+      "examples": [
+        "/unlazy oprav všechny testy a lint"
+      ],
+      "needs": "Node.js (pro kontrolní skripty)"
+    },
+    {
+      "name": "webapp-testing",
+      "group": "work",
+      "impact": 45,
+      "badge": "test webu",
+      "source": "awesome",
+      "summary": "vyzkoušet webovou appku skriptem v prohlížeči (Playwright)",
+      "what": "Z awesome-claude-skills: napíše skript v Pythonu s Playwrightem, který appku otevře, proklikne, udělá snímky a posbírá chyby z konzole.",
+      "when": [
+        "Chceš automaticky proklikat svůj web."
+      ],
+      "examples": [
+        "Použij webapp-testing: ověř, že přihlášení funguje."
+      ],
+      "needs": "Python a Playwright"
+    },
+    {
+      "name": "mcp-builder",
+      "group": "work",
+      "impact": 40,
+      "badge": "MCP",
+      "source": "awesome",
+      "summary": "postavit MCP server, který modelu přidá nové nástroje",
+      "what": "Z awesome-claude-skills: návod na MCP server (TypeScript nebo Python) od návrhu nástrojů po vyzkoušení.",
+      "when": [
+        "Chceš modelu dát přístup k nějaké službě."
+      ],
+      "examples": [
+        "Použij mcp-builder: server pro rozvrh naší školy."
+      ],
+      "needs": "Node.js nebo Python"
+    },
+    {
+      "name": "changelog-generator",
+      "group": "work",
+      "impact": 30,
+      "badge": "changelog",
+      "source": "awesome",
+      "summary": "z commitů udělat srozumitelný seznam změn",
+      "what": "Z awesome-claude-skills: projde commity a sepíše novinky v lidské řeči (nové, opravené, vylepšené).",
+      "when": [
+        "Vydáváš novou verzi."
+      ],
+      "examples": [
+        "Použij changelog-generator od posledního tagu."
+      ],
+      "needs": "git"
     }
   ]
 }

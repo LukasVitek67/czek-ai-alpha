@@ -36,6 +36,9 @@ function patchBundle(code) {
   let migration = 0;
   const migs = out.match(LAYOUT_MIGRATION_RE) || [];
   if (migs.length === 1) out = out.replace(LAYOUT_MIGRATION_RE, (_a, pre, call) => { migration++; return `${pre}!window.__ZDARMA__&&${call}`; });
+  // OpenCode 1.19.5 při startu maže nepoužité bloby přes cursor.delete().
+  // Chromium u klíčového kurzoru vyhodí InvalidStateError a přeruší transakci.
+  out = out.replace(/(\.objectStore\(["']blobs["']\)\.)openKeyCursor\(\)(?=.{0,220}?\.delete\(\))/s, '$1openCursor()');
   return { code: out, patched, layout, migration };
 }
 

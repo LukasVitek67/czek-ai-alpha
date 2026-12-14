@@ -86,6 +86,26 @@ function shortenDescription(skillMd) {
   return true;
 }
 
+// Skills, které si samy zakazují spouštění modelem („disable-model-invocation: true“): Claude Code je nabízí jen na
+// ruční /jméno, OpenCode to pole nezná a nabídl by je modelu. Vrací jejich jména ze složek uživatele (i z podsložek).
+function manualOnly(dirs = [CLAUDE_SKILLS(), path.join(os.homedir(), '.agents', 'skills')]) {
+  const out = new Set();
+  const walk = (dir, depth) => {
+    let list = [];
+    try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (depth < 3 && e.name !== 'node_modules') walk(p, depth + 1); continue; }
+      if (e.name !== 'SKILL.md') continue;
+      let fm = '';
+      try { fm = (fs.readFileSync(p, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/) || [])[1] || ''; } catch {}
+      if (/^disable-model-invocation:[ \t]*true[ \t]*\r?$/m.test(fm)) out.add((fm.match(/^name:[ \t]*["']?([^"'\r\n]+)/m)?.[1] || path.basename(dir)).trim());
+    }
+  };
+  for (const d of dirs) walk(d, 0);
+  return [...out].sort();
+}
+
 /**
  * @param {{bundleDir: string, targetDir: string, version: string, extra?: Array<{name: string, dir: string, version: string}>}} o
  *   extra = skills mimo balík (stažené na pozadí, src/remoteSkills.js) se svou verzí
@@ -130,4 +150,4 @@ function sync({ bundleDir, targetDir, version: appVersion, extra = [] }) {
   return out;
 }
 
-module.exports = { sync, catalog, bundled, MARK, CLAUDE_SKILLS, shortDesc, shortenDescription, DESC_MAX };
+module.exports = { sync, catalog, bundled, manualOnly, MARK, CLAUDE_SKILLS, shortDesc, shortenDescription, DESC_MAX };

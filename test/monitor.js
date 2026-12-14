@@ -7,7 +7,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { Monitor, alertText } = require('../src/monitor');
+const { Monitor, alertText, buildComponents } = require('../src/monitor');
 
 const now = Date.now();
 const ago = (min) => new Date(now - min * 60000).toISOString();
@@ -192,4 +192,28 @@ const snap5b = m5.snapshot(raceX(new Map([['openrouter:free', now - 1000]])), no
 assert.ok(!snap5b.models.some((y) => y.model === 'openrouter/google/gemma-4-31b-it:free'), 'vypršelá pauza třídy řádek nevytvoří');
 assert.ok(!snap5b.alerts.some((a) => a.code === 'raceClassPaused'), 'vypršelá pauza třídy alert nevytvoří');
 
-console.log(`monitor OK (${snap.models.length} modely se stavem a rychlostí, ${snap.alerts.length} upozornění ze 13 druhů, pauza z kontroly čela s řadou v tabulce i upozornění, pauza třídy openrouter :free z coolClass závodu v tabulce + alertu, relace, guard, změny pro log)`);
+// Web AI (fáze 4): součást v Monitoru. Výchozí stav VYPNUTÉ → stav „off" a žádný provoz/alert. Zapnuto + služba
+// v pořádku → „ok". Zapnuto + služba s problém (limit / zastaralé výběry / přihlášení / CAPTCHA) → „warn" + alert.
+const m6 = new Monitor({});
+const webaiOff = m6.snapshot({ omni: { ready: true }, opencode: { running: true }, webai: { enabled: false } }, now);
+const wOff = webaiOff.components.find((c) => c.id === 'webai');
+assert.ok(wOff && wOff.state === 'off' && wOff.ok, 'Web AI vypnuto (výchozí) = součást off, ok');
+assert.ok(!webaiOff.alerts.some((a) => a.code === 'webaiAttention'), 'vypnuté Web AI nevytváří upozornění');
+const webaiOk = m6.snapshot({ omni: { ready: true }, opencode: { running: true }, webai: { enabled: true, services: [{ id: 'deepseek', name: 'DeepSeek', status: 'ok', ms: 8000, st: { attempts: 3, ok: 2 } }, { id: 'kimi', name: 'Kimi', status: 'ok', ms: 5000, st: { attempts: 1, ok: 1 } }] } }, now);
+const wOk = webaiOk.components.find((c) => c.id === 'webai');
+assert.ok(wOk && wOk.state === 'ok', 'Web AI zapnuto, služba v pořádku = součást ok');
+assert.ok(!webaiOk.alerts.some((a) => a.code === 'webaiAttention'), 'Web AI v pořádku nevytváří upozornění');
+// Success-rate (fáze 4): pokusy/úspěchy ze statistik control → součet pro renderer („úspěšnost 3/4").
+assert.strictEqual(wOk.detail.calls, 4, 'Monitor sečte pokusy Web AI přes služby (success-rate)');
+assert.strictEqual(wOk.detail.ok, 3, 'Monitor sečte úspěchy Web AI přes služby');
+const webaiNoSt = m6.snapshot({ omni: { ready: true }, opencode: { running: true }, webai: { enabled: true, services: [{ id: 'deepseek', name: 'DeepSeek', status: 'ok', ms: 8000 }] } }, now);
+assert.strictEqual(webaiNoSt.components.find((c) => c.id === 'webai').detail.calls, 0, 'služba bez statistik = 0 pokusů (renderer success-rate nezobrazí)');
+const webaiWarn = m6.snapshot({ omni: { ready: true }, opencode: { running: true }, webai: { enabled: true, services: [{ id: 'deepseek', name: 'DeepSeek chat', status: 'stale-selectors', ms: 1200 }, { id: 'kimi', name: 'Kimi', status: 'limit' }] } }, now);
+const wWarn = webaiWarn.components.find((c) => c.id === 'webai');
+assert.ok(wWarn && wWarn.state === 'warn' && !wWarn.ok, 'Web AI se problémovou službou = součást warn');
+const aw = webaiWarn.alerts.find((a) => a.code === 'webaiAttention');
+assert.ok(aw, 'Web AI s problémovou službou vytvoří upozornění webaiAttention');
+assert.match(alertText(aw), /DeepSeek chat/, 'text upozornění jmenuje službu se zastaralými výběry');
+assert.match(alertText(aw), /Kimi/, 'text upozornění jmenuje i službu v limitu');
+
+console.log(`monitor OK (${snap.models.length} modely se stavem a rychlostí, ${snap.alerts.length} upozornění ze 13 druhů, pauza z kontroly čela s řadou v tabulce i upozornění, pauza třídy openrouter :free z coolClass závodu v tabulce + alertu, relace, guard, změny pro log, Web AI součást off/ok/warn + alert)`);

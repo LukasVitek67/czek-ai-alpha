@@ -15,6 +15,7 @@ const { streamChat } = require('./llm');
 const horde = require('./horde');
 const { createProxy, listen } = require('./proxy');
 const opencode = require('./opencode');
+const { formatLogLine } = require('./logFormat'); // IT 95: logLine bez double-space z prázdných argumentů (src/logFormat.js, test/log-format.js)
 const ocWatch = require('./ocWatch');
 const { OpencodeServer } = require('./opencodeServer');
 const ocPatch = require('./ocPatch');
@@ -22,7 +23,7 @@ const { LOOK_CSS } = require('./ocLook');
 const { chatsScript } = require('./ocChats');
 const { settingsScript } = require('./ocSettings');
 const { withReason } = require('./lastCall');
-const { reloadDidntHelp: it32ReloadDidntHelp, healthyReset: it36HealthyReset, noPickerRecover: it38NoPickerRecover, frozenConfirmed: it39FrozenConfirmed, frozenRecoverBlocked: it39FrozenRecoverBlocked, frozenVerdict: it41FrozenVerdict, agentBusy: it61AgentBusy } = require('./blankRecovery'); // IT 33: rozhodnutí eskalace obnovy okna → src/blankRecovery.js (deterministicky testovatelné, test/blank-recovery.js); IT 36: healthyReset = kdy zahodit poslední obnovu; IT 38: noPickerRecover = kdy stránku bez výběru modelu obnovit; IT 39: frozenConfirmed/frozenRecoverBlocked = zmrazený renderer při načítání pod zátěží; IT 41: frozenVerdict = corroboration serverem před crashem zmrazeného rendereru; IT 61: agentBusy = signály „agent zrovna pracuje" před destruktivní obnovou
+const { reloadDidntHelp: it32ReloadDidntHelp, healthyReset: it36HealthyReset, frozenConfirmed: it39FrozenConfirmed, frozenRecoverBlocked: it39FrozenRecoverBlocked, frozenVerdict: it41FrozenVerdict, agentBusy: it61AgentBusy, applyAskEvent: it62ApplyAskEvent, recoverProceeds: it67RecoverProceeds, rebuildPendingAsks: it68RebuildPendingAsks, blankRecover: it70BlankRecover, blockedTickLog: it72BlockedTickLog, busyLabel: it77BusyLabel, catalogWorthWaiting: it81CatalogWorthWaiting } = require('./blankRecovery'); // IT 33: rozhodnutí eskalace obnovy okna → src/blankRecovery.js (deterministicky testovatelné, test/blank-recovery.js); IT 36: healthyReset = kdy zahodit poslední obnovu; IT 39: frozenConfirmed/frozenRecoverBlocked = zmrazený renderer při načítání pod zátěží; IT 41: frozenVerdict = corroboration serverem před crashem zmrazeného rendereru; IT 61: agentBusy = signály „agent zrovna pracuje" před destruktivní obnovou; IT 62: applyAskEvent = nevyřízené žádosti modelu (question/permission); IT 67: recoverProceeds = čítač „picker chybí" resetuje jen když obnova proběhla; IT 68: rebuildPendingAsks = po reconnectu SSE množinu žádostí znovu načíst ze serveru místo slepého mazání; IT 70: blankRecover = práh 20 s větve „prázdná stránka" (stejný vzor jako IT 67); IT 72: blockedTickLog = logování zablokovaných pokusů max 1×/min s čítačem bloků (dřív každý tick = ~12 řádků/min); IT 77: busyLabel = label bloku s prioritou pendingAsks přes race (dřív race vyhrálo label → flake měření app-asks, focus #1 soudu IT 76); IT 81: catalogWorthWaiting = jest appropriate čekat na katalog OmniRoute (0 povolených poskytovatelů → katalog zůstane prázdný, focus #2 soudu IT 80)
 const createLayoutFixGuard = require('./layoutFixGuard'); // IT 47: jednorázový layout-fix reload s claimem před awaitem (race = 2× reload v 2. startu, IT 46); test/test/layout-fix-guard.js
 const WIZARD = require('./wizard');
 const { FullLog, collapseConsole } = require('./fullLog');
@@ -133,7 +134,7 @@ function logLine(...parts) {
   try {
     const f = path.join(DATA(), 'zdarma.log');
     try { if (fs.statSync(f).size > 1024 * 1024) fs.renameSync(f, f + '.old'); } catch {}
-    const text = parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' ');
+    const text = formatLogLine(parts); // IT 95: prázdný/nullish argument se vynechá (dřív join(' ') → dvě mezery v logu)
     fs.appendFileSync(f, `${new Date().toISOString()} ${text}\n`);
     if (fullLog) fullLog.write('app', 'log', text);
   } catch {}
@@ -220,6 +221,7 @@ const DEFAULTS = {
   showUnfiltered: false, // přepínač Unfiltered v chatu (Nastavení → Pokročilé)
   browser: true, // prohlížeč pro agenta (src/browserMain.js, nástroje browser/browser_js); false = vypnuto
   browserAutoShow: true, // první browser open za minutu otevře panel prohlížeče v okně OpenCode
+  webai: { enabled: false, services: {} }, // Web AI (src/webai/): prompt předá zdarma chatu na webu; VÝCHOZÍ stav VYPNUTO, per-service zapnutí v Nastavení (fáze 4)
   ocAutoAllow: false, // „povolit vše“: agent se na oprávnění zeptá, appka sama odpoví „povolit jednou“ (autoAllow v startOcEvents)
   ocFullAuto: false, // plný automatický režim: agent OpenCode se na nic neptá (opencode.js FULL_AUTO)
   modelPopupWidth: 680, // šířka vyskakovací nabídky modelů v OpenCode (px)
@@ -449,6 +451,26 @@ function browserControl() {
   if (!browserCtl) browserCtl = require('./browserMain').initBrowser({ settings: () => settings, log: logLine, ocWin: () => ocWin, openExternal: process.env.ZDARMA_HIDDEN ? null : (u) => shell.openExternal(u).catch(() => {}) });
   return browserCtl;
 }
+// Web AI (src/webai/control.js): prompt předá zdarma chatu na webu (nástroj web_ai v czek-guard přes race proxy
+// /czek/webai). Výchozí stav VYPNUTO (settings.webai.enabled === false) – zapíná uživatel v Nastavení po
+// přečtení varování. secrets() = hodnoty klíčů (ne klíče): checkSecrets jimi zablokuje prompt před odesláním.
+let webaiCtl = null;
+function webaiControl() {
+  if (!webaiCtl) webaiCtl = require('./webai/control').webaiControl({
+    settings: () => settings, log: logLine,
+    secrets: () => [...Object.values(settings.providers || {}).map((p) => p?.key), ...(settings.customProviders || []).map((c) => c?.key), settings.vaultCode].filter(Boolean),
+  });
+  return webaiCtl;
+}
+// Stav Web AI pro Monitor (fáze 4): vypnuto → { enabled: false } (součást „off"); zapnuto → poslední stav
+// služeb z enginu (src/webai/engine.js states: ok/limit/prompt-too-long/stale-selectors/timeout/login-required/captcha) + statistiky
+// pokusů/úspěchů ze src/webai/control.js (success-rate v Monitoru).
+function webaiInfo() {
+  if (settings.webai?.enabled !== true) return { enabled: false };
+  const ctl = webaiControl();
+  const titles = Object.fromEntries(require('./webai/providers').list().map((p) => [p.id, p.title]));
+  return { enabled: true, services: [...ctl.states].map(([id, s]) => ({ id, name: titles[id] || id, status: s.status, detail: s.detail || '', ms: s.ms ?? null, at: s.at ?? null, st: ctl.stats.get(id) || null })) };
+}
 // Framer účet (oficiální Framer MCP přes OpenCode, přihlášení v systémovém prohlížeči – Google ve vestavěném
 // panelu přihlášení odmítá; zpětné volání na 127.0.0.1 přijme czek-ai a předá OpenCode) – src/framerMcp.js
 let framerCtl = null;
@@ -497,7 +519,10 @@ async function startRace() {
   raceProxy ||= createRaceProxy({
     target: () => (omni?.ready ? omni.url : null),
     warm: () => (omniWarming && proxy.port ? `http://127.0.0.1:${proxy.port}` : null),
-    candidates: (model, total, racers) => { try { return omni?.raceCandidates(model, total, racers) || []; } catch { return []; } },
+    candidates: (model, total, racers, tokens) => { try { return omni?.raceCandidates(model, total, racers, tokens) || []; } catch { return []; } },
+    resolveTier: (model) => omni?.comboIdName?.get(model) || model,
+    isUnited: (name) => omni?.comboMeta?.get(name)?.description === 'zdarma-united',
+    hasCombo: (name) => omni?.baseLists?.has(name),
     n: raceN,
     keyedCount: () => WIZARD.keyed(settings), // hláška při vyčerpaném limitu: s klíči / bez klíčů
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
@@ -506,7 +531,17 @@ async function startRace() {
     brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
     rea: settings.rea === false ? null : reaManager(),
     browser: settings.browser === false ? null : browserControl(),
+    webai: () => (settings.webai?.enabled ? webaiControl() : null), // Web AI: výchozí stav VYPNUTO; getter → přepínač v Nastavení platí i za běhu (src/race.js volá getter, null = 501)
     imageDir: () => path.join(DATA(), 'obrazky'),
+    // paměť závodu přes restarty: mrtvé modely s po sobě jdoucím selháním dostávají coraz delší pauzy (src/race.js)
+    memoFile: path.join(DATA(), 'race-memo.json'),
+    // otisk klíčů (ne klíče): po jejich změně závod zapomene, které modely vyřadil
+    keysSig: () => require('crypto').createHash('sha256').update(JSON.stringify([
+      Object.entries(settings.providers || {}).map(([id, p]) => [id, p?.key || '', p?.enabled !== false]).sort(),
+      (settings.customProviders || []).map((c) => [c.id, c.key || '', c.baseUrl || '']),
+    ])).digest('hex').slice(0, 16),
+    // A4: TTFT paměť přes restarty → závodníci v čele se řadí podle naměřeného času do první odpovědi (src/race.js)
+    ttftFile: path.join(DATA(), 'race-ttft.json'),
     log: (msg, data) => {
       if (fullLog) fullLog.write('race', 'race', msg, data);
       if (/selhalo/.test(msg)) logLine('[závod]', msg);
@@ -519,6 +554,7 @@ async function startRace() {
     if (settings.brainstorm !== false) process.env.CZEK_BRAINSTORM_URL = raceUrl + '/czek/brainstorm'; // nástroj brainstorm
     if (settings.rea !== false) process.env.CZEK_REA_URL = raceUrl + '/czek/rea'; // příkaz rea (src/rea.js)
     if (settings.browser !== false) process.env.CZEK_BROWSER_URL = raceUrl + '/czek/browser'; // nástroje browser/browser_js (src/browserMain.js)
+    if (settings.webai?.enabled) process.env.CZEK_WEBAIL_URL = raceUrl + '/czek/webai'; // nástroj web_ai (src/webai/control.js); výchozí stav VYPNUTO
     logLine('[závod] proxy', raceUrl, raceN() >= 2 ? `${raceN()} modely` : 'vypnutý');
   }
   catch (e) { logLine('[závod] proxy nenaběhla:', e.message); raceUrl = null; }
@@ -947,15 +983,39 @@ let ocHangSince = 0;
 const blankFixes = [];
 let ocLastFix = null; // IT 32: poslední obnova okna { action: 'reload'|'restart', at } – reload po neúspěšném reloadu escaluje na restart serveru
 let ocLastBusyEvAt = 0; // IT 61: poslední událost session.status jiná než 'idle' z /global/event (agent zrovna pracuje) – obnova nesmí zabít rozjetý fetch zprávy (IT 60 run3/4: restart v 16:53:41Z zabil message fetch, přestože události 'busy' chodily každé 2–3 s)
+let ocPendingAsks = new Set(); // IT 62: nevyřízené žádosti modelu z /global/event (question.asked, permission.asked … do replied/rejected) – když model čeká na uživatele, session.status je 'idle' a signály IT 61 vyhasnou; restart nesmí zabít fetch, který legitimně čeká (IT 61 run4)
 // IT 36: zmrazený renderer (hlavní vlákno stránky visí) – loadURL/reload v tom stavu NECOMMITNE (probe: NO-COMMIT 15 s),
 // funguje až znovuvytvoření rendereru: forcefullyCrashRenderer() + loadURL (probe: did-finish-load 0 s).
 let ocIntentionalCrash = false; // zámerný crash při obnově nesmí spustit jednorázový reload recoverOpencodeGone
 let ocFrozenStreak = 0; // po sobě jdoucí timeouty probe rendereru při načítání (IT 39: 3× = zmrazený, dřív 2×)
 let ocLastFrozenAt = 0; // IT 39: kdy proběhla naposledy frozen obnova při načítání (0 = žádná) – přerušení smyčky rekrercí
 let ocHealthySince = 0; // kdy stránka naposledy poprvé objevila obsah v kuse (0 = nemocná); IT 36: reset eskalace až po 60 s zdraví
-async function ocProbeLen(wc, timeoutMs = 8000) { // délka viditelného textu rendereru; -1 = chyba executeJavaScript, -2 = time out (renderer neodpovídá)
+// IT 98 (focus #1 soudu IT 96/97): probe hlavního procesu musí vidět stránku STEJNĚ jako renderácké
+// emptyPage (src/ocPreload.js initBlankWatch) – jinak větev „prázdná" (20 s) a renderácké auto (45 s)
+// měří jiný stav. Dřív `document.body.innerText.trim().length` počítalo I vlastní prvky czek-ai:
+// na stránce relace je blank karta (data-czek-blank, ~194 znaků title+hint+tlačítka) i tlačítko
+// „Pravidla učitele: vypnutá" ([data-czek-teacher], 25 znaků) → naivní probe je vidí jako obsah →
+// hlídač resetuje čítač dřív, než dosáhne 20 s → obnova až renderácké auto v 45 s (PŘED run IT 98:
+// tick „prázdná blank 0 s" → v 12 s „zdravá text=194" → reset; „prázdné okno → prázdná stránka 45 s").
+// Skryté/nerozkreslené prvky přitom innerText počítá jako textContent (spec) → další falešné „zdravá".
+// Nový probe: viditelný text KROMĚ vlastních prvków (OWN selektor), viditelný prompt box → 1, práh
+// n>=5 (jinak 0 = prázdná) – identická logika jako empty() v preloadu. OWN seznam držet synchronní
+// se src/ocPreload.js:1400 (preload je sandboxed – require('electron') jen, sdílený modul nelze → duplicita).
+const OC_TEXT_PROBE_JS = `(() => {
+  const b = document.body;
+  if (!b) return 0;
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],dialog[data-czek-cpe]';
+  const vis = (e) => (typeof e.checkVisibility === 'function' ? e.checkVisibility({ checkVisibilityCSS: true }) : !!e.getClientRects().length);
+  const pb = document.querySelector('[aria-label="Prompt"], form [contenteditable="true"]');
+  if (pb && vis(pb)) return 1;
+  const tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.parentElement && !t.parentElement.closest(OWN) && t.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+  let n = 0;
+  for (let t = tw.nextNode(); t; t = tw.nextNode()) { if (vis(t.parentElement)) { n += t.nodeValue.replace(/\\s+/g, '').length; if (n >= 5) return n; } }
+  return n >= 5 ? n : 0;
+})()`;
+async function ocProbeLen(wc, timeoutMs = 8000) { // délka viditelného textu rendereru KROMĚ vlastních prvków czek-ai (OC_TEXT_PROBE_JS); -1 = chyba executeJavaScript, -2 = time out (renderer neodpovídá)
   return Promise.race([
-    wc.executeJavaScript('document.body ? document.body.innerText.trim().length : 0').catch(() => -1),
+    wc.executeJavaScript(OC_TEXT_PROBE_JS).catch(() => -1),
     new Promise((r) => setTimeout(() => r(-2), timeoutMs)),
   ]);
 }
@@ -976,7 +1036,25 @@ async function ocServerAlive(ms = 15000) { // pomalý start projektu (velká slo
   if (!ocServer.url) return false;
   try { const r = await fetch(ocServer.url.replace(/\/$/, '') + '/path', { signal: AbortSignal.timeout(ms) }); return r.ok; } catch { return false; }
 }
+function opencodeActivity() {
+  return {
+    raceActive: raceProxy && raceProxy.active ? raceProxy.active().length : 0,
+    proxyInflight: (proxy.server && proxy.server.inflight) || 0,
+    proxyLastAt: (proxy.server && proxy.server.lastAt) || 0,
+    busyEventAt: ocLastBusyEvAt,
+    pendingAsks: ocPendingAsks.size,
+  };
+}
+
+let blankRecoveryRunning = false;
 async function recoverBlank(why, opts = {}) {
+  if (blankRecoveryRunning) return { ok: false, why: 'busy' };
+  blankRecoveryRunning = true;
+  try { return await recoverBlankNow(why, opts); }
+  finally { blankRecoveryRunning = false; }
+}
+
+async function recoverBlankNow(why, opts) {
   if (settings.ocAutoRecover === false || quitting || !ocWin || ocWin.isDestroyed()) return { ok: false, why: 'off' };
   const now = Date.now();
   const recent = blankFixes.filter((t) => now - t < 10 * 60000);
@@ -988,15 +1066,16 @@ async function recoverBlank(why, opts = {}) {
   // (race proxy), hlavní proxy byla naposledy aktivní před chvílí a události session.status z
   // /global/event. Kterýkoli signál → obnovu odložit; jak vyhasne (15s okno), hlídač v dalším
   // tiku obnoví normálně – escalace reload→restart (IT 32) zůstává, jen se nespustí za běhu relace.
-  const sig = {
-    raceActive: raceProxy && raceProxy.active ? raceProxy.active().length : 0,
-    proxyInflight: (proxy.server && proxy.server.inflight) || 0,
-    proxyLastAt: (proxy.server && proxy.server.lastAt) || 0,
-    busyEventAt: ocLastBusyEvAt,
-  };
+  // IT 62: čtvrtý signál pendingAsks – model čeká na odpověď/povolení uživatele (question.asked,
+  // permission.asked do replied/rejected); při čekání je session.status 'idle' a signály IT 61
+  // vyhasnou (IT 61 run4: restart 18:29:57Z zabil fetch visící na otázce modelu).
+  const sig = opencodeActivity();
   const busy = it61AgentBusy(sig) || await ocServer.busy().catch(() => false);
-  if (busy) { logLine('[opencode] prázdné okno, ale běží relace → bez obnovy', why, sig.raceActive ? `(race: ${sig.raceActive}× dotaz na model)` : sig.busyEventAt ? '(relace hlásí busy)' : '(proxy aktivní)'); return { ok: false, why: 'busy' }; }
-  blankFixes.splice(0, blankFixes.length, ...recent, now);
+  // IT 72 (focus #3 soudu IT 70): dříve sem logoval KAŽDÝ tick hlídače (5 s ≈ 12 řádků/min při dlouhé
+  // blokaci – IT 67 open #3, IT 70 open #5; měření IT 72: 16 řádků bloků za 75 s v test/app-asks.js).
+  // Throttle blockedTickLog: první blok ihned, další po 60 s s čítačem („blokován N× po sobě");
+  // reset po obnově (ok:true) a na zdravé stránce → nový blok se loguje ihned.
+  if (busy) { const bl = it72BlockedTickLog(ocBlockLog, now); ocBlockLog = bl; if (bl.log) logLine('[opencode] prázdné okno, ale běží relace → bez obnovy', why, bl.blocks > 1 ? `(blokován ${bl.blocks}× po sobě)` : '', it77BusyLabel(sig)); return { ok: false, why: 'busy' }; }
   // IT 36: frozen = renderer má zmrazené hlavní vlákno. Probe (IT 36): v tom stavu loadURL/reload
   // NECOMMITNE (NO-COMMIT 15 s) → nejdřív crashRenderer(), pak loadURL (commit do 0 s).
   const frozen = !!opts.frozen;
@@ -1004,7 +1083,10 @@ async function recoverBlank(why, opts = {}) {
   // se sekávají i po přenačtení → když poslední obnova (do 10 min) nebyla restart a okno je dál v pořádku ne,
   // escalovat na restart serveru. Plugin se po restartu znovu ohřeje z diskové cache (IT 31: fallback funguje).
   const reloadDidntHelp = it32ReloadDidntHelp(ocLastFix, now);
-  if (!reloadDidntHelp && await ocServerAlive()) {
+  const reload = !reloadDidntHelp && await ocServerAlive();
+  if (quitting || !ocWin || ocWin.isDestroyed() || it61AgentBusy(opencodeActivity())) return { ok: false, why: 'busy' };
+  blankFixes.splice(0, blankFixes.length, ...recent, now);
+  if (reload) {
     logLine('[opencode] prázdné okno →', why, frozen ? '→ renderer zmrazený → crash rendereru + root' : '→ znovu načíst stránku');
     // IT 35: prostý reload URL ve tvaru /server/<b64>/… je slepá ulička – server z ní nedokáže
     // rozpoznat projekt a reinicializuje `/` (IT 31 run-1 i IT 32 run-1: po reloadu v logu
@@ -1021,6 +1103,7 @@ async function recoverBlank(why, opts = {}) {
       else ocWin.webContents.reload();
     }
     ocLastFix = { action: 'reload', at: Date.now() };
+    ocBlockLog = null; // IT 72: obnova proběhla → throttlový stav bloků zahodit (nový blok loguje ihned)
     return { ok: true, action: frozen ? 'crash-reload' : 'reload' };
   }
   logLine('[opencode] prázdné okno →', why, frozen ? '→ renderer zmrazený' : '', reloadDidntHelp ? '→ reload předtím nepomohl → restart serveru' : '→ server OpenCode neodpovídá → restart');
@@ -1040,6 +1123,7 @@ async function recoverBlank(why, opts = {}) {
     }
   }
   ocLastFix = { action: 'restart', at: Date.now() };
+  ocBlockLog = null; // IT 72: obnova proběhla → throttlový stav bloků zahodit (nový blok loguje ihned)
   return { ok: true, action: 'restart' };
 }
 ipcMain.handle('oc:blank', async (e, d) => {
@@ -1077,6 +1161,11 @@ let ocLoadSince = 0; // isLoading() blokuje od (0 = neblokuje)
 let ocNoReplySince = 0; // renderer neodpovídá executeJavaScript (-1/-2) od
 let ocDiagAt = 0; // naposledy zapsán diagnostický řádek stavu (tlumení, ať log nezalije)
 let ocWatchBusy = false;
+// Sdílená pojistka proti dvěma souběžným obnovám.
+let ocRecoverInflight = false;
+// IT 72: stav throttle logování zablokovaných pokusů obnovy (blockedTickLog) – null = žádný blok / po
+// obnově nebo na zdravé stránce; jinak { blocks, at } posledního zalogovaného bloku.
+let ocBlockLog = null;
 // IT 37 (lekce IT 30: „hlídač bez logu stavu je nediagnosovatelný"): run IT 36 nechal hlídač stránky 3,5 min
 // mlčet při prázdné stránce – žádný řádek z žádné větve, takže z evidence nešlo zjistit, jestli timer tekl,
 // která větev šla a jaký stav rendereru hlídač vidí. Teď každý tick zapíše svůj stav: při změně větve +
@@ -1087,17 +1176,6 @@ let ocWatchTick = 0;
 let ocWatchBranch = ''; // naposledy zapsaná větev (změna = log okamžitě)
 let ocWatchLogAt = 0; // kdy byl naposledy zapsán stavový řádek
 let ocWatchBusySince = 0; // od kdy běží aktuální (přesahující) tick
-// IT 38: „má text" ≠ „má výběr modelu" – run IT 37 (2. start při 503) měl celou dobu větev „zdravá"
-// (text=32 znaků), ale bez pickeru → ticho + selhání testu. Hlídač teď probeuje i tlačítko výběru
-// modelů (stejné rozpoznání jako PICKER_JS v test/app-models-restart.js) a stav „text, ale picker
-// chybí N s" brát jako nemocný → po 60 s recoverBlank (eskalace reload → restart přežije, protože
-// tahle větev neresetuje healthyReset – viz src/blankRecovery.js noPickerRecover).
-let ocNoPickerSince = 0; // od kdy stránka má text, ale bez tlačítka výběru modelu (0 = picker je / nevíme)
-const OC_PICKER_PROBE_JS = `(() => {
-  try {
-    return [...document.querySelectorAll('button')].some((b) => /Tier ·|modelů|auto\\/|Select model|Flash|GLM|Default model|Big Pickle/i.test(b.innerText)) ? 1 : 0;
-  } catch { return 0; }
-})()`;
 function ocWatchLog(branch, detail) {
   const now = Date.now();
   const changed = branch !== ocWatchBranch;
@@ -1121,7 +1199,7 @@ setInterval(async () => {
   try {
     if (quitting || settings.ocAutoRecover === false || !ocWin || ocWin.isDestroyed()) {
       ocWatchLog('guard', quitting ? 'app končí' : (settings.ocAutoRecover === false ? 'ocAutoRecover=false' : (!ocWin ? 'bez okna' : 'okno zničeno')));
-      ocBlankSince = 0; ocLoadSince = 0; ocNoReplySince = 0; ocHealthySince = 0; ocFrozenStreak = 0; ocNoPickerSince = 0;
+      ocBlankSince = 0; ocLoadSince = 0; ocNoReplySince = 0; ocHealthySince = 0; ocFrozenStreak = 0;
       return;
     }
     if (ocWin.webContents.isLoading()) {
@@ -1191,7 +1269,7 @@ setInterval(async () => {
     let err = '';
     try {
       len = await Promise.race([
-        ocWin.webContents.executeJavaScript('document.body ? document.body.innerText.trim().length : 0').catch((e) => { err = String((e && e.message) || e); return -1; }),
+        ocWin.webContents.executeJavaScript(OC_TEXT_PROBE_JS).catch((e) => { err = String((e && e.message) || e); return -1; }),
         new Promise((r) => setTimeout(() => r(-2), 8000)),
       ]);
     } catch (e) { len = -1; err = String((e && e.message) || e); }
@@ -1213,57 +1291,29 @@ setInterval(async () => {
     // KAŽDÉM obsahu a eskalace na restart serveru se v hangu nikdy nespustila (IT 35 run-2/3:cyklus
     // reload→root→redirect→zase visí dokola). Reset až po 60 s v kuse zdravé stránky (healthyReset,
     // src/blankRecovery.js – deterministicky test/blank-recovery.js).
-    if (len !== 0) {
-      // IT 37: „zdravá" = má text, ale zdaleka nutně nemá výběr modelu. Run IT 36 mohl být celou dobu v
-      // této větvi (stránka s textem, ale bez modelů kvůli 503) → ticho + selhání testu. Log odhalí text+URL.
-      // IT 38 (focus soudu IT 37 #1): probe pickeru – stránka s textem, ale bez tlačítka výběru modelu
-      // N s v kuse = nemocný stav (2. start při 503: disková cache fallback stochastický – run-1 41 s,
-      // run-2/3 nikdy za 245 s) → po 60 s recoverBlank. Probe jen když text je (renderer živ); -1 =
-      // probe selhal → nevíme, streak nemění (na mrtvý renderer má větev „neodezva").
-      let picker = -1;
-      try {
-        picker = await Promise.race([
-          ocWin.webContents.executeJavaScript(OC_PICKER_PROBE_JS).catch(() => -1),
-          new Promise((r) => setTimeout(() => r(-1), 8000)),
-        ]);
-      } catch { picker = -1; }
-      if (!ocWin || ocWin.isDestroyed()) return;
-      if (picker === 1) {
-        ocNoPickerSince = 0;
-        ocWatchLog('zdravá', `text=${len} znaků | picker=1 | url ${ocWatchUrl()}`);
-        ocBlankSince = 0;
-        if (!ocHealthySince) ocHealthySince = Date.now();
-        if (it36HealthyReset(ocLastFix, ocHealthySince)) { ocLastFix = null; ocHealthySince = 0; }
-        return;
-      }
-      if (picker === -1) {
-        // picker nevíme (probe chyba/time out): text je, stránka aspoň hidupě odpovídá na dotaz textu.
-        ocWatchLog('zdravá', `text=${len} znaků | picker=nevieme | url ${ocWatchUrl()}`);
-        ocBlankSince = 0;
-        if (!ocHealthySince) ocHealthySince = Date.now();
-        if (it36HealthyReset(ocLastFix, ocHealthySince)) { ocLastFix = null; ocHealthySince = 0; }
-        return;
-      }
-      // picker === 0: stránka má text, ale bez výběru modelu → nemocná (IT 38). ocHealthySince = 0,
-      // ať healthyReset zahodí eskalaci až po skutečně zdravé stránce (picker=1) po 60 s.
-      ocHealthySince = 0;
+    if (len > 0) {
+      // Název nebo viditelnost tlačítka modelu není signál poruchy stránky.
+      // Katalog se ověřuje přes config/providers v watchInstances().
+      ocBlockLog = null;
       ocBlankSince = 0;
-      if (!ocNoPickerSince) ocNoPickerSince = Date.now();
-      const nps = Math.round((Date.now() - ocNoPickerSince) / 1000);
-      ocWatchLog('bez výběru', `text=${len} | picker chybí ${nps} s | url ${ocWatchUrl()}`);
-      if (it38NoPickerRecover(picker, ocNoPickerSince)) {
-        ocNoPickerSince = 0;
-        recoverBlank(`hlídač stránky: stránka bez výběru modelu ${nps} s (OmniRoute nedostupný?)`).catch(() => {});
-      }
+      ocWatchLog('zdravá', `text=${len} znaků | url ${ocWatchUrl()}`);
+      if (!ocHealthySince) ocHealthySince = Date.now();
+      if (it36HealthyReset(ocLastFix, ocHealthySince)) { ocLastFix = null; ocHealthySince = 0; }
       return;
     }
     ocHealthySince = 0;
     ocWatchLog('prázdná', `text=0 | blank ${ocBlankSince ? Math.round((Date.now() - ocBlankSince) / 1000) : 0} s | url ${ocWatchUrl()}`);
     if (!ocBlankSince) { ocBlankSince = Date.now(); logLine('[opencode] hlídač stránky: bez obsahu (<body>/text) → při přetrvání 20 s obnovím'); return; }
-    if (Date.now() - ocBlankSince < 20000) return;
+    // Po zablokované obnově zachovej čítač. Jakmile práce skončí, stačí další tik hlídače.
+    if (!it70BlankRecover(ocBlankSince)) return;
     const secs = Math.round((Date.now() - ocBlankSince) / 1000);
-    ocBlankSince = 0;
-    recoverBlank(`hlídač stránky: prázdná ${secs} s`).catch(() => {});
+    if (!ocRecoverInflight) {
+      ocRecoverInflight = true;
+      recoverBlank(`hlídač stránky: prázdná ${secs} s`)
+        .then((r) => { if (it67RecoverProceeds(r)) ocBlankSince = 0; })
+        .catch(() => {})
+        .finally(() => { ocRecoverInflight = false; });
+    }
   } finally {
     ocWatchBusy = false;
   }
@@ -1274,8 +1324,12 @@ app.whenReady().then(() => {
       logLine('[app] probuzení počítače → za 15 s kontrola okna OpenCode');
       setTimeout(async () => {
         if (!ocWin || ocWin.isDestroyed()) return;
-        const len = await Promise.race([ocWin.webContents.executeJavaScript('document.body ? document.body.innerText.trim().length : 0').catch(() => -1), new Promise((r) => setTimeout(() => r(-2), 8000))]);
-        if (len < 5) recoverBlank(len === -2 ? 'po probuzení stránka neodpovídá' : 'po probuzení prázdná stránka').catch(() => {});
+        const len = await Promise.race([ocWin.webContents.executeJavaScript(OC_TEXT_PROBE_JS).catch(() => -1), new Promise((r) => setTimeout(() => r(-2), 8000))]);
+        // IT 98: nový probe vrací 1 při viditelném prompt boxu (stránka živá – renderácké empty() ji také
+        // nebere jako prázdnou) → `len < 5` by při probuzení falšně obnovilo stránku s viditelným promptem.
+        // Obnovovat jen když je stránka fakt prázdná (0) nebo renderer neodpovídá (-1/-2); hodnoty 2–4 nový
+        // probe nevrací (práh n>=5 → nebo 0), staré chování pro drobný text tak zachováno (0 → obnoví).
+        if (len === 0 || len === -1 || len === -2) recoverBlank(len === -2 ? 'po probuzení stránka neodpovídá' : 'po probuzení prázdná stránka').catch(() => {});
       }, 15000);
     });
   } catch {}
@@ -1331,6 +1385,13 @@ function leanSkills() {
   return names.length ? [...names, 'customize-opencode'] : null;
 }
 
+// Cizí skills jen na ruční vyvolání (disable-model-invocation) se modelu nenabízejí ani při „Všech skills“.
+// Přibalené s tímhle příznakem ano: směrovač czek-method na ně schválně ukazuje.
+function manualOnlySkills() {
+  const ours = new Set([...skills.bundled(SKILLS_BUNDLE()), ...remoteSkillExtras().map((x) => x.name)]);
+  return skills.manualOnly().filter((n) => !ours.has(n));
+}
+
 async function syncOpencodeConfig(so = {}) {
   const warmKey = !omni?.ready && omniWarming && settings.router !== 'zdarma' ? savedOmniKey() : null;
   if (omni?.ready || warmKey) {
@@ -1360,6 +1421,7 @@ async function syncOpencodeConfig(so = {}) {
         methodSkill: path.join(SKILLS_BUNDLE(), 'czek-method', 'SKILL.md'), // postup práce + směrovač skills, trvale
         sysInfo: settings.sysContext !== false ? sysInfo() : null,
         skillsAllow: leanSkills(),
+        skillsDeny: manualOnlySkills(),
       });
     }
   }
@@ -1377,6 +1439,7 @@ async function syncOpencodeConfig(so = {}) {
     customPresets: settings.customPresets,
     framer: settings.framer === true,
     sysInfo: settings.sysContext !== false ? sysInfo() : null,
+    skillsDeny: manualOnlySkills(),
     settings,
     registry,
   });
@@ -1506,6 +1569,15 @@ function opencodeMenu() {
 // po startu ještě skládá tierlisty a neodpoví, instance zůstane bez modelů (reprodukováno test/app-models.js
 // INDUCE=startup). Proto OpenCode startuje až ve chvíli, kdy /v1/models opravdu vrací modely (max 60 s).
 async function waitOmniCatalog() {
+  // IT 81 (focus #2 soudu IT 80): 0 povolených poskytovatelů → OmniRoute se nesynchronizuje nic →
+  // katalog /v1/models zůstane prázdný NAVŽDY → nečekat 60 s (fakeOmni test profil IT 78: každé id má
+  // enabled:false; měření IT 78/80: wall +~50 s oproti reálnému profilu). Počet poskytovatelů stejnou
+  // logikou jako ModelRegistry.providers() (src/agent.js: cfg.enabled !== false + customProviders).
+  const enabled = [...PROVIDERS, ...((settings.customProviders || []).filter((c) => c.id && c.baseUrl))].filter((p) => (settings.providers?.[p.id] || {}).enabled !== false).length;
+  if (!it81CatalogWorthWaiting(enabled)) {
+    logLine(`[omniroute] waitOmniCatalog vynechán — ${enabled} povolených poskytovatelů, katalog zůstane prázdný (60 s nečekáno)`);
+    return false;
+  }
   const t0 = Date.now();
   let key = null;
   try { key = omni.apiKey || await omni.ensureKey(); } catch {}
@@ -1624,9 +1696,14 @@ async function watchInstances(why = 'timer') {
   let bad = false;
   try {
     const base = ocOrigin();
-    const current = ocWatch.dirFromUrl(ocWin.webContents.getURL());
+    const window = ocWin;
+    const url = window.webContents.getURL();
+    const current = ocWatch.dirFromUrl(url);
     const dirs = [...new Set([current, ocCwd()].filter(Boolean))];
-    const results = await Promise.all(dirs.map((dir) => ocWatch.heal(base, dir, providerID, { tries: 1 })));
+    const sameView = () => ocWin === window && !window.isDestroyed() && window.webContents.getURL() === url;
+    const canHeal = () => settings.ocAutoRecover !== false && !quitting && !ocRecoverInflight && !blankRecoveryRunning
+      && sameView() && !it61AgentBusy(opencodeActivity());
+    const results = await Promise.all(dirs.map((dir) => ocWatch.heal(base, dir, providerID, { tries: 1, canHeal })));
     for (const [i, dir] of dirs.entries()) {
       const r = results[i];
       if (!r.ok) bad = true;
@@ -1638,9 +1715,10 @@ async function watchInstances(why = 'timer') {
         logLine(`[opencode] hlídač (${why}): ${dir}${dir === current ? ' [otevřená]' : ''} → ${state}${r.healed ? ', instance znovu načtena' : ''}`);
         watchLast.set(dir, key);
       }
-      // web ukazuje prázdný výběr, i když server modely má (web si je načetl dřív) → znovu načíst stránku
-      const reload = r.ok && dir === current && (r.healed || why === 'ui');
-      if (reload && ocWin && !ocWin.isDestroyed()) { logLine('[opencode] stránka znovu načtena (výběr modelu)'); ocWin.webContents.reload(); }
+      if (r.ok && r.healed && dir === current && canHeal()) {
+        logLine('[opencode] stránka znovu načtena po obnově prázdného katalogu');
+        window.webContents.reload();
+      }
     }
     // Zahození instance nepomohlo 3× po sobě = chyba není v instanci (15. 11.: plugin OmniRoute se nenačetl a server
     // si neúspěšný import pamatoval; hlídač pak instanci zahazoval každých 6,6 s donekonečna). Pomůže jen nový
@@ -1650,7 +1728,11 @@ async function watchInstances(why = 'timer') {
     if (watchFails >= 3) {
       const now = Date.now();
       const recent = watchRestarts.filter((t) => now - t < 15 * 60000);
-      if (recent.length < 2 && omni?.ready && !(await ocServer.busy().catch(() => true))) {
+      // IT 68: restart serveru NESMÍ proběhnout, když model čeká na odpověď/povolení (ocPendingAsks) – run IT 67
+      // run2: restart 01:56:44Z zabil žádost question.asked 01:56:33Z (žádost restart serveru nepřežije, viz
+      // probe-survive IT 68) a pak okno místo blokace zneklidnil. ocServer.busy() tu žádost nezachytí –
+      // session.status je při čekání na uživatele 'idle' (IT 61/62), proto signál pendingAsks.
+      if (recent.length < 2 && omni?.ready && canHeal() && !(await ocServer.busy().catch(() => true)) && canHeal()) {
         watchFails = 0;
         watchRestarts.splice(0, watchRestarts.length, ...recent, now);
         logLine('[opencode] hlídač: instance bez modelů ani po 3 zahozeních → restart serveru OpenCode');
@@ -1662,7 +1744,13 @@ async function watchInstances(why = 'timer') {
   return bad;
 }
 
-async function openOpencodeWindow() {
+let openingOpencode;
+function openOpencodeWindow() {
+  if (!openingOpencode) openingOpencode = createOpencodeWindow().finally(() => { openingOpencode = null; });
+  return openingOpencode;
+}
+
+async function createOpencodeWindow() {
   if (ocWin && !ocWin.isDestroyed()) { if (ocWin.isMinimized()) ocWin.restore(); ocWin.focus(); return; }
   if (settings.router !== 'zdarma') await startOmniOrWarm();
   if (!omni?.ready && !proxy.server && !proxy.portBusy) {
@@ -1745,7 +1833,8 @@ async function openOpencodeWindow() {
   };
   watchLoop(5000);
   ocWin.webContents.on('did-navigate-in-page', () => watchLoop(2000));
-  ocWin.on('closed', () => { ocWin = null; clearInterval(titleTimer); clearTimeout(watchTimer); });
+  const opened = ocWin;
+  opened.on('closed', () => { if (ocWin === opened) ocWin = null; clearInterval(titleTimer); clearTimeout(watchTimer); });
   // vzhled jako Claude Code (src/ocLook.js) je výchozí; menu Zobrazení → Vzhled jako Claude Code ho vypne
   ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? '' : LOOK_CSS)).catch(() => {}); });
   // se vzhledem Claude není horní lišta okna: její nabídky jsou pod „Profil“ v levém panelu (zkratky platí dál)
@@ -1779,8 +1868,16 @@ async function openOpencodeWindow() {
   });
   ocWin.webContents.on('did-finish-load', () => { layoutFix().catch(() => {}); });
   try {
-    await ocWin.loadURL(url);
+    try {
+      await opened.loadURL(url);
+    } catch (err) {
+      if (opened.isDestroyed() || quitting) return;
+      if (err.code !== 'ERR_FAILED' && err.errno !== -2) throw err;
+      logLine('[opencode] ERR_FAILED při startu, opakuji načtení bez cache');
+      await opened.loadURL(url, { extraHeaders: 'Cache-Control: no-cache\r\n' });
+    }
   } catch (e) {
+    if (opened.isDestroyed() || quitting) return;
     // ERR_ABORTED (-3): navigaci přerušila novější (přesměrování stránky, nebo skutek okna testem) – okno
     // žije a načítá se dál, není to choroba OpenCode. Kdyby to openMain vyhodnotilo jako „OpenCode se
     // neotevřel", chybový dialog by v headless (bez DISPLAY) appku shodil na SIGTRAP a zabil celé okno
@@ -1789,7 +1886,7 @@ async function openOpencodeWindow() {
     logLine('[opencode] loadURL přerušeno novější navigací (ERR_ABORTED), okno živé:', ocWin && !ocWin.isDestroyed() ? ocWin.webContents.getURL().slice(0, 90) : 'zmizlo');
   } finally {
     if (bootT0 && !bootLogged) { bootLogged = true; logLine(`[boot] okno OpenCode načteno za ${Date.now() - bootT0} ms od startu appky`); }
-    if (ocWin && !ocWin.isDestroyed() && withSplash && !process.env.ZDARMA_HIDDEN) ocWin.show();
+    if (!opened.isDestroyed() && withSplash && !process.env.ZDARMA_HIDDEN) opened.show();
     splashSet('window', 'done');
     closeSplash();
   }
@@ -1897,6 +1994,7 @@ async function monitorSnapshot() {
       calls: callLog ? callLog.recent : [],
       keyHealth,
       diskFree,
+      webai: webaiInfo(),
     });
   })();
   try { return await monitorBusy; } finally { monitorBusy = null; }
@@ -1906,6 +2004,8 @@ async function monitorSnapshot() {
 let cooldownErr = '';
 setInterval(async () => {
   if (!omni?.ready || !omni.syncCooldowns) return;
+  // připojení bez klíče shozené jedním modelem s přihlášením (OmniRoute.healExpired) → znovu otestovat
+  await omni.healExpired?.().catch((e) => logLine('[omniroute] oživení připojení:', e.message));
   try {
     await omni.syncCooldowns();
     cooldownErr = '';
@@ -2562,6 +2662,7 @@ ipcMain.handle('proxy:status', () => proxyStatus());
 ipcMain.handle('tiers:get', async (_e, force) => {
   const { models } = await registry.list(!!force);
   return {
+    profiles: tiers.tierDefs(settings).map(({ id, name }) => ({ id, name })),
     tiers: tiers.overview(models, settings, registry),
     united: tiers.uniteModels(models, settings, registry),
     models: models.filter((m) => m.usable).map((m) => ({
@@ -2664,6 +2765,23 @@ const panel = require('./panelMain').createPanel({
   settings: () => settings, saveSettings, I18N, menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
   dataDir: () => DATA(), version: () => app.getVersion(), log: (m) => logLine(m), openUrl: (u) => shell.openExternal(u),
   keysChanged: () => registry.invalidate(), cleanKey: (k) => WIZARD.cleanKey(k),
+  // Web AI (fáze 4): stav pro panel Nastavení + změna přepínače za běhu. Trasa /czek/webai v závodní proxy
+  // čte webai přes getter (živě); CZEK_WEBAIL_URL se nastaví/sezde teď – v běžícím okně OpenCode se nástroj
+  // web_ai registrován z prostředí při svém startu, takže se objeví po restartu OpenCode (log to řekne).
+  webai: () => (settings.webai?.enabled ? webaiControl() : null),
+  // Web AI (fáze 4): tlačítko Přihlásit v Nastavení – stránku služby otevře panel Prohlížeč (přihlášení dělá
+  // jen uživatel; v skrytém oknu se panel neotevře, stránka se Load v prohlížeči appky). Vrací true = panel vidět.
+  webaiLogin: async (url) => {
+    const ctl = browserControl();
+    const s = await ctl.ensure();
+    await s.wc.loadURL(url).catch((e) => logLine('[webai] načtení stránky služby selhalo: ' + e.message));
+    return ctl.showPanel();
+  },
+  webaiChanged: (w) => {
+    if (w?.enabled && raceUrl) process.env.CZEK_WEBAIL_URL = raceUrl + '/czek/webai';
+    else if (!w?.enabled) delete process.env.CZEK_WEBAIL_URL;
+    logLine('[webai] ' + (w?.enabled ? 'zapnuto v Nastavení' : 'vypnuto v Nastavení') + (w?.enabled ? ' – nástroj web_ai v okně OpenCode po jeho restartu; trasa /czek/webai běží ihned' : ' – žádný provoz ven'));
+  },
   langChanged: () => {
     if (ocWin && !ocWin.isDestroyed()) { ocWin.setMenu(opencodeMenu()); ocWin.webContents.reload(); }
     setTimeout(() => refreshOpencodeModels().catch(() => {}), 0);
@@ -3057,12 +3175,27 @@ function startOcEvents() {
   ocEvAbort = ctrl;
   const summarize = diag.opencodeEventSummarizer((r) => liveWrite(r));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // IT 79 (focus #2 soudu IT 76/77): test hook CZEK_TEST_DROP_SSE=<soubor> – když soubor vznikne,
+  // aktuální /global/event stream končí (simulace výpadku sítě, server žije) a smyčka se připojí
+  // znovu s novým controllerem = živý end-to-end důkaz rebuildu IT 68 (test/app-asks.js ASKS_SSE_DROP=1).
+  // Bez env je hook neaktivní = původní chování. Soubor se po spotřebování smaže (drop jen 1× za běh).
+  const dropFile = process.env.CZEK_TEST_DROP_SSE || '';
+  let dropDone = false;
   (async () => {
-    while (!ctrl.signal.aborted) {
+    let cur = ctrl;
+    while (!cur.signal.aborted) {
       const base = ocServer.url;
       if (!base) { await wait(3000); continue; }
+      let streamed = false;
+      let dropWatch = null;
+      if (dropFile && !dropDone) {
+        dropWatch = setInterval(() => {
+          if (fs.existsSync(dropFile)) { try { fs.unlinkSync(dropFile); } catch {} dropDone = true; try { cur.abort(); } catch {} }
+        }, 250);
+      }
       try {
-        const r = await fetch(base.replace(/\/?$/, '/') + 'global/event', { signal: ctrl.signal, headers: { accept: 'text/event-stream' } });
+        const r = await fetch(base.replace(/\/?$/, '/') + 'global/event', { signal: cur.signal, headers: { accept: 'text/event-stream' } });
+        streamed = true;
         const dec = new TextDecoder();
         let buf = '';
         for await (const chunk of r.body) {
@@ -3072,10 +3205,45 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
           }
         }
       } catch {}
+      if (dropWatch) clearInterval(dropWatch);
+      // IT 68 (focus #1 soudu IT 67): po odpojení streamu množinu nevyřízených žádostí už mazat slepě (IT 62
+      // ji resetla) – run IT 67 run2: reconnect streamu 01:56:44Z množinu vyčistil, 01:57:16Z obnova
+      // neproběhla blokována a zabilа fetch visící na otázce modelu. Místo mazání žádosti znovu načteme ze
+      // serveru (GET /question + GET /permission = zdroj pravdy, s ?directory= projektu – bez něj server vidí
+      // jen výchozí instanci a žádost z cizího adresáře by zmizela, viz probe-dir IT 68). Když server
+      // nedostupný (žádost stejně na mrtvém serveru, viz probe-survive IT 68), fallback na dosavadní mazání,
+      // ať stará položka navždy neblokuje obnovu prázdného okna.
+      if (streamed) {
+        let rebuilt = null;
+        try {
+          const dirQ = '?directory=' + encodeURIComponent(ocCwd());
+          const gj = async (p) => (await fetch(base.replace(/\/?$/, '/') + p + dirQ, { signal: AbortSignal.timeout(4000) })).json();
+          rebuilt = it68RebuildPendingAsks(await gj('question'), await gj('permission'));
+        } catch {}
+        if (rebuilt) {
+          // IT 79: logovat i při stejném stavu (dřív jen při změně velikosti → úspěšný rebuild byl
+          // neviditelný v logu → end-to-end test rebuildu nemohl nic tvrdit; lekce IT 30: stav bez
+          // logu je nediagnosovatelný). Reconnect je vzácný, řádek tedy max 1× za reconnect.
+          logLine('[opencode] event stream obnoven → nevyřízené žádosti ze serveru:', rebuilt.size, '(bylo', ocPendingAsks.size, ')');
+          ocPendingAsks = rebuilt;
+        } else if (ocPendingAsks.size) {
+          logLine('[opencode] event stream obnoven → server nedostupný → reset nevyřízených žádostí:', ocPendingAsks.size);
+          ocPendingAsks = new Set();
+        }
+      } else if (ocPendingAsks.size) {
+        logLine('[opencode] event stream obnoven → reset nevyřízených žádostí:', ocPendingAsks.size);
+        ocPendingAsks = new Set();
+      }
+      if (dropDone && cur.signal.aborted) {
+        // IT 79 hook: simulovaný výpadek → reconnect s novým controllerem (v produkci stream končí
+        // sám a controller abortovaný není; will-quit abortuje current controller → smyčka končí jako dřív)
+        cur = new AbortController();
+        ocEvAbort = cur;
+      }
       await wait(3000);
     }
   })();

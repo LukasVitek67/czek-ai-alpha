@@ -53,6 +53,10 @@ const allDead = o.arrange([{ ref: 'z-huggingface/kimi', provider: 'huggingface',
 assert.deepStrictEqual(allDead, ['z-huggingface/kimi']);
 // úspěch po chybě model uzdraví
 const d2 = o.deadFrom([{ timestamp: iso(30e3), provider: 'n-nv', model: 'kimi-k3.1-pro', status: 404 }, { timestamp: iso(10e3), provider: 'n-nv', model: 'kimi-k3.1-pro', status: 200 }], now);
+const unavailable = (routeGone) => ({ timestamp: iso(30e3), provider: 'n-nv', model: 'kimi-k3.1-pro', status: 400, routeGone });
+assert.equal(o.deadFrom([unavailable(true)], now).deadModels.has('nvidia/kimi-k3.1-pro'), true);
+assert.equal(o.deadFrom([unavailable(false)], now).deadModels.size, 0);
+assert.equal(o.deadFrom([unavailable(true), { timestamp: iso(10e3), provider: 'n-nv', model: 'kimi-k3.1-pro', status: 200 }], now).deadModels.size, 0);
 assert.strictEqual(d2.deadModels.size, 0);
 // dvakrát po sobě 504 po ≥ 30 s → mrtvý; jednou nebo krátký 0 (duplikátní řádek OmniRoute) ne; úspěch uzdraví
 o.baseLists.get('zdarma-max').push({ ref: 'z-nvidia/deepseek', provider: 'nvidia', id: 'deepseek' });

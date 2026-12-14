@@ -1,5 +1,5 @@
 'use strict';
-// Tierlisty modelů: Max / High / Mid / Low (+ Unfiltered) a vlastní. Tierlist je seřazený seznam modelů;
+// Auto + Max, Code, Context, Fast, Reserve. Starší ID zůstávají kvůli uloženým relacím.
 // při limitu nebo chybě se bere další model v pořadí, po vyčerpání celého tierlistu jeho záložní tierlist.
 // Vestavěné tierlisty se plní automaticky podle síly modelu, dokud je uživatel neupraví.
 
@@ -7,14 +7,15 @@ const I18N = require('./i18n'); // popisy tierlistů v jazyce aplikace
 const { scoreModel } = require('./providers');
 const BUILTIN = [
   { id: 'max', name: 'Max', desc: 'nejsilnější free modely', fallback: 'high' },
-  { id: 'high', name: 'High', desc: 'silné modely', fallback: 'mid' },
-  { id: 'mid', name: 'Mid', desc: 'střední modely', fallback: 'low' },
-  { id: 'low', name: 'Low', desc: 'malé a rychlé modely', fallback: 'mid' }, // radši silnější model než chyba
-  // modely bez denního limitu a kreditů (Z.ai GLM Flash): záchrana, když všude jinde dojde limit
-  { id: 'unlimited', name: 'Záloha', desc: 'bez denního limitu, ale sdílená kapacita – bývá přetížená (529)', fallback: 'max' }, // Z.ai přetížený (529) → zkusit ostatní tierlisty, ne skončit chybou,
+  { id: 'high', name: 'Code', desc: 'specialisté na kód', fallback: 'mid' },
+  { id: 'mid', name: 'Context', desc: 'analýza dlouhých vstupů', fallback: 'low' },
+  { id: 'low', name: 'Fast', desc: 'malé a rychlé modely', fallback: 'max' }, // radši silnější model než chyba
+  { id: 'unlimited', name: 'Reserve', desc: 'FreeLLMAPI, lokální modely, Z.ai Flash a povolené Web AI', fallback: 'max' },
   { id: 'unfiltered', name: 'Unfiltered', desc: 'necenzurované modely', fallback: null },
 ];
 const STRENGTH = ['max', 'high', 'mid', 'low'];
+// A measured CSS fallback (129/130 after coaching). Keep its broad strength label and preserve Max leaders.
+const MAX_RESERVES = new Set(['gemini/gemini-3.1-flash-lite']);
 
 // Pořadí pravidel je důležité: konkrétní rodiny modelů přebijí odhad podle velikosti.
 const RULES = [
@@ -110,15 +111,60 @@ function tierDefs(settings) {
     if (!o?.custom || BUILTIN.some((b) => b.id === id)) continue;
     defs.push({ id, name: String(o.name || id).slice(0, 40), desc: I18N.t('tier.custom'), builtIn: false, custom: true, models: Array.isArray(o.models) ? o.models : [], fallback: o.fallback || null, contextOverride: o.context || null });
   }
+  // Staré vlastní seznamy mají přednost před výchozími profily.
+  // Při směrování dál rozpoznáme i archivované ID a jejich zálohy.
   return defs;
+}
+
+function activeTiers(settings) {
+  const defs = tierDefs(settings);
+  const pinned = [...defs.filter((d) => d.custom), ...defs.filter((d) => d.models || d.contextOverride)];
+  const preferred = defs.filter((d) => settings.tiers?.[d.id]?.active === true);
+  const selected = new Set(['max', 'high', 'low', ...preferred.map((d) => d.id), ...pinned.map((d) => d.id), ...defs.map((d) => d.id)]);
+  // Poslední místo patří automatickému směrování v OpenCode i OmniRoute.
+  const active = new Set([...selected].slice(0, 5));
+  return defs.filter((d) => active.has(d.id));
 }
 
 const isTier = (id, settings) => tierDefs(settings).some((d) => d.id === id);
 
+// Auto řídí pouze nové požadavky. Explicitně zvolený tier má vždy přednost.
+function routeAuto(messages, tools, tokens) {
+  const list = Array.isArray(messages) ? messages : [];
+  const plain = (value) => Array.isArray(value) ? value.filter((p) => p?.type === 'text').map((p) => p.text).join(' ') : String(value || '');
+  const text = plain(list.findLast((m) => m?.role === 'user')?.content);
+  if (list.some((m) => m?.role === 'system' && /# czek-ai preset: (Reverse engineering|Zpětná analýza)/i.test(plain(m.content)))) return 'mid';
+  if (tokens >= 48000 || /reverse engineering|zpětn[áéou]+ analýz|datov[éý] tok|trace the (?:flow|call)|architecture of/i.test(text)) return 'mid';
+  if (/debug|bugfix|refactor|failing tests?|npm test|oprav (?:chybu|test)|implementuj/i.test(text)) return 'high';
+  if (!tools && tokens < 4000 && /^(?:přelož|translate|summarize|shrň|title for)\s/i.test(text.trim())) return 'low';
+  return 'max';
+}
+
 /** Automatické pořadí vestavěného tierlistu (pořadí jako režim Auto: oblíbené, skóre, prokládání poskytovatelů). */
 function autoKeys(def, models, registry) {
   if (def.id === 'unfiltered') return registry.autoOrder(models, true).map((m) => m.key);
-  if (def.id === 'unlimited') return registry.autoOrder(models.filter(isUnlimited), false).map((m) => m.key);
+  if (def.id === 'unlimited') return registry.autoOrder(models.filter((m) => isUnlimited(m) || m.provider === 'freellmapi' || m.local), false).map((m) => m.key);
+  if (def.id === 'max') {
+    const ranked = registry.autoOrder(models.filter((m) => classify(m) === 'max'), false);
+    const reserve = registry.autoOrder(models.filter((m) => MAX_RESERVES.has(m.key)), false);
+    return [...new Set([...ranked.slice(0, 8), ...reserve, ...ranked.slice(8)].map((m) => m.key))];
+  }
+  // Specializované seznamy se překrývají, order odstraní duplicity.
+  if (def.id === 'high') {
+    const code = models.filter((m) => /coder|codestral|devstral|coding|codegen/i.test(m.id));
+    const strong = models.filter((m) => ['max', 'high'].includes(classify(m)));
+    return [...new Set([...registry.autoOrder(code), ...registry.autoOrder(strong)].map((m) => m.key))];
+  }
+  if (def.id === 'mid') {
+    const large = registry.autoOrder(models.filter((m) => knownContext(m) >= 128000));
+    large.sort((a, b) => knownContext(b) - knownContext(a));
+    const medium = registry.autoOrder(models.filter((m) => classify(m) === 'mid'));
+    return [...new Set([...large, ...medium].map((m) => m.key))];
+  }
+  if (def.id === 'low') {
+    const fast = models.filter((m) => classify(m) === 'low' || /flash|instant|mini\b|lite\b/i.test(m.id));
+    return registry.autoOrder(fast).map((m) => m.key);
+  }
   if (!STRENGTH.includes(def.id)) return [];
   return registry.autoOrder(models.filter((m) => classify(m) === def.id), false).map((m) => m.key);
 }
@@ -155,12 +201,25 @@ function order(id, models, settings, registry) {
       if (m && !seenModel.has(k)) { seenModel.add(k); out.push({ ...m, tier: 'unlimited' }); }
     }
   }
-  return out;
+  // OmniRoute přijímá prvních 60. Zachovej špičku i ruční pořadí,
+  // v záloze dej šanci další kvótě před opakováním stejného poskytovatele.
+  if (defs.find((d) => d.id === id)?.models || out.length <= 8) return out;
+  const head = out.slice(0, 8);
+  const used = new Set(head.map((m) => m.provider));
+  const tail = [];
+  for (const model of out.slice(8)) {
+    if (used.has(model.provider)) tail.push(model);
+    else {
+      used.add(model.provider);
+      head.push(model);
+    }
+  }
+  return head.concat(tail);
 }
 
 /** Přehled pro UI: tierlisty s aktuálními modely. */
 function overview(models, settings, registry) {
-  return tierDefs(settings).map((d) => {
+  return activeTiers(settings).map((d) => {
     const keys = tierKeys(d, models, registry);
     // automatický limit z modelů, které se opravdu použijí (vlastní, po nich záložní tierlisty)
     const contextAuto = tierContext(order(d.id, models, settings, registry).map((m) => m.key), models);
@@ -176,6 +235,7 @@ function sanitize(input) {
     if (!/^[a-z0-9-]{1,40}$/.test(id) || !o || typeof o !== 'object') continue;
     const custom = !ids.has(id);
     const t = {};
+    if (o.active === true) t.active = true;
     if (custom) { t.custom = true; t.name = String(o.name || 'Vlastní').trim().slice(0, 40) || 'Vlastní'; }
     if (Array.isArray(o.models)) t.models = [...new Set(o.models.filter((k) => typeof k === 'string' && k.length < 300))].slice(0, 200);
     else if (custom) t.models = [];
@@ -341,4 +401,4 @@ function uniteModels(models, settings = {}, registry = null) {
   return out;
 }
 
-module.exports = { BUILTIN, isUnlimited, classify, sizeB, knownContext, tierContext, tierDefs, isTier, tierKeys, order, overview, sanitize, canonicalModel, uniteModels };
+module.exports = { BUILTIN, isUnlimited, classify, sizeB, knownContext, tierContext, tierDefs, activeTiers, routeAuto, isTier, tierKeys, order, overview, sanitize, canonicalModel, uniteModels };

@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { PROVIDERS } = require('./providers');
+const webaiProviders = require('./webai/providers'); // registry služeb Web AI (src/webai/providers.js)
 const keysync = require('./keysync');
 const sync = require('./sync');
 const { profile } = require('./profile');
@@ -123,7 +124,23 @@ function createPanel(app) {
       lang: app.I18N.lang,
       version: app.version(),
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
-      providers: PROVIDERS.filter((p) => p.keyUrl).map((p) => ({ id: p.id, name: p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key })),
+      providers: PROVIDERS.filter((p) => p.keyUrl).map((p) => ({
+        id: p.id, name: p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key,
+        note: p.local && p.needsKey ? app.I18N.lang === 'en' ? p.noteEn : p.note : '',
+      })),
+      // Web AI (fáze 4): hlavní přepínač + přepínače služeb a jejich poslední stav z enginu ( stavů nezná,
+      // ctl je null, dokud Web AI není zapnuto → stav „zatím neověřeno“). Žádný provoz tady nevzniká.
+      webai: (() => {
+        const w = s.webai || {};
+        const ctl = app.webai?.() || null;
+        return {
+          enabled: w.enabled === true,
+          services: webaiProviders.list().map((a) => {
+            const st = ctl?.states.get(a.id) || null;
+            return { id: a.id, name: a.title, url: a.url, enabled: !!(w.services?.[a.id]?.enabled), status: st?.status || null, detail: st?.detail || '', ms: st?.ms ?? null };
+          }),
+        };
+      })(),
       sync: { enabled: !!s.sync?.enabled, keys: s.sync?.keys !== false, ready: ghReady, repo: s.sync?.repo || '', device: device(), running: !!running, ...last },
       projects: { auto: !!s.projectsAuto, list },
     };
@@ -168,6 +185,42 @@ function createPanel(app) {
       } else if (op === 'projectBackup') {
         if (!(await projects()).some((p) => p.dir === arg)) return { error: 'neznámá složka' };
         message = await backup(arg);
+      } else if (op === 'webaiSet') {
+        // Web AI (fáze 4): hlavní přepínač (arg.enabled) nebo přepínač služby (arg.service + arg.serviceEnabled).
+        // Uloží se do settings.webai; app.webaiChanged() v main.js aktualizuje CZEK_WEBAIL_URL a trasu závodu
+        // (getter v race.js) – běžící okno OpenCode nástroj web_ai načte při svém startu (log to řekne).
+        const cur = S().webai && typeof S().webai === 'object' ? S().webai : {};
+        const w = { ...cur, services: { ...(cur.services || {}) } };
+        if (typeof arg?.enabled === 'boolean') w.enabled = arg.enabled;
+        if (arg?.service && typeof arg?.serviceEnabled === 'boolean') w.services[String(arg.service)] = { ...(w.services[arg.service] || {}), enabled: arg.serviceEnabled };
+        S().webai = w;
+        app.saveSettings();
+        app.webaiChanged?.(w);
+        message = w.enabled
+          ? 'Web AI zapnuto: trasa /czek/webai běží ihned, nástroj web_ai se v okně OpenCode objeví po jeho restartu. Prompty jdou na web služby – viz varování výše.'
+          : 'Web AI vypnuto – žádný provoz ven.';
+      } else if (op === 'webaiLogin') {
+        // Web AI (fáze 4): tlačítko Přihlásit – stránku služby otevře panel Prohlížeč (stejný trvalý profil jako
+        // vestavěný prohlížeč Web AI), přihlášení dělá jen uživatel; appka se sama nepřihlašuje (tvrdé pravidlo).
+        const a = webaiProviders.get(String(arg?.service || ''));
+        if (!a) return { error: 'neznámá služba' };
+        const shown = await app.webaiLogin(a.url);
+        message = shown
+          ? 'Panel Prohlížeč je otevřený na ' + a.url + ' – přihlas se ručně (appka se sama nepřihlašuje). Po přihlášení můžeš službu otestovat tlačítkem Vyzkoušet.'
+          : 'Stránka služby ' + a.url + ' se načte v prohlížeči appky; panel se v okně neotevře (okno je skryté). Přihlášení dělá jen uživatel.';
+      } else if (op === 'webaiTry') {
+        // Web AI (fáze 4): tlačítko Vyzkoušet – malý testovací dotaz přes frontu služby (kontrola tajemství,
+        // stavy enginu, success-rate pro Monitor). Bez zapnutého Web AI žádný provoz ven.
+        const ctl = app.webai?.();
+        if (!ctl) {
+          message = 'Web AI není zapnuto – nejdřív zapni hlavní přepínač výše (výchozí stav je VYPNUTO). Žádný dotaz se neposlal.';
+        } else {
+          const id = String(arg?.service || '');
+          const r = await ctl.call('ask', { service: id, prompt: 'odpověz slovem ok' });
+          message = r.ok
+            ? 'Zkouška služby ' + id + ' proběhla: odpověď ' + String(r.text || '').length + ' znaků za ' + ((r.ms || 0) / 1000).toFixed(1) + ' s (stav: ' + r.status + ').'
+            : 'Zkouška služby ' + id + ' selhala (' + r.status + '): ' + r.text;
+        }
       } else if (op !== 'get') return { error: 'neznámý požadavek' };
       const st = await state();
       return op === 'get' ? st : { state: st, message };

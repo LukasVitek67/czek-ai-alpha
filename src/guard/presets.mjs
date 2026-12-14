@@ -8,6 +8,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+export function outputRules(agent, extras, file = PRESETS_FILE) {
+  try {
+    const rules = JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'output-rules.json'), 'utf8'));
+    const blocks = new Set();
+    for (const key of ['*', ...extras, agent]) {
+      const text = rules?.[key];
+      if (key && typeof text === 'string' && text.trim()) blocks.add(text.trim());
+    }
+    return blocks.size ? 'User preferences for the final response only. Later rules take priority on conflicts. Keep tool calls unchanged.\n\n' + [...blocks].join('\n\n') : '';
+  } catch { return ''; }
+}
+
 export const PRESETS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'presets.json');
 
 /** Include the complete installed instructions even after compaction or a model switch. */

@@ -115,5 +115,14 @@ assert.strictEqual(s.length, 2); assert.match(s[1], /added the "Game" preset/);
 fs.writeFileSync(xf, '{rozbite'); fs.utimesSync(xf, new Date(), new Date(Date.now() + 5e6));
 assert.strictEqual((await sysC('c4')).length, 1, 'poškozený soubor = bez kombinací');
 
+const rulesFile = path.join(path.dirname(file2), 'output-rules.json');
+fs.writeFileSync(rulesFile, JSON.stringify({ '*': 'GLOBAL', game: 'GAME', backend: 'API', build: 'GENERAL' }));
+writeX({ sessions: { c2: ['game'] }, pending: null });
+assert.match((await sysC('c2')).at(-1), /GLOBAL\s+GAME\s+API$/);
+await msgC('c2', 'build');
+assert.match((await sysC('c2')).at(-1), /GLOBAL\s+GAME\s+GENERAL$/);
+assert.match((await sysC('other')).at(-1), /GLOBAL$/);
+fs.writeFileSync(rulesFile, '{}');
+assert.equal((await sysC('other')).length, 1);
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('guard-presets OK (načtení + filtr skills, blok, preset podle agenta relace, build vypne, titulek bez playbooku, vypínač, kombinace: relace/pending/duplicita/bez primárního)');

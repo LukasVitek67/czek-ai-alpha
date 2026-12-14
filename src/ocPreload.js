@@ -844,6 +844,12 @@ function initPresetPicker() {
     add.addEventListener('mouseenter', () => { status.classList.remove('cp-fail'); status.textContent = T('oc.cpAddTitle'); shown = 'peek'; });
     add.addEventListener('mouseleave', update);
     grid.append(add);
+    const rules = el('button', 'cp-opt cp-add cp-rules');
+    rules.type = 'button';
+    rules.style.setProperty('--c', 'var(--text-strong,#ededed)');
+    rules.append(el('span', 'cp-mark'), el('span', 'cp-name', T('oc.rules')));
+    rules.onclick = () => openRules(status);
+    grid.append(rules);
     h.append(head, grid, status);
     h.append(renderFramer());
     return h;
@@ -935,6 +941,54 @@ dialog[data-czek-cpe] button.ce-x{all:unset;width:26px;height:26px;border-radius
 dialog[data-czek-cpe] button.ce-x:hover{color:var(--text-strong,#ededed);background:color-mix(in srgb,var(--text-strong,#ededed) 7%,transparent)}
 @media (max-width:620px){dialog[data-czek-cpe] .ce-body,dialog[data-czek-cpe] .ce-skills{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){dialog[data-czek-cpe] *{transition:none}}`;
+
+async function openRules(status) {
+  const data = await ipcRenderer.invoke('presets:rules').catch(() => null);
+  if (!data) { status.textContent = T('oc.rulesError'); return; }
+  if (!document.querySelector('style[data-czek-cpe]')) {
+    const style = el('style'); style.dataset.czekCpe = ''; style.textContent = CPE_CSS; document.head.append(style);
+  }
+  const dlg = el('dialog');
+  dlg.dataset.czekCpe = ''; dlg.dataset.outputRules = '';
+  dlg.setAttribute('aria-label', T('oc.rules'));
+  const form = el('form');
+  const head = el('div', 'ce-head');
+  const close = el('button', 'ce-x', '✕');
+  close.type = 'button'; close.setAttribute('aria-label', T('oc.cpClose'));
+  close.onclick = () => dlg.close();
+  head.append(el('div', 'ce-title', T('oc.rules')), close);
+  const body = el('div', 'ce-body');
+  const pick = el('select');
+  pick.setAttribute('aria-label', T('oc.cpPick'));
+  pick.add(new Option(T('oc.rulesAll'), '*'));
+  for (const p of data.agents) pick.add(new Option(p.name, p.agent));
+  const input = el('textarea');
+  input.maxLength = 4000; input.rows = 7; input.placeholder = T('oc.rulesExample');
+  input.setAttribute('aria-label', T('oc.rules'));
+  const changes = {};
+  const count = el('span');
+  const update = () => { count.textContent = input.value.length + ' / 4000'; };
+  input.oninput = () => { changes[pick.value] = input.value; update(); };
+  pick.onchange = () => { input.value = changes[pick.value] ?? data.rules[pick.value] ?? ''; update(); };
+  pick.onchange();
+  const fields = el('div', 'ce-f ce-full');
+  fields.style.cssText = 'display:grid;gap:12px;font-size:13px';
+  fields.append(pick, input, el('span', null, T('oc.rulesHint')));
+  body.append(fields);
+  const foot = el('div', 'ce-foot');
+  const save = el('button', 'ce-b ce-primary', T('oc.cpSave'));
+  save.type = 'submit'; save.style.marginLeft = 'auto';
+  foot.append(count, save);
+  form.onsubmit = async e => {
+    e.preventDefault(); save.disabled = true;
+    const ok = await ipcRenderer.invoke('presets:rules', changes).catch(() => null);
+    if (ok) dlg.close();
+    else { count.textContent = T('oc.rulesError'); save.disabled = false; }
+  };
+  form.append(head, body, foot); dlg.append(form); document.body.append(dlg);
+  dlg.onclose = () => dlg.remove();
+  dlg.showModal(); input.focus();
+}
 
 async function openPresetEditor() {
   const data = await ipcRenderer.invoke('presets:custom').catch(() => null);

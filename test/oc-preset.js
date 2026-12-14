@@ -15,6 +15,7 @@ const METHOD = path.join(__dirname, '..', 'skills', 'czek-method', 'SKILL.md');
 
 async function run(env, proj, port, upPort, turns, calls = []) {
   const seen = []; // systémový prompt každého kroku agenta (dotazy s nástroji)
+  const sessionHeaders = [];
   const toolNames = new Set();
   const observations = [];
   let step = 0;
@@ -23,6 +24,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
     req.on('end', () => {
       if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[]}'); return; }
       const j = JSON.parse(b);
+      if (j.tools?.length) sessionHeaders.push(req.headers['x-czek-session']);
       for (const tool of j.tools || []) toolNames.add(tool.function?.name);
       if ((j.tools || []).length) seen.push(j.messages.filter((m) => m.role === 'system').map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n'));
       res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -55,7 +57,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
       await post(`/session/${s.id}/message`, { agent, model: { providerID: 'zdarma', modelID: 'max' }, parts: [{ type: 'text', text: 'udělej mi jednoduchou stránku' }] });
       per.push({ agent, sys: seen.slice(before) });
     }
-    return { per, agents: Array.isArray(agents) ? agents : [], toolNames, observations };
+    return { per, agents: Array.isArray(agents) ? agents : [], toolNames, observations, sessionHeaders, sid: s.id };
   } finally {
     if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { child.kill('SIGKILL'); } catch {} }
     up.close();
@@ -124,6 +126,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
     const on = await run(env, proj, 4331, upPort, ['web-design', 'web-design', 'build']);
     assert.ok(['css_inspect', 'css_find', 'css_conditions'].every((name) => on.toolNames.has(name)), 'OpenCode advertises the CSS tools');
     assert.ok(on.agents.some((a) => a.name === 'web-design' && a.mode === 'primary'), 'OpenCode zná primárního agenta web-design');
+    assert.ok(on.sessionHeaders.length && on.sessionHeaders.every(id => id === on.sid), 'routing header matches the chat');
     const [first, second, plain] = on.per;
     assert.ok(first.sys.length >= 1 && second.sys.length >= 1 && plain.sys.length >= 1, `kroky agenta zachycené: ${on.per.map((t) => t.sys.length)}`);
     for (const sys of plain.sys) {

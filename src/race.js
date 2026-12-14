@@ -262,6 +262,7 @@ function parseData(ev) {
 /** Hlavičky klienta pro dotaz na OmniRoute: bez hop-by-hop a délky (tělo se posílá znovu, jinak dlouhé). */
 function upHeaders(req, host, extra) {
   const h = { ...req.headers, host };
+  delete h['x-czek-session'];
   for (const k of ['content-length', 'transfer-encoding', 'connection', 'keep-alive']) delete h[k];
   return { ...h, ...extra };
 }
@@ -398,7 +399,7 @@ function createRaceProxy(o) {
     for (const k of ['authorization', 'cookie', 'x-api-key', 'api-key']) delete headers[k];
     const tr = { id: Date.now().toString(36) + '-' + (++seq).toString(36), t: Date.now(), path: req.url, kind: tools ? 'agent' : 'bez nástrojů',
       combo: String(body.model || ''), params, headers, messages: Array.isArray(messages) ? messages : [], tools: Array.isArray(tl) ? tl : [] };
-    active.set(tr.id, { id: tr.id, t: tr.t, combo: tr.combo, kind: tr.kind, runners: [], winner: null });
+    active.set(tr.id, { id: tr.id, session: headers['x-czek-session'], t: tr.t, combo: tr.combo, kind: tr.kind, runners: [], winner: null });
     return tr;
   };
   const finishTrace = (tr, extra) => {
@@ -431,6 +432,8 @@ function createRaceProxy(o) {
     const activeModel = tr?.fallback || tr?.combo;
     if (tr) setRunner(tr, activeModel, 0, 'čeká');
     const up = http.request(u, { method: req.method, headers }, (r) => {
+      const live = tr && active.get(tr.id);
+      if (live && r.statusCode < 300 && r.headers['x-omniroute-model']) live.winner = r.headers['x-omniroute-model'];
       // dotaz agenta, na který combo odpovědělo chybou limitu → srozumitelná hláška (status zůstává)
       if ((tr || chat) && r.statusCode >= 400 && !/event-stream/.test(String(r.headers['content-type'] || '')) && !/gzip|br|deflate/i.test(String(r.headers['content-encoding'] || ''))) {
         let raw = '';
@@ -474,7 +477,10 @@ function createRaceProxy(o) {
         if (sse) {
           buf += c;
           const sp = splitEvents(buf); buf = sp.rest;
-          for (const ev of sp.events) { const j = parseData(ev); if (j) { objs.push(j); if (!first && !j.done && meaningful(j)) { first = Date.now(); setRunner(tr, activeModel, 0, 'odpovídá'); } } }
+          for (const ev of sp.events) { const j = parseData(ev); if (j) {
+            if (live && !live.winner && j.model && j.model !== activeModel) live.winner = j.model;
+            objs.push(j); if (!first && !j.done && meaningful(j)) { first = Date.now(); setRunner(tr, activeModel, 0, 'odpovídá'); }
+          } }
         } else if (raw.length < 5 * 1024 * 1024) raw += c;
       });
       r.on('end', () => {

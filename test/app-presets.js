@@ -86,6 +86,8 @@ const state = () => ev(`(() => {
       assert.strictEqual(await ev(`!!document.querySelector('${rules}')`), false);
     }
     console.log('output rules UI OK');
+    assert.strictEqual(await ev("document.querySelector('[data-czek-bypass]')?.getAttribute('aria-pressed')"), 'false');
+    console.log('Bypass OFF visible');
     if (process.env.CZEK_RULES_ONLY) { fakeModel.close(); return; }
     assert.deepStrictEqual(s.options, ['web-design', 'ui-design', 'web-app', 'backend', 'bugfix', 'game-3d', 'school', 'refactor', 'architecture', 'build'], '10 voleb v pořadí presets.json');
     assert.ok(!s.bigLogoVisible, 'logo OpenCode místo výběru skryté');

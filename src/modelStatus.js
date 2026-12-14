@@ -1,0 +1,40 @@
+'use strict';
+
+// Keep global usage logs (including failed probes and race losers) out of chat status.
+function modelStatus() {
+  const completed = new Map();
+  function record(rec) {
+    const sid = rec.headers?.['x-czek-session'];
+    const up = rec.upstream;
+    if (!sid || rec.error || !up?.model || !(up.status >= 200 && up.status < 300)) return;
+    completed.delete(sid);
+    completed.set(sid, { ok: true, model: up.model, providerName: up.provider || 'OmniRoute',
+      tier: rec.combo, at: Date.now(), ms: rec.totalMs });
+    if (completed.size > 100) completed.delete(completed.keys().next().value);
+  }
+  function direct(key, since) {
+    if (!key || /^(zdarma|opencode-omniroute)\//.test(key)) return null;
+    const [provider, ...name] = key.split('/');
+    return { model: name.join('/'), providerName: provider === 'opencode' ? 'OpenCode' : provider, since };
+  }
+  function read(sid, s, races, proxy) {
+    if (!sid) return { current: [], last: null };
+    const race = races.filter(r => r.session === sid).sort((a,b) => b.t - a.t)[0];
+    const current = [];
+    if (race?.winner) current.push({ model: race.winner, providerName: 'OmniRoute', tier: race.combo, since: race.t });
+    else if (race) {
+      for (const r of race.runners.filter(r => ['čeká','odpovídá'].includes(r.state))) {
+        current.push({ model: r.model, providerName: 'OmniRoute', tier: race.combo, since: r.since, pending: true });
+      }
+    }
+    for (const [id, row] of proxy?.current || []) if (proxy.sessions?.get(id) === sid) current.push(row);
+    const native = direct(s?.model, s?.modelAt);
+    if (!current.length && native && !s.failed && s.status === 'busy' && s.modelAt >= s.since - 1000 && Date.now() - s.lastAt < 180000) current.push(native);
+    const previous = direct(s?.lastSuccess?.model, s?.lastSuccess?.at);
+    const last = [completed.get(sid), proxy?.last?.session === sid && proxy.last.ok && proxy.last,
+      previous && { ...previous, ok: true, at: previous.since, ms: 0 }].filter(Boolean).sort((a,b) => b.at - a.at)[0];
+    return { current, last: last || null };
+  }
+  return { record, read };
+}
+module.exports = modelStatus;

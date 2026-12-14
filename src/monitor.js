@@ -68,12 +68,19 @@ class Monitor {
       s.retryMsg = st.type === 'retry' ? String(st.message || '').slice(0, 300) : '';
     } else if (p.type === 'message.updated' && pr.info?.role === 'assistant') {
       const m = pr.info;
-      if (m.providerID) s.model = `${m.providerID}/${m.modelID}`;
+      if (m.providerID && m.modelID && !m.summary) {
+        s.model = `${m.providerID}/${m.modelID}`;
+        if (s.modelMessage !== m.id || !s.modelAt) s.modelAt = now;
+        s.modelMessage = m.id;
+        s.failed = !!m.error;
+        if (!m.error && (m.finish || m.time?.completed)) s.lastSuccess = { model: s.model, at: now };
+      }
       if (m.error && !s.errors.some((e) => e.msg === m.id)) s.errors.push({ at: now, msg: m.id, name: m.error.name, text: String(m.error.data?.message || '').slice(0, 300) });
     } else if (p.type === 'message.part.updated' && pr.part?.type === 'step-finish') {
       if (!s.stepIds) s.stepIds = new Set();
       if (!s.stepIds.has(pr.part.id)) { s.stepIds.add(pr.part.id); s.steps++; s.lastStepAt = now; s.tokensIn += pr.part.tokens?.input || 0; s.tokensOut += pr.part.tokens?.output || 0; if (s.stepIds.size > 2000) s.stepIds = new Set(); }
     } else if (p.type === 'session.error') {
+      s.failed = true;
       s.errors.push({ at: now, name: pr.error?.name || 'chyba', text: String(pr.error?.data?.message || '').slice(0, 300) });
     } else if (p.type === 'session.compacted') s.compactions++;
     if (s.errors.length > 20) s.errors.splice(0, s.errors.length - 20);

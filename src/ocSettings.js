@@ -34,6 +34,7 @@ const TEXT = {
       'menu.wizard': 'Krok za krokem založíš bezplatné účty a vložíš klíče.', 'menu.keys': 'Vlastní poskytovatelé, sdílený kód klíčů a pokročilé volby.',
       'menu.models': 'Tierlisty a pořadí modelů.', 'menu.omni': 'Přehled směrovače modelů v prohlížeči.', 'menu.reload': 'Znovu načte seznam modelů.',
       'menu.skills': 'Dovednosti, které má agent k dispozici.',
+      'menu.bypass': 'Nové žádosti o oprávnění ve všech chatech se automaticky schválí. Výslovné zákazy zůstávají.',
       'menu.caveman': 'Agent odpovídá úsporně a spotřebuje méně tokenů.', 'menu.presets': 'Výběr zaměření chatu (design, backend…).',
       'menu.teacherDefault': 'Nové chaty začnou se zapnutými pravidly učitele.', 'menu.zen': 'Bezplatné modely vestavěné v OpenCode.',
       'menu.race': 'Jeden krok jde na víc modelů najednou a vyhraje nejrychlejší.', 'menu.allSkills': 'Agent uvidí i tvoje skills z Claude Code.',
@@ -65,7 +66,7 @@ const TEXT = {
     webaiNoState: 'not verified yet (no request yet)',
     webaiLogin: 'Log in', webaiTry: 'Try',
     webaiSt: { ok: 'responding', limit: 'daily limit – paused until reset', 'stale-selectors': 'selectors outdated – site changed', 'login-required': 'login required (Browser panel)', captcha: 'needs a human (CAPTCHA)', timeout: 'timeout – no answer arrived', error: 'error', 'blocked-secret': 'prompt blocked before sending (contained a secret)' },
-    desc: {},
+    desc: { 'menu.bypass': 'Automatically approve new permission prompts in all chats. Explicit denials still apply.' },
   },
 };
 
@@ -150,7 +151,7 @@ function page(T) {
     },
     keys: () => [el('h2', {}, T.providers), el('p', { 'data-lead': '' }, T.providersD), ...state.providers.map(providerRow),
       el('h2', {}, T.tools), ...['menu.wizard', 'menu.keys', 'menu.models', 'menu.reload', 'menu.omni'].map(menuRow)],
-    agent: () => ['menu.caveman', 'menu.presets', 'menu.teacherDefault', 'menu.race', 'menu.zen', 'menu.allSkills', 'menu.skills'].map(menuRow),
+    agent: () => ['menu.caveman', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.race', 'menu.zen', 'menu.allSkills', 'menu.skills'].map(menuRow),
     // Web AI (fáze 4): varování + hlavní přepínač + přepínače služeb se stavem z enginu. Výchozí stav VYPNUTO.
     webai: () => {
       const w = state.webai || {};

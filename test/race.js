@@ -80,6 +80,7 @@ const logs = [];
 // kill switch, aby tento test zůstal u své původní mechaniky závodu (stejné chování jako před A4).
 process.env.ZDARMA_RACE_TTFT = '0';
 const proxy = createRaceProxy({
+  onCall: rec => statusView.record(rec),
   hedgeMs: 0, // souběžný závod (logika přednosti, náhradníků, pauz); odstupňovaný start: test/race-hedge.js
   sticky: false, // testy jednotlivých závodů (stejné zprávy = jedna konverzace); věrnost vítězi: test/race-sticky.js
   target: () => `http://127.0.0.1:${fake.address().port}`,
@@ -92,6 +93,7 @@ const proxy = createRaceProxy({
 });
 
 /** Dotaz jako plugin OpenCode; vrátí { status, winner, text, ms } (ms = do prvního obsahu). */
+const statusView = require('../src/modelStatus')();
 function ask(url, body, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
@@ -122,7 +124,10 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   // 1) nejvýš postavený odpoví první → vyhraje hned, ostatní zrušeni
   behave = { 'm/a': { delay: 100 }, 'm/b': { delay: 900 }, 'm/c': { delay: 900 } };
   seen.length = 0;
-  let r = await ask(url, step());
+  let r = await ask(url, step(), { 'x-czek-session': 'chat-1' });
+  assert.ok(seen.every(s => !s.headers['x-czek-session']));
+  assert.equal(statusView.read('chat-1', null, []).last.model, 'm/a');
+  assert.equal(statusView.read('chat-2', null, []).last, null);
   assert.strictEqual(r.winner, 'm/a');
   assert.ok(r.ms < 400, `hned, ne po GRACE (${r.ms} ms)`);
   assert.ok(/od m\/a konec/.test(r.text.replace(/"\},.*?"content":"/g, '')) || (r.text.includes('od m/a') && r.text.includes(' konec')), 'celá odpověď vítěze');

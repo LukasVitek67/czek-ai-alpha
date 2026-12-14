@@ -289,7 +289,9 @@ function initActive() {
   const formOf = () => (document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form') || null;
   const update = async () => {
     let a = null;
-    try { a = await ipcRenderer.invoke('oc:active'); } catch {}
+    const sid = currentSession();
+    try { a = await ipcRenderer.invoke('oc:active', sid); } catch {}
+    if (sid !== currentSession()) return false;
     const names = a ? Object.values(a.tierNames || {}) : [];
     const btn = [...document.querySelectorAll('button')].find((b) => !b.closest('[data-zdarma-limits]') && (names.some((n) => b.textContent.trim().startsWith(`${n} ·`)) || /\bauto\/|OmniRoute|·\s*\d+×/i.test(b.textContent)));
     if (btn && !document.querySelector('[data-czek-keys-btn]')) {
@@ -314,7 +316,11 @@ function initActive() {
     const c = a.current?.[0];
     const dot = el('span', 'dot');
     let text;
-    if (c) {
+    if (c?.pending) {
+      dot.style.background = 'currentColor';
+      text = T('oc.selecting');
+      pill.title = a.current.map(r => r.model).join(', ');
+    } else if (c) {
       dot.style.background = '#3fb86b';
       dot.style.animation = 'zdarmaPulse 1.2s ease-in-out infinite';
       const more = (a.current?.length || 0) > 1 ? ` · ${T('oc.mlRace', { n: a.current.length - 1 })}` : '';
@@ -324,7 +330,7 @@ function initActive() {
       dot.style.background = a.last.ok ? '#8a8a8a' : '#e5534b';
       text = a.last.ok ? `${T('oc.mlLast')}: ${a.last.model} · ${a.last.providerName}` : T('oc.error', { e: a.last.error || '' });
       pill.title = a.last.ok ? T('oc.last', { model: a.last.model, s: (a.last.ms / 1000).toFixed(1) }) : (a.last.error || '');
-    } else if (!a.fullAuto) { pill.remove(); return false; }
+    } else pill.title = '';
     const parts = text ? [dot, document.createTextNode(text)] : [];
     if (a.fullAuto) {
       // plný automatický režim: agent se na nic neptá – musí být pořád vidět
@@ -334,7 +340,22 @@ function initActive() {
       warn.style.cssText = 'color:#fff;background:#c62828;font-weight:600;padding:1px 6px;border-radius:3px;margin-right:6px;letter-spacing:.02em';
       parts.unshift(warn);
     }
-    pill.replaceChildren(...parts);
+    let toggle = pill.querySelector('[data-czek-bypass]');
+    if (!toggle) {
+      toggle = el('button');
+      toggle.type = 'button'; toggle.dataset.czekBypass = '';
+      toggle.style.cssText = 'flex:none;cursor:pointer;margin-right:8px;padding:2px 6px;border:1px solid currentColor;border-radius:6px';
+      toggle.title = T('menu.bypass');
+      toggle.onclick = async () => {
+        await ipcRenderer.invoke('oc:bypass', toggle.getAttribute('aria-pressed') !== 'true');
+        await update();
+      };
+      pill.append(toggle, el('span'));
+    }
+    toggle.textContent = a.bypass ? 'Bypass ON' : 'Bypass OFF';
+    toggle.setAttribute('aria-pressed', String(!!a.bypass));
+    toggle.style.color = a.bypass ? '#e57550' : 'inherit';
+    toggle.nextElementSibling.replaceChildren(...parts);
     tick++;
     return !!c; // běží volání → živý odpočet potřebuje rychlé obnovení
   };

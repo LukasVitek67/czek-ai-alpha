@@ -12,7 +12,7 @@ const sync = require('./sync');
 const { profile } = require('./profile');
 const { backupProject } = require('./projectBackup');
 
-const MENU_KEYS = ['wizard', 'keys', 'models', 'omni', 'reload', 'skills', 'shareStats', 'publicTier', 'bench', 'fullLog', 'monitor', 'design', 'openLogs', 'selfReport', 'caveman', 'presets', 'teacherDefault', 'zen', 'race', 'allSkills', 'about', 'quit', 'classicLayout', 'claudeLook', 'reloadPage', 'zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'devtools'].map((k) => 'menu.' + k);
+const MENU_KEYS = ['wizard', 'keys', 'models', 'omni', 'reload', 'skills', 'shareStats', 'publicTier', 'bench', 'fullLog', 'monitor', 'design', 'openLogs', 'selfReport', 'caveman', 'bypass', 'presets', 'teacherDefault', 'zen', 'race', 'allSkills', 'about', 'quit', 'classicLayout', 'claudeLook', 'reloadPage', 'zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'devtools'].map((k) => 'menu.' + k);
 const EVERY = 5 * 60e3;
 
 function createPanel(app) {

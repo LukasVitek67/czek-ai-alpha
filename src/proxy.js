@@ -562,7 +562,7 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
     const toolCalls = calls.size;
     const u = usage || usage_est(estTok, 'x'.repeat(content), []);
     tracker?.record({ provider: provId, providerName: pname, model: key, ok: true, usage: u, tier, project });
-    activity.last = { requested, model: key, providerName: pname, tier, at: Date.now(), ms: Date.now() - t0, ok: true, project };
+    activity.last = { session: activity.sessions.get(rid), requested, model: key, providerName: pname, tier, at: Date.now(), ms: Date.now() - t0, ok: true, project };
     if (tr) {
       tr.attempts.push({ model: key, ok: true, ms: Date.now() - t0, ttfbMs, finish, content, reasoning, toolCalls, badArgs: [...calls.values()].filter((a) => !argsOk(a)).length, fixedArgs, inTok: usage?.prompt_tokens ?? null, outTok: usage?.completion_tokens ?? null });
       try { trace({ ...tr, ok: true, model: key, ms: Date.now() - t0 }); } catch {}
@@ -575,7 +575,13 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
 
   async function chat(req, res, body) {
     const rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    try { return await chatInner(req, res, body, rid); } finally { activity.current.delete(rid); }
+    const session = req.headers?.['x-czek-session'];
+    activity.sessions ||= new Map();
+    if (session) activity.sessions.set(rid, session);
+    try { return await chatInner(req, res, body, rid); } finally {
+      activity.sessions.delete(rid);
+      activity.current.delete(rid);
+    }
   }
 
   async function chatInner(req, res, body, rid) {
@@ -696,7 +702,7 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
         tried.push(model.key);
         registry.noteUnitedSuccess?.(model.key);
         tracker?.record({ provider: model.provider, providerName: pname, model: model.key, ok: true, usage: used, rate: r.rate, tier: model.tier, project });
-        activity.last = { requested, model: model.key, providerName: pname, tier: model.tier || null, at: Date.now(), ms: Date.now() - t0, ok: true, project };
+        activity.last = { session: activity.sessions.get(rid), requested, model: model.key, providerName: pname, tier: model.tier || null, at: Date.now(), ms: Date.now() - t0, ok: true, project };
         if (tr) { try { trace({ ...tr, ok: true, model: model.key, ms: Date.now() - t0 }); } catch {} }
         cap({ rid, via: 'zdarma', requested, model: model.key, ms: Date.now() - t0, ok: true, project, params: paramsOf(body), tools: names, messages, out: { content, reasoning: r.reasoning || '', toolCalls, finish: r.finishReason || null, usage: r.usage || null, fixedArgs } });
         onLog({ at: Date.now(), ok: true, requested, model: model.key, ms: Date.now() - t0, tried, tools: toolCalls.length });

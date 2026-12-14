@@ -351,6 +351,7 @@ let omniStartRetries = 0;
 const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139; // env jen pro testy
 const raceN = () => (settings.race === false ? 0 : Math.min(4, Math.max(2, Number(settings.raceN) || 2))); // výchozí 2 (uživatel 20. 11.: šetřit free kvóty; 3 = ~3× dotazů)
 let raceProxy = null;
+const chatModels = require('./modelStatus')();
 let raceUrl = null;
 
 // Vidění (src/vision.js, nástroj look v czek-guard): modely tieru (Nemotron 3 Ultra) obrázky nečtou. Obrázek popíše
@@ -526,7 +527,7 @@ async function startRace() {
     n: raceN,
     keyedCount: () => WIZARD.keyed(settings), // hláška při vyčerpaném limitu: s klíči / bez klíčů
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
-    onCall: (rec) => { if (callLog) callLog.record(rec); },
+    onCall: (rec) => { chatModels.record(rec); if (callLog) callLog.record(rec); },
     vision: (images, prompt) => visionDescribe(images, prompt),
     brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
     rea: settings.rea === false ? null : reaManager(),
@@ -1478,6 +1479,22 @@ async function refreshOpencodeModels() {
   return true;
 }
 
+function setBypass(on) {
+  if (!ocWin || ocWin.isDestroyed()) return;
+  if (on && (process.env.ZDARMA_HIDDEN || dialog.showMessageBoxSync(ocWin, {
+    type: 'warning', title: I18N.t('menu.bypass'), message: I18N.t('oc.bypassWarning'),
+    buttons: [I18N.t('common.cancel'), I18N.t('fa.yes')], defaultId: 0, cancelId: 0,
+  }) !== 1)) return;
+  settings.ocAutoAllow = on;
+  const reset = !on && settings.ocFullAuto;
+  if (reset) settings.ocFullAuto = false;
+  saveSettings();
+  ocWin.setMenu(opencodeMenu());
+  if (reset) refreshOpencodeModels().catch(e => logLine('[full-auto]', e.message));
+}
+ipcMain.handle('oc:bypass', (e, on) => {
+  if (e.sender === ocWin?.webContents && typeof on === 'boolean') setBypass(on);
+});
 function opencodeMenu() {
   return Menu.buildFromTemplate([
     {
@@ -1510,6 +1527,10 @@ function opencodeMenu() {
         },
         {
           // pokyny se čtou při startu serveru OpenCode → zápis + restart, až nic neběží (refreshOpencodeModels)
+          label: I18N.t('menu.bypass'), type: 'checkbox', checked: !!(settings.ocFullAuto || settings.ocAutoAllow),
+          click: item => { setBypass(item.checked); item.checked = !!(settings.ocFullAuto || settings.ocAutoAllow); },
+        },
+        {
           label: I18N.t('menu.caveman'), type: 'checkbox', checked: settings.caveman !== false,
           click: (item) => { settings.caveman = item.checked; saveSettings(); logLine('[opencode] caveman', item.checked ? 'zapnutý' : 'vypnutý'); refreshOpencodeModels().catch(() => {}); },
         },
@@ -1811,11 +1832,12 @@ async function createOpencodeWindow() {
   const shortModel = (k) => String(k || '').slice(String(k || '').indexOf('/') + 1);
   const titleTimer = setInterval(() => {
     if (!ocWin || ocWin.isDestroyed()) { clearInterval(titleTimer); return; }
-    const a = activeInfo();
+    const a = activeInfo(ocWin.webContents.getURL().match(/\/session\/([\w-]+)/)?.[1] || null);
     let t = 'czek-ai';
     const c = a?.current?.[0];
-    if (c) t = I18N.t('win.working', { model: shortModel(c.model), prov: `${c.providerName}${c.tier ? ` · ${a.tierNames[c.tier] || c.tier}` : ''}`, s: Math.round((a.now - c.since) / 1000) });
-    else if (a?.last?.ok) t = I18N.t('win.last', { model: shortModel(a.last.model), prov: `${a.last.providerName}${a.last.tier ? ` · ${a.tierNames[a.last.tier] || a.last.tier}` : ''}` });
+    if (c?.pending) t += ' · ' + I18N.t('oc.selecting');
+    else if (c) t = I18N.t('win.working', { model: shortModel(c.model), prov: c.providerName, s: Math.round((a.now - c.since) / 1000) });
+    else if (a?.last?.ok) t = I18N.t('win.last', { model: shortModel(a.last.model), prov: a.last.providerName });
     if (settings.ocFullAuto) t = `⚠ ${I18N.t('oc.fullAuto')} · ` + t;
     else if (settings.ocAutoAllow) t = `⚠ ${I18N.t('oc.autoAllow')} · ` + t;
     if (omniInstall.running) t = `⏳ ${I18N.t('win.omniInstalling', { min: Math.floor((Date.now() - omniInstall.started) / 60000) })} · ` + t;
@@ -2779,10 +2801,14 @@ function pollOmniLast() {
     };
   }).catch(() => {});
 }
-function activeInfo() {
+function activeInfo(sid) {
   pollOmniLast();
   const a = proxy.server?.activity;
   const names = Object.fromEntries(tiers.tierDefs(settings).map((d) => [d.id, d.name]));
+  if (sid !== undefined) {
+    const view = chatModels.read(sid, monitor.sessions.get(sid), raceProxy?.active() || [], a);
+    return { ...view, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
+  }
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
 }
@@ -2813,7 +2839,7 @@ const panel = require('./panelMain').createPanel({
   },
 });
 ipcMain.handle('oc:panel', (e, op, arg) => (ocWin && !ocWin.isDestroyed() && e.sender === ocWin.webContents ? panel.handle(op, arg) : { error: 'forbidden' }));
-ipcMain.handle('oc:active', (e) => (fromOcOrBridge(e) ? activeInfo() : null));
+ipcMain.handle('oc:active', (e, sid) => (fromOcOrBridge(e) ? activeInfo(sid) : null));
 ipcMain.handle('proxy:opencode', async () => {
   try {
     const { file } = await syncOpencodeConfig({ fresh: true });

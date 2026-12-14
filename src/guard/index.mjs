@@ -353,6 +353,12 @@ export const CzekGuard = async (ctx, options) => {
   }
   return {
     ...(Object.keys(tools).length ? { tool: tools } : {}),
+    'chat.headers': async (input, output) => {
+      if (['zdarma', 'opencode-omniroute'].includes(input.model?.providerID) &&
+          input.sessionID && !['title', 'summary', 'compaction'].includes(input.agent)) {
+        output.headers['x-czek-session'] = input.sessionID;
+      }
+    },
     'chat.params': async (input, output) => {
       if (!effort || effort === 'off' || !output?.options) return;
       if (input?.model?.providerID !== 'opencode-omniroute' || input?.agent === 'title') return;

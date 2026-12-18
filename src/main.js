@@ -2762,8 +2762,15 @@ ipcMain.handle('proxy:status', () => proxyStatus());
 
 // Tierlisty pro editor v nastavení: definice s aktuálním pořadím + všechny použitelné modely.
 ipcMain.handle('tiers:get', async (_e, force) => {
+  let zenCandidates = {};
+  if (settings.ocBuiltinFree !== false) {
+    const { candidates } = await import('./guard/zen-tiers.mjs');
+    const managed = ['auto', ...tiers.tierDefs(settings).filter(t => t.builtIn && !t.models && !t.contextOverride).map(t => t.id)];
+    zenCandidates = Object.fromEntries(managed.filter(id => candidates[id]).map(id => [id, candidates[id]]));
+  }
   const { models } = await registry.list(!!force);
   return {
+    zenCandidates,
     profiles: tiers.tierDefs(settings).map(({ id, name }) => ({ id, name })),
     tiers: tiers.overview(models, settings, registry),
     united: tiers.uniteModels(models, settings, registry),

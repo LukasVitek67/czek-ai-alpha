@@ -7,3 +7,7 @@
   FileWriteUTF16LE $0 "$EXEDIR"
   FileClose $0
 !macroend
+
+!macro customWelcomePage
+  !insertmacro MUI_PAGE_WELCOME
+!macroend

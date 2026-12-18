@@ -50,13 +50,13 @@
    * `Authorization: …`, `export NAZEV_API_KEY="…"` / `NAZEV=…` z ukázek v dokumentaci.
    */
   function cleanKey(v) {
-    let s = String(v ?? '').trim();
+    const unwrap = (text) => text.trim().replace(/^["'`]+|["'`;,]+$/g, '').trim();
+    let s = unwrap(String(v ?? ''));
     s = s.replace(/^export\s+/i, '').replace(/^\$env:/i, '');
-    s = s.replace(/^authorization\s*:\s*/i, '');
-    s = s.replace(/^[A-Z][A-Z0-9_]*\s*=\s*/, '');
+    s = unwrap(s.replace(/^[A-Z][A-Z0-9_]*\s*=\s*/, ''));
+    s = unwrap(s.replace(/^authorization\s*:\s*/i, ''));
     s = s.replace(/^bearer\s+/i, '');
-    s = s.replace(/^["'`]+|["'`;,]+$/g, '');
-    return s.replace(/\s+/g, '');
+    return unwrap(s).replace(/\s+/g, '');
   }
   /** Komu klíč podle prefixu patří (id poskytovatele), nebo null. */
   function ownerOf(key) {

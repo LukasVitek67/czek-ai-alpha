@@ -13,7 +13,7 @@ for (const [k, v] of Object.entries(D)) {
 }
 
 const src = path.join(__dirname, '..', 'src');
-const files = ['main.js', 'race.js', 'ocPreload.js', 'renderer/splash.js', 'renderer/app.js', 'renderer/picker.js', 'renderer/skills.js', 'renderer/monitor.js', 'renderer/index.html', 'renderer/picker.html', 'renderer/skills.html', 'renderer/monitor.html'];
+const files = ['main.js', 'race.js', 'ocPreload.js', 'renderer/splash.js', 'renderer/app.js', 'renderer/craftAnything.js', 'renderer/siteStudio.js', 'renderer/picker.js', 'renderer/skills.js', 'renderer/monitor.js', 'renderer/index.html', 'renderer/picker.html', 'renderer/skills.html', 'renderer/monitor.html'];
 const used = new Set();
 for (const f of files) {
   const s = fs.readFileSync(path.join(src, f), 'utf8');

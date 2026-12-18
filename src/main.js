@@ -2643,6 +2643,12 @@ ipcMain.handle('picker:forget', (e, p) => {
 
 // ---------------------------------------------------------------- IPC
 
+ipcMain.handle('site-studio:save-html', require('./siteSave').makeSave({
+  trusted: fromLocalQwenFrame, getWindow: ()=>win,
+  showDialog: (owner,options)=>dialog.showSaveDialog(owner,options),
+  writeFile: (file,html,options)=>fs.promises.writeFile(file,html,options)
+}));
+
 ipcMain.handle('settings:get', () => publicSettings());
 
 function fromLocalQwenFrame(e) {

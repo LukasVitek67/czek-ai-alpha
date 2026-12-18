@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   listModels: (force) => ipcRenderer.invoke('models:list', force),
+  saveSiteHtml: (doc) => ipcRenderer.invoke('site-studio:save-html', doc),
   checkLocalQwen: (runtime) => ipcRenderer.invoke('local-qwen:check', runtime),
   askLocalQwen: (id, runtime, model, prompt, history, longReply) => ipcRenderer.invoke('local-qwen:ask', id, runtime, model, prompt, history, longReply),
   cancelLocalQwen: (id) => ipcRenderer.invoke('local-qwen:cancel', id),

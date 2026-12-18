@@ -74,11 +74,15 @@ class Usage {
 
   scheduleSave() {
     if ((!this.file && !this.projectsFile) || this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      if (this.file) try { fs.writeFileSync(this.file, JSON.stringify(this.data)); } catch {}
-      if (this.projectsFile) try { fs.writeFileSync(this.projectsFile, JSON.stringify(this.projects)); } catch {}
-    }, 2000);
+    this.saveTimer = setTimeout(() => this.flush(), 2000);
+  }
+
+  flush() {
+    if (!this.saveTimer) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    if (this.file) try { fs.writeFileSync(this.file, JSON.stringify(this.data)); } catch {}
+    if (this.projectsFile) try { fs.writeFileSync(this.projectsFile, JSON.stringify(this.projects)); } catch {}
   }
 
   /** Součty projektu od začátku (null, když ho proxy ještě neviděla), modely seřazené podle tokenů. */

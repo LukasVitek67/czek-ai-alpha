@@ -76,13 +76,22 @@ const up = http.createServer((req, res) => {
   assert.ok(gapCold >= 0 && gapCold < 500, 'studený vedoucí: souběžný start, odstup ' + gapCold + ' ms (staré: ~3000)');
   assert.ok(winCold < 800, 'studený vedoucí: výhra do 800 ms, naměřeno ' + winCold + ' ms (staré: ~1200+)');
 
-  // 2) regrese: po 3 rychlých krocích je vedoucí teplý → odstup se učí (spodní mez 2 s), ne trvale souběžně
-  delays = { 'm/a': 50, 'm/b': 50 };
-  for (let i = 10; i < 13; i++) await ask(url1, i);
+  // 2) regrese: teplý vedoucí A má tři měření a dál hedguje (spodní mez 2 s).
+  // Vlastní historie je nutná: stejné prodlevy při rozehřátí v závodě neurčují pořadí podle TTFT.
+  const warmDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'czek-coldpar-'));
+  const ttftFile = path.join(warmDir, 'ttft.json');
+  fs.writeFileSync(ttftFile, JSON.stringify({ ttft: { 'm/a': [50, 50, 50] } }));
+  const p2 = mk({ ttftFile });
+  const url2 = await p2.listen(0);
   delays = { 'm/a': 2600, 'm/b': 50 }; hits = [];
-  r = await ask(url1, 13);
+  try {
+    r = await ask(url2, 13);
+  } finally {
+    fs.rmSync(warmDir, { recursive: true, force: true });
+  }
   await settle();
   const gapWarm = gap();
+  assert.deepStrictEqual(hits.map((hit) => hit.model), ['m/a', 'm/b'], 'warm leader starts first, challenger follows');
   assert.strictEqual(r.winner, 'm/b', 'teplý vedoucí: rychlejší závodník vyhraje');
   assert.ok(gapWarm >= 1500 && gapWarm < 2600, 'teplý vedoucí dál hedguje (naučený odstup ~2 s): ' + gapWarm + ' ms');
 

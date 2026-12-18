@@ -66,7 +66,8 @@ function guide(s) {
   return g;
 }
 
-function render() {
+function render(focusName) {
+  if (!D) return;
   const q = $('#q').value.trim().toLowerCase();
   const list = $('#list');
   list.replaceChildren();
@@ -78,15 +79,18 @@ function render() {
     list.append(el('div', 'sk-group', grp.title));
     for (const s of items) {
       shown++;
-      const row = el('div', 'sk-row' + (open.has(s.name) ? ' open' : ''));
-      const bar = el('div');
-      const fill = el('div', 'sk-impact');
+      const row = el('button', 'sk-row' + (open.has(s.name) ? ' open' : ''));
+      row.type = 'button';
+      row.setAttribute('aria-expanded', String(open.has(s.name)));
+      const bar = el('span');
+      const fill = el('span', 'sk-impact');
       fill.style.width = `${Math.max(8, s.impact || 0)}%`;
       bar.append(fill);
       const [label, cls] = STATUS[D.status[s.name]?.status] || [t('skills.notInstalled'), 'bad'];
       row.append(bar, el('span', 'sk-name', s.name), el('span', 'sk-sum', s.summary), el('span', 'sk-badge', s.badge), el('span', `sk-st ${cls}`, label));
-      row.onclick = () => { if (open.has(s.name)) open.delete(s.name); else open.add(s.name); render(); };
+      row.onclick = () => { if (open.has(s.name)) open.delete(s.name); else open.add(s.name); render(s.name); };
       list.append(row);
+      if (s.name === focusName) row.focus();
       if (open.has(s.name)) list.append(guide(s));
     }
   }

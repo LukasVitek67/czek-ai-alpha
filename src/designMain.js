@@ -213,9 +213,16 @@ function initDesign(o) {
         if (body.scale) params.scale = Math.max(0.1, Math.min(4, Number(body.scale)));
         const r = body.ui ? await call('ui.screenshot', {}) : await call('ui.render', params);
         if (!r?.data) throw new Error('nothing to render (select layers or pass ids of frames)');
-        const file = path.join(p, '.czek', 'screenshots', `design-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.png`);
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+        const dir = path.join(p, '.czek', 'screenshots');
+        const name = `design-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`;
+        const png = Buffer.from(r.data, 'base64');
+        fs.mkdirSync(dir, { recursive: true });
+        let file;
+        for (let n = 1; ; n++) {
+          file = path.join(dir, `${name}${n === 1 ? '' : '-' + n}.png`);
+          try { fs.writeFileSync(file, png, { flag: 'wx' }); break; }
+          catch (error) { if (error.code !== 'EEXIST') throw error; }
+        }
         return { text: `Screenshot saved: ${rel(p, file)} (absolute: ${file})${r.width ? `, ${r.width}x${r.height}` : ''}.`, png: file };
       }
       case 'open': {

@@ -36,6 +36,7 @@ class Monitor {
     this.sessions = new Map(); // id relace → { id, dir, status, attempt, retryMsg, since, steps, lastStepAt, model, tokens, errors, compactions }
     this.guard = []; // posledních 100 zajímavých událostí guardu
     this.guardPos = 0;
+    this.guardSeenSize = 0;
     this.alertState = new Map(); // klíč upozornění → od kdy (do logu jen změny)
   }
 
@@ -98,15 +99,21 @@ class Monitor {
     const f = path.join(dir, 'guard.jsonl');
     try {
       const st = fs.statSync(f);
-      if (st.size < this.guardPos) this.guardPos = 0;
-      if (st.size === this.guardPos) return;
+      if (st.size < this.guardSeenSize) this.guardPos = 0;
+      else if (st.size === this.guardSeenSize) return;
       const len = Math.min(st.size - this.guardPos, 4 * 1024 * 1024);
-      const fd = fs.openSync(f, 'r');
+      if (!len) { this.guardSeenSize = st.size; return; }
+      const start = st.size - len;
       const buf = Buffer.alloc(len);
-      fs.readSync(fd, buf, 0, len, st.size - len);
-      fs.closeSync(fd);
-      this.guardPos = st.size;
-      for (const l of buf.toString('utf8').split('\n')) {
+      const fd = fs.openSync(f, 'r');
+      let n;
+      try { n = fs.readSync(fd, buf, 0, len, start); }
+      finally { fs.closeSync(fd); }
+      const end = buf.subarray(0, n).lastIndexOf(0x0a) + 1;
+      // Retain the unfinished row byte-for-byte for the next append.
+      this.guardPos = start + end;
+      this.guardSeenSize = start + n;
+      for (const l of buf.toString('utf8', 0, end).split('\n')) {
         if (!l.trim()) continue;
         try {
           const e = JSON.parse(l);

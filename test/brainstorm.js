@@ -27,6 +27,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.match(fs.readFileSync(file, 'utf8'), /# Brainstorm \(api: deepseek-v4\)[\s\S]*Which DB[\s\S]*Use SQLite\./);
   assert.strictEqual(B.saveNote('/nonexistent-drive-zz/\0x', { question: 'q', answer: 'a', via: 'api', who: 'm' }), '', 'chyba zápisu neshodí nástroj');
 
+  // Simulate another process reserving the same name just before our write.
+  const realWrite = fs.writeFileSync;
+  let competingFile;
+  let saved;
+  try {
+    fs.writeFileSync = (name, data, options) => {
+      if (!competingFile && path.dirname(name) === path.dirname(file)) {
+        competingFile = name;
+        realWrite(name, 'other process answer', { flag: 'wx' });
+      }
+      return realWrite(name, data, options);
+    };
+    saved = B.saveNote(dir, { question: 'Simultaneous saves?', answer: 'Our answer', via: 'api', who: 'model' });
+  } finally { fs.writeFileSync = realWrite; }
+  assert.ok(saved && saved !== competingFile, 'concurrent note gets a different filename');
+  assert.match(saved, /-simultaneous-saves-2\.md$/);
+  assert.strictEqual(fs.readFileSync(competingFile, 'utf8'), 'other process answer');
+  assert.match(fs.readFileSync(saved, 'utf8'), /Our answer/);
+
   // --- kandidáti: silné první, malé/vizuální/combo pryč
   const ids = ['gemini-3-flash-preview', 'zdarma-max', 'auto/coding', 'qwen3-vl-30b', 'glm-5-3-flash', 'kimi-k3-1-pro', 'deepseek-v4-1', 'nemotron-3-ultra-550b-a55b', 'mistral-large-4-1t-a52b',
     'gpt-oss-20b', 'gpt-oss-120b', 'llama-3-3-70b-instruct', 'llama-3-2-3b', 'ministral-14b-2512', 'nemotron-3-5-lightning', 'glm-4-7', 'glm-4-6v', 'deepseek-v4-1'];

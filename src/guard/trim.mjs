@@ -11,6 +11,15 @@ const SHORT = 1500; // kratší výstupy nestojí za zkracování
 const HEAD = 300;
 const TRIMMABLE = new Set(['read', 'bash', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'browser', 'browser_js', 'design', 'look', 'clone_site', 'brainstorm', 'css_inspect', 'css_find', 'css_conditions']);
 
+function terminalExcerpt(out) {
+  const gap = '\n…\n';
+  const headSize = 120;
+  // Don't split UTF-16 surrogate pairs at either end of the omitted middle.
+  const head = out.slice(0, headSize).replace(/[\uD800-\uDBFF]$/, '');
+  const tail = out.slice(-(HEAD - headSize - gap.length)).replace(/^[\uDC00-\uDFFF]/, '');
+  return head + gap + tail;
+}
+
 /** Upraví messages ([{ info, parts }]) na místě; vrátí { trimmed, saved }. Objekty částí nemění, nahrazuje kopiemi. */
 export function trimToolOutputs(messages, budget = Number(process.env.ZDARMA_TRIM_CHARS) || KEEP_CHARS) {
   const none = { trimmed: 0, saved: 0 };
@@ -30,7 +39,7 @@ export function trimToolOutputs(messages, budget = Number(process.env.ZDARMA_TRI
       // proto shrnul celou historii. ZDARMA_TRIM_SKILL=0 vrací staré chování (skill celé).
       const canTrim = TRIMMABLE.has(p.tool) || (p.tool === 'skill' && process.env.ZDARMA_TRIM_SKILL !== '0');
       if (seen <= KEEP_LAST || used <= budget || out.length <= SHORT || !canTrim) continue;
-      const note = `${out.slice(0, HEAD)}\n… [older ${p.tool} output trimmed to save context: ${out.length} characters. Run the tool again if you need the rest.]`;
+      const note = `${p.tool === 'bash' ? terminalExcerpt(out) : out.slice(0, HEAD)}\n… [older ${p.tool} output trimmed to save context: ${out.length} characters. Run the tool again if you need the rest.]`;
       parts[k] = { ...p, state: { ...p.state, output: note, attachments: [] } };
       trimmed++; saved += out.length - note.length;
     }

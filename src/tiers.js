@@ -91,9 +91,10 @@ const isUnlimited = (m) => m.unlimited === true || (m.provider === 'zai' && /fla
 let proven = null;
 const isProven = (id) => (proven ||= require('./evidence').matcher(require('./evidence').load())).test(id);
 
-function classify(m) {
-  const id = `${m.id} ${m.name || ''}`.toLowerCase();
-  if (isProven(id)) return 'max';
+function classify(m, heuristicId = m.id) {
+  const id = `${heuristicId} ${m.name || ''}`.toLowerCase();
+  // Group labels can guide heuristics, but only the actual ID has benchmark evidence.
+  if (isProven(m.id)) return 'max';
   for (const [tier, re] of RULES) if (re.test(id)) return tier;
   const s = sizeB(id);
   if (s != null) return s >= 200 ? 'max' : s >= 60 ? 'high' : s >= 14 ? 'mid' : 'low';
@@ -369,7 +370,7 @@ function uniteModels(models, settings = {}, registry = null) {
     const locked = [...g.byProvLocked.values()].filter((m) => !g.byProvUsable.has(m.provider)).sort((a, b) => scoreModel(b) - scoreModel(a));
     const sample = usable[0] || locked[0];
     if (!sample) continue;
-    const strength = classify({ id: `${g.slug} ${sample.id}`, name: g.title });
+    const strength = classify({ id: sample.id, name: g.title }, `${g.slug} ${sample.id}`);
     const rawCtx = g.rawContext || knownContext(sample) || 32000;
     const context = Math.max(16000, Math.min(AUTO_CTX_MAX, rawCtx));
     const fRank = famRank({ id: g.slug, name: g.title });

@@ -419,5 +419,13 @@ t('IT 81: aspoň 1 povolený poskytovatel → čekat jako dřív (produkce nezm�
   assert.strictEqual(catalogWorthWaiting(17), true);
 });
 
+t('clock rollback does not escalate a future-dated reload to a server restart', () => {
+  const fix = { action: 'reload', at: now + 60_000 };
+  assert.strictEqual(reloadDidntHelp(fix, now), false);
+  assert.strictEqual(reloadDidntHelp(fix, fix.at), true);
+  assert.strictEqual(reloadDidntHelp(fix, fix.at + RELOAD_WINDOW_MS - 1), true);
+  assert.strictEqual(reloadDidntHelp(fix, fix.at + RELOAD_WINDOW_MS), false);
+});
+
 console.log(`blank-recovery OK (${n} testů, eskalace reload→restart + healthyReset + frozenConfirmed/frozenRecoverBlocked/frozenVerdict + agentBusy (IT 61) + pendingAsks/applyAskEvent (IT 62) + recoverProceeds/timing resetu (IT 67) + rebuildPendingAsks reconnect (IT 68) + blankRecover/timing resetu „prázdná" (IT 70) + blockedTickLog/throttle logování bloků (IT 72) + busyLabel/priorita pendingAsks přes race (IT 77) + catalogWorthWaiting/0 poskytovatelů nečeká (IT 81) deterministické)`);
 

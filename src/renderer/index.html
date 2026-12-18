@@ -124,6 +124,66 @@
             <div id="customList"></div>
             <button id="addCustom" class="btn" data-i18n="custom.add">+ Přidat endpoint</button>
           </section>
+          <section>
+            <h2 data-i18n="localQwen.title">Lokální Qwen 4 35B-A3B</h2>
+            <p class="muted" data-i18n="localQwen.intro"></p>
+            <div class="prov-tools">
+              <label for="localQwenRuntime" data-i18n="localQwen.runtime">Lokální server</label>
+              <select id="localQwenRuntime">
+                <option value="strata">Strata</option>
+                <option value="ollama">Ollama</option>
+                <option value="llamacpp">llama.cpp</option>
+              </select>
+              <button id="localQwenCheck" type="button" class="btn small" data-i18n="localQwen.button">Zkontrolovat katalog</button>
+            </div>
+            <details id="localQwenSetup" class="muted small">
+              <summary><span data-i18n="localQwen.setupTitle"></span><span id="localQwenSetupAddress" hidden> · <code id="localQwenSetupEndpoint"></code></span></summary>
+              <p id="localQwenSetupModel" hidden><span data-i18n="localQwen.setupIds"></span> <code id="localQwenSetupIds"></code></p>
+              <p data-i18n="localQwen.setupSteps"></p>
+              <p><span data-i18n="localQwen.setupLimit"></span> <code id="localQwenSetupTiming"></code></p>
+              <p data-i18n="localQwen.setupNote"></p>
+              <p data-i18n="localQwen.setupSmokeIntro"></p>
+              <ol>
+                <li><code data-i18n="localQwen.setupSmokeFirst"></code></li>
+                <li><span data-i18n="localQwen.setupSmokeNext"></span> <code data-i18n="localQwen.setupSmokeSecond"></code></li>
+              </ol>
+              <p data-i18n="localQwen.setupSmokeExpected"></p>
+            </details>
+            <p class="muted small" id="localQwenResult" role="status"></p>
+            <p class="muted small" data-i18n="localQwen.askHint"></p>
+            <label for="localQwenPrompt" data-i18n="localQwen.prompt">Text lokálního dotazu</label>
+            <textarea id="localQwenPrompt" rows="3" maxlength="16384" spellcheck="false"></textarea>
+            <div class="prov-tools" style="flex-wrap: wrap">
+              <button id="localQwenSend" type="button" class="btn small" data-i18n="localQwen.send" disabled>Poslat dotaz</button>
+              <button id="localQwenSendLong" type="button" class="btn small" data-i18n="localQwen.sendLong" aria-describedby="localQwenSendLongHint" disabled>Poslat s delším limitem</button>
+              <button id="localQwenCancel" type="button" class="btn small" data-i18n="localQwen.cancel" disabled>Přestat čekat</button>
+              <button id="localQwenNewChat" type="button" class="btn small" data-i18n="localQwen.newChat">Nový lokální chat</button>
+            </div>
+            <p class="muted small" id="localQwenSendLongHint" data-i18n="localQwen.sendLongHint"></p>
+            <p class="muted small" id="localQwenAnswerState" role="status"></p>
+            <p class="muted small" id="localQwenElapsed" aria-hidden="true" hidden></p>
+            <pre id="localQwenAnswer" style="white-space: pre-wrap; overflow-wrap: anywhere;"></pre>
+            <p class="muted small" id="localQwenContextState" role="status"></p>
+            <details id="localQwenContextDetails" hidden>
+              <summary data-i18n="localQwen.contextHistory">Dočasná paměť chatu</summary>
+              <pre id="localQwenContextText" style="white-space: pre-wrap; overflow-wrap: anywhere;"></pre>
+            </details>
+            <details id="qbench">
+              <summary><span data-i18n="qbench.title"></span> · <code id="qbench-case"></code></summary>
+              <p class="muted small" data-i18n="qbench.how"></p>
+              <label for="qbench-p1" data-i18n="qbench.first"></label>
+              <textarea id="qbench-p1" rows="5" readonly spellcheck="false"></textarea>
+              <label for="qbench-p2" data-i18n="qbench.second"></label>
+              <textarea id="qbench-p2" rows="3" readonly spellcheck="false"></textarea>
+              <label for="qbench-answer" data-i18n="qbench.answer"></label>
+              <textarea id="qbench-answer" rows="4" spellcheck="false" autocomplete="off"></textarea>
+              <div class="prov-tools" style="flex-wrap: wrap">
+                <button id="qbench-grade" type="button" class="btn small" data-i18n="qbench.grade"></button>
+                <button id="qbench-none" type="button" class="btn small" data-i18n="qbench.none"></button>
+              </div>
+              <p id="qbench-status" class="muted small" role="status" aria-live="polite"></p>
+            </details>
+          </section>
           <section id="keysFileSection">
             <h2 data-i18n="kf.title">Klíče v soukromém repozitáři</h2>
             <p class="muted" data-i18n="kf.intro"></p>
@@ -323,6 +383,8 @@
   <script src="../i18n.js"></script>
   <script src="../wizard.js"></script>
   <script src="../../node_modules/marked/lib/marked.umd.js"></script>
+  <script src="../localQwenPresets.js"></script>
+  <script src="../localQwenBenchmark.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -230,19 +230,25 @@ function startsAsToolText(s) {
   return false;
 }
 
-/** Rozdělí buffer SSE na celé události (\n\n), vrátí { events, rest }. */
+/** Rozdělí buffer SSE na celé události (LF nebo CRLF), vrátí { events, rest }. */
 function splitEvents(buf) {
   const events = [];
-  let i;
-  while ((i = buf.indexOf('\n\n')) >= 0) { events.push(buf.slice(0, i + 2)); buf = buf.slice(i + 2); }
-  return { events, rest: buf };
+  const boundary = /\n\r?\n/g;
+  let start = 0;
+  while (boundary.exec(buf)) {
+    events.push(buf.slice(start, boundary.lastIndex));
+    start = boundary.lastIndex;
+  }
+  return { events, rest: buf.slice(start) };
 }
+
+const SSE_DONE = Object.freeze({ done: true });
 
 function parseData(ev) {
   const lines = ev.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim());
   if (!lines.length) return null;
   const s = lines.join('\n');
-  if (s === '[DONE]') return { done: true };
+  if (s === '[DONE]') return SSE_DONE;
   try { return JSON.parse(s); } catch { return null; }
 }
 
@@ -527,6 +533,7 @@ function createRaceProxy(o) {
         for (const ev of sp.events) {
           events.push(ev);
           const j = parseData(ev);
+          if (got && j === SSE_DONE) r.streamDone = true;
           if (j && j.error && !got) { r.resetMs = cooldownResetMs(j); fail('chyba ve streamu: ' + JSON.stringify(j.error).slice(0, 160)); return; }
           let committedHere = false;
           if (!got && j && !j.done && meaningful(j)) {
@@ -705,7 +712,7 @@ function createRaceProxy(o) {
     saveMemo();
   };
 
-  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0) => {
+  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, qualityFirst = false) => {
     const t0 = tr ? tr.t : Date.now();
     const runners = [];
     const reserve = pool.slice(n);
@@ -826,7 +833,14 @@ function createRaceProxy(o) {
       };
       arm();
       w.onEvent = (ev) => { if (/^data:/m.test(ev)) arm(); try { res.write(ev); } catch {} };
-      w.onEnd = () => { clearTimeout(stall); if (finished) return; finished = true; try { res.end(); } catch {} done(w, {}); };
+      w.onEnd = () => {
+        clearTimeout(stall);
+        if (finished) return;
+        finished = true;
+        try { res.end(); } catch {}
+        // A committed response cannot be retried, but a truncated stream is not a success.
+        done(w, w.errored && !w.streamDone ? { error: 'spojení přerušeno' } : {});
+      };
       if (w.isEnded()) w.onEnd();
     };
     const best = () => runners.filter((r) => emitted.has(r) && !r.errored).sort((a, b) => a.rank - b.rank)[0];
@@ -840,7 +854,8 @@ function createRaceProxy(o) {
         // IT 23: naměřený odpovědětel (TTFTORD a ≥3 TTFT) se commitne hned i když čeká výš postavený závodník –
         // GRACE přednost zůstává jen neměřeným (rozehřátí, pořadí tieru). Viz GRACEWARM výše.
         const measured = GRACEWARM && TTFTORD && Number.isFinite(ttftMedian(b.model));
-        if (!waiting.some((x) => x.rank < b.rank) || measured) return commit(b);
+        // Quality mode already gave the first candidate its head start; do not stack another grace window.
+        if (qualityFirst || !waiting.some((x) => x.rank < b.rank) || measured) return commit(b);
         if (!graceTimer) graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2) commit(b2); else decide(); }, GRACE);
         return;
       }
@@ -899,7 +914,7 @@ function createRaceProxy(o) {
       },
       onBroken: (r) => { cool.set(r.model, { until: Date.now() + COOL_ERROR_MS, why: 'přerušil odpověď' }); log(`závod: ${r.model} přerušil odpověď`, { model: r.model }); decide(); },
     };
-    const hedge = n >= 2 ? hedgeFor(pool[0]) : 0;
+    const hedge = n >= 2 ? (qualityFirst ? Math.min(1500, Math.max(0, o.qualityHeadStartMs ?? 1500)) : hedgeFor(pool[0])) : 0;
     if (hedge > 0) {
       launch(pool[0], 0);
       pending = pool.slice(1, n).map((m, j) => [m, j + 1]);
@@ -1073,6 +1088,8 @@ function createRaceProxy(o) {
           raw = JSON.stringify(body);
         }
       }
+      const routedTier = canRace && (o.resolveTier?.(body.model) || body.model);
+      const qualityFirst = !!(canRace && tools && !united && /^zdarma-(max|high)$/.test(routedTier) && o.qualityFirst?.());
       const cand = canRace ? (o.candidates(String(body.model || ''), n + RESERVE, n, inputTokens) || []) : [];
       // cand.racers (OmniRoute.raceCandidates) = kolik prvních smí závodit (spolehliví); další jen náhradníci
       const k = Number.isInteger(cand.racers) ? cand.racers : cand.length;
@@ -1082,7 +1099,7 @@ function createRaceProxy(o) {
       // A4 (IT 4): závodníky seřadit podle naměřeného času do první odpovědi (medián posledních 10 odpovědí);
       // bez měření Infinity → stabilně zůstává pořadí tieru. Kdo je první v čele, startuje hned (HEDGE=0 pro něj)
       // a při první odpovědi vyhraje okamžitě (GRACE čeká jen modely výš v pořadí).
-      let front = TTFTORD ? frontBase.slice().sort((a, b) => { const ta = ttftMedian(a); const tb = ttftMedian(b); return ta === tb ? 0 : ta < tb ? -1 : 1; }) : frontBase;
+      let front = TTFTORD && !qualityFirst ? frontBase.slice().sort((a, b) => { const ta = ttftMedian(a); const tb = ttftMedian(b); return ta === tb ? 0 : ta < tb ? -1 : 1; }) : frontBase;
       // IT 20: vypadlý kandidát v čele nesmí zúžit závod pod počet spolehlivých závodníků min(n, racers).
       // Živá data 11. 12. (97 kroků): 2 z 3 kandidátů v čele měly 429 (OVH bez klíče = 1 dotaz/model/rok,
       // llm7 anonymně = malý limit) → po 90s pauze zůstalo čelo s 1 živým → závod o 1 + eskalace až za 4/8 s;
@@ -1105,7 +1122,7 @@ function createRaceProxy(o) {
       // chování. Čte se při každém kroku.
       const TTFTSWAP = process.env.ZDARMA_RACE_TTFTSWAP !== '0';
       const swappedOut = [];
-      if (TTFTORD && TTFTSWAP && front.length) {
+      if (TTFTORD && TTFTSWAP && !qualityFirst && front.length) {
         const candRes = cand.slice(k).filter(usable).filter((m) => !lagging(m) && !front.includes(m));
         const used = new Set();
         for (let i = 0; i < front.length; i++) {
@@ -1164,7 +1181,7 @@ function createRaceProxy(o) {
       const nRace = front.length ? Math.min(n, front.length) : Math.min(n, pool.length);
       const tr = o.onCall && body && typeof body === 'object' ? newTrace(req, body, !!tools) : null;
       if (!pool.length || (pool.length < 2 && !webaiEntries.length) || (!o.target() && !webaiEntries.length)) return forward(req, res, raw, tr, !!(body && Array.isArray(body.messages)));
-      race(req, res, body, pool, nRace, tr, conv, inputTokens);
+      race(req, res, body, pool, nRace, tr, conv, inputTokens, qualityFirst);
     });
   });
   return {

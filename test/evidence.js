@@ -3,6 +3,27 @@
 const assert = require('assert');
 const E = require('../src/evidence');
 
+{
+  const path = require('node:path');
+  const { artifactSource } = require('../tools/model-evidence');
+  const r = { model: 'synthetic-test', fixture: 'feature', at: '2026-12-01T00:00:00Z', success: true, wallS: 8 };
+  const windows = artifactSource('C:/repo', 'C:/repo/docs/research/Run.json', path.win32);
+  const posix = artifactSource('/repo', '/repo/docs/research/Run.json', path.posix);
+  assert.strictEqual(windows, 'docs/research/Run.json');
+  assert.strictEqual(posix, windows);
+  const runs = (...sources) => E.summarize(sources.flatMap((s) => E.recordsFrom(r, s)))['synthetic-test'].length;
+  assert.strictEqual(runs(windows, posix), 1);
+  assert.strictEqual(runs(windows, artifactSource('/repo', '/repo/docs/research/run.json', path.posix),
+    artifactSource('/repo', '/repo/docs/research/Other/Run.json', path.posix)), 3);
+  const literal = String.raw`/repo/docs/research/sub\Run.json`;
+  assert.strictEqual(artifactSource('/repo', literal, path.posix), String.raw`docs/research/sub\Run.json`);
+  assert.strictEqual(artifactSource('C:/repo', 'C:/repo/docs/notes.txt', path.win32), String.raw`docs\notes.txt`);
+  assert.strictEqual(artifactSource('C:/repo', 'C:/other/docs/research/Run.json', path.win32),
+    String.raw`..\other\docs\research\Run.json`);
+  assert.strictEqual(artifactSource('C:/repo', 'D:/docs/research/Run.json', path.win32),
+    String.raw`D:\docs\research\Run.json`);
+}
+
 assert.strictEqual(E.modelKey('z-kilo/nvidia/nemotron-3-ultra-550b-a55b:free'), 'nemotron-3-ultra-550b-a55b');
 assert.strictEqual(E.modelKey('nvidia/nemotron-3-ultra-550b-a55b'), 'nemotron-3-ultra-550b-a55b');
 assert.strictEqual(E.modelKey('reflection/beam-free'), 'beam-free');
@@ -52,6 +73,10 @@ assert.strictEqual(E.recordsFrom({ model: 'glm-4.5-flash', fixture: 'feature', a
 assert.deepStrictEqual(E.recordsFrom({ model: 'x/fast', fixture: 'bugfix', at: '2026-11-22T00:00:00Z', steps: 9, success: false, errors: ['{"name":"APIError","data":{"message":"Provider returned error","statusCode":429}}'] }), []);
 assert.deepStrictEqual(E.recordsFrom({ fixture: 'feature', at: '2026-11-22T00:00:00Z', steps: 9, success: false, timedOut: true, errors: [], raceFailures: ['závod: a vypadl (HTTP 429 All credentials for model a are cooling down)'], raceWinners: { 'z-kilo/a': 9 } }), []);
 assert.strictEqual(E.recordsFrom({ model: 'x/weak', fixture: 'bugfix', at: '2026-11-22T00:00:00Z', steps: 30, success: false, errors: [] })[0].ok, false, 'a real failure still counts');
+const splitRun = { fixture: 'session', at: '2026-11-22T13:54:11Z', success: true, steps: 4 };
+assert.deepStrictEqual(E.recordsFrom({ ...splitRun, raceWinners: { 'p/a': 2, 'q/b': 2 } }), [], 'a tied race is not a solo success for either model');
+assert.deepStrictEqual(E.recordsFrom({ ...splitRun, raceWinners: { 'p/a': 3, 'q/b': 2 } }).map(x => x.key), ['a']);
+assert.deepStrictEqual(E.recordsFrom({ ...splitRun, model: 'p/a' }).map(x => x.key), ['a']);
 const czek = { fixture: 'project', at: '2026-11-22T13:54:11Z', success: true, wallS: 110, steps: 9, raceWinners: { 'z-kilo/nvidia/nemotron-3-ultra-550b-a55b:free': 8, 'openrouter/particle-ai/particle-1:free': 1 } };
 assert.deepStrictEqual(E.recordsFrom(czek).map((r) => r.key), ['nemotron-3-ultra-550b-a55b']);
 assert.deepStrictEqual(E.recordsFrom({ ...czek, noKeys: true }), []);
@@ -152,4 +177,75 @@ assert.ok(!E.matcher(repo, now).test('nvidia/z-ai/glm-5.3-flash'), 'GLM 5.3 Flas
   const bad = Object.values(E.load()).flat().filter((r) => r.ok && r.wallS != null && r.wallS > E.SLOW_S);
   assert.deepStrictEqual(bad.map((r) => r.source), [], 'žádný ok:true záznam nad SLOW_S v model-evidence.json');
 }
+
+// Structurally invalid JSON evidence must not hide valid measured models.
+{
+  const at = new Date(now - 86400000).toISOString();
+  const measured = { ok: true, wallS: 25, fixture: 'bugfix', at };
+  assert.deepStrictEqual(E.proven({ missing: null, wrongBucket: {}, good: [measured] }, now), E.proven({ good: [measured] }, now));
+  const corrupt = [null, 42, [], {}, { ...measured, at: [at] }, { ...measured, ok: 'false' }, { ...measured, at: { toString: true } }];
+  assert.deepStrictEqual(E.proven({ good: [...corrupt, measured], bad: corrupt }, now), E.proven({ good: [measured] }, now));
+}
+
+
+{
+  const originalNow = Date.now;
+  const warm = Date.parse('2026-12-07T12:00:00Z');
+  const expiry = warm + 100;
+  const future = warm + 200;
+  const age = E.MAX_AGE_DAYS * 86400000;
+  const row = (at, ok = true) => ({ at: new Date(at).toISOString(), ok, wallS: 25, fixture: 'offline' });
+  const data = {
+    expiring: [row(expiry - age - 1)],
+    arriving: [row(future)],
+    rate: [row(warm), row(future + 3 - age - 1, false), row(future + 2, false)],
+    corrupt: [null, { ...row(warm + 20), ok: 'true' }, { ...row(warm + 30), at: 'not a date' }],
+    invalid: { ...row(warm + 40) },
+  };
+  let clock = warm, samples = 0;
+  try {
+    Date.now = () => { samples++; return clock; };
+    const live = E.matcher(data, undefined);
+    const fixed = E.matcher(data, warm);
+    const atWarm = live.list();
+    assert.deepStrictEqual(atWarm, E.proven(data, warm));
+    clock = warm + 40;
+    assert.strictEqual(live.list(), atWarm, 'invalid rows and buckets do not invalidate the shared memo');
+    clock = expiry - 1;
+    assert.ok(live.test('vendor/expiring:free'), 'the 45-day boundary is inclusive');
+    assert.strictEqual(live.list(), atWarm);
+    clock = expiry;
+    assert.strictEqual(live.test('vendor/expiring:free'), false, 'a retained matcher expires measurements after one more millisecond');
+    assert.strictEqual(live.rank('expiring'), Infinity);
+    assert.deepStrictEqual(live.list(), E.proven(data, clock));
+    const beforeArrival = live.list();
+    clock = future - 1;
+    assert.strictEqual(live.list(), beforeArrival);
+    assert.strictEqual(live.test('arriving'), false);
+    clock = future;
+    assert.ok(Number.isFinite(live.rank('vendor/arriving:free')), 'a successful future row becomes eligible at its exact timestamp');
+    assert.strictEqual(live.list().rate.rate, 0.5);
+    clock = future + 2;
+    assert.strictEqual(live.test('rate'), false, 'a future failed row can lower the success rate below the minimum');
+    clock = future + 3;
+    assert.ok(live.test('rate'), 'the exact expiry of an older failed row restores eligibility');
+    assert.strictEqual(live.list().rate.runs, 2);
+    assert.deepStrictEqual(live.list(), E.proven(data, clock));
+    clock = warm;
+    assert.ok(!live.test('arriving') && live.test('expiring'), 'backward clock recomputes the original window in the same matcher');
+    assert.deepStrictEqual(live.list(), atWarm);
+    clock = expiry;
+    for (const read of [() => live.test('expiring'), () => live.rank('expiring'), () => live.list()]) {
+      const before = samples;
+      read();
+      assert.strictEqual(samples, before + 1, 'each live accessor samples the clock exactly once');
+    }
+    const beforeFixed = samples;
+    assert.ok(fixed.test('expiring') && !fixed.test('arriving'));
+    assert.ok(Number.isFinite(fixed.rank('expiring')));
+    assert.deepStrictEqual(fixed.list(), atWarm);
+    assert.strictEqual(samples, beforeFixed, 'an explicit as-of matcher never consults the live clock');
+  } finally { Date.now = originalNow; }
+}
+
 console.log(`evidence OK (${Object.keys(E.proven(repo)).length} ověřených modelů v src/model-evidence.json)`);

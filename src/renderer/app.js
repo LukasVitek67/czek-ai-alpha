@@ -25,6 +25,7 @@ const S = {
   cooling: [],
   sessions: [],
   sessionId: null,
+  openingSession: null,
   cwd: '',
   running: new Set(),
   live: null, // {wrap, body, text, think, thinkPre, reasoning}
@@ -102,7 +103,9 @@ $('#cwdBtn').onclick = async () => {
   }
   const p = await window.api.pickWorkspace(S.cwd);
   if (!p) return;
-  if (cur) newChat();
+  // A pending sidebar load may have opened a session while the picker was up.
+  if (cur || (currentSessionHasMessages() && p !== S.cwd)) newChat();
+  else setOpeningSession();
   S.cwd = p;
   renderCwd();
   const recent = [p, ...(S.settings.recentCwds || []).filter((x) => x !== p)].slice(0, 10);
@@ -325,6 +328,8 @@ function renderSessions() {
 }
 
 function newChat() {
+  openedTranscript = null;
+  setOpeningSession();
   S.sessionId = null;
   S.live = null;
   S.tools.clear();
@@ -336,20 +341,62 @@ function newChat() {
 }
 $('#newChat').onclick = newChat;
 
+function setOpeningSession(next = null) {
+  const previous = S.openingSession;
+  S.openingSession = next;
+  previous?.settle();
+}
+
 async function openSession(id) {
-  closeSettings();
-  const s = await window.api.getSession(id);
-  if (!s) { refreshSessions(); return; }
+  let settle;
+  const done = new Promise(resolve => { settle = resolve; });
+  const opening = { id, done, settle };
+  setOpeningSession(opening);
+  try {
+    closeSettings();
+    // Staying here supersedes an earlier load without removing the live turn.
+    if (id === S.sessionId && (S.running.has(id) || pendingSends.has(id))) return;
+    openedTranscript = null;
+    const s = await window.api.getSession(id);
+    if (S.openingSession !== opening) return;
+    if (!s) { refreshSessions(); return; }
+    renderOpenedSession(id, s);
+    if (opening.missed || S.running.has(id) || pendingSends.has(id)) {
+      // Only retain the transcript this view actually rendered while its turn is active.
+      opening.cwd = s.cwd;
+      opening.messages = s.messages;
+      openedTranscript = opening;
+    }
+  } finally {
+    // Release waiters only after painting the new transcript, or after a failed load.
+    if (S.openingSession === opening) {
+      setOpeningSession();
+      if (openedTranscript === opening) void recoverMissedReply(opening);
+    }
+  }
+}
+
+function renderOpenedSession(id, s) {
   S.sessionId = id;
   S.cwd = s.cwd;
   S.live = null;
-  S.tools.clear();
   renderCwd();
   renderSessions();
-  const log = $('#log');
-  log.innerHTML = '';
-  const results = new Map(s.messages.filter((m) => m.role === 'tool').map((m) => [m.tool_call_id, m]));
-  for (const m of s.messages) {
+  renderSavedTranscript(s.messages);
+  updateRunning();
+  scrollDown(true);
+}
+
+function savedCallArgs(call) {
+  const raw = call.function.arguments;
+  try { return JSON.parse(raw); } catch { return raw; }
+}
+
+function renderSavedTranscript(messages) {
+  S.tools.clear();
+  $('#log').innerHTML = '';
+  const results = new Map(messages.filter((m) => m.role === 'tool').map((m) => [m.tool_call_id, m]));
+  for (const m of messages) {
     if (m.role === 'user') addUser(m.content);
     else if (m.role === 'assistant') {
       const blk = addAssistant(m.model || '');
@@ -357,15 +404,15 @@ async function openSession(id) {
       if (m.content) blk.body.innerHTML = md(m.content);
       else blk.body.remove();
       for (const tc of m.tool_calls || []) {
-        let args; try { args = JSON.parse(tc.function.arguments); } catch { args = tc.function.arguments; }
-        const t = addTool(blk, tc.id, tc.function.name, args);
+        const t = addTool(blk, tc.id, tc.function.name, savedCallArgs(tc));
         const r = results.get(tc.id);
         if (r) fillTool(t, r.ok !== false && !/^(Chyba|Neznámý|Uživatel akci zamítl|Zrušeno)/.test(r.content), r.content, r.display);
       }
+      if (m.outputTruncated === true && typeof m.content === 'string' && m.content.trim() && !m.tool_calls?.length) {
+        addNote(t('oc.outputTruncated'), 'warn');
+      }
     }
   }
-  updateRunning();
-  scrollDown(true);
 }
 
 // ---------------------------------------------------------------- vykreslování zpráv
@@ -403,14 +450,15 @@ function addAssistant(model) {
   clearWelcome();
   const w = el('div', 'msg asst');
   // jméno modelu jen když se změní (Auto může mezi kroky přepnout)
+  const previousModel = S.lastModel;
   const who = el('div', 'who', model);
-  if (model && model === S.lastModel) who.style.display = 'none';
-  S.lastModel = model || S.lastModel;
+  if (model && model === previousModel) who.style.display = 'none';
+  S.lastModel = model || previousModel;
   w.append(who);
   const body = el('div', 'md');
   w.append(body);
   $('#log').append(w);
-  return { wrap: w, body, text: '', reasoning: '' };
+  return { wrap: w, body, text: '', reasoning: '', modelLabel: model, previousModel };
 }
 
 function setThinking(blk, text) {
@@ -495,14 +543,13 @@ $('#log').addEventListener('scroll', () => {
 function scrollDown(force) { const l = $('#log'); if (force || stick) l.scrollTop = l.scrollHeight; }
 
 // Streamované překreslování max. 1× za snímek.
-let rafPending = false;
 function scheduleLive() {
-  if (rafPending) return;
-  rafPending = true;
+  const L = S.live;
+  if (!L || L.finished || L.rafPending) return;
+  L.rafPending = true;
   requestAnimationFrame(() => {
-    rafPending = false;
-    const L = S.live;
-    if (!L) return;
+    L.rafPending = false;
+    if (S.live !== L || L.finished) return;
     if (L.reasoning) setThinking(L, L.reasoning);
     L.body.innerHTML = md(L.text.replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/g, ''));
     L.body.classList.add('cursor');
@@ -512,27 +559,125 @@ function scheduleLive() {
 
 // ---------------------------------------------------------------- události agenta
 
+// A send acknowledgment can arrive after the corresponding turn has already ended.
+const pendingSends = new Map();
+let openedTranscript = null;
+
+function watchedTranscript(id) {
+  const view = S.openingSession || openedTranscript;
+  return view?.id === id ? view : null;
+}
+
+function canRenderSavedReply(messages) {
+  const object = value => value && typeof value === 'object' && !Array.isArray(value);
+  const optionalText = value => value == null || typeof value === 'string';
+  const optionalId = value => optionalText(value) || Number.isFinite(value);
+  return messages.every(m => {
+    if (!object(m) || !optionalText(m.content)) return false;
+    if (m.role === 'user') return true;
+    if (m.role === 'assistant') {
+      if (!optionalText(m.model) || !optionalText(m.reasoning)) return false;
+      if (m.tool_calls == null) return true;
+      return Array.isArray(m.tool_calls) && m.tool_calls.every(call => {
+        if (!object(call) || !optionalId(call.id) || !object(call.function) ||
+            !optionalText(call.function.name) || !optionalText(call.function.arguments)) return false;
+        // Check the same display conversion as addTool before clearing the current log.
+        String(toolSummary(call.function.name, savedCallArgs(call)));
+        return true;
+      });
+    }
+    if (m.role !== 'tool' || !optionalId(m.tool_call_id)) return false;
+    if (m.display?.kind !== 'diff' || m.display.diff == null) return true;
+    return Array.isArray(m.display.diff) && m.display.diff.every(row => object(row) &&
+      [' ', '-', '+'].includes(row.t) && Number.isSafeInteger(row.n) && typeof row.s === 'string');
+  });
+}
+
+async function recoverMissedReply(view) {
+  const ownsView = () => openedTranscript === view && !S.openingSession && !S.live &&
+    S.sessionId === view.id && S.cwd === view.cwd;
+  if (!view.afterIdle || !view.missed || view.recoveryRead || !ownsView()) return;
+  const final = view.missed;
+  view.missed = null;
+  view.recoveryRead = true;
+  try {
+    const saved = await window.api.getSession(view.id);
+    if (!ownsView() || saved?.id !== view.id || saved.cwd !== view.cwd || !Array.isArray(saved.messages)) return;
+    const tail = saved.messages.at(-1);
+    if (tail?.role !== 'assistant' || tail.content !== final.content || tail.model !== final.model ||
+        (tail.outputTruncated === true) !== final.outputTruncated) return;
+    // Agent appends messages and preserves history. A failed final save can leave the old snapshot.
+    const prior = view.messages;
+    if (saved.messages.length <= prior.length || !prior.every((m, i) => JSON.stringify(m) === JSON.stringify(saved.messages[i])) ||
+        !canRenderSavedReply(saved.messages)) return;
+    renderSavedTranscript(saved.messages);
+    scrollDown();
+  } catch {
+    // A passive read is best-effort; the user can still reopen the chat manually.
+  } finally {
+    if (openedTranscript === view) openedTranscript = null;
+  }
+}
+
 function onEvent(ev) {
-  if (ev.type === 'idle') { S.running.delete(ev.sessionId); renderSessions(); updateRunning(); }
+  if (ev.type === 'assistant_done' && ev.hasTools === false && typeof ev.content === 'string' && ev.content.trim() &&
+      (ev.sessionId !== S.sessionId || !S.live)) {
+    const view = watchedTranscript(ev.sessionId);
+    if (view && !view.afterIdle) {
+      view.missed = { content: ev.content, model: ev.model, outputTruncated: ev.outputTruncated === true };
+    }
+  }
+  if (ev.type === 'idle') {
+    pendingSends.get(ev.sessionId)?.add(ev.sessionId);
+    S.running.delete(ev.sessionId);
+    renderSessions();
+    if (ev.sessionId === S.sessionId) updateRunning();
+    const view = watchedTranscript(ev.sessionId);
+    if (view?.missed) {
+      view.afterIdle = true;
+      void recoverMissedReply(view);
+    } else if (view && openedTranscript === view && !view.recoveryRead) {
+      openedTranscript = null;
+    }
+  }
   if (ev.sessionId !== S.sessionId) return;
   switch (ev.type) {
     case 'assistant_start':
+      if (Array.isArray(ev.clippedInstructions)) {
+        const files = ['AGENTS.md', 'CLAUDE.md', 'QWEN.md', 'GEMINI.md', '.cursorrules', '.github/copilot-instructions.md']
+          .filter(name => ev.clippedInstructions.includes(name));
+        if (files.length) addNote(t('chat.instructionsClipped', { files: files.join(', ') }), 'warn');
+      }
       S.live = addAssistant(ev.model + (ev.textMode ? t('chat.textTools') : ''));
       S.live.body.classList.add('cursor');
       setStatus(t('chat.writing', { model: ev.model }));
       scrollDown();
       break;
-    case 'delta': if (S.live) { S.live.text += ev.text; scheduleLive(); } break;
-    case 'reasoning': if (S.live) { S.live.reasoning += ev.text; scheduleLive(); setStatus(t('chat.thinkingStatus')); } break;
-    case 'discard': if (S.live) { S.live.wrap.remove(); S.live = null; } break;
-    case 'assistant_done':
-      if (S.live) {
-        S.live.body.classList.remove('cursor');
-        if (ev.content) S.live.body.innerHTML = md(ev.content);
-        else S.live.body.remove();
-        if (ev.usage?.total_tokens) S.live.wrap.querySelector('.who').title = t('chat.tokens', { in: ev.usage.prompt_tokens, out: ev.usage.completion_tokens });
-      }
+    case 'delta': if (S.live && !S.live.finished) { S.live.text += ev.text; scheduleLive(); } break;
+    case 'reasoning': if (S.live && !S.live.finished) { S.live.reasoning += ev.text; scheduleLive(); setStatus(t('chat.thinkingStatus')); } break;
+    case 'discard': {
+      const L = S.live;
+      if (!L) break;
+      // Undo only the model attribution claimed by the discarded bubble.
+      if (L.modelLabel && S.lastModel === L.modelLabel) S.lastModel = L.previousModel;
+      L.wrap.remove();
+      S.live = null;
       break;
+    }
+    case 'assistant_done': {
+      const L = S.live;
+      if (!L || L.finished) break;
+      L.finished = true;
+      if (L.reasoning) setThinking(L, L.reasoning);
+      L.body.classList.remove('cursor');
+      if (ev.content) L.body.innerHTML = md(ev.content);
+      else L.body.remove();
+      if (ev.usage?.total_tokens) L.wrap.querySelector('.who').title = t('chat.tokens', { in: ev.usage.prompt_tokens, out: ev.usage.completion_tokens });
+      if (ev.outputTruncated === true) addNote(t('oc.outputTruncated'), 'warn');
+      else if (ev.noVisibleAnswer === true && ev.hasTools === false &&
+          typeof ev.content === 'string' && !ev.content.trim()) addNote(t('chat.noVisibleAnswer'), 'warn');
+      break;
+    }
     case 'tool_call': {
       const blk = S.live || addAssistant('');
       addTool(blk, ev.id, ev.name, ev.args);
@@ -615,37 +760,90 @@ function setStatus(t) { $('#status').textContent = t; }
 
 function updateRunning() {
   const run = S.sessionId && S.running.has(S.sessionId);
+  const pending = pendingSends.get(S.sessionId);
   $('#stopBtn').hidden = !run;
-  $('#sendBtn').disabled = !!run;
-  if (!run) setStatus('');
+  $('#sendBtn').disabled = !!run || !!pending;
+  if (!run && (!pending || pending.has(S.sessionId))) setStatus('');
 }
 
+let draftRevision = 0;
+
 async function sendMessage() {
-  const text = $('#input').value.trim();
-  if (!text) return;
-  if (S.sessionId && S.running.has(S.sessionId)) return;
+  const input = $('#input');
+  const text = input.value;
+  if (!text.trim()) return;
+  const sessionId = S.sessionId;
+  if (sessionId && (S.running.has(sessionId) || pendingSends.has(sessionId))) return;
   if (!S.cwd) { $('#cwdBtn').click(); return; }
-  $('#input').value = '';
+  openedTranscript = null;
+  setOpeningSession();
+  // Main uses newId when there is no saved session, even if the renderer supplied an old ID.
+  const newId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const plannedId = sessionId || newId;
+  const ended = new Set();
+  pendingSends.set(plannedId, ended);
+  pendingSends.set(newId, ended);
+  if (!sessionId) S.sessionId = plannedId;
+
+  const submittedRevision = ++draftRevision;
+  input.value = '';
   autoGrow();
-  addUser(text);
+  const submitted = addUser(text);
   scrollDown(true);
-  // ID nové konverzace vzniká tady, aby první události agenta nepřišly dřív, než ho známe.
-  const isNew = !S.sessionId;
-  const newId = isNew ? Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : undefined;
-  if (isNew) S.sessionId = newId;
-  const r = await window.api.send({ sessionId: isNew ? null : S.sessionId, newId, text, model: S.settings.model || 'auto', mode: $('#modeSel').value, cwd: S.cwd, unfiltered: !!S.settings.unfiltered && S.settings.showUnfiltered === true });
-  if (r.error) { if (isNew) S.sessionId = null; addError(r.error); return; }
-  S.sessionId = r.sessionId;
-  S.running.add(r.sessionId);
-  if (isNew) await refreshSessions(); else renderSessions();
   updateRunning();
   setStatus(t('chat.working'));
+
+  let r;
+  let rejectedBeforeStart = false;
+  try {
+    r = await window.api.send({ sessionId, newId, text, model: S.settings.model || 'auto', mode: $('#modeSel').value, cwd: S.cwd, unfiltered: !!S.settings.unfiltered && S.settings.showUnfiltered === true });
+    // Main only resolves { error } before saving/starting a turn; a thrown IPC error is uncertain.
+    rejectedBeforeStart = Boolean(r?.error);
+  } catch (error) {
+    r = { error: t('main.internal', { e: error?.message || String(error) }) };
+  } finally {
+    pendingSends.delete(plannedId);
+    pendingSends.delete(newId);
+  }
+
+  const stillViewing = S.sessionId === plannedId;
+  if (r.error) {
+    const ownsBubble = () => submitted.parentNode === $('#log');
+    if (stillViewing) {
+      if (!sessionId && (!rejectedBeforeStart || ownsBubble())) S.sessionId = null;
+      updateRunning();
+      if (!rejectedBeforeStart) addError(r.error);
+    }
+    if (!rejectedBeforeStart) return;
+
+    const viewId = S.sessionId;
+    const ownsView = () => stillViewing && S.sessionId === viewId && ownsBubble();
+    // A failed sidebar load can leave this view open; wait without leaking a draft into its target.
+    while (S.openingSession && ownsView()) await S.openingSession.done;
+    const restoreHere = ownsView();
+    // A manual send can change the session ID without redrawing the same log.
+    if (ownsBubble()) submitted.remove();
+    if (!restoreHere) return;
+    if (draftRevision === submittedRevision && input.value === '') {
+      input.value = text;
+      autoGrow();
+    }
+    addError(r.error);
+    return;
+  }
+  if (stillViewing) S.sessionId = r.sessionId;
+  if (!ended.has(r.sessionId)) S.running.add(r.sessionId);
+  if (stillViewing) {
+    updateRunning();
+    if (S.running.has(r.sessionId) && !$('#status').textContent) setStatus(t('chat.working'));
+  }
+  if (!sessionId) await refreshSessions(); else renderSessions();
 }
 
 $('#sendBtn').onclick = sendMessage;
 $('#stopBtn').onclick = () => S.sessionId && window.api.stop(S.sessionId);
 function autoGrow() { const t = $('#input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, window.innerHeight * 0.4) + 'px'; }
-$('#input').addEventListener('input', autoGrow);
+$('#input').addEventListener('input', () => { draftRevision++; autoGrow(); });
 $('#input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
 });
@@ -669,8 +867,10 @@ document.addEventListener('click', (e) => {
 const PAGES = ['wizard', 'providers', 'models', 'tiers', 'opencode', 'general', 'advanced', 'diag', 'about'];
 let setPage = 'providers';
 
+let resetLocalQwenCard = () => {};
 function showPage(name) {
   setPage = PAGES.includes(name) ? name : 'providers';
+  if (setPage !== 'providers') resetLocalQwenCard();
   document.querySelectorAll('#setNav button').forEach((b) => b.classList.toggle('on', b.dataset.page === setPage));
   document.querySelectorAll('.settings .page').forEach((p) => { p.hidden = p.dataset.page !== setPage; });
   $('.settings').scrollTop = 0;
@@ -700,7 +900,7 @@ function openSettings(focusId) {
   showPage('providers'); // z menu „Klíče a poskytovatelé“ i z postranního panelu začít u klíčů
   if (focusId) setTimeout(() => document.getElementById('prov-' + focusId)?.scrollIntoView({ block: 'center' }), 50);
 }
-function closeSettings() { $('#settingsView').hidden = true; $('#chatView').hidden = false; clearInterval(diagTimer); diagTimer = null; }
+function closeSettings() { resetLocalQwenCard(); $('#settingsView').hidden = true; $('#chatView').hidden = false; clearInterval(diagTimer); diagTimer = null; }
 $('#openSettings').onclick = () => openSettings();
 $('#openOmniDash').onclick = () => window.api.openOmni();
 $('#openOpencode').onclick = async () => {
@@ -714,6 +914,7 @@ $('#openOpencode').onclick = async () => {
 };
 $('#closeSettings').onclick = async () => {
   if (document.body.classList.contains('preset-only')) {
+    resetLocalQwenCard();
     const r = await window.api.closeWindow();
     if (r?.closed) return;
     await window.api.openOpencode();
@@ -1127,10 +1328,11 @@ const provNote = (p) => (I18N.lang === 'en' && p.noteEn ? p.noteEn : p.note) || 
 
 // ---------------------------------------------------------------- průvodce klíči (src/wizard.js)
 // Krok za krokem: proč ten poskytovatel, jak získat klíč, vložit → uložit → hned ověřit dotazem na model.
-const wiz = { i: null, msg: null };
+const wiz = { i: null, msg: null, view: 0 };
 function wizDef(id) { return (S.settings.providerDefs || []).find((p) => p.id === id); }
 function wizKeyed() { return WIZARD.STEPS.filter((s) => S.settings.providers[s.id]?.hasKey).length; }
 function renderWizard() {
+  const view = ++wiz.view;
   const steps = WIZARD.STEPS;
   if (wiz.i == null) wiz.i = WIZARD.firstOpen({ providers: S.settings.providers });
   const k = wizKeyed();
@@ -1191,6 +1393,8 @@ function renderWizard() {
     inp.value = '';
     let r;
     try { r = await window.api.testProvider(target); } catch (e) { r = { ok: false, error: e.message }; }
+    // A key save remains valid, but its result belongs only to the view that started it.
+    if (view !== wiz.view) { loadModels(true); return; }
     const moved = target !== s.id ? t('wiz.moved', { name: wizDef(target)?.name || target, here: p.name }) + ' ' : '';
     wiz.msg = r.ok ? { cls: 'ok', text: moved + t('wiz.ok', { model: r.model, s: (r.ms / 1000).toFixed(1) }) } : { cls: 'bad', text: moved + t('wiz.bad', { err: r.error }) };
     loadModels(true);
@@ -1436,6 +1640,256 @@ function renderProviders() {
     box.append(row);
   }
 }
+
+// Local Qwen readiness (manual only)
+{
+  const runtime = $('#localQwenRuntime');
+  const button = $('#localQwenCheck');
+  const result = $('#localQwenResult');
+  const prompt = $('#localQwenPrompt');
+  const send = $('#localQwenSend');
+  const sendLong = $('#localQwenSendLong');
+  const cancel = $('#localQwenCancel');
+  const answerState = $('#localQwenAnswerState');
+  const answer = $('#localQwenAnswer');
+  const newChat = $('#localQwenNewChat');
+  const contextState = $('#localQwenContextState');
+  const contextDetails = $('#localQwenContextDetails');
+  const contextText = $('#localQwenContextText');
+  const setupPresets = window.CzekLocalQwenPresets;
+  const setupAddress = $('#localQwenSetupAddress');
+  const setupEndpoint = $('#localQwenSetupEndpoint');
+  const setupModel = $('#localQwenSetupModel');
+  const setupIds = $('#localQwenSetupIds');
+  const setupTiming = $('#localQwenSetupTiming');
+  const elapsed = $('#localQwenElapsed');
+  const utf8 = new TextEncoder();
+  let generation = 0;
+  let checked = null;
+  let draftRevision = 0;
+  let active = null;
+  let checking = false;
+  let history = [];
+  let evicted = false;
+  let elapsedTimer = null;
+
+  function clearElapsed() {
+    if (elapsedTimer !== null) clearInterval(elapsedTimer);
+    elapsedTimer = null;
+    elapsed.hidden = true;
+    elapsed.textContent = '';
+  }
+
+  function showElapsed(id, nonce) {
+    const limit = setupPresets?.requestTimeoutMs / 1000;
+    if (!Number.isFinite(limit) || limit <= 0) return;
+    const start = performance.now();
+    const update = () => {
+      if (id !== generation || active !== nonce) return;
+      const seconds = Math.min(limit, Math.floor((performance.now() - start) / 1000));
+      elapsed.textContent = t('localQwen.elapsed', { seconds, limit });
+      elapsed.hidden = false;
+      // The timer is a display only. Do not settle or cancel the request on its behalf.
+      if (seconds >= limit) {
+        clearInterval(elapsedTimer);
+        elapsedTimer = null;
+      }
+    };
+    elapsedTimer = setInterval(update, 1000);
+    update();
+  }
+
+  function showContext(forThisReply = false) {
+    contextDetails.hidden = !history.length;
+    contextText.textContent = history.map(({ user, assistant }) =>
+      t('localQwen.contextUser') + ': ' + user + '\n' + t('localQwen.contextAssistant') + ': ' + assistant).join('\n\n');
+    contextState.textContent = evicted || forThisReply ? t('localQwen.contextTrimmed') : '';
+  }
+
+  function clearContext() {
+    history = [];
+    evicted = false;
+    contextDetails.open = false;
+    showContext();
+  }
+
+  function keepExchange(user, assistant) {
+    // Limit memory as well as transmitted context. Keep only a suffix of intact exchanges.
+    const all = [...history, { user, assistant }];
+    let first = all.length, bytes = 0;
+    while (first > 0 && all.length - first < 3) {
+      const pair = all[first - 1];
+      bytes += utf8.encode(pair.user).length + utf8.encode(pair.assistant).length;
+      if (bytes > 16 * 1024) break;
+      first--;
+    }
+    evicted ||= first > 0;
+    history = all.slice(first);
+  }
+
+  function statusText(reply, selected) {
+    if (reply?.state === 'timeout') return t('localQwen.catalogTimeout');
+    if (reply?.state === 'missing') {
+      const preset = selected === 'llamacpp' ? setupPresets?.forRuntime(selected) : null;
+      if (preset) return t('localQwen.llamaCppMissing', { model: preset.ids[0], port: new URL(preset.baseUrl).port });
+      return t('localQwen.missing', { expected: reply.expected.join(', ') });
+    }
+    if (reply?.state === 'not-ready') return t('localQwen.notReady');
+    if (reply?.state === 'invalid-catalog') return t('localQwen.invalidCatalog');
+    return t('localQwen.unreachable');
+  }
+
+  const canAsk = () => !!checked && checked.runtime === runtime.value && !active && !!prompt.value.trim();
+  function updateButtons() {
+    button.disabled = checking || !!active;
+    send.disabled = sendLong.disabled = !canAsk();
+    prompt.disabled = !!active;
+    cancel.disabled = !active;
+  }
+
+  function invalidate(keepChecked = false) {
+    generation++;
+    const old = active;
+    if (!keepChecked) checked = null;
+    active = null;
+    checking = false;
+    clearElapsed();
+    if (old) window.api.cancelLocalQwen(old).catch(() => {});
+    if (!checked) result.textContent = '';
+    answerState.textContent = answer.textContent = prompt.value = '';
+    clearContext();
+    updateButtons();
+  }
+
+  function showSetup() {
+    const preset = setupPresets?.forRuntime(runtime.value);
+    setupAddress.hidden = setupModel.hidden = !preset;
+    setupEndpoint.textContent = preset?.baseUrl || '';
+    setupIds.textContent = preset?.ids.join(', ') || '';
+    setupTiming.textContent = setupPresets ? setupPresets.requestTimeoutMs / 1000 + ' s' : '';
+  }
+
+  resetLocalQwenCard = () => { invalidate(); showSetup(); };
+  showSetup();
+  runtime.onchange = resetLocalQwenCard;
+  newChat.onclick = () => invalidate(true);
+  prompt.oninput = () => { draftRevision++; updateButtons(); };
+  cancel.onclick = () => {
+    if (!active) return;
+    const old = active;
+    generation++;
+    active = null;
+    clearElapsed();
+    window.api.cancelLocalQwen(old).catch(() => {});
+    answerState.textContent = t('localQwen.cancelled');
+    updateButtons();
+  };
+
+  button.onclick = async () => {
+    if (active || checking) return;
+    const id = ++generation;
+    const selected = runtime.value;
+    const previous = checked;
+    const revisionAtCheck = draftRevision;
+    checked = null;
+    checking = true;
+    clearElapsed();
+    updateButtons();
+    answerState.textContent = answer.textContent = '';
+    result.textContent = t('localQwen.checking');
+    let reply;
+    try { reply = await window.api.checkLocalQwen(selected); } catch {}
+    if (id !== generation || selected !== runtime.value) return;
+    checking = false;
+    if (reply?.state === 'catalog-match') {
+      if (previous && (previous.runtime !== selected || previous.model !== reply.model)) {
+        clearContext();
+        if (draftRevision === revisionAtCheck) prompt.value = '';
+      }
+      checked = { runtime: selected, model: reply.model };
+      result.textContent = t('localQwen.found', { model: reply.model });
+    } else {
+      clearContext();
+      result.textContent = statusText(reply, selected);
+    }
+    updateButtons();
+  };
+
+  async function sendPrompt(longReply = false) {
+    if (!canAsk()) return;
+    const id = ++generation;
+    const nonce = crypto.randomUUID();
+    const { runtime: selected, model } = checked;
+    const text = prompt.value;
+    active = nonce;
+    answer.textContent = '';
+    answerState.textContent = t('localQwen.waiting');
+    showContext();
+    updateButtons();
+    showElapsed(id, nonce);
+    let reply;
+    const args = [nonce, selected, model, text, history];
+    if (longReply) args.push(true);
+    try { reply = await window.api.askLocalQwen(...args); } catch {}
+    if (id !== generation || active !== nonce || selected !== runtime.value) return;
+    active = null;
+    clearElapsed();
+    if (reply?.catalogLost === true || ['missing', 'not-ready', 'invalid-catalog'].includes(reply?.state)) {
+      checked = null;
+      clearContext();
+      result.textContent = '';
+    }
+    if (reply?.state === 'answer' || reply?.state === 'length') {
+      answer.textContent = reply.text;
+      answerState.textContent = reply.state === 'length' ? t('localQwen.partial') : t('localQwen.replied');
+      if (reply.state === 'answer') {
+        keepExchange(text, reply.text);
+        prompt.value = '';
+      }
+      showContext(reply.contextTrimmed === true);
+    } else if (reply?.state === 'cancelled') answerState.textContent = t('localQwen.cancelled');
+    else if (reply?.state === 'timeout') {
+      answerState.textContent = reply.catalogLost === true ? t('localQwen.catalogTimeout') : t('localQwen.timeout');
+    }
+    else if (reply?.state === 'output-limit') answerState.textContent = t('localQwen.outputLimit');
+    else if (reply?.state === 'no-visible-text') answerState.textContent = t('localQwen.noVisibleText');
+    else if (reply?.state === 'model-mismatch') answerState.textContent = t('localQwen.modelMismatch');
+    else if (reply?.state === 'invalid-answer') answerState.textContent = t('localQwen.invalidAnswer');
+    else if (reply?.state === 'invalid') answerState.textContent = t('localQwen.invalidPrompt');
+    else if (reply?.state === 'busy') answerState.textContent = t('localQwen.busy');
+    else answerState.textContent = statusText(reply, selected);
+    updateButtons();
+  }
+  send.onclick = () => sendPrompt();
+  sendLong.onclick = () => sendPrompt(true);
+  updateButtons();
+}
+// End local Qwen readiness
+
+// Manual offline benchmark
+{
+  const bench = window.CzekLocalQwenBenchmark;
+  $('#qbench-case').textContent = bench.caseId;
+  $('#qbench-p1').value = bench.prompts[0];
+  $('#qbench-p2').value = bench.prompts[1];
+  const answer = $('#qbench-answer'), status = $('#qbench-status');
+  const show = key => {
+    status.dataset.i18n = 'qbench.' + key;
+    status.textContent = t(status.dataset.i18n);
+  };
+  answer.addEventListener('input', () => { delete status.dataset.i18n; status.textContent = ''; });
+  $('#qbench-none').addEventListener('click', () => show('unscored'));
+  $('#qbench-grade').addEventListener('click', () => {
+    const raw = answer.value, limit = 16 * 1024;
+    if (raw.length > limit) return show('size');
+    if (/[\uD800-\uDFFF]/u.test(raw)) return show('invalid'); // TextEncoder replaces lone surrogates.
+    if (new TextEncoder().encode(raw).length > limit) return show('size');
+    const text = raw.replace(/^\uFEFF/, ''); // Match the CLI decoder's handling of one BOM.
+    if (!text.trim()) return show('empty');
+    show(bench.grade(text) ? 'correct' : 'wrong');
+  });
+}
+// End manual offline benchmark
 
 async function runTest(id, res) {
   res.className = 'test';

@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_CORE_TESTS, loadCoreTests, planCoreTests } from '../tools/strata-loop/core-tests.mjs';
+import { DEFAULT_CORE_TESTS, loadCoreTests, planCoreTests } from './fixtures/core-test-plan.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 

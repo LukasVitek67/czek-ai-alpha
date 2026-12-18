@@ -98,8 +98,9 @@ class CallLog {
     const f = this.files(d);
     for (const [file, set] of [[f.msgs, this.seenMsg], [f.tools, this.seenTools]]) {
       try {
-        const txt = fs.readFileSync(file, 'utf8');
-        this.bytes += txt.length;
+        const raw = fs.readFileSync(file);
+        this.bytes += raw.length;
+        const txt = raw.toString('utf8');
         for (const m of txt.matchAll(/^\{"h":"([0-9a-f]{16})"/gm)) set.add(m[1]);
       } catch {}
     }
@@ -110,7 +111,7 @@ class CallLog {
   append(file, obj) {
     const line = this.mask(JSON.stringify(obj)) + '\n';
     fs.appendFileSync(file, line);
-    this.bytes += line.length;
+    this.bytes += Buffer.byteLength(line, 'utf8');
   }
 
   /** Souhrn volání pro monitor (bez zpráv a celé odpovědi). */

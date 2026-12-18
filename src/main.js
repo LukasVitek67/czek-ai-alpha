@@ -525,6 +525,7 @@ async function startRace() {
     isUnited: (name) => omni?.comboMeta?.get(name)?.description === 'zdarma-united',
     hasCombo: (name) => omni?.baseLists?.has(name),
     n: raceN,
+    qualityFirst: () => settings.raceQualityFirst === true,
     keyedCount: () => WIZARD.keyed(settings), // hláška při vyčerpaném limitu: s klíči / bez klíčů
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
     onCall: (rec) => { chatModels.record(rec); if (callLog) callLog.record(rec); },
@@ -814,6 +815,7 @@ let win;
 const registry = new ModelRegistry(() => settings, { cacheFile: path.join(DATA(), 'provider-models.json') });
 const agent = new Agent(registry, () => settings);
 const running = new Map(); // sessionId -> AbortController
+const deletedRuns = new WeakSet(); // do not save a run after its session was explicitly deleted
 const pendingPerm = new Map(); // reqId -> resolve
 
 /** Okno předvolby a nastavení ček-ai (klíče s odkazy, sjednocené modely, velikost nabídky v OpenCode). */
@@ -926,7 +928,8 @@ async function startProxy(o = {}) {
       full: (n) => diag.readJsonl(FULL_FILE(), n, 64 * 1024 * 1024),
       requests: (n) => diag.readTrace(DIAG_DIR(), n),
     },
-    onLog: (e) => {
+    onLog: (e, chatAnswer) => {
+      if (chatAnswer) chatModels.recordProxy(chatAnswer);
       proxy.log.push(e);
       if (proxy.log.length > 200) proxy.log.splice(0, proxy.log.length - 200);
       if (HEADLESS) console.log(`[proxy] ${e.ok ? 'OK ' : 'ERR'} ${e.requested} → ${e.model || '-'} ${e.ms} ms${e.error ? ' ' + e.error : ''}`);
@@ -1005,7 +1008,7 @@ let ocHealthySince = 0; // kdy stránka naposledy poprvé objevila obsah v kuse 
 const OC_TEXT_PROBE_JS = `(() => {
   const b = document.body;
   if (!b) return 0;
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
   const vis = (e) => (typeof e.checkVisibility === 'function' ? e.checkVisibility({ checkVisibilityCSS: true }) : !!e.getClientRects().length);
   const pb = document.querySelector('[aria-label="Prompt"], form [contenteditable="true"]');
   if (pb && vis(pb)) return 1;
@@ -1553,6 +1556,10 @@ function opencodeMenu() {
           // živě: proxy čte raceN() u každého dotazu
           label: I18N.t('menu.race'), type: 'checkbox', checked: settings.race !== false,
           click: (item) => { settings.race = item.checked; saveSettings(); logLine('[závod]', item.checked ? `zapnutý (${raceN()} modely)` : 'vypnutý'); },
+        },
+        {
+          label: I18N.t('menu.raceQualityFirst'), type: 'checkbox', checked: settings.raceQualityFirst === true,
+          click: (item) => { settings.raceQualityFirst = item.checked; saveSettings(); },
         },
         {
           label: I18N.t('menu.allSkills'), type: 'checkbox', checked: settings.ocAllSkills === true,
@@ -2164,7 +2171,7 @@ async function pickerData() {
   const forgot = settings.forgotFolders || [];
   const pinned = uniqPaths(settings.pinnedFolders || []).filter(isDir);
   const recent = uniqPaths([...(settings.recentFolders || []), ...(await ocProjects()), ...(settings.recentCwds || [])])
-    .filter((p) => isDir(p) && !forgot.some((f) => samePath(f, p))).slice(0, 25);
+    .filter((p) => isDir(p) && !forgot.some((f) => samePath(f, p)) && !pinned.some((f) => samePath(f, p))).slice(0, 25);
   const multi = {};
   for (const p of [...pinned, ...recent]) { const s = subProjects(p); if (s.length >= 2) multi[p] = s; }
   return { pinned, recent, multi, lang: I18N.lang };
@@ -2637,6 +2644,48 @@ ipcMain.handle('picker:forget', (e, p) => {
 // ---------------------------------------------------------------- IPC
 
 ipcMain.handle('settings:get', () => publicSettings());
+
+function fromLocalQwenFrame(e) {
+  const frame = e?.senderFrame;
+  const settingsPage = require('node:url').pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href;
+  return !!(win && !win.isDestroyed() && e?.sender === win.webContents && frame &&
+    frame === e.sender.mainFrame && typeof frame.url === 'string' && frame.url.split('#')[0] === settingsPage);
+}
+
+ipcMain.handle('local-qwen:check', (e, runtime) => {
+  if (!fromLocalQwenFrame(e)) return { state: 'invalid' };
+  return require('./localQwen').checkLocalQwen(runtime);
+});
+
+let localQwenJob = null;
+const validQwenRequestId = (id) => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id);
+
+ipcMain.handle('local-qwen:ask', async (e, id, runtime, model, prompt, history, longReply = false) => {
+  if (!fromLocalQwenFrame(e) || !validQwenRequestId(id) || typeof longReply !== 'boolean') return { state: 'invalid' };
+  if (localQwenJob && !localQwenJob.ctrl.signal.aborted) return { state: 'busy' };
+  const sender = e.sender;
+  const ctrl = new AbortController();
+  const job = { sender, id, ctrl };
+  localQwenJob = job;
+  const abort = () => ctrl.abort();
+  sender.once('destroyed', abort);
+  sender.once('did-start-loading', abort);
+  try {
+    return await require('./localQwen').askLocalQwen(runtime, model, prompt, { signal: ctrl.signal, history, longReply });
+  } finally {
+    if (!sender.isDestroyed()) {
+      sender.removeListener('destroyed', abort);
+      sender.removeListener('did-start-loading', abort);
+    }
+    if (localQwenJob === job) localQwenJob = null;
+  }
+});
+
+ipcMain.handle('local-qwen:cancel', (e, id) => {
+  if (!fromLocalQwenFrame(e) || localQwenJob?.sender !== e.sender || localQwenJob.id !== id) return false;
+  localQwenJob.ctrl.abort();
+  return true;
+});
 
 ipcMain.handle('settings:set', (_e, patch) => {
   const p = patch || {};
@@ -3122,7 +3171,9 @@ ipcMain.handle('wizard:smoke', async () => {
     const raw = await r.text();
     let j = null; try { j = JSON.parse(raw); } catch {}
     if (!r.ok) return { ok: false, via, status: r.status, error: String(j?.error?.message || raw).slice(0, 400) };
-    const reply = String(j?.choices?.[0]?.message?.content || j?.choices?.[0]?.message?.reasoning_content || '').trim();
+    const content = j?.choices?.[0]?.message?.content;
+    const reply = typeof content === 'string' ? content.trim() : '';
+    if (j?.error || !reply) return { ok: false, via, status: r.status, error: I18N.t('wiz.smokeNoReply') };
     const answered = r.headers.get('x-omniroute-model') || j?.model || model;
     logLine('[průvodce] zkouška appky:', via, answered, `${Date.now() - t0} ms`);
     return { ok: true, via, model: answered, ms: Date.now() - t0, reply: reply.slice(0, 120) };
@@ -3190,7 +3241,16 @@ ipcMain.handle('provider:test', async (_e, id, modelId) => {
 
 ipcMain.handle('sessions:list', () => listSessions());
 ipcMain.handle('sessions:get', (_e, id) => { try { return loadSession(id); } catch { return null; } });
-ipcMain.handle('sessions:delete', (_e, id) => { try { fs.unlinkSync(sessPath(id)); } catch {} return listSessions(); });
+ipcMain.handle('sessions:delete', (_e, id) => {
+  try { fs.unlinkSync(sessPath(id)); }
+  catch (e) {
+    // Explicit deletion of an already absent session must not let its active run recreate it.
+    if (e?.code !== 'ENOENT') return listSessions();
+  }
+  const ctrl = running.get(id);
+  if (ctrl) deletedRuns.add(ctrl);
+  return listSessions();
+});
 ipcMain.handle('sessions:rename', (_e, id, title) => { const s = loadSession(id); s.title = String(title).slice(0, 120); saveSession(s); return listSessions(); });
 
 ipcMain.handle('workspace:pick', async (_e, current) => {
@@ -3250,7 +3310,10 @@ function startOcEvents() {
         const dec = new TextDecoder();
         let buf = '';
         for await (const chunk of r.body) {
-          buf += dec.decode(chunk, { stream: true }).replace(/\r\n/g, '\n');
+          const decoded = dec.decode(chunk, { stream: true });
+          // A CRLF delimiter can straddle two chunks; include the pending CR when normalizing.
+          const prefix = buf.endsWith('\r') ? buf.slice(0, -1) : buf;
+          buf = prefix + ((prefix.length < buf.length ? '\r' : '') + decoded).replace(/\r\n/g, '\n');
           let i;
           while ((i = buf.indexOf('\n\n')) >= 0) {
             const ev = buf.slice(0, i);
@@ -3375,7 +3438,7 @@ ipcMain.handle('agent:send', async (_e, { sessionId, newId, text, model, mode, c
   if (running.has(session.id)) return { error: I18N.t('main.agentRunning') };
   if (cwd && !session.messages.length) session.cwd = cwd;
   if (!session.cwd || !fs.existsSync(session.cwd)) return { error: I18N.t('main.noCwd') };
-  if (!session.title && text) session.title = text.replace(/\s+/g, ' ').slice(0, 70);
+  if (!session.title && text) session.title = text.trim().replace(/\s+/g, ' ').slice(0, 70);
   saveSession(session);
 
   const ctrl = new AbortController();
@@ -3392,7 +3455,11 @@ ipcMain.handle('agent:send', async (_e, { sessionId, newId, text, model, mode, c
   // Běží na pozadí; renderer dostává události.
   (async () => {
     // Průběžné ukládání, ať se nic neztratí při pádu.
-    const saver = setInterval(() => { try { saveSession(session); } catch {} }, 3000);
+    const saveActive = () => {
+      if (deletedRuns.has(ctrl)) return;
+      try { saveSession(session); } catch {}
+    };
+    const saver = setInterval(saveActive, 3000);
     try {
       await agent.run({ session, text, model, mode, unfiltered: !!unfiltered, emit, askPermission, signal: ctrl.signal });
     } catch (e) {
@@ -3400,7 +3467,7 @@ ipcMain.handle('agent:send', async (_e, { sessionId, newId, text, model, mode, c
     } finally {
       clearInterval(saver);
       running.delete(sid);
-      try { saveSession(session); } catch {}
+      saveActive();
       emit({ type: 'idle' });
       send('sessions:changed', listSessions());
     }
@@ -3778,7 +3845,7 @@ app.on('second-instance', (_e, argv) => {
 app.on('will-quit', () => { try { webBridge?.close(); } catch {} try { designCanvas?.close(); } catch {} omniInstall.abort?.abort(); clearTimeout(refreshTimer); ocEvAbort?.abort(); ocServer.stop(); stopOmni(); });
 // Proč Zdarma skončila: 8. 11. 0.12.11 po 50 s zmizela a log neřekl nic (zavřené okno? pád?).
 let quitting = false;
-app.on('before-quit', () => { quitting = true; logLine('[app] ukončení (before-quit)'); });
+app.on('before-quit', () => { quitting = true; usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });
 app.on('render-process-gone', (_e, wc, d) => logLine('[app] renderer skončil', d?.reason, d?.exitCode, wc?.getURL?.() || ''));
 app.on('child-process-gone', (_e, d) => logLine('[app] podproces skončil', d?.type, d?.reason, d?.exitCode, d?.name || ''));
 process.on('uncaughtException', (e) => { try { logLine('[app] nezachycená chyba', e?.stack || String(e)); } catch {} });

@@ -3,14 +3,28 @@
 // Keep global usage logs (including failed probes and race losers) out of chat status.
 function modelStatus() {
   const completed = new Map();
+  function remember(sid, answer) {
+    completed.delete(sid);
+    completed.set(sid, answer);
+    if (completed.size > 100) completed.delete(completed.keys().next().value);
+  }
+  function recordProxy({ session, model, providerName, tier, at, ms, ok, outputTruncated }) {
+    if (!session || !model || ok !== true) return;
+    remember(session, { ok, model, providerName, tier, at, ms,
+      ...(outputTruncated === true ? { outputTruncated: true } : {}) });
+  }
   function record(rec) {
     const sid = rec.headers?.['x-czek-session'];
     const up = rec.upstream;
-    if (!sid || rec.error || !up?.model || !(up.status >= 200 && up.status < 300)) return;
-    completed.delete(sid);
-    completed.set(sid, { ok: true, model: up.model, providerName: up.provider || 'OmniRoute',
-      tier: rec.combo, at: Date.now(), ms: rec.totalMs });
-    if (completed.size > 100) completed.delete(completed.keys().next().value);
+    // Local compaction is traced like a successful call, but no model answered it.
+    if (!sid || rec.error || !up?.model || up.model === 'czek-ai/shrnuti' || !(up.status >= 200 && up.status < 300)) return;
+    // Only the explicit united-model quota fallback in race.js sets this top-level field.
+    const quotaFallbackToMax = rec.fallback === 'zdarma-max' && !!rec.combo
+      && rec.combo !== rec.fallback && up.model !== rec.fallback && up.model !== rec.combo;
+    remember(sid, { ok: true, model: up.model, providerName: up.provider || 'OmniRoute',
+      tier: rec.combo, at: Date.now(), ms: rec.totalMs,
+      ...(rec.response?.finish === 'length' ? { outputTruncated: true } : {}),
+      ...(quotaFallbackToMax ? { quotaFallbackToMax: true } : {}) });
   }
   function direct(key, since) {
     if (!key || /^(zdarma|opencode-omniroute)\//.test(key)) return null;
@@ -35,6 +49,6 @@ function modelStatus() {
       previous && { ...previous, ok: true, at: previous.since, ms: 0 }].filter(Boolean).sort((a,b) => b.at - a.at)[0];
     return { current, last: last || null };
   }
-  return { record, read };
+  return { record, recordProxy, read };
 }
 module.exports = modelStatus;

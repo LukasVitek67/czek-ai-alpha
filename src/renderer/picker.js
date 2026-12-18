@@ -8,6 +8,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let D = { pinned: [], recent: [] };
 let rows = []; // [{path, el}] v pořadí zobrazení
 let sel = 0;
+let loading = true;
 
 const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
 
@@ -66,7 +67,7 @@ function render() {
     for (const p of shown) { const r = row(p, pinned); rows.push({ path: p, el: r }); list.append(r); }
   };
   section(t('picker.pinned'), D.pinned, true, t('picker.pinnedEmpty'));
-  section(t('picker.recent'), D.recent.filter((p) => !D.pinned.includes(p)), false, t('picker.recentEmpty'));
+  section(t('picker.recent'), D.recent, false, t('picker.recentEmpty'));
   sel = Math.min(sel, Math.max(0, rows.length - 1));
   mark();
 }
@@ -80,15 +81,19 @@ $('#q').addEventListener('input', () => { sel = 0; render(); });
 $('#browse').onclick = () => window.picker.browse();
 $('#addPinned').onclick = async () => { D = await window.picker.addPinned(); render(); };
 document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+  // Enter on a focused button must activate its own action, not the selected row.
+  if (e.key === 'Enter' && e.target?.closest?.('button')) return;
   if (e.key === 'Escape') { e.preventDefault(); window.picker.cancel(); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); if (rows.length) { sel = (sel + 1) % rows.length; mark(); } }
   else if (e.key === 'ArrowUp') { e.preventDefault(); if (rows.length) { sel = (sel - 1 + rows.length) % rows.length; mark(); } }
   else if (e.key === 'Enter') {
     e.preventDefault();
+    if (loading) return;
     if (rows[sel]) window.picker.choose(rows[sel].path);
     else window.picker.browse();
   }
 });
 
-load();
+load().catch((err) => console.error('Failed to load project picker:', err)).finally(() => { loading = false; });
 $('#q').focus();

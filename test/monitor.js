@@ -216,4 +216,23 @@ assert.ok(aw, 'Web AI s problémovou službou vytvoří upozornění webaiAttent
 assert.match(alertText(aw), /DeepSeek chat/, 'text upozornění jmenuje službu se zastaralými výběry');
 assert.match(alertText(aw), /Kimi/, 'text upozornění jmenuje i službu v limitu');
 
+// A concurrent append can split a line, even in the middle of a UTF-8 character.
+const guardPath = path.join(dir, 'guard.jsonl');
+const rowBytes = (msg) => Buffer.from(JSON.stringify({ t: ago(1), kind: 'continue', msg }) + '\n');
+const complete = rowBytes('prefix');
+const partial = rowBytes('p\u0159\u00edli\u0161');
+const cut = partial.indexOf(Buffer.from('\u0159')) + 1;
+const splitMonitor = new Monitor({ logDir: () => dir });
+fs.writeFileSync(guardPath, Buffer.concat([complete, partial.subarray(0, cut)]));
+splitMonitor.readGuard();
+splitMonitor.readGuard();
+assert.deepStrictEqual(splitMonitor.guard.map((e) => e.msg), ['prefix']);
+fs.appendFileSync(guardPath, Buffer.concat([partial.subarray(cut), Buffer.from('not json\n'), rowBytes('next')]));
+splitMonitor.readGuard();
+splitMonitor.readGuard();
+assert.deepStrictEqual(splitMonitor.guard.map((e) => e.msg), ['prefix', 'p\u0159\u00edli\u0161', 'next']);
+fs.writeFileSync(guardPath, rowBytes('rotated'));
+splitMonitor.readGuard();
+assert.deepStrictEqual(splitMonitor.guard.map((e) => e.msg), ['prefix', 'p\u0159\u00edli\u0161', 'next', 'rotated']);
+
 console.log(`monitor OK (${snap.models.length} modely se stavem a rychlostí, ${snap.alerts.length} upozornění ze 13 druhů, pauza z kontroly čela s řadou v tabulce i upozornění, pauza třídy openrouter :free z coolClass závodu v tabulce + alertu, relace, guard, změny pro log, Web AI součást off/ok/warn + alert)`);

@@ -45,6 +45,9 @@ async function keyedList(p, key, filter, fallback = []) {
   return fallback.map((id) => ({ id, context: null, tools: null }));
 }
 const zeroPrice = (...xs) => xs.length > 0 && xs.every((x) => x != null && Number(x) === 0);
+// Match a decimal zero lexically; coercion accepts blank values and underflows tiny nonzero strings.
+const explicitZeroPrice = (x) => x === 0
+  || (typeof x === 'string' && /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?$/i.test(x.trim()));
 
 // Standardní /models → [{id, tools, context}]
 async function listOpenAIModels(p, key, filter = () => true) {
@@ -89,7 +92,7 @@ const PROVIDERS = [
     async listModels() {
       const j = await getJson(`${this.baseUrl}/models`, {});
       return (j.data || [])
-        .filter((m) => Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0)
+        .filter((m) => explicitZeroPrice(m.pricing?.prompt) && explicitZeroPrice(m.pricing?.completion))
         .filter((m) => {
           const out = m.architecture?.output_modalities || ['text'];
           return out.includes('text') && !out.includes('audio') && !out.includes('image') && !NOT_CHAT.test(m.id);
@@ -250,7 +253,7 @@ const PROVIDERS = [
     async listModels(key) {
       const j = await getJson(`${this.baseUrl}/models`, {});
       return (j.data || [])
-        .filter((m) => /:free$|-free$|\/free$/.test(m.id) || (m.pricing && Number(m.pricing.prompt) === 0 && Number(m.pricing.completion) === 0))
+        .filter((m) => /:free$|-free$|\/free$/.test(m.id) || (m.pricing && explicitZeroPrice(m.pricing.prompt) && explicitZeroPrice(m.pricing.completion)))
         .filter((m) => (m.architecture?.output_modalities || ['text']).includes('text') && !NOT_CHAT.test(m.id) && (key || !/crouton-alpha/i.test(m.id)))
         .map((m) => ({ id: m.id, name: m.name, context: m.context_length || null, tools: (m.supported_parameters || []).includes('tools') || null }));
     },
@@ -691,7 +694,7 @@ function scoreModel(m) {
   const b = id.match(/(\d+)b\b/);
   if (b) s += Math.min(8, Math.log2(Number(b[1]) + 1));
   if (m.context) s += Math.min(4, Math.log2(m.context / 32000 + 1) * 2);
-  if (PROVEN.test(id)) s += 15; // ověřený měřením na skutečné úloze agenta (src/evidence.js)
+  if (PROVEN.test(m.id)) s += 15; // ověřený měřením na skutečné úloze agenta (src/evidence.js)
   if (m.local) s -= 10; // lokální nechme jako zálohu (bývají pomalejší)
   if (m.eta != null) s += Math.min(5, m.workers || 1) - Math.min(25, m.eta / 10); // AI Horde: kratší fronta dřív
   return s;

@@ -15,6 +15,17 @@ const MAX_CHARS = 7000; // modelová shrnutí měla medián 2 700, p90 3 500 zna
 
 const textOf = (m) => (typeof m?.content === 'string' ? m.content : Array.isArray(m?.content) ? m.content.map((p) => p?.text || '').join('') : '');
 const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+// Keep both the goal and end-of-message constraints within the original user excerpt budget.
+const userText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+const userExcerpt = (s, n) => {
+  if (s.length <= n) return s;
+  const head = Math.floor((n - 1) * 2 / 3);
+  const tail = n - 1 - head;
+  const start = s.slice(0, head).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+  const end = s.slice(-tail).replace(/^[\uDC00-\uDFFF]/, '').trimStart();
+  return start + '…' + end;
+};
+const continueRequest = (text) => `Continue the latest user request: "${userExcerpt(text, 200)}"`;
 const clean = (s) => String(s || '').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').replace(/<dcp-[a-z-]+[^>]*>[\s\S]*?<\/dcp-[a-z-]+>/g, '').trim();
 
 /** Je to požadavek OpenCode na shrnutí historie? */
@@ -62,6 +73,10 @@ const arg = (json, key) => {
 };
 // stejný soubor píše model jako C:\…, C:/… i /c/… → jeden tvar
 const short = (f) => String(f || '').replace(/\\/g, '/').replace(/^\/([a-z])\//i, (_, d) => d.toUpperCase() + ':/');
+const relevantFileKey = (file) => {
+  const full = short(file);
+  return /^[a-z]:\//i.test(full) ? full.toLowerCase() : full;
+};
 const FAILED = /(^|\n)\s*(error\b|Error:|Traceback|fatal:)|command not found|No such file or directory|exit code [1-9]|SyntaxError|skončilo s kódem [1-9]/;
 const resultLine = (s, bad) => {
   const lines = String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
@@ -70,16 +85,34 @@ const resultLine = (s, bad) => {
   return lines[lines.length - 1];
 };
 
+// OpenCode starts a successful skill result with this named content wrapper.
+// Trimmed outputs may lack the closing tag, but must still include some instructions.
+function confirmedSkill(args, output) {
+  const header = /^<skill_content name="([^"<>\r\n]+)">\r?\n/.exec(output);
+  if (!header || !args.endsWith(')')) return '';
+  const body = output.slice(header[0].length).trimStart();
+  if (!body || /^<\/skill_content\s*>/.test(body) || body.startsWith('… [older skill output trimmed to save context:')) return '';
+  try {
+    const request = JSON.parse(args.slice(0, -1));
+    return request && Object.hasOwn(request, 'name') && request.name === header[1] ? header[1] : '';
+  } catch { return ''; }
+}
+
 /** Z historie vytáhne fakta: zadání, soubory, příkazy, chyby, načtené skills, úkoly, poslední úvahy. */
 function facts(entries) {
-  const f = { users: [], files: new Map(), runs: [], errors: [], skills: new Set(), todos: [], notes: [] };
+  const f = { users: [], files: new Map(), runs: [], errors: [], skills: new Set(), todos: [], completedTodos: [], notes: [], noteFloor: 0 };
   const waiting = []; // volání bez výsledku (výsledky přicházejí ve stejném pořadí)
   let seq = 0;
+  let latestTodoCall = null;
   for (const e of entries) {
     seq++;
     if (e.kind === 'User') {
       const t = e.text;
-      if (t && !SYNTHETIC.test(t)) f.users.push(t);
+      if (t && !SYNTHETIC.test(t)) {
+        f.users.push(t);
+        // Keep prior notes for context, but don't promote them as new plans.
+        f.noteFloor = f.notes.length;
+      }
     } else if (e.kind === 'Assistant' || e.kind === 'Assistant reasoning') {
       if (e.text) f.notes.push(e.text);
     } else if (e.kind === 'Assistant tool call') {
@@ -87,8 +120,17 @@ function facts(entries) {
       const tool = m ? m[1] : 'tool';
       const json = m ? e.text.slice(m[0].length) : e.text;
       const call = { tool, file: short(arg(json, 'filePath') || arg(json, 'file_path')), command: arg(json, 'command'), json };
-      if (tool === 'skill') { const n = arg(json, 'name'); if (n) f.skills.add(n); }
       if (tool === 'todowrite') {
+        latestTodoCall = call;
+        f.completedTodos = [];
+        // A partial or unacknowledged call may inform open tasks, but cannot retire archived work.
+        try {
+          const snapshot = json.endsWith(')') ? JSON.parse(json.slice(0, -1)).todos : null;
+          if (Array.isArray(snapshot) && snapshot.length && snapshot.every((t) =>
+            typeof t?.content === 'string' && typeof t.status === 'string')) {
+            call.completedTodos = snapshot.filter((t) => t.status === 'completed').map((t) => t.content.trim());
+          }
+        } catch {}
         const todos = [...json.matchAll(/"content":\s*"((?:[^"\\]|\\.)*)"[^{}]*?"status":\s*"(\w+)"/g)].map((x) => ({ content: x[1], status: x[2] }));
         if (todos.length) f.todos = todos;
       }
@@ -98,6 +140,11 @@ function facts(entries) {
       if (!call) continue;
       const isError = e.kind === 'Tool error';
       if (/Blocked by czek-guard/.test(e.text)) continue; // zablokované opakování nic neudělalo
+      if (call.tool === 'skill' && e.kind === 'Tool result') {
+        const name = confirmedSkill(call.json, e.text);
+        if (name) f.skills.add(name);
+      }
+      if (!isError && call === latestTodoCall && call.completedTodos) f.completedTodos = call.completedTodos;
       if (EDITS.test(call.tool) && call.file) {
         if (!isError) { const x = f.files.get(call.file) || { edits: 0, reads: 0 }; x.edits++; x.at = seq; f.files.set(call.file, x); }
         else f.errors.push({ key: call.file, text: `${call.tool} ${call.file}: ${clip(resultLine(e.text, true), 160)}`, at: seq });
@@ -125,10 +172,11 @@ function facts(entries) {
 }
 
 const NEXT = /^(?:(?:ok(?:ay)?|so|good|great|now)\b[,:.! ]*)?(?:now|next|then|let me|let'?s|i'?ll|i will|i need to|i should|we need to|teď|nyní|dále|musím|pojďme)\b/i;
-function nextStep(notes) {
-  for (let i = notes.length - 1; i >= 0 && i >= notes.length - 4; i--) {
+function nextStep(notes, noteFloor) {
+  const cutoff = Math.max(noteFloor, notes.length - 4);
+  for (let i = notes.length - 1; i >= cutoff; i--) {
     const s = notes[i].split(/(?<=[.!?:])\s+|\n+/).map((x) => x.trim()).filter((x) => NEXT.test(x) && x.length > 15);
-    if (s.length) return clip(s[s.length - 1], 300);
+    if (s.length) return s[s.length - 1];
   }
   return '';
 }
@@ -145,16 +193,34 @@ function summarize(messages) {
   const f = facts(parsed.entries);
   const get = (k) => p[k] || [];
 
-  const users = uniq(f.users.map((u) => clip(u, 400)));
-  const objective = get('objective').filter((x) => !x.startsWith('Latest user request')).slice(0, 2).map((x) => clip(x, 300));
-  if (!objective.length && users.length) objective.push(clip(users[0], 300));
-  const latest = users.length ? `Latest user request: "${clip(users[users.length - 1], 300)}"` : get('objective').find((x) => x.startsWith('Latest user request'));
+  // Keep the original objective and the true latest request independent of detail deduplication.
+  const users = f.users.map(userText);
+  const priorObjective = get('objective');
+  // Our format has one or more goals before this final, quoted slot.
+  // Earlier rows or a lone lookalike can be the user's actual prose.
+  const priorRequest = priorObjective.length > 1
+    ? /^Latest user request: "(.{1,300})"$/.exec(priorObjective.at(-1)) : null;
+  const objective = (priorRequest ? priorObjective.slice(0, -1) : priorObjective).slice(0, 2).map((x) => clip(x, 300));
+  if (!objective.length && users.length) objective.push(userExcerpt(users[0], 300));
+  const latestUser = users[users.length - 1] || '';
+  const latest = latestUser ? `Latest user request: "${userExcerpt(latestUser, 300)}"` : priorRequest?.[0];
   if (latest) objective.push(latest);
 
   const oldDetails = get('important details').filter((x) => !x.startsWith('Skills already loaded'));
   const oldSaid = oldDetails.filter((x) => x.startsWith('User said'));
-  const said = uniq([...oldSaid, ...users.map((u) => `User said: "${u}"`)]);
-  const details = uniq([...keepEnds(oldDetails.filter((x) => !x.startsWith('User said')).map((x) => clip(x, 280)), 4, 4), ...keepEnds(said, 3, 5)]);
+  // An exact repeat can restore an earlier instruction. Compare full current text before clipping.
+  const currentSaid = [...new Set(users.slice().reverse())].reverse().map((u) => `User said: "${userExcerpt(u, 400)}"`);
+  // An archived line containing an ellipsis might have been clipped; it does not prove equality.
+  const seenSaid = new Set(currentSaid.filter((x) => !x.includes('…')));
+  const archivedSaid = oldSaid.reverse().filter((x) => {
+    if (x.includes('…')) return true;
+    if (seenSaid.has(x)) return false;
+    seenSaid.add(x);
+    return true;
+  }).reverse();
+  const said = [...archivedSaid, ...currentSaid];
+  const otherDetails = uniq(keepEnds(oldDetails.filter((x) => !x.startsWith('User said')).map((x) => clip(x, 280)), 4, 4));
+  const details = [...otherDetails, ...keepEnds(said, 3, 5)];
   const loaded = new Set([...(get('important details').find((x) => x.startsWith('Skills already loaded'))?.split(':').slice(1).join(':').split(',').map((s) => s.trim()).filter(Boolean) || []), ...f.skills]);
   if (loaded.size) details.push(`Skills already loaded (do not load them again): ${[...loaded].slice(-20).join(', ')}`);
 
@@ -168,17 +234,37 @@ function summarize(messages) {
   const blocked = f.errors.slice(-3).map((e) => e.text);
   if (!blocked.length && !parsed.entries.length) blocked.push(...get('blocked').slice(0, 3));
 
-  const open = f.todos.filter((t) => t.status === 'in_progress').concat(f.todos.filter((t) => t.status === 'pending')).slice(0, 3).map((t) => clip(t.content, 200));
-  const ns = nextStep(f.notes);
-  const next = uniq([...(ns ? [ns] : []), ...open]);
-  if (!next.length) next.push(...get('next move').slice(0, 2).map((x) => clip(x, 250)));
-  if (!next.length && users.length) next.push(`Continue the latest user request: "${clip(users[users.length - 1], 200)}"`);
+  const open = f.todos.filter((t) => t.status === 'in_progress').concat(f.todos.filter((t) => t.status === 'pending'));
+  const ns = nextStep(f.notes, f.noteFloor);
+  const next = [];
+  const seenNext = new Set();
+  // Compare whole tasks before clipping their display text; signs and casing can change the instruction.
+  for (const [content, limit] of [...(ns ? [[ns, 300]] : []), ...open.map((t) => [t.content, 200])]) {
+    const key = content.trim();
+    if (!key || seenNext.has(key)) continue;
+    seenNext.add(key);
+    next.push(clip(key, limit));
+    if (next.length === 3) break;
+  }
+  if (!next.length) {
+    const completedTasks = new Set(f.completedTodos);
+    // Rebuild the owned 300-char excerpt's 200-char next move, not ordinary archived tasks.
+    const superseded = latestUser && priorRequest ? continueRequest(priorRequest[1]) : '';
+    const archived = get('next move').filter((x) => {
+      const text = x.trim();
+      if (superseded && text === superseded) return false;
+      return text.endsWith('…') || !completedTasks.has(text);
+    });
+    next.push(...archived.slice(0, 2).map((x) => clip(x, 250)));
+  }
+  if (!next.length && latestUser) next.push(continueRequest(latestUser));
 
   const relevant = files.slice(0, 14).map(([file, x]) => `${file}: ${x.edits ? 'changed' : 'read'}`);
-  const known = new Set(files.map(([file]) => file.split('/').pop().toLowerCase()));
+  const known = new Set(files.map(([file]) => relevantFileKey(file)));
   for (const r of get('relevant files')) {
     if (relevant.length >= 20) break;
-    const name = r.split(/:\s/)[0].replace(/[`*]/g, '').split(/[\\/]/).pop().trim().toLowerCase();
+    const path = r.split(/:\s/)[0].trim().replace(/^`([^`]+)`$/, '$1');
+    const name = relevantFileKey(path);
     if (name && !known.has(name)) { known.add(name); relevant.push(clip(r, 160)); }
   }
 

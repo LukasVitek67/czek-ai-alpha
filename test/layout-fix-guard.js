@@ -149,5 +149,27 @@ function mk(o) {
     assert.strictEqual(calls.reloads, 1, 'H: bez deps se chová jako dřív (1 reload na běh)');
   }
 
-  console.log('LAYOUT-FIX-GUARD-OK 8/8');
+  // I) A failed dispatch is not a successful one-shot reload, even in this process.
+  {
+    let attempts = 0;
+    let marks = 0;
+    const g = createLayoutFixGuard({
+      isClassic: () => false,
+      sleep: () => Promise.resolve(),
+      isDestroyed: () => false,
+      readNewLayout: () => Promise.resolve(true),
+      reload: () => { if (++attempts === 1) throw new Error('reload failed'); },
+      log: () => {},
+      done: () => marks > 0,
+      markDone: () => { marks++; },
+    });
+    await assert.rejects(g(), /reload failed/);
+    assert.strictEqual(marks, 0, 'I: do not persist a failed reload');
+    await g();
+    await g();
+    assert.strictEqual(attempts, 2, 'I: try again, but only once after success');
+    assert.strictEqual(marks, 1, 'I: persist the successful reload once');
+  }
+
+  console.log('LAYOUT-FIX-GUARD-OK 9/9');
 })().catch((e) => { console.error('LAYOUT-FIX-GUARD-FAIL:', (e && e.message) || e); process.exit(1); });

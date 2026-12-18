@@ -214,7 +214,7 @@ class ModelRegistry {
     const left = usable.filter((m) => !fav.includes(m.key));
     const tail = left.filter((m) => TAIL_PROVIDERS.has(m.provider)).sort((a, b) => scoreModel(b) - scoreModel(a));
     const main = left.filter((m) => !tail.includes(m));
-    const proven = main.filter((m) => PROVEN.test(`${m.id} ${m.name || ''}`.toLowerCase()))
+    const proven = main.filter((m) => PROVEN.test(m.id))
       .sort((a, b) => PROVEN.rank(a.id) - PROVEN.rank(b.id) || scoreModel(b) - scoreModel(a)); // pořadí z měření (src/evidence.js)
     const pref = main.filter((m) => !proven.includes(m) && this.familyRank(m) >= 0)
       .sort((a, b) => this.familyRank(a) - this.familyRank(b) || scoreModel(b) - scoreModel(a));
@@ -225,25 +225,30 @@ class ModelRegistry {
 
 // ---------------------------------------------------------------- prompt
 
-function projectInstructions(cwd) {
+function projectInstructions(cwd, clippedInstructions) {
   const names = ['AGENTS.md', 'CLAUDE.md', 'QWEN.md', 'GEMINI.md', '.cursorrules', '.github/copilot-instructions.md'];
+  const limit = 15000;
   let out = '';
   for (const n of names) {
     try {
       const t = fs.readFileSync(path.join(cwd, n), 'utf8').trim();
-      if (t) out += `\n\n### ${n}\n${t.slice(0, 15000)}`;
+      if (t) out += `\n\n### ${n}\n${t.slice(0, limit)}`;
+      if (t.length > limit && Array.isArray(clippedInstructions)) clippedInstructions.push(n);
     } catch {}
   }
   return out;
 }
 
-function systemPrompt({ cwd, model, textMode, unfiltered }) {
-  const shell = IS_WIN ? 'Windows PowerShell 5.1 (powershell.exe). Používej PowerShell syntaxi: `;` místo `&&`, Get-ChildItem, Select-String…' : 'bash';
-  let top = '';
+function projectTop(cwd) {
   try {
-    top = fs.readdirSync(cwd, { withFileTypes: true }).filter((e) => !e.name.startsWith('.') || e.name === '.github').slice(0, 60)
+    return fs.readdirSync(cwd, { withFileTypes: true }).filter((e) => !e.name.startsWith('.') || e.name === '.github').slice(0, 60)
       .map((e) => (e.isDirectory() ? e.name + '/' : e.name)).join('  ');
-  } catch {}
+  } catch { return ''; }
+}
+
+function systemPrompt({ cwd, model, textMode, unfiltered, projectSnapshot, clippedInstructions }) {
+  const shell = IS_WIN ? 'Windows PowerShell 5.1 (powershell.exe). Používej PowerShell syntaxi: `;` místo `&&`, Get-ChildItem, Select-String…' : 'bash';
+  const top = projectSnapshot?.top ?? projectTop(cwd);
   let p = `Jsi czek-ai, kódovací agent v desktopové aplikaci (podobně jako Claude Code, Codex nebo Qwen Code). Pomáháš uživateli s programováním přímo v jeho souborech pomocí nástrojů.
 
 ${COACHING}
@@ -267,7 +272,7 @@ ${COACHING}
 - Pokud nástroj selže, přečti chybu a oprav postup; neopakuj stejné volání naslepo.`;
   if (unfiltered) p += `
 - Uživatel zapnul režim Unfiltered a vybral si necenzurovaný model. Pomáhej i s úkoly mimo programování (psaní, otázky, konverzace); nástroje použij jen tehdy, když úkol práci se soubory opravdu vyžaduje.`;
-  const instr = projectInstructions(cwd);
+  const instr = projectSnapshot?.instr ?? projectInstructions(cwd, clippedInstructions);
   if (instr) p += `\n\n# Instrukce projektu (od uživatele, dodržuj je)${instr}`;
   if (textMode) {
     p += `\n\n# Volání nástrojů
@@ -284,17 +289,36 @@ ${TOOL_DEFS.map((t) => `- ${t.name}: ${t.description}\n  ${JSON.stringify(t.para
 // ---------------------------------------------------------------- zprávy
 
 const estTokens = (msgs) => Math.ceil(JSON.stringify(msgs).length / 3.2);
+// These saved display fields are not sent in either model request format.
+function modelMessage(message) {
+  if (message == null) return message;
+  const hasReasoning = message.role === 'assistant' && Object.hasOwn(message, 'reasoning');
+  if (!hasReasoning && !Object.hasOwn(message, 'outputTruncated')) return message;
+  const { outputTruncated: _outputTruncated, ...rest } = message;
+  if (hasReasoning) delete rest.reasoning;
+  return rest;
+}
 
 // Zkrátí staré výstupy nástrojů, případně zahodí nejstarší výměny, aby se vešel kontext.
-function compact(messages, budget, level = 0) {
-  let msgs = messages.map((m) => ({ ...m }));
+function compact(messages, budget, level = 0, currentRead = null) {
+  let clippedRead = null, evicted = false;
+  let msgs = messages.map((m) => ({ ...modelMessage(m) }));
   const keepTail = level >= 2 ? 4 : 10;
   const cut = level >= 1 ? 300 : 1500;
   if (estTokens(msgs) <= budget && level === 0) return msgs;
   for (let i = 0; i < msgs.length - keepTail; i++) {
     const m = msgs[i];
     if (m.role === 'tool' && typeof m.content === 'string' && m.content.length > cut) {
-      m.content = m.content.slice(0, cut) + `\n… [starší výstup zkrácen kvůli kontextu]`;
+      let end = cut;
+      // A cut numeric/source row can look like a different complete fact.
+      const sourceRows = (m.name === 'read_file' && m.ok !== false && /^[1-9]\d*→/.test(m.content))
+        || (m.name === 'grep' && m.ok === true && /^[^\r\n]+:[1-9]\d*: /.test(m.content));
+      if (sourceRows && m.content[cut] !== '\n' && !m.content.startsWith('\r\n', cut)) {
+        end = m.content.lastIndexOf('\n', cut - 1);
+      }
+      const excerpt = end > 0 ? m.content.slice(0, end) + '\n' : '';
+      if (level === 0 && currentRead && messages[i] === currentRead && sourceRows) clippedRead = m;
+      m.content = excerpt + '… [starší výstup zkrácen kvůli kontextu]';
     }
   }
   // Zahazování od začátku (první zprávu uživatele necháme), po celých výměnách.
@@ -303,11 +327,21 @@ function compact(messages, budget, level = 0) {
   for (let guard = 0; guard < 500 && estTokens(msgs) > budget; guard++) {
     const start = msgs[1]?._ph ? 3 : 1;
     let k = start + 1;
-    while (k < msgs.length - keepTail && msgs[k].role !== 'user') k++;
-    if (k >= msgs.length - keepTail) break;
+    while (k <= msgs.length - keepTail && msgs[k].role !== 'user') k++;
+    if (k > msgs.length - keepTail) break;
+    evicted = true;
     msgs.splice(1, k - 1,
       { role: 'user', content: '[Starší část konverzace byla vynechána kvůli délce kontextu.]', _ph: true },
       { role: 'assistant', content: 'Rozumím.', _ph: true });
+  }
+  // A real read in this turn may fit again after whole older turns have been removed.
+  if (evicted && clippedRead) {
+    const i = msgs.indexOf(clippedRead);
+    if (i !== -1 && !msgs.some((m, j) => j > i && m.role === 'user')) {
+      const excerpt = clippedRead.content;
+      clippedRead.content = currentRead.content;
+      if (estTokens(msgs) > budget) clippedRead.content = excerpt;
+    }
   }
   return msgs;
 }
@@ -476,50 +510,22 @@ class Agent {
       current = { key: model, provider: pid, providerName: pid, id: rest.join('/'), tools: null, context: null, usable: true };
     }
 
-    const pickNext = (exclude) => {
-      if (unitedList.length) {
-        const same = unitedList.find((m) => !exclude.has(m.key) && !this.registry.isCooling(m.key));
-        if (same || !fallback) return same || null;
-      }
-      let order;
-      if (model === 'auto' && !unfiltered) {
-        const tokens = Math.ceil(JSON.stringify(session.messages).length / 3.2);
-        const route = tiers.routeAuto(session.messages, true, tokens);
-        order = tiers.order(route, models, settings, this.registry)
-          .filter((m) => !tiers.knownContext(m) || tiers.knownContext(m) >= tokens + 1024);
-      } else {
-        order = this.registry.autoOrder(models, unfiltered);
-      }
-      return order.find((m) => !exclude.has(m.key) && !this.registry.isCooling(m.key)) || null;
-    };
-
-    const tried = new Set();
-    if (!current || (this.registry.isCooling(current.key) && fallback)) {
-      if (current && model !== 'auto') emit({ type: 'notice', text: `${current.key} má teď pauzu (${this.registry.coolingInfo(current.key)?.reason}), beru jiný free model.` });
-      current = pickNext(tried);
-    }
-    if (!current) {
-      emit({ type: 'error', text: unfiltered
-        ? 'Není dostupný žádný necenzurovaný model. Zapni v Nastavení AI Horde (funguje bez klíče), nebo si v Ollamě / LM Studiu stáhni „abliterated“ či „uncensored“ model a v seznamu modelů ho označ jako necenzurovaný.'
-        : 'Není dostupný žádný free model. V Nastavení přidej aspoň jeden klíč (např. OpenRouter nebo Groq), nebo zapni Pollinations / lokální Ollamu.' });
-      return;
-    }
-
-    let failures = 0;
-    let ctxLevel = 0;
-    for (let step = 0; step < 80; step++) {
-      if (signal.aborted) { emit({ type: 'stopped' }); return; }
-      const prov = this.registry.provider(current.provider);
-      if (!prov) { emit({ type: 'error', text: `Neznámý poskytovatel ${current.provider}` }); return; }
-      const isHorde = prov.p.kind === 'horde';
-      const textMode = isHorde || current.tools === false || this.registry.textMode.has(current.key);
-      const ctxTokens = Math.min(current.context || 32000, 200000);
+    const agentTextMode = (candidate) => candidate.tools === false || this.registry.textMode.has(candidate.key);
+    const prepareBody = (candidate, textMode, level, probe, currentRead) => {
+      const ctxTokens = Math.min(candidate.context || 32000, 200000);
       const budget = Math.max(4000, Math.floor(ctxTokens * 0.7) - 2500);
 
-      const sys = { role: 'system', content: systemPrompt({ cwd: session.cwd, model: current.key, textMode, unfiltered }) };
-      const hist = compact(session.messages, budget, ctxLevel);
+      const cwd = session.cwd;
+      // Rescue can inspect many routes without changing the project inputs for this request.
+      const clippedInstructions = [];
+      const projectSnapshot = probe ? (probe.projectSnapshot ??= {
+        top: projectTop(cwd), instr: projectInstructions(cwd, clippedInstructions), clippedInstructions,
+      }) : undefined;
+      const sys = { role: 'system', content: systemPrompt({ cwd, model: candidate.key, textMode, unfiltered, projectSnapshot, clippedInstructions }) };
+      const hist = probe?.budget === budget ? probe.hist : compact(session.messages, budget, level, currentRead);
+      if (probe) { probe.budget = budget; probe.hist = hist; }
       const body = {
-        model: current.id,
+        model: candidate.id,
         messages: [sys, ...(textMode ? toTextMode(hist) : stripForApi(hist))],
       };
       if (!textMode) {
@@ -530,10 +536,113 @@ class Agent {
       // COMBO_OUTPUT 16 000. Teď se strop řídí headroomem po kompresi (kontext − rozpočet zpráv): podlaha
       // 4 096 (malé modely si původní chování nechávají), strop 16 384 a rezerva 1 000 tokenů, aby odpověď
       // kontext nepřetekla znovu. Ověřeno test/agent-outcap.js (falešný poskytovatel): před 4 096, po 16 384.
-      if (ctxLevel > 0) body.max_tokens = Math.min(16384, Math.max(4096, ctxTokens - budget - 1000));
+      if (level > 0) body.max_tokens = Math.min(16384, Math.max(4096, ctxTokens - budget - 1000));
       if (settings.temperature != null && settings.temperature !== '') body.temperature = Number(settings.temperature);
+      return { body, clippedInstructions: projectSnapshot?.clippedInstructions ?? clippedInstructions };
+    };
 
-      emit({ type: 'assistant_start', model: current.key, textMode });
+    // The catalog can be stale even after disabling a provider in settings.
+    const providerEnabled = (m) => this.registry.provider(m.provider)?.enabled !== false;
+    const autoReserve = 1024;
+    let initialRequest = null;
+    const pickNext = (exclude, initial = false) => {
+      const available = (m) => !exclude.has(m.key) && !this.registry.isCooling(m.key);
+      const eligible = (m) => available(m) && providerEnabled(m);
+      if (unitedList.length) {
+        const same = unitedList.find(eligible);
+        if (same || !fallback) return same || null;
+      }
+      if (model !== 'auto' || unfiltered) return this.registry.autoOrder(models, unfiltered).find(eligible) || null;
+
+      const history = session.messages.map(modelMessage);
+      const tokens = estTokens(history);
+      const route = tiers.routeAuto(history, true, tokens);
+      const order = tiers.order(route, models, settings, this.registry);
+      const rawFit = order.find((m) => (!tiers.knownContext(m) || tiers.knownContext(m) >= tokens + autoReserve) && eligible(m));
+      if (rawFit || !initial || signal.aborted) return rawFit || null;
+
+      // Only the initial ordinary Auto choice can recover a route excluded by raw history.
+      // Require actual catalog metadata and reuse the exact level-zero body checked here.
+      // The first and current user rows survive either wire encoding. A cheap lower
+      // bound can exclude small contexts without reading the project per candidate.
+      const anchors = history.length > 1 ? [history[0], history.at(-1)] : history;
+      const minimumBytes = anchors.reduce((size, m) => size + (m?.role === 'user' && typeof m.content === 'string'
+        ? Buffer.byteLength(JSON.stringify(m.content), 'utf8') : 0), 0);
+      const minimum = Math.ceil(minimumBytes / 3.2) + autoReserve;
+      // Keep at most one identical level-zero compaction, never a model-specific body.
+      const probe = {};
+      for (const m of order) {
+        if (!Number.isSafeInteger(m.context) || !available(m)) continue;
+        const ctx = Math.min(m.context, 200000);
+        if (ctx < minimum) continue;
+        const prov = this.registry.provider(m.provider);
+        if (!prov?.p || prov.enabled === false || prov.p.kind === 'horde' || (prov.p.needsKey && !prov.key)) continue;
+        const textMode = agentTextMode(m);
+        try {
+          const prepared = prepareBody(m, textMode, 0, probe);
+          const { body } = prepared;
+          // Estimate the full UTF-8 POST, not tokenizer guarantees or provider output defaults.
+          const input = Math.ceil(Buffer.byteLength(JSON.stringify({ ...body, stream: true }), 'utf8') / 3.2);
+          if (input + autoReserve <= ctx) {
+            initialRequest = { ...prepared, textMode };
+            return m;
+          }
+        } catch {
+          // An unusable legacy transcript must not turn a no-route result into a thrown error.
+        }
+      }
+      return null;
+    };
+
+    // Unlike Auto, an unresolved saved family is an explicit selection.
+    const unavailable = !current && model !== 'auto' ? `Sjednocený model ${model} není dostupný.` : null;
+    if (unavailable && !fallback) { emit({ type: 'error', text: unavailable }); return; }
+    const tried = new Set();
+    if (!current || (this.registry.isCooling(current.key) && fallback && providerEnabled(current))) {
+      if (current && model !== 'auto') emit({ type: 'notice', text: `${current.key} má teď pauzu (${this.registry.coolingInfo(current.key)?.reason}), beru jiný free model.` });
+      current = pickNext(tried, true);
+    }
+    if (!current) {
+      emit({ type: 'error', text: unavailable || (unfiltered
+        ? 'Není dostupný žádný necenzurovaný model. Zapni v Nastavení AI Horde (funguje bez klíče), nebo si v Ollamě / LM Studiu stáhni „abliterated“ či „uncensored“ model a v seznamu modelů ho označ jako necenzurovaný.'
+        : 'Není dostupný žádný free model. V Nastavení přidej aspoň jeden klíč (např. OpenRouter nebo Groq), nebo zapni Pollinations / lokální Ollamu.') });
+      return;
+    }
+
+    let announceSubstitute = !!unavailable;
+    let announcedClipping = false;
+    let failures = 0;
+    // Context recovery belongs to the route that rejected the request.
+    let ctxLevel = 0, lastRead = null;
+    for (let step = 0; step < 80; step++) {
+      const prepared = initialRequest;
+      initialRequest = null;
+      if (signal.aborted) { emit({ type: 'stopped' }); return; }
+      const prov = this.registry.provider(current.provider);
+      if (!prov) { emit({ type: 'error', text: `Neznámý poskytovatel ${current.provider}` }); return; }
+      if (prov.enabled === false) {
+        const reason = `${current.key}: poskytovatel je vypnutý.`;
+        const next = fallback ? pickNext(tried) : null;
+        if (!next) { emit({ type: 'error', text: reason }); return; }
+        emit({ type: 'notice', text: `${reason} Zkouším ${next.key}.` });
+        if (next.key !== current.key) ctxLevel = 0;
+        current = next;
+        continue;
+      }
+      const isHorde = prov.p.kind === 'horde';
+      const textMode = prepared?.textMode ?? (isHorde || agentTextMode(current));
+      const { body, clippedInstructions } = prepared ?? prepareBody(current, textMode, ctxLevel, undefined, isHorde ? null : lastRead);
+
+      if (announceSubstitute) {
+        emit({ type: 'notice', text: `${unavailable} Zkouším ${current.key}.` });
+        announceSubstitute = false;
+      }
+      const start = { type: 'assistant_start', model: current.key, textMode };
+      if (!announcedClipping && !signal.aborted && clippedInstructions.length) {
+        start.clippedInstructions = clippedInstructions;
+        announcedClipping = true;
+      }
+      emit(start);
       let res;
       try {
         res = isHorde ? await horde.chat({
@@ -550,6 +659,7 @@ class Agent {
           onDelta: (d) => emit({ type: 'delta', text: d }),
           onReasoning: (d) => emit({ type: 'reasoning', text: d }),
           timeoutMs: current.local ? 600000 : 150000,
+          stopOnDone: true,
         });
         if (!res.content.trim() && !res.toolCalls.length && !res.reasoning.trim()) {
           throw new ProviderError('Model vrátil prázdnou odpověď', { kind: 'server' });
@@ -578,13 +688,13 @@ class Agent {
           return;
         }
         emit({ type: 'notice', text: `${current.key}: ${KIND_CZ[err.kind] || 'chyba'} (${err.message.slice(0, 160)}) → zkouším ${next.key}` });
+        if (next.key !== current.key) ctxLevel = 0;
         current = next;
         continue;
       }
 
       // úspěch
       failures = 0;
-      this.registry.noteUnitedSuccess(current.key);
       let content = res.content;
       let toolCalls = res.toolCalls;
       if (!toolCalls.length && /<tool_call>|```/.test(content)) {
@@ -595,8 +705,15 @@ class Agent {
       const msg = { role: 'assistant', content, model: current.key };
       if (res.reasoning) msg.reasoning = res.reasoning.slice(0, 20000);
       if (toolCalls.length) msg.tool_calls = toolCalls.map((t) => ({ id: t.id, type: 'function', function: { name: cleanToolName(t.function.name, t.function.arguments), arguments: t.function.arguments || '{}' } }));
+      if (res.finishReason === 'length' && !toolCalls.length && content.trim()) msg.outputTruncated = true;
+      // A standalone partial answer is not a new last-good provider for its family.
+      if (isHorde || msg.outputTruncated !== true) this.registry.noteUnitedSuccess(current.key);
       session.messages.push(msg);
-      emit({ type: 'assistant_done', content, model: current.key, usage: res.usage, hasTools: toolCalls.length > 0 });
+      const completed = { type: 'assistant_done', content, model: current.key, usage: res.usage, hasTools: toolCalls.length > 0 };
+      if (msg.outputTruncated === true) completed.outputTruncated = true;
+      if (!isHorde && !signal.aborted && res.finishReason === 'stop' &&
+          !toolCalls.length && !content.trim() && res.reasoning.trim()) completed.noVisibleAnswer = true;
+      emit(completed);
 
       if (!toolCalls.length) { emit({ type: 'done' }); return; }
 
@@ -606,7 +723,10 @@ class Agent {
         const name = tc.function.name;
         let args = lenientJson(tc.function.arguments);
         const reply = (content, ok, display) => {
-          session.messages.push({ role: 'tool', tool_call_id: tc.id, name, content, ok, display });
+          const result = { role: 'tool', tool_call_id: tc.id, name, content, ok, display };
+          session.messages.push(result);
+          if (name === 'read_file') lastRead = ok === true && display?.kind === 'read' ? result : null;
+          else if (!['glob', 'grep', 'list_dir'].includes(name)) lastRead = null;
           emit({ type: 'tool_result', id: tc.id, name, ok, output: content, display });
         };
         emit({ type: 'tool_call', id: tc.id, name, args: args ?? tc.function.arguments });

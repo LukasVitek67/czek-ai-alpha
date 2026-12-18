@@ -15,19 +15,17 @@ const fs = require('fs');
 const path = require('path');
 
 // Kanonický OWN – prvky, které NESMÍ počítat jako text stránky relace. Držet synchronně v obou souborech.
-const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],dialog[data-czek-cpe]';
+const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
 
 // Schválené výjimky – preload atribut sice renderuje, ale na stránce relace OWN pokrytí nepotřebuje:
 // - data-czek-presets: výběr presetu jen na /new-session (isNew() v initPresets); na stránce relace host odstraněn.
 // OWN nově pokrývá i [data-czek-hdr], [data-czek-br], [data-czek-br-btn] (IT 100): slot v hlavičce
 //   OpenCode a dok/checkbox Prohlížeče nesou viditelný text (tlačítka ←/↻/×, „Prohlížeč") – dřív je
 //   probe/empty počítaly jako obsah stránky (falešná „zdravá" na vyprázdněné stránce s otevřeným dokem).
-// - data-czek-brainstorm: karta vlevo dole jen když brainWeb.state() != null (brainstorm přes WEB chat);
-//   na stránce relace v okně czek-ai nebývá – a když vznikne, OWN by ho měl pokryt (TODO další kolo).
 // - data-czek-totals / data-czek-keys-btn / data-czek-popup-bar: uvnitř panelu Limity / vyskakovací
 //   nabídky modelů (dropdown) – na vyprázdněné stránce relace není otevřený/viditelný.
 // Přidej sem nový atribut S ODŮVODNĚNÍM, proč na stránce relace nevadí – ne jen proto, že test rudne.
-const EXCEPTIONS = new Set(['data-czek-presets', 'data-czek-brainstorm', 'data-czek-totals', 'data-czek-keys-btn', 'data-czek-popup-bar']);
+const EXCEPTIONS = new Set(['data-czek-presets', 'data-czek-totals', 'data-czek-keys-btn', 'data-czek-popup-bar']);
 
 const srcDir = path.join(__dirname, '..', 'src');
 const mainSrc = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8');

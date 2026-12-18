@@ -7,6 +7,10 @@ const { spawn, execFile } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
 const MAX_OUT = 30000;
+const READ_ROW_MAX = 2000;
+const GREP_EXCERPT_MAX = 300;
+const GREP_EXCERPT_LEADING = '[zkráceno] …';
+const GREP_EXCERPT_CLIPPED = '… [zkráceno]';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', '.next', '__pycache__', '.venv', 'venv', '.gradle', 'target', '.idea', '.cache', 'coverage']);
 
 const TOOL_DEFS = [
@@ -63,7 +67,7 @@ const TOOL_DEFS = [
   },
   {
     name: 'grep',
-    description: 'Hledá regulární výraz v obsahu souborů. Vrací "soubor:řádek: text".',
+    description: `Hledá regulární výraz v obsahu souborů. Vrací "soubor:řádek: text". V označeném náhledu ${GREP_EXCERPT_CLIPPED} může údaj pokračovat; dočti ho přes read_file s path ze shody, offset=číslo řádku, limit=1.`,
     parameters: {
       type: 'object',
       properties: {
@@ -106,6 +110,12 @@ function resolvePath(cwd, p) {
   return path.resolve(cwd, s);
 }
 
+function searchResultPath(cwd, abs) {
+  const relative = path.relative(cwd, abs).split(path.sep).join('/');
+  // A result is a literal project path, not resolvePath's home shorthand.
+  return relative.startsWith('~') ? './' + relative : relative;
+}
+
 function isInside(cwd, abs) {
   const rel = path.relative(cwd, abs);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
@@ -116,6 +126,22 @@ function truncate(s, max = MAX_OUT) {
   const head = s.slice(0, Math.floor(max * 0.6));
   const tail = s.slice(-Math.floor(max * 0.35));
   return `${head}\n\n… [zkráceno ${s.length - head.length - tail.length} znaků] …\n\n${tail}`;
+}
+
+function truncateReadFile(s, off) {
+  if (s.length <= MAX_OUT) return s;
+  // Each numbered row is already capped, so keep complete rows at both cut boundaries.
+  const head = s.slice(0, s.lastIndexOf('\n', Math.floor(MAX_OUT * 0.6)));
+  const tailOffset = s.length - Math.floor(MAX_OUT * 0.35);
+  const tail = s.slice(s.indexOf('\n', tailOffset - 1) + 1);
+  const row = /^([1-9]\d*)\u2192/;
+  const lastHeadLine = Number(row.exec(head.slice(head.lastIndexOf('\n') + 1))?.[1]);
+  const firstTailLine = Number(row.exec(tail)?.[1]);
+  const offset = lastHeadLine + 1;
+  const gap = firstTailLine - offset;
+  const hint = Number.isSafeInteger(off) && Number.isSafeInteger(lastHeadLine) && Number.isSafeInteger(firstTailLine) && gap > 0
+    ? `; vynechány řádky ${offset}–${firstTailLine - 1}, doplň s offset=${offset}, limit=${Math.min(gap, 10)}` : '';
+  return `${head}\n\n… [zkráceno ${s.length - head.length - tail.length} znaků${hint}] …\n\n${tail}`;
 }
 
 function globToRegex(glob) {
@@ -157,6 +183,41 @@ function isProbablyBinary(buf) {
   const n = Math.min(buf.length, 8000);
   for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
   return false;
+}
+
+// Keep the source character whole when a UTF-16 budget ends between surrogates.
+function safePrefixEnd(line, cap) {
+  return line.codePointAt(cap - 1) > 0xffff ? cap - 1 : cap;
+}
+
+function grepExcerpt(raw, match) {
+  const trimmedStart = raw.trimStart();
+  const line = trimmedStart.trimEnd();
+  if (line.length <= GREP_EXCERPT_MAX) return line;
+
+  const prefixEnd = safePrefixEnd(line, GREP_EXCERPT_MAX - GREP_EXCERPT_CLIPPED.length);
+  const prefix = line.slice(0, prefixEnd) + GREP_EXCERPT_CLIPPED;
+  const length = match[0].length;
+  if (!length || match.index + length <= safePrefixEnd(raw, READ_ROW_MAX)) return prefix;
+
+  // Match offsets belong to the untrimmed source, not to the displayed excerpt.
+  const start = match.index - (raw.length - trimmedStart.length);
+  const end = start + length;
+  if (start < 0 || end > line.length || end <= prefixEnd) return prefix;
+
+  // Prefer showing the real line ending if it and the entire match fit.
+  const tailStart = line.length - (GREP_EXCERPT_MAX - GREP_EXCERPT_LEADING.length);
+  let left = tailStart, right = line.length;
+  if (tailStart > start) {
+    const budget = GREP_EXCERPT_MAX - GREP_EXCERPT_LEADING.length - GREP_EXCERPT_CLIPPED.length;
+    if (length > budget) return prefix;
+    left = Math.max(0, start - Math.floor((budget - length) / 2));
+    right = safePrefixEnd(line, left + budget);
+  }
+  if (left > 0 && line.codePointAt(left - 1) > 0xffff) left++;
+  if (left > start || right < end) return prefix;
+  return (left ? GREP_EXCERPT_LEADING : '') + line.slice(left, right) +
+    (right < line.length ? GREP_EXCERPT_CLIPPED : '');
 }
 
 // Jednoduchý řádkový diff pro zobrazení v UI.
@@ -243,10 +304,15 @@ async function executeTool(name, args, ctx) {
         const off = Math.max(1, Number(args.offset) || 1);
         const lim = Math.max(1, Number(args.limit) || 2000);
         const slice = lines.slice(off - 1, off - 1 + lim);
-        let body = slice.map((l, i) => `${off + i}→${l.length > 2000 ? l.slice(0, 2000) + '…' : l}`).join('\n');
+        let body = slice.map((line, i) => {
+          if (line.length <= READ_ROW_MAX) return `${off + i}→${line}`;
+          // A supplementary character that starts at the last unit must be omitted whole.
+          const end = safePrefixEnd(line, READ_ROW_MAX);
+          return `${off + i}→${line.slice(0, end)}…`;
+        }).join('\n');
         if (off - 1 + lim < lines.length) body += `\n… (soubor má ${lines.length} řádků, pokračuj s offset=${off + lim})`;
         if (!lines.length || (lines.length === 1 && !lines[0])) body = '(prázdný soubor)';
-        return { ok: true, output: truncate(body), display: { kind: 'read', path: abs, lines: slice.length } };
+        return { ok: true, output: truncateReadFile(body, off), display: { kind: 'read', path: abs, lines: slice.length } };
       }
       case 'write_file': {
         const abs = resolvePath(cwd, args.path);
@@ -311,7 +377,7 @@ async function executeTool(name, args, ctx) {
         for await (const f of walk(root)) {
           if (signal?.aborted) break;
           if (re.test(f.rel)) {
-            found.push(f.rel);
+            found.push(searchResultPath(cwd, f.full));
             if (found.length >= 500) break;
           }
         }
@@ -338,8 +404,11 @@ async function executeTool(name, args, ctx) {
           if (isProbablyBinary(buf)) continue;
           const lines = buf.toString('utf8').split(/\r?\n/);
           for (let i = 0; i < lines.length; i++) {
-            if (re.test(lines[i])) {
-              results.push(`${f.rel}:${i + 1}: ${lines[i].trim().slice(0, 300)}`);
+            const match = re.exec(lines[i]);
+            if (match) {
+              const source = searchResultPath(cwd, f.full);
+              const excerpt = grepExcerpt(lines[i], match);
+              results.push(`${source}:${i + 1}: ${excerpt}`);
               if (results.length >= 300) break;
             }
           }

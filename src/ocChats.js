@@ -108,10 +108,15 @@ function page(T) {
     return root;
   };
 
+  const isBusy = (id) => Boolean(busy[id] && busy[id].type !== 'idle');
   const fill = (root) => {
     const cur = here();
     const day = new Date().setHours(0, 0, 0, 0);
-    const key = JSON.stringify([view, cur, day, chats.map((c) => [c.id, c.title, c.time.updated, !!busy[c.id]])]);
+    // Use local calendar days: a day can span 23 or 25 hours at a DST change.
+    const daysAgo = (n) => { const d = new Date(day); return d.setDate(d.getDate() - n); };
+    const yesterday = daysAgo(1);
+    const week = daysAgo(6);
+    const key = JSON.stringify([view, cur, day, chats.map((c) => [c.id, c.title, c.time.updated, isBusy(c.id)])]);
     if (root.czekKey === key) return;
     root.czekKey = key;
     root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
@@ -126,11 +131,11 @@ function page(T) {
     let group = '';
     for (const c of chats) {
       const t = c.time.updated;
-      const g = t >= day ? T.today : t >= day - 864e5 ? T.yesterday : t >= day - 6 * 864e5 ? T.week : T.older;
+      const g = t >= day ? T.today : t >= yesterday ? T.yesterday : t >= week ? T.week : T.older;
       if (g !== group) { group = g; nodes.push(el('h3', {}, g)); }
       const a = el('a', { href: `/${b64(c.directory)}/session/${c.id}`, title: `${c.title}\n${c.directory}` }, el('span', {}, c.title));
       if (c.id === cur.id) a.setAttribute('aria-current', 'page');
-      if (busy[c.id] && busy[c.id].type !== 'idle') a.append(el('i', { 'data-czek-busy': '', title: T.running }));
+      if (isBusy(c.id)) a.append(el('i', { 'data-czek-busy': '', title: T.running }));
       nodes.push(a);
     }
     list.replaceChildren(...(nodes.length ? nodes : [el('p', {}, T.empty)]));

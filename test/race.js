@@ -81,6 +81,7 @@ const logs = [];
 process.env.ZDARMA_RACE_TTFT = '0';
 const proxy = createRaceProxy({
   onCall: rec => statusView.record(rec),
+  localSummary: true,
   hedgeMs: 0, // souběžný závod (logika přednosti, náhradníků, pauz); odstupňovaný start: test/race-hedge.js
   sticky: false, // testy jednotlivých závodů (stejné zprávy = jedna konverzace); věrnost vítězi: test/race-sticky.js
   target: () => `http://127.0.0.1:${fake.address().port}`,
@@ -137,6 +138,21 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.deepStrictEqual(seen.map((s) => s.model).sort(), ['m/a', 'm/b', 'm/c'], 'tři souběžné dotazy, každý na jeden model');
   assert.ok(seen.find((s) => s.model === 'm/b').closedEarly && seen.find((s) => s.model === 'm/c').closedEarly, 'poražení zrušeni');
   assert.ok(seen.every((s) => s.body.tools && s.body.stream && s.body.messages[0].content === 'ahoj'), 'stejné tělo, jen jiný model');
+
+  // Compaction answers locally, but does not become the model shown for the chat.
+  const callsBeforeSummary = seen.length;
+  const summary = await ask(url, {
+    model: 'zdarma-max',
+    stream: false,
+    messages: [
+      { role: 'system', content: 'You are a context summarization agent.' },
+      { role: 'user', content: '<conversation>\n[User]: keep working\n</conversation>' },
+    ],
+  }, { 'x-czek-session': 'chat-1' });
+  assert.equal(summary.status, 200);
+  assert.match(summary.text, /## Objective/);
+  assert.equal(seen.length, callsBeforeSummary, 'local compaction does not call the upstream');
+  assert.equal(statusView.read('chat-1', null, []).last.model, 'm/a', 'local compaction preserves the last actual model');
 
   // 2) slabší (3.) odpoví za 100 ms, silnější neodpovídají → vyhraje po GRACE; ne čekání na pomalé
   behave = { 'm/a': { delay: 3000 }, 'm/b': { delay: 3000 }, 'm/c': { delay: 100 } };

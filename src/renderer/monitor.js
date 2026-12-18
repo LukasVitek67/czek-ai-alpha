@@ -151,7 +151,9 @@ async function toggleDetail(tr, id) {
   const cell = el('td'); cell.colSpan = 10;
   const box = el('div', 'detail', t('mon.d.loading'));
   cell.append(box); row.append(cell); tr.after(row);
-  const rec = await window.monitor.call(id);
+  let rec;
+  try { rec = await window.monitor.call(id); }
+  catch { box.textContent = t('mon.d.loadError'); return; }
   box.textContent = '';
   if (!rec) { box.textContent = t('mon.d.notFound'); return; }
   renderDetail(box, rec);

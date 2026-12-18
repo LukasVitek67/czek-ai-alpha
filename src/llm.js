@@ -55,7 +55,7 @@ function rateHeaders(h) {
 /**
  * @returns {Promise<{content:string, reasoning:string, toolCalls:Array, finishReason:string, usage:object|null, rate:object|null}>}
  */
-async function streamChat({ url, headers, body, signal, onDelta, onReasoning, timeoutMs = 120000, firstByteMs = timeoutMs }) {
+async function streamChat({ url, headers, body, signal, onDelta, onReasoning, timeoutMs = 120000, firstByteMs = timeoutMs, stopOnDone = false }) {
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
   if (signal) { if (signal.aborted) ctrl.abort(); else signal.addEventListener('abort', onAbort); }
@@ -130,7 +130,7 @@ async function streamChat({ url, headers, body, signal, onDelta, onReasoning, ti
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
-      for (;;) {
+      readStream: for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
         buf += dec.decode(value, { stream: true });
@@ -142,6 +142,11 @@ async function streamChat({ url, headers, body, signal, onDelta, onReasoning, ti
           buf = buf.slice(nl + 1);
           if (!line.startsWith('data:')) continue;
           const data = line.slice(5).trim();
+          if (stopOnDone && data === '[DONE]') {
+            // The answer is complete even if the provider leaves its HTTP body open.
+            void reader.cancel().catch(() => {});
+            break readStream;
+          }
           if (!data || data === '[DONE]') continue;
           let j;
           try { j = JSON.parse(data); } catch { continue; }

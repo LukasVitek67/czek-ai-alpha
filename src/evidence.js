@@ -11,6 +11,7 @@
 // které nikdo neměřil, a glyph-cluster z 8. 11. by tam zůstal navždy.
 
 const MAX_AGE_DAYS = 45;
+const DAY_MS = 86400000;
 const QUOTA = /\b429\b|cooling down|rate.?limit|quota|too many requests|insufficient (credit|balance|quota)|credits? (exhausted|required)|exhausted|sign up for free|payment required|pre-?paid credits/i;
 const MIN_RATE = 0.5;
 const BROAD = 3;
@@ -80,7 +81,7 @@ function recordsFrom(r, source = '') {
   // bench-czek: model, který vyhrál většinu kroků závodu, nese výsledek celé úlohy
   const w = Object.entries(r.raceWinners || {}).sort((a, b) => b[1] - a[1]);
   const steps = w.reduce((s, [, n]) => s + n, 0);
-  return w.filter(([, n]) => n / steps >= 0.5).map(([m]) => ({ key: modelKey(m), ...base }));
+  return w.filter(([, n]) => n / steps > 0.5).map(([m]) => ({ key: modelKey(m), ...base }));
 }
 
 /** Sloučí záznamy do souhrnu po modelech (duplicitní běh = stejný klíč, úloha, čas a zdroj se nepočítá dvakrát). */
@@ -98,6 +99,7 @@ function summarize(records) {
 }
 
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+const measuredAt = (r) => r && typeof r.at === 'string' && typeof r.ok === 'boolean' ? Date.parse(r.at) : NaN;
 
 /**
  * Ověřené modely k datu `now`: { key: { rank, runs, ok, rate, fixtures, medianS, lastOk } }.
@@ -106,10 +108,15 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length 
  * ověřený na 3 úlohách a rychlejší předběhne pomalejší ověřený na 4.
  */
 function proven(models, now = Date.now(), { maxAgeDays = MAX_AGE_DAYS, minRate = MIN_RATE, slowS = SLOW_S } = {}) {
-  const since = now - maxAgeDays * 86400000;
+  const since = now - maxAgeDays * DAY_MS;
   const out = [];
   for (const [key, runs] of Object.entries(models || {})) {
-    const fresh = runs.filter((r) => Date.parse(r.at) >= since);
+    // Ignore damaged buckets/rows without discarding other locally measured models.
+    if (!Array.isArray(runs)) continue;
+    const fresh = runs.filter((r) => {
+      const at = measuredAt(r);
+      return at >= since && at <= now;
+    });
     const ok = fresh.filter((r) => r.ok && !(r.wallS > slowS));
     if (!ok.length || ok.length / fresh.length < minRate) continue;
     out.push({ key, runs: fresh.length, ok: ok.length, rate: ok.length / fresh.length, fixtures: new Set(ok.map((r) => r.fixture)).size,
@@ -125,17 +132,45 @@ function proven(models, now = Date.now(), { maxAgeDays = MAX_AGE_DAYS, minRate =
   return Object.fromEntries(out.map((x, i) => [x.key, { rank: i, ...x }]));
 }
 
-/** Matcher se stejným rozhraním jako dřívější regex PROVEN (`.test(text)`) + `.rank(id)` pro pořadí. */
+function nextEvidenceChange(models, now) {
+  let next = Infinity;
+  for (const runs of Object.values(models || {})) {
+    if (!Array.isArray(runs)) continue;
+    for (const r of runs) {
+      const at = measuredAt(r);
+      // Both outcomes enter at their timestamp and expire after the inclusive cutoff.
+      const boundary = at > now ? at : at + MAX_AGE_DAYS * DAY_MS + 1;
+      if (boundary > now && boundary < next) next = boundary;
+    }
+  }
+  return next;
+}
+
+/** Matcher se stejným rozhraním jako dřívější regex PROVEN ('.test(text)') + '.rank(id)' pro pořadí. */
 function matcher(models, now) {
-  const p = proven(models, now);
-  const keyOf = (text) => {
+  const live = now === undefined;
+  let p = live ? null : proven(models, now);
+  let seen = -Infinity;
+  let next = Infinity;
+  const snapshot = () => {
+    if (!live) return p;
+    const time = Date.now();
+    if (!Number.isFinite(time)) return {};
+    if (!p || time < seen || time >= next) {
+      p = proven(models, time);
+      next = nextEvidenceChange(models, time);
+    }
+    seen = time;
+    return p;
+  };
+  const keyOf = (p, text) => {
     for (const tok of String(text || '').toLowerCase().split(/\s+/)) { const k = modelKey(tok); if (p[k]) return k; }
     return null;
   };
   return {
-    test: (text) => keyOf(text) != null,
-    rank: (text) => { const k = keyOf(text); return k == null ? Infinity : p[k].rank; },
-    list: () => p,
+    test: (text) => keyOf(snapshot(), text) != null,
+    rank: (text) => { const p = snapshot(); const k = keyOf(p, text); return k == null ? Infinity : p[k].rank; },
+    list: snapshot,
   };
 }
 

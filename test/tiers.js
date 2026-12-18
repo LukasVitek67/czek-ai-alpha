@@ -2,8 +2,18 @@
 'use strict';
 // Pevná data měření (src/model-evidence.json se mění týdenním přeměřením a test by pak blokoval jeho commit – 25. 11. se to stalo).
 process.env.CZEK_EVIDENCE_FILE = require('path').join(__dirname, 'fixtures', 'model-evidence-tiers.json');
+const fixtureTime = Date.parse('2026-12-07T12:00:00Z');
+function withFixtureClock(fn, clock = () => fixtureTime) {
+  const previous = Date.now;
+  try { Date.now = clock; return fn(); }
+  finally { Date.now = previous; }
+}
 const assert = require('assert');
-const t = require('../src/tiers');
+const t = withFixtureClock(() => {
+  const tiers = require('../src/tiers');
+  tiers.classify({ id: 'glyph-cluster' }); // warm the real cached matcher under the fixture clock
+  return tiers;
+});
 const { providerBlock } = require('../src/opencode');
 
 // známý kontext: údaj poskytovatele má přednost, jinak podle rodiny, jinak null
@@ -47,7 +57,7 @@ assert.ok(!('a' in block.models), 'jen tierlisty');
 // Max s reálnými názvy z NVIDIA: změřený model (PROVEN: Nemotron 3 Ultra) vede, za ním preferované rodiny
 // (Kimi K2.6, DeepSeek V4), GLM Flash patří do High. Od 22. 11. 2026 preferované rodiny nepřebijí změřené modely
 // (docs/research/2026-11-22-claude-e2e: s Kimi/DeepSeek v čele závod zkoušel nefunkční modely, 320 s místo 100 s).
-{
+withFixtureClock(() => {
   const { ModelRegistry } = require('../src/agent');
   const settings = { favorites: [], preferFamilies: ['kimi', 'deepseek-v4', 'glm'], tiers: {} };
   const reg = new ModelRegistry(() => settings);
@@ -57,6 +67,14 @@ assert.ok(!('a' in block.models), 'jen tierlisty');
   assert.equal(maxOrder[0], 'nvidia/nemotron-3-ultra-550b-a55b', maxOrder.join(','));
   assert.equal(maxOrder[1], 'moonshotai/kimi-k2.6', maxOrder.join(','));
   assert.equal(maxOrder[2], 'deepseek-ai/deepseek-v4.1-flash');
+  // A display label may mention a measured sibling without proving this model ID.
+  const measuredAlias = { ...nv.at(-1), id: 'nvidia/nemotron-3-ultra-550b', key: 'nvidia/nvidia/nemotron-3-ultra-550b' };
+  const unknownPreview = { id: 'nvidia/unknown-preview', key: 'nvidia/nvidia/unknown-preview',
+    name: 'nemotron-3-ultra-550b-a55b Preview', provider: 'nvidia', usable: true, tools: true };
+  const preferred = nv.find((m) => m.id === 'moonshotai/kimi-k2.6');
+  const provenOrder = reg.autoOrder([unknownPreview, preferred, measuredAlias]);
+  assert.deepStrictEqual(provenOrder.map((m) => m.id), [measuredAlias.id, preferred.id, unknownPreview.id],
+    'only a measured model ID or canonical alias can outrank preferred models');
   assert.ok(!maxOrder.slice(0, 3).includes('z-ai/glm-5.3-flash'), 'GLM Flash není v Max');
   assert.equal(t.classify({ id: 'z-ai/glm-5.3-flash' }), 'high');
   // Kimi K3.1 Pro (build.nvidia.com, chybí ve veřejném /v1/models → extraModels) vede preferované rodiny před K2.6
@@ -79,11 +97,11 @@ assert.ok(!('a' in block.models), 'jen tierlisty');
   ]) assert.equal(t.classify({ id }), tier, id);
   const nvProv = require('../src/providers').PROVIDERS.find((p) => p.id === 'nvidia');
   assert.ok(nvProv.extraModels.some((m) => m.id === 'moonshotai/kimi-k3.1-pro'), 'NVIDIA nabízí Kimi K3.1 Pro');
-}
+});
 console.log('tiers OK');
 
 // změřené free modely (bugfix benchmark 8. 11.) patří do Max a mají přednost před neověřenými
-{
+withFixtureClock(() => {
   assert.equal(t.classify({ id: 'stealth/glyph-cluster' }), 'max');
   assert.equal(t.classify({ id: 'reflection/beam-free' }), 'max');
   const { scoreModel } = require('../src/providers');
@@ -108,7 +126,47 @@ console.log('tiers OK');
   reg2.cool('huggingface/moonshotai/Kimi-K3', 60000, 'vyčerpaná kvóta');
   assert.equal(reg2.unitedOrder('kimi-k3', sample)[0].key, 'nvidia/moonshotai/kimi-k3.1-pro');
   console.log('tiers proven OK');
-}
+});
+
+// Display labels are descriptive, not a way to inherit another ID's benchmark.
+withFixtureClock(() => {
+  const { ModelRegistry } = require('../src/agent');
+  const { scoreModel } = require('../src/providers');
+  const settings = { favorites: [], preferFamilies: [], tiers: {} };
+  const registry = new ModelRegistry(() => settings);
+  const model = (id, name = '') => ({ id, name, key: 'test-provider/' + id, provider: 'test-provider', tools: true, usable: true });
+  const preview = model('vendor/demo-1b', 'glyph-cluster Preview');
+  const specialist = model('mistralai/devstral-medium');
+  const models = [preview, specialist];
+  const route = t.routeAuto([{ role: 'user', content: 'Vysvětli rozdíl.' }], true, 500);
+  assert.strictEqual(route, 'max');
+  // Genuine measured IDs, documented aliases and explicit manual routing still work.
+  const compared = (a, b) => scoreModel(model(a)) - scoreModel(model(b));
+  assert.strictEqual(compared('vendor/glyph-cluster:free', 'vendor/glyph-cluster-preview:free'), 15);
+  assert.strictEqual(compared('nvidia/nemotron-3-ultra-550b:free', 'nvidia/nemotron-3-ultra-550b-preview:free'), 15);
+  assert.strictEqual(t.classify(model('vendor/glyph-cluster:free', 'Preview')), 'max');
+  const manual = { tiers: { max: { models: [preview.key, specialist.key] } } };
+  assert.deepStrictEqual(t.order(route, models, manual, registry).map((m) => m.key), [preview.key, specialist.key]);
+  // The canonical grouping heuristic remains distinct from benchmark identity.
+  const united = (id) => t.uniteModels([model(id)], settings, registry)[0];
+  assert.strictEqual(united('mistralai/devstral').strength, 'max');
+  assert.strictEqual(united('vendor/glyph-cluster:free').strength, 'max');
+  const unitedPreview = united('vendor/glyph-cluster-preview');
+  assert.strictEqual(unitedPreview.slug, 'glyph-cluster');
+  assert.deepStrictEqual({
+    tier: t.classify(preview),
+    scoreBonus: scoreModel(preview) - scoreModel({ ...preview, name: 'Preview' }),
+    automatic: t.order(route, models, settings, registry).map((m) => [m.id, m.tier]),
+    unitedTier: unitedPreview.strength,
+  }, {
+    tier: 'low',
+    scoreBonus: 0,
+    automatic: [[specialist.id, 'max'], [preview.id, 'low']],
+    unitedTier: 'mid',
+  }, 'display labels and grouping slugs must not stand in for measured model IDs');
+  console.log('tiers evidence identity OK');
+});
+
 
 {
   const catalog = Array.from({ length: 65 }, (_, i) => ({
@@ -141,4 +199,31 @@ console.log('tiers OK');
   assert.equal(route('Design a scheduler'), 'max');
   assert.ok(t.activeTiers(s).some((d) => d.id === 'c-x'));
   console.log('FreeLLMAPI position', position('max') + 1);
+}
+
+// Use the already-imported production provider and tier caches across the exact expiry.
+{
+  const { PROVEN, scoreModel } = require('../src/providers');
+  const measured = { id: 'vendor/glyph-cluster:free', tools: true };
+  const preview = { ...measured, id: 'vendor/glyph-cluster-preview:free', name: 'glyph-cluster Preview' };
+  const limit = Date.parse('2026-11-08T12:00:00Z') + 45 * 86400000;
+  let clock = limit;
+  withFixtureClock(() => {
+    assert.ok(PROVEN.test(measured.id), 'the benchmark is still valid at the inclusive boundary');
+    assert.strictEqual(t.classify(measured), 'max');
+    assert.strictEqual(scoreModel(measured) - scoreModel(preview), 15);
+    assert.strictEqual(t.classify(preview), 'mid');
+    assert.strictEqual(t.classify({ id: 'kimi-k2.6' }), 'max');
+    clock++;
+    assert.strictEqual(PROVEN.test(measured.id), false, 'cached provider evidence expires without module reload');
+    assert.strictEqual(PROVEN.rank(measured.id), Infinity);
+    assert.strictEqual(scoreModel(measured) - scoreModel(preview), 0, 'expired evidence no longer grants the score bonus');
+    assert.strictEqual(t.classify(measured), 'mid', 'the same tier cache returns to its heuristic');
+    assert.strictEqual(t.classify(preview), 'mid');
+    assert.strictEqual(t.classify({ id: 'kimi-k2.6' }), 'max');
+    clock = limit;
+    assert.ok(PROVEN.test(measured.id));
+    assert.strictEqual(t.classify(measured), 'max', 'earlier clock restores valid evidence without module reload');
+  }, () => clock);
+  console.log('tiers evidence live expiry OK');
 }

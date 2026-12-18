@@ -38,11 +38,12 @@ function sweepStaleTmp(prefix, maxAgeMs = 2 * 3600 * 1000) {
 sweepStaleTmp('zd-probefq-'); // pokrývá dirA/dirB/dirC (zd-probefq-a/b/c-)
 
 const audit = { at: new Date().toISOString(), test: 'omni-probe-free-quota', pass: false };
-const t0 = Date.now();
+const t0 = performance.now();
+const elapsedMs = () => Math.round(performance.now() - t0);
 // IT 97: totéž co IT 96, jen pro testy archivující přes .finally – při neošetřené výjimce process umírá
 // dřív, než .finally doběhne, a archiv nevznikne vůbec (podnět soudce IT 96, bod 2). Handler zapíše text
 // selhání do archivu synchroně; stack míří na stderr, exit code 1 platí.
-process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} if (!audit.pass) { audit.ms = Date.now() - t0; archiveRun('omni-probe-free-quota', audit); } process.exit(1); });
+process.on('uncaughtException', (e) => { if (!audit.pass && !audit.error) audit.error = String((e && e.message) || e).slice(0, 400); try { fs.writeSync(2, (e && e.stack ? e.stack : String(e)) + '\n'); } catch {} if (!audit.pass) { audit.ms = elapsedMs(); archiveRun('omni-probe-free-quota', audit); } process.exit(1); });
 
 // jednotkově: reset = další 00:00 UTC (stejně jako test/race-free-quota.js)
 assert.strictEqual(nextUtcMidnight(Date.parse('2026-12-06T23:59:59Z')), Date.parse('2026-12-07T00:00:00Z'));
@@ -95,7 +96,12 @@ const round = (eng) => eng.probeHeads({ combos: ['zdarma-max'], k: 3, timeoutMs:
   const dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-probefq-b-'));
   const dirC = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-probefq-c-'));
   const logsA = []; const logsB = []; const logsC = [];
+  // A/B/C measure the account-wide pause away from UTC rollover. Near midnight an existing
+  // 20-minute per-model pause can outlast the quota reset. The HTTP timeout remains real.
+  const realNow = Date.now;
+  const fixtureNow = Date.parse('2026-12-06T12:00:00.000Z');
   try {
+    Date.now = () => fixtureNow;
     // --- A: staré chování (ZDARMA_PROBE_FREE_PAUSE=0) – 20min pauza jen na modelu, který spadl na limit
     process.env.ZDARMA_PROBE_FREE_PAUSE = '0';
     const engA = mkEng(dirA, logsA);
@@ -168,6 +174,7 @@ const round = (eng) => eng.probeHeads({ combos: ['zdarma-max'], k: 3, timeoutMs:
     audit.nums = { probed: { a1: a1.probed, a2: a2.probed, b1: b1.probed, b2: b2.probed, c1: c1.probed }, hits: { ...hits } };
     console.log(`omni-probe-free-quota OK (free-models-per-day → všech ${FREE_KEYS.length} openrouter :free do pauzy do 00:00 UTC; A/B: staré 3 dotazy/kolo navyše, nové 0; edge: třída pauza bez per-model pauzy přežije restart)`);
   } finally {
+    Date.now = realNow;
     mock.closeAllConnections?.();
     await new Promise((r) => mock.close(r));
     fs.rmSync(dirA, { recursive: true, force: true });
@@ -175,4 +182,4 @@ const round = (eng) => eng.probeHeads({ combos: ['zdarma-max'], k: 3, timeoutMs:
     fs.rmSync(dirC, { recursive: true, force: true });
   }
 })().catch((e) => { audit.error = String((e && e.message) || e); console.error(e); process.exitCode = 1; })
-  .finally(() => { audit.ms = Date.now() - t0; archiveRun('omni-probe-free-quota', audit); });
+  .finally(() => { audit.ms = elapsedMs(); archiveRun('omni-probe-free-quota', audit); });

@@ -9,7 +9,7 @@ const RELOAD_WINDOW_MS = 10 * 60000;
 // Pravda, když poslední obnova (lastFix) byl reload v rámci okna a okno dál je prázdné → escalovat na restart.
 // lastFix: null | { action: 'reload'|'restart', at: <ms epoch> }. before IT 32 se eskalovalo nikdy (vždy reload).
 function reloadDidntHelp(lastFix, now = Date.now()) {
-  return !!(lastFix && lastFix.action === 'reload' && now - lastFix.at < RELOAD_WINDOW_MS);
+  return !!(lastFix && lastFix.action === 'reload' && now >= lastFix.at && now - lastFix.at < RELOAD_WINDOW_MS);
 }
 
 // IT 36 (focus soudu IT 35 #2): krátký záblesk obsahu v cyklu root→SPA redirect→/server/ nesmí eskalaci

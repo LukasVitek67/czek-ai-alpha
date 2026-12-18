@@ -239,10 +239,17 @@ function render(host, d) {
 function initLimits() {
   let host = null;
   let timer = null;
+  let latestRequest = 0;
   const refresh = async () => {
     if (!host || !host.isConnected) { clearInterval(timer); timer = null; host = null; return; }
     if (!limitsCadence(document.hidden).poll) return; // skryté okno: data se obnoví po návratu (visibilitychange)
-    try { const d = await ipcRenderer.invoke('oc:limits', currentDir(), currentSession()); if (d && host) render(host, d); } catch {}
+    const target = host, dir = currentDir(), sid = currentSession();
+    const request = ++latestRequest;
+    try {
+      const d = await ipcRenderer.invoke('oc:limits', dir, sid);
+      if (d && request === latestRequest && host === target && target.isConnected
+        && dir === currentDir() && sid === currentSession()) render(target, d);
+    } catch {}
   };
   const check = () => {
     if (host && host.isConnected) return;
@@ -287,11 +294,25 @@ function initActive() {
   let tick = 0;
   // uživatel 9. 12.: „ať je vidět přesně jaký model aktuálně pracuje, stačí drobně pod chatem“ → řádek pod polem promptu
   const formOf = () => (document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form') || null;
+  let latestRequest = 0;
+  let paintedSession;
   const update = async () => {
+    const request = ++latestRequest;
     let a = null;
     const sid = currentSession();
+    if (paintedSession !== undefined && paintedSession !== sid) {
+      // The form can survive navigation; never label a new chat with the old model while IPC is pending.
+      const previous = document.querySelector('[data-zdarma-active]');
+      if (previous) {
+        previous.title = '';
+        const contents = previous.querySelector('[data-czek-bypass]')?.nextElementSibling;
+        const globalWarning = contents?.querySelector('[data-czek-full-auto]');
+        if (globalWarning) contents.replaceChildren(globalWarning);
+        else contents?.replaceChildren();
+      }
+    }
     try { a = await ipcRenderer.invoke('oc:active', sid); } catch {}
-    if (sid !== currentSession()) return false;
+    if (request !== latestRequest || sid !== currentSession()) return false;
     const names = a ? Object.values(a.tierNames || {}) : [];
     const btn = [...document.querySelectorAll('button')].find((b) => !b.closest('[data-zdarma-limits]') && (names.some((n) => b.textContent.trim().startsWith(`${n} ·`)) || /\bauto\/|OmniRoute|·\s*\d+×/i.test(b.textContent)));
     if (btn && !document.querySelector('[data-czek-keys-btn]')) {
@@ -330,11 +351,21 @@ function initActive() {
       dot.style.background = a.last.ok ? '#8a8a8a' : '#e5534b';
       text = a.last.ok ? `${T('oc.mlLast')}: ${a.last.model} · ${a.last.providerName}` : T('oc.error', { e: a.last.error || '' });
       pill.title = a.last.ok ? T('oc.last', { model: a.last.model, s: (a.last.ms / 1000).toFixed(1) }) : (a.last.error || '');
+      if (a.last.ok && a.last.quotaFallbackToMax) {
+        text += ` · ${T('oc.quotaFallbackMax')}`;
+        pill.title += ` · ${T('oc.quotaFallbackMax')}`;
+      }
+      if (a.last.ok && a.last.outputTruncated === true) {
+        const warning = T('oc.outputTruncated');
+        text = warning + ' · ' + text;
+        pill.title = warning + ' · ' + pill.title;
+      }
     } else pill.title = '';
     const parts = text ? [dot, document.createTextNode(text)] : [];
     if (a.fullAuto) {
       // plný automatický režim: agent se na nic neptá – musí být pořád vidět
       const warn = el('span');
+      warn.dataset.czekFullAuto = '';
       warn.textContent = T('oc.fullAuto');
       warn.title = T('oc.fullAutoTitle');
       warn.style.cssText = 'color:#fff;background:#c62828;font-weight:600;padding:1px 6px;border-radius:3px;margin-right:6px;letter-spacing:.02em';
@@ -356,6 +387,7 @@ function initActive() {
     toggle.setAttribute('aria-pressed', String(!!a.bypass));
     toggle.style.color = a.bypass ? '#e57550' : 'inherit';
     toggle.nextElementSibling.replaceChildren(...parts);
+    paintedSession = sid;
     tick++;
     return !!c; // běží volání → živý odpočet potřebuje rychlé obnovení
   };
@@ -1592,7 +1624,7 @@ function initBlankWatch() {
   let card = null; let auto = false; let busy = false;
   // obsah OpenCode bez vlastních prvků czek-ai (tento stav, přehrávač, lišty) – jinak by se stav sám „vyplnil“ a blikal
   // noscript: jeho text („You need to enable JavaScript…“) innerText vrací, i když se nekreslí → prázdná stránka by nebyla prázdná
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
   const empty = () => {
     const b = document.body;
     if (!b) return true;

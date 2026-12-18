@@ -29,10 +29,10 @@ module.exports = function createLayoutFixGuard(deps) {
       if (isDestroyed()) return;
       const v = await readNewLayout().catch(() => null);
       if (v === true) {
-        fixes++;
-        try { setDone(); } catch {} // flag se uloží i když by reload pak selhal – layout je kosmetika
-        log('[opencode] layout fix: newLayoutDesigns=true → jednorázový reload rozvržení');
         reload();
+        fixes++;
+        try { setDone(); } catch {} // uložit až po úspěšném vyvolání reloadu
+        log('[opencode] layout fix: newLayoutDesigns=true → jednorázový reload rozvržení');
       }
     } finally {
       pending = false;

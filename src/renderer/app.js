@@ -1010,6 +1010,15 @@ function renderTiers() {
   const tier = T.data.tiers.find((x) => x.id === T.sel);
   const box = $('#tierEdit');
   box.replaceChildren();
+  const zen = T.data.zenCandidates?.[T.sel];
+  if (zen?.length) {
+    const detail = el('details', 'muted');
+    const en = S.settings.lang === 'en';
+    detail.append(el('summary', null, (en ? 'OpenCode · preferred candidates · ' : 'OpenCode · přednostní modely · ') + zen[0]),
+      el('p', null, en ? 'Only available free models with tools and enough context are used. On failure the regular tier takes over.' : 'Použijí se jen dostupné bezplatné modely s nástroji a dostatečným kontextem. Při chybě pokračuje běžný tier.'),
+      el('p', null, zen.join(' · ')));
+    box.append(detail);
+  }
   if (T.sel === 'auto') {
     box.append(el('strong', null, t('tier.auto')), el('p', 'muted', t('tier.routing')));
     const optional = (T.data.profiles || []).filter((p) => !['max', 'high', 'low'].includes(p.id));

@@ -1,9 +1,12 @@
 // Native OpenCode sessions keep the standard tools, skills and preset hooks.
 const fast = ['deepseek-v4.1-flash-free', 'mimo-v2.6-flash-free', 'nemotron-3.5-lightning-free', 'hy4-flash-free', 'iceman-free'];
 const code = ['deepseek-v4.1-flash-free', 'mimo-v2.6-flash-free', 'muse-ember-1.1-free', 'flint-v1.1-free', 'big-pickle'];
-const context = ['nemotron-3.5-super-vl-free', 'muse-ember-1.1-free', 'tidepool-alpha-free', 'subq-savant-1.4-free', 'hy4-flash-free'];
-const max = [...context, ...code];
-const candidates = { auto: code, max, high: code, mid: context, low: fast };
+const context = ['nemotron-3.5-super-vl-free', 'muse-ember-1.1-free', 'subq-savant-1.4-free', 'hy4-flash-free'];
+const all = (...lists) => [...new Set(lists.flat())];
+export const candidates = {
+  auto: all(code, fast, context), max: all(code, context, fast),
+  high: all(code, fast, context), mid: context, low: all(fast, code, context),
+};
 const contextFloor = { auto: 128000, max: 128000, high: 128000, mid: 512000, low: 128000 };
 const tierProviders = new Set(['zdarma', 'opencode-omniroute']);
 const freeWithTools = (model) => model?.providerID === 'opencode' && model.cost?.input === 0 && model.cost?.output === 0
@@ -26,7 +29,8 @@ export function zenTierRouter(client, enabled, aliases = {}) {
           expires = Date.now() + (catalog ? 60000 : 10000);
         } catch { return null; }
       }
-      const id = candidates[tier].find((key) => (cooling.get(key) || 0) <= Date.now()
+      const extra = Object.keys(catalog || {}).filter((key) => key.endsWith('-free')).sort();
+      const id = all(candidates[tier], extra).find((key) => (cooling.get(key) || 0) <= Date.now()
         && freeWithTools(catalog?.[key]) && catalog[key].limit?.context >= contextFloor[tier]);
       return id ? { providerID: 'opencode', modelID: id } : null;
     },

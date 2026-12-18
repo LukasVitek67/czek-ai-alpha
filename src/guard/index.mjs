@@ -186,6 +186,7 @@ export const CzekGuard = async (ctx, options) => {
   };
   // Presety chatu (presets.mjs): agent zprávy uživatele → plán + skills presetu do systémového promptu relace.
   const presets = opts.presets === false ? {} : loadPresets(opts.presetsFile); // presetsFile jen pro testy
+  const canvasDue = new Set();
   const presetOf = new Map(); // sessionID → agent presetu
   let trimLogged = false;
   let baseTrimLogged = false;
@@ -384,6 +385,15 @@ export const CzekGuard = async (ctx, options) => {
         // again…") jinak nastavil action=true a odpověď „Hotovo…“ spustila falešné promised (běh 0715)
         const fromGuard = !!said && (guardSent.get(input.sessionID) || []).some((g) => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
         const ownText = fromGuard || said.startsWith('You answered as if') || /^(You announced|Your previous reply|The model stopped|The project still|The conversation was compacted|You left part of the task|czek-ai loop, round)/.test(said);
+        if (said && !ownText) {
+          canvasDue.delete(input.sessionID);
+          if (tools.design && presets[input.agent]?.id === 'web-design'
+            && /web|site|landing|portfolio|redesign|homepage|str[aá]nk|předěl|predel|framer/i.test(said)
+            && !/bez (?:pl[aá]tna|figcraftu?)|nepou[zž][ií]vej (?:figcraft|pl[aá]tno)|(?:no|skip|without) (?:the )?(?:canvas|figcraft)|code only|jen k[oó]d/i.test(said)) {
+            canvasDue.add(input.sessionID);
+            if (canvasDue.size > 200) canvasDue.delete(canvasDue.values().next().value);
+          }
+        }
         const selected = output?.message?.model;
         if (said && !ownText && selected) {
           if (selected.providerID !== 'opencode' || nativeRoute.get(input.sessionID)?.modelID !== selected.modelID) nativeRoute.delete(input.sessionID);
@@ -513,6 +523,12 @@ export const CzekGuard = async (ctx, options) => {
     // B6: popisy bash/compress/task (10 860 znaků dohromady) jsou verbose → zkrácené popisy stejné sémantiky.
     'tool.definition': async (input, output) => toolDescHook(input, output),
     'tool.execute.before': async (input, output) => {
+      // One corrective turn, never a loop. A failed or unavailable canvas cannot stall the site.
+      if (canvasDue.has(input.sessionID) && ['write', 'edit', 'apply_patch'].includes(input.tool)
+          && /\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i.test(output.args?.filePath || output.args?.file_path || output.args?.patchText || '')) {
+        canvasDue.delete(input.sessionID);
+        throw new Error('Web-Design: before coding, draw the proposed page in FigCraft. design status only reads the canvas. Use design batch with node.create for Desktop 1440 and Phone 390 and their content, then design screenshot. Respect user opt-outs and existing work. If unavailable, explain and continue coding.');
+      }
       pending.set(input.callID, output.args);
       if (pending.size > 200) pending.delete(pending.keys().next().value);
       const g = guardOf(input.sessionID, opts);
@@ -565,6 +581,14 @@ export const CzekGuard = async (ctx, options) => {
     'tool.execute.after': async (input, output) => {
       const args = input.args ?? pending.get(input.callID);
       pending.delete(input.callID);
+      if (input.tool === 'design' && canvasDue.has(input.sessionID)) {
+        const action = args?.action;
+        const result = String(output.output || '');
+        if (/^design .* failed:|canvas is not available/i.test(result)) canvasDue.delete(input.sessionID);
+        else if (action === 'status') output.output = result + '\nWeb-Design: status is read-only. Next, draw the layout with design batch (node.create) in a matching or new document, then verify using design screenshot before coding.';
+        else if ((action === 'run' && /^node\.(create|set|update)$/.test(args.command))
+          || (action === 'batch' && /node\.(create|set|update)/.test(JSON.stringify(args.commands)))) canvasDue.delete(input.sessionID);
+      }
       const g = guardOf(input.sessionID, opts);
       const short = g.shrink(input.tool, args, output.output);
       if (short != null && typeof output.output === 'string') { glog('shrink', `výstup ${input.tool} zkrácen pro model`, { session: input.sessionID, tool: input.tool, original: output.output, shortened: short }); output.output = short; }

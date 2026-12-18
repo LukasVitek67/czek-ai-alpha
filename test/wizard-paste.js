@@ -13,6 +13,10 @@ const CASES = [
   ['nvidia', `"${nv}"`, 'nvidia', nv],
   ['nvidia', `Bearer ${nv}`, 'nvidia', nv],
   ['nvidia', `Authorization: Bearer ${nv}`, 'nvidia', nv],
+  ['nvidia', `'Authorization: Bearer ${or}'`, 'openrouter', or],
+  ['nvidia', `NVIDIA_API_KEY="Bearer ${nv}"`, 'nvidia', nv],
+  ['nvidia', `Authorization: "Bearer ${nv}"`, 'nvidia', nv],
+  ['nvidia', '"Authorization: Bearer https://example.org/settings"', 'nvidia', null],
   ['nvidia', `export NVIDIA_API_KEY="${nv}"`, 'nvidia', nv],
   ['nvidia', `$env:NVIDIA_API_KEY="${nv}"`, 'nvidia', nv],
   ['nvidia', nv.slice(0, 20) + '\n' + nv.slice(20), 'nvidia', nv], // zalomené při kopírování

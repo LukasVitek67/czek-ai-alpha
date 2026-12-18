@@ -70,13 +70,21 @@ function fitPrompt(prompt, limit) {
   if (L <= 0 || p.length <= L) return { text: p, truncated: false, from: p.length, to: p.length };
   const marker = '\n\n[… czek-ai shortened the prompt from ' + p.length + ' characters to fit the service length limit …]\n\n';
   const body = L - marker.length;
-  if (body < 40) return { text: p.slice(0, L), truncated: true, from: p.length, to: L }; // limit je příliš těsný na poznámku → holý řez
+  // Limit je v jednotkách UTF-16. Řez uvnitř páru posuň do vynechané části.
+  const splitsPair = (i) => p.codePointAt(i - 1) > 0xffff;
+  if (body < 40) {
+    const to = splitsPair(L) ? L - 1 : L;
+    return { text: p.slice(0, to), truncated: true, from: p.length, to };
+  }
   let head = Math.floor(body * 0.6);
   const nlH = p.lastIndexOf('\n', head);
   if (nlH > 0 && nlH >= head - 300) head = nlH; // řez na hraně řádku (celé řádky)
   let tailStart = p.length - (body - head);
   const nlT = p.indexOf('\n', tailStart);
-  if (nlT !== -1 && nlT <= tailStart + 300) tailStart = nlT + 1; // tail začíná na celém řádku
+  // Koncové prázdné řádky nesmí vytlačit poslední otázku.
+  if (nlT !== -1 && nlT <= tailStart + 300 && p.slice(nlT + 1).trim()) tailStart = nlT + 1;
+  if (splitsPair(head)) head--;
+  if (splitsPair(tailStart)) tailStart++;
   const text = p.slice(0, head) + marker + p.slice(tailStart);
   return { text, truncated: true, from: p.length, to: text.length };
 }

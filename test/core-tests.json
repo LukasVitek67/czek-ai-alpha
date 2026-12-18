@@ -69,6 +69,8 @@
     "test/webai-dom-answer.js",
     "test/vision-warning-context.js",
     "test/local-qwen.js",
+    "test/craft-anything.js",
+    "test/site-studio.js",
     "test/codex-app-server-mock.js",
     "test/claude-agent-sdk-mock.js",
     "test/strata-core-tests.mjs"

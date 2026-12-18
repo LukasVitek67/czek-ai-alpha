@@ -68,6 +68,8 @@
         <button data-page="models" data-i18n="nav.models">Sjednocené modely</button>
         <button data-page="tiers" data-i18n="nav.tiers">Tierlisty modelů</button>
         <button data-page="opencode" data-i18n="nav.opencode">OpenCode a proxy</button>
+        <button data-page="sites" data-i18n="site.title">Web z jednoho zadání</button>
+        <button data-page="craft" data-i18n="craft.title">Craft: zadání podle předlohy</button>
         <button data-page="general" data-i18n="nav.general">Obecné</button>
         <button data-page="advanced" data-i18n="nav.advanced">Pokročilé</button>
         <button data-page="diag" data-i18n="nav.diag">Diagnostika</button>
@@ -268,6 +270,73 @@
           </section>
         </div>
 
+        <div class="page" data-page="sites" hidden>
+          <section>
+            <h2 data-i18n="site.title">Web z jednoho zadání</h2>
+            <p class="muted" data-i18n="site.intro"></p>
+            <label for="sitePrompt" data-i18n="site.prompt"></label>
+            <p id="siteExample" class="muted small" data-i18n="site.example"></p>
+            <textarea id="sitePrompt" rows="3" maxlength="2000" aria-describedby="siteExample"></textarea>
+            <button type="button" class="btn" id="siteBuild" data-i18n="site.build"></button>
+            <details id="siteAi">
+              <summary id="siteAiSummary" data-i18n="site.aiTitle">Napsat obsah s místní AI</summary>
+              <p class="muted small" data-i18n="site.aiHelp"></p>
+              <label for="siteAiRuntime" data-i18n="localQwen.runtime"></label>
+              <select id="siteAiRuntime"><option value="strata">Strata</option><option value="ollama">Ollama</option><option value="llamacpp">llama.cpp</option></select>
+              <button type="button" class="btn small" id="siteAiCheck" data-i18n="localQwen.button"></button>
+              <button type="button" class="btn" id="siteAiBuild" disabled data-i18n="site.aiBuild"></button>
+              <button type="button" class="btn small" id="siteAiCancel" disabled data-i18n="localQwen.cancel">P&#345;estat &#269;ekat</button>
+              <p id="siteAiStatus" role="status"></p>
+            </details>
+            <p id="siteState" role="status"></p>
+            <h3 data-i18n="site.preview"></h3>
+            <div id="sitePreview"></div>
+            <label id="siteNotesOption" hidden><input type="checkbox" id="siteIncludeNotes"> <span data-i18n="site.includeNotes"></span></label>
+            <label for="siteSource" data-i18n="site.source"></label>
+            <textarea id="siteSource" rows="7" readonly spellcheck="false"></textarea>
+            <p class="muted small" data-i18n="site.exportHelp"></p>
+            <button type="button" class="btn small" id="siteSave" disabled data-i18n="site.save"></button>
+            <span id="siteSaveStatus" role="status" aria-live="polite"></span>
+            <button type="button" class="btn small" id="siteSelect" disabled data-i18n="site.select"></button>
+          </section>
+        </div>
+        <div class="page" data-page="craft" hidden>
+          <section>
+            <h2 data-i18n="craft.title">Craft: zadání podle předlohy</h2>
+            <p class="muted" data-i18n="craft.intro"></p>
+            <h3 data-i18n="craft.study"></h3>
+            <label for="craftReport" data-i18n="craft.report"></label>
+            <input id="craftReport" type="file" accept=".md">
+            <span id="craftReportState" role="status"></span>
+            <label for="craftPreview" data-i18n="craft.preview"></label>
+            <textarea id="craftPreview" rows="4" readonly></textarea>
+            <label for="craftNotes" data-i18n="craft.notes"></label>
+            <p id="craftNoteHelp" class="muted small" data-i18n="craft.noteHelp"></p>
+            <textarea id="craftNotes" rows="3" maxlength="8000" aria-describedby="craftNoteHelp"></textarea>
+          </section>
+          <section>
+            <h3 data-i18n="craft.buildStep"></h3>
+            <label for="craftGoal" data-i18n="craft.goal"></label>
+            <textarea id="craftGoal" rows="2" maxlength="2000"></textarea>
+            <label for="craftChecks" data-i18n="craft.checks"></label>
+            <p id="craftCheckHelp" class="muted small" data-i18n="craft.checkHelp"></p>
+            <textarea id="craftChecks" rows="3" maxlength="4000" aria-describedby="craftCheckHelp"></textarea>
+            <label class="row-check"><input id="craftAllowed" type="checkbox"> <span data-i18n="craft.allowed"></span></label>
+            <button type="button" class="btn" id="craftBuild" data-i18n="craft.build"></button>
+          </section>
+          <section>
+            <h3 data-i18n="craft.checkStep"></h3>
+            <p class="muted small" data-i18n="craft.reviewHelp"></p>
+            <div id="craftList"></div>
+            <p id="craftState" role="status"></p>
+            <label for="craftBrief" data-i18n="craft.brief"></label>
+            <textarea id="craftBrief" rows="7" readonly></textarea>
+            <p class="muted small" data-i18n="craft.copyHelp"></p>
+            <button type="button" class="btn small" id="craftSelect" disabled data-i18n="craft.select"></button>
+            <button type="button" class="btn small" id="craftClear" data-i18n="craft.clear"></button>
+          </section>
+        </div>
+
         <div class="page" data-page="general" hidden>
           <section>
             <h2 data-i18n="gen.lang">Jazyk</h2>
@@ -385,6 +454,9 @@
   <script src="../../node_modules/marked/lib/marked.umd.js"></script>
   <script src="../localQwenPresets.js"></script>
   <script src="../localQwenBenchmark.js"></script>
+  <script src="../siteDocument.js"></script>
+  <script src="siteStudio.js"></script>
+  <script src="craftAnything.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

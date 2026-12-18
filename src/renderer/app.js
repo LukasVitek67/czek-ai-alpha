@@ -864,13 +864,14 @@ document.addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- nastavení
 
-const PAGES = ['wizard', 'providers', 'models', 'tiers', 'opencode', 'general', 'advanced', 'diag', 'about'];
+const PAGES = ['wizard', 'providers', 'models', 'tiers', 'opencode', 'sites', 'craft', 'general', 'advanced', 'diag', 'about'];
 let setPage = 'providers';
 
 let resetLocalQwenCard = () => {};
 function showPage(name) {
   setPage = PAGES.includes(name) ? name : 'providers';
   if (setPage !== 'providers') resetLocalQwenCard();
+  if (setPage !== 'sites') globalThis.window?.CzekSiteStudio?.leave();
   document.querySelectorAll('#setNav button').forEach((b) => b.classList.toggle('on', b.dataset.page === setPage));
   document.querySelectorAll('.settings .page').forEach((p) => { p.hidden = p.dataset.page !== setPage; });
   $('.settings').scrollTop = 0;
@@ -900,7 +901,7 @@ function openSettings(focusId) {
   showPage('providers'); // z menu „Klíče a poskytovatelé“ i z postranního panelu začít u klíčů
   if (focusId) setTimeout(() => document.getElementById('prov-' + focusId)?.scrollIntoView({ block: 'center' }), 50);
 }
-function closeSettings() { resetLocalQwenCard(); $('#settingsView').hidden = true; $('#chatView').hidden = false; clearInterval(diagTimer); diagTimer = null; }
+function closeSettings() { resetLocalQwenCard(); globalThis.window?.CzekSiteStudio?.leave(); $('#settingsView').hidden = true; $('#chatView').hidden = false; clearInterval(diagTimer); diagTimer = null; }
 $('#openSettings').onclick = () => openSettings();
 $('#openOmniDash').onclick = () => window.api.openOmni();
 $('#openOpencode').onclick = async () => {
@@ -915,6 +916,7 @@ $('#openOpencode').onclick = async () => {
 $('#closeSettings').onclick = async () => {
   if (document.body.classList.contains('preset-only')) {
     resetLocalQwenCard();
+    globalThis.window?.CzekSiteStudio?.leave();
     const r = await window.api.closeWindow();
     if (r?.closed) return;
     await window.api.openOpencode();

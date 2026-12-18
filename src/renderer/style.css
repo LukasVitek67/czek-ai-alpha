@@ -392,3 +392,8 @@ h3.sub { font-size: 13px; font-weight: 600; margin: 10px 0 2px; }
 .wiz-warn { color: var(--warn); }
 .wiz-card .keyrow input[type=password] { flex: 1; min-width: 0; }
 .wiz-nav { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); }
+
+/* The Craft worksheet is local and intentionally separate from the chat composer. */
+.page[data-page="craft"] textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; margin: .35rem 0 .85rem; font: inherit; }
+.page[data-page="craft"] input[type="file"] { display: block; margin: .45rem 0; max-width: 100%; }
+#craftList .row-check { overflow-wrap: anywhere; }

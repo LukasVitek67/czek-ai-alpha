@@ -22,6 +22,14 @@ const { toolBlock, parseToolCall } = require('./webai/toolcalls');
 // Přednost silnějšího modelu: vyhraje-li slabší, čeká se ještě GRACE_MS, jestli nezačne model výš v pořadí.
 // 1,2 s bylo málo (bench 20. 11.: Nemotron začíná za 2–3 s, slabší modely za 1 s) → slabší vítězili.
 const GRACE_MS = 2500;
+// Malé modely v tierech Max a Code: 14. 12. vyhrál gemini-3.1-flash-lite jeden krok (odpověděl dřív než silný model),
+// věrnost vítězi a řazení podle rychlosti ho pak držely na 1. místě → 45 z 81 kroků „Max“ za ten den dělal on. Malý model je
+// v těchto tierech jen záchrana: jde až za silné, v konverzaci se neusadí a na silný, který už běží, počká GRACE_SMALL_MS.
+// ZDARMA_RACE_SMALL=0 vypne (A/B).
+const SMALL_RE = /flash-?lite|[-_/]lite\b|\bnano\b|[-_/:]mini\b|[-_/]small\b|toolcall|openai-fast|[-_/:](?:[1-9]|1\d|2[0-4])b\b/i;
+const isSmall = (m) => SMALL_RE.test(String(m || ''));
+const STRONG_TIERS = /^zdarma-(?:max|high)$/;
+const GRACE_SMALL_MS = 12000;
 const FIRST_OUTPUT_MS = 45000; // stejně jako limit OmniRoute na první odpověď
 const RESERVE = 4; // náhradníků za vypadlé
 const COOL_LIMIT_MS = 90000; // 429 / vyčerpaný limit
@@ -393,6 +401,8 @@ function createRaceProxy(o) {
   };
   // shrnutí historie složí czek-ai sama (localSummary.js); ZDARMA_SUMMARY=model = přes model jako dřív
   const LOCAL_SUMMARY = o.localSummary ?? process.env.ZDARMA_SUMMARY !== 'model';
+  const strongOnly = (b) => process.env.ZDARMA_RACE_SMALL !== '0' && STRONG_TIERS.test(String(b?.model || '').replace(/^.*\//, ''));
+  const GRACE_SMALL = o.graceSmallMs ?? GRACE_SMALL_MS;
   const STICKY = o.sticky ?? process.env.ZDARMA_RACE_STICKY !== '0';
   const sticky = new Map(); // klíč konverzace → { model, at }
   const avoid = new Map(); // klíč konverzace → { model, until }: zaseknutý vítěz jde na konec
@@ -797,7 +807,7 @@ function createRaceProxy(o) {
       // nepisovat, aby se nevěřilo dvakrát. Kill switch (ZDARMA_RACE_TTFT=0) = přesně staré chování: TTFT vítěze
       // jen do ttftHist pro hedgeFor, bez řazení čela a bez souboru (saveTtft pod switchem nic nepíše).
       if (!TTFTORD && w && w.tFirst) { const h = ttftHist.get(w.model) || []; h.push(w.tFirst - w.tStart); if (h.length > 10) h.shift(); ttftHist.set(w.model, h); }
-      if (conv && STICKY) {
+      if (conv && STICKY && !(strongOnly(body) && isSmall(w.model))) {
         sticky.delete(conv); sticky.set(conv, { model: w.model, at: Date.now() });
         if (sticky.size > STICKY_MAX) sticky.delete(sticky.keys().next().value);
       }
@@ -854,9 +864,10 @@ function createRaceProxy(o) {
         // IT 23: naměřený odpovědětel (TTFTORD a ≥3 TTFT) se commitne hned i když čeká výš postavený závodník –
         // GRACE přednost zůstává jen neměřeným (rozehřátí, pořadí tieru). Viz GRACEWARM výše.
         const measured = GRACEWARM && TTFTORD && Number.isFinite(ttftMedian(b.model));
-        // Quality mode already gave the first candidate its head start; do not stack another grace window.
-        if (qualityFirst || !waiting.some((x) => x.rank < b.rank) || measured) return commit(b);
-        if (!graceTimer) graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2) commit(b2); else decide(); }, GRACE);
+        // Malý model počká na silný, který už běží. V režimu kvality měl první kandidát náskok, další čekání se nepřidává.
+        const holdSmall = strongOnly(body) && isSmall(b.model) && waiting.some((x) => !isSmall(x.model));
+        if (!holdSmall && (qualityFirst || !waiting.some((x) => x.rank < b.rank) || measured)) return commit(b);
+        if (!graceTimer) graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2) commit(b2); else decide(); }, holdSmall ? GRACE_SMALL : GRACE);
         return;
       }
       if (!waiting.length) { if (pending.length) launchPending(); else fallback(); }
@@ -1166,6 +1177,7 @@ function createRaceProxy(o) {
         pool = [st.model, ...pool.filter((m) => m !== st.model)];
         stats.sticky++;
       }
+      if (strongOnly(body) && pool.some((m) => !isSmall(m))) pool = [...pool.filter((m) => !isSmall(m)), ...pool.filter(isSmall)];
       // webai/<služba> (použití 3) se přidá za modely = nejnižší priorita: modely odpoví první, web AI přebírá až
       // když modely vypadnou (náhradníci v race(); u nástrojových kroků jen striktní formát TOOL: → tool_calls).
       // Služba v pauze se přeskočí (pauzu už závod zná).
@@ -1206,4 +1218,4 @@ function createRaceProxy(o) {
   };
 }
 
-module.exports = { friendlyNoQuota, createRaceProxy, repeatedToolResult, meaningful, startsAsToolText, cooldownResetMs, lastUserText, GRACE_MS, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec };
+module.exports = { friendlyNoQuota, createRaceProxy, repeatedToolResult, meaningful, startsAsToolText, cooldownResetMs, lastUserText, GRACE_MS, isSmall, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec };

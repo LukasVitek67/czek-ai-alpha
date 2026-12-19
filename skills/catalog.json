@@ -1373,6 +1373,24 @@
       "needs": "Měřicí skripty jsou volitelné (Node + sharp)."
     },
     {
+      "name": "czek-look",
+      "group": "visual",
+      "impact": 98,
+      "badge": "celý web",
+      "source": "czek",
+      "summary": "web, který vypadá navrženě: jeden styl, skutečné fotky, hotové komponenty",
+      "what": "Postup podle toho, proč vypadají dobře weby z Lovable. Najde volné fotky k tématu, vezme z nich barvy, vybere písmo s češtinou a připraví hotové styly. Pro hry připraví základ se světlem, zvukem a nepřáteli.",
+      "when": [
+        "Web firmy, obchodu, kavárny nebo portfolio od začátku.",
+        "Stránka vypadá prázdně nebo jako od AI.",
+        "Hra v prohlížeči."
+      ],
+      "examples": [
+        "Udělej web truhlářství podle czek-look."
+      ],
+      "needs": "Internet na stažení fotek."
+    },
+    {
       "name": "czek-fonts",
       "group": "visual",
       "impact": 92,

@@ -31,7 +31,7 @@ const repoName = (dir) => (path.basename(path.resolve(dir)).normalize('NFD').rep
 
 function hasSecret(file) {
   const st = fs.statSync(file);
-  if (!st.isFile() || st.size > 5 * 1024 * 1024) return false;
+  if (!st.isFile() || st.size > MAX_FILE) return false;
   return SECRET.test(fs.readFileSync(file, 'latin1'));
 }
 

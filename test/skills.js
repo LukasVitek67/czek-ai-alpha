@@ -38,7 +38,7 @@ for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-
     "Postel's law", 'Frequency of use', 'Bigger hit areas'])   // + 3 z uživatelova seznamu 20 pravidel
     assert.match(t, new RegExp('^## \\d+\\. ' + law.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'm'), law);
   assert.ok(cat.skills.some((s) => s.name === 'ux-laws'), 'ux-laws v katalogu');
-  assert.ok(fs.readFileSync(path.join(bundle, 'czek-method', 'SKILL.md'), 'utf8').includes('`ux-laws`'), 'ux-laws ve směrovači');
+  assert.ok(['SKILL.md', 'ROUTER.md'].map((x) => fs.readFileSync(path.join(bundle, 'czek-method', x), 'utf8')).join('\n').includes('`ux-laws`'), 'ux-laws ve směrovači');
 }
 // 6. 12.: motion-rules (uživatel: pulse to confirm, expand the same element, crossfade icons w blur, rubber band, reveal masks, stage the focus)
 {
@@ -48,7 +48,7 @@ for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-
     assert.match(t, new RegExp('^## \\d\\. ' + p + '$', 'm'), p);
   assert.ok((t.match(/prefers-reduced-motion/g) || []).length >= 6, 'každý vzor má verzi pro omezený pohyb');
   assert.ok(cat.skills.some((s) => s.name === 'motion-rules'), 'motion-rules v katalogu');
-  assert.ok(fs.readFileSync(path.join(bundle, 'czek-method', 'SKILL.md'), 'utf8').includes('`motion-rules`'), 'motion-rules ve směrovači');
+  assert.ok(['SKILL.md', 'ROUTER.md'].map((x) => fs.readFileSync(path.join(bundle, 'czek-method', x), 'utf8')).join('\n').includes('`motion-rules`'), 'motion-rules ve směrovači');
 }
 // 6. 12.: ui-animation-principles, web-effects, site-essentials, visual-textures (uživatel: seznamy principů, efektů, základů webu, textur)
 {
@@ -68,7 +68,7 @@ for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-
     'print-pixel.md': ['Halftone', 'Dithered images', 'Pixel mosaics', 'ASCII and pixels', 'Square-dot grids', 'Blueprint grids', 'Contour lines'],
     'painterly-lens.md': ['Impressionist paintings', 'Lens distortion'] };
   for (const [f, list] of Object.entries(tex)) sections('visual-textures', 'references/' + f, list);
-  const method = md('czek-method');
+  const method = md('czek-method') + fs.readFileSync(path.join(bundle, 'czek-method', 'ROUTER.md'), 'utf8');
   for (const n of ['ui-animation-principles', 'web-effects', 'site-essentials', 'visual-textures']) {
     assert.ok(names.includes(n), n);
     assert.ok(cat.skills.some((s) => s.name === n), `${n} v katalogu`);
@@ -99,7 +99,7 @@ for (const n of ['animate', 'animate-expo', 'animation-performance', 'animation-
       for (const line of m[1].split('\n')) if (/^[^\s@}/%][^{]*\{/.test(line) && !/^(from|to)\b/.test(line)) assert.match(line, /^\.st-/, `${f}: selektor mimo .st-: ${line.slice(0, 60)}`);
     }
   }
-  const method = md('czek-method');
+  const method = md('czek-method') + fs.readFileSync(path.join(bundle, 'czek-method', 'ROUTER.md'), 'utf8');
   for (const n of ['slop-fixes', 'design-terms', 'style-recipes']) {
     assert.ok(names.includes(n), n);
     assert.ok(cat.skills.some((s) => s.name === n), `${n} v katalogu`);
@@ -215,7 +215,7 @@ console.log('projekty ok');
     assert.ok(names.includes(n), n);
     assert.ok(cat.skills.some((x) => x.name === n && x.summary && x.what), n + ' v katalogu');
     assert.ok(JSON.parse(fs.readFileSync(path.join(bundle, 'catalog.en.json'), 'utf8')).skills[n]?.summary, n + ' v anglickém katalogu');
-    assert.match(fs.readFileSync(path.join(bundle, 'czek-method', 'SKILL.md'), 'utf8'), new RegExp('`' + n + '`'), n + ' ve směrovači');
+    assert.match(['SKILL.md', 'ROUTER.md'].map((x) => fs.readFileSync(path.join(bundle, 'czek-method', x), 'utf8')).join('\n'), new RegExp('`' + n + '`'), n + ' ve směrovači');
   }
   const t = fs.readFileSync(path.join(bundle, 'czek-site-clone', 'SKILL.md'), 'utf8');
   for (const s of ['clone_site', 'desktop.png', 'design.json', 'offline/index.html', 'Compare', 'own content']) assert.ok(t.includes(s), 'czek-site-clone: ' + s);
@@ -224,5 +224,15 @@ console.log('projekty ok');
   assert.match(fs.readFileSync(path.join(bundle, 'reverse-engineer-anything', 'LICENSE'), 'utf8'), /^MIT License/);
   for (const m of rea.matchAll(/\]\((references\/[A-Za-z0-9_.-]+\.md)/g)) assert.ok(fs.existsSync(path.join(bundle, 'reverse-engineer-anything', m[1])), 'REA odkaz ' + m[1]);
   assert.strictEqual(cat.sources?.rea?.license, 'MIT');
+}
+// stejné číslo verze, ale změněný zdroj (dev verze z gitu) → skill se obnoví, i binární soubor beze ztráty; beze změny se nekopíruje
+{
+  const t = fs.mkdtempSync(path.join(require('os').tmpdir(), 'czek-stamp-')), was = process.env.ZDARMA_CLAUDE_SKILLS; process.env.ZDARMA_CLAUDE_SKILLS = path.join(t, 'nic');
+  const src = path.join(t, 'b', 'x-skill'), o = { bundleDir: path.join(t, 'b'), targetDir: path.join(t, 'c'), version: '1.0.0' }, S = require('../src/skills'), st = () => S.sync(o)[0].status;
+  fs.mkdirSync(src, { recursive: true }); fs.writeFileSync(path.join(src, 'SKILL.md'), '---\nname: x-skill\ndescription: x\n---\nx\n');
+  assert.strictEqual(st(), 'installed'); assert.strictEqual(st(), 'ok');
+  const bin = Buffer.from([0x1f, 0x8b, 0xff, 0x00, 0xfe]); fs.writeFileSync(path.join(src, 'i.json.gz'), bin);
+  assert.strictEqual(st(), 'updated'); assert.ok(bin.equals(fs.readFileSync(path.join(t, 'c', 'x-skill', 'i.json.gz')))); assert.strictEqual(st(), 'ok');
+  if (was === undefined) delete process.env.ZDARMA_CLAUDE_SKILLS; else process.env.ZDARMA_CLAUDE_SKILLS = was; fs.rmSync(t, { recursive: true, force: true });
 }
 console.log('skills test OK');

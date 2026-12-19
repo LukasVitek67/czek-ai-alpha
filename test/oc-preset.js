@@ -114,7 +114,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
       assert.equal(fs.readFileSync(path.join(proj, 'preset.txt'), 'utf8'), 'preset write ok\n');
       for (const sys of actual.per[0].sys) {
         for (const name of configured) {
-          assert.ok(sys.includes('## Preset skill: ' + name + '\n'), `Expected complete skill content for ${name}`);
+          assert.ok(sys.includes('- `' + name + '`: '), `Expected a pointer to the skill ${name}`);
         }
       }
       assert.match(actual.observations.at(-3), /CSS-MAP 1[\s\S]*padding: 18px/);
@@ -124,7 +124,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
       return;
     }
     const on = await run(env, proj, 4331, upPort, ['web-design', 'web-design', 'build']);
-    assert.ok(['css_inspect', 'css_find', 'css_conditions'].every((name) => on.toolNames.has(name)), 'OpenCode advertises the CSS tools');
+    assert.ok(['css_inspect', 'css_find', 'css_conditions', 'photos'].every((name) => on.toolNames.has(name)), 'OpenCode advertises the CSS tools');
     assert.ok(on.agents.some((a) => a.name === 'web-design' && a.mode === 'primary'), 'OpenCode zná primárního agenta web-design');
     assert.ok(on.sessionHeaders.length && on.sessionHeaders.every(id => id === on.sid), 'routing header matches the chat');
     const [first, second, plain] = on.per;
@@ -140,7 +140,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
         for (const rule of ['CSS coaching v11', 'one pixel below', 'minmax(0, 1fr)', 'overflow-wrap: anywhere', ':focus-visible']) {
           assert.ok(sys.includes(rule), 'Web design coaching missing: ' + rule);
         }
-        assert.ok(wd.skills.every((n) => sys.includes('`' + n + '`')), `zpráva ${i + 1}: povinné skills`);
+        assert.ok(wd.skills.every((n) => sys.includes('- `' + n + '`: ') || /unavailable in the installed library: ([^\n]*)/.exec(sys)?.[1].includes(n)), `zpráva ${i + 1}: každý skill presetu je v nabídce, nebo mezi nenainstalovanými`);
         assert.match(sys, /## Plan/, `zpráva ${i + 1}: plán postupu`);
         assert.match(sys, /How you work \(always on\)/, `zpráva ${i + 1}: czek-method zůstává`);
         assert.ok(sys.indexOf('How you work (always on)') < sys.indexOf('czek-ai preset:'), `zpráva ${i + 1}: preset je přidaný za czek-method`);

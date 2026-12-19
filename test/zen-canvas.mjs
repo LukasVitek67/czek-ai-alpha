@@ -29,4 +29,8 @@ await assert.rejects(write('a'),/FigCraft/);await write('a');
 await msg('b','Build a landing page');await design('b',{action:'batch',commands:[{command:'node.create'}]});await write('b');
 await msg('c','Build a landing page without FigCraft');await write('c');
 await msg('d','Explain my function');await write('d');
+// site_start stands in for the canvas, unless the user asked for one
+const start=id=>hooks['tool.execute.after']({sessionID:id,tool:'site_start',callID:id,args:{}},{output:'ok'});
+await msg('e','Build a landing page');await start('e');await write('e');
+await msg('f','Build a landing page, draw it in FigCraft first');await start('f');await assert.rejects(write('f'),/FigCraft/);
 console.log('Zen tiers and FigCraft routing OK');

@@ -108,8 +108,8 @@ const ch = (d, f = null, extra = {}) => ({ choices: [{ index: 0, delta: d, finis
   // vítěz + poražený, který už začal psát (m/b) + vypadlý (m/c 429)
   behave = { 'm/a': { delay: 50, tail: 300 }, 'm/b': { delay: 120, tail: 2000 }, 'm/c': { status: 429 } };
   const pending = ask(step);
-  await tick(90);
-  const act = proxy.active();
+  // čekat na stav, ne na pevný čas (na vytíženém PC 90 ms nestačilo)
+  let act = []; for (let i = 0; i < 300 && !act[0]?.runners.some((r) => r.model === 'm/a' && /odpovídá|vyhrál/.test(r.state)); i++) { await tick(5); const now = proxy.active(); if (now.length) act = now; }
   assert.strictEqual(act.length, 1, 'běžící dotaz v monitoru');
   assert.ok(act[0].runners.some((r) => r.model === 'm/a' && /odpovídá|vyhrál/.test(r.state)), 'stav závodníků: ' + JSON.stringify(act[0].runners));
   const out = await pending;

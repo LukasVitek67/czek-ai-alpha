@@ -1307,6 +1307,48 @@ function headerBtn(btn) {
   }).observe(document.body, { childList: true, subtree: true });
 }
 
+// Okno bez horní lišty (src/winFrame.js): systémová tlačítka mají barvu toho, co je pod nimi (hlavička, nastavení, panel).
+ipcRenderer.on('oc:frame-on', (_e, o) => {
+  const under = () => {
+    for (let n = document.elementFromPoint(innerWidth - 12, 12); n; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      if (c && c !== 'transparent' && !/(,|\/)\s*0\)$/.test(c)) return c;
+    }
+    return getComputedStyle(document.body).backgroundColor;
+  };
+  const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  let last = '', queued = false;
+  const send = () => {
+    queued = false;
+    const raw = under(); if (!raw || raw === last) return;
+    last = raw; cv.clearRect(0, 0, 1, 1); cv.fillStyle = raw; cv.fillRect(0, 0, 1, 1); // oklch() i rgb() → rgb
+    const [r, g, b, a] = cv.getImageData(0, 0, 1, 1).data;
+    if (a > 200) ipcRenderer.send('oc:frame-color', `rgb(${r}, ${g}, ${b})`);
+  };
+  const soon = () => { if (!queued) { queued = true; requestAnimationFrame(send); } };
+  new MutationObserver(soon).observe(document.documentElement, { attributes: true });
+  new MutationObserver(soon).observe(document.body, { childList: true, attributes: true });
+  setInterval(soon, 1500); soon();
+  if (o?.menu && !document.querySelector('[data-czek-menu-btn]')) {
+    const b = document.createElement('button');
+    b.setAttribute('data-czek-menu-btn', ''); b.textContent = 'Menu';
+    b.style.cssText = 'all:unset;box-sizing:border-box;height:26px;padding:0 10px;border-radius:7px;font:500 12px/26px Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-strong);cursor:pointer';
+    b.addEventListener('click', () => ipcRenderer.send('oc:menu')); headerBtn(b);
+  }
+});
+
+let frameStatus = null;
+ipcRenderer.on('oc:frame-status', (_e, text) => {
+  if (!frameStatus) {
+    if (!text) return;
+    frameStatus = document.createElement('span');
+    frameStatus.setAttribute('data-czek-status', ''); frameStatus.setAttribute('role', 'status');
+    frameStatus.style.cssText = 'font:500 12px/26px Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base);white-space:nowrap;padding:0 6px';
+    headerBtn(frameStatus);
+  }
+  frameStatus.textContent = String(text || ''); frameStatus.hidden = !text;
+});
+
 function initFigcraftDock() {
   if (window.__CZEK_WEB__) return; // ve VS Code (webový most) agent rám panelu nevidí → jen v okně czek-ai
   const style = document.createElement('style');

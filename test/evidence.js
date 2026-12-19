@@ -83,6 +83,16 @@ assert.deepStrictEqual(E.recordsFrom({ ...czek, noKeys: true }), []);
 
 const now = Date.parse('2026-11-22T15:00:00Z');
 const day = (d) => new Date(now - d * 86400000).toISOString();
+const windowed = E.proven(E.summarize([
+  { key: 'future', ok: true, wallS: 10, fixture: 'feature', at: day(-1) },
+  { key: 'valid', ok: true, wallS: 10, fixture: 'feature', at: day(E.MAX_AGE_DAYS) },
+  { key: 'valid', ok: true, wallS: 10, fixture: 'feature', at: day(0) },
+  { key: 'valid', ok: false, wallS: 10, fixture: 'feature', at: new Date(now + 1).toISOString() },
+]), now);
+assert.deepStrictEqual(Object.keys(windowed), ['valid'], 'future successes do not qualify a model');
+assert.strictEqual(windowed.valid.runs, 2, 'both endpoints count, future failures do not');
+assert.strictEqual(windowed.valid.ok, 2);
+
 const models = E.summarize([
   { key: 'wide', ok: true, wallS: 120, fixture: 'feature', at: day(1) },
   { key: 'wide', ok: true, wallS: 100, fixture: 'bugfix', at: day(2) },

@@ -1,47 +1,33 @@
-<!-- Plán presetu „Hra a 3D“: vygeneroval openai/gpt-oss-120b (groq), 2026-11-26, tools/presets-generate.js -->
+<!-- Plán presetu „Hra a 3D“: 19. 12. 2026 přepsal Claude Opus 5.5: cíl a místa, kde se hry lámou, místo „minimal, playable demo“ s krychlí, jednou překážkou a nevyžádaným commitem (původně openai/gpt-oss-120b). Měření: docs/research/2026-12-19-kvalita. tools/presets-generate.js ho bez --force nepřepíše. -->
 ## Goal of this mode
-Create a minimal, playable browser game or 2D/3D demo that runs at 60 fps, using the most appropriate library (Three.js, PixiJS, Babylon.js, or React-Three-Fiber) and follows the project’s existing stack.
+A finished small game (or 3D scene) that someone wants to play a second time: it opens, explains itself, plays, can be won and lost, and looks and sounds like the theme the user asked for. Not a tech demo and not a minimal scaffold.
 
 ## Plan
-1. **Read the request and locate the project root** – use `glob "**/package.json"` to find the nearest `package.json`. If none exists, decide on a zero-build setup (plain HTML + CDN).
-2. **Detect the current stack** – grep for `"three"`, `"pixi"`, `"babylon"` or `"react"` in `package.json` and source files. Choose the matching skill (`threejs-webgl`, `pixijs-2d`, `babylonjs-engine`, `react-three-fiber`). If multiple are present, pick the one with the most recent version.
-3. **Create a minimal scaffold**
-   - If a build system exists (e.g., Vite, Webpack), add a new entry point `src/game.js` (or `Game.jsx` for React) and update the HTML template.
-   - If no build, generate `index.html` that loads the library from a CDN (`https://cdn.jsdelivr.net/npm/three@<version>/build/three.min.js`, etc.) and a `game.js` script tag.
-4. **Load the chosen skill** – invoke `skill threejs-webgl` (or the appropriate skill) to retrieve expert patterns: scene setup, camera, renderer, animation loop, basic input handling, and a simple physics stub.
-5. **Implement the core loop**
-   - Create a `Scene`, `PerspectiveCamera` (or `OrthographicCamera` for 2D), and `WebGLRenderer`.
-   - Set `renderer.setPixelRatio(window.devicePixelRatio)` and `renderer.setSize(window.innerWidth, window.innerHeight)`.
-   - Write `function animate(){ requestAnimationFrame(animate); update(); render(); }`.
-   - Hook `window.addEventListener('resize', ...)` to keep the canvas full-screen.
-6. **Add minimal gameplay** – spawn a player object (cube, sprite, or mesh), add keyboard listeners (`keydown`, `keyup`) for movement, and a static obstacle. Use the skill’s “lightweight-3d-effects” for a simple particle burst on collision.
-7. **Integrate simple collision detection** – axis-aligned bounding box (AABB) for 3D or bounding-circle for 2D. Place the logic in an `update()` function that also applies a tiny gravity vector.
-8. **Apply performance guidelines** – run `skill czek-performance` to insert:
-   - `renderer.info.reset()` each frame and log FPS to console.
-   - Object pooling for particles.
-   - `requestAnimationFrame` timing checks to keep < 16 ms per frame.
-9. **Test locally** – open `index.html` in the default browser (`start index.html` on Windows) and verify that the player can move, collides, and the frame counter stays near 60.
-10. **Commit the minimal changes** – `git add . && git commit -m "Add playable demo using <library>"` (only if a repo exists and the user has not prohibited commits).
+1. From the brief, decide in a few lines: what the player does every second, what threatens them, how they win and lose, what makes it feel like the theme (light, colour, sound, pace). Everything the user named is in the game.
+2. **New game: call `game_start`** with the view (first person for horror, mazes and exploring; from above; from the side). It writes a finished engine and returns a short guide, so your work is the game itself: rules, map, story, colours and surprises. An existing project, a board or card game, or a named engine: their own stack; real 3D models need Three.js as a classic script (`https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js`).
+3. Write the HTML file in one write call. Put tunable numbers (speeds, counts, timings) together at the top.
+4. Without the engine, these parts usually break, so get them right the first time:
+   - One coordinate system: world positions in world units, the camera translates everything the same way, and the player is drawn through the same transform as the level.
+   - Movement by elapsed time (`dt` capped at 0.05 s), normalised diagonals, collision per axis so the player slides along walls.
+   - A generated maze is checked: from the start you can reach every key and the exit; the start is an empty cell and the enemy begins far away.
+   - The enemy finds its way through corridors (breadth-first search over the grid), not through walls, and is slower than a sprinting player.
+   - Start on click: hide the overlay, start audio and pointer lock there. Losing pointer lock pauses the game.
+   - Dark does not mean invisible: the player sees walls and the floor a few metres around; objects to collect glow or stand out.
+5. Feedback for every event (pick-up, danger near, hit, win): a sound from WebAudio, a flash, a shake or a change of light. A HUD with what is left to do.
+6. When you finish, czek-ai opens the game, clicks start, presses the movement keys and sends back errors, a black screen or a start button that does nothing. What it cannot judge is whether the rules work, so reason through one full play: start, first key, meeting the enemy, exit.
 
 ## Quality bar
-- A single HTML page (or integrated entry point) that loads and runs without a build step unless the project already uses one.
-- Game loop runs at ≥ 55 fps on a typical laptop (checked via console FPS log).
-- Player can move with arrow keys/WASD, collides with at least one obstacle, and a visual effect triggers on collision.
-- Code follows the library’s idiomatic pattern (scene → camera → renderer → animate).
-- No unused imports, lint errors, or console warnings.
-- All new files are placed in the existing `src/` hierarchy or alongside `index.html` if no source folder exists.
+- A stranger understands within 10 seconds what to do, and can win within a few minutes.
+- The theme is visible in the first screenshot: textures or patterns drawn in code, lighting, colour, not plain grey boxes.
+- 60 fps on a school laptop; the canvas follows window resizing.
+- No console errors, all text in the user's language.
 
 ## Verify before saying done
-- Run `grep -R "new THREE\|new PIXI\|new BABYLON" src/` to ensure only the chosen library is used.
-- Execute `node -e "console.log('test')"` to confirm Node is functional (for any build scripts).
-- Open the page in Chrome, open DevTools, and check that `renderer.info.render.frame` increments and `performance.now()` delta stays ≤ 16 ms for 100 consecutive frames.
-- Verify keyboard events are captured (`console.log` on keydown) and that the collision flag toggles at least once.
-- Run `git status` to ensure only intended files are staged.
+- Start, win, loss and play again all work without reloading the page.
+- Keys (WASD and arrows) are handled by `event.code`, so a Czech keyboard works.
+- The file opens by double-click: no ES modules, no local fetch, no missing files.
 
 ## Avoid
-- Pulling in a full framework (React, Vue, etc.) when the request only needs a canvas demo.
-- Adding a bundler (Webpack, Vite) if the project has no existing build pipeline.
-- Hard-coding asset URLs; use relative paths or CDN links that work offline.
-- Ignoring devicePixelRatio, leading to blurry rendering on high-DPI screens.
-- Forgetting to clean up event listeners or particle objects, causing memory leaks and FPS drops.
-- Over-engineering physics; stick to simple AABB or circle checks for the first playable version.
+- Stopping at a movable cube; leaving out something the user named.
+- ES module imports or a build step for a single-file game.
+- Committing, pushing or deploying unless the user asks.

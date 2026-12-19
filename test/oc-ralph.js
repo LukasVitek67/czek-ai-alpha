@@ -47,6 +47,7 @@ async function scenario(name, port, start, reply, waitMs = 7000) {
   });
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
   const oc = require('../src/opencode');
+  process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME; // případy běží souběžně; od tohoto řádku po spawn není await
   oc.writeConfig(up.address().port, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, fullAuto: true });
   env.PWD = proj;
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
@@ -78,6 +79,9 @@ async function scenario(name, port, start, reply, waitMs = 7000) {
   const BASE = 4850 + Math.floor(Math.random() * 100);
   for (let i = 0; i < 6; i++) if (await taken(BASE + i)) { console.error(`port ${BASE + i} je obsazený`); process.exit(1); }
 
+  // nezávislé případy (vlastní profil, port i falešný model), nejvýš 3 OpenCode najednou
+  const cases = [
+async () => {
   const a = await scenario('/ralph do hotova', BASE, { command: 'ralph', args: 'postav web --max 5' },
     (k) => (k < 3 ? `Udělal jsem ${k}. část.` : 'Vše ověřené. <promise>DONE</promise>'));
   for (const c of ['ralph', 'ralph-stop', 'unlazy', 'rigor', 'simple', 'minimal', 'fix-build', 'spec', 'optimize', 'ideas', 'speedrun', 'incident']) assert.ok(a.commands.includes(c), 'příkaz v nabídce: ' + c);
@@ -86,15 +90,18 @@ async function scenario(name, port, start, reply, waitMs = 7000) {
   assert.match(a.users[1], /czek-ai loop, round 2\/5\. Task:[\s\S]*postav web/);
   assert.match(a.users[2], /round 3\/5/);
   assert.ok(a.kinds.includes('ralph-done'));
-
+  },
+async () => {
   const b = await scenario('/ralph strop kol', BASE + 1, { command: 'ralph', args: 'oprav testy --max 2' }, () => 'Ještě to není.');
   assert.strictEqual(b.n, 2, 'jen 2 kola');
   assert.ok(b.kinds.includes('ralph-max'));
-
+  },
+async () => {
   const c = await scenario('/ralph model se ptá', BASE + 2, { command: 'ralph', args: 'udělej web' }, () => 'Jakou má mít barvu?');
   assert.strictEqual(c.n, 1, 'otázka smyčku ukončí');
   assert.ok(c.kinds.includes('ralph-ask'));
-
+  },
+async () => {
   const full = 'export function a() {\n  return 1;\n}\nexport function b() {\n  return 2;\n}\n';
   const d = await scenario('zástupný komentář', BASE + 3, { text: 'udělej soubor x.js' }, (k, { proj }) => (k === 1
     ? { tool: 'write', args: { filePath: path.join(proj, 'x.js'), content: 'export function a() {\n  return 1;\n}\n// ... rest of the code\n' } }
@@ -102,17 +109,22 @@ async function scenario(name, port, start, reply, waitMs = 7000) {
   assert.ok(d.kinds.includes('omission'), 'zápis se zástupným komentářem odmítnut');
   assert.match(JSON.stringify(d.asked[1]), /czek-ai blocked this write/, 'model dostal důvod');
   assert.strictEqual(d.file('x.js'), full, 'nakonec je v souboru celý kód');
-
+  },
+async () => {
   const e = await scenario('odbytá odpověď', BASE + 4, { text: 'udělej mi web se třemi stránkami' }, (k) => (k === 1
     ? { tool: 'bash', args: { command: 'echo ahoj', description: 'test' } }
     : k === 2 ? 'Udělal jsem úvodní stránku. Ostatní stránky si můžete přidat podobně.' : 'Doplnil jsem všechny tři stránky.'), 12000);
   assert.strictEqual(e.n, 3, 'nástroj, odbytá odpověď, dodělání');
   assert.match(e.users[2], /You left part of the task undone/);
-
+  },
+async () => {
   // Stop uprostřed 2. kola → žádné další kolo
   const f = await scenario('/ralph a tlačítko Stop', BASE + 5, { command: 'ralph', args: 'postav web', stopAt: 2 },
     (k) => (k === 1 ? 'Ještě to není.' : { hang: 'Pracuji…' }));
   assert.strictEqual(f.n, 2, 'po Stop už žádný dotaz');
   assert.ok(f.kinds.includes('ralph-cancel'), 'smyčka zrušená');
+  },
+  ];
+  await Promise.all([0, 1, 2].map(async () => { while (cases.length) await cases.shift()(); }));
   console.log('oc-ralph OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

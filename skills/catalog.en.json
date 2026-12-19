@@ -896,6 +896,20 @@
       ],
       "needs": "The measurement scripts are optional (Node + sharp)."
     },
+    "czek-look": {
+      "badge": "whole site",
+      "summary": "a site that looks designed: one style, real photos, ready components",
+      "what": "Follows what makes Lovable sites look good. Finds free photos for the topic, takes the colours from them, picks a font with Czech letters and prepares ready styles. For games it prepares a base with light, sound and enemies.",
+      "when": [
+        "A company, shop, café or portfolio site from scratch.",
+        "A page looks empty or AI-made.",
+        "A browser game."
+      ],
+      "examples": [
+        "Make a carpenter's website with czek-look."
+      ],
+      "needs": "Internet to download the photos."
+    },
     "czek-fonts": {
       "badge": "fonts",
       "summary": "picks a font that does not look AI-made and has Czech letters",

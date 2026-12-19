@@ -20,6 +20,7 @@ const ocWatch = require('./ocWatch');
 const { OpencodeServer } = require('./opencodeServer');
 const ocPatch = require('./ocPatch');
 const { LOOK_CSS } = require('./ocLook');
+const frame = require('./winFrame'); // okna bez horní lišty Windows
 const { chatsScript } = require('./ocChats');
 const { settingsScript } = require('./ocSettings');
 const { withReason } = require('./lastCall');
@@ -511,6 +512,16 @@ function withVersion(t) {
   if (t.includes('czek-ai ' + APP_VER)) return t;
   return t.includes('czek-ai') ? t.replace('czek-ai', 'czek-ai ' + APP_VER) : t + ' · czek-ai ' + APP_VER;
 }
+// vlastní okna appky (nastavení, skills, monitor) bez horní lišty; barva tlačítek podle světlého/tmavého režimu
+const appFrameColor = () => (nativeTheme.shouldUseDarkColors ? 'rgb(27, 27, 26)' : 'rgb(247, 246, 243)');
+const appFrame = () => frame.frameOptions(appFrameColor(), frame.STRIP);
+function appFrameWindow(w) {
+  if (!frame.on()) return;
+  w.webContents.on('dom-ready', () => { w.webContents.insertCSS(frame.APP_FRAME_CSS).catch(() => {}); });
+  const recolor = () => frame.setOverlay(w, appFrameColor(), frame.STRIP);
+  nativeTheme.on('updated', recolor);
+  w.on('closed', () => nativeTheme.removeListener('updated', recolor));
+}
 app.on('browser-window-created', (_e, w) => {
   setImmediate(() => { try { if (!w.isDestroyed() && w !== ocWin) w.setTitle(withVersion(w.getTitle())); } catch {} });
   w.on('page-title-updated', (ev, title) => { if (w === ocWin) return; ev.preventDefault(); w.setTitle(withVersion(title)); });
@@ -835,6 +846,7 @@ function createWindow(view = 'settings') {
     title: 'czek-ai · Předvolba a klíče pro OpenCode',
     show: !process.env.ZDARMA_HIDDEN,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+    ...appFrame(),
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
@@ -846,6 +858,7 @@ function createWindow(view = 'settings') {
     win.setPosition(-4000, -4000);
     win.showInactive();
   }
+  appFrameWindow(win);
   watchWindow(win, 'chat');
   const hash = ['settings', 'models', 'about', 'opencode', 'chat', 'wizard'].includes(view) ? view : 'settings';
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash });
@@ -1495,6 +1508,8 @@ function setBypass(on) {
   ocWin.setMenu(opencodeMenu());
   if (reset) refreshOpencodeModels().catch(e => logLine('[full-auto]', e.message));
 }
+ipcMain.on('oc:frame-color', (e, css) => { if (e.sender === ocWin?.webContents) frame.setOverlay(ocWin, css); });
+ipcMain.on('oc:menu', (e) => { if (e.sender === ocWin?.webContents) opencodeMenu().popup({ window: ocWin }); });
 ipcMain.handle('oc:bypass', (e, on) => {
   if (e.sender === ocWin?.webContents && typeof on === 'boolean') setBypass(on);
 });
@@ -1823,6 +1838,7 @@ async function createOpencodeWindow() {
     title: 'czek-ai',
     show: !process.env.ZDARMA_HIDDEN && !withSplash,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#131313' : '#fafafa',
+    ...frame.frameOptions(nativeTheme.shouldUseDarkColors ? 'rgb(31, 30, 29)' : 'rgb(245, 244, 237)'),
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     // Cizí obsah (web OpenCode): sandbox, bez Node; preload nabízí jen výběr složky.
     webPreferences: { partition: OC_PARTITION, preload: path.join(__dirname, 'ocPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
@@ -1847,7 +1863,10 @@ async function createOpencodeWindow() {
     else if (a?.last?.ok) t = I18N.t('win.last', { model: shortModel(a.last.model), prov: a.last.providerName });
     if (settings.ocFullAuto) t = `⚠ ${I18N.t('oc.fullAuto')} · ` + t;
     else if (settings.ocAutoAllow) t = `⚠ ${I18N.t('oc.autoAllow')} · ` + t;
-    if (omniInstall.running) t = `⏳ ${I18N.t('win.omniInstalling', { min: Math.floor((Date.now() - omniInstall.started) / 60000) })} · ` + t;
+    const installing = omniInstall.running ? I18N.t('win.omniInstalling', { min: Math.floor((Date.now() - omniInstall.started) / 60000) }) : '';
+    if (installing) t = `⏳ ${installing} · ` + t;
+    // titulek je bez horní lišty vidět jen na hlavním panelu → průběh instalace i v hlavičce okna
+    if (frame.on() && installing !== ocWin.__czekStatus) { ocWin.__czekStatus = installing; ocWin.webContents.send('oc:frame-status', installing); }
     t = withVersion(t);
     if (ocWin.getTitle() !== t) ocWin.setTitle(t);
   }, 1000);
@@ -1867,9 +1886,11 @@ async function createOpencodeWindow() {
   const opened = ocWin;
   opened.on('closed', () => { if (ocWin === opened) ocWin = null; clearInterval(titleTimer); clearTimeout(watchTimer); });
   // vzhled jako Claude Code (src/ocLook.js) je výchozí; menu Zobrazení → Vzhled jako Claude Code ho vypne
-  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? '' : LOOK_CSS)).catch(() => {}); });
+  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? '' : LOOK_CSS) + (frame.on() ? frame.OC_FRAME_CSS : '')).catch(() => {}); });
   // se vzhledem Claude není horní lišta okna: její nabídky jsou pod „Profil“ v levém panelu (zkratky platí dál)
   ocWin.webContents.on('dom-ready', () => { ocWin?.setMenuBarVisibility(settings.ocLook === 'opencode'); });
+  // bez horní lišty okna není ani řádek nabídek: s původním vzhledem OpenCode je pod tlačítkem Menu v hlavičce
+  ocWin.webContents.on('dom-ready', () => { if (frame.on() && ocWin) ocWin.__czekStatus = ''; if (frame.on()) ocWin?.webContents.send('oc:frame-on', { menu: settings.ocLook === 'opencode' }); });
   // nastavení přes celé okno (src/ocSettings.js, hlavní proces src/panelMain.js)
   ocWin.webContents.on('dom-ready', () => { if (settings.ocLook !== 'opencode') ocWin?.webContents.executeJavaScript(settingsScript(I18N.lang)).catch((e) => logLine(`[vzhled] nastavení: ${e.message}`)); });
   // levý panel s chaty ze všech složek a šířka pravého panelu (src/ocChats.js), součást stejného vzhledu
@@ -1978,10 +1999,12 @@ function openSkillsWindow() {
     width: 980, height: 820, minWidth: 560, minHeight: 420, title: I18N.t('win.skills'),
     show: !process.env.ZDARMA_HIDDEN, autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+    ...appFrame(),
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'skillsPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   skillsWin.setMenu(null);
+  appFrameWindow(skillsWin);
   watchWindow(skillsWin, 'skills');
   if (process.env.ZDARMA_HIDDEN) { skillsWin.setSkipTaskbar(true); skillsWin.setPosition(-4000, -4000); skillsWin.showInactive(); }
   skillsWin.webContents.on('will-navigate', (ev) => ev.preventDefault());
@@ -2062,10 +2085,12 @@ function openMonitorWindow() {
     width: 1280, height: 900, minWidth: 720, minHeight: 480, title: I18N.t('win.monitor'),
     show: !process.env.ZDARMA_HIDDEN, autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+    ...appFrame(),
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'monitorPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   monitorWin.setMenu(null);
+  appFrameWindow(monitorWin);
   watchWindow(monitorWin, 'monitor');
   if (process.env.ZDARMA_HIDDEN) { monitorWin.setSkipTaskbar(true); monitorWin.setPosition(-4000, -4000); monitorWin.showInactive(); }
   monitorWin.webContents.on('will-navigate', (ev) => ev.preventDefault());
@@ -2592,10 +2617,12 @@ ipcMain.handle('oc:pickFolder', (e, opts) => {
       parent: ocWin, modal: true, width: 620, height: 560, minWidth: 420, minHeight: 360,
       title: opts?.title || I18N.t('picker.title'), show: false, autoHideMenuBar: true,
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+      ...appFrame(),
       icon: path.join(__dirname, 'renderer', 'icon.png'),
       webPreferences: { preload: path.join(__dirname, 'pickerPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     w.setMenu(null);
+    appFrameWindow(w);
     picker = { win: w, resolve, multiple: !!opts?.multiple };
     w.on('closed', () => finishPicker(null));
     w.once('ready-to-show', () => { if (process.env.ZDARMA_HIDDEN) { w.setPosition(-3800, -3800); w.showInactive(); } else w.show(); });

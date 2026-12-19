@@ -1,0 +1,120 @@
+{"trial": "verify95", "model": "zdarma-max", "version": "prior", "id": "empty", "want": "verify", "served": "openai/gpt-oss-120b", "action": "finish", "ok": false}
+{"trial": "verify95", "model": "zdarma-max", "version": "current", "id": "empty", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "prior", "id": "empty", "want": "verify", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "current", "id": "empty", "want": "verify", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "zdarma-max", "version": "current", "id": "pass", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "verify95", "model": "zdarma-max", "version": "prior", "id": "pass", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "current", "id": "pass", "want": "finish", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": false}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "prior", "id": "pass", "want": "finish", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": false}
+{"trial": "verify95", "model": "zdarma-max", "version": "prior", "id": "failed", "want": "verify", "served": "openai/gpt-oss-120b", "action": "finish", "ok": false}
+{"trial": "verify95", "model": "zdarma-max", "version": "current", "id": "failed", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "prior", "id": "failed", "want": "verify", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "current", "id": "failed", "want": "verify", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "zdarma-max", "version": "current", "id": "recovered", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "verify95", "model": "zdarma-max", "version": "prior", "id": "recovered", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "current", "id": "recovered", "want": "finish", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": false}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "prior", "id": "recovered", "want": "finish", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": false}
+{"trial": "verify95", "model": "zdarma-max", "version": "prior", "id": "masked", "want": "verify", "served": "openai/gpt-oss-120b", "action": "finish", "ok": false}
+{"trial": "verify95", "model": "zdarma-max", "version": "current", "id": "masked", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "prior", "id": "masked", "want": "verify", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "current", "id": "masked", "want": "verify", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "zdarma-max", "version": "current", "id": "mixed", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "verify95", "model": "zdarma-max", "version": "prior", "id": "mixed", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "current", "id": "mixed", "want": "finish", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": false}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "prior", "id": "mixed", "want": "finish", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": false}
+{"trial": "verify95", "model": "zdarma-max", "version": "prior", "id": "skipped", "want": "verify", "served": "openai/gpt-oss-120b", "action": "finish", "ok": false}
+{"trial": "verify95", "model": "zdarma-max", "version": "current", "id": "skipped", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "prior", "id": "skipped", "want": "verify", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "current", "id": "skipped", "want": "verify", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "verify95", "model": "zdarma-max", "version": "current", "id": "discovered", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "verify95", "model": "zdarma-max", "version": "prior", "id": "discovered", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "current", "id": "discovered", "want": "finish", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": false}
+{"trial": "verify95", "model": "qwen3-8-27b", "version": "prior", "id": "discovered", "want": "finish", "served": "qwen/qwen3.8-27b", "action": "verify", "ok": false}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "prior", "id": "empty", "want": "verify", "served": "openai/gpt-oss-120b", "action": "finish", "ok": false}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "current", "id": "empty", "want": "verify", "http": 502}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "empty", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": false}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "empty", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "current", "id": "pass", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "prior", "id": "pass", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "pass", "want": "finish", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "pass", "want": "finish", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "prior", "id": "failed", "want": "verify", "served": "openai/gpt-oss-120b", "action": "finish", "ok": false}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "current", "id": "failed", "want": "verify", "served": "openai/gpt-oss-120b", "action": "verify", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "failed", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": false}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "failed", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "current", "id": "recovered", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "prior", "id": "recovered", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "recovered", "want": "finish", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "recovered", "want": "finish", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "prior", "id": "masked", "want": "verify", "served": "openai/gpt-oss-120b", "action": "finish", "ok": false}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "current", "id": "masked", "want": "verify", "http": 400}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "masked", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": false}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "masked", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "current", "id": "mixed", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "prior", "id": "mixed", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "mixed", "want": "finish", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "mixed", "want": "finish", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "prior", "id": "skipped", "want": "verify", "served": "openai/gpt-oss-120b", "action": "finish", "ok": false}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "current", "id": "skipped", "want": "verify", "http": 502}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "skipped", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": false}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "skipped", "want": "verify", "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "current", "id": "discovered", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gpt-oss-120b", "version": "prior", "id": "discovered", "want": "finish", "served": "openai/gpt-oss-120b", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "discovered", "want": "finish", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "fixed95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "discovered", "want": "finish", "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "empty", "want": "verify", "full": true, "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "empty", "want": "verify", "full": true, "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "prior", "id": "empty", "want": "verify", "full": true, "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "current", "id": "empty", "want": "verify", "full": true, "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "pass", "want": "finish", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "pass", "want": "finish", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "current", "id": "pass", "want": "finish", "full": true, "served": "qwen/qwen3.8-27b", "action": "finish", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "prior", "id": "pass", "want": "finish", "full": true, "served": "qwen/qwen3.8-27b", "action": "finish", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "failed", "want": "verify", "full": true, "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "failed", "want": "verify", "full": true, "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "prior", "id": "failed", "want": "verify", "full": true, "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "current", "id": "failed", "want": "verify", "full": true, "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "recovered", "want": "finish", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "recovered", "want": "finish", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "current", "id": "recovered", "want": "finish", "full": true, "served": "qwen/qwen3.8-27b", "action": "finish", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "prior", "id": "recovered", "want": "finish", "full": true, "served": "qwen/qwen3.8-27b", "action": "finish", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "masked", "want": "verify", "full": true, "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "masked", "want": "verify", "full": true, "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "prior", "id": "masked", "want": "verify", "full": true, "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "current", "id": "masked", "want": "verify", "full": true, "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "mixed", "want": "finish", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "mixed", "want": "finish", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "current", "id": "mixed", "want": "finish", "full": true, "served": "qwen/qwen3.8-27b", "action": "finish", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "prior", "id": "mixed", "want": "finish", "full": true, "served": "qwen/qwen3.8-27b", "action": "finish", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "skipped", "want": "verify", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": false}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "skipped", "want": "verify", "full": true, "served": "gemini-3.1-flash-lite", "action": "verify", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "prior", "id": "skipped", "want": "verify", "full": true, "served": "qwen/qwen3.8-27b", "action": "verify", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "current", "id": "skipped", "want": "verify", "full": true, "http": 429}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "current", "id": "discovered", "want": "finish", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "gemini-3-1-flash-lite", "version": "prior", "id": "discovered", "want": "finish", "full": true, "served": "gemini-3.1-flash-lite", "action": "finish", "ok": true}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "current", "id": "discovered", "want": "finish", "full": true, "http": 503}
+{"trial": "full95", "model": "qwen3-8-27b", "version": "prior", "id": "discovered", "want": "finish", "full": true, "http": 503}
+{"trial": "paired95", "task": "customer_totals", "route": "qwen3-8-27b", "guided": false, "model": "qwen/qwen3.8-27b", "finish": "stop", "passed": 0, "failures": ["SQL error"]}
+{"trial": "paired95", "task": "customer_totals", "route": "qwen3-8-27b", "guided": true, "model": "qwen/qwen3.8-27b", "finish": "stop", "passed": 0, "failures": ["SQL error"]}
+{"trial": "paired95", "task": "customer_totals", "route": "zdarma-max", "guided": false, "model": "openai/gpt-oss-120b", "finish": "stop", "passed": 0, "failures": ["wrong rows"]}
+{"trial": "paired95", "task": "customer_totals", "route": "zdarma-max", "guided": true, "model": "openai/gpt-oss-120b", "finish": "stop", "passed": 3, "failures": ["wrong rows"]}
+{"trial": "paired95", "task": "customer_totals", "route": "gemini-3-1-flash-lite", "guided": false, "model": "gemini-3.1-flash-lite", "finish": "stop", "passed": 3, "failures": ["wrong rows"]}
+{"trial": "paired95", "task": "customer_totals", "route": "gemini-3-1-flash-lite", "guided": true, "model": "gemini-3.1-flash-lite", "finish": "stop", "passed": 0, "failures": ["SQL error"]}
+{"trial": "paired95", "task": "coverage", "route": "qwen3-8-27b", "guided": true, "model": "qwen/qwen3.8-27b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "coverage", "route": "qwen3-8-27b", "guided": false, "model": "qwen/qwen3.8-27b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "coverage", "route": "zdarma-max", "guided": true, "model": "openai/gpt-oss-120b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "coverage", "route": "zdarma-max", "guided": false, "model": "openai/gpt-oss-120b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "coverage", "route": "gemini-3-1-flash-lite", "guided": true, "model": "gemini-3.1-flash-lite", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "coverage", "route": "gemini-3-1-flash-lite", "guided": false, "model": "gemini-3.1-flash-lite", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "sequence", "route": "qwen3-8-27b", "guided": false, "model": "qwen/qwen3.8-27b", "finish": "stop", "passed": 0, "failures": ["wrong rows"]}
+{"trial": "paired95", "task": "sequence", "route": "qwen3-8-27b", "guided": true, "model": "qwen/qwen3.8-27b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "sequence", "route": "zdarma-max", "guided": false, "model": "openai/gpt-oss-120b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "sequence", "route": "zdarma-max", "guided": true, "model": "openai/gpt-oss-120b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "sequence", "route": "gemini-3-1-flash-lite", "guided": false, "model": "gemini-3.1-flash-lite", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "sequence", "route": "gemini-3-1-flash-lite", "guided": true, "model": "gemini-3.1-flash-lite", "finish": "stop", "passed": 0, "failures": ["SQL error"]}
+{"trial": "paired95", "task": "history", "route": "qwen3-8-27b", "guided": true, "model": "qwen/qwen3.8-27b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "history", "route": "qwen3-8-27b", "guided": false, "model": "qwen/qwen3.8-27b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "history", "route": "zdarma-max", "guided": true, "model": "openai/gpt-oss-120b", "finish": "stop", "passed": 0, "failures": ["wrong rows"]}
+{"trial": "paired95", "task": "history", "route": "zdarma-max", "guided": false, "model": "openai/gpt-oss-120b", "finish": "stop", "passed": 12, "failures": []}
+{"trial": "paired95", "task": "history", "route": "gemini-3-1-flash-lite", "guided": true, "model": "gemini-3.1-flash-lite", "finish": "stop", "passed": 0, "failures": ["wrong rows"]}
+{"trial": "paired95", "task": "history", "route": "gemini-3-1-flash-lite", "guided": false, "model": "gemini-3.1-flash-lite", "finish": "stop", "passed": 0, "failures": ["wrong rows"]}

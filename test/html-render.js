@@ -1,0 +1,58 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {app}=require('electron');
+app.setPath('userData',fs.mkdtempSync(path.join(require('os').tmpdir(),'czek-offline-')));
+app.on('window-all-closed',()=>{});
+const {render}=require('../src/htmlAudit');
+app.whenReady().then(async()=>{
+ const bad='<!doctype html><style>main{width:740px}</style><main><a href="#missing">link</a><script>window.ran=1</script><img src="https://example.invalid/x" onerror="window.ran=1"><form><label for="x">Name</label><input id="a"><button></button></form><footer id="a"></footer></main>';
+ const a=await render(bad,()=>[typeof window.ran,innerWidth,document.querySelectorAll('script,[onerror]').length]);
+ console.log(a);
+ assert.deepEqual(a.sample,['undefined',1440,0]);
+ for(const x of ['duplicate id','fragment','label does','missing associated','unnamed','accessible name','alt text','overflows'])assert.ok(a.issues.some(v=>v.includes(x)),x);
+ const good=await render('<a href="#ok">Jump</a><main id="ok"><label>Email<input type="email" name="email"></label><img alt=""><button aria-label="Send"></button></main>');
+ assert.deepEqual(good.issues,[]);
+ const ext=await render('<link rel="stylesheet" href="style.css"><div style="width:2900px">Hello</div>');
+ assert.equal(ext.layout,false);
+ assert.deepEqual(ext.issues,[]);
+ const big=await render('<style>@media(min-width:1000px){div{width:1900px}}</style><div>foo</div>');
+ assert.match(big.issues.join(),/1440px/);
+ const http=require('node:http');
+ const b=require('../src/browserMain').initBrowser({settings:()=>({}),ocWin:()=>null});
+ let calls=0;
+ const server=http.createServer(async(req,res)=>{
+   calls++;
+   assert.equal(req.url,'/czek/browser/render_check');
+   const chunks=[];for await(const c of req)chunks.push(c);
+   const report=await b.call('render_check',JSON.parse(Buffer.concat(chunks).toString()));
+   res.end(JSON.stringify(report));
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const root=app.getPath('userData'),file=path.join(root,'example.html');
+ const {CzekGuard}=await import('../src/guard/index.mjs');
+ const {inspectPage}=await import('../src/guard/render-check.mjs');
+ const url='http://127.0.0.1:'+server.address().port+'/czek/browser';
+ const hooks=await CzekGuard({directory:root},{browserUrl:url,look:false,search:false});
+ async function save(content,tool){
+   fs.writeFileSync(file,content);
+   const out={output:'saved'};
+   await hooks['tool.execute.after']({sessionID:'render',callID:tool,tool,args:{filePath:file,content}},out);
+   return out.output;
+ }
+ const broken=await save('<html><body>'+bad+'<a href="#">nav</a><article id="self"><a href="#self">Read more</a></article></body></html>','write');
+ assert.match(broken,/Local Chromium check/);
+ assert.match(broken,/destination/);
+ const second=await save('<html><body><article id="self"><a href="#self">Read more</a></article><a href="#stub">Read more</a><section id="stub">Placeholder...</section></body></html>','edit');
+ assert.match(second,/own preview/);assert.match(second,/placeholder text/);
+ assert.doesNotMatch(await save('<html><body><a href="#real">Open</a><article id="real">Complete</article></body></html>','multiedit'),/Local Chromium check/);
+ assert.equal(await inspectPage({url:url.replace('127.0.0.1','example.invalid'),root,file}), '');
+ assert.equal(await inspectPage({url,root:path.join(root,'none'),file}), '');
+ process.env.CZEK_RENDER_CHECK='0';
+ assert.equal(await inspectPage({url,root,file}), '');
+ assert.equal(calls,3);
+ assert.equal(b.state().url,'');
+ server.close();
+ console.log('Guard to hidden Chromium via loopback OK');
+ console.log('HTML render test OK');
+ app.exit(0);
+}).catch(e=>{console.error(e);app.exit(1)});

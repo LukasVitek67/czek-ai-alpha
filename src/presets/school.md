@@ -18,7 +18,6 @@ Help a secondary-school student finish a programming assignment by delivering cl
    - Readability (short variable names, no unnecessary nesting).
    - Presence of required comments.
 9. **Explain each step** – Write a concise Czech paragraph for every file: what the file contains, why the chosen approach works, and how the student could explain it to a teacher.
-10. **Finalize** – Commit the changes locally with `bash git add . && git commit -m "Finish assignment"` (only if a repo already exists). Do **not** push or create a remote.
 
 ## Quality bar
 - Code runs without errors on the student’s Windows Git Bash.
@@ -40,3 +39,4 @@ Help a secondary-school student finish a programming assignment by delivering cl
 - Adding unnecessary files or directories (e.g., `dist/`, `coverage/`).
 - Installing global npm packages or creating remote repositories without explicit user request.
 - Over-commenting or writing comments in English when the student expects Czech.
+- Committing, pushing or deploying unless the user asks.

@@ -10,6 +10,8 @@
     "test/guard.mjs",
     "test/guard-lazy.mjs",
     "test/guard-presets.mjs",
+    "test/guard-site.mjs",
+    "test/guard-photos.mjs",
     "test/brainstorm.js",
     "test/own-selector.js",
     "test/picker-projects.js",

@@ -464,8 +464,9 @@ const AGENT_TIPS = `# Working rules (added by Zdarma)
 - You can SEE a running desktop app with the \`look\` tool: it screenshots the app window and a vision model describes the layout and every visible problem. After any change to a GUI (native/egui, Tauri, Electron), start the app and call \`look\` with a concrete question about what you changed and what the user complained about. Fix what it reports and look again. Never say a GUI works, and never copy it to the user, without having looked at it.
 - Images the user sends reach you as text: the image is saved in the project (\`.czek/obrazky/…\`, path given) and a vision model describes it. Use the saved file when the task needs the image itself.
 
-## Self-check with the reviewer
-- After a non-trivial change or a finished feature, before telling the user it is done, use the task tool with subagent_type "reviewer" for an independent check; give it the request, the files you changed and what to verify. Fix everything it reports as FAIL, then you may re-check. For important or risky work launch BOTH "reviewer" and "reviewer-alt" in one message (two task calls) so two different models check in parallel; reconcile their findings. Don't call the reviewer for tiny edits.
+## Second opinion
+- The task tool has a read-only "reviewer" (and "reviewer-alt" on another model). It costs a full extra run, so use it when a mistake would be expensive and you cannot check the result yourself by running it. Give it the request, the changed files and what to verify.
+- A static web page you changed is opened and clicked through automatically after you finish; failures come back to you as a concrete list.
 `;
 
 // Počítač a uživatel (main.js → o.sysInfo). Živý záznam 14. 11.: model volal neexistující nástroj „ls“ a o
@@ -514,11 +515,11 @@ function installGuard() {
   fs.mkdirSync(dst, { recursive: true });
   // Všechny moduly guardu ze složky (dřív pevný seznam: nový soubor, který index.mjs importuje, se nezkopíroval → import
   // selhal a OpenCode nenačetl CELÝ guard – 6. 12. footyear.mjs: oc-guard 0/2. V app.asar readdirSync funguje.)
-  for (const f of fs.readdirSync(src).filter((n) => /\.(mjs|ps1)$/.test(n)).sort()) {
-    const body = fs.readFileSync(path.join(src, f), 'utf8');
+  for (const f of fs.readdirSync(src).filter((n) => /\.(mjs|ps1)$|^gamebase\.js$|\.json\.gz$/.test(n)).sort()) {
+    const body = fs.readFileSync(path.join(src, f)); // Buffer: rejstřík fotek je binární
     let cur = null;
-    try { cur = fs.readFileSync(path.join(dst, f), 'utf8'); } catch {}
-    if (cur !== body) fs.writeFileSync(path.join(dst, f), body);
+    try { cur = fs.readFileSync(path.join(dst, f)); } catch {}
+    if (!cur || !cur.equals(body)) fs.writeFileSync(path.join(dst, f), body);
   }
   copyTeacherKit();
   return path.join(dst, 'index.mjs').split(path.sep).join('/');

@@ -120,7 +120,7 @@ function readLog(rep) {
     if (process.env.ASKS_MODE === 'blank') {
       const len = await cdp.evaluate(rep.cdpPort, `127.0.0.1:${OC_PORT}`, "document.body ? (Object.defineProperty(document.body, 'innerText', { get() { return ''; }, configurable: true }), document.body.innerText.trim().length) : -1");
       console.log(`${s()} s: innerText přepískán → hlídač vidí prázdnou stránku (text=${len} → větev „prázdná", IT 70)`);
-    } else {
+    } else if (process.env.ASKS_MODE === 'hidden') {
       // IT 96 (dosažitelnost větve „prázdná" v produkci, open od IT 88/89): production-plausible prázdná
       // stránka BEZ stínu getteru – skutečný DOM stav (CSS display:none na obsah), innerText měří probe
       // reálně. Dva stavy v jednom běhu:
@@ -137,7 +137,10 @@ function readLog(rep) {
       const r2 = await diag(true);
       console.log(`${s()} s: CSS skrytí i vlastních prvků appky (extreme) → innerText ${r2.raw} | přispívají: ${JSON.stringify(r2.parts)}`);
       if (r1.raw === 0) console.log(`${s()} s: main-probe v reálném produkčním stavu vidí text=0 → větev „prázdná" (ocBlankSince, 20 s) se tam může spustit`);
-      else console.log(`${s()} s: základní innerText stále obsahuje text (${r1.raw}); hlídač odfiltruje vlastní ovládací prvky`);
+      else console.log(`${s()} s: main-probe v produkčním stavu vidí text=${r1.raw}≠0 → větev „prázdná" se tam nespustí; obnovu řeší renderer watch (45 s) / „bez výběru" (60 s) – která větev to potvrdí, viz řádek bloku dole`);
+    } else {
+      await cdp.evaluate(rep.cdpPort, `127.0.0.1:${OC_PORT}`, "location.href='about:blank'");
+      console.log(`${s()} s: stránka přenačtena na about:blank (nemocná)`);
     }
     let blocked = false;
     for (let i = 0; i < 90 && !blocked; i++) {

@@ -3,7 +3,7 @@
   "displayName": "czek-ai",
   "description": "Chat czek-ai přímo ve VS Code: agent OpenCode s free modely, presety, pravidla učitele, vlastní presety – a modely czek-ai i ve vestavěném chatu VS Code.",
   "version": "0.1.0",
-  "publisher": "student",
+  "publisher": "czek-ai",
   "private": true,
   "license": "SEE LICENSE IN README.md",
   "icon": "media/icon.png",

@@ -8,7 +8,7 @@ Improve the existing codebase by refactoring and optimizing performance while ke
 3. **Identify missing coverage** – invoke the **czek-testing** skill to list techniques (e.g., `nyc`, `jest --coverage`). Run the coverage tool, parse the report, and note uncovered functions or branches that will be touched by the upcoming changes.
 4. **Add minimal tests** – for each uncovered area, create a test file using the project's test framework. Keep tests focused on behavior, not implementation details. Run the suite again to confirm the new tests pass.
 5. **Load the refactor guide** – call the **czek-refactor** skill. Follow its checklist: extract pure functions, replace duplicated logic with helpers, apply consistent naming, and enforce lint rules.
-6. **Apply the first small refactor** – edit one file at a time, commit the change locally (no push), and run the test suite to ensure no regression.
+6. **Apply the first small refactor** – edit one file at a time, and run the test suite to ensure no regression.
 7. **Measure performance baseline** – use the **czek-performance** skill to select an appropriate benchmark (e.g., `benchmark.js`, `node --prof`, or `hyperfine` for CLI). Record the metric (ms, ops/sec).
 8. **Optimize the hot path** – profile with `node --inspect` or `grep` for CPU-intensive loops, replace inefficient constructs (e.g., `for...in` on arrays, unnecessary `await` in tight loops) with proven patterns (memoization, streaming, native methods).
 9. **Re-run benchmarks** – compare the new metric against the baseline; aim for ≥10 % improvement or a concrete target the user gave.
@@ -37,3 +37,4 @@ Improve the existing codebase by refactoring and optimizing performance while ke
 - Refactoring large chunks without intermediate test verification.
 - Relying on global npm installs or tools not already in the project.
 - Committing or pushing changes without explicit user instruction.
+- Committing, pushing or deploying unless the user asks.

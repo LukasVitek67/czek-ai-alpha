@@ -67,12 +67,10 @@ assert.strictEqual(msgs2[0].parts[0].state.output, originals[0].state.output, 'k
 assert.ok(msgs2[1].parts[0].state.output.includes('older read output trimmed'), 'killswitch: read se přesto krácí');
 delete process.env.ZDARMA_TRIM_SKILL;
 
-// Presety vyžadují celý seznam i se starým polem core.
+// Skills presetu jsou nabídka (seznam přidá presetSkillsBlock), ne povinné čtení; staré pole core nic nemění.
 const p = { name: 'Web design', skills: ['a', 'b', 'c', 'd'], core: ['a', 'b'], plan: 'PLAN' };
 const b = presetBlock(p);
-assert.match(b, /Follow the instructions for all preset skills: `a`, `b`, `c`, `d`\./);
-assert.doesNotMatch(b, /through the skill tool|one at a time/i, 'preloaded skills must not require sequential tool calls');
-assert.ok(b.endsWith('\n\n' + p.plan), 'keep the playbook after the complete skill list');
-assert.doesNotMatch(presetBlock({ ...p, skills: [] }), /all preset skills:/, 'no phantom skills from legacy core');
+assert.match(b, /guides are listed at the end/);
+assert.doesNotMatch(b, /Read every|Follow the instructions for all/);
 assert.equal(presetBlock({ ...p, core: null }), b);
 console.log('context-trim: ok');

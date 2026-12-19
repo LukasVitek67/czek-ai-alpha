@@ -62,9 +62,9 @@ async function run(oc, env, proj, port, upPort) {
     assert.ok(on.length >= 2, 'two agent requests: ' + on.length);
     for (const [i, sys] of on.entries()) {
       assert.match(sys, /How you work \(always on\)/, `request ${i + 1}: method in system prompt`);
-      assert.match(sys, /Skill router – load these automatically/, `request ${i + 1}: skill router in system prompt`);
-      assert.match(sys, /`czek-frontend`, `impeccable`, `ui-ux-pro-max`/, `request ${i + 1}: design skills routed`);
-      assert.match(sys, /Finish properly/, `request ${i + 1}: full method body`);
+      assert.match(sys, /## Skills\nA skill is a guide, not a required step/, `request ${i + 1}: skill router in system prompt`);
+      assert.match(sys, /`site_start` tool first \(real photos/, `request ${i + 1}: design skills routed`);
+      assert.match(sys, /Done means:/, `request ${i + 1}: full method body`);
       assert.match(sys, /Verification and coaching/, `request ${i + 1}: coaching in system prompt`);
     }
     oc.writeConfig(upPort + 1, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, agentTips: false, method: false, methodSkill: SKILL });
@@ -76,7 +76,7 @@ async function run(oc, env, proj, port, upPort) {
     // každý skill zmíněný ve směrovači existuje ve skills/ (jinak by ho agent nemohl načíst).
     // `tool `X`` ve směrovači je nástroj czek-guardu (browser/browser_js z 92f00d8), ne skill – regex by
     // jinak sebral `browser` a chtěl po něm bundle, který nikdy nebude (návod je v popisu nástroje, skill je web-reverse).
-    const routed = [...fs.readFileSync(SKILL, 'utf8').split('## Skill router')[1].replace(/tool `([a-z0-9_-]+)`/g, '').matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]);
+    const routed = [...(fs.readFileSync(SKILL, 'utf8').split('## Skills')[1].replace('`skill`', '').replace('`ROUTER.md`', '') + fs.readFileSync(path.join(path.dirname(SKILL), 'ROUTER.md'), 'utf8')).replace(/tool `([a-z0-9_-]+)`/g, '').matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]);
     const remote = new Set(require('../src/remoteSkills').manifest(path.join(__dirname, '..', 'skills')).map((x) => x.name)); // stahované na pozadí
     // OpenCode zná skill pod jménem z frontmatteru (`name:`), ne podle složky (6. 12.: vercel-* ve složkách bez předpony)
     const bundleDir = path.join(__dirname, '..', 'skills');

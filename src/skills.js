@@ -106,6 +106,18 @@ function manualOnly(dirs = [CLAUDE_SKILLS(), path.join(os.homedir(), '.agents', 
   return [...out].sort();
 }
 
+// Otisk zdrojové složky (jména, velikosti, časy): dev verze se mění z gitu bez změny čísla verze a dřív by v ní zůstaly staré skills.
+function sourceStamp(src) {
+  const h = require('crypto').createHash('sha1');
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = path.join(dir, e.name), r = `${rel}/${e.name}`;
+      if (e.isDirectory()) walk(p, r); else { const st = fs.statSync(p); h.update(`${r}|${st.size}|${Math.round(st.mtimeMs)}\n`); }
+    }
+  };
+  walk(src, ''); return h.digest('hex').slice(0, 16);
+}
+
 /**
  * @param {{bundleDir: string, targetDir: string, version: string, extra?: Array<{name: string, dir: string, version: string}>}} o
  *   extra = skills mimo balík (stažené na pozadí, src/remoteSkills.js) se svou verzí
@@ -127,13 +139,14 @@ function sync({ bundleDir, targetDir, version: appVersion, extra = [] }) {
         continue;
       }
       if (fs.existsSync(dst) && !mark) { out.push({ name, status: 'user', path: dst }); continue; }
-      if (mark && mark.version === version && hasSkill(targetDir, name)) { out.push({ name, status: 'ok', path: dst }); continue; }
+      const stamp = sourceStamp(src);
+      if (mark && mark.version === version && mark.stamp === stamp && hasSkill(targetDir, name)) { out.push({ name, status: 'ok', path: dst }); continue; }
       const existed = !!mark;
       fs.rmSync(dst, { recursive: true, force: true });
       fs.cpSync(src, dst, { recursive: true });
       fixPaths(dst, name);
       try { shortenDescription(path.join(dst, 'SKILL.md')); } catch {}
-      fs.writeFileSync(path.join(dst, MARK), JSON.stringify({ source: 'zdarma', version, at: new Date().toISOString() }));
+      fs.writeFileSync(path.join(dst, MARK), JSON.stringify({ source: 'zdarma', version, stamp, at: new Date().toISOString() }));
       out.push({ name, status: existed ? 'updated' : 'installed', path: dst });
     } catch (e) {
       out.push({ name, status: 'error', path: dst, error: e.message });

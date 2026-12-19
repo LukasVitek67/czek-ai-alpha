@@ -128,7 +128,7 @@ const sse = (model, text) => {
     const absent = tools(regular).filter((name) => !tools(native).includes(name));
     assert.deepEqual(absent, [], `Zen is missing tools: ${absent.join(', ')}`);
     assert.ok(['skill', 'css_inspect', 'bash'].every((name) => tools(native).includes(name)));
-    assert.ok([native, regular].every((r) => JSON.stringify(r.messages).includes('Specific test-only skill instructions.')));
+    assert.ok([native, regular].every((r) => JSON.stringify(r.messages).includes('- `preset-zen-test`: ')), 'preset nabízí svůj skill odkazem');
     mode = '403';
     const beforeTierFailure = calls.length;
     await tierPrompt('high');

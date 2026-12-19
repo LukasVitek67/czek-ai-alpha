@@ -27,7 +27,7 @@ assert.deepStrictEqual(loadPresets(path.join(dir, 'bad.json')), {});
 // 2) text do systémového promptu
 const b = presetBlock(p['web-design']);
 assert.match(b, /czek-ai preset: Web design/);
-assert.match(b, /`impeccable`, `ui-ux-pro-max`/);
+assert.match(b, /guides are listed at the end/);
 assert.match(b, /1\. Do the design thing\./);
 assert.ok(!presetBlock({ ...p['web-design'], skills: [] }).includes('skill tool'), 'bez skills žádná výzva k načítání');
 assert.ok(isTitleRequest(['You are a title generator. Output only a title.']) && !isTitleRequest(['You are OpenCode, the best coding agent.']));
@@ -41,7 +41,7 @@ for (const [root, name, body] of [
 ]) {
   const folder = path.join(root, name);
   fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(path.join(folder, 'SKILL.md'), `---\nname: ${name}\ndescription: hidden metadata\n---\n${body}\n`);
+  fs.writeFileSync(path.join(folder, 'SKILL.md'), `---\nname: ${name}\ndescription: What the guide is for. Second sentence with trigger words.\n---\n${body}\n`);
 }
 const h = await CzekGuard({}, { presetsFile: file, userSkills, search: false, look: false });
 const sys = async (sessionID) => { const o = { system: [BASE] }; await h['experimental.chat.system.transform']({ sessionID, model: {} }, o); return o.system; };
@@ -53,11 +53,12 @@ assert.strictEqual(s.length, 2, 'preset přidán');
 assert.strictEqual(s[0], BASE, 'základní prompt OpenCode zůstává');
 assert.match(s[1], /czek-ai preset: Web design[\s\S]*Do the design thing/);
 const edit = { sessionID: 's1', tool: 'write', callID: 'regression-write' };
-assert.match(s[1], /Preset skill: impeccable[\s\S]*Last line of design instructions/);
-assert.match(s[1], /Preset skill: ui-ux-pro-max[\s\S]*Last line of usability instructions/);
-assert.doesNotMatch(s[1], /hidden metadata/);
+assert.match(s[1], /- `impeccable`: [^\n]*\(/);
+assert.doesNotMatch(s[1], /Last line of design instructions/); // jen ukazatel, ne celý návod
+assert.match(s[1], /- `ui-ux-pro-max`: /);
+assert.match(s[1], /- `impeccable`: What the guide is for\. \(/); // jen první věta popisu
 await h['tool.execute.before'](edit, { args: {} });
-assert.match((await sys('s1'))[1], /Last line of usability instructions/);
+assert.match((await sys('s1'))[1], /- `ui-ux-pro-max`: /);
 assert.strictEqual((await sys('s1')).length, 2, 'i v dalších krocích téže relace');
 assert.strictEqual((await sys('s2')).length, 1, 'jiná relace bez presetu');
 const t = { system: ['You are a title generator. Output only a title.'] };
@@ -92,9 +93,9 @@ await msgC('c1', 'web-design');
 s = await sysC('c1');
 assert.strictEqual(s.length, 3, 'primární + 1 přidaný (duplicita primárního, neplatné a neznámé pryč)');
 assert.match(s[1], /czek-ai preset: Web design/);
-assert.match(s[2], /combined preset: Backend[\s\S]*"Web design" playbook wins[\s\S]*`api-design`[\s\S]*Build the API/);
+assert.match(s[2], /combined preset: Backend[\s\S]*"Web design" playbook wins[\s\S]*Build the API/);
 assert.match(s[2], /Preset skills unavailable in the installed library: api-design/);
-assert.equal(s.join('\n').match(/## Preset skill: impeccable/g).length, 1);
+assert.equal(s.join('\n').match(/- `impeccable`: /g).length, 1);
 await hc['tool.execute.before']({ sessionID: 'c1', tool: 'bash', callID: 'missing-skill' }, { args: { command: 'echo ready' } });
 // pending: rozepsaný chat → převezme 1. zpráva nové relace, další relace už ne (jen do 15 min)
 writeX({ sessions: {}, pending: { extras: ['game'], at: Date.now() } });

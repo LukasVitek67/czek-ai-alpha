@@ -22,8 +22,12 @@ export function outputRules(agent, extras, file = PRESETS_FILE) {
 
 export const PRESETS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'presets.json');
 
-/** Include the complete installed instructions even after compaction or a model switch. */
-export function presetSkillsBlock(names, file = PRESETS_FILE, userSkills = process.env.ZDARMA_CLAUDE_SKILLS || path.join(os.homedir(), '.claude', 'skills')) {
+/**
+ * Skills presetu: ukazatele (jméno, k čemu je, cesta), návod si model otevře, až když ho potřebuje. Od 0.15.83 šly do
+ * KAŽDÉHO kroku celé návody všech skills (Web design 105 kB, celý prompt 144 kB) – měření v docs/research/2026-12-19-kvalita.
+ * full = dřívější chování (A/B).
+ */
+export function presetSkillsBlock(names, file = PRESETS_FILE, userSkills = process.env.ZDARMA_CLAUDE_SKILLS || path.join(os.homedir(), '.claude', 'skills'), full = false) {
   const roots = [path.resolve(path.dirname(file), '..', '..', 'skills'), userSkills, path.join(os.homedir(), '.agents', 'skills')];
   const loaded = [];
   const missing = [];
@@ -35,7 +39,8 @@ export function presetSkillsBlock(names, file = PRESETS_FILE, userSkills = proce
         const doc = fs.readFileSync(path.join(directory, 'SKILL.md'), 'utf8');
         const body = doc.replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').trim();
         if (!body) continue;
-        loaded.push(`## Preset skill: ${name}\nBase directory: ${directory}\n\n${body}`);
+        const about = (/^description:\s*(?:[>|][-+]?\s*\r?\n\s+)?(.+)$/m.exec(doc.slice(0, 4000))?.[1] || '').replace(/^["']|["']$/g, '').split(/(?<=[.!?])\s|\s[-–]\s(?=Use\b)/)[0].slice(0, 140);
+        loaded.push(full ? `## Preset skill: ${name}\nBase directory: ${directory}\n\n${body}` : `- \`${name}\`: ${about} (${directory})`);
         found = true;
         break;
       } catch {}
@@ -43,8 +48,9 @@ export function presetSkillsBlock(names, file = PRESETS_FILE, userSkills = proce
     if (!found) missing.push(name);
   }
   return [
-    loaded.length ? 'The complete instructions for the installed preset skills follow. Read and apply every one. Use the skill tool only if you need to open a skill separately.' : '',
-    ...loaded,
+    loaded.length && !full ? `Guides available for this preset. Open one with the skill tool only when it would change what you do next; one or two are usually enough. Nothing blocks you from working without them.\n${loaded.join('\n')}` : '',
+    loaded.length && full ? 'The complete instructions for the installed preset skills follow. Read and apply every one. Use the skill tool only if you need to open a skill separately.' : '',
+    ...(full ? loaded : []),
     missing.length ? `Preset skills unavailable in the installed library: ${missing.join(', ')}. Continue with the instructions available and mention any missing skill that affects the result.` : '',
   ].filter(Boolean).join('\n\n');
 }
@@ -71,7 +77,7 @@ export function loadPresets(file = PRESETS_FILE) {
 export function presetBlock(p) {
   const list = (a) => a.map((s) => '`' + s + '`').join(', ');
   const skills = !p.skills.length ? ''
-    : `Follow the instructions for all preset skills: ${list(p.skills)}. `;
+    : `Its guides are listed at the end. `;
   // Plány píše model (tools/presets-generate.js) a občas napíše, že skill něco „spustí / vygeneruje / nahlásí“ – skill je
   // ale jen návod. Jedna věta to srovná pro všechny plány bez ohledu na formulaci.
   return `# czek-ai preset: ${p.name}\nThe user started this chat with the "${p.name}" preset. ${skills}Then work by the playbook below; it takes priority over generic habits, but explicit instructions from the user always win. Skills are instructions you read and then follow yourself: wherever the playbook says a skill runs, scaffolds, reviews or reports something, do that work yourself as the skill describes.\n\n${p.plan}`;
@@ -115,7 +121,7 @@ export function extrasOf(state, sessionID, adopted) {
 export function extraBlock(p, primary) {
   const names = (a) => a.map((s) => '`' + s + '`').join(', ');
   const skills = !p.skills.length ? ''
-    : `Follow the instructions for all additional skills: ${names(p.skills)}. `;
+    : `Its guides are listed at the end. `;
   const lead = primary
     ? `The user combined the "${primary.name}" preset with "${p.name}". Follow both playbooks together; where they conflict, the "${primary.name}" playbook wins.`
     : `The user added the "${p.name}" preset to this chat. Follow its playbook below.`;

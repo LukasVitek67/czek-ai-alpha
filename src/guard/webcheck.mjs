@@ -1,0 +1,240 @@
+// Kontrola hotového webu: když agent skončí a v zadání měnil statickou stránku, czek-ai ji skrytě otevře ve skutečném
+// prohlížeči, skutečnou myší proklikne tlačítka a agentovi vrátí jen konkrétní selhání (nejvýš MAX_ROUNDS kol).
+// Proč: rozbor chatů 19. 12. – nejčastější stížnost „tlačítko nefunguje“ / „stále nefunguje“ po tom, co agent hlásil
+// hotovo. Zásada (Anthropic, Unhobbling agent harnesses, 8. 12. 2026): místo obecného „ověř si to“ kontrola proti
+// jasnému cíli, konkrétní chyby zpět a omezený počet pokusů.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { openBrowser, findBrowser } from './cdp.mjs';
+
+export const MAX_ROUNDS = 3;
+const SKIP = /^(node_modules|\.git|\.czek|\.claude|\.opencode|dist|build|target|vendor|\.next|\.venv|__pycache__)$/i;
+const TYPES = { '.html': 'text/html', '.htm': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.wasm': 'application/wasm', '.woff2': 'font/woff2' };
+
+/** Webové soubory změněné od `since` (i ty, které agent zapsal přes bash). */
+export function changedWebFiles(dir, since, { max = 4000, depth = 4 } = {}) {
+  const out = [];
+  let n = 0;
+  (function walk(d, k) {
+    let list;
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const f of list) {
+      if (++n > max) return;
+      const p = path.join(d, f.name);
+      if (f.isDirectory()) { if (k < depth && !SKIP.test(f.name)) walk(p, k + 1); } else if (/\.(html?|css|m?js)$/i.test(f.name)) { try { if (fs.statSync(p).mtimeMs >= since) out.push(p); } catch {} }
+    }
+  })(dir, 0);
+  return out;
+}
+
+/** Stránky, které se mají zkusit: změněné .html, jinak index.html nejblíž změněnému .css/.js. Projekt s buildem = nic. */
+export function pagesOf(dir, files) {
+  const pages = new Set(files.filter((f) => /\.html?$/i.test(f)));
+  if (!pages.size) {
+    for (const f of files) for (let d = path.dirname(f); ; d = path.dirname(d)) {
+      const i = path.join(d, 'index.html');
+      if (fs.existsSync(i)) { pages.add(i); break; }
+      if (path.relative(dir, d) === '' || path.dirname(d) === d) break;
+    }
+  }
+  const built = (f) => {
+    for (let d = path.dirname(f); ; d = path.dirname(d)) {
+      try { const j = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')); const dep = { ...j.dependencies, ...j.devDependencies }; return ['vite', 'next', 'react-scripts', 'astro', 'webpack', 'parcel', '@angular/core', '@sveltejs/kit', 'electron', '@tauri-apps/cli'].some((x) => x in dep); } catch {}
+      if (path.relative(dir, d) === '' || path.dirname(d) === d) return false;
+    }
+  };
+  return [...pages].filter((f) => !built(f) && !/\{%|\{\{\s*[\w.]+\s*\}\}|<\?php/.test(read(f))).sort((a, b) => (path.basename(b) === 'index.html') - (path.basename(a) === 'index.html') || a.length - b.length).slice(0, 3);
+}
+const read = (f) => { try { return fs.readFileSync(f, 'utf8').slice(0, 2e6); } catch { return ''; } };
+
+function serve(root) {
+  const s = http.createServer((q, r) => {
+    let p;
+    try { p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); } catch { r.writeHead(400).end(); return; }
+    if (path.relative(root, p).startsWith('..')) { r.writeHead(403).end(); return; }
+    try { if (fs.statSync(p).isDirectory()) p = path.join(p, 'index.html'); const b = fs.readFileSync(p); r.writeHead(200, { 'content-type': TYPES[path.extname(p).toLowerCase()] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
+  });
+  return new Promise((ok) => s.listen(0, '127.0.0.1', () => ok({ port: s.address().port, close: () => s.close() })));
+}
+
+// viditelné ovládací prvky; popis = text, jak ho vidí uživatel
+// (tlačítko, které by odeslalo formulář na cizí adresu, se nemačká)
+const CONTROLS = `[...document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a[onclick]')].map((e,i)=>{e.dataset.czekI=i;return e}).filter(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>3&&r.height>3&&s.visibility!=='hidden'&&s.display!=='none'&&!e.disabled&&e.getAttribute('aria-disabled')!=='true'&&!/^(https?:|mailto:|\\/\\/)/i.test((e.getAttribute('formaction')||e.form?.getAttribute('action')||''))&&e.checkVisibility({opacityProperty:true})}).map(e=>({i:+e.dataset.czekI,t:(e.innerText||e.value||e.getAttribute('aria-label')||e.id||e.className||'').toString().trim().replace(/\\s+/g,' ').slice(0,40)}))`;
+const START = /start|play|begin|enter|launch|continue|hrát|hraj|začít|zač[ií]n|vstoup|spustit|pokračovat|nová hra/i;
+// vyplní viditelná pole rozumnými hodnotami a vrátí odesílací tlačítko (vyhledávání a cizí adresy ne)
+const FILL = `(()=>{const f=document.forms[INDEX];if(!f||!f.checkVisibility()||f.role==='search'||f.querySelector('[type=search],[type=password],[type=file]'))return null;const act=f.getAttribute('action');if(act&&/^(https?:|mailto:|\\/\\/)/i.test(act))return null;const b=[...f.querySelectorAll('button,[type=submit]')].find(b=>(b.type||'submit')==='submit'&&!b.disabled);if(!b||![...f.elements].some(e=>/^(text|email|tel|textarea|date|number|select-one)$/.test(e.type)))return null;
+const d=new Date(Date.now()+3*864e5),day=d.toISOString().slice(0,10),V={email:'jana@example.com',tel:'+420777123456',date:day,time:'17:00','datetime-local':day+'T17:00',month:day.slice(0,7),url:'https://example.com',color:'#336699'};
+for(const e of f.elements){if(e.disabled||e.readOnly||!e.type||/^(hidden|submit|button|reset|fieldset|output)$/.test(e.type)||!e.checkVisibility())continue;if(e.type==='select-one'){const o=[...e.options].find(o=>o.value&&!o.disabled);if(o)e.value=o.value}else if(e.type==='checkbox'||e.type==='radio')e.checked=true;else{let v=V[e.type];if(e.type==='number'||e.type==='range')v=String(Math.max(+e.min||1,1));if(e.type==='date'&&e.max&&v>e.max)v=e.max;Object.getOwnPropertyDescriptor(e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(e,v??'Jana Nováková')}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}
+b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();window.__czekForm=true;return{x:r.x+r.width/2,y:r.y+r.height/2,t:(b.innerText||b.value||'').trim().slice(0,40),text:document.body.innerText}})()`;
+const name = (e) => `"${e.t || 'button without text'}"`;
+const uniq = (a) => [...new Set(a)];
+
+// Prvek po skutečném kliknutí: zakrytý jiným prvkem / bez obsluhy a bez účinku / chyba
+async function tryControl(page, c) {
+  const before = page.events.errors.length;
+  const at = await page.eval(`(()=>{const e=document.querySelector('[data-czek-i="${c.i}"]');if(!e)return null;e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect();const x=Math.min(Math.max(r.x+r.width/2,1),innerWidth-2),y=Math.min(Math.max(r.y+r.height/2,1),innerHeight-2);const h=document.elementFromPoint(x,y);const ok=h&&(e.contains(h)||h.contains(e)&&!!h.closest('button,label,[role=button]')||h.shadowRoot);return{x,y,cover:ok?null:(h?h.tagName.toLowerCase()+(h.id?'#'+h.id:h.className&&typeof h.className==='string'?'.'+h.className.trim().split(/\\s+/)[0]:''):'nothing'),inForm:!!e.closest('form'),link:e.tagName==='A'&&!!e.getAttribute('href'),decl:e.hasAttribute('popovertarget')||e.hasAttribute('commandfor')}})()`);
+  if (!at) return null;
+  if (at.cover) return `The button ${name(c)} cannot be clicked: another element (${at.cover}) covers it.`;
+  await page.eval(`(()=>{window.__czekM=0;window.__czekO?.disconnect();window.__czekO=new MutationObserver(()=>window.__czekM++);window.__czekO.observe(document,{subtree:true,childList:true,attributes:true,characterData:true});window.__czekU=location.href+scrollY})()`);
+  const handled = at.inForm || at.link || at.decl || await page.hasListener(`document.querySelector('[data-czek-i="${c.i}"]')`);
+  await page.click(at.x, at.y);
+  await page.wait(250);
+  const errs = page.events.errors.slice(before);
+  if (errs.length) return `Clicking ${name(c)} throws: ${errs[0]}`;
+  if (!handled && !page.events.dialogs.length && !(await page.eval('window.__czekM>0||location.href+scrollY!==window.__czekU').catch(() => true))) return `The button ${name(c)} does nothing: no click handler is attached to it.`;
+  return null;
+}
+
+/** Zkontroluje jednu stránku. Vrací seznam konkrétních selhání (anglicky, pro model). */
+export async function checkPage(browser, file, { direct = true } = {}) {
+  const problems = [];
+  let srv = null, url = pathToFileURL(file).href;
+  let page = await browser.newPage();
+  const open = async () => { await page.goto(url); await page.wait(900); };
+  try {
+    await open();
+    // moduly / fetch z disku prohlížeč zakazuje: zkusit přes http a podle toho poradit
+    if ([...page.events.errors, ...page.events.failed].some((e) => /CORS policy|origin 'null'|Failed to fetch|ERR_FAILED|URL scheme "file"/i.test(e))) {
+      if (direct) problems.push('Opened directly from disk (double-click on the file) the page does not work: the browser blocks ES modules and fetch() on file://. Use classic <script> tags and inline data so it works without a server.');
+      await page.close();
+      srv = await serve(path.dirname(file));
+      url = `http://127.0.0.1:${srv.port}/${encodeURIComponent(path.basename(file))}`;
+      page = await browser.newPage();
+      await open();
+    }
+    const missing = () => page.events.failed.filter((f) => !/favicon|ERR_ABORTED|ERR_(INTERNET|NAME|CONNECTION|ADDRESS|NETWORK|TIMED|PROXY|CERT)/.test(f) && (/^file:|127\.0\.0\.1/.test(f) || /HTTP (4|5)\d\d/.test(f)));
+    for (const e of uniq(page.events.errors).slice(0, 4)) problems.push(`JavaScript error on load: ${e}`);
+    for (const f of uniq(missing()).slice(0, 5)) problems.push(`File not loaded: ${f.replace(/^file:\/\/\/\S*\//, '').replace(/^http:\/\/127\.0\.0\.1:\d+\//, '')}`);
+    const blank = await page.eval(`!document.body||(!document.body.innerText.trim()&&!document.querySelector('canvas,svg,img,video,iframe'))`);
+    if (blank) problems.push('The page is empty: nothing is visible after it loads.');
+
+    // slabší modely občas vloží čínský znak doprostřed latinky („měnící se龘“); stránka psaná znakově se nehlásí
+    const stray = await page.eval(`(()=>{const t=document.body?.innerText||'',re=/[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}]/gu,n=(t.match(re)||[]).length;if(!n||n>12||n>Math.max(3,t.length*.02))return [];return t.split('\\n').filter(l=>l.match(re)&&/\\p{Script=Latin}{2}/u.test(l)).map(l=>l.trim().slice(0,80)).slice(0,3)})()`);
+    if (stray.length) problems.push(`Stray foreign characters in the text: ${stray.map((t) => `"${t}"`).join(', ')}`);
+
+    // nečitelný text: jen prvky s vlastním neprůhledným pozadím bez obrázku (jinde se podklad nedá určit jistě)
+    const faint = await page.eval(`(()=>{const x=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d',{willReadFrequently:true});const rgb=c=>{x.clearRect(0,0,1,1);x.fillStyle='#000';x.fillStyle=c;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data]};const L=c=>{const[r,g,b]=c.slice(0,3).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};const out=[];for(const e of document.querySelectorAll('body *')){const s=getComputedStyle(e);if(s.backgroundColor==='rgba(0, 0, 0, 0)'||s.backgroundImage!=='none'||!e.checkVisibility({opacityProperty:true,visibilityProperty:true})||e.disabled||s.webkitTextFillColor!==s.color||s.backgroundClip==='text')continue;const t=[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join('').trim();if(t.length<2||e.getBoundingClientRect().width<8)continue;const a=rgb(s.backgroundColor),b=rgb(s.color);if(a[3]<255||b[3]<255)continue;const p=L(a),q=L(b),k=(Math.max(p,q)+.05)/(Math.min(p,q)+.05);if(k<2)out.push('"'+t.slice(0,30)+'" (contrast '+k.toFixed(1)+':1)')}return [...new Set(out)].slice(0,3)})()`);
+    if (faint.length) problems.push(`Unreadable text, almost the same colour as its background: ${faint.join(', ')}. Aim for at least 4.5:1.`);
+
+    // tlačítka: každé na čerstvě načtené stránce, „Start“ první
+    const list = blank ? [] : (await page.eval(CONTROLS)).filter((c) => !/^[\d.,+\-−–*×x÷/=()%^]$/.test(c.t)); // klávesy kalkulačky zkouší calcCheck příkladem
+    const picked = [...list.filter((c) => START.test(c.t)), ...list.filter((c) => !START.test(c.t))].filter((c, i, a) => a.findIndex((x) => x.t === c.t) === i).slice(0, 12);
+    for (const c of picked) {
+      await page.goto(url); page.events.errors.length = 0; page.events.dialogs.length = 0;
+      await page.wait(350); await page.eval(CONTROLS);
+      const r = await tryControl(page, c);
+      if (r) problems.push(r);
+      if (problems.length > 8) break;
+    }
+    if (!blank && problems.length < 6) problems.push(...await calcCheck(page, url));
+    // web založený nástrojem site_start: stažené fotky, které na stránce nejsou (model na ně rád zapomene)
+    const idle = blank ? [] : unusedPhotos(path.dirname(file));
+    if (idle.length) problems.push(`Photos were prepared but the page does not use them: ${idle.join(', ')}. Put them in: a \`section class="half"\` with a photo beside text, or \`section class="photos"\`.`);
+    if (!blank) problems.push(...await page.eval(LOOKS));
+    const stock = blank ? [] : stockPhotos(path.dirname(file));
+    if (stock.length) for (const h of await page.eval(OWN_WORK.replace('NAMES', JSON.stringify(stock)))) problems.push(`Under "${h}" there are stock photos, so visitors would take them for this business's own work or people. Add a short visible note to that section (in Czech "Ilustrační foto"), or use text there instead.`);
+    // formuláře: vyplnit, odeslat, něco se musí viditelně stát (formulář na cizí adresu se neodesílá)
+    const forms = blank ? 0 : await page.eval(`document.forms.length`);
+    for (let i = 0; i < Math.min(forms, 2); i++) {
+      await page.goto(url); page.events.errors.length = 0; page.events.dialogs.length = 0; await page.wait(400);
+      const f = await page.eval(FILL.replace('INDEX', i));
+      if (!f) continue;
+      await page.click(f.x, f.y); await page.wait(1600);
+      const label = `"${f.t || 'submit'}"`, errs = page.events.errors.slice(0, 1);
+      if (errs.length) { if (!problems.some((p) => p.includes(errs[0]))) problems.push(`Submitting the filled form with ${label} throws: ${errs[0]}`); continue; }
+      if (page.events.dialogs.length) continue;
+      const r = await page.eval(`({same:window.__czekForm===true,text:document.body.innerText,invalid:(()=>{const e=document.forms[${i}]?.querySelector(':invalid');return e?(e.name||e.id||e.type):null})()})`);
+      if (r.same && r.invalid) continue; // pole, které neumíme vyplnit správně → nehlásit
+      if (r.same ? r.text === f.text : r.text.trim() === f.text.trim()) problems.push(`Submitting the filled form with ${label} ${r.same ? 'does nothing visible' : 'only reloads the page'}: show a clear confirmation (and keep it on screen).`);
+    }
+    // hra / scéna na plátně: po startu běží, něco je vidět a nepadá
+    if (await page.eval(`[...document.querySelectorAll('canvas')].some(c=>c.width*c.height>40000)||/new\\s+(THREE\\.)?WebGL(1)?Renderer/.test(document.documentElement.innerHTML)`)) {
+      await page.goto(url); page.events.errors.length = 0; await page.wait(1200);
+      const s = (await page.eval(CONTROLS)).find((c) => START.test(c.t));
+      if (s) await tryControl(page, s);
+      await page.wait(1800);
+      for (const k of ['w', 'ArrowUp', 'd']) await page.key(k, { hold: 250 });
+      await page.wait(600);
+      for (const e of uniq(page.events.errors).slice(0, 2)) if (!problems.some((p) => p.includes(e))) problems.push(`JavaScript error ${s ? `after clicking ${name(s)} and pressing movement keys` : 'while running'}: ${e}`);
+      if (s && (await page.eval(CONTROLS)).some((c) => c.t === s.t) && !problems.some((p) => p.includes(name(s)))) problems.push(`After clicking ${name(s)} the start screen stays visible, so the game does not start.`);
+      const shades = await browser.shades(await page.shot());
+      if (shades < 8) problems.push(`The canvas shows almost a single colour after start (${shades} distinct shades), so the player sees nothing. Check the camera, lights and the render loop.`);
+    }
+    // odkazy v rámci stránky, mobil, obsah schovaný animací
+    await page.goto(url); await page.wait(400);
+    const dead = await page.eval(`[...new Set([...document.querySelectorAll('a[href^="#"]')].filter(a=>{const h=decodeURIComponent(a.getAttribute('href').slice(1));return h&&h!=='top'&&!document.getElementById(h)&&!document.getElementsByName(h).length&&!h.startsWith('/')}).map(a=>a.getAttribute('href')))].slice(0,6)`);
+    if (dead.length) problems.push(`Links point to sections that do not exist: ${dead.join(', ')}`);
+    const hidden = await page.eval(`(async()=>{for(let y=0;y<Math.min(document.documentElement.scrollHeight,15000);y+=500){scrollTo(0,y);await new Promise(r=>setTimeout(r,90))}await new Promise(r=>setTimeout(r,1100));const o=e=>{let v=1;for(let x=e;x;x=x.parentElement)v*=+getComputedStyle(x).opacity;return v};return [...document.querySelectorAll('main h1,main h2,main h3,main p,section h2,section h3,section p')].filter(e=>e.innerText.trim()&&e.offsetParent&&!e.closest('[aria-hidden=true],dialog,[role=dialog],[inert]')&&o(e)<.05).map(e=>e.innerText.trim().slice(0,40)).slice(0,3)})()`, 15000).catch(() => []);
+    if (hidden.length >= 2) problems.push(`Text stays invisible (opacity 0) even after scrolling to it: ${hidden.map((t) => `"${t}"`).join(', ')}. Content must be visible without the animation.`);
+    await page.size(375, 812, true); await page.goto(url); await page.wait(500);
+    const wide = await page.eval(`(()=>{const w=document.documentElement;if(!document.querySelector('meta[name=viewport]'))return 'no viewport';if(w.scrollWidth<=innerWidth+2)return null;const e=[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+2).sort((a,b)=>b.getBoundingClientRect().right-a.getBoundingClientRect().right)[0];return w.scrollWidth+' px, caused by '+(e?e.tagName.toLowerCase()+(e.id?'#'+e.id:typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\\s+/)[0]:''):'?')})()`);
+    if (wide === 'no viewport') problems.push('The page has no <meta name="viewport" content="width=device-width, initial-scale=1">, so it is tiny on a phone.');
+    else if (wide) problems.push(`On a 375 px wide phone the page scrolls sideways (${wide}).`);
+  } finally { await page.close().catch(() => {}); srv?.close(); }
+  return uniq(problems).slice(0, 8);
+}
+
+/** Celá kontrola po dokončení; null = není co nebo čím kontrolovat. */
+/** Jména volných fotek, které do projektu dal nástroj photos / site_start. */
+export function stockPhotos(dir) { try { return [...fs.readFileSync(path.join(dir, 'images', 'FOTKY.txt'), 'utf8').matchAll(/^([\w-]+\.jpg): /gm)].map((m) => m[1]); } catch { return []; } }
+/** Kalkulačka (tlačítka 0–9, + a =): opravdu na ní spočítá 7 + 8 a 0,1 + 0,2. */
+async function calcCheck(page, url) {
+  const KEYS = `(()=>{const o={};for(const e of document.querySelectorAll('button,input[type=button],[role=button],[onclick]')){const t=(e.innerText||e.value||'').trim(),r=e.getBoundingClientRect();if(t&&t.length<4&&r.width>8&&!(t in o))o[t]=[r.x+r.width/2,r.y+r.height/2]}return o})()`;
+  await page.goto(url); page.events.errors.length = 0; await page.wait(300);
+  const keys = await page.eval(KEYS), dot = keys['.'] ? '.' : keys[','] ? ',' : null;
+  if (!keys['='] || !keys['+'] || ![...'0123456789'].every((d) => keys[d])) return [];
+  const run = async (seq) => { await page.goto(url); await page.wait(300); for (const k of seq) { const q = (await page.eval(KEYS))[k]; if (q) await page.click(...q); await page.wait(40); } await page.wait(150); return page.eval(`document.body.innerText+' '+[...document.querySelectorAll('input:not([type=button]),output,textarea')].map(e=>e.value||'').join(' ')`); };
+  const out = [], a = await run(['7', '+', '8', '=']);
+  if (!/(^|\D)15(\D|$)/.test(a)) {
+    // proč: chyba z kliknutí (nejčastěji onclick="f(\\'7\\')" – v HTML se uvozovky neescapují)
+    const err = page.events.errors[0], esc = await page.eval(`[...document.querySelectorAll('[onclick]')].filter(e=>/\\\\['"]/.test(e.getAttribute('onclick'))).length`);
+    return ['This is a calculator, but clicking 7 + 8 = does not show 15.' + (err ? ` Error on click: ${err}.` : '') + (esc ? ` ${esc} onclick attributes contain \\' with a backslash. HTML needs plain quotes: onclick="add('7')".` : '')];
+  }
+  if (!dot) out.push('The calculator has no decimal point key, so 0.5 cannot be entered with the mouse.');
+  else { const b = await run(['0', dot, '1', '+', '0', dot, '2', '=']); if (/0{6,}\d/.test(b)) out.push('0.1 + 0.2 shows 0.30000000000000004. Round the result, for example Number(x.toPrecision(12)).'); else if (!/0[.,]3(\D|$)/.test(b)) out.push('Clicking 0.1 + 0.2 = does not show 0.3.'); }
+  return out;
+}
+// co na stránce vidí člověk, ale ne měření funkcí: text splývající s pozadím, text přes text, fotka jako úzký pruh, jedna fotka pořád dokola
+const LOOKS = `(()=>{const file=u=>{try{return u.startsWith('data:')?'embedded in the page':decodeURIComponent(u.split('/').pop()).slice(0,60)}catch{return 'image'}};const out=[],seen=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>4&&r.height>4&&s.visibility!=='hidden'&&s.display!=='none'&&e.checkVisibility?.({opacityProperty:true})!==false};
+const q=t=>'"'+t.trim().replace(/\\s+/g,' ').slice(0,40)+'"';
+const imgs=[...document.images].filter(i=>i.naturalWidth>300&&seen(i));
+const n={};for(const i of imgs)n[i.currentSrc]=(n[i.currentSrc]||0)+1;
+for(const [s,c] of Object.entries(n))if(c>2)out.push('The photo '+file(s)+' is on the page '+c+' times. Use it once; get other photos or replace the rest with text.');
+const thin=imgs.filter(i=>{const r=i.getBoundingClientRect();return r.height>200&&r.width<r.height/3.2||r.width>400&&r.height<40});
+if(thin.length)out.push(thin.length+' photo(s) are squeezed into a narrow strip ('+thin.slice(0,2).map(i=>file(i.currentSrc)+' '+Math.round(i.getBoundingClientRect().width)+'x'+Math.round(i.getBoundingClientRect().height)).join(', ')+'). Fix the layout of that section.');
+const ctx=new OffscreenCanvas(1,1).getContext('2d',{willReadFrequently:true}),rgba=c=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=c;ctx.fillRect(0,0,1,1);const d=ctx.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]};
+const lum=c=>{const f=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
+const texts=[...document.querySelectorAll('h1,h2,h3,h4,p,li,a,button,label,small,span,em,i,dt,dd,td,th,b,strong,figcaption,label')].filter(e=>[...e.childNodes].some(x=>x.nodeType===3&&x.data.trim().length>2)&&seen(e)).slice(0,600);
+const bad=[];for(const e of texts){let op=1,bg=null,skip=false;for(let x=e;x;x=x.parentElement){const s=getComputedStyle(x);if(s.backgroundImage!=='none'||s.backdropFilter!=='none'&&s.backdropFilter||s.mixBlendMode!=='normal'){skip=true;break}const b=rgba(s.backgroundColor);if(b[3]>.98){bg=b;break}if(b[3]>.02||s.position==='absolute'||s.position==='fixed'){skip=true;break}op*=+s.opacity}
+if(skip||getComputedStyle(e).webkitBackgroundClip==='text'||e.disabled)continue;bg=bg||[255,255,255,1];const c=rgba(getComputedStyle(e).color),a=c[3]*op,m=[0,1,2].map(i=>c[i]*a+bg[i]*(1-a)),l1=lum(m),l2=lum(bg),k=(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);
+const r=e.getBoundingClientRect();if(k<2.6&&!imgs.some(i=>{const b=i.getBoundingClientRect();return b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top}))bad.push([e,k])}
+if(bad.length)out.push('Text almost invisible against its background (contrast '+bad[0][1].toFixed(1)+':1, needs 4.5): '+bad.slice(0,3).map(([e])=>q(e.innerText)).join(', ')+(bad.length>3?' and '+(bad.length-3)+' more':'')+'.');
+const box=e=>{const g=document.createRange();g.selectNodeContents(e);return [...g.getClientRects()].filter(r=>r.width>6&&r.height>6)};
+const flow=[...new Set(texts.map(e=>{while(getComputedStyle(e).display==='inline'&&e.parentElement)e=e.parentElement;return e}))].filter(e=>{for(let x=e;x&&x!==document.body;x=x.parentElement){const p=getComputedStyle(x).position;if(p==='fixed'||p==='sticky'||p==='absolute')return false}return getComputedStyle(e).display!=='inline'}).slice(0,250).map(e=>[e,box(e)]);
+o:for(let i=0;i<flow.length;i++)for(let j=i+1;j<Math.min(flow.length,i+9);j++){const [a,A]=flow[i],[b,B]=flow[j];if(a.contains(b)||b.contains(a))continue;for(const r of A)for(const s of B){const w=Math.min(r.right,s.right)-Math.max(r.left,s.left),h=Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top);if(w>12&&h>Math.min(r.height,s.height)*.45){out.push('Text overlaps other text: '+q(a.innerText)+' and '+q(b.innerText)+'. Fix the layout of that section.');break o}}}
+return out})()`;
+const OWN_WORK = `(()=>{const n=NAMES,re=/naš(e|í|ich|i)\\s+(prác|realizac|zakáz|výrob|projekt|tým|lid)|ukázk[ya]\\s+(naší\\s+)?(prác|realizac|tvorby)|^realizace|^reference|portfolio|z naší dílny|our (work|team|projects)/i;return [...document.querySelectorAll('h2,h3')].filter(h=>{if(!re.test(h.innerText.trim()))return false;const s=h.closest('section')||h.parentElement;return [...s.querySelectorAll('img')].some(i=>n.some(x=>i.src.endsWith('/'+x)))&&!/ilustrační|illustrat|stock photo/i.test(s.innerText)}).map(h=>h.innerText.trim().slice(0,60))})()`;
+/** Fotky ve složce images, na které neodkazuje žádné HTML/CSS/JS; jen u webu, který má styly ze site_start. */
+export function unusedPhotos(dir) {
+  try {
+    const files = fs.readdirSync(dir), css = files.filter((f) => /^site.*\.css$/.test(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (!css.some((t) => t.startsWith('/* Base from czek-ai'))) return [];
+    const all = files.filter((f) => /\.(html?|css|js)$/i.test(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+    return fs.readdirSync(path.join(dir, 'images')).filter((f) => /\.jpg$/i.test(f) && !all.includes(f)).slice(0, 4).map((f) => 'images/' + f);
+  } catch { return []; }
+}
+export async function webCheck(dir, since, { userText = '', timeoutMs = 75000 } = {}) {
+  if (!findBrowser()) return null;
+  const pages = pagesOf(dir, changedWebFiles(dir, since));
+  if (!pages.length) return null;
+  const t0 = Date.now(), direct = !/localhost|server/i.test(userText);
+  const browser = await openBrowser();
+  let timer;
+  const work = (async () => { const out = []; for (const f of pages) { if (Date.now() - t0 > timeoutMs / 2) break; out.push({ file: path.relative(dir, f).replace(/\\/g, '/') || f, problems: await checkPage(browser, f, { direct }) }); } return out; })();
+  try { return { ms: 0, pages: await Promise.race([work, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('web check timeout')), timeoutMs); })]), get took() { return Date.now() - t0; } }; } finally { clearTimeout(timer); work.catch(() => {}); await browser.close(); }
+}
+
+export const WEB_PREFIX = 'czek-ai opened your page in a real browser';
+export const webText = (pages, round) => `${WEB_PREFIX} and clicked through it. These things do not work:\n${pages.filter((p) => p.problems.length).map((p) => `${p.file}\n${p.problems.map((x) => `- ${x}`).join('\n')}`).join('\n')}\n\nFix the causes in the files, then finish with a short message in the user's language. The page is checked again when you finish.${round >= MAX_ROUNDS ? ' This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.' : ''}`;

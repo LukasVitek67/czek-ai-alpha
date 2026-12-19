@@ -19,8 +19,9 @@
         "cs": "Landing page, portfolio, web firmy. Výrazný vzhled, typografie, animace.",
         "en": "Landing page, portfolio, company site. Distinct look, typography, motion."
       },
-      "core": ["czek-frontend", "czek-fonts", "impeccable", "unslop-ui"],
+      "core": ["czek-look", "czek-frontend", "czek-fonts", "impeccable", "unslop-ui"],
       "skills": [
+        "czek-look",
         "czek-frontend",
         "czek-design",
         "czek-fonts",

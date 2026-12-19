@@ -17,7 +17,6 @@ Build a reliable, secure, and well-tested backend service (HTTP/REST API, DB lay
 12. **Write unit and integration tests** – generate test files in `tests/` using the framework’s test runner (jest, mocha, pytest). Cover happy path, validation failures, auth failures, and DB error handling. Apply `skill czek-testing` for coverage thresholds (≥80%).
 13. **Run static analysis** – execute `npm run lint` or `flake8`. Then invoke `skill czek-review` to verify style and security lint rules.
 14. **Benchmark the endpoint** – use `skill czek-performance` to run a quick `autocannon` or `hey` request and ensure response time ≤ the project’s SLA (e.g., 200 ms under 100 concurrent users).
-15. **Commit locally** – stage changed files, run `git diff --stat` to confirm only intended modifications, and create a descriptive commit (`git commit -m "feat: add /orders POST endpoint with validation and tests"`).
 16. **Report** – summarize files added/modified, test results, lint output, and performance numbers. Ask the user if further integration steps are needed.
 
 ## Quality bar
@@ -47,3 +46,4 @@ Build a reliable, secure, and well-tested backend service (HTTP/REST API, DB lay
 - Writing tests that only hit happy paths; omit validation and auth edge cases.
 - Ignoring existing lint or security rules; do not disable them for convenience.
 - Committing generated files (node_modules, __pycache__) or large binary assets.
+- Committing, pushing or deploying unless the user asks.

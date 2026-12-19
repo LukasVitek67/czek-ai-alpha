@@ -41,7 +41,7 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
     await ev('window.__czekOpenSettings("keys")');
     await until('!!document.querySelector("[data-czek-settings] [data-provider=groq] input")', 'seznam poskytovatelů');
     assert.ok(await ev('document.querySelector("[data-provider=freellmapi]").textContent.includes("sjednocený API klíč")'), 'FreeLLMAPI má vlastní pole pro klíč a pokyny');
-    await ev('(() => { const r = document.querySelector("[data-czek-settings] [data-provider=groq]"); r.querySelector("input").value = "testovaci-klic-123"; r.querySelector("[data-btn]").click(); })()');
+    await ev('(() => { const r = document.querySelector("[data-czek-settings] [data-provider=groq]"); r.querySelector("[aria-expanded=false]").click(); r.querySelector("input").value = "testovaci-klic-123"; r.querySelector("[data-keyline] [data-btn]").click(); })()');
     await until('!!document.querySelector("[data-czek-settings] [data-provider=groq] [data-ok]")', 'klíč uložený');
     assert.ok(saved().providers.groq.key, 'klíč v settings.json');
     console.log('klíč se uložil');

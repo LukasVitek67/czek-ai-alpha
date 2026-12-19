@@ -120,12 +120,12 @@ function createPanel(app) {
     const me = await profile(S());
     const s = S();
     return {
-      profile: me,
+      profile: me, modelTiers: app.modelTiers?.() || [],
       lang: app.I18N.lang,
       version: app.version(),
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
       providers: PROVIDERS.filter((p) => p.keyUrl).map((p) => ({
-        id: p.id, name: p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key,
+        id: p.id, name: app.I18N.lang === 'en' && p.nameEn ? p.nameEn : p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key,
         note: p.local && p.needsKey ? app.I18N.lang === 'en' ? p.noteEn : p.note : '',
       })),
       // Web AI (fáze 4): hlavní přepínač + přepínače služeb a jejich poslední stav z enginu ( stavů nezná,
@@ -150,6 +150,10 @@ function createPanel(app) {
     try {
       let message = '';
       if (op === 'profile') return await profile(S());
+      if (op === 'page' && ['models','tiers','providers','opencode','advanced','diag','wizard'].includes(arg)) {
+        app.openPage(arg);
+        return {ok:true};
+      }
       if (op === 'profileName') {
         S().profileName = String(arg || '').trim().slice(0, 40);
         app.saveSettings();

@@ -120,6 +120,7 @@ function page(T) {
   const menuRow = (key) => {
     const m = state.menu[key];
     if (!m) return null;
+    if(key==='menu.reload')return row(tx('Refresh model list','Obnovit seznam modelů'),tx('Restarts the chat window when idle. Save your draft first.','Restartuje okno chatu v klidu. Nejdřív si ulož rozepsaný text.'),button(tx('Refresh','Obnovit'),()=>act('menu',key)));
     const label = m.label.replace(/…$|\.\.\.$/, '');
     return row(label, T.desc[key], m.type === 'checkbox'
       ? toggle(label, m.checked, () => act('menu', key))
@@ -136,6 +137,48 @@ function page(T) {
       el('div', { 'data-keyline': '' }, input, button(T.save, save), p.keyUrl ? button(T.getKey, () => ask('keyUrl', p.id)) : null));
   };
 
+  const tx = (en, cs) => T.title === 'Settings' ? en : cs;
+  T.keys = tx('Connections', 'Připojení');
+  T.models = T.tools;
+  T.agent = tx('Skills & permissions', 'Dovednosti a oprávnění');
+  const detail = (title, hint, page) => row(title, hint, button(T.open, () => act('page', page)));
+  const shortcut = (key) => button(T[key] + ' →', () => root.querySelector('[data-section="'+key+'"]').click());
+  const shortcuts = (...keys) => el('div', {'data-shortcuts':''}, ...keys.map(shortcut));
+  let filter = '', savedOnly = false;
+  function connections() {
+    const placeholder = tx('Search providers', 'Hledat poskytovatele');
+    const search = el('input', {type:'search', placeholder, 'aria-label':placeholder});
+    search.value = filter;
+    const saved = button(tx('Saved', 'Uložené') + ' · ' + state.providers.filter(p=>p.hasKey).length, () => { savedOnly = !savedOnly; update(); });
+    const list = el('div', {'data-connections':''});
+    const empty = el('p', {'data-lead':'', role:'status'}, tx('No matches. Try another name or clear the filter.', 'Bez výsledků. Zkus jiné jméno nebo zruš filtr.'));
+    const items = state.providers.slice().sort((a,b)=>Number(b.hasKey)-Number(a.hasKey)||a.name.localeCompare(b.name)).map(p=>{
+      const r = providerRow(p);
+      const fields = r.querySelector('[data-keyline]');
+      const edit = button(p.hasKey ? tx('Replace key','Změnit klíč') : tx('Connect','Připojit'), () => {
+        fields.hidden = !fields.hidden;
+        edit.setAttribute('aria-expanded', String(!fields.hidden));
+        if (!fields.hidden) fields.querySelector('input').focus();
+      });
+      fields.hidden = true;
+      edit.setAttribute('aria-expanded','false');
+      edit.setAttribute('aria-label',edit.textContent+' · '+p.name);
+      r.insertBefore(edit,fields);
+      list.append(r);
+      return {p,r};
+    });
+    function update(){
+      saved.setAttribute('aria-pressed',String(savedOnly));
+      for(const {p,r} of items) r.hidden = (savedOnly && !p.hasKey) || !(p.id+' '+p.name).toLowerCase().includes(filter.trim().toLowerCase());
+      empty.hidden = items.some(({r})=>!r.hidden);
+    }
+    search.oninput=()=>{filter=search.value;update();};
+    update();
+    return [el('p',{'data-lead':''},T.providersD),shortcuts('models'),
+      el('div',{'data-filter':''},search,saved),empty,list,
+      detail(tx('Custom providers','Vlastní poskytovatelé'),tx('Endpoints and advanced key options','Adresy služeb a další možnosti klíčů'),'providers'),menuRow('menu.wizard')];
+  }
+
   const sections = {
     general: () => {
       const lang = el('select', { 'aria-label': T.language }, el('option', { value: 'cs' }, 'Čeština'), el('option', { value: 'en' }, 'English'));
@@ -145,13 +188,22 @@ function page(T) {
       name.value = state.profile.custom;
       const saveName = async () => { await act('profileName', name.value); window.dispatchEvent(new Event('czek-profile')); };
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
-      return [row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang), menuRow('menu.claudeLook'), menuRow('menu.classicLayout'),
-        menuRow('menu.zoomIn'), menuRow('menu.zoomOut'), menuRow('menu.zoomReset'), menuRow('menu.fullscreen'),
+      return [shortcuts('keys','models','agent'), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang), menuRow('menu.claudeLook'), menuRow('menu.classicLayout'),
+        row(tx('Zoom','Zvětšení'), '', el('div', {'data-shortcuts':''}, ...[['zoomOut','−'],['zoomReset','100%'],['zoomIn','+']].map(([key,label])=>{
+          const b=button(label,()=>act('menu','menu.'+key));
+          b.setAttribute('aria-label',state.menu['menu.'+key]?.label||label);return b;
+        }))), menuRow('menu.fullscreen'),
         row(T.ocSettings, T.ocSettingsD, button(T.open, () => { close(); document.querySelector('[data-component="sidebar-rail"] button[data-icon="settings-gear"]')?.click(); }))];
     },
-    keys: () => [el('h2', {}, T.providers), el('p', { 'data-lead': '' }, T.providersD), ...state.providers.map(providerRow),
-      el('h2', {}, T.tools), ...['menu.wizard', 'menu.keys', 'menu.models', 'menu.reload', 'menu.omni'].map(menuRow)],
-    agent: () => ['menu.caveman', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.race', 'menu.zen', 'menu.allSkills', 'menu.skills'].map(menuRow),
+    keys: connections,
+    models: () => [
+      el('p',{'data-lead':''},tx('Choose a model or tier beside the chat box. Manage the choices here.','Model nebo skupinu vybereš u zprávy. Tady upravíš nabídku.')),
+      el('div',{},...(state.modelTiers || []).map(t=>el('span',{'data-tier':''},t.name || t.id))),
+      detail(tx('Model library','Knihovna modelů'),tx('Available models and providers','Dostupné modely a poskytovatelé'),'models'),
+      detail(tx('Tier order','Pořadí v tierech'),tx('Choose which model runs first in each tier','Který model se použije v každé skupině jako první'),'tiers'),
+      ...['menu.zen','menu.race','menu.reload'].map(menuRow),
+      detail(tx('Routing','Směrování'),tx('OpenCode and proxy','OpenCode a proxy'),'opencode'),menuRow('menu.omni'),shortcuts('keys')],
+    agent: () => ['menu.caveman', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.allSkills', 'menu.skills'].map(menuRow),
     // Web AI (fáze 4): varování + hlavní přepínač + přepínače služeb se stavem z enginu. Výchozí stav VYPNUTO.
     webai: () => {
       const w = state.webai || {};
@@ -193,7 +245,7 @@ function page(T) {
       ...(state.projects.list.length ? state.projects.list.map((p) => row(p.name, p.dir + (p.status ? ' — ' + p.status : ''), button(T.backup, () => act('projectBackup', p.dir))))
         : [el('p', { 'data-lead': '' }, T.noProjects)]),
     ],
-    data: () => ['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.design', 'menu.shareStats', 'menu.publicTier'].map(menuRow),
+    data: () => [detail(tx('Advanced','Pokročilé'),'','advanced'), detail(tx('Diagnostics','Diagnostika'),'','diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.design', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
     about: () => [row(T.version, state.version), menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
       row(T.quit, '', button(T.quit, () => ask('menu', 'menu.quit')))],
   };
@@ -201,9 +253,10 @@ function page(T) {
   let polling = 0;
   function draw() {
     if (!root) return;
-    if (state?.sync.running && !polling) polling = setTimeout(async () => {
+    if (section === 'sync' && state?.sync.running && !polling) polling = setTimeout(async () => {
       const r = await ask('get');
       polling = 0;
+      if (!root || section !== "sync") return;
       if (r && !r.error) state = r;
       draw();
     }, 1500);
@@ -217,7 +270,11 @@ function page(T) {
     main.scrollTop = scroll;
   }
 
-  function close() { root?.remove(); root = null; }
+  function close() {
+    root?.remove(); root = null; filter = ''; savedOnly = false;
+    clearTimeout(polling); polling = 0;
+    document.querySelector('form [contenteditable=true]')?.focus();
+  }
 
   async function open(which) {
     section = sections[which] ? which : 'general';
@@ -248,7 +305,7 @@ function page(T) {
 }
 
 function settingsScript(lang) {
-  return `(${page.toString()})(${JSON.stringify(TEXT[lang] || TEXT.cs)});`;
+  return `(${page.toString()})(${JSON.stringify(TEXT[lang] || TEXT.en)});`;
 }
 
 const SETTINGS_CSS = `
@@ -284,6 +341,29 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-switch][aria-checked="true"] i { transform: translateX(16px); }
 [data-czek-settings] button:focus-visible, [data-czek-settings] input:focus-visible, [data-czek-settings] select:focus-visible { outline: 2px solid #d97757; outline-offset: 2px; }
 @media (max-width: 760px) { [data-czek-settings] [data-nav] { flex-basis: 170px; } [data-czek-settings] [data-row] { flex-wrap: wrap; } }
+
+[data-czek-settings] {--edge:color-mix(in srgb,currentColor 16%, transparent);--tint:color-mix(in srgb,#d97757 13%,transparent)}
+[data-czek-settings] [hidden]{display:none!important}
+[data-czek-settings] [data-nav]{background:color-mix(in srgb,currentColor 3%, transparent);padding:24px 16px;flex-basis:clamp(185px,24vw,260px);gap:5px}
+[data-czek-settings] [data-nav] strong {letter-spacing:-.03em;font-size:21px;margin:12px 0}
+[data-czek-settings] [data-nav] button{padding:10px 12px}
+[data-czek-settings] [data-nav] [data-section][data-active],[data-czek-settings] button[aria-pressed=true]{background:var(--tint);box-shadow:inset 3px 0 #d97757;color:var(--text-strong);font-weight:600}
+[data-czek-settings] [data-column]{max-width:820px;padding:48px clamp(16px,4vw,48px)}
+[data-czek-settings] h1 {font-size:28px;line-height:36px;letter-spacing:-.04em}
+[data-czek-settings] [data-row]{gap:12px;border:1px solid var(--edge);border-radius:12px;margin:8px 0;padding:16px;background:color-mix(in srgb,currentColor 2%,transparent)}
+[data-czek-settings] [data-shortcuts],[data-czek-settings] [data-filter]{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+[data-czek-settings] [data-filter] input{flex:1;min-width:120px}
+[data-czek-settings] [data-btn],[data-czek-settings] input,[data-czek-settings] select{height:36px;border-color:var(--edge);background:var(--background-base)}
+[data-czek-settings] [data-shortcuts] button{flex:auto;background:var(--tint);border-color:transparent;font-weight:600}
+[data-czek-settings] [data-shortcuts] button:hover{border-color:#d97757}
+[data-czek-settings] [data-provider]{flex-wrap:wrap}
+[data-czek-settings] [data-provider] [data-keyline]{flex:1 1 100%;flex-wrap:wrap}
+[data-czek-settings] [data-provider] [data-keyline] input{min-width:135px}
+[data-czek-settings] [data-provider] [data-text]{flex:1}
+[data-czek-settings] [data-row] [data-keyline]{max-width:100%}
+[data-czek-settings] [data-tier]{display:inline-block;padding:6px 12px;margin:0 6px 6px 0;border-radius:20px;background:var(--tint);color:var(--text-strong)}
+@media(max-width:850px){[data-czek-settings] [data-row]{flex-wrap:wrap}[data-czek-settings] [data-keyline]{flex-wrap:wrap}}
+@media(max-width:620px){[data-czek-settings]{flex-direction:column}[data-czek-settings] [data-nav]{flex:0 0 auto;overflow-x:auto;flex-direction:row;white-space:nowrap;padding:10px}[data-czek-settings] [data-nav] strong{display:none}[data-czek-settings] [data-column]{padding-top:16px}}
 @media (prefers-reduced-motion: reduce) { [data-czek-settings] [data-switch] i { transition: none; } }
 `;
 

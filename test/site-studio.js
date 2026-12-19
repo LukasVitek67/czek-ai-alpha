@@ -10,12 +10,14 @@ assert.match(html, /<script src="siteStudio.js"><\/script>/);
 assert.match(html, /<textarea id="siteSource"[^>]+readonly/);
 for(const kind of ['landing','portfolio','blog','docs']) for(const suffix of ['', 'A','B','C','1','2','3','Lead']) assert.ok(I18N._dict['site.'+kind+suffix],'complete layout translations');
 assert.match(html, /<button[^>]+id="siteSave"[^>]+disabled/, 'manual HTML save reachable in Settings');
+const title={},settingsView={classList:{toggle(k,v){assert.equal(k,'studio');assert.equal(v,true);}}};
 const nav={dataset:{page:'sites'},classList:{toggle(){}}}, card={dataset:{page:'sites'},hidden:true};
 vm.runInNewContext(app.match(/const PAGES = \[[^\]]+\];/)[0]+'\nlet setPage, diagTimer;\n'+
   app.slice(app.indexOf('function showPage('),app.indexOf('function openSettings('))+
   '\ndocument.querySelectorAll("#setNav button")[0].onclick()', {
-  document:{querySelectorAll:s=>s==='#setNav button'?[nav]:[card]},$:()=>({}),resetLocalQwenCard(){},clearInterval(){}});
+  document:{querySelectorAll:s=>s==='#setNav button'?[nav]:[card]},$:s=>s==='#settingsView'?settingsView:title,resetLocalQwenCard(){},clearInterval(){}});
 assert.equal(card.hidden,false);
+assert.equal(title.textContent,'Web Studio');
 class Field {
   constructor(tag=''){this.tag=tag;this.textContent='';this.value='';this.children=[];this.dataset={};}
   setAttribute(k,v){this[k]=v;}

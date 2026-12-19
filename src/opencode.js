@@ -556,7 +556,7 @@ function writeTeacherState(state, on = true) {
     if (!on) { fs.rmSync(file, { force: true }); return; }
     fs.mkdirSync(GUARD_DIR(), { recursive: true });
     const sessions = Object.fromEntries(Object.entries(state?.sessions || {}).filter(([k, v]) => /^[\w-]{4,80}$/.test(k) && typeof v === 'boolean').slice(-500));
-    fs.writeFileSync(file, JSON.stringify({ kitDir: TEACHER_DIR(), default: state?.default === true, sessions, pending: state?.pending || null }, null, 1) + '\n');
+    fs.writeFileSync(file, JSON.stringify({ kitDir: teacherAvailable() ? TEACHER_DIR() : '', default: state?.default === true, sessions, pending: state?.pending || null }, null, 1) + '\n');
   } catch {}
 }
 /** Vstupní příkazy kitu jako příkazy OpenCode (naše poznáme podle začátku popisu). */
@@ -901,7 +901,7 @@ function writeConfig(port, models, o = {}) {
   applyPresets(cfg, o.guard !== false && o.presets !== false, Array.isArray(o.skillsAllow) ? new Set(o.skillsAllow) : null, o.customPresets);
   writeExtrasState(o.extrasState, o.guard !== false && o.presets !== false); // kombinace presetů (čte guard)
   // pravidla učitele (přepínač po relacích čte guard) – jen s guardem; o.teacher === false = vypnuto
-  applyTeacher(cfg, o.guard !== false && o.teacher !== false && teacherAvailable(), o.teacherState);
+  applyTeacher(cfg, o.guard !== false && o.teacher !== false, o.teacherState);
   applyCommands(cfg, o.commands !== false, { guard: o.guard !== false }); // /ralph, /unlazy, režimy (src/commands.js)
   applyDcp(cfg, o.dcp !== false);
   applyTodo(cfg, o.todo === true);

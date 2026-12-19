@@ -513,7 +513,9 @@ export const CzekGuard = async (ctx, options) => {
         const st = sessionState(t, input.sessionID, teacherAdopted);
         const on = st ?? t.default;
         const projectKit = hasKit(output.system);
-        if (on) output.system.push(onBlock(t.kitDir, projectKit));
+        if (!t.kitDir) {
+          if (on) output.system.push('# Czek AI teacher rules\nRespect the project instructions. Explain the goal and acceptance criteria briefly, teach the reasoning behind key choices with concrete examples, make small verifiable changes and check the result against the assignment. End with a short explanation of what was verified and one way the learner can check it. Use the user’s language.');
+        } else if (on) output.system.push(onBlock(t.kitDir, projectKit));
         else {
           const removed = [];
           for (let i = 0; i < output.system.length; i++) { const r = stripKit(output.system[i]); if (r.removed.length) { output.system[i] = r.text; removed.push(...r.removed); } }

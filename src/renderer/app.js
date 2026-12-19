@@ -52,6 +52,7 @@ async function init() {
   // Z menu okna OpenCode („Klíče a poskytovatelé“) se okno otevírá rovnou v nastavení.
   window.api.onNav((view) => {
     if (view === 'chat') { document.body.classList.remove('preset-only'); closeSettings(); }
+    else if (['sites','craft','tiers','advanced','diag','providers'].includes(view)) { openSettings(); showPage(view); }
     else if (view === 'models') { openSettings(); showPage('models'); }
     else if (view === 'about') { openSettings(); showPage('about'); }
     else if (view === 'opencode') { openSettings(); showPage('opencode'); }
@@ -65,7 +66,7 @@ async function init() {
     document.body.classList.add('preset-only');
     openSettings();
     const h = location.hash.replace(/^#/, '');
-    if (['models', 'about', 'opencode', 'tiers', 'general', 'advanced', 'diag', 'wizard'].includes(h)) showPage(h);
+    if (['sites','craft','models', 'about', 'opencode', 'tiers', 'general', 'advanced', 'diag', 'wizard'].includes(h)) showPage(h);
     else if (h === 'settings-general') showPage('general');
   }
 }
@@ -870,6 +871,9 @@ let setPage = 'providers';
 let resetLocalQwenCard = () => {};
 function showPage(name) {
   setPage = PAGES.includes(name) ? name : 'providers';
+  const standalone = ['sites','craft'].includes(setPage);
+  $('#settingsView').classList.toggle('studio', standalone);
+  $('#settingsView .bar strong').textContent = standalone ? 'Web Studio' : t('set.presetTitle');
   if (setPage !== 'providers') resetLocalQwenCard();
   if (setPage !== 'sites') globalThis.window?.CzekSiteStudio?.leave();
   document.querySelectorAll('#setNav button').forEach((b) => b.classList.toggle('on', b.dataset.page === setPage));

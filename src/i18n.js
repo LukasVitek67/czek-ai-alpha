@@ -190,8 +190,8 @@
 
     // ---- nastavení: kostra
     'set.title': ['Nastavení', 'Settings'],
-    'set.presetTitle': ['czek-ai · Předvolba a klíče pro OpenCode', 'czek-ai · OpenCode Preset & Keys'],
-    'set.back': ['Hotovo · Zpět do OpenCode', 'Done · Back to OpenCode'],
+    'set.presetTitle': ['Czek AI · Nastavení', 'Czek AI · Settings'],
+    'set.back': ['Zpět do chatu', 'Back to chat'],
     'nav.providers': ['Poskytovatelé a klíče', 'Providers and keys'],
     'nav.models': ['Sjednocené modely', 'United models'],
     'nav.tiers': ['Tierlisty modelů', 'Model tier lists'],
@@ -362,8 +362,8 @@
     'oc.popupW': ['Šířka (px)', 'Width (px)'],
     'oc.popupH': ['Výška (px)', 'Height (px)'],
     'oc.popupPresets': ['Předvolby velikosti', 'Size presets'],
-    'oc.keysBtn': ['Klíče a weby (czek-ai)', 'Keys & sites (czek-ai)'],
-    'oc.keysBtnTitle': ['Otevřít předvolbu czek-ai s API klíči a odkazy na všech 40 free poskytovatelů', 'Open czek-ai preset with API keys and links to all 40 free providers'],
+    'oc.keysBtn': ['Připojení', 'Connections'],
+    'oc.keysBtnTitle': ['Správa API klíčů v nastavení profilu', 'Manage API keys in profile settings'],
     'oc.unitedBtn': ['Sjednocené modely', 'United models'],
     'oc.popupSize': ['Velikost okna', 'Popup size'],
     'oc.onlyTiers': ['V nabídce modelů OpenCode ukazovat z czek-ai jen tierlisty, sjednocené a pár ověřených modelů (jinak stovky duplicit jednotlivých poskytovatelů)', 'In OpenCode’s model menu show only czek-ai’s tier lists, united and a few proven models (otherwise hundreds of per-provider duplicates)'],

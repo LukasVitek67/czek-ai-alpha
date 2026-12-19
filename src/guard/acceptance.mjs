@@ -1,5 +1,15 @@
 // Recompute on the model-facing copy. Never store prompts or run shell commands here.
-const check = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|build|lint|check|typecheck|e2e|validate)(?:[:\-][\w-]+)?|(?:npx\s+)?(?:vitest|jest|tsc|playwright test)|node\s+(?:--test|--check|\.?[\\/]?tests?[\\/])|(?:python3?\s+-m\s+)?pytest|cargo\s+(?:test|check|build)|go\s+test|dotnet\s+test|mvn\s+test)(?=\s|$|[\w.\\/-]*\.[cm]?js\b)/i;
+const check = /^(?:(?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:run\s+)?(?:test|build|lint|check|typecheck|e2e|validate)(?:[:\-][\w-]+)?|(?:(?:npx(?:\.cmd)?|pnpm exec)\s+)?(?:vitest|jest|tsc|playwright test)|node\s+(?:--test|--check|\.?[\\/]?tests?[\\/])|(?:(?:python3?|py)\s+-m\s+|uv run )?(?:pytest|unittest)|(?:gradle|gradlew(?:\.bat)?) test|cargo\s+(?:test|check|build)|go\s+test|dotnet\s+test|mvn\s+test)(?=\s|$|[\w.\\/-]*\.[cm]?js\b)/i;
+// An exit code of zero can mean that the runner did not discover a single test.
+// Strip ANSI only from a bounded copy, never from the user's transcript.
+function runSummary(command, output) {
+  const text=String(output || '').slice(-12000).replace(/\x1b\[[0-9;]*m/g,'');
+  const failed=/^[ \t]*(?:FAIL(?:ED)?(?:\s|!|:)|[#✖]\s*fail\s+[1-9]|(?:=+[ \t]*)?[1-9]\d* (?:failed|failing)\b|Tests:?\s+[1-9]\d* failed|test result:\s*FAILED\b|Failed:\s*[1-9])/mi.test(text);
+  const isTest=/(?:^|[\s:-])(?:tests?|pytest|unittest|vitest|jest|e2e)(?:$|[\s:-])/i.test(command);
+  const empty=isTest && /(?:\bno (?:test files?|tests?) (?:found|ran|collected|is available|to run)|^[ \t]*0 passing\b|^[ \t]*0 tests completed\b|\bcollected 0 items|\[no test files\]|^Ran 0 tests\b|^# tests 0\b|^test result: ok\. 0 passed; 0 failed|^[ \t]*Tests:?\s+\d+ skipped\s+\(\d+\))/mi.test(text);
+  const passed=empty && /(?:\b[1-9]\d* (?:passed|passing)\b|^Ran [1-9]\d* tests?\b|^# pass [1-9]|^ok\s+\S+|^Passed:\s*[1-9])/mi.test(text);
+  return { failed, empty: empty && !passed && !failed };
+}
 const mark = '[Czek AI / acceptance review]';
 const criteria = [
   [/offline|synchroniz|reconnect|bez připojení/i, 'Check disconnect, concurrent changes and reconnect without silent data loss.'],
@@ -25,7 +35,7 @@ export function acceptance(messages) {
       if (p?.type !== 'tool' || !p.state) continue;
       const {status,input={},metadata={},output,time} = p.state;
       const done = status === 'completed';
-      if (done && typeof output === 'string' && !time?.compacted) target = {parts,j,p};
+      if (done && typeof output === 'string' && !time?.compacted) target = {parts,j,p,field:'output'};
       if (done && ['write','edit','apply_patch','multiedit'].includes(p.tool)) {
         edits++;
         visual ||= /\.(?:html?|css|scss|tsx|jsx|vue|svelte)\b/i.test(input?.filePath || input?.patchText?.slice(0,500) || '');
@@ -35,24 +45,27 @@ export function acceptance(messages) {
       if (!['bash','powershell','shell'].includes(p.tool)) continue;
       const cmd = String(input?.command || '').trim();
       if (!check.test(cmd) || !['completed','error'].includes(status)) continue;
-      const exit = metadata?.exit ?? metadata?.exitCode;
-      const failed = !done || (Number.isInteger(exit) && exit!==0) ||
-        /^(?:FAIL\s|# fail [1-9]|\s*[1-9]\d* failed\b|Tests:\s+[1-9]\d* failed)/m.test(String(output || '').slice(-6000));
+      if (!done && typeof p.state.error === 'string' && !time?.compacted) target = {parts,j,p,field:'error'};
+      const statusCode = metadata?.exit ?? metadata?.exitCode;
+      const exit = typeof statusCode === 'string' && /^-?\d{1,10}$/.test(statusCode) ? Number(statusCode) : statusCode;
+      const summary=runSummary(cmd,output);
+      const failed = !done || (Number.isInteger(exit) && exit!==0) || summary.failed;
       const key = JSON.stringify([input?.workdir,cmd]);
       const prev = checks.get(key);
-      const clean = exit===0 && !failed && !/[|;&\r\n]/.test(cmd);
+      const clean = exit===0 && !failed && !summary.empty && !/[|;&\r\n]/.test(cmd);
       const label=cmd.match(check)[0].replace(/[\\/]$/, '');
-      checks.set(key,{label,failed:failed || (!clean && !!prev?.failed),rev:edits,clean});
+      checks.set(key,{label,empty:summary.empty || (!clean && !!prev?.empty),failed:failed || (!clean && !!prev?.failed),rev:edits,clean});
     }
   }
   if (!target || target.parts !== messages.at(-1)?.parts || (!edits && !checks.size && !todos.length)) return;
-  const {parts,j,p}=target;
+  const {parts,j,p,field}=target;
   if (!['write','edit','multiedit','apply_patch','todowrite','bash','powershell','shell'].includes(p.tool) && !todos.length && !checks.size) return;
-  if (p.state.output.includes(mark)) return;
+  if (p.state[field].includes(mark)) return;
   const results=[...checks.values()];
   const failures=results.filter(c=>c.failed).length;
   const stale=results.filter(c=>c.clean && c.rev<edits).length;
   const notes=[mark,'Compare the actual deliverable with each user requirement, including constraints. Respect explicit limits on running tests.'];
+  if (results.some(c=>c.empty)) notes.push('No tests ran in at least one check. Verify the test path, runner configuration and filters. Run the relevant tests if allowed. A zero exit code alone is not evidence of coverage.');
   if (failures || stale) {
     const labels = [...new Set(results.filter(c=>c.failed || (c.clean && c.rev<edits)).map(c=>c.label))];
     notes[0]=mark+' Verification required before handoff. A prior completion summary is superseded by this tool evidence.';
@@ -71,6 +84,6 @@ export function acceptance(messages) {
   const bullets=ask.split(/\r?\n/).filter(s=>/^\s*(?:[-*•]|\d+[.)])\s+/.test(s));
   if (bullets.length>=2) notes.push('Revisit all '+bullets.length+' list items in the request, including the last one.');
   if (notes.length===2) return;
-  if (!failures && !stale && !todos.length && !['write','edit','multiedit','apply_patch','todowrite','bash','powershell','shell'].includes(p.tool)) return;
-  parts[j]={...p,state:{...p.state,output:p.state.output+'\n\n'+notes.join('\n')}};
+  if (!failures && !stale && !results.some(c=>c.empty) && !todos.length && !['write','edit','multiedit','apply_patch','todowrite','bash','powershell','shell'].includes(p.tool)) return;
+  parts[j]={...p,state:{...p.state,[field]:p.state[field]+'\n\n'+notes.join('\n')}};
 }

@@ -50,3 +50,55 @@ for(let id=0;id<5**5;id++){
   assert.equal(Number(review.match(/(\d+) successful check/)?.[1]||0),stale,steps.join());
 }
 console.log('Acceptance scenarios and 3125 histories OK');
+
+// An empty test run is not evidence that the regression passed.
+for(const [cmd,notice] of [
+ ['npm test','No tests found, exiting with code 0'],
+ ['node --test','# tests 0\n# pass 0\n# fail 0'],
+ ['pytest','collected 0 items\n===== no tests ran in 0.02s ====='],
+ ['cargo test','test result: ok. 0 passed; 0 failed; 1 ignored'],
+ ['go test ./...','?  example.org/app [no test files]'],
+ ['dotnet test','No test is available in unit.dll.'],
+ ['npx vitest run','Tests  3 skipped (3)'],
+]) {
+ const empty=shell(cmd,0,notice);
+ assert.match(result(ask(),empty),/No tests ran/);
+ assert.match(result(ask(),shell(cmd,1),empty),/failed without/);
+ assert.equal(result(ask(),empty,shell(cmd,0,'1 passed')),'1 passed');
+}
+for (const [cmd,output] of [
+ ['cargo test','test result: ok. 2 passed; 0 failed;\ntest result: ok. 0 passed; 0 failed;'],
+ ['go test ./...','?  examples/lib [no test files]\nok  examples/api 0.048s'],
+ ['pytest','11 passed, 0 failed'],
+ ['npm test','Tests: 2 passed, 2 total'],
+ ['node --test','# tests 4\n# pass 3\n# skipped 1'],
+ ['npm run build','No tests found']
+])assert.equal(result(ask(),shell(cmd,0,output)),output);
+for (const [cmd,output] of [
+ ['pytest','=== 1 failed, 10 passed in 1.2s ==='],
+ ['cargo test','test result: FAILED. 1 passed; 2 failed;'],
+ ['npx vitest run','\x1b[31mTests  1 failed | 2 passed (3)\x1b[0m'],
+ ['dotnet test','Failed! - Failed: 1, Passed: 3'],
+ ['node --test','✖ fail 1'],
+])assert.match(result(ask(),shell(cmd,0,output)),/failed without/);
+console.log('Empty, mixed, ANSI and misleading exit-code test runs OK');
+
+for(const cmd of ['npm.cmd test','py -m pytest','uv run pytest','pnpm exec playwright test','gradlew.bat test','npx.cmd jest']){
+ assert.match(result(ask(),shell(cmd,0,'No tests found')),/No tests ran/);
+}
+assert.match(result(ask(),shell('python -m unittest',0,'Ran 0 tests in 0s')),/No tests ran/);
+assert.match(result(ask(),shell('npm test',0,'No tests found'),tool('read')),/No tests ran/);
+const errorTool = shell('npm.cmd test',1);
+errorTool.parts[0].state={status:'error',input:{command:'npm.cmd test'},error:'permission denied'};
+const transcript=[ask(),structuredClone(errorTool)];
+acceptance(transcript);acceptance(transcript);
+assert.match(transcript[1].parts[0].state.error,/permission denied[\s\S]*failed without/);
+assert.equal(transcript[1].parts[0].state.error.split('acceptance review').length,2);
+assert.equal(errorTool.parts[0].state.error,'permission denied');
+assert.equal(result(ask(),errorTool,shell('npm.cmd test',0,'3 passed')),'3 passed');
+
+assert.match(result(ask(),shell('npm test',0,'   0 passing (0ms)')),/No tests ran/);
+assert.match(result(ask(),shell('npm test',0,'No test files found'),shell('npm test',undefined,'Unknown')),/No tests ran/);
+assert.match(result(ask(),shell('npm test','1','Process exited')),/failed without/);
+assert.equal(result(ask(),fail,shell('npm test','0','3 passing')),'3 passing');
+assert.match(result(ask(),shell('npm test',0,'   1 failing')),/failed without/);

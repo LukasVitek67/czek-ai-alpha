@@ -221,6 +221,7 @@ function initBrowser(o) {
 
   /** Akce od nástroje (race proxy). Jedna po druhé – stránka je jedna. */
   function call(action, body = {}) {
+    if (action === 'render_check') return require('./htmlAudit').audit(body.html);
     const run = async () => {
       bump();
       if (action === 'close') { destroy(); return { text: 'Browser closed (cookies and logins stay in its profile; browser reset clears them).' }; }

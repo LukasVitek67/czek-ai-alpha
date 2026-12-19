@@ -1,3 +1,4 @@
+import { inspectPage } from './render-check.mjs';
 import { acceptance } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
 // Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako plugin → tady smí být jen jeden export.
@@ -607,6 +608,10 @@ export const CzekGuard = async (ctx, options) => {
       const file = args?.filePath || args?.file_path;
       if (opts.autoCheck !== false && /^(edit|write|multiedit)$/.test(input.tool) && file) {
         const abs = path.isAbsolute(file) ? file : path.resolve(ctx?.directory || process.cwd(), file);
+        if (opts.browser !== false && /\.x?html?$/i.test(file)) {
+          const audit = await inspectPage({url: opts.browserUrl || process.env.CZEK_BROWSER_URL, root: ctx?.directory, file, tool: input.tool});
+          if (audit && typeof output.output === 'string') output.output += audit;
+        }
         const t0 = Date.now();
         const rep = await autoCheck(abs).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return ''; });
         if (rep) glog('autocheck', `kontrola po editu ${abs} (${Date.now() - t0} ms): ${rep}`, { session: input.sessionID, file: abs, ms: Date.now() - t0, report: rep });

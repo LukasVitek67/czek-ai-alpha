@@ -45,6 +45,16 @@ function draftSteps(layout) {
   return steps;
 }
 
+function draftFrames(steps, result) {
+  return steps.flatMap((step, i) => {
+    if (!step.as) return [];
+    const id = result?.[i]?.id;
+    return id == null
+      ? [{ board: step.as, error: 'Preview unavailable. Inspect the saved draft to find the frame ID, then retry with design screenshot.' }]
+      : [{ board: step.as, id }];
+  });
+}
+
 /**
  * @param {{ dataDir: string, settings: () => object, log: Function, ocWin: () => object|null }} o
  */
@@ -217,15 +227,14 @@ function initDesign(o) {
         const result = await exec('command.batch', { commands: draft, label: name });
         const file = await saveActive(path.join('design', `${name}-${randomUUID().slice(0, 8)}.figcraft`));
         const previews = [];
-        for (const [i, step] of draft.entries()) {
-          if (!step.as) continue;
-          const id = result?.[i]?.id;
-          if (id == null) continue;
+        for (const frame of draftFrames(draft, result)) {
+          if (frame.error) { previews.push(frame); continue; }
+          const { board, id } = frame;
           try {
-            const shot = await renderFile(p, { ids: [id], scale: step.as === 'desktop' ? 0.75 : 1 });
-            previews.push({ board: step.as, id, file: rel(p, shot.png) });
+            const shot = await renderFile(p, { ids: [id], scale: board === 'desktop' ? 0.75 : 1 });
+            previews.push({ board, id, file: rel(p, shot.png) });
           } catch (error) {
-            previews.push({ board: step.as, id, error: 'Preview failed. Retry with design screenshot for this frame.' });
+            previews.push({ board, id, error: 'Preview failed. Retry with design screenshot for this frame.' });
             log('[canvas] draft preview:', error.message);
           }
         }
@@ -334,4 +343,4 @@ function initDesign(o) {
   };
 }
 
-module.exports = { initDesign };
+module.exports = { initDesign, draftFrames };

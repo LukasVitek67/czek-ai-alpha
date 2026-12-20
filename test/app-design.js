@@ -13,6 +13,13 @@ const path = require('path');
 const { spawn } = require('child_process');
 const cdp = require('./app-cdp');
 
+const { draftFrames } = require('../src/designMain');
+const partial = draftFrames([{ as: 'desktop' }, {}, { as: 'mobile' }], [null, { id: 21 }, { id: 0 }]);
+assert.equal(partial.length, 2);
+assert.equal(partial[0].board, 'desktop');
+assert.match(partial[0].error, /frame ID/);
+assert.deepStrictEqual(partial[1], { board: 'mobile', id: 0 });
+
 const OC_PORT = Number(process.env.DESIGN_OC_PORT) || 4461;
 const CDP = Number(process.env.DESIGN_CDP_PORT) || 9367;
 const root = path.join(__dirname, '..');

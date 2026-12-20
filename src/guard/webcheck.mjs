@@ -216,7 +216,7 @@ export async function checkPage(browser, file, { direct = true, built = false } 
     }
     // odkazy v rámci stránky, mobil, obsah schovaný animací
     await page.goto(url); await page.wait(400);
-    const dead = await page.eval(`[...new Set([...document.querySelectorAll('a[href^="#"]')].filter(a=>{const h=decodeURIComponent(a.getAttribute('href').slice(1));return h&&h!=='top'&&!document.getElementById(h)&&!document.getElementsByName(h).length&&!h.startsWith('/')}).map(a=>a.getAttribute('href')))].slice(0,6)`);
+    const dead = await page.eval(`[...new Set([...document.querySelectorAll('a[href^="#"]')].filter(a=>{let h=a.getAttribute('href').slice(1);try{h=decodeURIComponent(h)}catch{}return h&&h!=='top'&&!document.getElementById(h)&&!document.getElementsByName(h).length&&!h.startsWith('/')}).map(a=>a.getAttribute('href')))].slice(0,6)`);
     if (dead.length) problems.push(`Links point to sections that do not exist: ${dead.join(', ')}`);
     const hidden = await page.eval(`(async()=>{for(let y=0;y<Math.min(document.documentElement.scrollHeight,15000);y+=500){scrollTo(0,y);await new Promise(r=>setTimeout(r,90))}await new Promise(r=>setTimeout(r,1100));const o=e=>{let v=1;for(let x=e;x;x=x.parentElement)v*=+getComputedStyle(x).opacity;return v};return [...document.querySelectorAll('main h1,main h2,main h3,main p,section h2,section h3,section p')].filter(e=>e.innerText.trim()&&e.offsetParent&&!e.closest('[aria-hidden=true],dialog,[role=dialog],[inert]')&&o(e)<.05).map(e=>e.innerText.trim().slice(0,40)).slice(0,3)})()`, 15000).catch(() => []);
     if (hidden.length >= 2) problems.push(`Text stays invisible (opacity 0) even after scrolling to it: ${hidden.map((t) => `"${t}"`).join(', ')}. Content must be visible without the animation.`);

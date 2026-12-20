@@ -12,7 +12,7 @@ const s=fs.readFileSync(require.resolve('../src/ocPreload.js'),'utf8');
 function section(first,last){const a=s.indexOf(first);const b=s.indexOf(last,a);assert.ok(a>=0&&b>a);return s.slice(a,b)}
 const parts=[section('const FC_CSS =','// Okno bez horn'),section('function initFigcraftDock()','// ------------------------------------------------------------ Prohl'),section('const BR_CSS =','// ------------------------------------------------------------ Vlo')];
 const html='<!doctype html><html lang="cs"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:14px system-ui}header{height:50px;background:#ddd}header .grid{display:grid;grid-template-columns:1fr auto 1fr;height:50px;align-items:center;padding:0 12px}.right{display:flex;justify-content:flex-end;align-items:center}.right>div{display:flex;align-items:center;gap:6px}aside{width:280px;background:#eee;min-height:400px}main{position:absolute;left:286px;top:82px}.dock-title{margin:0;height:24px;overflow:hidden;white-space:nowrap}button{min-height:22px}</style><header><div class="grid"><div><button>Back</button><button>Next</button></div><div></div><div class="right"><div><button aria-controls="terminal-panel" aria-expanded="false">Native</button><button>Panels</button></div></div></div></header><aside data-component="sidebar-nav-desktop"></aside><main><button class="dock-title" data-session-title>OpenCode regression fixture</button></main></html>';
-const pre='const el=(tag,cls,txt)=>{const e=document.createElement(tag); if(cls)e.className=cls;if(txt)e.textContent=txt;return e};const T=k=>k;const emitted=[];const ipcRenderer={on(){},invoke(){return Promise.resolve(null)},send(...x){emitted.push(x)}};';
+const pre='const el=(tag,cls,txt)=>{const e=document.createElement(tag); if(cls)e.className=cls;if(txt)e.textContent=txt;return e};const T=k=>k;const emitted=[];const listeners={};let finishCanvas;const ipcRenderer={on(k,fn){listeners[k]=fn},invoke(k){return k==="fc:url" ? new Promise(ok=>{finishCanvas=ok}) : Promise.resolve(null)},send(...x){emitted.push(x)}};';
 let timer;
 app.whenReady().then(async()=>{
  timer=setTimeout(()=>{console.error('UI harness timeout');app.exit(1)},40000);
@@ -66,10 +66,25 @@ app.whenReady().then(async()=>{
     checks.pointerUpRestoresNative=nativeVisible();
     b.click(); await wait(); b.click(); await wait();
     checks.canReopenAfterCancelledDrag=nativeVisible();
+    f.click();
+    const pendingCanvas=finishCanvas;
+    listeners['fc:url'](null,'about:blank#one');
+    const firstFrame=$('[data-czek-fc] iframe');
+    checks.canvasFirstFrame=firstFrame?.getAttribute('src')==='about:blank#one';
+    listeners['fc:url'](null,'about:blank#two');
+    checks.canvasUpdatesFrame=$('[data-czek-fc] iframe')?.getAttribute('src')==='about:blank#two';
+    pendingCanvas('about:blank#stale');
+    await Promise.resolve();
+    checks.canvasIgnoresStaleReply=$('[data-czek-fc] iframe')?.getAttribute('src')==='about:blank#two';
+    f.click();
+    listeners['fc:url'](null,'about:blank#three');
+    checks.canvasClosedKeepsFrame=$('[data-czek-fc] iframe')?.getAttribute('src')==='about:blank#two';
+    f.click();
+    checks.canvasReopensLatest=$('[data-czek-fc] iframe')?.getAttribute('src')==='about:blank#three'&&firstFrame===$('[data-czek-fc] iframe');
     return {checks, debug:window.browserDebug};
    })()
   `);
-  assert.equal(Object.keys(facts.checks).length,16,JSON.stringify(facts));
+  assert.equal(Object.keys(facts.checks).length,21,JSON.stringify(facts));
   for(const [name,value] of Object.entries(facts.checks)) assert.equal(value,true,name+' '+JSON.stringify(facts.debug));
   console.log('real Chromium fixture: '+Object.keys(facts.checks).length+' checks passed');
  }finally{clearTimeout(timer);win.destroy()}

@@ -1321,31 +1321,51 @@ function initFigcraftDock() {
   dock.append(grip, bar, body);
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-fc-btn', ''); btn.textContent = T('oc.fcTitle'); btn.title = T('oc.fcBtnTitle');
   document.body.append(dock); headerBtn(btn); initTerminalControl();
-  let frame = null; let url = null;
+  const root = document.documentElement;
+  const isOpen = () => root.classList.contains('czek-fc-open');
+  let frame = null; let url = null; let version = 0; let loadedTimer = null;
   const mount = (u) => {
     if (!u) return;
     url = u;
-    if (frame && frame.src === u) return;
-    frame = document.createElement('iframe');
-    frame.title = T('oc.fcTitle');
-    frame.allow = 'clipboard-read; clipboard-write; fullscreen';
-    frame.addEventListener('load', () => { let n = 0; const t = setInterval(() => { ipcRenderer.invoke('fc:loaded').catch(() => {}); if (++n > 40) clearInterval(t); }, 1500); });
-    frame.src = u;
-    body.replaceWith(frame);
+    if (frame?.getAttribute('src') === u) return;
+    if (loadedTimer !== null) { clearInterval(loadedTimer); loadedTimer = null; }
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.title = T('oc.fcTitle');
+      frame.allow = 'clipboard-read; clipboard-write; fullscreen';
+      frame.addEventListener('load', () => {
+        if (loadedTimer !== null) clearInterval(loadedTimer);
+        let n = 0;
+        loadedTimer = setInterval(() => {
+          ipcRenderer.invoke('fc:loaded').catch(() => {});
+          if (++n > 40) { clearInterval(loadedTimer); loadedTimer = null; }
+        }, 1500);
+      });
+      frame.src = u;
+      body.replaceWith(frame);
+    } else frame.src = u;
   };
   const open = async (u) => {
-    document.documentElement.classList.add('czek-fc-open');
+    const request = ++version;
+    root.classList.add('czek-fc-open');
     btn.setAttribute('aria-pressed', 'true');
-    mount(u || url || await ipcRenderer.invoke('fc:url').catch(() => null));
-    if (!url) body.textContent = T('oc.fcDownloading');
+    if (u || url) { mount(u || url); return; }
+    const resolved = await ipcRenderer.invoke('fc:url').catch(() => null);
+    if (version !== request || !isOpen()) return;
+    if (resolved) mount(resolved);
+    else body.textContent = T('oc.fcDownloading');
   };
-  const hide = () => { document.documentElement.classList.remove('czek-fc-open'); btn.setAttribute('aria-pressed', 'false'); };
+  const hide = () => { ++version; root.classList.remove('czek-fc-open'); btn.setAttribute('aria-pressed', 'false'); };
   btn.setAttribute('aria-pressed','false');
-  btn.addEventListener('click', () => document.documentElement.classList.contains('czek-fc-open') ? hide() : open());
+  btn.addEventListener('click', () => isOpen() ? hide() : open());
   close.addEventListener('click', () => { hide(); btn.focus(); });
   ipcRenderer.on('fc:show', (_e, u) => open(u));
-  ipcRenderer.on('fc:toggle', (_e, u) => (document.documentElement.classList.contains('czek-fc-open') ? hide() : open(u)));
-  ipcRenderer.on('fc:url', (_e, u) => { if (document.documentElement.classList.contains('czek-fc-open')) mount(u); else url = u; });
+  ipcRenderer.on('fc:toggle', (_e, u) => (isOpen() ? hide() : open(u)));
+  ipcRenderer.on('fc:url', (_e, u) => {
+    if (!u) return;
+    ++version;
+    if (isOpen()) mount(u); else url = u;
+  });
   ipcRenderer.on('fc:error', (_e, msg) => { if (!frame) body.textContent = T('oc.fcError', { err: String(msg || '') }); });
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault(); grip.setPointerCapture(e.pointerId);

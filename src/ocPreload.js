@@ -36,7 +36,10 @@ try {
   }
 } catch {}
 
+let bypassPermissionNotices = PREFS.bypassPermissionNotices === true;
+ipcRenderer.on('oc:bypass-permission-notices', (_event, on) => { bypassPermissionNotices = on === true; });
 contextBridge.exposeInMainWorld('__ZDARMA__', {
+  bypassPermissionNotices: () => bypassPermissionNotices,
   /** @returns {Promise<string|string[]|null>} */
   pickFolder: (opts) => ipcRenderer.invoke('oc:pickFolder', { title: String(opts?.title || ''), multiple: !!opts?.multiple }),
   openSettings: (page) => ipcRenderer.invoke('oc:openSettings', page || 'providers'),
@@ -1167,7 +1170,8 @@ html.czek-fc-open body{margin-right:var(--czek-fc-w,50vw)!important;width:auto!i
 body>[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45}
 [data-czek-fc-btn]{order:2;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-fc-btn]:hover,[data-czek-fc-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
-html.czek-fc-open [data-czek-fc-btn]{display:none}`;
+[data-czek-fc],[data-czek-br]{top:var(--czek-tools-top,48px)!important;-webkit-app-region:no-drag}
+[data-czek-title-lift]{position:fixed!important;top:var(--czek-title-y)!important;left:var(--czek-title-x)!important;width:var(--czek-title-width)!important;max-width:var(--czek-title-width)!important;transform:none!important;z-index:42;-webkit-app-region:no-drag;app-region:no-drag}`;
 // Tlačítka czek-ai patří do hlavičky OpenCode do toku (dřív position:fixed → překryla „Nová relace“ a další prvky).
 // Hlavička se překresluje, proto slot hlídá MutationObserver; bez hlavičky zůstane tlačítko plovoucí (záloha).
 const hdrBtns = [];
@@ -1179,6 +1183,32 @@ function headerSlotPlace() {
   const classic = document.querySelector('header > div.grid > div:last-child > div');
   if (classic) return { row: classic, ref: (kids) => kids[0] || null };
   return null;
+}
+// Keep the native session title (including rename/menu handlers) in the unused
+// classic titlebar lane. Narrow or populated lanes keep the original layout.
+function syncTitleLane() {
+  const root = document.documentElement;
+  const slot = headerSlotPlace();
+  const header = slot?.row.closest('header');
+  const h = header?.getBoundingClientRect();
+  const title = document.querySelector('[data-session-title]');
+  const lane = header?.querySelector(':scope > div.grid > div:nth-child(2)');
+  if (h?.height) root.style.setProperty('--czek-tools-top', Math.ceil(h.bottom) + 'px');
+  if (!title) return;
+  // The classic grid is 1fr / auto / 1fr: the empty center track can be
+  // zero pixels wide. Bound the free space by the *controls*, not that track.
+  const rects = n => n ? [...n.querySelectorAll('button,a,input,[role="tab"],[data-czek-hdr]')].map(e=>e.getBoundingClientRect()).filter(r=>r.width && r.height) : [];
+  const nav = document.querySelector('[data-component="sidebar-nav-desktop"]')?.getBoundingClientRect();
+  const x = Math.ceil(Math.max(h?.left || 0, nav?.right || 0, ...rects(lane?.previousElementSibling).map(r=>r.right))) + 8;
+  const end = Math.min(h?.right || 0, ...[...rects(lane), ...rects(lane?.nextElementSibling)].map(r=>r.left));
+  const width = Math.min(540, Math.floor(end - x - 8));
+  if (!h || !lane || width < 140 || !title.getBoundingClientRect().height) {
+    title.removeAttribute('data-czek-title-lift'); return;
+  }
+  root.style.setProperty('--czek-title-y', Math.max(h.top, h.top + (h.height - title.offsetHeight)/2) + 'px');
+  root.style.setProperty('--czek-title-x', x + 'px');
+  root.style.setProperty('--czek-title-width', width + 'px');
+  title.setAttribute('data-czek-title-lift','');
 }
 function placeHeaderBtns() {
   const at = headerSlotPlace();
@@ -1194,10 +1224,37 @@ let hdrQueued = false;
 function headerBtn(btn) {
   hdrBtns.push(btn); placeHeaderBtns();
   if (hdrBtns.length > 1) return;
+  requestAnimationFrame(syncTitleLane); addEventListener('resize', syncTitleLane);
   new MutationObserver(() => {
     if (hdrQueued) return; hdrQueued = true;
-    requestAnimationFrame(() => { hdrQueued = false; const at = headerSlotPlace(); const s = at?.row.querySelector(':scope > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });
+    requestAnimationFrame(() => { hdrQueued = false; syncTitleLane(); const at = headerSlotPlace(); const s = at?.row.querySelector(':scope > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });
   }).observe(document.body, { childList: true, subtree: true });
+}
+
+// Delegate to OpenCode's PTY toggle: no second terminal, synthetic shortcut, or shell IPC.
+function initTerminalControl() {
+  const selector = 'button[aria-controls="terminal-panel"][aria-expanded]:not([data-czek-terminal])';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = document.documentElement.lang?.startsWith('en') ? 'Terminal' : 'Termin\u00e1l';
+  btn.setAttribute('data-czek-terminal','');
+  btn.setAttribute('aria-controls','terminal-panel');
+  btn.style.cssText = 'order:3;flex:none;height:26px;padding:0 10px;border:1px solid var(--border-weak-base,#555);border-radius:7px;background:var(--surface-raised-base,#222);color:var(--text-strong,#eee);font:500 12px system-ui;cursor:pointer';
+  const native = () => document.querySelector(selector);
+  const sync = () => {
+    const target = native();
+    const disabled = !target || target.disabled;
+    if (btn.disabled !== disabled) btn.disabled = disabled;
+    if (btn.hidden !== !target) btn.hidden = !target;
+    const value = target?.getAttribute('aria-expanded') === 'true' ? 'true' : 'false';
+    if (btn.getAttribute('aria-expanded') !== value) btn.setAttribute('aria-expanded', value);
+  };
+  btn.addEventListener('click', () => { const target = native(); if (target && !target.disabled) target.click(); sync(); });
+  headerBtn(btn);
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; sync(); }); } })
+    .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-expanded','disabled']});
+  sync();
 }
 
 // Okno bez horní lišty (src/winFrame.js): systémová tlačítka mají barvu toho, co je pod nimi (hlavička, nastavení, panel).
@@ -1260,7 +1317,7 @@ function initFigcraftDock() {
   const grip = el('div', 'fc-grip');
   dock.append(grip, bar, body);
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-fc-btn', ''); btn.textContent = T('oc.fcTitle'); btn.title = T('oc.fcBtnTitle');
-  document.body.append(dock); headerBtn(btn);
+  document.body.append(dock); headerBtn(btn); initTerminalControl();
   let frame = null; let url = null;
   const mount = (u) => {
     if (!u) return;
@@ -1280,8 +1337,9 @@ function initFigcraftDock() {
     if (!url) body.textContent = T('oc.fcDownloading');
   };
   const hide = () => { document.documentElement.classList.remove('czek-fc-open'); btn.setAttribute('aria-pressed', 'false'); };
-  btn.addEventListener('click', () => open());
-  close.addEventListener('click', hide);
+  btn.setAttribute('aria-pressed','false');
+  btn.addEventListener('click', () => document.documentElement.classList.contains('czek-fc-open') ? hide() : open());
+  close.addEventListener('click', () => { hide(); btn.focus(); });
   ipcRenderer.on('fc:show', (_e, u) => open(u));
   ipcRenderer.on('fc:toggle', (_e, u) => (document.documentElement.classList.contains('czek-fc-open') ? hide() : open(u)));
   ipcRenderer.on('fc:url', (_e, u) => { if (document.documentElement.classList.contains('czek-fc-open')) mount(u); else url = u; });
@@ -1330,7 +1388,7 @@ body>[data-czek-br-btn]{position:fixed;top:12px;right:var(--czek-br-btn-r,140px)
 [data-czek-br-btn]{order:1;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-br-btn]:hover,[data-czek-br-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
 [data-czek-br] .br-done[hidden]{display:none}
-html.czek-br-open [data-czek-br-btn],html.czek-fc-open [data-czek-br-btn]{display:none}`;
+`;
 function initBrowserDock() {
   if (window.__CZEK_WEB__) return; // webový most (VS Code): nativní view tam není
   const style = document.createElement('style');
@@ -1441,7 +1499,7 @@ function initBrowserDock() {
     const r = view.getBoundingClientRect();
     ipcRenderer.send('br:rect', { open: true, x: r.left, y: r.top, w: r.width, h: r.height });
   };
-  const open = () => { root.classList.remove('czek-fc-open'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
+  const open = () => { root.classList.remove('czek-fc-open'); fcBtn()?.setAttribute('aria-pressed','false'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
   const hide = () => { root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
   const apply = (s) => {
     if (!s) return;
@@ -1473,8 +1531,9 @@ function initBrowserDock() {
     strip();
     reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
   };
-  btn.addEventListener('click', () => { open(); ipcRenderer.invoke('br:state').then(apply).catch(() => {}); });
-  close.addEventListener('click', hide);
+  btn.setAttribute('aria-pressed','false');
+  btn.addEventListener('click', () => { if (isOpen()) { hide(); return; } open(); ipcRenderer.invoke('br:state').then(apply).catch(() => {}); });
+  close.addEventListener('click', () => { hide(); btn.focus(); });
   back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
   reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
   url.addEventListener('keydown', async (e) => {

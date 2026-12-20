@@ -451,7 +451,10 @@ export const CzekGuard = async (ctx, options) => {
             glog('zen-tier', `relace ${input.sessionID}: ${selected.modelID} → ${native.modelID}`, { session: input.sessionID, tier: selected.modelID, model: native.modelID });
           }
         }
-        if (said && !ownText) askOf.set(input.sessionID, { action: ACTION_ASK.test(said), tool: false, sent: false });
+        if (said && !ownText) {
+          const action = isContinuation(said) ? !!askOf.get(input.sessionID)?.action : ACTION_ASK.test(said);
+          askOf.set(input.sessionID, { action, tool: false, sent: false });
+        }
         if (said && !ownText && !said.startsWith(LOOP_PREFIX)) {
           const previous = isContinuation(said) ? webTurn.get(input.sessionID) : null;
           webTurn.set(input.sessionID, { at: previous?.at ?? Date.now() - 1500, text: previous?.text ?? said, rounds: 0, last: '', running: false });

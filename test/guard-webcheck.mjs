@@ -15,11 +15,12 @@ try {
   const framework = site({
     'package.json': '{"scripts":{"build":"node should-not-run.js"},"devDependencies":{"vite":"*"}}',
     'src/App.tsx': 'export default function App() { return null; }',
-    'dist/index.html': H + '<style>@media(max-width:350px){.hero{width:410px}}</style><h1 class="hero">Local test</h1><script type="module" src="./app.js"></script>',
+    'dist/index.html': H + '<style>@media(max-width:350px){.hero{width:410px}}</style><h1 class="hero" id="50%">Local test</h1><a href="#50%">Raw</a><a href="#50%25">Encoded</a><a href="#missing">Missing</a><script type="module" src="./app.js"></script>',
     'dist/app.js': 'document.body.dataset.loaded="yes";',
   });
   const result = await webCheck(framework, 0);
   assert.equal(result.pages[0].file, 'dist/index.html');
+  assert.deepEqual(result.pages[0].problems.filter(p => p.startsWith('Links point')), ['Links point to sections that do not exist: #missing']);
   assert.match(result.pages[0].problems.join('\n'), /320 px wide phone/);
   assert.doesNotMatch(result.pages[0].problems.join('\n'), /375 px wide phone|Opened directly from disk|app.js HTTP/);
   fs.utimesSync(path.join(framework, 'dist/index.html'), new Date(5000), new Date(5000));

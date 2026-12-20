@@ -19,6 +19,18 @@ test('terminal control delegates native state and never invents success',()=>{
  assert.equal(button.hidden,true);let expanded='false',calls=0;native={disabled:false,getAttribute:()=>expanded,click(){calls++;expanded=expanded==='true'?'false':'true'}};
  observe();assert.equal(button.hidden,false);handler();assert.equal(calls,1);assert.equal(attrs['aria-expanded'],'true');handler();assert.equal(attrs['aria-expanded'],'false');native=null;observe();assert.equal(button.disabled,true);
 });
+test('terminal control follows a native button reused across layouts',()=>{
+ let controls='other-panel', watch, deliver, handler, calls=0;
+ const attrs={},btn={setAttribute:(k,v)=>attrs[k]=v,getAttribute:k=>attrs[k],style:{},addEventListener:(_,fn)=>handler=fn};
+ const native={disabled:false,getAttribute:()=> 'true',click(){calls++}};
+ const ctx={document:{body:{},documentElement:{},querySelector:()=>controls==='terminal-panel'?native:null,createElement:()=>btn},headerBtn(){},requestAnimationFrame:f=>f(),MutationObserver:class{constructor(f){deliver=f}observe(_,opts){watch=opts}}};
+ vm.runInNewContext(src.slice(src.indexOf('function initTerminalControl()'),src.indexOf('// Okno bez horn'))+';initTerminalControl()',ctx);
+ const retarget=value=>{controls=value;if (watch.attributes&&watch.attributeFilter.includes('aria-controls')) deliver([{target:native,attributeName:'aria-controls'}]);};
+ assert.equal(btn.hidden,true);
+ retarget('terminal-panel');assert.equal(btn.hidden,false);assert.equal(btn.disabled,false);assert.equal(attrs['aria-expanded'],'true');
+ retarget('other-panel');assert.equal(btn.hidden,true);assert.equal(btn.disabled,true);assert.equal(attrs['aria-expanded'],'false');
+ handler();assert.equal(calls,0);
+});
 test('title uses empty space between controls, not width of the collapsed center track',()=>{
  const box=(left,right,height=34)=>({left,right,width:right-left,top:0,bottom:height,height});
  const control=(l,r)=>({getBoundingClientRect:()=>box(l,r)});

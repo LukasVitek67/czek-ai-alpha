@@ -21,15 +21,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const apiCalls = [];
   const srv = fc.createServer({ webRoot: () => null, api: async (action, body) => {
     apiCalls.push({ action, body });
+    if (action === 'draft') return { text: 'Draft saved to design/Original.figcraft.' };
     if (action === 'run') return { text: JSON.stringify({ id: 193 }) + '\n(saved to design/Untitled.figcraft)' };
     if (action === 'batch') return { text: JSON.stringify(body.commands.map((c, i) => ({ id: 194 + i }))) + '\n(saved to design/Untitled.figcraft)' };
     return { error: 'unexpected ' + action };
   } });
   await srv.listen(0);
   env.CZEK_DESIGN_URL = srv.apiUrl();
+  const layout = { desktop: { height: 900 }, mobile: { height: 1200 } };
   const CALLS = [
     { action: 'run', command: 'node.create', params: JSON.stringify({ type: 'frame', name: 'Home – phone', x: 0, y: 0, width: 390, height: 844 }) },
     { action: 'batch', label: 'Nadpis', commands: JSON.stringify([{ command: 'node.create', as: 't', params: { type: 'text', parent: 193, text: 'Úkoly na dnes' } }]) },
+    { action: 'draft', name: 'Original', layout: JSON.stringify(layout) },
   ];
   let seenTool = null; const results = [];
   const up = http.createServer((req, res) => {
@@ -63,12 +66,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.ok(seenTool, 'model vidí nástroj design');
     console.log('popis nástroje:', seenTool.function.description.split('\n')[0]);
     assert.match(seenTool.function.description, /FigCraft/);
-    assert.deepStrictEqual(seenTool.function.parameters.properties.action.enum, ['status', 'commands', 'run', 'batch', 'inspect', 'screenshot', 'new', 'open', 'save', 'raw']);
-    assert.deepStrictEqual(apiCalls.map((c) => c.action), ['run', 'batch'], 'obě akce prošly na server plátna');
+    assert.deepStrictEqual(seenTool.function.parameters.properties.action.enum, ['status', 'draft', 'commands', 'run', 'batch', 'inspect', 'screenshot', 'new', 'open', 'save', 'raw']);
+    assert.deepStrictEqual(apiCalls.map((c) => c.action), ['run', 'batch', 'draft'], 'všechny akce prošly na server plátna');
     assert.strictEqual(apiCalls[0].body.command, 'node.create');
     assert.deepStrictEqual(apiCalls[0].body.params, { type: 'frame', name: 'Home – phone', x: 0, y: 0, width: 390, height: 844 }, 'params jako objekt');
     assert.strictEqual(path.resolve(apiCalls[0].body.dir).toLowerCase(), path.resolve(proj).toLowerCase(), 'složka projektu relace');
     assert.strictEqual(apiCalls[1].body.commands[0].params.text, 'Úkoly na dnes');
+    assert.deepStrictEqual(apiCalls[2].body.layout, layout, 'layout JSON reaches the canvas as an object');
+    assert.match(results[2], /Draft saved to design\/Original\.figcraft/);
     console.log('výsledky nástroje pro model:\n ' + results.map((r) => r.replace(/\s+/g, ' ')).join('\n '));
     assert.match(results[0], /"id":193[\s\S]*saved to design/, 'run: model dostal výsledek');
     assert.match(results[1], /"id":194/, 'batch: model dostal výsledek');

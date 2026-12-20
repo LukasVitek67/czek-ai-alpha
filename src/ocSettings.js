@@ -179,6 +179,28 @@ function page(T) {
       detail(tx('Custom providers','Vlastní poskytovatelé'),tx('Endpoints and advanced key options','Adresy služeb a další možnosti klíčů'),'providers'),menuRow('menu.wizard')];
   }
 
+  function checkUpdateRow() {
+    const status = el('p', { role: 'status' });
+    const check = button(tx('Check for updates', 'Zkontrolovat aktualizace'), async () => {
+      check.disabled = true;
+      status.textContent = tx('Checking GitHub…', 'Kontroluji GitHub…');
+      try {
+        const result = await ask('checkUpdate');
+        const messages = {
+          current: tx('No update is available for this build.', 'Pro toto sestavení není dostupná aktualizace.'),
+          available: tx(`Version ${result?.version} is available.`, `Je dostupná verze ${result?.version}.`),
+          ready: tx(`Version ${result?.version} is ready. Restart using the update card.`, `Verze ${result?.version} je připravená. Restartuj přes oznámení o aktualizaci.`),
+          unavailable: tx('Updates are disabled for this build.', 'V tomto sestavení je aktualizátor vypnutý.'),
+        };
+        status.textContent = messages[result?.status] || tx('Update check failed. Try again.', 'Kontrola selhala. Zkus to znovu.');
+        if (result?.status === 'available' && result.page) {
+          status.append(' ', el('a', { href: result.page, target: '_blank', rel: 'noopener noreferrer' }, tx('Release page', 'Stránka vydání')));
+        }
+      } finally { check.disabled = false; }
+    });
+    return row(T.version, state.version, el('div', {}, check, status));
+  }
+
   const sections = {
     general: () => {
       const lang = el('select', { 'aria-label': T.language }, el('option', { value: 'cs' }, 'Čeština'), el('option', { value: 'en' }, 'English'));
@@ -246,7 +268,7 @@ function page(T) {
         : [el('p', { 'data-lead': '' }, T.noProjects)]),
     ],
     data: () => [detail(tx('Advanced','Pokročilé'),'','advanced'), detail(tx('Diagnostics','Diagnostika'),'','diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.design', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
-    about: () => [row(T.version, state.version), menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
+    about: () => [checkUpdateRow(), menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
       row(T.quit, '', button(T.quit, () => ask('menu', 'menu.quit')))],
   };
 

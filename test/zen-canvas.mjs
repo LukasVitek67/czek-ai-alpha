@@ -29,8 +29,15 @@ await assert.rejects(write('a'),/FigCraft/);await write('a');
 await msg('b','Build a landing page');await design('b',{action:'batch',commands:[{command:'node.create'}]});await write('b');
 await msg('c','Build a landing page without FigCraft');await write('c');
 await msg('d','Explain my function');await write('d');
-// site_start stands in for the canvas, unless the user asked for one
+await msg('edit','Fix the website footer');await write('edit');
+await msg('skip','Build a landing page. Do not use FigCraft.');await write('skip');
+// A stylesheet, read-only status or invalid draft does not satisfy the canvas step.
 const start=id=>hooks['tool.execute.after']({sessionID:id,tool:'site_start',callID:id,args:{}},{output:'ok'});
-await msg('e','Build a landing page');await start('e');await write('e');
+await msg('e','Build a landing page');await start('e');await assert.rejects(write('e'),/FigCraft/);
 await msg('f','Build a landing page, draw it in FigCraft first');await start('f');await assert.rejects(write('f'),/FigCraft/);
+await msg('g','Build a responsive website from scratch');
+await write('g').then(() => assert.fail('coding should prompt for a draft'), e => assert.match(e.message,/design draft/));
+await msg('h','Build a responsive website from scratch');
+await hooks['tool.execute.after']({ sessionID:'h', tool:'design',callID:'h',args:{action:'draft'} },{output:'Draft saved to design/New.figcraft.'});
+await write('h');
 console.log('Zen tiers and FigCraft routing OK');

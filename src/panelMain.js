@@ -149,6 +149,7 @@ function createPanel(app) {
   async function handle(op, arg) {
     try {
       let message = '';
+      if (op === 'checkUpdate') return await app.checkUpdate();
       if (op === 'profile') return await profile(S());
       if (op === 'page' && ['models','tiers','providers','opencode','advanced','diag','wizard'].includes(arg)) {
         app.openPage(arg);

@@ -11,24 +11,9 @@ const activeCadence = (hidden, running) => (hidden ? { poll: false, delay: HIDDE
 const limitsCadence = (hidden) => ({ poll: !hidden, delay: LIMITS_MS });
 
 let PREFS = {};
-function applyPopupSize(w, h) {
-  const width = Math.max(320, Math.min(1400, Number(w) || 640));
-  const height = Math.max(260, Math.min(1100, Number(h) || 560));
-  // Preload běží dřív, než vznikne <html>: document.documentElement je null a dřív to tu vyhodilo chybu, která
-  // přeskočila zbytek startovního bloku (klasické rozvržení, jazyk) – proto OpenCode 1.19 běželo s taby (10. 12.).
-  const set = () => {
-    document.documentElement.style.setProperty('--czek-model-w', width + 'px');
-    document.documentElement.style.setProperty('--czek-model-h', height + 'px');
-  };
-  if (document.documentElement) set(); else document.addEventListener('DOMContentLoaded', set, { once: true });
-  PREFS.modelPopupWidth = width;
-  PREFS.modelPopupHeight = height;
-}
 try {
   const prefs = ipcRenderer.sendSync('oc:prefs') || {};
   PREFS = prefs;
-  applyPopupSize(prefs.modelPopupWidth, prefs.modelPopupHeight);
-  ipcRenderer.on('oc:popupSize', (_e, d) => { if (d) applyPopupSize(d.w, d.h); });
   if (typeof prefs.classicLayout === 'boolean') {
     const KEY = 'settings.v3'; // úložiště nastavení rozhraní OpenCode
     let s = {};
@@ -56,47 +41,13 @@ contextBridge.exposeInMainWorld('__ZDARMA__', {
   pickFolder: (opts) => ipcRenderer.invoke('oc:pickFolder', { title: String(opts?.title || ''), multiple: !!opts?.multiple }),
   openSettings: (page) => ipcRenderer.invoke('oc:openSettings', page || 'providers'),
   openMonitor: () => ipcRenderer.invoke('oc:openMonitor'),
-  setPopupSize: (w, h) => { applyPopupSize(w, h); return ipcRenderer.invoke('oc:setPopupSize', { w, h }); },
 });
 
-// ------------------------------------------------------------ Limity v panelu Kontext
-
-const BAR_SEL = 'div.h-2.w-full.rounded-full.overflow-hidden.flex';
-// OpenCode 1.19+ z panelu Kontext odstranil lištu využití; místo ní je ve hlavičce relace
-// kruh využití kontextu (progress-circle). Když BAR_SEL chybí, kotvíme součty pod hlavičkou relace.
-const CIRCLE_SEL = '[data-component="progress-circle-v2"], [data-component="progress-circle"]';
 // texty přeložené hlavním procesem (Nastavení → Obecné → Jazyk)
 const T = (k, v) => String((PREFS.strings || {})[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (v && v[x] != null ? String(v[x]) : m));
 const LOC = PREFS.locale || 'cs-CZ';
 const EN = PREFS.lang === 'en';
-const nf = new Intl.NumberFormat(LOC);
-const fmtNum = (n) => (n == null ? '–' : nf.format(n));
-const fmtTok = (n) => (n >= 10000 ? `${nf.format(Math.round(n / 1000))}k` : nf.format(n || 0));
-const fmtTime = (ms) => new Date(ms).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const plural = (n, a, b, c) => (EN ? (n === 1 ? a : c) : n === 1 ? a : n >= 2 && n <= 4 ? b : c);
-const reqWord = (n) => plural(n, T('oc.req1'), T('oc.req2'), T('oc.req5'));
-
-function limitBar(used, limit) {
-  const bar = el('div', 'h-2 w-full rounded-full bg-surface-base overflow-hidden flex');
-  bar.setAttribute('data-zdarma-bar', '');
-  const pct = Math.max(0, Math.min(100, (used / limit) * 100));
-  const fill = el('div', 'h-full');
-  fill.style.width = pct + '%';
-  fill.style.backgroundColor = pct >= 90 ? '#e5534b' : pct >= 70 ? '#e8a33d' : '#3fb86b';
-  bar.append(fill);
-  return bar;
-}
-
-function rateText(rate) {
-  if (!rate) return null;
-  const parts = [];
-  if (rate.reqRemaining != null) parts.push(T('oc.reqLeft', { n: fmtNum(rate.reqRemaining), of: rate.reqLimit != null ? T('oc.of', { n: fmtNum(rate.reqLimit) }) : '', reset: rate.reqReset ? T('oc.resetIn', { t: rate.reqReset }) : '' }));
-  if (rate.tokRemaining != null) parts.push(T('oc.tokLeft', { n: fmtTok(rate.tokRemaining), of: rate.tokLimit != null ? T('oc.of', { n: fmtTok(rate.tokLimit) }) : '', reset: rate.tokReset ? T('oc.resetIn', { t: rate.tokReset }) : '' }));
-  return parts.join(' · ') || null;
-}
-
-// Složka aktuálního projektu: OpenCode ji má v adrese jako base64url (/<složka>/session/…).
 function currentSession() {
   const parts = location.pathname.split('/');
   const i = parts.indexOf('session');
@@ -104,54 +55,6 @@ function currentSession() {
 }
 
 // velká čísla tokenů čitelně: 54 161 366 → „54,2 M“
-const fmtBig = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString(LOC, { maximumFractionDigits: 1 })} M` : fmtTok(n || 0));
-
-// Součty v panelu Kontext: relace, projekt, dnes, vše (z databáze OpenCode) + dnešní pokusy přes OmniRoute.
-function renderTotals(host, d) {
-  const t = d.totals || {};
-  const box = el('div', 'flex flex-col gap-1');
-  box.setAttribute('data-czek-totals', '');
-  const line = (label, x, extra) => {
-    if (!x) return;
-    const row = el('div', 'flex items-baseline justify-between gap-2');
-    row.append(el('div', 'text-12-regular text-text-weak', label));
-    const v = el('div', 'text-12-medium', T('oc.callsTokens', { c: fmtNum(x.calls), t: fmtBig(x.tokens.total) }) + (extra || ''));
-    v.style.whiteSpace = 'nowrap';
-    row.append(v);
-    box.append(row);
-  };
-  const s = t.session;
-  if (s) {
-    const top = el('div', 'flex items-baseline justify-between gap-2');
-    top.append(el('div', 'text-12-regular text-text-weak', T('oc.sessionTotals')));
-    top.append(el('div', 'text-14-medium', T('oc.callsTokens', { c: fmtNum(s.calls), t: fmtBig(s.tokens.total) })));
-    box.append(top);
-    box.append(el('div', 'text-11-regular text-text-weaker', T('oc.tokDetail', { i: fmtBig(s.tokens.input), c: fmtBig(s.tokens.cacheRead), o: fmtBig(s.tokens.output), r: fmtBig(s.tokens.reasoning), u: fmtNum(s.userMessages) })));
-  } else if (t.error) box.append(el('div', 'text-11-regular text-text-weaker', t.error));
-  line(T('oc.projectTotals', { s: fmtNum(t.project?.sessions) }), t.project);
-  line(T('oc.todayTotals'), t.today);
-  line(T('oc.allTotals', { p: fmtNum(t.all?.projects) }), t.all);
-  box.style.marginBottom = '10px';
-  host.append(box);
-  const o = d.omni;
-  if (!o || o.error) { if (o?.error) host.append(el('div', 'text-11-regular text-text-weaker', o.error)); return; }
-  const head = el('div', 'flex items-baseline justify-between gap-2');
-  head.append(el('div', 'text-12-regular text-text-weak', T('oc.omniToday')));
-  head.append(el('div', 'text-11-regular text-text-weak', T('oc.omniSummary', { n: fmtNum(o.calls), ok: fmtNum(o.ok), e: fmtNum(o.errors) })));
-  host.append(head);
-  for (const m of o.models.slice(0, 15)) {
-    const row = el('div', 'flex items-baseline justify-between gap-2 text-11-regular');
-    const name = el('div', 'text-text-weak truncate', `${m.key.slice(m.key.indexOf('/') + 1)} · ${m.providerName}`);
-    name.style.minWidth = '0';
-    const st = el('div', 'text-text-weaker', T('oc.omniModel', { n: fmtNum(m.calls), ok: fmtNum(m.ok), e: fmtNum(m.errors), t: fmtBig(m.tokens), s: m.calls ? (m.ms / m.calls / 1000).toFixed(1) : '0' }));
-    st.style.whiteSpace = 'nowrap';
-    if (m.errors) { st.title = m.lastError; if (m.errors >= m.calls) st.style.color = '#e5534b'; }
-    row.append(name, st);
-    host.append(row);
-  }
-  if (o.models.length > 15) host.append(el('div', 'text-11-regular text-text-weaker', T('oc.moreModels', { n: o.models.length - 15 })));
-}
-
 function currentDir() {
   const seg = location.pathname.split('/')[1];
   if (!seg) return null;
@@ -159,120 +62,6 @@ function currentDir() {
     const b64 = seg.replace(/-/g, '+').replace(/_/g, '/');
     return decodeURIComponent(escape(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4))));
   } catch { return null; }
-}
-
-function renderProject(host, d) {
-  const p = d.project;
-  const box = el('div', 'flex flex-col gap-1');
-  const head = el('div', 'flex items-baseline justify-between gap-2');
-  head.append(el('div', 'text-12-regular text-text-weak', T('oc.projectTokens')));
-  head.append(el('div', 'text-11-regular text-text-weaker', p ? T('oc.since', { d: new Date(p.firstAt).toLocaleDateString(LOC) }) : ''));
-  box.append(head);
-  if (!p) {
-    box.append(el('div', 'text-12-regular text-text-weaker', T('oc.noProject')));
-  } else {
-    const total = el('div', 'flex items-baseline justify-between gap-2');
-    total.append(el('div', 'text-14-medium', T('oc.tokens', { n: fmtNum(p.tokensIn + p.tokensOut) })));
-    total.append(el('div', 'text-11-regular text-text-weak', T('oc.inOut', { in: fmtTok(p.tokensIn), out: fmtTok(p.tokensOut), req: `${fmtNum(p.requests)} ${reqWord(p.requests)}` })));
-    box.append(total);
-    for (const m of p.models.slice(0, 10)) {
-      const row = el('div', 'flex items-baseline justify-between gap-2 text-11-regular');
-      const name = el('div', 'text-text-weak truncate', `${m.key.slice(m.key.indexOf('/') + 1)}${m.providerName ? ` · ${m.providerName}` : ''}`);
-      name.style.minWidth = '0';
-      const st = el('div', 'text-text-weaker', `${fmtTok(m.tokensIn + m.tokensOut)} ${T('oc.tok')} · ${fmtNum(m.requests)}×`);
-      st.style.whiteSpace = 'nowrap';
-      row.append(name, st);
-      box.append(row);
-    }
-    if (p.models.length > 10) box.append(el('div', 'text-11-regular text-text-weaker', T('oc.moreModels', { n: p.models.length - 10 })));
-  }
-  if (d.allProjects?.projects > 1) {
-    const a = d.allProjects;
-    box.append(el('div', 'text-11-regular text-text-weaker', T('oc.allProjects', { n: fmtNum(a.tokensIn + a.tokensOut), p: a.projects })));
-  }
-  box.style.marginBottom = '10px';
-  host.append(box);
-}
-
-function render(host, d) {
-  host.replaceChildren();
-  if (d.totals || d.omni) { renderTotals(host, d); return; }
-  renderProject(host, d);
-  const head = el('div', 'flex items-baseline justify-between');
-  head.append(el('div', 'text-12-regular text-text-weak', T('oc.limits')), el('div', 'text-11-regular text-text-weaker', d.day ? T('oc.today') : ''));
-  host.append(head);
-  if (d.note) host.append(el('div', 'text-11-regular text-text-weaker', d.note));
-  if (!d.providers?.length) { host.append(el('div', 'text-12-regular text-text-weaker', T('oc.noToday'))); return; }
-  for (const p of d.providers) {
-    const box = el('div', 'flex flex-col gap-1');
-    box.style.padding = '6px 0';
-    box.style.borderTop = '1px solid var(--border-weak-base, rgba(127,127,127,.18))';
-    const top = el('div', 'flex items-baseline justify-between gap-2');
-    top.append(el('div', 'text-12-medium', p.name));
-    top.append(el('div', 'text-11-regular text-text-weak', `${fmtNum(p.requests)} ${reqWord(p.requests)}${p.errors ? T('oc.errors', { n: fmtNum(p.errors) }) : ''} · ${T('oc.tokens', { n: fmtTok(p.tokensIn + p.tokensOut) })}`));
-    box.append(top);
-    const rt = rateText(p.rate);
-    if (p.rate?.reqLimit && p.rate.reqRemaining != null) box.append(limitBar(p.rate.reqLimit - p.rate.reqRemaining, p.rate.reqLimit));
-    if (rt) box.append(el('div', 'text-11-regular text-text-weaker', rt));
-    if (p.cooling) {
-      const c = el('div', 'text-11-regular', T('oc.accountPause', { t: fmtTime(p.cooling.until), reason: p.cooling.reason }));
-      c.style.color = '#e8a33d';
-      box.append(c);
-    }
-    for (const m of p.models) {
-      const row = el('div', 'flex items-baseline justify-between gap-2 text-11-regular');
-      const name = el('div', 'text-text-weak truncate', m.key.slice(m.key.indexOf('/') + 1) + (m.tier && d.tierNames?.[m.tier] ? ` · ${d.tierNames[m.tier]}` : ''));
-      name.style.minWidth = '0';
-      let status = `${fmtNum(m.requests)}× · ${fmtTok(m.tokensIn + m.tokensOut)} ${T('oc.tok')}`;
-      const st = el('div', 'text-text-weaker');
-      st.style.whiteSpace = 'nowrap';
-      if (m.cooling) { status += T('oc.pauseUntil', { t: fmtTime(m.cooling.until) }); st.style.color = '#e8a33d'; st.title = m.cooling.reason; }
-      else if (m.lastError) { status += ` · ${m.lastError.kind}`; st.title = m.lastError.message; }
-      st.textContent = status;
-      row.append(name, st);
-      box.append(row);
-    }
-    host.append(box);
-  }
-}
-
-function initLimits() {
-  let host = null;
-  let timer = null;
-  let latestRequest = 0;
-  const refresh = async () => {
-    if (!host || !host.isConnected) { clearInterval(timer); timer = null; host = null; return; }
-    if (!limitsCadence(document.hidden).poll) return; // skryté okno: data se obnoví po návratu (visibilitychange)
-    const target = host, dir = currentDir(), sid = currentSession();
-    const request = ++latestRequest;
-    try {
-      const d = await ipcRenderer.invoke('oc:limits', dir, sid);
-      if (d && request === latestRequest && host === target && target.isConnected
-        && dir === currentDir() && sid === currentSession()) render(target, d);
-    } catch {}
-  };
-  const check = () => {
-    if (host && host.isConnected) return;
-    const bar = [...document.querySelectorAll(BAR_SEL)].find((b) => !b.hasAttribute('data-zdarma-bar') && !b.closest('[data-zdarma-limits]'));
-    // OpenCode 1.19+ nemá lištu využití → kroužek kontextu v hlavičce relace; součty dáme pod hlavičku
-    const circle = bar ? null : [...document.querySelectorAll(CIRCLE_SEL)].find((c) => !c.closest('[data-zdarma-limits]'));
-    const section = bar?.parentElement || circle?.closest('[data-session-title]') || null;
-    if (!section) return;
-    host = el('div', 'flex flex-col gap-2');
-    host.setAttribute('data-zdarma-limits', '');
-    host.style.marginTop = '16px';
-    section.after(host);
-    refresh();
-    clearInterval(timer);
-    timer = setInterval(refresh, limitsCadence(false).delay); // limity se mění pomalu → 8 s (dřív 3 s)
-  };
-  let queued = false;
-  new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; check(); });
-  }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }
 
 // ------------------------------------------------------------ Který model právě pracuje
@@ -411,58 +200,6 @@ function initActive() {
 }
 
 // ------------------------------------------------------------ Vylepšená vyskakovací nabídka modelů (velikost S/M/L/XL + tlačítko Klíče a poskytovatelé)
-
-const POPUP_SIZES = [
-  { id: 'S', w: 440, h: 380 },
-  { id: 'M', w: 640, h: 560 },
-  { id: 'L', w: 840, h: 680 },
-  { id: 'XL', w: 1040, h: 780 },
-];
-
-function initModelPopupBar() {
-  const decorate = () => {
-    const scroll = document.querySelector('[data-slot="model-selector-scroll"]') || document.querySelector('div.w-72.h-80 [data-slot="list-scroll"]');
-    const pop = scroll?.closest('[data-component="dropdown-menu-content"], div.w-72.h-80, [role="dialog"]');
-    if (!pop || pop.querySelector('[data-czek-popup-bar]')) return;
-    const bar = el('div');
-    bar.setAttribute('data-czek-popup-bar', '');
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-top:1px solid var(--border-weak-base,rgba(127,127,127,.22));font-size:11.5px;background:var(--surface-raised-base,rgba(127,127,127,.06))';
-    const left = el('div');
-    left.style.cssText = 'display:flex;gap:6px;align-items:center';
-    const keysBtn = el('button', null, '⚙ ' + T('oc.keysBtn'));
-    keysBtn.style.cssText = 'padding:2px 8px;border-radius:4px;border:1px solid var(--border-weak-base,rgba(127,127,127,.3));background:transparent;cursor:pointer;font-weight:500';
-    keysBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); ipcRenderer.invoke('oc:openSettings', 'providers'); };
-    const modelsBtn = el('button', null, T('oc.unitedBtn'));
-    modelsBtn.style.cssText = 'padding:2px 8px;border-radius:4px;border:1px solid var(--border-weak-base,rgba(127,127,127,.3));background:transparent;cursor:pointer';
-    modelsBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); ipcRenderer.invoke('oc:openSettings', 'models'); };
-    left.append(keysBtn, modelsBtn);
-
-    const right = el('div');
-    right.style.cssText = 'display:flex;gap:3px;align-items:center';
-    right.append(el('span', 'text-text-weaker', T('oc.popupSize') + ': '));
-    const renderSizes = () => {
-      right.querySelectorAll('button').forEach((b) => b.remove());
-      for (const sz of POPUP_SIZES) {
-        const active = Math.abs((PREFS.modelPopupWidth || 640) - sz.w) < 50;
-        const b = el('button', null, sz.id);
-        b.title = `${sz.w} × ${sz.h} px`;
-        b.style.cssText = `padding:1px 6px;border-radius:3px;border:1px solid ${active ? '#3fb86b' : 'var(--border-weak-base,rgba(127,127,127,.25))'};background:${active ? 'rgba(63,184,107,.15)' : 'transparent'};cursor:pointer;font-weight:${active ? '600' : '400'}`;
-        b.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          applyPopupSize(sz.w, sz.h);
-          ipcRenderer.invoke('oc:setPopupSize', { w: sz.w, h: sz.h });
-          renderSizes();
-        };
-        right.append(b);
-      }
-    };
-    renderSizes();
-    bar.append(left, right);
-    pop.append(bar);
-  };
-  new MutationObserver(() => requestAnimationFrame(decorate)).observe(document.documentElement, { childList: true, subtree: true });
-}
 
 // ------------------------------------------------------------ Hlídání prázdného výběru modelu
 // „No model results“ při prázdném hledání = web nemá žádné modely (instance vznikla, když OmniRoute ještě
@@ -919,7 +656,7 @@ function initPresetPicker() {
     const title=el('h2','',tx('How should we build your site?','Jak chceš vytvořit web?'));
     const choices=el('div','ws-choices');
     const options=[
-      ['ai',tx('Design with AI','Návrh s AI'),tx('From an idea to a working site','Od nápadu po funkční web')],
+      ['ai',tx('From scratch','Od nuly'),tx('Original design in FigCraft and custom code','Vlastní návrh ve FigCraftu a vlastní kód')],
       ['static',tx('Static website','Statický web'),tx('HTML, CSS or a starter repository','HTML, CSS nebo repozitář')],
       ['framer','Framer',tx('Start from a template','Začni ze šablony')],
       ['reference',tx('Use a reference','Podle předlohy'),tx('Work from a link or screenshot','Podle odkazu nebo snímku')]
@@ -956,7 +693,7 @@ function initPresetPicker() {
       if(current()!=='web-design')await choose('web-design');
       if(current()!=='web-design'){note.textContent=T('oc.presetFail');return;}
       const method={
-        ai:tx('Design and build a responsive website with AI.','Navrhni a vytvoř responzivní web pomocí AI.'),
+        ai:tx('Design and build a responsive website from scratch, without a template. Start with a blank FigCraft canvas and create an original desktop and mobile layout. Write custom HTML and CSS from that design.','Navrhni a vytvoř responzivní web od nuly, bez šablony. Začni prázdným plátnem ve FigCraftu. Navrhni vlastní rozvržení pro desktop a mobil a převeď ho do vlastního HTML a CSS.'),
         static:tx('Build a static HTML and CSS website.','Vytvoř statický web v HTML a CSS.'),
         framer:tx('Use the Framer workflow for this template. Check access before editing.','Použij postup pro Framer. Před úpravou šablony ověř přístup.'),
         reference:tx('Design a website inspired by my reference.','Navrhni web podle mé předlohy.')
@@ -1869,7 +1606,7 @@ function initBlankWatch() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initLimits, initActive, initModelPopupBar, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initPresetPicker, initTeacherSwitch, initVscodeInsert, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initPresetPicker, initTeacherSwitch, initVscodeInsert, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

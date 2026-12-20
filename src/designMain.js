@@ -5,6 +5,7 @@
 // (<projekt>/design/*.figcraft, exporty do design-export/) a API nástroje design v czek-guard (CZEK_DESIGN_URL).
 const fs = require('fs');
 const path = require('path');
+const { randomUUID } = require('node:crypto');
 const fc = require('./figcraft');
 
 const AGENT = 'czek-ai';
@@ -12,6 +13,37 @@ const MAX_OUT = 24000;
 const clip = (s) => (s.length > MAX_OUT ? s.slice(0, MAX_OUT) + `\n… (${s.length - MAX_OUT} more characters cut; ask for less with depth/fields/outline or an id)` : s);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const safeName = (n) => String(n || 'design').replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '').slice(0, 120) || 'design';
+
+function draftSteps(layout) {
+  const hex = (color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+  const number = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
+  const steps = [];
+  for (const [id, width, x, name] of [['desktop', 1440, 0, 'Desktop 1440'], ['mobile', 390, 1520, 'Phone 390']]) {
+    const board = layout?.[id];
+    if (!board || !hex(board.background) || !number(board.height, 200, 7000)
+      || !Array.isArray(board.layers) || board.layers.length < 2 || board.layers.length > 48
+      || !board.layers.some(layer => typeof layer?.text === 'string' && layer.text.trim())) {
+      throw new Error(`${id} requires height (200–7000), a hex background and 2–48 layers including readable text`);
+    }
+    steps.push({ as: id, command: 'node.create', params: { type: 'frame', name, x, y: 0, width, height: board.height, props: { fill: board.background } } });
+    for (const layer of board.layers) {
+      if (!layer || !hex(layer.color) || !number(layer.width, 1, width) || !number(layer.height, 1, board.height)
+        || !number(layer.x, 0, width - layer.width) || !number(layer.y, 0, board.height - layer.height)) {
+        throw new Error(`${id}: each layer must fit inside the board and use a hex colour`);
+      }
+      const text = typeof layer.text === 'string' && layer.text.trim() ? layer.text.slice(0, 500) : null;
+      const props = text ? { textFills: layer.color, fontSize: number(layer.size, 8, 160) ? layer.size : 20,
+        ...(typeof layer.font === 'string' && layer.font.trim() ? { fontFamily: layer.font.trim().slice(0, 60) } : {}) }
+        : { fill: layer.color };
+      steps.push({ command: 'node.create', params: {
+        type: text ? 'text' : 'rectangle', parent: { $ref: id },
+        name: String(layer.name || text || 'Shape').slice(0, 80),
+        x: layer.x, y: layer.y, width: layer.width, height: layer.height, ...(text ? { text } : {}), props,
+      } });
+    }
+  }
+  return steps;
+}
 
 /**
  * @param {{ dataDir: string, settings: () => object, log: Function, ocWin: () => object|null }} o
@@ -152,9 +184,20 @@ function initDesign(o) {
     const p = path.resolve(body.dir);
     if (!fs.existsSync(p)) throw new Error('project directory does not exist: ' + p);
     if (!proj || proj.toLowerCase() !== p.toLowerCase()) { proj = p; readyFor = null; }
+    const draft = action === 'draft' ? draftSteps(body.layout) : null;
     await ensurePanel();
     const autosave = async () => { try { const f = await saveActive(); return `\n(saved to ${rel(p, f)})`; } catch (e) { return `\n(autosave failed: ${e.message})`; } };
     switch (action) {
+      case 'draft': {
+        const name = safeName(body.name || 'Website concept').slice(0, 70);
+        await exec('file.new');
+        const result = await exec('command.batch', { commands: draft, label: name });
+        const file = await saveActive(path.join('design', `${name}-${randomUUID().slice(0, 8)}.figcraft`));
+        const doc = await call('document.inspect', { depth: 1, outline: true });
+        return { text: `Draft saved to ${rel(p, file)}. Use design screenshot for both frames before writing the page.
+`
+          + out({ batch: result, pages: doc.pages }) };
+      }
       case 'status': {
         const docs = await exec('doc.list');
         const doc = await call('document.inspect', { depth: Number(body.depth) || 3, outline: true });

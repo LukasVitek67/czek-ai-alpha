@@ -894,7 +894,6 @@ function openSettings(focusId) {
   $('#optTemp').value = S.settings.temperature ?? '';
   $('#optLang').value = I18N.lang;
   $('#optShowUnf').checked = S.settings.showUnfiltered === true;
-  renderPopupSizeInputs();
   renderProviders();
   renderUnitedModels();
   renderCustom();
@@ -1195,28 +1194,6 @@ $('#optFullAuto').onchange = async (e) => {
 };
 $('#fullAutoYes').onclick = async () => { S.settings = await window.api.setSettings({ ocFullAuto: true }); renderFullAuto(); };
 $('#fullAutoNo').onclick = () => { $('#fullAutoWarn').hidden = true; };
-function renderPopupSizeInputs() {
-  const w = Number(S.settings?.modelPopupWidth) || 680;
-  const h = Number(S.settings?.modelPopupHeight) || 560;
-  if ($('#optPopupW')) $('#optPopupW').value = w;
-  if ($('#optPopupWNum')) $('#optPopupWNum').value = w;
-  if ($('#optPopupH')) $('#optPopupH').value = h;
-  if ($('#optPopupHNum')) $('#optPopupHNum').value = h;
-}
-async function setPopupSize(w, h) {
-  const patch = {};
-  if (w != null) patch.modelPopupWidth = Math.max(320, Math.min(1400, Number(w) || 680));
-  if (h != null) patch.modelPopupHeight = Math.max(260, Math.min(1100, Number(h) || 560));
-  S.settings = await window.api.setSettings(patch);
-  renderPopupSizeInputs();
-}
-$('#optPopupW')?.addEventListener('input', (e) => { $('#optPopupWNum').value = e.target.value; setPopupSize(e.target.value, null); });
-$('#optPopupWNum')?.addEventListener('change', (e) => setPopupSize(e.target.value, null));
-$('#optPopupH')?.addEventListener('input', (e) => { $('#optPopupHNum').value = e.target.value; setPopupSize(null, e.target.value); });
-$('#optPopupHNum')?.addEventListener('change', (e) => setPopupSize(null, e.target.value));
-document.querySelectorAll('.popup-preset').forEach((b) => {
-  b.onclick = () => setPopupSize(b.dataset.w, b.dataset.h);
-});
 $('#optOnlyTiers').onchange = async (e) => { S.settings = await window.api.setSettings({ ocOnlyTiers: e.target.checked }); };
 $('#optOcProviders').onchange = async (e) => { S.settings = await window.api.setSettings({ ocProviders: e.target.checked }); };
 $('#optPrefer').onchange = async (e) => {

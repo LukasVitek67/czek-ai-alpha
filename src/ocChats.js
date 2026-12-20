@@ -15,6 +15,8 @@ const TEXT = {
 function page(T) {
   if (window.__czekChats) return;
   window.__czekChats = true;
+  const en = T.chats === 'Chats';
+  const tx = (english, czech) => en ? english : czech;
   const VIEW = 'czek.sidebarView';
   const SIDE = 'czek.sidePanelWidth';
   const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -94,6 +96,10 @@ function page(T) {
     item(T.keys, () => settingsAt('keys'));
     item(T.sync, () => settingsAt('sync'));
     item(T.help, () => railClick(nav, 'help'));
+    const context = el('button', { type: 'button', 'data-czek-context': '', hidden: '',
+      'aria-label': tx('View context usage', 'Zobrazit využití kontextu') });
+    context.title = context.getAttribute('aria-label');
+    context.addEventListener('click', () => nativeContext()?.click());
     profile.addEventListener('click', () => open(menu.hidden));
     document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target) && !profile.contains(e.target)) open(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
@@ -102,11 +108,117 @@ function page(T) {
       tabs,
       el('a', { 'data-czek-new': '', 'data-czek-only-chats': '' }, el('i', { 'aria-hidden': 'true' }), el('span', {}, T.newChat), el('small', {})),
       el('div', { 'data-czek-list': '', 'data-czek-only-chats': '' }),
-      el('div', { 'data-czek-foot': '', 'data-czek-only-chats': '' }, menu, profile));
+      el('div', { 'data-czek-foot': '', 'data-czek-only-chats': '' }, menu, profile, context));
     nav.append(root);
     paintProfile();
     return root;
   };
+
+  const dialog = el('dialog', { 'data-czek-chat-dialog': '' });
+  document.body.append(dialog);
+  function confirmChat(title, label, value) {
+    return new Promise(resolve => {
+      const field = value === undefined ? null : el('input', { 'aria-label': label, maxlength: '200', value });
+      const heading = el('h2', { id: 'czek-chat-dialog-title' }, title);
+      dialog.setAttribute('aria-labelledby', heading.id);
+      const cancel = el('button', { type: 'submit', value: 'cancel' }, tx('Cancel', 'Zrušit'));
+      const submit = el('button', { type: 'submit', value: 'apply' }, label);
+      dialog.replaceChildren(el('form', { method: 'dialog' }, heading, ...(field ? [field] : []),
+        el('footer', {}, submit, cancel)));
+      dialog.returnValue = '';
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'apply' ? (field ? field.value.trim() : true) : null), { once: true });
+      dialog.showModal();
+      if (field) { field.focus(); field.select(); } else cancel.focus();
+    });
+  }
+
+  const chatMenu = el('div', { 'data-czek-chat-menu': '', role: 'menu', hidden: '' });
+  document.body.append(chatMenu);
+  let menuButton;
+  const closeChatMenu = (restoreFocus = false) => {
+    chatMenu.hidden = true;
+    menuButton?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) menuButton?.focus();
+    menuButton = null;
+  };
+  document.addEventListener('pointerdown', e => {
+    if (!chatMenu.contains(e.target) && !menuButton?.contains(e.target)) closeChatMenu();
+  });
+  document.addEventListener('scroll', e => {
+    if (e.target?.contains?.(menuButton)) closeChatMenu();
+  }, true);
+  window.addEventListener('resize', () => closeChatMenu());
+  chatMenu.addEventListener('keydown', e => {
+    const buttons = [...chatMenu.querySelectorAll('button')];
+    const index = buttons.indexOf(document.activeElement);
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      closeChatMenu(true);
+      if (e.key === 'Escape') e.preventDefault();
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1
+        : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next]?.focus();
+    }
+  });
+  const actionStatus = el('div', { 'data-czek-chat-status': '', role: 'status', hidden: '' });
+  document.body.append(actionStatus);
+  let statusTimer;
+  function showChatError() {
+    clearTimeout(statusTimer);
+    actionStatus.textContent = tx('Chat action failed. Try again.', 'Akce chatu selhala. Zkus to znovu.');
+    actionStatus.hidden = false;
+    statusTimer = setTimeout(() => { actionStatus.hidden = true; }, 5000);
+  }
+  async function chatRequest(chat, method, body, resource = '') {
+    const response = await fetch(`/session/${encodeURIComponent(chat.id)}${resource}?directory=${encodeURIComponent(chat.directory)}`, {
+      method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    });
+    if (!response.ok) throw new Error(`Chat API ${response.status}`);
+    return response.json();
+  }
+  function showChatMenu(chat, trigger, point) {
+    if (!chatMenu.hidden && menuButton === trigger && !point) { closeChatMenu(true); return; }
+    closeChatMenu();
+    const actions = [
+      [tx('Rename', 'Přejmenovat'), async () => {
+        const name = await confirmChat(tx('Rename chat', 'Přejmenovat chat'), tx('Save', 'Uložit'), chat.title);
+        if (!name || name === chat.title) return;
+        await chatRequest(chat, 'PATCH', { title: name });
+        await load();
+      }],
+      [tx('Export', 'Exportovat'), async () => {
+        const info = await chatRequest(chat, 'GET');
+        const messages = await chatRequest(chat, 'GET', null, '/message');
+        const url = URL.createObjectURL(new Blob([JSON.stringify({ info, messages }, null, 2)], { type: 'application/json' }));
+        el('a', { href: url, download: `${chat.id}.json` }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }],
+      [tx('Archive', 'Archivovat'), async () => {
+        await chatRequest(chat, 'PATCH', { time: { archived: Date.now() } });
+        if (here().id === chat.id) location.assign(`/${b64(chat.directory)}/session`);
+        else await load();
+      }],
+      [tx('Delete…', 'Smazat…'), async () => {
+        if (!await confirmChat(`${tx('Delete chat?', 'Smazat chat?')} ${chat.title}`, tx('Delete', 'Smazat'))) return;
+        await chatRequest(chat, 'DELETE');
+        if (here().id === chat.id) location.assign(`/${b64(chat.directory)}/session`);
+        else await load();
+      }],
+    ];
+    chatMenu.replaceChildren(...actions.map(([label, run]) => {
+      const b = el('button', { type: 'button', role: 'menuitem', tabindex: '-1' }, label);
+      b.addEventListener('click', () => { closeChatMenu(true); run().catch(showChatError); });
+      return b;
+    }));
+    menuButton = trigger;
+    trigger.setAttribute('aria-expanded', 'true');
+    const rect = trigger.getBoundingClientRect();
+    chatMenu.hidden = false;
+    chatMenu.style.left = `${Math.max(4, Math.min(point?.x ?? rect.right, innerWidth - chatMenu.offsetWidth - 4))}px`;
+    chatMenu.style.top = `${Math.max(4, Math.min(point?.y ?? rect.bottom, innerHeight - chatMenu.offsetHeight - 4))}px`;
+    chatMenu.firstElementChild.focus({ preventScroll: true });
+  }
 
   const isBusy = (id) => Boolean(busy[id] && busy[id].type !== 'idle');
   const fill = (root) => {
@@ -136,7 +248,15 @@ function page(T) {
       const a = el('a', { href: `/${b64(c.directory)}/session/${c.id}`, title: `${c.title}\n${c.directory}` }, el('span', {}, c.title));
       if (c.id === cur.id) a.setAttribute('aria-current', 'page');
       if (isBusy(c.id)) a.append(el('i', { 'data-czek-busy': '', title: T.running }));
-      nodes.push(a);
+      const more = el('button', { type: 'button', 'data-czek-chat-options': '', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+        'aria-label': `${tx('Chat options', 'Možnosti chatu')} · ${c.title}` }, '⋯');
+      const row = el('div', { 'data-czek-chat-row': '' }, a, more);
+      more.addEventListener('click', () => showChatMenu(c, more));
+      row.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        showChatMenu(c, more, { x: e.clientX, y: e.clientY });
+      });
+      nodes.push(row);
     }
     list.replaceChildren(...(nodes.length ? nodes : [el('p', {}, T.empty)]));
     list.scrollTop = scroll;
@@ -187,6 +307,25 @@ function page(T) {
     if (more.textContent !== label) more.textContent = label;
   };
 
+  const nativeContext = () => document.querySelector('[data-session-title] button:has([data-component^="progress-circle"])');
+  function moveContext() {
+    const control = nativeContext();
+    const icon = control?.querySelector('svg');
+    const roots = [...document.querySelectorAll('[data-czek-open="chats"] [data-czek-context]')].filter(b => b.parentElement.getClientRects().length);
+    document.documentElement.toggleAttribute('data-czek-sidebar-context', roots.length > 0 && !!icon);
+    const current = here().id;
+    const activeMenu = roots.some(button => [...button.closest('[data-czek-chats]').querySelectorAll('[data-czek-chat-row] a')]
+      .some(link => link.getAttribute('aria-current') === 'page' && link.pathname.endsWith('/' + current)));
+    document.documentElement.toggleAttribute('data-czek-sidebar-actions', activeMenu);
+    for (const button of roots) {
+      button.hidden = !icon;
+      if (icon && button.czekIcon !== icon.outerHTML) {
+        button.czekIcon = icon.outerHTML;
+        button.replaceChildren(icon.cloneNode(true));
+      }
+    }
+  }
+
   function tick() {
     slimContext();
     document.querySelectorAll('[data-component="sidebar-nav-desktop"], [data-component="sidebar-nav-mobile"]').forEach((nav) => {
@@ -199,6 +338,7 @@ function page(T) {
       } else nav.removeAttribute('data-czek-open');
       fill(root);
     });
+    moveContext();
     const side = document.getElementById('review-panel');
     if (side && !side.querySelector(':scope > [data-czek-grip]')) grip(side);
   }
@@ -265,6 +405,34 @@ const CHATS_CSS = `
 [data-czek-list] a:hover { background: var(--surface-base-hover); }
 [data-czek-list] a[aria-current="page"] { background: var(--surface-base-active); color: var(--text-strong); }
 [data-czek-list] a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-czek-chat-row] { display: flex; align-items: center; border-radius: 8px; }
+[data-czek-chat-row] a { flex: 1; min-width: 0; }
+[data-czek-chat-row]:has(a[aria-current="page"]) { background: var(--surface-base-active); }
+[data-czek-chats] [data-czek-chat-options], [data-czek-chats] [data-czek-context] {
+  flex: 0 0 28px; height: 28px; border-radius: 6px; font-size: 17px;
+}
+[data-czek-chat-options]:hover, [data-czek-context]:hover { background: var(--surface-base-hover) !important; }
+[data-czek-foot] { display: flex; align-items: center; gap: 4px; }
+[data-czek-chats] [data-czek-foot] [data-czek-profile] { flex: 1; min-width: 0; }
+[data-czek-context] svg { margin: auto; }
+[data-czek-sidebar-actions] [data-session-title] [data-slot="dropdown-menu-trigger"],
+[data-czek-sidebar-context] [data-session-title] [data-component="tooltip-v2-trigger"]:has([data-component^="progress-circle"]) {
+  display: none !important;
+}
+[data-czek-chat-menu], [data-czek-chat-dialog], [data-czek-chat-status] {
+  z-index: 9999; border: 1px solid var(--v2-border-border-base); border-radius: 10px;
+  background: var(--surface-float-base); color: var(--text-strong); box-shadow: 0 8px 24px #0005;
+}
+[data-czek-chat-menu] { position: fixed; min-width: 150px; padding: 4px; }
+[data-czek-chat-menu] button { display: block; width: 100%; padding: 7px 10px; text-align: left; border-radius: 6px; }
+[data-czek-chat-menu] button:is(:hover, :focus-visible) { background: var(--surface-base-hover); }
+[data-czek-chat-dialog] { padding: 16px; max-width: min(440px, 90vw); margin: auto; }
+[data-czek-chat-dialog]::backdrop { background: #0007; }
+[data-czek-chat-dialog] h2 { margin-bottom: 12px; }
+[data-czek-chat-dialog] input { width: 100%; border: 1px solid var(--v2-border-border-base); padding: 6px 8px; border-radius: 6px; }
+[data-czek-chat-dialog] footer { display: flex; flex-direction: row-reverse; justify-content: flex-start; gap: 4px; margin-top: 12px; }
+[data-czek-chat-dialog] button { padding: 6px 10px; background: var(--surface-base-hover); border-radius: 6px; }
+[data-czek-chat-status] { position: fixed; bottom: 20px; right: 20px; padding: 10px; }
 [data-czek-busy] { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--czek-accent); }
 [data-czek-foot] { position: relative; flex-shrink: 0; padding-top: 6px; border-top: 1px solid var(--v2-border-border-muted); }
 [data-czek-chats] [data-czek-profile] { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border-radius: 8px; color: var(--text-strong); }

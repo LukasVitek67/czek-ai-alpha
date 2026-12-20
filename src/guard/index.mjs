@@ -427,10 +427,13 @@ export const CzekGuard = async (ctx, options) => {
         const ownText = fromGuard || said.startsWith('You answered as if') || /^(You announced|Your previous reply|The model stopped|The project still|The conversation was compacted|You left part of the task|czek-ai loop, round)/.test(said) || said.startsWith(WEB_PREFIX) || said.startsWith(RESCUE_PREFIX);
         if (said && !ownText) {
           canvasDue.delete(input.sessionID);
+          const website = /web|site|landing|portfolio|homepage|str[aá]nk|framer/i.test(said);
+          const creation = /build|creat|design|from scratch|new |vytvo[řr]|navrh|od nuly|nov[ýáéou]|p[řr]ed[ěe]l/i.test(said);
+          const wantsCanvas = /figcraft|pl[aá]tn|canvas|mockup|wireframe/i.test(said);
+          const skipsCanvas = /bez (?:pl[aá]tna|figcraftu?|n[aá]vrhu)|nepou[zž][ií]vej (?:figcraft|pl[aá]tno)|(?:no|skip|without|avoid|don.t use|do not use) (?:the )?(?:canvas|figcraft|design)|code only|jen k[oó]d/i.test(said);
           if (tools.design && presets[input.agent]?.id === 'web-design'
-            && /web|site|landing|portfolio|redesign|homepage|str[aá]nk|předěl|predel|framer/i.test(said)
-            && !/bez (?:pl[aá]tna|figcraftu?)|nepou[zž][ií]vej (?:figcraft|pl[aá]tno)|(?:no|skip|without) (?:the )?(?:canvas|figcraft)|code only|jen k[oó]d/i.test(said)) {
-            canvasDue.set(input.sessionID, /pl[aá]tn|figcraft|canvas|n[aá]vrh v|mockup|wireframe/i.test(said)); // true = uživatel plátno sám chce
+            && !skipsCanvas && (wantsCanvas || (website && creation))) {
+            canvasDue.set(input.sessionID, { reminded: false });
             if (canvasDue.size > 200) canvasDue.delete(canvasDue.keys().next().value);
           }
         }
@@ -568,10 +571,12 @@ export const CzekGuard = async (ctx, options) => {
     'tool.definition': async (input, output) => toolDescHook(input, output),
     'tool.execute.before': async (input, output) => {
       // One corrective turn, never a loop. A failed or unavailable canvas cannot stall the site.
-      if (canvasDue.has(input.sessionID) && ['write', 'edit', 'apply_patch'].includes(input.tool)
-          && /\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i.test(output.args?.filePath || output.args?.file_path || output.args?.patchText || '')) {
-        canvasDue.delete(input.sessionID);
-        throw new Error('Web-Design: before coding, draw the proposed page in FigCraft. design status only reads the canvas. Use design batch with node.create for Desktop 1440 and Phone 390 and their content, then design screenshot. Respect user opt-outs and existing work. If unavailable, explain and continue coding.');
+      const canvas = canvasDue.get(input.sessionID);
+      if (canvas && !canvas.reminded && ['write', 'edit', 'apply_patch', 'site_start'].includes(input.tool)
+          && (input.tool === 'site_start' || /\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i.test(
+            output.args?.filePath || output.args?.file_path || output.args?.patchText || ''))) {
+        canvas.reminded = true;
+        throw new Error('Before coding, use design draft with desktop and mobile boards and the actual copy, or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.');
       }
       pending.set(input.callID, output.args);
       if (pending.size > 200) pending.delete(pending.keys().next().value);
@@ -625,15 +630,16 @@ export const CzekGuard = async (ctx, options) => {
     'tool.execute.after': async (input, output) => {
       const args = input.args ?? pending.get(input.callID);
       pending.delete(input.callID);
-      // site_start už dal hotový vzhled (fotky, barvy, styly) → plátno jen když o něj uživatel řekl
-      if (input.tool === 'site_start' && canvasDue.get(input.sessionID) === false) canvasDue.delete(input.sessionID);
       if (input.tool === 'design' && canvasDue.has(input.sessionID)) {
         const action = args?.action;
         const result = String(output.output || '');
-        if (/^design .* failed:|canvas is not available/i.test(result)) canvasDue.delete(input.sessionID);
-        else if (action === 'status') output.output = result + '\nWeb-Design: status is read-only. Next, draw the layout with design batch (node.create) in a matching or new document, then verify using design screenshot before coding.';
-        else if ((action === 'run' && /^node\.(create|set|update)$/.test(args.command))
-          || (action === 'batch' && /node\.(create|set|update)/.test(JSON.stringify(args.commands)))) canvasDue.delete(input.sessionID);
+        let steps = args?.commands;
+        if (typeof steps === 'string') { try { steps = JSON.parse(steps); } catch { steps = []; } }
+        if (/canvas is not available|the canvas did not start|FigCraft could not be downloaded|the czek-ai OpenCode window is not open/i.test(result)) canvasDue.delete(input.sessionID);
+        else if (action === 'status') output.output = result + '\nWeb Design: status is read-only. Next use design draft for a blank desktop and mobile concept, or design batch in the matching existing file.';
+        else if (!result.startsWith('design ') && !/autosave failed/i.test(result) && ((action === 'draft' && result.startsWith('Draft saved to '))
+          || (action === 'run' && /^node\.(create|set|update)$/.test(args.command))
+          || (action === 'batch' && Array.isArray(steps) && steps.some(step => /^node\.(create|set|update)$/.test(step?.command))))) canvasDue.delete(input.sessionID);
       }
       const g = guardOf(input.sessionID, opts);
       const short = g.shrink(input.tool, args, output.output);

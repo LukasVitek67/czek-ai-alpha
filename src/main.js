@@ -225,8 +225,8 @@ const DEFAULTS = {
   webai: { enabled: false, services: {} }, // Web AI (src/webai/): prompt předá zdarma chatu na webu; VÝCHOZÍ stav VYPNUTO, per-service zapnutí v Nastavení (fáze 4)
   ocAutoAllow: false, // „povolit vše“: agent se na oprávnění zeptá, appka sama odpoví „povolit jednou“ (autoAllow v startOcEvents)
   ocFullAuto: false, // plný automatický režim: agent OpenCode se na nic neptá (opencode.js FULL_AUTO)
-  modelPopupWidth: 680, // šířka vyskakovací nabídky modelů v OpenCode (px)
-  modelPopupHeight: 560, // výška vyskakovací nabídky modelů v OpenCode (px)
+
+
   keysFile: '', // private/keys.json v soukromém repu (src/keysync.js); prázdné = najít klon repa samo
 };
 
@@ -2234,8 +2234,8 @@ ipcMain.on('oc:prefs', (e) => {
       lang: I18N.lang,
       locale: I18N.locale(),
       strings,
-      modelPopupWidth: Number(settings.modelPopupWidth) || 680,
-      modelPopupHeight: Number(settings.modelPopupHeight) || 560,
+
+
       presets: settings.presets !== false ? uiPresets() : [],
       teacher: settings.teacher !== false,
     }
@@ -2517,29 +2517,41 @@ const INSTALLED = UPDATE_KIND === 'setup';
 if (process.platform === 'win32' && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE) app.setAppUserModelId('cz.lukasvitek.czekai');
 let relPending = null; // { version, file } – stažený instalátor (setup)
 let relAvail = null;   // { version, page } – novější vydání ke stažení ručně (portable, linux)
-let relBusy = false;
-async function releaseCheck() {
-  if (!UPDATE_KIND || relBusy) return;
-  relBusy = true;
+let releaseCheckInFlight;
+function releaseCheck() {
+  if (!UPDATE_KIND) return Promise.resolve({ status: 'unavailable' });
+  if (!releaseCheckInFlight) {
+    releaseCheckInFlight = runReleaseCheck().finally(() => { releaseCheckInFlight = null; });
+  }
+  return releaseCheckInFlight;
+}
+async function runReleaseCheck() {
   try {
     const rel = await releaseUpdate.check(VERSION, { kind: UPDATE_KIND });
     settings.updateCheckedAt = Date.now(); saveSettings();
-    if (!rel) return;
+    if (!rel) {
+      relAvail = null;
+      relPending = null;
+      if (settings.updateAvail) { delete settings.updateAvail; saveSettings(); }
+      return { status: 'current' };
+    }
     if (!INSTALLED) {
       if (relAvail?.version !== rel.version) logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → jen upozornit, stránka', rel.page);
       relAvail = { version: rel.version, page: rel.page, highlights: rel.highlights || [] };
       rememberUpdate(rel);
-      return;
+      return { status: 'available', version: rel.version, page: rel.page };
     }
-    if (relPending && relPending.version === rel.version) return;
+    if (relPending?.version === rel.version) return { status: 'ready', version: rel.version };
     logLine('[update] nové vydání', rel.version, '(běží', VERSION + ') → stahuji', rel.name, rel.via === 'web' ? '(GitHub API v limitu → údaje z webu vydání)' : '');
     const file = await releaseUpdate.download(rel, path.join(app.getPath('temp'), 'czek-ai-update'));
     relPending = { version: rel.version, file, highlights: rel.highlights || [] };
     logLine('[update] instalátor připraven', file, rel.sha256 ? 'SHA-256 OK' : '(bez SHA-256 z GitHubu, jen velikost)');
     rememberUpdate(rel);
+    return { status: 'ready', version: rel.version };
   } catch (e) {
     logLine('[update] kontrola/stažení nevyšlo:', e.message);
-  } finally { relBusy = false; }
+    return { status: 'error' };
+  }
 }
 // Oznámení o nové verzi je karta v okně OpenCode (src/ocPreload.js initUpgradeBar; uživatel 6. 12.: „notifikace mela byt
 // in app, ne windows notifikace“). Známou novější verzi si pamatujeme (settings.updateAvail) → po restartu se karta
@@ -2600,15 +2612,6 @@ ipcMain.handle('oc:openSettings', (e, page) => {
   if (!fromOcOrBridge(e)) return false;
   if (['sites','craft'].includes(page)) { openZdarma(page); return true; }
   return openProfileSection(['general','models'].includes(page) ? page : 'keys');
-});
-ipcMain.handle('oc:setPopupSize', (_e, d) => {
-  const w = Math.max(320, Math.min(1400, Number(d?.w) || 680));
-  const h = Math.max(260, Math.min(1100, Number(d?.h) || 560));
-  settings.modelPopupWidth = w;
-  settings.modelPopupHeight = h;
-  saveSettings();
-  if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:popupSize', { w, h });
-  return { w, h };
 });
 ipcMain.handle('win:close', () => {
   if (ocWin && !ocWin.isDestroyed() && win && !win.isDestroyed()) {
@@ -2745,11 +2748,6 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if ('ocOnlyTiers' in p) settings.ocOnlyTiers = !!p.ocOnlyTiers;
   if ('ocProviders' in p) settings.ocProviders = !!p.ocProviders;
   if ('showUnfiltered' in p) settings.showUnfiltered = !!p.showUnfiltered;
-  if ('modelPopupWidth' in p || 'modelPopupHeight' in p) {
-    if ('modelPopupWidth' in p) settings.modelPopupWidth = Math.max(320, Math.min(1400, Number(p.modelPopupWidth) || 680));
-    if ('modelPopupHeight' in p) settings.modelPopupHeight = Math.max(260, Math.min(1100, Number(p.modelPopupHeight) || 560));
-    if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:popupSize', { w: settings.modelPopupWidth, h: settings.modelPopupHeight });
-  }
   if ('lang' in p) {
     settings.lang = p.lang === 'en' ? 'en' : 'cs';
     I18N.setLang(settings.lang);
@@ -2916,7 +2914,7 @@ function activeInfo(sid) {
 }
 const panel = require('./panelMain').createPanel({
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
-  dataDir: () => DATA(), version: () => app.getVersion(), log: (m) => logLine(m), openUrl: (u) => shell.openExternal(u),
+  dataDir: () => DATA(), checkUpdate: releaseCheck, version: () => app.getVersion(), log: (m) => logLine(m), openUrl: (u) => shell.openExternal(u),
   keysChanged: () => { registry.invalidate(); if (omni?.ready) omniSync().catch(() => {}); }, cleanKey: (k) => WIZARD.cleanKey(k),
   // Web AI (fáze 4): stav pro panel Nastavení + změna přepínače za běhu. Trasa /czek/webai v závodní proxy
   // čte webai přes getter (živě); CZEK_WEBAIL_URL se nastaví/sezde teď – v běžícím okně OpenCode se nástroj

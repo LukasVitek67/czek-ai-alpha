@@ -50,6 +50,25 @@ const evAt = (part, expr) => Promise.race([cdp.evaluate(CDP, part, expr), wait(1
     assert.ok(btn?.shown, 'tlačítko Plátno v okně OpenCode');
     const api = async (action, body) => { const t = Date.now(); const r = await (await fetch(`${info.api}/${action}`, { method: 'POST', body: JSON.stringify({ dir: proj, ...body }) })).json(); console.log(`  ${action} ${Date.now() - t} ms: ${String(r.text || r.error).replace(/\s+/g, ' ').slice(0, 220)}`); return r; };
 
+    const mockBoard = width => ({ height: 420, background: '#F6F2E9', layers: [
+      { name: 'Colour band', x: 16, y: 120, width: width - 32, height: 240, color: '#113F46' },
+      { name: 'Heading', x: 16, y: 32, width: width - 32, height: 54, color: '#113F46', text: 'Northbank Book Exchange', size: 32 },
+    ] });
+    const draft = await api('draft', { name: 'Northbank', layout: { desktop: mockBoard(1440), mobile: mockBoard(390) } });
+    assert.ok(!draft.error, draft.error);
+    assert.match(draft.text, /Draft saved to design\/Northbank-/);
+    const draftStatus = await api('inspect', { depth: 4 });
+    assert.match(draftStatus.text, /Desktop 1440/);
+    assert.match(draftStatus.text, /Phone 390/);
+    assert.match(draftStatus.text, /Northbank Book Exchange/);
+    const frameIds = JSON.parse(draftStatus.text).pages.flatMap(page =>
+      page.children.filter(layer => ['Desktop 1440', 'Phone 390'].includes(layer.name)).map(layer => layer.id));
+    assert.equal(frameIds.length, 2);
+    for (const id of frameIds) {
+      const shot = await api('screenshot', { ids: [id] });
+      assert.ok(shot.png && fs.statSync(shot.png).size > 1000, shot.error || 'draft screenshot');
+    }
+
     const n = await api('new', { template: 'landing-page' });
     assert.ok(!n.error, n.error);
     const panel = await evAt(OC, `(() => { const d = document.querySelector('[data-czek-fc]'); const f = d && d.querySelector('iframe'); const r = d && d.getBoundingClientRect(); return { open: document.documentElement.classList.contains('czek-fc-open'), iframe: !!f, src: f && f.src.replace(/fc\\/[0-9a-f]+/, 'fc/<t>'), w: r && Math.round(r.width), vw: innerWidth, bodyW: Math.round(document.body.getBoundingClientRect().width) }; })()`);

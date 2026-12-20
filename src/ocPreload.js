@@ -1171,6 +1171,11 @@ body>[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45}
 [data-czek-fc-btn]{order:2;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-fc-btn]:hover,[data-czek-fc-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
 [data-czek-fc],[data-czek-br]{top:var(--czek-tools-top,48px)!important;-webkit-app-region:no-drag}
+@media (width < 720px){
+  html:root :is([data-czek-fc],[data-czek-br]){width:100%;min-width:0;max-width:none}
+  html:root:is(.czek-fc-open,.czek-br-open) body{margin-right:0!important}
+  html :is([data-czek-fc] .fc-grip,[data-czek-br] .br-grip){display:none}
+}
 [data-czek-title-lift]{position:fixed!important;top:var(--czek-title-y)!important;left:var(--czek-title-x)!important;width:var(--czek-title-width)!important;max-width:var(--czek-title-width)!important;transform:none!important;z-index:42;-webkit-app-region:no-drag;app-region:no-drag}`;
 // Tlačítka czek-ai patří do hlavičky OpenCode do toku (dřív position:fixed → překryla „Nová relace“ a další prvky).
 // Hlavička se překresluje, proto slot hlídá MutationObserver; bez hlavičky zůstane tlačítko plovoucí (záloha).
@@ -1309,8 +1314,10 @@ function initFigcraftDock() {
   document.head.append(style);
   const W_KEY = 'czek-fc-w';
   let w = 0; try { w = Number(localStorage.getItem(W_KEY)) || 0; } catch {}
-  const setW = (px) => { w = Math.max(360, Math.min(innerWidth - 360, Math.round(px))); document.documentElement.style.setProperty('--czek-fc-w', w + 'px'); };
-  setW(w || innerWidth * 0.55);
+  const fitW = (px) => Math.max(360, Math.min(innerWidth - 360, Math.round(px)));
+  const layoutW = () => document.documentElement.style.setProperty('--czek-fc-w', fitW(w || innerWidth * 0.55) + 'px');
+  const setW = (px) => { w = fitW(px); layoutW(); };
+  layoutW();
   const dock = el('div'); dock.setAttribute('data-czek-fc', '');
   const bar = el('div', 'fc-bar');
   const title = el('b', '', T('oc.fcTitle'));
@@ -1387,7 +1394,7 @@ function initFigcraftDock() {
     grip.addEventListener('pointermove', mv);
     for (const type of endEvents) grip.addEventListener(type, finish);
   });
-  addEventListener('resize', () => setW(w));
+  addEventListener('resize', layoutW);
 }
 
 // ------------------------------------------------------------ Prohlížeč pro agenta (src/browserMain.js)
@@ -1433,8 +1440,10 @@ function initBrowserDock() {
   const root = document.documentElement;
   const W_KEY = 'czek-br-w';
   let w = 0; try { w = Number(localStorage.getItem(W_KEY)) || 0; } catch {}
-  const setW = (px) => { w = Math.max(360, Math.min(innerWidth - 360, Math.round(px))); root.style.setProperty('--czek-br-w', w + 'px'); };
-  setW(w || innerWidth * 0.48);
+  const fitW = (px) => Math.max(360, Math.min(innerWidth - 360, Math.round(px)));
+  const layoutW = () => root.style.setProperty('--czek-br-w', fitW(w || innerWidth * 0.48) + 'px');
+  const setW = (px) => { w = fitW(px); layoutW(); };
+  layoutW();
   const dock = el('div'); dock.setAttribute('data-czek-br', '');
   const bar = el('div', 'br-bar');
   const mk = (txt, title) => { const b = el('button', 'br-b', txt); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); return b; };
@@ -1607,7 +1616,7 @@ function initBrowserDock() {
     grip.addEventListener('pointermove', mv);
     for (const type of endEvents) grip.addEventListener(type, finish);
   });
-  addEventListener('resize', () => { setW(w); report(); });
+  addEventListener('resize', () => { layoutW(); report(); });
   new ResizeObserver(() => report()).observe(view);
   setTimeout(placeBtn, 500); setTimeout(placeBtn, 3000);
 }

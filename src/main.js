@@ -1099,6 +1099,7 @@ async function recoverBlank(why, opts = {}) {
 }
 
 async function recoverBlankNow(why, opts) {
+  if (opts.isCurrent && !opts.isCurrent()) return { ok: false, why: 'stale' };
   if (settings.ocAutoRecover === false || quitting || !ocWin || ocWin.isDestroyed()) return { ok: false, why: 'off' };
   const now = Date.now();
   const recent = blankFixes.filter((t) => now - t < 10 * 60000);
@@ -1129,6 +1130,7 @@ async function recoverBlankNow(why, opts) {
   const reloadDidntHelp = it32ReloadDidntHelp(ocLastFix, now);
   const reload = !reloadDidntHelp && await ocServerAlive();
   if (quitting || !ocWin || ocWin.isDestroyed() || it61AgentBusy(opencodeActivity())) return { ok: false, why: 'busy' };
+  if (opts.isCurrent && !opts.isCurrent()) return { ok: false, why: 'stale' };
   blankFixes.splice(0, blankFixes.length, ...recent, now);
   if (reload) {
     logLine('[opencode] prázdné okno →', why, frozen ? '→ renderer zmrazený → crash rendereru + root' : '→ znovu načíst stránku');
@@ -1152,7 +1154,7 @@ async function recoverBlankNow(why, opts) {
   }
   logLine('[opencode] prázdné okno →', why, frozen ? '→ renderer zmrazený' : '', reloadDidntHelp ? '→ reload předtím nepomohl → restart serveru' : '→ server OpenCode neodpovídá → restart');
   await ocServer.restart();
-  if (ocWin && !ocWin.isDestroyed()) {
+  if ((!opts.isCurrent || opts.isCurrent()) && ocWin && !ocWin.isDestroyed()) {
     if (frozen) {
       // IT 36: renderer mohl zmrafnout znovu – bez crashe loadURL necommitne; root, ne /server/ URL (IT 35).
       await crashRenderer();
@@ -1365,15 +1367,20 @@ setInterval(async () => {
 app.whenReady().then(() => {
   try {
     powerMonitor.on('resume', () => {
-      logLine('[app] probuzení počítače → za 15 s kontrola okna OpenCode');
+      const win = ocWin;
+      if (settings.ocAutoRecover === false || quitting || !win || win.isDestroyed()) return;
+      logLine('[app] scheduling OpenCode resume check');
       setTimeout(async () => {
-        if (!ocWin || ocWin.isDestroyed()) return;
-        const len = await Promise.race([ocWin.webContents.executeJavaScript(OC_TEXT_PROBE_JS).catch(() => -1), new Promise((r) => setTimeout(() => r(-2), 8000))]);
-        // IT 98: nový probe vrací 1 při viditelném prompt boxu (stránka živá – renderácké empty() ji také
-        // nebere jako prázdnou) → `len < 5` by při probuzení falšně obnovilo stránku s viditelným promptem.
-        // Obnovovat jen když je stránka fakt prázdná (0) nebo renderer neodpovídá (-1/-2); hodnoty 2–4 nový
-        // probe nevrací (práh n>=5 → nebo 0), staré chování pro drobný text tak zachováno (0 → obnoví).
-        if (len === 0 || len === -1 || len === -2) recoverBlank(len === -2 ? 'po probuzení stránka neodpovídá' : 'po probuzení prázdná stránka').catch(() => {});
+        const active = () => settings.ocAutoRecover !== false && !quitting && ocWin === win && !win.isDestroyed();
+        if (!active()) return;
+        const wc = win.webContents;
+        const url = wc.getURL();
+        const isCurrent = () => active() && wc.getURL() === url;
+        const len = await ocProbeLen(wc);
+        // A probe belongs to one window and route; never reload a chat selected while it was pending.
+        if (isCurrent() && (len === 0 || len === -1 || len === -2)) {
+          return recoverBlank(len === -2 ? 'resume: renderer unresponsive' : 'resume: blank page', { isCurrent }).catch(() => {});
+        }
       }, 15000);
     });
   } catch {}

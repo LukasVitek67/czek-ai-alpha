@@ -946,6 +946,13 @@ function createRaceProxy(o) {
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
   const server = http.createServer((req, res) => {
     // REA (src/rea.js): příkaz `rea` v PATH agenta se tady zeptá, jestli je Node >= 24.22.1 a rea-agents nainstalované (první použití je stáhne)
+    const route = req.method === 'GET' && /^\/czek\/free-route\/(auto|max|high|mid|low)$/.exec(req.url);
+    if (route) {
+      let active = false;
+      try { active = !!o.gatewayReady?.(route[1]); } catch {}
+      res.writeHead(active ? 204 : 404, { 'Cache-Control': 'no-store' }).end();
+      return;
+    }
     if (req.method === 'GET' && req.url.startsWith('/czek/rea/ensure')) {
       if (!o.rea) return json(res, 501, { state: 'error', msg: 'REA není k dispozici' });
       const wait = Math.max(0, Math.min(100, Number(new URL(req.url, 'http://x').searchParams.get('wait')) || 0)) * 1000;

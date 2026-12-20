@@ -166,6 +166,19 @@ function createPanel(app) {
         const p = PROVIDERS.find((x) => x.id === arg?.id);
         const key = app.cleanKey(String(arg?.key || ''));
         if (!p || !key) return { error: 'prázdný klíč' };
+        if (p.id === 'freellmapi') {
+          const en = app.I18N.lang === 'en';
+          try {
+            const list = await p.listModels(key);
+            const tools = list.filter(m => m.tools === true).length;
+            message = en ? `FreeLLMAPI · ${list.length} chat models · ${tools} with tools` : `FreeLLMAPI · ${list.length} modelů pro chat · ${tools} s nástroji`;
+            if (!tools) message += en ? ' · Check provider quotas in the dashboard.' : ' · Zkontroluj kvóty poskytovatelů v panelu brány.';
+          } catch (e) {
+            return { error: [401, 403].includes(e.status)
+              ? (en ? 'Invalid FreeLLMAPI unified key.' : 'Neplatný sjednocený API klíč FreeLLMAPI.')
+              : (en ? 'Start FreeLLMAPI Desktop on port 31415 and retry.' : 'Spusť FreeLLMAPI Desktop na portu 31415 a zkus to znovu.') };
+          }
+        }
         S().providers[p.id] = { ...S().providers[p.id], key, enabled: true };
         app.keysChanged();
         app.saveSettings();

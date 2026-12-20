@@ -19,6 +19,7 @@ async function run() {
   const data = [
     { id, name: 'Example Coder', execution_status: 'ready', available: true, context_length: 128000, supported_parameters: ['tools'] },
     { id: 'plain-chat', execution_status: 'ready', supported_parameters: [] },
+    { id: 'disabled', execution_status: 'ready', available: false },
     { id: 'no-key', execution_status: 'needsKey' },
     { id: 'out-of-quota', execution_status: 'exhausted' },
     { id: 'text-embedding', execution_status: 'ready' },
@@ -75,6 +76,41 @@ async function run() {
     assert.deepEqual(models.map((m) => [m.id, m.tools]), [[id, true], ['plain-chat', false]]);
     assert.equal(models[0].context, 128000);
     assert.ok(tiers.order('max', models, settings, registry).some((m) => m.key === `freellmapi/${id}`));
+
+    const competitors = Array.from({length: 70}, (_, i) => ({
+      ...models[0], id: 'kimi-k2.6-' + i, provider: 'host' + i, key: 'host' + i + '/kimi-k2.6-' + i,
+    }));
+    const all = [...competitors, ...models];
+    assert.equal(registry.autoOrder(all)[0].provider, provider.id);
+    for (const tier of ['max', 'high', 'mid']) {
+      assert.equal(tiers.order(tier, all, settings, registry)[0].provider, provider.id);
+    }
+    settings.favorites = [competitors[0].key];
+    assert.equal(registry.autoOrder(all)[0].key, competitors[0].key);
+    settings.tiers = { max: { models: [competitors[4].key] } };
+    assert.equal(tiers.order('max', all, settings, registry)[0].key, competitors[4].key);
+    delete settings.favorites;
+    delete settings.tiers;
+
+    const { zenTierRouter } = await import('../src/guard/zen-tiers.mjs');
+    const { createRaceProxy } = require('../src/race');
+    let ready = true;
+    const router = createRaceProxy({ gatewayReady: tier => ready && tier === 'max' });
+    const old = process.env.CZEK_ROUTE_URL;
+    try {
+      process.env.CZEK_ROUTE_URL = await router.listen(0) + '/czek/free-route/';
+      const native = { providerID: 'opencode', cost: { input: 0, output: 0 }, capabilities: { toolcall: true }, limit: { context: 256000 } };
+      const providers = async () => ({ data: { providers: [{id:'opencode', models:{'demo-free':native}}] } });
+      const guard = zenTierRouter({ config: { providers } }, ['max'], { uuid: 'zdarma-max' });
+      const selected = { providerID: 'opencode-omniroute', modelID: 'uuid' };
+      assert.equal(await guard.select(selected, []), null);
+      ready = false;
+      assert.equal((await guard.select(selected, [])).modelID, 'demo-free');
+    } finally {
+      if (old === undefined) delete process.env.CZEK_ROUTE_URL;
+      else process.env.CZEK_ROUTE_URL = old;
+      await router.close();
+    }
 
     if (process.argv.includes('--omniroute')) {
       root = await fs.mkdtemp(path.join(os.tmpdir(), 'czek-freellmapi-'));

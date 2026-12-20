@@ -134,7 +134,7 @@ function page(T) {
     return el('div', { 'data-row': '', 'data-provider': p.id },
       el('div', { 'data-text': '' }, el('b', {}, p.name, p.hasKey ? el('span', { 'data-ok': '' }) : null),
         p.note ? el('p', {}, p.note) : p.needsKey ? null : el('p', {}, T.noKeyNeeded)),
-      el('div', { 'data-keyline': '' }, input, button(T.save, save), p.keyUrl ? button(T.getKey, () => ask('keyUrl', p.id)) : null));
+      el('div', { 'data-keyline': '' }, input, button(T.save, save), p.keyUrl ? button(p.id==='freellmapi' ? tx('Dashboard','Panel brány') : T.getKey, () => ask('keyUrl', p.id)) : null));
   };
 
   const tx = (en, cs) => T.title === 'Settings' ? en : cs;
@@ -152,7 +152,7 @@ function page(T) {
     const saved = button(tx('Saved', 'Uložené') + ' · ' + state.providers.filter(p=>p.hasKey).length, () => { savedOnly = !savedOnly; update(); });
     const list = el('div', {'data-connections':''});
     const empty = el('p', {'data-lead':'', role:'status'}, tx('No matches. Try another name or clear the filter.', 'Bez výsledků. Zkus jiné jméno nebo zruš filtr.'));
-    const items = state.providers.slice().sort((a,b)=>Number(b.hasKey)-Number(a.hasKey)||a.name.localeCompare(b.name)).map(p=>{
+    const items = state.providers.slice().sort((a,b)=>Number(b.id==='freellmapi')-Number(a.id==='freellmapi')||Number(b.hasKey)-Number(a.hasKey)||a.name.localeCompare(b.name)).map(p=>{
       const r = providerRow(p);
       const fields = r.querySelector('[data-keyline]');
       const edit = button(p.hasKey ? tx('Replace key','Změnit klíč') : tx('Connect','Připojit'), () => {

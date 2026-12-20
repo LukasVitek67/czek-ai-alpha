@@ -22,6 +22,14 @@ export function zenTierRouter(client, enabled, aliases = {}) {
       if (!tiers.size || !tierProviders.has(model?.providerID)) return null;
       const tier = (Object.hasOwn(aliases, model.modelID) ? aliases[model.modelID] : model.modelID)?.replace(/^zdarma-/, '');
       if (!tiers.has(tier) || !Object.hasOwn(candidates, tier) || parts.some((p) => p?.type === 'file')) return null;
+      // The local router owns the live connection state, including key changes after startup.
+      const route = process.env.CZEK_ROUTE_URL;
+      if (route && /^http:\/\/127\.0\.0\.1:\d+\/czek\/free-route\/$/.test(route)) {
+        try {
+          const r = await fetch(route + tier, { redirect: 'error', signal: AbortSignal.timeout(350) });
+          if (r.status === 204) return null;
+        } catch { /* Offline router: keep native Zen fallback. */ }
+      }
       if (Date.now() >= expires) {
         try {
           const result = await client?.config?.providers({ signal: AbortSignal.timeout(1500) });

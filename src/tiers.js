@@ -172,7 +172,17 @@ function autoKeys(def, models, registry) {
 
 /** Klíče modelů tierlistu v pořadí (ručně upravený seznam, nebo automatický). */
 function tierKeys(def, models, registry) {
-  return def.models ? def.models.slice() : autoKeys(def, models, registry);
+  if (def.models) return def.models.slice();
+  const keys = autoKeys(def, models, registry);
+  // Code and Context merge multiple rankings. Keep the primary gateway in that tier.
+  if (def.id === 'high' || def.id === 'mid') {
+    const favorites = registry.getSettings?.()?.favorites || [];
+    const eligible = new Set(models.filter(m => m.provider === 'freellmapi' && m.tools === true
+      && (def.id !== 'mid' || knownContext(m) >= 128000)).map(m => m.key));
+    const i = keys.findIndex(k => eligible.has(k));
+    if (i > 0 && !favorites.includes(keys[0])) keys.unshift(...keys.splice(i, 1));
+  }
+  return keys;
 }
 
 /**

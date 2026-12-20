@@ -1185,9 +1185,15 @@ ipcMain.handle('oc:blank', async (e, d) => {
 setInterval(async () => {
   if (!ocHangSince || Date.now() - ocHangSince <= 45000) return;
   ocHangSince = 0;
-  let frozen = false;
-  try { if (ocWin && !ocWin.isDestroyed()) frozen = (await ocProbeLen(ocWin.webContents)) === -2; } catch {}
-  recoverBlank('stránka neodpovídá 45 s', { frozen }).catch(() => {});
+  const win = ocWin;
+  if (settings.ocAutoRecover === false || quitting || !win || win.isDestroyed()) return;
+  const wc = win.webContents;
+  let url, len = -1;
+  const isCurrent = () => settings.ocAutoRecover !== false && !quitting && ocWin === win && !win.isDestroyed() && wc.getURL() === url;
+  try { url = wc.getURL(); len = await ocProbeLen(wc); } catch {}
+  // A positive probe, including the composer sentinel, supersedes the earlier freeze event.
+  if (!isCurrent() || len > 0) return;
+  recoverBlank('renderer unresponsive for 45 s', { frozen: len === -2, isCurrent }).catch(() => {});
 }, 5000);
 // Prázdná stránka z hlavy procesu (IT 30): app-models-restart (2. start bez OmniRoute) ukázal runy, kde stránka
 // OpenCode zůstala bez <body> (navigační závod po ERR_ABORTED) – veškerá dosavadní detekce prázdné stránky běží

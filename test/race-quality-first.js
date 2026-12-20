@@ -31,6 +31,7 @@ async function scenario({ qualityFirst = false, mode = 'ok', model = 'zdarma-max
     for await (const chunk of req) chunks.push(chunk);
     const { model: m } = JSON.parse(Buffer.concat(chunks));
     hits.push(m);
+    if (m === 'preferred' && mode === 'slow') await new Promise(resolve => setTimeout(resolve, 220));
     if (m === 'preferred' && mode === 'stall') return;
     if (m === 'preferred' && mode === 'fail') {
       res.writeHead(500, { 'content-type': 'application/json' });
@@ -46,7 +47,7 @@ async function scenario({ qualityFirst = false, mode = 'ok', model = 'zdarma-max
       if (candidateTiers) candidateTiers.push(tier);
       return Object.assign(['preferred', 'fast'], { racers: 2 });
     },
-    ...raceCallbacks({ raceQualityFirst: qualityFirst }, {
+    ...raceCallbacks(qualityFirst === 'default' ? {} : { raceQualityFirst: qualityFirst }, {
       comboIdName: new Map(aliases), baseLists: new Map([['zdarma-max', []], ['zdarma-high', []]]),
     }),
     n: () => n, qualityHeadStartMs: 200,
@@ -75,6 +76,8 @@ async function scenario({ qualityFirst = false, mode = 'ok', model = 'zdarma-max
 (async () => {
   assert.deepEqual(await scenario(), { winner: 'fast', hits: ['fast'] });
   assert.deepEqual(await scenario({ qualityFirst: true }), { winner: 'preferred', hits: ['preferred'] });
+  assert.deepEqual(await scenario({ qualityFirst: 'default' }), { winner: 'preferred', hits: ['preferred'] });
+  assert.deepEqual(await scenario({ qualityFirst: 'default', mode: 'slow' }), { winner: 'preferred', hits: ['preferred', 'fast'] });
   assert.deepEqual(await scenario({ qualityFirst: true, mode: 'stall', model: 'zdarma-high' }), { winner: 'fast', hits: ['preferred', 'fast'] });
   assert.deepEqual(await scenario({ qualityFirst: true, mode: 'fail' }), { winner: 'fast', hits: ['preferred', 'fast'] });
   assert.deepEqual(await scenario({ qualityFirst: true, n: 0 }), { winner: null, hits: ['zdarma-max'] });

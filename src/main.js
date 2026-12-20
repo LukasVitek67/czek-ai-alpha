@@ -542,7 +542,7 @@ async function startRace() {
     isUnited: (name) => omni?.comboMeta?.get(name)?.description === 'zdarma-united',
     hasCombo: (name) => omni?.baseLists?.has(name),
     n: raceN,
-    qualityFirst: () => settings.raceQualityFirst === true,
+    qualityFirst: () => settings.raceQualityFirst !== false,
     keyedCount: () => WIZARD.keyed(settings), // hláška při vyčerpaném limitu: s klíči / bez klíčů
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
     onCall: (rec) => { chatModels.record(rec); if (callLog) callLog.record(rec); },
@@ -1601,7 +1601,7 @@ function opencodeMenu() {
           click: (item) => { settings.race = item.checked; saveSettings(); logLine('[závod]', item.checked ? `zapnutý (${raceN()} modely)` : 'vypnutý'); },
         },
         {
-          label: I18N.t('menu.raceQualityFirst'), type: 'checkbox', checked: settings.raceQualityFirst === true,
+          label: I18N.t('menu.raceQualityFirst'), type: 'checkbox', checked: settings.raceQualityFirst !== false,
           click: (item) => { settings.raceQualityFirst = item.checked; saveSettings(); },
         },
         {

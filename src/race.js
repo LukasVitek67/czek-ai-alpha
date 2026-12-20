@@ -864,10 +864,11 @@ function createRaceProxy(o) {
         // IT 23: naměřený odpovědětel (TTFTORD a ≥3 TTFT) se commitne hned i když čeká výš postavený závodník –
         // GRACE přednost zůstává jen neměřeným (rozehřátí, pořadí tieru). Viz GRACEWARM výše.
         const measured = GRACEWARM && TTFTORD && Number.isFinite(ttftMedian(b.model));
-        // Malý model počká na silný, který už běží. V režimu kvality měl první kandidát náskok, další čekání se nepřidává.
         const holdSmall = strongOnly(body) && isSmall(b.model) && waiting.some((x) => !isSmall(x.model));
-        if (!holdSmall && (qualityFirst || !waiting.some((x) => x.rank < b.rank) || measured)) return commit(b);
-        if (!graceTimer) graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2) commit(b2); else decide(); }, holdSmall ? GRACE_SMALL : GRACE);
+        const ahead = waiting.some((x) => x.rank < b.rank);
+        if (!holdSmall && (!ahead || (!qualityFirst && measured))) return commit(b);
+        const wait = holdSmall ? GRACE_SMALL : qualityFirst ? Math.min(GRACE, 1500) : GRACE;
+        if (!graceTimer) graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2) commit(b2); else decide(); }, wait);
         return;
       }
       if (!waiting.length) { if (pending.length) launchPending(); else fallback(); }

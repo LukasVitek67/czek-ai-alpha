@@ -6,6 +6,8 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { PROVIDERS } = require('./providers');
+const chatProviders = require('./chatProviders');
+const CONNECTIONS = [...PROVIDERS, ...chatProviders.PROVIDERS];
 const webaiProviders = require('./webai/providers'); // registry služeb Web AI (src/webai/providers.js)
 const keysync = require('./keysync');
 const sync = require('./sync');
@@ -124,9 +126,10 @@ function createPanel(app) {
       lang: app.I18N.lang,
       version: app.version(),
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
-      providers: PROVIDERS.filter((p) => p.keyUrl).map((p) => ({
+      providers: CONNECTIONS.filter((p) => p.keyUrl).map((p) => ({
         id: p.id, name: app.I18N.lang === 'en' && p.nameEn ? p.nameEn : p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key,
-        note: p.local && p.needsKey ? app.I18N.lang === 'en' ? p.noteEn : p.note : '',
+        note: (p.local && p.needsKey || p.keyEnv) ? app.I18N.lang === 'en' ? p.noteEn : p.note : '',
+        explicit: !!p.keyEnv,
       })),
       // Web AI (fáze 4): hlavní přepínač + přepínače služeb a jejich poslední stav z enginu ( stavů nezná,
       // ctl je null, dokud Web AI není zapnuto → stav „zatím neověřeno“). Žádný provoz tady nevzniká.
@@ -155,6 +158,10 @@ function createPanel(app) {
         if (!['install', 'plan', 'start', 'stop'].includes(arg?.op)) return { error: 'Invalid Local AI action.' };
         return await app.localAiAction(arg.op, arg.options);
       }
+      if (op === 'refreshChatProviders') {
+        return await app.refreshChatProviders() ? { ok: true } :
+          { error: app.I18N.lang === 'en' ? 'Wait for the active reply to finish, then refresh the model list.' : 'Počkej na konec odpovědi a potom obnov seznam modelů.' };
+      }
       if (op === 'profile') return await profile(S());
       if (op === 'page' && ['models','tiers','providers','opencode','advanced','diag','wizard'].includes(arg)) {
         app.openPage(arg);
@@ -169,9 +176,15 @@ function createPanel(app) {
         const w = app.win();
         item.click(undefined, w, w.webContents);
       } else if (op === 'key') {
-        const p = PROVIDERS.find((x) => x.id === arg?.id);
+        const p = CONNECTIONS.find((x) => x.id === arg?.id);
         const key = app.cleanKey(String(arg?.key || ''));
         if (!p || !key) return { error: 'prázdný klíč' };
+        if (p.keyEnv) {
+          await chatProviders.validate(p, key);
+          message = app.I18N.lang === 'en'
+            ? 'Connection saved. Refresh the model list to pick this provider in chat.'
+            : 'Připojení uloženo. Obnov seznam modelů a vyber poskytovatele v chatu.';
+        }
         if (p.id === 'freellmapi') {
           const en = app.I18N.lang === 'en';
           try {
@@ -186,10 +199,15 @@ function createPanel(app) {
           }
         }
         S().providers[p.id] = { ...S().providers[p.id], key, enabled: true };
-        app.keysChanged();
+        if (!p.keyEnv) app.keysChanged();
         app.saveSettings();
+      } else if (op === 'disconnectChatProvider') {
+        if (!chatProviders.sourceFor(arg)) return { error: 'Invalid connection.' };
+        delete S().providers[arg];
+        app.saveSettings();
+        message = app.I18N.lang === 'en' ? 'Connection removed. Refresh the model list.' : 'Připojení odebráno. Obnov seznam modelů.';
       } else if (op === 'keyUrl') {
-        const p = PROVIDERS.find((x) => x.id === arg);
+        const p = CONNECTIONS.find((x) => x.id === arg);
         if (p?.keyUrl) app.openUrl(p.keyUrl);
       } else if (op === 'lang') {
         S().lang = arg === 'en' ? 'en' : 'cs';

@@ -1,0 +1,5 @@
+# Connecting optional model sources
+
+- Puter documents an [OpenAI-compatible chat endpoint](https://developer.puter.com/tutorials/use-openai-sdk-with-puter/) with streaming and tools. It authenticates with an account token and accounts for usage on that user's plan. Czek AI does not enter it into its free model tiers. The app exposes a small list of models from Puter's official examples. The unauthenticated chat endpoint returned HTTP 401.
+- The [Free-LLM Router](https://free-llm.com/router/docs) runs locally and calls free plans from its chosen providers. Use Connections to enter the router's own key and choose Coding or Smart in chat. The router and FreeLLMAPI are separate services with different keys and ports.
+- [ApiFreeLLM](https://apifreellm.com/en/free-unlimited-ai-api-key) and the [Free-LLM.com directory](https://free-llm.com/free-api) describe providers and their quotas. They are linked for provider discovery. Catalog availability and rate limits do not count as evidence for model quality.

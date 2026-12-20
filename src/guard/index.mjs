@@ -395,6 +395,10 @@ export const CzekGuard = async (ctx, options) => {
   return {
     ...(Object.keys(tools).length ? { tool: tools } : {}),
     'chat.headers': async (input, output) => {
+      if (['czek-puter', 'czek-free-llm-router'].includes(input.model?.providerID) &&
+          lastModel.get(input.sessionID)?.providerID !== input.model.providerID) {
+        throw new Error('Select this connection directly in the chat model picker.');
+      }
       if (lastModel.get(input.sessionID)?.providerID === 'czek-local' && input.model?.providerID !== 'czek-local') {
         throw new Error('This Local AI turn can only use the selected Strata model.');
       }
@@ -861,6 +865,7 @@ export const CzekGuard = async (ctx, options) => {
       guardOf(p.sessionID || event.properties?.sessionID, opts).fail(p.tool, args, p.state.error);
     },
     'shell.env': async (_input, output) => {
+      for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK_PUTER_CHAT_KEY', 'CZEK_FREE_LLM_ROUTER_KEY']) output.env[name] = '';
       for (const [k, v] of Object.entries(SHELL_ENV)) if (output.env[k] == null) output.env[k] = v;
     },
   };

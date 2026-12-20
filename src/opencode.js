@@ -797,8 +797,9 @@ function writeConfig(port, models, o = {}) {
   const before = JSON.stringify(cfg);
   cfg.$schema = cfg.$schema || 'https://opencode.ai/config.json';
   const localId = require('./localStrata').PROVIDER;
-  if (Array.isArray(cfg.enabled_providers) && cfg.enabled_providers.includes(localId)) {
-    cfg.enabled_providers = cfg.enabled_providers.filter(id => id !== localId);
+  const generated = new Set([localId, ...require('./chatProviders').PROVIDERS.map(source => source.id)]);
+  if (Array.isArray(cfg.enabled_providers) && cfg.enabled_providers.some(id => generated.has(id))) {
+    cfg.enabled_providers = cfg.enabled_providers.filter(id => !generated.has(id));
     if (!cfg.enabled_providers.length) delete cfg.enabled_providers;
   }
   const onlyZdarma = JSON.stringify(cfg.enabled_providers) === JSON.stringify(['zdarma']);
@@ -967,17 +968,20 @@ function writeConfig(port, models, o = {}) {
     try { fs.rmSync(cave, { force: true }); } catch {}
   }
   if (list.length) cfg.instructions = list; else delete cfg.instructions;
+  const connected = { ...o.connectedProviders, ...(o.localProvider ? { [localId]: o.localProvider } : {}) };
+  for (const id of generated) {
+    if (connected[id]) {
+      (cfg.provider ||= {})[id] = connected[id];
+      if (Array.isArray(cfg.enabled_providers)) cfg.enabled_providers.push(id);
+    } else if (cfg.provider) delete cfg.provider[id];
+  }
+  if (cfg.provider && !Object.keys(cfg.provider).length) delete cfg.provider;
   if (o.localProvider) {
     // Let OpenCode compact with the session model when our generated cloud default was installed.
     const compaction = cfg.agent?.compaction;
     if (compaction && ['zdarma/max', 'opencode-omniroute/zdarma-max'].includes(compaction.model) && Object.keys(compaction).length === 1) {
       delete cfg.agent.compaction;
     }
-    cfg.provider = { ...cfg.provider, [localId]: o.localProvider };
-    if (Array.isArray(cfg.enabled_providers)) cfg.enabled_providers.push(localId);
-  } else if (cfg.provider?.[localId]) {
-    delete cfg.provider[localId];
-    if (!Object.keys(cfg.provider).length) delete cfg.provider;
   }
   const restored = readConfig.restored;
   readConfig.restored = null;

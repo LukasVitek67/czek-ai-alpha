@@ -1008,6 +1008,7 @@ async function startProxy(o = {}) {
 const ocServer = new OpencodeServer();
 const { createLocalStrata, KEY_ENV: STRATA_KEY_ENV } = require('./localStrata');
 const localStrata = createLocalStrata(DATA);
+const chatProviders = require('./chatProviders');
 let ocWin = null;
 // Auto-zotavení okna OpenCode z pádu markdown workeru: jednou za život okna, jen když neběží relace (nepřeruší
 // odpověď modelu). Vypínatelné settings.ocAutoRecover = false. Počítadlo se nuluje při vytvoření okna.
@@ -1443,13 +1444,14 @@ async function syncOpencodeConfig(so = {}) {
   if (local) process.env[STRATA_KEY_ENV] = local.key;
   else delete process.env[STRATA_KEY_ENV];
   const localProvider = local?.config;
+  const connectedProviders = chatProviders.configure(settings);
   const warmKey = !omni?.ready && omniWarming && settings.router !== 'zdarma' ? savedOmniKey() : null;
   if (omni?.ready || warmKey) {
     const apiKey = warmKey || omni.apiKey || await omni.ensureKey().catch(() => null);
     if (apiKey) {
       if (raceUrl && settings.warmUrl !== raceUrl) { settings.warmUrl = raceUrl; saveSettings(); }
       return opencode.writeConfig(proxy.port || settings.proxyPort, [], {
-        localProvider,
+        localProvider, connectedProviders,
         // ZDARMA_TEST_PLUGIN_URL jen pro test/app-models.js: plugin jde přes proxy testu, který řídí,
         // jestli OmniRoute „odpovídá“ (start appky, kdy /v1/models nestihne odpovědět)
         // jinak přes proxy závodu modelů (src/race.js), která vše kromě kroků agenta jen přeposílá
@@ -1481,7 +1483,7 @@ async function syncOpencodeConfig(so = {}) {
   let models = [];
   try { models = (await registry.list()).models; } catch {}
   const r = opencode.writeConfig(proxy.port || settings.proxyPort, models, {
-    localProvider,
+    localProvider, connectedProviders,
     tiers: tiers.overview(models, settings, registry),
     onlyTiers: settings.ocOnlyTiers !== false,
     ocProviders: settings.ocProviders !== false, // dialog „Připojit poskytovatele“ v OpenCode viditelný
@@ -2926,6 +2928,10 @@ const panel = require('./panelMain').createPanel({
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
   dataDir: () => DATA(), checkUpdate: () => releaseCheck(true),
   localAiStatus: localStrata.status,
+  async refreshChatProviders() {
+    const ok = await refreshOpencodeModels(true);
+    return ok || !ocServer.child;
+  },
   async localAiAction(op, input) {
     if (op === 'stop' && ocServer.child && (it61AgentBusy(opencodeActivity()) || await ocServer.busy().catch(() => true))) {
       throw new Error('Wait for the active chat to finish before stopping Strata.');

@@ -129,12 +129,16 @@ function page(T) {
 
   const providerRow = (p) => {
     const input = el('input', { type: 'password', placeholder: p.hasKey ? T.saved : T.paste, 'aria-label': p.name, autocomplete: 'off', spellcheck: 'false' });
-    const save = () => (input.value.trim() ? act('key', { id: p.id, key: input.value }) : null);
+    const save = () => {
+      if (!input.value.trim()) return;
+      if (p.explicit) connectionChanged = true;
+      return act('key', { id: p.id, key: input.value });
+    };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     return el('div', { 'data-row': '', 'data-provider': p.id },
       el('div', { 'data-text': '' }, el('b', {}, p.name, p.hasKey ? el('span', { 'data-ok': '' }) : null),
         p.note ? el('p', {}, p.note) : p.needsKey ? null : el('p', {}, T.noKeyNeeded)),
-      el('div', { 'data-keyline': '' }, input, button(T.save, save), p.keyUrl ? button(p.id==='freellmapi' ? tx('Dashboard','Panel brány') : T.getKey, () => ask('keyUrl', p.id)) : null));
+      el('div', { 'data-keyline': '' }, input, button(T.save, save), p.keyUrl ? button(p.id==='freellmapi' ? tx('Dashboard','Panel brány') : p.id==='czek-free-llm-router' ? tx('Setup guide','Návod k nastavení') : T.getKey, () => ask('keyUrl', p.id)) : null));
   };
 
   const tx = (en, cs) => T.title === 'Settings' ? en : cs;
@@ -145,6 +149,7 @@ function page(T) {
   const shortcut = (key) => button(T[key] + ' →', () => root.querySelector('[data-section="'+key+'"]').click());
   const shortcuts = (...keys) => el('div', {'data-shortcuts':''}, ...keys.map(shortcut));
   let filter = '', savedOnly = false;
+  let connectionChanged = false;
   function connections() {
     const placeholder = tx('Search providers', 'Hledat poskytovatele');
     const search = el('input', {type:'search', placeholder, 'aria-label':placeholder});
@@ -152,7 +157,7 @@ function page(T) {
     const saved = button(tx('Saved', 'Uložené') + ' · ' + state.providers.filter(p=>p.hasKey).length, () => { savedOnly = !savedOnly; update(); });
     const list = el('div', {'data-connections':''});
     const empty = el('p', {'data-lead':'', role:'status'}, tx('No matches. Try another name or clear the filter.', 'Bez výsledků. Zkus jiné jméno nebo zruš filtr.'));
-    const items = state.providers.slice().sort((a,b)=>Number(b.id==='freellmapi')-Number(a.id==='freellmapi')||Number(b.hasKey)-Number(a.hasKey)||a.name.localeCompare(b.name)).map(p=>{
+    const items = state.providers.slice().sort((a,b)=>Number(b.id==='freellmapi')-Number(a.id==='freellmapi')||Number(b.explicit)-Number(a.explicit)||Number(b.hasKey)-Number(a.hasKey)||a.name.localeCompare(b.name)).map(p=>{
       const r = providerRow(p);
       const fields = r.querySelector('[data-keyline]');
       const edit = button(p.hasKey ? tx('Replace key','Změnit klíč') : tx('Connect','Připojit'), () => {
@@ -164,6 +169,10 @@ function page(T) {
       edit.setAttribute('aria-expanded','false');
       edit.setAttribute('aria-label',edit.textContent+' · '+p.name);
       r.insertBefore(edit,fields);
+      if (p.explicit && p.hasKey) fields.append(button(tx('Disconnect', 'Odpojit'), () => {
+        connectionChanged = true;
+        return act('disconnectChatProvider', p.id);
+      }));
       list.append(r);
       return {p,r};
     });
@@ -175,7 +184,14 @@ function page(T) {
     search.oninput=()=>{filter=search.value;update();};
     update();
     return [el('p',{'data-lead':''},T.providersD),shortcuts('models'),
+      connectionChanged || state.providers.some(p => p.explicit && p.hasKey)
+        ? row(tx('Apply connections', 'Použít připojení'), tx('Refresh OpenCode models after saving a connection.', 'Po uložení připojení obnov modely OpenCode.'),
+          button(tx('Refresh model list', 'Obnovit seznam modelů'), () => act('refreshChatProviders'))) : null,
       el('div',{'data-filter':''},search,saved),empty,list,
+      row(tx('Free quota directories', 'Katalogy bezplatných kvót'), tx('Check provider limits and where to create accounts.', 'Ověř limity poskytovatelů a kde si založit účet.'),
+        el('div', { 'data-shortcuts': '' },
+          el('a', { href: 'https://apifreellm.com/en/free-unlimited-ai-api-key', target: '_blank', rel: 'noopener noreferrer' }, 'ApiFreeLLM'),
+          el('a', { href: 'https://free-llm.com/free-api', target: '_blank', rel: 'noopener noreferrer' }, 'Free-LLM.com'))),
       detail(tx('Custom providers','Vlastní poskytovatelé'),tx('Endpoints and advanced key options','Adresy služeb a další možnosti klíčů'),'providers'),menuRow('menu.wizard')];
   }
 

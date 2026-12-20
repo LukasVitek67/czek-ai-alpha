@@ -103,6 +103,27 @@ app.whenReady().then(async()=>{
   `);
   assert.equal(Object.keys(facts.checks).length,26,JSON.stringify(facts));
   for(const [name,value] of Object.entries(facts.checks)) assert.equal(value,true,name+' '+JSON.stringify(facts.debug));
-  console.log('real Chromium fixture: '+Object.keys(facts.checks).length+' checks passed');
+  win.setContentSize(640,800);
+  const compact=await win.webContents.executeJavaScript(`
+   (async()=>{
+    const $=q=>document.querySelector(q);
+    const width=e=>e.getBoundingClientRect().width;
+    const hit=e=>{const r=e.getBoundingClientRect();return r.width>0&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));};
+    const wait=()=>new Promise(ok=>requestAnimationFrame(ok));
+    const header=$('header'), b=$('[data-czek-br-btn]'), f=$('[data-czek-fc-btn]');
+    $('.fc-x').click();
+    const fullWidth=width(header);
+    f.click(); await wait();
+    const canvasOverlay=innerWidth<720&&width(header)===fullWidth&&width($('[data-czek-fc]'))===innerWidth&&hit($('.fc-x'))&&hit(f);
+    $('.fc-x').click();
+    const canvasFocus=document.activeElement===f && f.getAttribute('aria-pressed')==='false';
+    b.click(); await wait();
+    const browserOverlay=width(header)===fullWidth&&width($('[data-czek-br]'))===innerWidth&&hit($('[data-czek-br] .br-bar button:last-child'))&&hit(b);
+    b.click(); await wait();
+    return {canvasOverlay,canvasFocus,browserOverlay,browserCloses:b.getAttribute('aria-pressed')==='false'};
+   })()
+  `);
+  for (const [name,value] of Object.entries(compact)) assert.equal(value,true,name);
+  console.log('real Chromium fixture: '+(Object.keys(facts.checks).length+Object.keys(compact).length)+' checks passed');
  }finally{clearTimeout(timer);win.destroy()}
 }).then(()=>app.quit()).catch(err=>{console.error(err);app.exit(1)});

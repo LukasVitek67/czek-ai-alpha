@@ -201,6 +201,13 @@ function cooldownResetMs(err) {
   const s = Number(e.reset_seconds);
   return Number.isFinite(s) && s > 0 ? s * 1000 : null;
 }
+function retryAfterMs(value, now = Date.now()) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const seconds = Number(value);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - now;
+  return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 7 * 86400000) : null;
+}
+
 const LAG_AFTER = 3; // závodů za sebou, kdy výš postavený model mlčel a vyhrál slabší
 const LAG_MS = 10 * 60000;
 // Vítěz už posílá klientovi; když pak STALL_MS nepošle žádná data, spojení se ukončí chybou (OpenCode krok
@@ -534,7 +541,7 @@ function createRaceProxy(o) {
     const fail = (why) => { if (r.failed || got) return; r.failed = true; r.why = why; r.tEnd = Date.now(); clearTimeout(timer); try { up.destroy(); } catch {} cb.onFail(r, why); };
     const up = http.request(u, { method: 'POST', headers }, (rs) => {
       resp = rs; r.res = rs; r.status = rs.statusCode;
-      if (rs.statusCode >= 400) { let e = ''; rs.on('data', (c) => { e += c; }); rs.on('end', () => { r.resetMs = cooldownResetMs(e); fail(`HTTP ${rs.statusCode} ${e.slice(0, 160)}`); }); return; }
+      if (rs.statusCode >= 400) { let e = ''; rs.on('data', (c) => { e += c; }); rs.on('end', () => { r.retryAfterMs = [429, 503, 529].includes(rs.statusCode) ? retryAfterMs(rs.headers['retry-after']) : null; r.resetMs = cooldownResetMs(e); fail(`HTTP ${rs.statusCode} ${e.slice(0, 160)}`); }); return; }
       rs.setEncoding('utf8');
       rs.on('data', (c) => {
         if (r.failed) return;
@@ -886,21 +893,23 @@ function createRaceProxy(o) {
         // nejsou vina služby → službu nepauzujeme (vina je v promptu/odpovědi, ne ve službě).
         const noCool = /^webai (blocked-secret|tool-format|prompt-too-long)/.test(String(why || ''));
         const spec = coolSpec(why, r.resetMs);
-        let ms = spec.ms;
+        const quota = !!(r.status === 429 || r.resetMs || /^HTTP 429\b/.test(why));
+        if (quota) lag.delete(r.model);
+        let ms = r.retryAfterMs ?? spec.ms;
         if (!noCool) {
           // Po sobě jdoucí selhání: mrtvý model se nevrací každých 60–180 s, ale po coraz delších pauzách (viz
           // ESCALATE_CAP_MS výše). Negradují se dlouhá okna (reset OmniRoute, 6 h, 72 h) a účetový free-limit
           // (denní reset, nevina modelu). Čítač žije v cool záznamu (pole n) → přežije vypršení okna i restart.
           const prev = cool.get(r.model);
           let n = prev && Number.isFinite(prev.n) ? prev.n : 0;
-          if (DEADMEM && !r.resetMs && !FREE_QUOTA_RE.test(String(why || '')) && spec.ms <= ESCALATE_BAND_MS) {
+          if (DEADMEM && !r.resetMs && !r.retryAfterMs && !FREE_QUOTA_RE.test(String(why || '')) && spec.ms <= ESCALATE_BAND_MS) {
             // souběžné dotazy (podagenti) narazí na tentýž výpadek najednou → počítá se jednou; model už v pauze = to ono
             if (!(prev && prev.until > Date.now())) n += 1;
             n = Math.max(1, n);
             ms = escalatedMs(spec.ms, n);
             if (ms > spec.ms) log(`závod: ${r.model} vypadl ${n}× za sebou (${why}) → pauza ${Math.round(ms / 60000)} min (místo ${spec.ms / 1000} s)`, { model: r.model, why, n, ms });
           }
-          cool.set(r.model, { until: Date.now() + ms, why: spec.why, ...(n > 0 ? { n } : {}) });
+          cool.set(r.model, { until: Date.now() + ms, why: spec.why, ...(quota ? { quota: true } : {}), ...(n > 0 ? { n } : {}) });
           saveMemo();
           if (size > 20000 && /^HTTP 413\b|request (is )?too large/i.test(String(why))) tooBig.set(r.model, Math.min(tooBig.get(r.model) ?? Infinity, Math.floor(size * 0.9)));
         }
@@ -1115,10 +1124,12 @@ function createRaceProxy(o) {
       const usable = (m) => !cooling(m) && !(len >= (tooBig.get(m) ?? Infinity));
       const racersOk = cand.slice(0, k).filter(usable);
       const frontBase = racersOk.filter((m) => !lagging(m));
+      const recovered = !united && frontBase[0] && cool.get(frontBase[0])?.quota === true;
+      const preferHead = qualityFirst || recovered;
       // A4 (IT 4): závodníky seřadit podle naměřeného času do první odpovědi (medián posledních 10 odpovědí);
       // bez měření Infinity → stabilně zůstává pořadí tieru. Kdo je první v čele, startuje hned (HEDGE=0 pro něj)
       // a při první odpovědi vyhraje okamžitě (GRACE čeká jen modely výš v pořadí).
-      let front = TTFTORD && !qualityFirst ? frontBase.slice().sort((a, b) => { const ta = ttftMedian(a); const tb = ttftMedian(b); return ta === tb ? 0 : ta < tb ? -1 : 1; }) : frontBase;
+      let front = TTFTORD && !preferHead ? frontBase.slice().sort((a, b) => { const ta = ttftMedian(a); const tb = ttftMedian(b); return ta === tb ? 0 : ta < tb ? -1 : 1; }) : frontBase;
       // IT 20: vypadlý kandidát v čele nesmí zúžit závod pod počet spolehlivých závodníků min(n, racers).
       // Živá data 11. 12. (97 kroků): 2 z 3 kandidátů v čele měly 429 (OVH bez klíče = 1 dotaz/model/rok,
       // llm7 anonymně = malý limit) → po 90s pauze zůstalo čelo s 1 živým → závod o 1 + eskalace až za 4/8 s;
@@ -1141,7 +1152,7 @@ function createRaceProxy(o) {
       // chování. Čte se při každém kroku.
       const TTFTSWAP = process.env.ZDARMA_RACE_TTFTSWAP !== '0';
       const swappedOut = [];
-      if (TTFTORD && TTFTSWAP && !qualityFirst && front.length) {
+      if (TTFTORD && TTFTSWAP && !preferHead && front.length) {
         const candRes = cand.slice(k).filter(usable).filter((m) => !lagging(m) && !front.includes(m));
         const used = new Set();
         for (let i = 0; i < front.length; i++) {
@@ -1181,7 +1192,7 @@ function createRaceProxy(o) {
       } else if (st && Date.now() - st.at > STICKY_MS) sticky.delete(conv);
       const avm = conv && avoid.get(conv)?.model;
       if (avm && pool.length > 2 && pool.includes(avm)) pool = [...pool.filter((m) => m !== avm), avm];
-      if (st && sticky.get(conv) === st && st.model !== avm && front.includes(st.model) && front.indexOf(st.model) > 0) {
+      if (!preferHead && st && sticky.get(conv) === st && st.model !== avm && front.includes(st.model) && front.indexOf(st.model) > 0) {
         pool = [st.model, ...pool.filter((m) => m !== st.model)];
         stats.sticky++;
       }
@@ -1201,7 +1212,7 @@ function createRaceProxy(o) {
       const nRace = front.length ? Math.min(n, front.length) : Math.min(n, pool.length);
       const tr = o.onCall && body && typeof body === 'object' ? newTrace(req, body, !!tools) : null;
       if (!pool.length || (pool.length < 2 && !webaiEntries.length) || (!o.target() && !webaiEntries.length)) return forward(req, res, raw, tr, !!(body && Array.isArray(body.messages)));
-      race(req, res, body, pool, nRace, tr, conv, inputTokens, qualityFirst);
+      race(req, res, body, pool, nRace, tr, conv, inputTokens, preferHead);
     });
   });
   return {

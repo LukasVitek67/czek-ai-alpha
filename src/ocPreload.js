@@ -1282,6 +1282,8 @@ function initFigcraftDock() {
   const hide = () => { document.documentElement.classList.remove('czek-fc-open'); btn.setAttribute('aria-pressed', 'false'); };
   btn.addEventListener('click', () => open());
   close.addEventListener('click', hide);
+  new MutationObserver(() => btn.setAttribute('aria-pressed', String(document.documentElement.classList.contains('czek-fc-open'))))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   ipcRenderer.on('fc:show', (_e, u) => open(u));
   ipcRenderer.on('fc:toggle', (_e, u) => (document.documentElement.classList.contains('czek-fc-open') ? hide() : open(u)));
   ipcRenderer.on('fc:url', (_e, u) => { if (document.documentElement.classList.contains('czek-fc-open')) mount(u); else url = u; });
@@ -1290,7 +1292,14 @@ function initFigcraftDock() {
     e.preventDefault(); grip.setPointerCapture(e.pointerId);
     if (frame) frame.style.pointerEvents = 'none';
     const mv = (m) => setW(innerWidth - m.clientX);
-    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); if (frame) frame.style.pointerEvents = ''; try { localStorage.setItem(W_KEY, String(w)); } catch {} };
+    const up = () => {
+      grip.removeEventListener('pointermove', mv);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('lostpointercapture', up);
+      if (frame) frame.style.pointerEvents = '';
+      try { localStorage.setItem(W_KEY, String(w)); } catch {}
+    };
+    grip.addEventListener('lostpointercapture', up);
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
   });
   addEventListener('resize', () => setW(w));
@@ -1497,7 +1506,15 @@ function initBrowserDock() {
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; report();
     const mv = (m) => setW(innerWidth - m.clientX);
-    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); dragging = false; try { localStorage.setItem(W_KEY, String(w)); } catch {} report(); };
+    const up = () => {
+      grip.removeEventListener('pointermove', mv);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('lostpointercapture', up);
+      dragging = false;
+      try { localStorage.setItem(W_KEY, String(w)); } catch {}
+      report();
+    };
+    grip.addEventListener('lostpointercapture', up);
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
   });
   addEventListener('resize', () => { setW(w); report(); });

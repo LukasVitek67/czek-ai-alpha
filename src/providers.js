@@ -681,7 +681,8 @@ function makeCustomProvider(c) {
 // 15/15 za 50 s – do závodu vedle Nemotronu (ten 15/15 za 116–155 s).
 // Od 22. 11. 2026 se seznam neskládá ručně: src/evidence.js + src/model-evidence.json (měření s datem, vyprší po 45 dnech).
 // Regex výše uvedených modelů pouštěl i neměřené (gemini-3.7/3.8-flash) a staré měření nikdy nevypršelo.
-const PROVEN = require('./evidence').matcher(require('./evidence').load());
+const evidence = require('./evidence');
+const PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY);
 
 function scoreModel(m) {
   const id = `${m.id} ${m.name || ''}`.toLowerCase();

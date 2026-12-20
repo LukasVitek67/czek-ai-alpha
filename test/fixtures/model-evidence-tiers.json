@@ -7,18 +7,52 @@
    {
     "ok": true,
     "wallS": null,
-    "fixture": "bugfix-5files",
+    "fixture": "bugfix",
     "at": "2026-11-08T12:00:00Z",
-    "source": "test/capture-opencode.js bugfix (8/8, 6 kroků), komentář src/providers.js"
+    "source": "quality-test-0",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": null,
+    "fixture": "feature",
+    "at": "2026-11-08T12:00:00Z",
+    "source": "quality-test-1",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": null,
+    "fixture": "project",
+    "at": "2026-11-08T12:00:00Z",
+    "source": "quality-test-2",
+    "kind": "solo"
    }
   ],
   "beam-free": [
    {
     "ok": true,
     "wallS": null,
-    "fixture": "bugfix-5files",
+    "fixture": "bugfix",
     "at": "2026-11-08T12:00:00Z",
-    "source": "test/capture-opencode.js bugfix (8/8, 13 kroků)"
+    "source": "quality-test-0",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": null,
+    "fixture": "feature",
+    "at": "2026-11-08T12:00:00Z",
+    "source": "quality-test-1",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": null,
+    "fixture": "project",
+    "at": "2026-11-08T12:00:00Z",
+    "source": "quality-test-2",
+    "kind": "solo"
    }
   ],
   "nemotron-3-ultra-550b-a55b": [
@@ -225,25 +259,52 @@
    {
     "ok": true,
     "wallS": 199.4,
+    "fixture": "bugfix",
+    "at": "2026-11-19T20:00:00Z",
+    "source": "quality-test-0",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": 199.4,
     "fixture": "feature",
     "at": "2026-11-19T20:00:00Z",
-    "source": "docs/research/2026-11-19-audit/results/feature-0.15.17-gemini-3-6-flash.json"
+    "source": "quality-test-1",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": 199.4,
+    "fixture": "project",
+    "at": "2026-11-19T20:00:00Z",
+    "source": "quality-test-2",
+    "kind": "solo"
    }
   ],
   "gemini-3-flash-preview": [
    {
     "ok": true,
     "wallS": 235.4,
-    "fixture": "feature",
+    "fixture": "bugfix",
     "at": "2026-11-19T20:00:00Z",
-    "source": "docs/research/2026-11-19-audit/results/feature-0.15.17-gemini-3-flash-preview.json"
+    "source": "quality-test-0",
+    "kind": "solo"
    },
    {
     "ok": true,
-    "wallS": 320.3,
+    "wallS": 235.4,
     "fixture": "feature",
-    "at": "2026-11-22T01:10:56.618Z",
-    "source": "docs/research/2026-11-22-claude-e2e/results/czek-feature-zdarma-max-after-c1.json"
+    "at": "2026-11-19T20:00:00Z",
+    "source": "quality-test-1",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": 235.4,
+    "fixture": "project",
+    "at": "2026-11-19T20:00:00Z",
+    "source": "quality-test-2",
+    "kind": "solo"
    }
   ],
   "glm-4.5-flash": [

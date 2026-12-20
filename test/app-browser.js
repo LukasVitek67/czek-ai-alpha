@@ -77,7 +77,7 @@ const PAGE = '<!doctype html><title>Panel test</title><h1>Ahoj z testu</h1><butt
     assert.strictEqual(barAfter, false, 'pruh zmizel');
 
     // zavření panelu → skryté okno, screenshot dál funguje
-    await evAt(OC, `document.querySelector('[data-czek-br] .br-b[aria-label="Zavřít prohlížeč"]').click()`);
+    await cdp.click(CDP, OC, '[data-czek-br] .br-b[aria-label="Zavřít prohlížeč"]');
     await wait(800);
     st = await api('status');
     assert.match(st.text, /panel: hidden/, 'po zavření panelu view ve skrytém okně');

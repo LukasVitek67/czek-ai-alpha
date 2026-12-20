@@ -88,8 +88,8 @@ const isUnlimited = (m) => m.unlimited === true || (m.provider === 'zai' && /fla
 
 /** Do kterého vestavěného tierlistu model patří podle síly. */
 // Ověřený měřením (src/model-evidence.json) = tier Max bez ohledu na název. Načte se jednou (soubor je v balíčku appky).
-let proven = null;
-const isProven = (id) => (proven ||= require('./evidence').matcher(require('./evidence').load())).test(id);
+const { PROVEN } = require('./providers');
+const isProven = id => PROVEN.test(id);
 
 function classify(m, heuristicId = m.id) {
   const id = `${heuristicId} ${m.name || ''}`.toLowerCase();

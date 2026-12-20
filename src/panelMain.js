@@ -150,6 +150,11 @@ function createPanel(app) {
     try {
       let message = '';
       if (op === 'checkUpdate') return await app.checkUpdate();
+      if (op === 'localAiStatus') return await app.localAiStatus();
+      if (op === 'localAiAction') {
+        if (!['install', 'plan', 'start', 'stop'].includes(arg?.op)) return { error: 'Invalid Local AI action.' };
+        return await app.localAiAction(arg.op, arg.options);
+      }
       if (op === 'profile') return await profile(S());
       if (op === 'page' && ['models','tiers','providers','opencode','advanced','diag','wizard'].includes(arg)) {
         app.openPage(arg);

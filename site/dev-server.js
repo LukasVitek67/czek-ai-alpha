@@ -18,6 +18,10 @@ http.createServer(async (req, res) => {
     res.json = (o) => { res.setHeader('content-type', 'application/json; charset=utf-8'); res.end(JSON.stringify(o)); };
     return require(path.join(__dirname, 'api', api[1] + '.js'))(req, res);
   }
+  if (u.pathname === '/quality.json') {
+    res.setHeader('content-type', 'application/json');
+    return res.end(fs.readFileSync(path.join(__dirname, 'quality.json')));
+  }
   if (u.pathname === '/' || u.pathname === '/index.html') { res.setHeader('content-type', 'text/html; charset=utf-8'); return res.end(fs.readFileSync(path.join(__dirname, 'index.html'))); }
   res.statusCode = 404; res.end('404');
 }).listen(port, '127.0.0.1', () => console.log(`tierlist náhled: http://127.0.0.1:${port}`));

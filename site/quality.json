@@ -1,0 +1,300 @@
+{
+  "asOf": "2026-12-20T21:37:08.978Z",
+  "maxAgeDays": 45,
+  "minRate": 0.5,
+  "minRuns": 3,
+  "minFixtures": 2,
+  "solo": true,
+  "models": [
+    {
+      "key": "ernie-5.5-flash-preview",
+      "runs": 6,
+      "ok": 6,
+      "rate": 1,
+      "fixtures": 3,
+      "medianS": 50.1,
+      "lastOk": "2026-12-05T16:35:37.088Z",
+      "rank": 0
+    },
+    {
+      "key": "particle-1",
+      "runs": 3,
+      "ok": 3,
+      "rate": 1,
+      "fixtures": 3,
+      "medianS": 40.1,
+      "lastOk": "2026-12-01T13:19:44.164Z",
+      "rank": 1
+    },
+    {
+      "key": "nemotron-3-ultra-550b-a55b",
+      "runs": 6,
+      "ok": 6,
+      "rate": 1,
+      "fixtures": 2,
+      "medianS": 115.7,
+      "lastOk": "2026-12-13T04:08:14.579Z",
+      "rank": 2
+    },
+    {
+      "key": "nemotron-3.5-lightning",
+      "runs": 3,
+      "ok": 2,
+      "rate": 0.6666666666666666,
+      "fixtures": 2,
+      "medianS": 58,
+      "lastOk": "2026-12-20T17:40:26.855Z",
+      "rank": 3
+    },
+    {
+      "key": "glm-4.5-flash",
+      "runs": 7,
+      "ok": 5,
+      "rate": 0.7142857142857143,
+      "fixtures": 1,
+      "medianS": 150.8,
+      "lastOk": "2026-12-07T09:24:34.131Z",
+      "rank": null
+    },
+    {
+      "key": "inkling-2-small",
+      "runs": 5,
+      "ok": 2,
+      "rate": 0.4,
+      "fixtures": 1,
+      "medianS": 261,
+      "lastOk": "2026-12-05T11:57:14.477Z",
+      "rank": null
+    },
+    {
+      "key": "tinsel-alpha",
+      "runs": 5,
+      "ok": 3,
+      "rate": 0.6,
+      "fixtures": 1,
+      "medianS": 45.5,
+      "lastOk": "2026-12-06T13:42:09.065Z",
+      "rank": null
+    },
+    {
+      "key": "glm-4.7-flash",
+      "runs": 4,
+      "ok": 2,
+      "rate": 0.5,
+      "fixtures": 1,
+      "medianS": 161.2,
+      "lastOk": "2026-12-09T02:23:43.189Z",
+      "rank": null
+    },
+    {
+      "key": "kimi-k3.1-pro",
+      "runs": 4,
+      "ok": 1,
+      "rate": 0.25,
+      "fixtures": 1,
+      "medianS": 591.2,
+      "lastOk": "2026-12-01T13:22:53.024Z",
+      "rank": null
+    },
+    {
+      "key": "nemotron-3-nano-omni-30b-a3b-reasoning",
+      "runs": 3,
+      "ok": 1,
+      "rate": 0.3333333333333333,
+      "fixtures": 1,
+      "medianS": 295.7,
+      "lastOk": "2026-12-05T02:36:46.917Z",
+      "rank": null
+    },
+    {
+      "key": "beam-contributor",
+      "runs": 2,
+      "ok": 2,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 40.2,
+      "lastOk": "2026-12-05T13:52:55.297Z",
+      "rank": null
+    },
+    {
+      "key": "flint",
+      "runs": 2,
+      "ok": 2,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 240.3,
+      "lastOk": "2026-12-05T15:08:39.589Z",
+      "rank": null
+    },
+    {
+      "key": "flint-latest",
+      "runs": 2,
+      "ok": 2,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 171.1,
+      "lastOk": "2026-12-09T00:04:52.339Z",
+      "rank": null
+    },
+    {
+      "key": "laguna-xs-2.1",
+      "runs": 2,
+      "ok": 2,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 35.6,
+      "lastOk": "2026-12-05T11:22:12.940Z",
+      "rank": null
+    },
+    {
+      "key": "nemotron-3-5-lightning",
+      "runs": 2,
+      "ok": 2,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 90.2,
+      "lastOk": "2026-12-05T13:26:17.155Z",
+      "rank": null
+    },
+    {
+      "key": "nemotron-3-5-super-vl",
+      "runs": 2,
+      "ok": 2,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 55.4,
+      "lastOk": "2026-12-05T20:44:42.016Z",
+      "rank": null
+    },
+    {
+      "key": "step-5-preview",
+      "runs": 2,
+      "ok": 2,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 235.3,
+      "lastOk": "2026-12-05T11:46:31.848Z",
+      "rank": null
+    },
+    {
+      "key": "toolcall",
+      "runs": 2,
+      "ok": 1,
+      "rate": 0.5,
+      "fixtures": 1,
+      "medianS": 360.7,
+      "lastOk": "2026-12-05T02:25:43.118Z",
+      "rank": null
+    },
+    {
+      "key": "gemini-3.8-flash",
+      "runs": 1,
+      "ok": 1,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 360.4,
+      "lastOk": "2026-12-05T09:37:36.735Z",
+      "rank": null
+    },
+    {
+      "key": "glyph-cluster",
+      "runs": 1,
+      "ok": 1,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 340.7,
+      "lastOk": "2026-12-13T04:42:04.288Z",
+      "rank": null
+    },
+    {
+      "key": "minimax-m3.1-flash",
+      "runs": 1,
+      "ok": 1,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 95.4,
+      "lastOk": "2026-12-05T02:21:34.815Z",
+      "rank": null
+    },
+    {
+      "key": "mistral-large-4-1t-a52b",
+      "runs": 1,
+      "ok": 1,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 135.6,
+      "lastOk": "2026-12-05T02:23:19.348Z",
+      "rank": null
+    },
+    {
+      "key": "nemotron-3.5-lightning-30b-a3b",
+      "runs": 1,
+      "ok": 1,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 55.4,
+      "lastOk": "2026-12-05T02:03:59.833Z",
+      "rank": null
+    },
+    {
+      "key": "glm-5.3-flash",
+      "runs": 3,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
+      "key": "nemotron-3.5-bolt-e4b",
+      "runs": 2,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
+      "key": "glm-4.6v-flash",
+      "runs": 1,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
+      "key": "gpt-oss-20b",
+      "runs": 1,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
+      "key": "ministral-14b-2512",
+      "runs": 1,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
+      "key": "qwen3.8-27b",
+      "runs": 1,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    }
+  ]
+}

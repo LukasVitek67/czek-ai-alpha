@@ -1006,6 +1006,8 @@ async function startProxy(o = {}) {
 // ---------------------------------------------------------------- okno OpenCode
 
 const ocServer = new OpencodeServer();
+const { createLocalStrata, KEY_ENV: STRATA_KEY_ENV } = require('./localStrata');
+const localStrata = createLocalStrata(DATA);
 let ocWin = null;
 // Auto-zotavení okna OpenCode z pádu markdown workeru: jednou za život okna, jen když neběží relace (nepřeruší
 // odpověď modelu). Vypínatelné settings.ocAutoRecover = false. Počítadlo se nuluje při vytvoření okna.
@@ -1437,12 +1439,17 @@ function manualOnlySkills() {
 }
 
 async function syncOpencodeConfig(so = {}) {
+  const local = await localStrata.provider();
+  if (local) process.env[STRATA_KEY_ENV] = local.key;
+  else delete process.env[STRATA_KEY_ENV];
+  const localProvider = local?.config;
   const warmKey = !omni?.ready && omniWarming && settings.router !== 'zdarma' ? savedOmniKey() : null;
   if (omni?.ready || warmKey) {
     const apiKey = warmKey || omni.apiKey || await omni.ensureKey().catch(() => null);
     if (apiKey) {
       if (raceUrl && settings.warmUrl !== raceUrl) { settings.warmUrl = raceUrl; saveSettings(); }
       return opencode.writeConfig(proxy.port || settings.proxyPort, [], {
+        localProvider,
         // ZDARMA_TEST_PLUGIN_URL jen pro test/app-models.js: plugin jde přes proxy testu, který řídí,
         // jestli OmniRoute „odpovídá“ (start appky, kdy /v1/models nestihne odpovědět)
         // jinak přes proxy závodu modelů (src/race.js), která vše kromě kroků agenta jen přeposílá
@@ -1474,6 +1481,7 @@ async function syncOpencodeConfig(so = {}) {
   let models = [];
   try { models = (await registry.list()).models; } catch {}
   const r = opencode.writeConfig(proxy.port || settings.proxyPort, models, {
+    localProvider,
     tiers: tiers.overview(models, settings, registry),
     onlyTiers: settings.ocOnlyTiers !== false,
     ocProviders: settings.ocProviders !== false, // dialog „Připojit poskytovatele“ v OpenCode viditelný
@@ -2518,16 +2526,18 @@ if (process.platform === 'win32' && app.isPackaged && !process.env.PORTABLE_EXEC
 let relPending = null; // { version, file } – stažený instalátor (setup)
 let relAvail = null;   // { version, page } – novější vydání ke stažení ručně (portable, linux)
 let releaseCheckInFlight;
-function releaseCheck() {
-  if (!UPDATE_KIND) return Promise.resolve({ status: 'unavailable' });
+function releaseCheck(manual = false) {
+  const kind = UPDATE_KIND || (manual && !process.env.CZEK_NO_AUTO_UPDATE && !app.isPackaged
+    ? (process.platform === 'win32' ? 'setup' : process.platform === 'linux' ? 'linux' : null) : null);
+  if (!kind) return Promise.resolve({ status: 'unavailable' });
   if (!releaseCheckInFlight) {
-    releaseCheckInFlight = runReleaseCheck().finally(() => { releaseCheckInFlight = null; });
+    releaseCheckInFlight = runReleaseCheck(kind).finally(() => { releaseCheckInFlight = null; });
   }
   return releaseCheckInFlight;
 }
-async function runReleaseCheck() {
+async function runReleaseCheck(kind) {
   try {
-    const rel = await releaseUpdate.check(VERSION, { kind: UPDATE_KIND });
+    const rel = await releaseUpdate.check(VERSION, { kind });
     settings.updateCheckedAt = Date.now(); saveSettings();
     if (!rel) {
       relAvail = null;
@@ -2914,7 +2924,20 @@ function activeInfo(sid) {
 }
 const panel = require('./panelMain').createPanel({
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
-  dataDir: () => DATA(), checkUpdate: releaseCheck, version: () => app.getVersion(), log: (m) => logLine(m), openUrl: (u) => shell.openExternal(u),
+  dataDir: () => DATA(), checkUpdate: () => releaseCheck(true),
+  localAiStatus: localStrata.status,
+  async localAiAction(op, input) {
+    if (op === 'stop' && ocServer.child && (it61AgentBusy(opencodeActivity()) || await ocServer.busy().catch(() => true))) {
+      throw new Error('Wait for the active chat to finish before stopping Strata.');
+    }
+    const before = op === 'start' ? await localStrata.provider() : null;
+    const result = await localStrata.operation(op, input);
+    if (op === 'start' && JSON.stringify(before) !== JSON.stringify(await localStrata.provider())) {
+      const updated = await refreshOpencodeModels(true);
+      return { ...result, restartRequired: !updated && !!ocServer.child };
+    }
+    return result;
+  }, version: () => app.getVersion(), log: (m) => logLine(m), openUrl: (u) => shell.openExternal(u),
   keysChanged: () => { registry.invalidate(); if (omni?.ready) omniSync().catch(() => {}); }, cleanKey: (k) => WIZARD.cleanKey(k),
   // Web AI (fáze 4): stav pro panel Nastavení + změna přepínače za běhu. Trasa /czek/webai v závodní proxy
   // čte webai přes getter (živě); CZEK_WEBAIL_URL se nastaví/sezde teď – v běžícím okně OpenCode se nástroj

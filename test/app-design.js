@@ -123,6 +123,10 @@ const evAt = (part, expr) => Promise.race([cdp.evaluate(CDP, part, expr), wait(1
       console.log('ladění:', fr ? JSON.stringify(d.result?.value || d).slice(0, 1800) : 'rám není cíl CDP');
     }
     assert.notStrictEqual(after, mtime, 'Ctrl+S v editoru uložil do projektu');
+    await cdp.click(CDP, OC, '[data-czek-fc] .fc-x');
+    assert.strictEqual(await evAt(OC, `document.documentElement.classList.contains('czek-fc-open')`), false);
+    await cdp.click(CDP, OC, '[data-czek-fc-btn]');
+    assert.strictEqual(await evAt(OC, `document.documentElement.classList.contains('czek-fc-open')`), true);
     const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|TypeError|ReferenceError/i.test(l));
     console.log('chyby v logu:', errs.length); for (const e of errs.slice(0, 8)) console.log('  ', e.slice(0, 300));
     assert.deepStrictEqual(errs, [], 'žádné chyby v logu');

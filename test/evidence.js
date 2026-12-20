@@ -259,3 +259,23 @@ assert.ok(!E.matcher(repo, now).test('nvidia/z-ai/glm-5.3-flash'), 'GLM 5.3 Flas
 }
 
 console.log(`evidence OK (${Object.keys(E.proven(repo)).length} ověřených modelů v src/model-evidence.json)`);
+
+{
+  const fresh = new Date(now - 2000).toISOString();
+  const task = { at: fresh, wallS: 45 };
+  const make = (key, kind, fixtures, success = true) => fixtures.map((fixture, i) =>
+    ({ key, ...task, ok: success, fixture, kind, source: 'run-' + i }));
+  const dataset = E.summarize([
+    ...make('ranked', 'solo', ['bugfix', 'feature', 'project']),
+    ...make('one-win', 'solo', ['bugfix']),
+    ...make('same-fixture', 'solo', ['bugfix', 'bugfix', 'bugfix']),
+    ...make('shared-race', 'routed', ['bugfix', 'feature', 'project']),
+    ...make('always-fails', 'solo', ['bugfix', 'feature', 'project'], false),
+  ]);
+  assert.deepStrictEqual(Object.keys(E.proven(dataset, now, E.QUALITY)), ['ranked']);
+  const report = E.qualityReport(dataset, now);
+  assert.strictEqual(report.models[0].rank, 0);
+  assert.equal(report.models.find(r => r.key === 'always-fails').ok, 0);
+  assert.ok(report.models.filter(r => r.key !== 'ranked').every(r => r.rank === null));
+  assert.ok(!report.models.some(r => r.key === 'shared-race'));
+}

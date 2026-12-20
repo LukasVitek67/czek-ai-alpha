@@ -52,7 +52,25 @@ async function shot(port, urlPart, file, timeoutMs = TIMEOUT_MS) {
   return file;
 }
 
-module.exports = { targets, call, page, evaluate, shot };
+async function click(port, urlPart, selector) {
+  const target = await page(port, urlPart);
+  if (!target) throw new Error('no page ' + urlPart);
+  const position = await evaluate(port, urlPart, `(() => {
+    const button = document.querySelector(${JSON.stringify(selector)});
+    if (!button) return null;
+    const r = button.getBoundingClientRect();
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    const overlay = navigator.windowControlsOverlay?.getTitlebarAreaRect();
+    return r.width && r.height && button.contains(document.elementFromPoint(x, y)) &&
+      (!overlay?.height || y >= overlay.bottom || x <= overlay.right) ? { x, y } : null;
+  })()`);
+  if (!position) throw new Error('covered or hidden control: ' + selector);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await call(target, 'Input.dispatchMouseEvent', { ...position, type, button: 'left', clickCount: 1 });
+  }
+}
+
+module.exports = { targets, call, page, evaluate, shot, click };
 
 if (require.main === module) {
   const [port, cmd, a, b] = process.argv.slice(2);

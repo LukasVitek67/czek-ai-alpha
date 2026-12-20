@@ -7,7 +7,7 @@
 const TEXT = {
   cs: {
     title: 'Nastavení', back: 'Zpět do chatu', loading: 'Načítám…', failed: 'Nepovedlo se: ',
-    general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', webai: 'Web AI', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
+    localai: 'Lokální AI', general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', webai: 'Web AI', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
     open: 'Otevřít', run: 'Spustit', save: 'Uložit', getKey: 'Získat klíč', saved: 'Klíč je uložený – vložením nového ho přepíšeš', paste: 'Vlož klíč', noKeyNeeded: 'Funguje i bez klíče',
     profileName: 'Jméno profilu', profileNameD: 'Zobrazuje se vlevo dole. Prázdné pole = jméno účtu tohoto počítače.',
     language: 'Jazyk', languageD: 'Jazyk czek-ai. Okno se po změně načte znovu.',
@@ -44,7 +44,7 @@ const TEXT = {
   },
   en: {
     title: 'Settings', back: 'Back to chat', loading: 'Loading…', failed: 'Failed: ',
-    general: 'General', keys: 'Keys and models', agent: 'Agent', webai: 'Web AI', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
+    localai: 'Local AI', general: 'General', keys: 'Keys and models', agent: 'Agent', webai: 'Web AI', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
     open: 'Open', run: 'Run', save: 'Save', getKey: 'Get a key', saved: 'Key saved – paste a new one to replace it', paste: 'Paste key', noKeyNeeded: 'Works without a key',
     profileName: 'Profile name', profileNameD: 'Shown at the bottom left. Leave empty to use this computer account name.',
     language: 'Language', languageD: 'czek-ai language. The window reloads after a change.',
@@ -201,6 +201,85 @@ function page(T) {
     return row(T.version, state.version, el('div', {}, check, status));
   }
 
+  let localForm;
+  let localPlan;
+  let localStatus;
+  let localLoading = false;
+  function localAiRows() {
+    if (!localStatus && !localLoading) {
+      localLoading = true;
+      ask('localAiStatus').then(result => {
+        localStatus = result || { error: T.failed };
+        localLoading = false;
+        if (section === 'localai') draw();
+      });
+    }
+    const st = localStatus;
+    const desc = el('p', { 'data-lead': '' }, tx(
+      'Run Qwen through Strata on this computer. Choose Local AI in the chat model picker after starting a model.',
+      'Spusť Qwen přes Stratu na tomto počítači. Po spuštění vyber v chatu poskytovatele Lokální AI.'));
+    if (!st) return [desc, el('p', { role: 'status' }, T.loading)];
+    if (st.error) return [desc, el('p', { role: 'alert' }, st.error)];
+    if (!st.supported) return [desc, el('p', {}, tx('The Strata extension is available for Windows x64.', 'Rozšíření Strata je dostupné pro Windows x64.'))];
+    localForm ||= { ...st.options };
+    const status = el('p', { role: 'status' });
+    const run = async (op) => {
+      const initial = localStatus;
+      localStatus = { ...localStatus, phase: op };
+      draw();
+      const result = await ask('localAiAction', { op, options: localForm });
+      localStatus = result?.error ? { ...initial, phase: null } : result;
+      if (result?.plan) localPlan = result.plan;
+      if (result?.error) message = T.failed + result.error;
+      else if (result?.restartRequired) message = tx('The local model is running. Refresh the model list after the active chat finishes.', 'Lokální model běží. Po skončení aktivního chatu obnov seznam modelů.');
+      else message = '';
+      if (section === 'localai') draw();
+    };
+    const pending = { install: tx('Installing Strata…', 'Instaluji Stratu…'), plan: tx('Checking hardware…', 'Zkouším hardware…'),
+      start: tx('Preparing the model. The first download can take a while.', 'Připravuji model. První stahování může chvíli trvat.'), stop: tx('Stopping Strata…', 'Zastavuji Stratu…') };
+    status.textContent = pending[st.phase] || (st.running ? tx('Model running', 'Model běží') : st.installed ? tx('Strata installed', 'Strata je nainstalovaná') : tx('64 MB download', 'Stažení 64 MB'));
+    const action = (label, op, disabled = !!st.phase) => {
+      const b = button(label, () => run(op));
+      b.disabled = disabled;
+      return b;
+    };
+    const controls = el('div', { 'data-keyline': '' }, status);
+    if (!st.installed) {
+      controls.append(action(tx('Install extension', 'Nainstalovat rozšíření'), 'install'));
+      return [desc, row('Strata', tx('Background runtime', 'Služba na pozadí'), controls)];
+    }
+
+    const setting = (key, title, values) => {
+      const sel = el('select', { 'aria-label': title }, ...values.map(([value, name]) => el('option', { value }, name)));
+      sel.value = String(localForm[key]);
+      sel.disabled = !!st.phase || st.running;
+      sel.addEventListener('change', () => {
+        localForm[key] = sel.value;
+        if (key === 'family') localForm.build = st.builds[sel.value][0];
+        localPlan = null;
+        draw();
+      });
+      return row(title, '', sel);
+    };
+    const choices = values => values.map(v => [v, String(v)]);
+    if (st.running) controls.append(action(tx('Stop model', 'Zastavit model'), 'stop'));
+    else {
+      controls.append(action(tx('Check hardware and size', 'Ověřit hardware a velikost'), 'plan'));
+      if (localPlan && !localPlan.blocked) controls.append(action(tx('Download and start', 'Stáhnout a spustit'), 'start'));
+    }
+
+    return [desc, row('Strata', st.model || `Control ${st.version}`, controls),
+      ...(localPlan ? [el('p', { role: 'status' }, localPlan.estimated), ...localPlan.warnings.map(text => el('p', { 'data-warn': '' }, text))] : []),
+      setting('family', tx('Model family', 'Rodina modelu'), [['qwen4-35b-a3b', 'Qwen4-35B-A3B'], ['qwen36', 'Qwen3.6-35B-A3B']]),
+      setting('build', tx('Model build', 'Varianta modelu'), choices(st.builds[localForm.family])),
+      setting('context', tx('Context length', 'Délka kontextu'), [4096, 8192, 16384, 32768, 65536, 131072].map(n => [n, `${n / 1024}K`])),
+      setting('parallel', tx('Parallel requests', 'Souběžné požadavky'), choices([1, 2, 4, 8])),
+      setting('vision', tx('Image input', 'Vstup obrázků'), [['off', tx('Off', 'Vypnuto')], ['gpu', 'GPU'], ['cpu', 'CPU']]),
+      setting('kv', tx('Context cache format', 'Formát mezipaměti kontextu'), choices(['int8', 'q4_0'])),
+      setting('tune', tx('Hardware tuning', 'Ladění výkonu'), [['skip', tx('Default', 'Výchozí')], ['quick', tx('Quick', 'Rychlé')], ['thorough', tx('Thorough', 'Důkladné')]]),
+    ];
+  }
+
   const sections = {
     general: () => {
       const lang = el('select', { 'aria-label': T.language }, el('option', { value: 'cs' }, 'Čeština'), el('option', { value: 'en' }, 'English'));
@@ -210,13 +289,14 @@ function page(T) {
       name.value = state.profile.custom;
       const saveName = async () => { await act('profileName', name.value); window.dispatchEvent(new Event('czek-profile')); };
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
-      return [shortcuts('keys','models','agent'), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang), menuRow('menu.claudeLook'), menuRow('menu.classicLayout'),
+      return [checkUpdateRow(), shortcuts('keys','models','agent'), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang), menuRow('menu.claudeLook'), menuRow('menu.classicLayout'),
         row(tx('Zoom','Zvětšení'), '', el('div', {'data-shortcuts':''}, ...[['zoomOut','−'],['zoomReset','100%'],['zoomIn','+']].map(([key,label])=>{
           const b=button(label,()=>act('menu','menu.'+key));
           b.setAttribute('aria-label',state.menu['menu.'+key]?.label||label);return b;
         }))), menuRow('menu.fullscreen'),
         row(T.ocSettings, T.ocSettingsD, button(T.open, () => { close(); document.querySelector('[data-component="sidebar-rail"] button[data-icon="settings-gear"]')?.click(); }))];
     },
+    localai: localAiRows,
     keys: connections,
     models: () => [
       el('p',{'data-lead':''},tx('Choose a model or tier beside the chat box. Manage the choices here.','Model nebo skupinu vybereš u zprávy. Tady upravíš nabídku.')),
@@ -268,7 +348,7 @@ function page(T) {
         : [el('p', { 'data-lead': '' }, T.noProjects)]),
     ],
     data: () => [detail(tx('Advanced','Pokročilé'),'','advanced'), detail(tx('Diagnostics','Diagnostika'),'','diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.design', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
-    about: () => [checkUpdateRow(), menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
+    about: () => [menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
       row(T.quit, '', button(T.quit, () => ask('menu', 'menu.quit')))],
   };
 
@@ -307,7 +387,7 @@ function page(T) {
       const nav = el('nav', { 'data-nav': '' }, back, el('strong', {}, T.title));
       for (const id of Object.keys(sections)) {
         const b = el('button', { type: 'button', 'data-section': id }, T[id]);
-        b.addEventListener('click', () => { section = id; message = ''; draw(); root.querySelector('[data-main]').scrollTop = 0; });
+        b.addEventListener('click', () => { section = id; message = ''; if (id === 'localai' && !localStatus?.phase) localStatus = null; draw(); root.querySelector('[data-main]').scrollTop = 0; });
         nav.append(b);
       }
       root = el('div', { 'data-czek-settings': '', role: 'dialog', 'aria-label': T.title }, nav, el('main', { 'data-main': '' }));

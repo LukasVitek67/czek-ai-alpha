@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T04:59:11.794Z",
+ "updated": "2026-12-20T17:40:26.855Z",
  "maxAgeDays": 45,
  "minRate": 0.5,
  "models": {
@@ -1014,6 +1014,32 @@
     "fixture": "bugfix",
     "at": "2026-12-13T04:50:33.994Z",
     "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-zai-glm-4.6v-flash.json"
+   }
+  ],
+  "nemotron-3.5-lightning": [
+   {
+    "ok": true,
+    "wallS": 58,
+    "fixture": "web-bludiste",
+    "at": "2026-12-20T17:34:03.957Z",
+    "source": "docs/research/2026-12-20-strata-routing.md",
+    "kind": "solo"
+   },
+   {
+    "ok": false,
+    "wallS": 136,
+    "fixture": "web-kalkulacka",
+    "at": "2026-12-20T17:29:18.548Z",
+    "source": "docs/research/2026-12-20-strata-routing.md",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": 182,
+    "fixture": "web-kavarna",
+    "at": "2026-12-20T17:40:26.855Z",
+    "source": "docs/research/2026-12-20-strata-routing.md",
+    "kind": "solo"
    }
   ]
  }

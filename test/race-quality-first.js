@@ -96,5 +96,56 @@ async function scenario({ qualityFirst = false, mode = 'ok', model = 'zdarma-max
       { winner: 'preferred', hits: ['preferred'] });
     assert.deepEqual(candidateTiers, [tier]);
   }
+  for (const quality of [true, false]) {
+    const hits = [];
+    let limited = true;
+    const upstream = http.createServer(async (req, res) => {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { model } = JSON.parse(Buffer.concat(chunks));
+      hits.push(model);
+      if (model === 'primary' && limited) {
+        res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '1' });
+        return res.end('{"error":{"message":"rate limit"}}');
+      }
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end('data: ' + JSON.stringify({ model, choices: [{ delta: { content: model }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n');
+    });
+    await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+    const router = createRaceProxy({
+      target: () => 'http://127.0.0.1:' + upstream.address().port,
+      candidates: () => Object.assign(['primary', 'reserve', 'backup'], { racers: 3 }),
+      qualityFirst: () => quality, n: () => 2, hedgeMs: 200, qualityHeadStartMs: 200, escalateMs: 0,
+    });
+    try {
+      const url = await router.listen(0);
+      const turn = async () => {
+        const res = await fetch(url + '/v1/chat/completions', {
+          method: 'POST', headers: { 'content-type': 'application/json', connection: 'close', 'x-czek-session': 'ses_example' },
+          body: JSON.stringify({ model: 'zdarma-max', stream: true, messages: [{ role: 'user', content: 'Keep working on the same task' }],
+            tools: [{ type: 'function', function: { name: 'read', parameters: { type: 'object' } } }] }),
+          signal: AbortSignal.timeout(3000),
+        });
+        await res.text();
+        assert.equal(res.status, 200);
+        return res.headers.get('x-czek-race-winner');
+      };
+      assert.equal(await turn(), 'reserve');
+      assert.equal(hits[0], 'primary');
+      assert.ok(hits.includes('reserve'));
+      hits.length = 0;
+      assert.equal(await turn(), 'reserve');
+      assert.ok(!hits.includes('primary'), 'cooldown prevents early retry');
+      hits.length = 0;
+      await new Promise(resolve => setTimeout(resolve, 1100));
+      limited = false;
+      assert.equal(await turn(), 'primary', 'same session returns to its top model when quota recovers');
+      assert.deepEqual(hits, ['primary']);
+    } finally {
+      await router.close();
+      upstream.closeAllConnections();
+      await new Promise(resolve => upstream.close(resolve));
+    }
+  }
   console.log('race-quality-first OK');
 })().catch(err => { console.error(err); process.exitCode = 1; });

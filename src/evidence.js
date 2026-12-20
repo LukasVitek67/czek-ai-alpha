@@ -1,19 +1,12 @@
 'use strict';
-// Ověřené modely z MĚŘENÍ místo ručního seznamu (docs/SCORECARD.md, „Údržba“).
-//
-// src/model-evidence.json drží výsledky skutečných úloh agenta (bench-e2e = čisté OpenCode + jeden model,
-// bench-czek = celá cesta appky, kde se počítá model, který vyhrál kroky závodu). Model je „ověřený“, když má
-// v posledních MAX_AGE_DAYS aspoň jeden úspěšný běh a úspěšnost ≥ MIN_RATE. Staré měření vyprší samo, takže model,
-// který poskytovatel změnil nebo stáhl, z čela tierů vypadne bez ruční úpravy; nový model se tam dostane po
-// změření (`node tools/model-evidence.js ingest <složka s výsledky>`, pravidelně `tools/model-evidence-weekly.sh`).
-//
-// Proč ne regex: PROVEN /gemini-3(\.\d)?-flash/ pouštěl 22. 11. mezi ověřené i gemini-3.7-flash a 3.8-flash,
-// které nikdo neměřil, a glyph-cluster z 8. 11. by tam zůstal navždy.
+// Recent agent-task results qualify models for quality-based tier promotion.
+// Individual model runs and multi-model routing runs are recorded separately.
 
 const MAX_AGE_DAYS = 45;
 const DAY_MS = 86400000;
 const QUOTA = /\b429\b|cooling down|rate.?limit|quota|too many requests|insufficient (credit|balance|quota)|credits? (exhausted|required)|exhausted|sign up for free|payment required|pre-?paid credits/i;
 const MIN_RATE = 0.5;
+const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };
 const BROAD = 3;
 // Úspěch pomalejší než SLOW_S se do ověření nepočítá (běh zůstává, jen jako neúspěšný). Týdenní přeměření 25. 11.:
 // GLM 5.3 Flash zvládl bugfix za 780 s (ERNIE 25 s) a jen díky úspěchu by se stal ověřeným modelem na 2. místě
@@ -77,11 +70,11 @@ function recordsFrom(r, source = '') {
   const slow = !!r.success && wallS != null && wallS > SLOW_S;
   const base = { ok: !!r.success && !slow, wallS, fixture: r.fixture, at: r.at, source };
   if (slow) base.slow = true;
-  if (r.model) return [{ key: modelKey(r.model), ...base }];
+  if (r.model) return [{ key: modelKey(r.model), ...base, kind: 'solo' }];
   // bench-czek: model, který vyhrál většinu kroků závodu, nese výsledek celé úlohy
   const w = Object.entries(r.raceWinners || {}).sort((a, b) => b[1] - a[1]);
   const steps = w.reduce((s, [, n]) => s + n, 0);
-  return w.filter(([, n]) => n / steps > 0.5).map(([m]) => ({ key: modelKey(m), ...base }));
+  return w.filter(([, n]) => n / steps > 0.5).map(([m]) => ({ key: modelKey(m), ...base, kind: 'routed' }));
 }
 
 /** Sloučí záznamy do souhrnu po modelech (duplicitní běh = stejný klíč, úloha, čas a zdroj se nepočítá dvakrát). */
@@ -92,7 +85,7 @@ function summarize(records) {
     const id = `${x.key}|${x.fixture}|${x.at}|${x.source}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    (models[x.key] ||= []).push({ ok: x.ok, wallS: x.wallS, fixture: x.fixture, at: x.at, source: x.source, ...(x.slow ? { slow: true } : {}) });
+    (models[x.key] ||= []).push({ ok: x.ok, wallS: x.wallS, fixture: x.fixture, at: x.at, source: x.source, ...(x.kind ? { kind: x.kind } : {}), ...(x.slow ? { slow: true } : {}) });
   }
   for (const k of Object.keys(models)) models[k].sort((a, b) => a.at.localeCompare(b.at));
   return models;
@@ -101,35 +94,54 @@ function summarize(records) {
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const measuredAt = (r) => r && typeof r.at === 'string' && typeof r.ok === 'boolean' ? Date.parse(r.at) : NaN;
 
-/**
- * Ověřené modely k datu `now`: { key: { rank, runs, ok, rate, fixtures, medianS, lastOk } }.
- * Pořadí (rank 0 = nejlepší): víc různých úloh zvládnutých (nejvýš BROAD = 3) → kratší očekávaný čas (medián ÷ úspěšnost).
- * Šíře důkazů má přednost před rychlostí: model rychlý na jedné úloze nepředběhne model ověřený na třech, ale model
- * ověřený na 3 úlohách a rychlejší předběhne pomalejší ověřený na 4.
- */
-function proven(models, now = Date.now(), { maxAgeDays = MAX_AGE_DAYS, minRate = MIN_RATE, slowS = SLOW_S } = {}) {
+function runKind(r) {
+  if (r.kind === 'solo' || r.kind === 'routed') return r.kind;
+  // Old artifacts encode the harness in the filename. Unknown provenance cannot qualify a model.
+  const source = String(r.source || '').split(/[\\/]/).at(-1);
+  if (/^e2e-/i.test(source)) return 'solo';
+  if (/^czek-|tier Max/i.test(source)) return 'routed';
+  return 'unknown';
+}
+
+function evidenceRows(models, now, { maxAgeDays = MAX_AGE_DAYS, slowS = SLOW_S, solo = false } = {}) {
   const since = now - maxAgeDays * DAY_MS;
-  const out = [];
+  const rows = [];
   for (const [key, runs] of Object.entries(models || {})) {
-    // Ignore damaged buckets/rows without discarding other locally measured models.
     if (!Array.isArray(runs)) continue;
-    const fresh = runs.filter((r) => {
+    const fresh = runs.filter(r => {
       const at = measuredAt(r);
-      return at >= since && at <= now;
+      return at >= since && at <= now && (!solo || runKind(r) === 'solo');
     });
-    const ok = fresh.filter((r) => r.ok && !(r.wallS > slowS));
-    if (!ok.length || ok.length / fresh.length < minRate) continue;
-    out.push({ key, runs: fresh.length, ok: ok.length, rate: ok.length / fresh.length, fixtures: new Set(ok.map((r) => r.fixture)).size,
-      medianS: median(ok.map((r) => r.wallS).filter((x) => x != null)), lastOk: ok[ok.length - 1].at });
+    if (!fresh.length) continue;
+    const ok = fresh.filter(r => r.ok && !(r.wallS > slowS));
+    const rate = ok.length / fresh.length;
+    const lastOk = ok.reduce((latest, r) => !latest || measuredAt(r) > Date.parse(latest) ? r.at : latest, null);
+    // Wilson lower bound gives repeated successes more weight than the same raw rate in a tiny sample.
+    const z = 1.96, n = fresh.length, zz = z * z;
+    const confidence = (rate + zz / (2 * n) - z * Math.sqrt((rate * (1 - rate) + zz / (4 * n)) / n)) / (1 + zz / n);
+    rows.push({ key, runs: n, ok: ok.length, rate, confidence, fixtures: new Set(ok.map(r => r.fixture)).size,
+      medianS: median(ok.map(r => r.wallS).filter(x => x != null)), lastOk });
   }
-  // šíře se počítá nejvýš do BROAD úloh: kdo zvládl 3 různé úlohy, je ověřený dost a dál rozhoduje rychlost
-  const breadth = (x) => Math.min(x.fixtures, BROAD);
-  // pak očekávaný čas do úspěchu = medián ÷ úspěšnost: jeden nepovedený běh rychlý model jen mírně odsune
-  // (22. 11.: ERNIE 7/8 za medián 55 s → 63 s je pořád lepší než Nemotron 16/16 za 115 s; dřív rozhodovala
-  // úspěšnost jako první a ERNIE kvůli jednomu testu z 38 spadla za 2× pomalejší model)
-  const expected = (x) => (x.medianS ?? 1e6) / x.rate;
-  out.sort((a, b) => breadth(b) - breadth(a) || expected(a) - expected(b));
-  return Object.fromEntries(out.map((x, i) => [x.key, { rank: i, ...x }]));
+  return rows;
+}
+
+function proven(models, now = Date.now(), { minRate = MIN_RATE, minRuns = 1, minFixtures = 1, ...options } = {}) {
+  const breadth = x => Math.min(x.fixtures, BROAD);
+  const expected = x => (x.medianS ?? 1e6) / x.rate;
+  const rows = evidenceRows(models, now, options).filter(x => x.runs >= minRuns && x.fixtures >= minFixtures && x.rate >= minRate);
+  rows.sort((a, b) => breadth(b) - breadth(a)
+    || (options.solo ? b.confidence - a.confidence : 0)
+    || expected(a) - expected(b) || a.key.localeCompare(b.key));
+  return Object.fromEntries(rows.map((x, i) => [x.key, { rank: i, ...x }]));
+}
+
+function qualityReport(models, now = Date.now()) {
+  const ranked = proven(models, now, QUALITY);
+  const rows = evidenceRows(models, now, QUALITY).map(({ confidence, ...x }) => ({
+    ...x, rank: ranked[x.key]?.rank ?? null,
+  }));
+  rows.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || b.fixtures - a.fixtures || b.runs - a.runs || a.key.localeCompare(b.key));
+  return { asOf: new Date(now).toISOString(), maxAgeDays: MAX_AGE_DAYS, minRate: MIN_RATE, ...QUALITY, models: rows };
 }
 
 function nextEvidenceChange(models, now) {
@@ -147,9 +159,9 @@ function nextEvidenceChange(models, now) {
 }
 
 /** Matcher se stejným rozhraním jako dřívější regex PROVEN ('.test(text)') + '.rank(id)' pro pořadí. */
-function matcher(models, now) {
+function matcher(models, now, options) {
   const live = now === undefined;
-  let p = live ? null : proven(models, now);
+  let p = live ? null : proven(models, now, options);
   let seen = -Infinity;
   let next = Infinity;
   const snapshot = () => {
@@ -157,7 +169,7 @@ function matcher(models, now) {
     const time = Date.now();
     if (!Number.isFinite(time)) return {};
     if (!p || time < seen || time >= next) {
-      p = proven(models, time);
+      p = proven(models, time, options);
       next = nextEvidenceChange(models, time);
     }
     seen = time;
@@ -179,4 +191,4 @@ function load(file = process.env.CZEK_EVIDENCE_FILE || require('path').join(__di
   try { return JSON.parse(require('fs').readFileSync(file, 'utf8')).models || {}; } catch { return {}; }
 }
 
-module.exports = { MAX_AGE_DAYS, MIN_RATE, BROAD, SLOW_S, modelKey, recordsFrom, summarize, proven, matcher, load };
+module.exports = { MAX_AGE_DAYS, MIN_RATE, BROAD, SLOW_S, modelKey, recordsFrom, summarize, proven, matcher, load, QUALITY, qualityReport };

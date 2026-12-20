@@ -395,6 +395,9 @@ export const CzekGuard = async (ctx, options) => {
   return {
     ...(Object.keys(tools).length ? { tool: tools } : {}),
     'chat.headers': async (input, output) => {
+      if (lastModel.get(input.sessionID)?.providerID === 'czek-local' && input.model?.providerID !== 'czek-local') {
+        throw new Error('This Local AI turn can only use the selected Strata model.');
+      }
       if (['zdarma', 'opencode-omniroute'].includes(input.model?.providerID) &&
           input.sessionID && !['title', 'summary', 'compaction'].includes(input.agent)) {
         output.headers['x-czek-session'] = input.sessionID;
@@ -586,6 +589,9 @@ export const CzekGuard = async (ctx, options) => {
     // B6: popisy bash/compress/task (10 860 znaků dohromady) jsou verbose → zkrácené popisy stejné sémantiky.
     'tool.definition': async (input, output) => toolDescHook(input, output),
     'tool.execute.before': async (input, output) => {
+      if (lastModel.get(input.sessionID)?.providerID === 'czek-local' && ['task', 'web_ai'].includes(input.tool)) {
+        throw new Error('This tool uses another AI model. Continue with the selected local model and the available tools.');
+      }
       // One corrective turn, never a loop. A failed or unavailable canvas cannot stall the site.
       const canvas = canvasDue.get(input.sessionID);
       if (canvas && !canvas.reminded && ['write', 'edit', 'apply_patch', 'site_start'].includes(input.tool)

@@ -41,9 +41,9 @@ const rel = (v, port) => ({
   ],
 });
 
-async function runApp(kind, until) {
+async function runApp(kind, until, delay = '1500') {
   const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_BRIDGE_PORT: '4478', ZDARMA_HIDDEN: '1',
-    CZEK_UPDATE_KIND: kind, CZEK_UPDATE_API: `http://127.0.0.1:${gh.address().port}/api`, CZEK_UPDATE_WEB: 'http://127.0.0.1:9', CZEK_UPDATE_DELAY_MS: '1500', TEMP: tmp, TMP: tmp, CZEK_DESKTOP_DIR: x('desk') };
+    CZEK_UPDATE_KIND: kind, CZEK_UPDATE_API: `http://127.0.0.1:${gh.address().port}/api`, CZEK_UPDATE_WEB: 'http://127.0.0.1:9', CZEK_UPDATE_DELAY_MS: delay, TEMP: tmp, TMP: tmp, CZEK_DESKTOP_DIR: x('desk') };
   delete env.OPENCODE_CONFIG_DIR; delete env.CZEK_NO_AUTO_UPDATE;
   // detached: vlastní procesní skupina, ať kill(-pid) na Linuxu zabije celý strom (main + zygote/GPU + opencode);
   // bez toho sirotící opencode zdědil sokety mainu a držel je i po zabití (stejný pattern jako app-vault, IT 12)
@@ -69,6 +69,21 @@ const card = async (re) => { let t = null; for (let i = 0; i < 150; i++) { t = a
   try {
     // 1) přenosná exe → karta se Stáhnout, Teď ne ji schová
     release = rel('9.9.9', port);
+    await runApp('portable', async () => {
+      for (let i = 0; i < 80 && !await ev('typeof window.__czekOpenSettings === "function"'); i++) await wait(500);
+      await ev('void window.__czekOpenSettings("general")');
+      const button = `[...document.querySelectorAll('[data-czek-settings] button')].find(b => b.textContent === 'Zkontrolovat aktualizace')`;
+      for (let i = 0; i < 80 && !await ev('!!' + button); i++) await wait(500);
+      assert.ok(await ev('!!' + button), 'update is visible under General');
+      const before = apiHits;
+      await cdp.click(CDP, P, '[data-czek-settings] [data-main] [data-row] button');
+      for (let i = 0; i < 30 && apiHits === before; i++) await wait(200);
+      assert.equal(apiHits, before + 1, 'manual check makes an immediate request');
+    }, '900000');
+    const saved = settings();
+    delete saved.updateAvail;
+    delete saved.updateCheckedAt;
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify(saved));
     await runApp('portable', async () => {
       const c = await card(/9\.9\.9/);
       console.log('karta (portable):', JSON.stringify(c));

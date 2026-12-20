@@ -43,7 +43,9 @@ header :is(button, a, input, select, [role="button"]), [data-czek-hdr], [data-po
 [data-czek-settings] [data-main] { margin-top: ${HEIGHT}px; }
 [data-czek-settings] [data-column] { padding-top: 12px !important; }
 html:not(.czek-br-open):not(.czek-fc-open) body header:not(main header) { padding-right: var(--czek-wc); box-sizing: border-box; }
-[data-czek-br] .br-bar, [data-czek-fc] .fc-bar { height: ${HEIGHT}px !important; padding-right: calc(var(--czek-wc) + 8px) !important; box-sizing: border-box; }
+/* The native window controls own the top strip. Keep the dock's own controls below it. */
+[data-czek-br], [data-czek-fc] { top: env(titlebar-area-height, 0px) !important; }
+[data-czek-br] .br-bar, [data-czek-fc] .fc-bar { flex: 0 0 36px; box-sizing: border-box; }
 `;
 
 /** Vlastní okna appky: tenký pruh nad obsahem, za který se okno táhne. */

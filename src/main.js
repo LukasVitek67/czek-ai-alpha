@@ -529,6 +529,12 @@ app.on('browser-window-created', (_e, w) => {
 async function startRace() {
   if (raceUrl) return raceUrl;
   raceProxy ||= createRaceProxy({
+    gatewayReady: tier => {
+      const name = omni?.comboFor(tier);
+      const provider = registry.provider('freellmapi');
+      return !!(name && provider?.enabled && provider.key &&
+        omni.comboModels.get(name)?.slice(0, 6).some(m => m.provider === 'freellmapi' && !omni.isPaused(m)));
+    },
     target: () => (omni?.ready ? omni.url : null),
     warm: () => (omniWarming && proxy.port ? `http://127.0.0.1:${proxy.port}` : null),
     candidates: (model, total, racers, tokens) => { try { return omni?.raceCandidates(model, total, racers, tokens) || []; } catch { return []; } },
@@ -563,6 +569,7 @@ async function startRace() {
   try {
     raceUrl = await raceProxy.listen(RACE_PORT);
     panel.env(process.env); // soubor s původem chatů a ID počítače pro czek-guard
+    process.env.CZEK_ROUTE_URL = raceUrl + '/czek/free-route/';
     process.env.CZEK_VISION_URL = raceUrl + '/czek/vision'; // nástroj look v czek-guard (proces OpenCode dědí prostředí)
     if (settings.brainstorm !== false) process.env.CZEK_BRAINSTORM_URL = raceUrl + '/czek/brainstorm'; // nástroj brainstorm
     if (settings.rea !== false) process.env.CZEK_REA_URL = raceUrl + '/czek/rea'; // příkaz rea (src/rea.js)
@@ -765,6 +772,26 @@ async function omniSync() {
   const { models } = await registry.list();
   await omni.sync({ registry, models, settings, listMs: Date.now() - t0 });
 }
+
+// The desktop gateway may start after Czek AI. Poll just its loopback catalog.
+// Rebuild routes only when the set of ready models or their capabilities changes.
+let checkingGateway = false;
+setInterval(async () => {
+  if (checkingGateway || !omni?.ready || !registry.cache || registry.listing) return;
+  const { p, enabled, key } = registry.provider('freellmapi');
+  if (!enabled || !key) return;
+  checkingGateway = true;
+  try {
+    const cache = registry.cache;
+    const fresh = await p.listModels(key).catch(() => []);
+    if (registry.cache !== cache || registry.provider(p.id).key !== key) return;
+    const signature = list => JSON.stringify(list.map(m => [m.id, m.tools, m.context]).sort());
+    if (signature(cache.models.filter(m => m.provider === p.id)) !== signature(fresh)) {
+      registry.invalidate();
+      scheduleOmniSync();
+    }
+  } finally { checkingGateway = false; }
+}, 60000).unref();
 
 function scheduleOmniSync() {
   clearTimeout(omniTimer);

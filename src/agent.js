@@ -219,7 +219,13 @@ class ModelRegistry {
     const pref = main.filter((m) => !proven.includes(m) && this.familyRank(m) >= 0)
       .sort((a, b) => this.familyRank(a) - this.familyRank(b) || scoreModel(b) - scoreModel(a));
     const rest = main.filter((m) => !proven.includes(m) && !pref.includes(m)).sort((a, b) => scoreModel(b) - scoreModel(a));
-    return [...favs, ...interleave(proven), ...interleave(pref), ...interleave(rest), ...interleave(tail)];
+    const ranked = [...interleave(proven), ...interleave(pref), ...interleave(rest), ...interleave(tail)];
+    // Give one ready tool model a slot in the first race. Never override favorites.
+    if (!unfiltered && !favs.some(m => m.provider === 'freellmapi')) {
+      const i = ranked.findIndex(m => m.provider === 'freellmapi' && m.tools === true);
+      if (i > 0) ranked.unshift(...ranked.splice(i, 1));
+    }
+    return [...favs, ...ranked];
   }
 }
 

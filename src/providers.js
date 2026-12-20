@@ -624,14 +624,14 @@ const PROVIDERS = [
     needsKey: true,
     local: true,
     keyUrl: 'http://127.0.0.1:31415',
-    note: 'Spusť desktopový FreeLLMAPI, připoj v něm své účty s free kvótou a vlož sem jeho sjednocený API klíč. Načtou se dostupné modely pro chat.',
+    note: 'Spusť desktopový FreeLLMAPI, připoj v něm své účty s free kvótou a vlož sem jeho sjednocený API klíč. Modely s nástroji se zapojí automaticky. Dotazy mohou směřovat k externím poskytovatelům.',
     headers: (key) => bearer(key),
     async listModels(key) {
       if (!key) return [];
-      const { data } = await getJson(`${this.baseUrl}/models?execution_status=ready`, this.headers(key));
+      const { data } = await getJson(`${this.baseUrl}/models?execution_status=ready`, this.headers(key), 3500);
       if (!Array.isArray(data)) throw new Error('FreeLLMAPI /v1/models: chybí seznam modelů');
       return data
-        .filter((m) => typeof m?.id === 'string' && m.id && m.execution_status === 'ready' && !NOT_CHAT.test(m.id))
+        .filter((m) => typeof m?.id === 'string' && m.id && m.execution_status === 'ready' && m.available !== false && !NOT_CHAT.test(m.id))
         .map((m) => ({
           id: m.id,
           name: m.name,
@@ -746,7 +746,7 @@ const EN = {
   horde: ['Network of volunteers with their own GPUs, mostly uncensored community models. Works without a key; a free key from sign-up gives queue priority. No native tools, smaller context, the reply arrives at once.', 'AI Horde (community)'],
   ollama: ['Models running on your PC. Free forever, no limits, only as fast as your GPU.', 'Ollama (local)'],
   lmstudio: ['LM Studio’s local server (Developer → Start Server).', 'LM Studio (local)'],
-  freellmapi: ['Start the FreeLLMAPI desktop app, connect your accounts with free quotas there and paste its unified API key here. Available chat models are loaded.'],
+  freellmapi: ['Start the FreeLLMAPI desktop app, connect your accounts with free quotas there and paste its unified API key here. Ready tool models join automatic routing. Requests may reach external providers.'],
   omniroute: ['Local AI gateway (npm i -g omniroute && omniroute). Combines other free accounts you set up in it.', 'OmniRoute (local)'],
 };
 for (const p of PROVIDERS) {

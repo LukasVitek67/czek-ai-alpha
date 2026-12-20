@@ -15,7 +15,7 @@ const html='<!doctype html><html lang="cs"><meta charset="utf-8"><style>*{box-si
 const pre='const el=(tag,cls,txt)=>{const e=document.createElement(tag); if(cls)e.className=cls;if(txt)e.textContent=txt;return e};const T=k=>k;const emitted=[];const ipcRenderer={on(){},invoke(){return Promise.resolve(null)},send(...x){emitted.push(x)}};';
 let timer;
 app.whenReady().then(async()=>{
- timer=setTimeout(()=>{console.error('UI harness timeout');app.exit(1)},12000);
+ timer=setTimeout(()=>{console.error('UI harness timeout');app.exit(1)},40000);
  const ses=session.fromPartition('czek-header-dry-run',{cache:false});
  ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(_details,done)=>done({cancel:true}));
  const win=new BrowserWindow({show:false,width:1440,height:800,webPreferences:{session:ses,sandbox:true,contextIsolation:true,backgroundThrottling:false}});
@@ -42,10 +42,34 @@ app.whenReady().then(async()=>{
     f.click(); await wait(); checks.canvasClosed=f.getAttribute('aria-pressed')==='false';
     b.click(); await wait(); f.click(); await wait(); checks.switch=f.getAttribute('aria-pressed')==='true'&&b.getAttribute('aria-pressed')==='false';
     $('.fc-x').click(); checks.xReturnsFocus=document.activeElement===f;
+
+    const grip=$('.br-grip');
+    // Synthetic events do not establish UA pointer capture. Exercise Chromium dispatch and the app's capture lifecycle.
+    grip.setPointerCapture=()=>{};
+    const drag=(type,id,x=900)=>grip.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:id,clientX:x,button:0}));
+    const nativeVisible=()=>emitted.filter(x=>x[0]==='br:rect').at(-1)?.[1]?.open===true;
+    const savedWidth=()=>getComputedStyle(document.documentElement).getPropertyValue('--czek-br-w');
+    b.click(); await wait();
+    drag('pointerdown',7);
+    checks.dragHidesNative=!nativeVisible();
+    drag('pointermove',7,920);
+    const resized=savedWidth();
+    drag('pointercancel',8);
+    checks.foreignPointerDoesNotEndDrag=!nativeVisible();
+    drag('pointercancel',7);
+    await wait();
+    drag('pointermove',7,1000);
+    checks.cancelRestoresNativeAndRemovesMove=nativeVisible()&&resized===savedWidth();
+    drag('pointerdown',9); drag('lostpointercapture',9); await wait();
+    checks.lostCaptureRestoresNative=nativeVisible();
+    drag('pointerdown',10); drag('pointerup',10); await wait();
+    checks.pointerUpRestoresNative=nativeVisible();
+    b.click(); await wait(); b.click(); await wait();
+    checks.canReopenAfterCancelledDrag=nativeVisible();
     return {checks, debug:window.browserDebug};
    })()
   `);
-  assert.equal(Object.keys(facts.checks).length,10,JSON.stringify(facts));
+  assert.equal(Object.keys(facts.checks).length,16,JSON.stringify(facts));
   for(const [name,value] of Object.entries(facts.checks)) assert.equal(value,true,name+' '+JSON.stringify(facts.debug));
   console.log('real Chromium fixture: '+Object.keys(facts.checks).length+' checks passed');
  }finally{clearTimeout(timer);win.destroy()}

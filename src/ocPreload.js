@@ -1557,10 +1557,22 @@ function initBrowserDock() {
   // plátno a prohlížeč sdílí pravý okraj: otevření plátna prohlížeč zavře
   new MutationObserver(() => { if (root.classList.contains('czek-fc-open') && isOpen()) hide(); placeBtn(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   grip.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; report();
-    const mv = (m) => setW(innerWidth - m.clientX);
-    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); dragging = false; try { localStorage.setItem(W_KEY, String(w)); } catch {} report(); };
-    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
+    if (dragging || e.button !== 0) return;
+    const id = e.pointerId;
+    try { grip.setPointerCapture(id); } catch { return; }
+    e.preventDefault(); dragging = true; report();
+    const endEvents = ['pointerup', 'pointercancel', 'lostpointercapture'];
+    const mv = (m) => { if (m.pointerId === id) setW(innerWidth - m.clientX); };
+    const finish = (m) => {
+      if (m.pointerId !== id) return;
+      grip.removeEventListener('pointermove', mv);
+      for (const type of endEvents) grip.removeEventListener(type, finish);
+      dragging = false;
+      try { localStorage.setItem(W_KEY, String(w)); } catch {}
+      report();
+    };
+    grip.addEventListener('pointermove', mv);
+    for (const type of endEvents) grip.addEventListener(type, finish);
   });
   addEventListener('resize', () => { setW(w); report(); });
   new ResizeObserver(() => report()).observe(view);

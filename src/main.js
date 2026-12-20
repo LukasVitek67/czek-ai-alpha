@@ -1523,6 +1523,12 @@ async function refreshOpencodeModels(manual = false) {
   return true;
 }
 
+const bypassPermissionNotices = () => settings.ocAutoAllow === true || settings.ocFullAuto === true;
+function syncBypassPermissionNotices() {
+  const wc = ocWin?.webContents;
+  if (wc && !wc.isDestroyed()) wc.send('oc:bypass-permission-notices', bypassPermissionNotices());
+}
+
 function setBypass(on) {
   if (!ocWin || ocWin.isDestroyed()) return;
   if (on && (process.env.ZDARMA_HIDDEN || dialog.showMessageBoxSync(ocWin, {
@@ -1533,6 +1539,7 @@ function setBypass(on) {
   const reset = !on && settings.ocFullAuto;
   if (reset) settings.ocFullAuto = false;
   saveSettings();
+  syncBypassPermissionNotices();
   ocWin.setMenu(opencodeMenu());
   if (reset) refreshOpencodeModels(true).catch(e => logLine('[full-auto]', e.message));
 }
@@ -2230,6 +2237,7 @@ ipcMain.on('oc:prefs', (e) => {
   e.returnValue = fromOcOrBridge(e)
     ? {
       classicLayout: settings.ocClassicLayout !== false,
+      bypassPermissionNotices: bypassPermissionNotices(),
       videoDock: settings.videoDock !== false,
       lang: I18N.lang,
       locale: I18N.locale(),
@@ -2762,6 +2770,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
     // OpenCode čte konfiguraci jen při startu → zapsat a restartovat jeho server, až nebude nic rozpracované
     setTimeout(() => refreshOpencodeModels().catch((e) => logLine('[full-auto] zápis selhal', e.message)), 0);
   }
+  if ('ocAutoAllow' in p || 'ocFullAuto' in p) syncBypassPermissionNotices();
   if ('router' in p) {
     settings.router = p.router === 'zdarma' ? 'zdarma' : 'omniroute';
     if (settings.router === 'zdarma') stopOmni(); else setTimeout(() => startOmni(), 0);
@@ -3489,7 +3498,7 @@ ipcMain.handle('agent:send', async (_e, { sessionId, newId, text, model, mode, c
   if (running.has(session.id)) return { error: I18N.t('main.agentRunning') };
   if (cwd && !session.messages.length) session.cwd = cwd;
   if (!session.cwd || !fs.existsSync(session.cwd)) return { error: I18N.t('main.noCwd') };
-  if (!session.title && text) session.title = text.trim().replace(/\s+/g, ' ').slice(0, 70);
+  if (!session.title && text) session.title = require('./chatTitle').shortChatTitle(text);
   saveSession(session);
 
   const ctrl = new AbortController();

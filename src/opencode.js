@@ -891,6 +891,7 @@ function writeConfig(port, models, o = {}) {
   // (~20 000 z 96 000), které k promptu a nástrojům czek-ai přidalo tolik, že zbývalo málo místa a zkracovalo se dokola
   // (test/bench-context.js). Naše dřívější výchozí nastavení se doplní, vlastní nastavení uživatele zůstane.
   if (cfg.compaction === undefined || JSON.stringify(cfg.compaction) === '{"auto":true,"prune":true}') cfg.compaction = { auto: true, prune: true, preserve_recent_tokens: KEEP_RECENT };
+  require('./chatTitle').applyTitleDefaults(cfg);
   applyFullAuto(cfg, !!o.fullAuto, o.todo === true);
   applySkills(cfg, o.skillsAllow, o.skillsDeny);
   applySnapshot(cfg, o.snapshotOff ?? !!homeInGit());

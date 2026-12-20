@@ -23,7 +23,11 @@ const LAYOUT_CUTOFF_RE = new RegExp(`(${ID}=!1,${ID}=!0,${ID}=)new Date\\(\\d{4}
 // a nové profily zůstaly na tabech (10. 12. 2026). V czek-ai rozvržení volí ocPreload (classicLayout) → migrace vypnutá.
 const LAYOUT_MIGRATION_RE = new RegExp(`(${ID}\\.classified&&!${ID}\\.migrationApplied\\?)(${ID}\\(${ID}\\.previous,${ID}\\.version\\))`, 'g');
 
-/** @returns {{code: string, patched: number, layout: number}} */
+// Mute the permission notification observer only. Leave inline permission handling intact.
+// A missing or ambiguous upstream pattern leaves existing behavior untouched.
+const ALERT_OBSERVER_RE = /(\bnotification\.question\.title["\x27]\),.{0,220}?;if\(([\w$]+)\.details\.type===["\x27]permission\.asked["\x27]&&)([\w$]+\.autoResponds\(\2\.details\.properties,[\w$]+\))(\)return;)/g;
+
+/** @returns {{code: string, patched: number, layout: number, alerts: number}} */
 function patchBundle(code) {
   let patched = 0;
   let layout = 0;
@@ -39,7 +43,10 @@ function patchBundle(code) {
   // OpenCode 1.19.5 při startu maže nepoužité bloby přes cursor.delete().
   // Chromium u klíčového kurzoru vyhodí InvalidStateError a přeruší transakci.
   out = out.replace(/(\.objectStore\(["']blobs["']\)\.)openKeyCursor\(\)(?=.{0,220}?\.delete\(\))/s, '$1openCursor()');
-  return { code: out, patched, layout, migration };
+  const alerts = (out.match(ALERT_OBSERVER_RE) || []).length === 1 ? 1 : 0;
+  if (alerts) out = out.replace(ALERT_OBSERVER_RE, (_all, pre, _event, call, post) =>
+    pre + '(window.__ZDARMA__?.bypassPermissionNotices?.()===true||' + call + ')' + post);
+  return { code: out, patched, layout, migration, alerts };
 }
 
 // Vzhled vkládaný do okna OpenCode (insertCSS). „Rozdělení kontextu“ je pruh segmentů s barvami

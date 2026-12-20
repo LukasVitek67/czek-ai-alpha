@@ -1261,7 +1261,7 @@ function initTerminalControl() {
   headerBtn(btn);
   let queued = false;
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; sync(); }); } })
-    .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-expanded','disabled']});
+    .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-controls','aria-expanded','disabled']});
   sync();
 }
 

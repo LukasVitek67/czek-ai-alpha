@@ -1367,12 +1367,25 @@ function initFigcraftDock() {
     if (isOpen()) mount(u); else url = u;
   });
   ipcRenderer.on('fc:error', (_e, msg) => { if (!frame) body.textContent = T('oc.fcError', { err: String(msg || '') }); });
+  let dragging = false;
   grip.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    if (dragging || e.button !== 0) return;
+    const id = e.pointerId;
+    try { grip.setPointerCapture(id); } catch { return; }
+    e.preventDefault(); dragging = true;
     if (frame) frame.style.pointerEvents = 'none';
-    const mv = (m) => setW(innerWidth - m.clientX);
-    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); if (frame) frame.style.pointerEvents = ''; try { localStorage.setItem(W_KEY, String(w)); } catch {} };
-    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
+    const endEvents = ['pointerup', 'pointercancel', 'lostpointercapture'];
+    const mv = (m) => { if (m.pointerId === id) setW(innerWidth - m.clientX); };
+    const finish = (m) => {
+      if (m.pointerId !== id) return;
+      grip.removeEventListener('pointermove', mv);
+      for (const type of endEvents) grip.removeEventListener(type, finish);
+      dragging = false;
+      if (frame) frame.style.pointerEvents = '';
+      try { localStorage.setItem(W_KEY, String(w)); } catch {}
+    };
+    grip.addEventListener('pointermove', mv);
+    for (const type of endEvents) grip.addEventListener(type, finish);
   });
   addEventListener('resize', () => setW(w));
 }

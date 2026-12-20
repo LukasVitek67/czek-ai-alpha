@@ -81,10 +81,27 @@ app.whenReady().then(async()=>{
     checks.canvasClosedKeepsFrame=$('[data-czek-fc] iframe')?.getAttribute('src')==='about:blank#two';
     f.click();
     checks.canvasReopensLatest=$('[data-czek-fc] iframe')?.getAttribute('src')==='about:blank#three'&&firstFrame===$('[data-czek-fc] iframe');
+    const canvasGrip=$('.fc-grip');
+    canvasGrip.setPointerCapture=()=>{};
+    const dragCanvas=(type,id,x=750)=>canvasGrip.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:id,clientX:x,button:0}));
+    const canvasWidth=()=>getComputedStyle(document.documentElement).getPropertyValue('--czek-fc-w');
+    dragCanvas('pointerdown',21);
+    checks.canvasDragDisablesFrame=firstFrame.style.pointerEvents==='none';
+    dragCanvas('pointermove',21,800);
+    const width=canvasWidth();
+    dragCanvas('pointercancel',22);
+    checks.canvasIgnoresOtherPointer=firstFrame.style.pointerEvents==='none';
+    dragCanvas('pointercancel',21);
+    dragCanvas('pointermove',21,1000);
+    checks.canvasCancelRestoresFrame=firstFrame.style.pointerEvents===''&&canvasWidth()===width;
+    dragCanvas('pointerdown',23); dragCanvas('lostpointercapture',23);
+    checks.canvasLostCaptureRestoresFrame=firstFrame.style.pointerEvents==='';
+    dragCanvas('pointerdown',24); dragCanvas('pointerup',24);
+    checks.canvasReleaseRestoresFrame=firstFrame.style.pointerEvents==='';
     return {checks, debug:window.browserDebug};
    })()
   `);
-  assert.equal(Object.keys(facts.checks).length,21,JSON.stringify(facts));
+  assert.equal(Object.keys(facts.checks).length,26,JSON.stringify(facts));
   for(const [name,value] of Object.entries(facts.checks)) assert.equal(value,true,name+' '+JSON.stringify(facts.debug));
   console.log('real Chromium fixture: '+Object.keys(facts.checks).length+' checks passed');
  }finally{clearTimeout(timer);win.destroy()}

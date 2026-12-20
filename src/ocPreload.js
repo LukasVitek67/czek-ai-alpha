@@ -1225,6 +1225,9 @@ function headerBtn(btn) {
   hdrBtns.push(btn); placeHeaderBtns();
   if (hdrBtns.length > 1) return;
   requestAnimationFrame(syncTitleLane); addEventListener('resize', syncTitleLane);
+  // Opening a dock changes the header width without inserting DOM or resizing the window.
+  new MutationObserver(() => requestAnimationFrame(syncTitleLane))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(() => {
     if (hdrQueued) return; hdrQueued = true;
     requestAnimationFrame(() => { hdrQueued = false; syncTitleLane(); const at = headerSlotPlace(); const s = at?.row.querySelector(':scope > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });

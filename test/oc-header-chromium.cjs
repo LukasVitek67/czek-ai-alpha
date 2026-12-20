@@ -1,0 +1,52 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {app,BrowserWindow,session}=require('electron');
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'czek-header-test-'));
+app.setPath('userData',profile);
+app.commandLine.appendSwitch('disable-background-networking');
+app.on('will-quit',()=>{try{fs.rmSync(profile,{recursive:true,force:true})}catch{}});
+const s=fs.readFileSync(require.resolve('../src/ocPreload.js'),'utf8');
+function section(first,last){const a=s.indexOf(first);const b=s.indexOf(last,a);assert.ok(a>=0&&b>a);return s.slice(a,b)}
+const parts=[section('const FC_CSS =','// Okno bez horn'),section('function initFigcraftDock()','// ------------------------------------------------------------ Prohl'),section('const BR_CSS =','// ------------------------------------------------------------ Vlo')];
+const html='<!doctype html><html lang="cs"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:14px system-ui}header{height:50px;background:#ddd}header .grid{display:grid;grid-template-columns:1fr auto 1fr;height:50px;align-items:center;padding:0 12px}.right{display:flex;justify-content:flex-end;align-items:center}.right>div{display:flex;align-items:center;gap:6px}aside{width:280px;background:#eee;min-height:400px}main{position:absolute;left:286px;top:82px}.dock-title{margin:0;height:24px;overflow:hidden;white-space:nowrap}button{min-height:22px}</style><header><div class="grid"><div><button>Back</button><button>Next</button></div><div></div><div class="right"><div><button aria-controls="terminal-panel" aria-expanded="false">Native</button><button>Panels</button></div></div></div></header><aside data-component="sidebar-nav-desktop"></aside><main><button class="dock-title" data-session-title>OpenCode regression fixture</button></main></html>';
+const pre='const el=(tag,cls,txt)=>{const e=document.createElement(tag); if(cls)e.className=cls;if(txt)e.textContent=txt;return e};const T=k=>k;const emitted=[];const ipcRenderer={on(){},invoke(){return Promise.resolve(null)},send(...x){emitted.push(x)}};';
+let timer;
+app.whenReady().then(async()=>{
+ timer=setTimeout(()=>{console.error('UI harness timeout');app.exit(1)},12000);
+ const ses=session.fromPartition('czek-header-dry-run',{cache:false});
+ ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(_details,done)=>done({cancel:true}));
+ const win=new BrowserWindow({show:false,width:1440,height:800,webPreferences:{session:ses,sandbox:true,contextIsolation:true,backgroundThrottling:false}});
+ try{
+  await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
+  await win.webContents.executeJavaScript(pre+parts.join('\n')+';initFigcraftDock();initBrowserDock();');
+  const facts=await win.webContents.executeJavaScript(String.raw`
+   (async()=>{
+    const wait=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+    const $=q=>document.querySelector(q);
+    const click=el=>{const b=el.getBoundingClientRect();return b.width>0&&b.height>0&&el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));};
+    const b=$('[data-czek-br-btn]'),f=$('[data-czek-fc-btn]'),t=$('[data-czek-terminal]');
+    const native=$('button[aria-controls="terminal-panel"]:not([data-czek-terminal])');
+    native.onclick=()=>native.setAttribute('aria-expanded',native.getAttribute('aria-expanded')==='true'?'false':'true');
+    const title=$('[data-session-title]');let retained=0;title.onclick=()=>retained++;
+    await wait(); title.click();
+    const tr=title.getBoundingClientRect(),hr=$('header').getBoundingClientRect(),tags=document.querySelectorAll('[data-session-title]').length;
+    const checks={title:tags===1&&retained===1&&tr.top>=hr.top&&tr.bottom<=hr.bottom&&tr.left>=$('aside').getBoundingClientRect().right&&tr.right<b.getBoundingClientRect().left&&click(title),terminalInitially:click(t)&&t.getAttribute('aria-expanded')==='false'};
+    t.click(); await wait(); checks.terminalOpen=t.getAttribute('aria-expanded')==='true';
+    t.click(); await wait(); checks.terminalClosed=t.getAttribute('aria-expanded')==='false';
+    b.click(); await wait(); window.browserDebug={hit:click(b),top:$('[data-czek-br]').getBoundingClientRect().top,hrBottom:hr.bottom,br:b.getBoundingClientRect().toJSON(),topVar:getComputedStyle(document.documentElement).getPropertyValue('--czek-tools-top'),press:b.getAttribute('aria-pressed')}; checks.browser=click(b)&&b.getAttribute('aria-pressed')==='true'&&$('[data-czek-br]').getBoundingClientRect().top>=hr.bottom;
+    b.click(); await wait(); checks.browserClosed=b.getAttribute('aria-pressed')==='false'&&emitted.filter(x=>x[0]==='br:rect').at(-1)?.[1]?.open===false;
+    f.click(); await wait(); checks.canvas=click(f)&&f.getAttribute('aria-pressed')==='true'&&$('[data-czek-fc]').getBoundingClientRect().top>=hr.bottom;
+    f.click(); await wait(); checks.canvasClosed=f.getAttribute('aria-pressed')==='false';
+    b.click(); await wait(); f.click(); await wait(); checks.switch=f.getAttribute('aria-pressed')==='true'&&b.getAttribute('aria-pressed')==='false';
+    $('.fc-x').click(); checks.xReturnsFocus=document.activeElement===f;
+    return {checks, debug:window.browserDebug};
+   })()
+  `);
+  assert.equal(Object.keys(facts.checks).length,10,JSON.stringify(facts));
+  for(const [name,value] of Object.entries(facts.checks)) assert.equal(value,true,name+' '+JSON.stringify(facts.debug));
+  console.log('real Chromium fixture: '+Object.keys(facts.checks).length+' checks passed');
+ }finally{clearTimeout(timer);win.destroy()}
+}).then(()=>app.quit()).catch(err=>{console.error(err);app.exit(1)});

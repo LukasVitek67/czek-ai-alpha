@@ -114,16 +114,22 @@ function runRg(rg, args, cwd, abort, onLine, budgetMs = TIME_BUDGET_MS) {
 // (1.19.5, ToolRegistry) pole bez `_zod` vloží do parametrů nástroje jako jsou (ověřeno na skutečném OpenCode:
 // nástroj se nastaví, execute doběhne, popisky zůstanou). Jediná ztráta: optional se nevyjádří → všechna pole
 // dostanou `required` (pro model jen advisory, vstup se nevaliduje – execute už toleruje chybějící hodnoty).
+const optionalField = Symbol('optional');
 const shimField = (schema) => {
   const f = { ...schema };
   f.describe = (d) => { f.description = d; return f; };
-  f.optional = () => f;
+  f.optional = () => { f[optionalField] = true; return f; };
   return f;
 };
 const shimSchema = {
   string: () => shimField({ type: 'string' }),
   number: () => shimField({ type: 'number' }),
   boolean: () => shimField({ type: 'boolean' }),
+  array: (items) => shimField({ type: 'array', items }),
+  object: (properties) => shimField({
+    type: 'object', properties,
+    required: Object.keys(properties).filter(key => !properties[key][optionalField]),
+  }),
   enum: (values) => shimField({ type: 'string', enum: values }),
   union: (fields) => shimField({ anyOf: fields.map((f) => (f && f.type ? { type: f.type } : f)) }),
 };

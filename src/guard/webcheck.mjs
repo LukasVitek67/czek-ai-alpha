@@ -23,7 +23,7 @@ export function changedWebFiles(dir, since, { max = 4000, depth = 4 } = {}) {
     for (const f of list) {
       if (++n > max) return;
       const p = path.join(d, f.name);
-      if (f.isDirectory()) { if (k < depth && !SKIP.test(f.name)) walk(p, k + 1); } else if (/\.(html?|css|m?js)$/i.test(f.name)) { try { if (fs.statSync(p).mtimeMs >= since) out.push(p); } catch {} }
+      if (f.isDirectory()) { if (k < depth && !SKIP.test(f.name)) walk(p, k + 1); } else if (f.isFile() && /\.(?:html?|css|[cm]?js|tsx?|jsx|vue|svelte|astro|scss)$/i.test(f.name)) { try { if (fs.statSync(p).mtimeMs >= since) out.push(p); } catch {} }
     }
   })(dir, 0);
   return out;
@@ -49,12 +49,59 @@ export function pagesOf(dir, files) {
 }
 const read = (f) => { try { return fs.readFileSync(f, 'utf8').slice(0, 2e6); } catch { return ''; } };
 
-function serve(root) {
+// Inspect a fresh build only when a supported front-end project has already produced it.
+export function builtPages(dir, files, since) {
+  const sources = new Map();
+  const base = path.resolve(dir);
+  const frameworks = ['vite', 'astro', 'react-scripts', 'next', '@sveltejs/kit'];
+  for (const file of files) {
+    for (let d = path.dirname(file); ; d = path.dirname(d)) {
+      try {
+        const packageJson = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8'));
+        const deps = { ...packageJson.dependencies, ...packageJson.devDependencies };
+        if (frameworks.some(name => name in deps)) {
+          const at = fs.statSync(file).mtimeMs;
+          sources.set(d, Math.max(at, sources.get(d) || since));
+        }
+        break;
+      } catch {}
+      if (d === base || path.dirname(d) === d) break;
+    }
+  }
+  const found = [];
+  for (const [dir, latest] of sources) {
+    for (const out of ['dist', 'build', 'out']) {
+      const file = path.join(dir, out, 'index.html');
+      try {
+        if (path.relative(fs.realpathSync(dir), fs.realpathSync(file)).startsWith('..')) continue;
+        const entry = fs.statSync(file);
+        if (!entry.isFile() || entry.mtimeMs < since || entry.mtimeMs + 1000 < latest) continue;
+        found.push(file);
+        break;
+      } catch {}
+    }
+  }
+  return found.slice(0, 3);
+}
+
+function serve(root, { isolated = false } = {}) {
+  const realRoot = fs.realpathSync(root);
+  const csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; sandbox allow-same-origin allow-scripts allow-forms";
   const s = http.createServer((q, r) => {
     let p;
     try { p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); } catch { r.writeHead(400).end(); return; }
     if (path.relative(root, p).startsWith('..')) { r.writeHead(403).end(); return; }
-    try { if (fs.statSync(p).isDirectory()) p = path.join(p, 'index.html'); const b = fs.readFileSync(p); r.writeHead(200, { 'content-type': TYPES[path.extname(p).toLowerCase()] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
+    if (isolated && !['GET', 'HEAD'].includes(q.method)) { r.writeHead(405).end(); return; }
+    try {
+      if (fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
+      const actual = fs.realpathSync(p);
+      if (path.relative(realRoot, actual).startsWith('..') || !fs.statSync(actual).isFile()) { r.writeHead(403).end(); return; }
+      const b = fs.readFileSync(actual);
+      r.writeHead(200, {
+        'content-type': TYPES[path.extname(actual).toLowerCase()] || 'application/octet-stream',
+        ...(isolated ? { 'content-security-policy': csp } : {}),
+      }).end(q.method === 'HEAD' ? undefined : b);
+    } catch { r.writeHead(404).end(); }
   });
   return new Promise((ok) => s.listen(0, '127.0.0.1', () => ok({ port: s.address().port, close: () => s.close() })));
 }
@@ -88,15 +135,20 @@ async function tryControl(page, c) {
 }
 
 /** Zkontroluje jednu stránku. Vrací seznam konkrétních selhání (anglicky, pro model). */
-export async function checkPage(browser, file, { direct = true } = {}) {
+export async function checkPage(browser, file, { direct = true, built = false } = {}) {
   const problems = [];
   let srv = null, url = pathToFileURL(file).href;
-  let page = await browser.newPage();
+  let page;
   const open = async () => { await page.goto(url); await page.wait(900); };
   try {
+    if (built) {
+      srv = await serve(path.dirname(file), { isolated: true });
+      url = `http://127.0.0.1:${srv.port}/${encodeURIComponent(path.basename(file))}`;
+    }
+    page = await browser.newPage(built ? { readOnlyOrigin: new URL(url).origin } : {});
     await open();
     // moduly / fetch z disku prohlížeč zakazuje: zkusit přes http a podle toho poradit
-    if ([...page.events.errors, ...page.events.failed].some((e) => /CORS policy|origin 'null'|Failed to fetch|ERR_FAILED|URL scheme "file"/i.test(e))) {
+    if (!built && [...page.events.errors, ...page.events.failed].some((e) => /CORS policy|origin 'null'|Failed to fetch|ERR_FAILED|URL scheme "file"/i.test(e))) {
       if (direct) problems.push('Opened directly from disk (double-click on the file) the page does not work: the browser blocks ES modules and fetch() on file://. Use classic <script> tags and inline data so it works without a server.');
       await page.close();
       srv = await serve(path.dirname(file));
@@ -168,11 +220,14 @@ export async function checkPage(browser, file, { direct = true } = {}) {
     if (dead.length) problems.push(`Links point to sections that do not exist: ${dead.join(', ')}`);
     const hidden = await page.eval(`(async()=>{for(let y=0;y<Math.min(document.documentElement.scrollHeight,15000);y+=500){scrollTo(0,y);await new Promise(r=>setTimeout(r,90))}await new Promise(r=>setTimeout(r,1100));const o=e=>{let v=1;for(let x=e;x;x=x.parentElement)v*=+getComputedStyle(x).opacity;return v};return [...document.querySelectorAll('main h1,main h2,main h3,main p,section h2,section h3,section p')].filter(e=>e.innerText.trim()&&e.offsetParent&&!e.closest('[aria-hidden=true],dialog,[role=dialog],[inert]')&&o(e)<.05).map(e=>e.innerText.trim().slice(0,40)).slice(0,3)})()`, 15000).catch(() => []);
     if (hidden.length >= 2) problems.push(`Text stays invisible (opacity 0) even after scrolling to it: ${hidden.map((t) => `"${t}"`).join(', ')}. Content must be visible without the animation.`);
-    await page.size(375, 812, true); await page.goto(url); await page.wait(500);
-    const wide = await page.eval(`(()=>{const w=document.documentElement;if(!document.querySelector('meta[name=viewport]'))return 'no viewport';if(w.scrollWidth<=innerWidth+2)return null;const e=[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+2).sort((a,b)=>b.getBoundingClientRect().right-a.getBoundingClientRect().right)[0];return w.scrollWidth+' px, caused by '+(e?e.tagName.toLowerCase()+(e.id?'#'+e.id:typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\\s+/)[0]:''):'?')})()`);
-    if (wide === 'no viewport') problems.push('The page has no <meta name="viewport" content="width=device-width, initial-scale=1">, so it is tiny on a phone.');
-    else if (wide) problems.push(`On a 375 px wide phone the page scrolls sideways (${wide}).`);
-  } finally { await page.close().catch(() => {}); srv?.close(); }
+    for (const viewport of [375, 320]) {
+      await page.size(viewport, 812, true); await page.goto(url); await page.wait(500);
+      const wide = await page.eval(`(()=>{const w=document.documentElement;if(!document.querySelector('meta[name=viewport]'))return 'no viewport';const limit=Math.min(w.clientWidth,${viewport});if(w.scrollWidth<=limit+2)return null;const e=[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>limit+2).sort((a,b)=>b.getBoundingClientRect().right-a.getBoundingClientRect().right)[0];return w.scrollWidth+' px, caused by '+(e?e.tagName.toLowerCase()+(e.id?'#'+e.id:typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\\s+/)[0]:''):'?')})()`);
+      if (wide === 'no viewport') problems.push('The page has no <meta name="viewport" content="width=device-width, initial-scale=1">, so it is tiny on a phone.');
+      else if (wide) problems.push(`On a ${viewport} px wide phone the page scrolls sideways (${wide}).`);
+      if (wide === 'no viewport') break;
+    }
+  } finally { await page?.close().catch(() => {}); srv?.close(); }
   return uniq(problems).slice(0, 8);
 }
 
@@ -227,12 +282,14 @@ export function unusedPhotos(dir) {
 }
 export async function webCheck(dir, since, { userText = '', timeoutMs = 75000 } = {}) {
   if (!findBrowser()) return null;
-  const pages = pagesOf(dir, changedWebFiles(dir, since));
+  const files = changedWebFiles(dir, since);
+  const builds = builtPages(dir, files, since);
+  const pages = [...builds, ...pagesOf(dir, files)].slice(0, 3);
   if (!pages.length) return null;
   const t0 = Date.now(), direct = !/localhost|server/i.test(userText);
   const browser = await openBrowser();
   let timer;
-  const work = (async () => { const out = []; for (const f of pages) { if (Date.now() - t0 > timeoutMs / 2) break; out.push({ file: path.relative(dir, f).replace(/\\/g, '/') || f, problems: await checkPage(browser, f, { direct }) }); } return out; })();
+  const work = (async () => { const out = []; for (const f of pages) { if (Date.now() - t0 > timeoutMs / 2) break; out.push({ file: path.relative(dir, f).replace(/\\/g, '/') || f, problems: await checkPage(browser, f, { direct, built: builds.includes(f) }) }); } return out; })();
   try { return { ms: 0, pages: await Promise.race([work, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('web check timeout')), timeoutMs); })]), get took() { return Date.now() - t0; } }; } finally { clearTimeout(timer); work.catch(() => {}); await browser.close(); }
 }
 

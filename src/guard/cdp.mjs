@@ -54,7 +54,7 @@ export async function openBrowser({ bin = findBrowser(), width = 1280, height = 
   });
 
   /** Nová stránka; events sbírá výjimky, console.error a nenačtené soubory. */
-  async function newPage({ w = width, h = height, mobile = false } = {}) {
+  async function newPage({ w = width, h = height, mobile = false, readOnlyOrigin } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const s = (m, p, ms) => send(m, p, sessionId, ms);
@@ -65,6 +65,12 @@ export async function openBrowser({ bin = findBrowser(), width = 1280, height = 
       if (method === 'Runtime.exceptionThrown') { const e = p.exceptionDetails; const f = e.stackTrace?.callFrames?.[0]; events.errors.push(`${String(e.exception?.description || e.text).split('\n')[0]}${e.url || f ? ` (${path.basename(decodeURIComponent((e.url || f.url).split('?')[0]))}:${(e.lineNumber ?? f?.lineNumber ?? 0) + 1})` : ''}`); }
       else if (method === 'Runtime.consoleAPICalled' && p.type === 'error') events.errors.push('console.error: ' + p.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
       else if (method === 'Log.entryAdded' && p.entry.level === 'error' && p.entry.source !== 'network') events.errors.push(p.entry.text.slice(0, 300));
+      else if (method === 'Fetch.requestPaused') {
+        let local = false;
+        try { local = new URL(p.request.url).origin === readOnlyOrigin; } catch {}
+        const ok = local && ['GET', 'HEAD'].includes(p.request.method);
+        s(ok ? 'Fetch.continueRequest' : 'Fetch.failRequest', { requestId: p.requestId, ...(ok ? {} : { errorReason: 'BlockedByClient' }) }).catch(() => {});
+      }
       else if (method === 'Network.requestWillBeSent') reqs.set(p.requestId, p.request.url);
       else if (method === 'Network.loadingFailed' && !p.canceled) events.failed.push(`${reqs.get(p.requestId) || '?'} ${p.blockedReason || p.errorText}`);
       else if (method === 'Network.responseReceived' && p.response.status >= 400) events.failed.push(`${p.response.url} HTTP ${p.response.status}`);
@@ -72,6 +78,9 @@ export async function openBrowser({ bin = findBrowser(), width = 1280, height = 
       else if (method === 'Page.loadEventFired') loaded();
     });
     await Promise.all([s('Page.enable'), s('Runtime.enable'), s('Log.enable'), s('Network.enable'), s('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile }), s('Emulation.setFocusEmulationEnabled', { enabled: true })]);
+    if (readOnlyOrigin) {
+      await s('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+    }
     const page = {
       events,
       async goto(url, ms = 12000) { const p = new Promise((r) => { loaded = r; }); const r = await s('Page.navigate', { url }); if (r.errorText) throw new Error(r.errorText); await Promise.race([p, sleep(ms)]); },

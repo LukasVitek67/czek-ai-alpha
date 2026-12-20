@@ -30,6 +30,17 @@ assert.match(result(ask(),tool('todowrite',{todos:[{content:'Add search',status:
 assert.match(result(ask('- offline\n- formulář\n- export'),edit),/all 3 list items/);
 for (const [q,expected] of [['offline',/reconnect/],['formulář',/invalid and valid/],['export',/Unicode/],['klávesnice',/focus/],['game',/restart/],['persist',/reopening/]]) assert.match(result(ask(q),edit),expected);
 assert.equal(result(ask(),edit,ask('Next'),pass),'ok');
+const offlineAsk = ask('Reservations must work offline and sync on reconnect.');
+assert.match(result(offlineAsk,ask('Continue with the request.'),edit,pass),/concurrent changes and reconnect/);
+assert.match(result(offlineAsk,ask('Pokračuj dál.'),edit,pass),/concurrent changes and reconnect/);
+assert.match(result(offlineAsk,fail,ask('Keep going'),edit,build),/failed without/);
+assert.doesNotMatch(result(offlineAsk,ask('Add a new heading.'),edit,pass),/concurrent changes and reconnect/);
+{
+ const continuation = [offlineAsk,ask('automatic verifier callback'),edit,pass];
+ const messages = structuredClone(continuation);
+ acceptance(messages,{isInternal: text => text === 'automatic verifier callback'});
+ assert.match(messages.at(-1).parts[0].state.output,/concurrent changes and reconnect/);
+}
 
 assert.match(result(ask(),fail,build),/Pending verification: npm test/);
 assert.doesNotMatch(result(ask(),shell('npm test --private-key SECRET',1)),/SECRET/);

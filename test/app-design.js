@@ -57,6 +57,11 @@ const evAt = (part, expr) => Promise.race([cdp.evaluate(CDP, part, expr), wait(1
     const draft = await api('draft', { name: 'Northbank', layout: { desktop: mockBoard(1440), mobile: mockBoard(390) } });
     assert.ok(!draft.error, draft.error);
     assert.match(draft.text, /Draft saved to design\/Northbank-/);
+    assert.deepEqual(draft.previews.map(p => p.board), ['desktop', 'mobile']);
+    for (const preview of draft.previews) {
+      const png = fs.readFileSync(path.join(proj, preview.file));
+      assert.ok(png.length > 1000 && png.toString('hex', 0, 8) === '89504e470d0a1a0a');
+    }
     const draftStatus = await api('inspect', { depth: 4 });
     assert.match(draftStatus.text, /Desktop 1440/);
     assert.match(draftStatus.text, /Phone 390/);

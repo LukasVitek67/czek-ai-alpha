@@ -12,6 +12,18 @@ try {
   assert.deepEqual(pagesOf(p, [path.join(p, 'js/a.js')]), [path.join(p, 'index.html')]);
   assert.deepEqual(pagesOf(p, [path.join(p, 'app/index.html'), path.join(p, 'tpl/a.html')]), []);
   if (!findBrowser()) { console.log('guard-webcheck: výběr stránek OK, zbytek přeskočen (není Chrome ani Edge)'); process.exit(0); }
+  const framework = site({
+    'package.json': '{"scripts":{"build":"node should-not-run.js"},"devDependencies":{"vite":"*"}}',
+    'src/App.tsx': 'export default function App() { return null; }',
+    'dist/index.html': H + '<style>@media(max-width:350px){.hero{width:410px}}</style><h1 class="hero">Local test</h1><script type="module" src="./app.js"></script>',
+    'dist/app.js': 'document.body.dataset.loaded="yes";',
+  });
+  const result = await webCheck(framework, 0);
+  assert.equal(result.pages[0].file, 'dist/index.html');
+  assert.match(result.pages[0].problems.join('\n'), /320 px wide phone/);
+  assert.doesNotMatch(result.pages[0].problems.join('\n'), /375 px wide phone|Opened directly from disk|app.js HTTP/);
+  fs.utimesSync(path.join(framework, 'dist/index.html'), new Date(5000), new Date(5000));
+  assert.equal(await webCheck(framework, Date.now() - 15000), null);
   const good = site({ 'index.html': H + '<nav><a href="#b">B</a></nav><main><h2 id="b">Nadpis</h2><button id="x">Klik</button><button id="c">=</button><div id="d"><button>Delegované</button></div><form onsubmit="event.preventDefault();this.append(\'Děkujeme\')"><input required type="email"><input type="date"><button>Odeslat</button></form><button disabled>Vypnuté</button></main><script>x.onclick=()=>x.textContent="ok";c.addEventListener("click",()=>{});d.addEventListener("click",()=>{})</script>' });
   const bad = site({ 'index.html': '<!doctype html><meta charset="utf-8"><title>t</title><a href="#nic">x</a><div style="position:fixed;inset:0;top:200px"></div><div style="height:250px"></div><button onclick="x()">Vstoupit</button><p>Ruční příprava, měnící se龘 chuť</p><b style="background:#ddd0cc;color:#fff">Rezervovat</b><script src="chybi.js"></script><script>nic.foo()</script>' });
   const mod = { 'index.html': H + '<h1>M</h1><button id="s">Start</button><button>Nic</button><script type="module" src="./a.js"></script>', 'a.js': 'document.getElementById("s").onclick=()=>document.body.append("hra")' };

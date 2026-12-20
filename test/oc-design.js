@@ -28,13 +28,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   } });
   await srv.listen(0);
   env.CZEK_DESIGN_URL = srv.apiUrl();
-  const layout = { desktop: { height: 900 }, mobile: { height: 1200 } };
+  const layout = {
+    desktop: { height: 900, background: '#FFFFFF', layers: [{ x: 30, y: 30, width: 400, height: 50, color: '#202020', text: 'Northbank' }] },
+    mobile: { height: 1200, background: '#FFFFFF', layers: [{ x: 15, y: 30, width: 300, height: 50, color: '#202020', text: 'Northbank' }] },
+  };
   const CALLS = [
     { action: 'run', command: 'node.create', params: JSON.stringify({ type: 'frame', name: 'Home – phone', x: 0, y: 0, width: 390, height: 844 }) },
     { action: 'batch', label: 'Nadpis', commands: JSON.stringify([{ command: 'node.create', as: 't', params: { type: 'text', parent: 193, text: 'Úkoly na dnes' } }]) },
-    { action: 'draft', name: 'Original', layout: JSON.stringify(layout) },
+    { action: 'draft', name: 'Original', ...layout },
+    { action: 'draft', name: 'Legacy', layout: JSON.stringify(layout) },
   ];
-  let seenTool = null; const results = [];
+  let seenTool = null; let autoDesign = false; const results = [];
   const up = http.createServer((req, res) => {
     let b = ''; req.on('data', (c) => { b += c; });
     req.on('end', () => {
@@ -43,6 +47,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const ch = (d, f) => `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: j.model, choices: [{ index: 0, delta: d, finish_reason: f }] })}\n\n`;
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       if (!(j.tools || []).length) { res.end(ch({ role: 'assistant', content: 'T' }, null) + ch({}, 'stop') + 'data: [DONE]\n\n'); return; }
+      autoDesign ||= j.messages.some(m => m.role === 'system' &&
+        JSON.stringify(m.content).includes('use design draft with desktop and mobile boards'));
       seenTool = seenTool || (j.tools || []).find((t) => t.function?.name === 'design') || null;
       const tools = j.messages.filter((m) => m.role === 'tool');
       results.length = 0; results.push(...tools.map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))));
@@ -62,17 +68,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     for (let i = 0; i < 160; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).status) break; } catch {} await wait(250); }
     const s = await (await fetch(u + '/session' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
-    await fetch(u + `/session/${s.id}/message` + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: { providerID: 'zdarma', modelID: 'max' }, parts: [{ type: 'text', text: 'navrhni ve FigCraftu úvodní obrazovku appky na úkoly' }] }), signal: AbortSignal.timeout(200000) }).then((r) => r.text());
+    await fetch(u + `/session/${s.id}/message` + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: { providerID: 'zdarma', modelID: 'max' }, parts: [{ type: 'text', text: 'Create a responsive website for a Czech book exchange from scratch.' }] }), signal: AbortSignal.timeout(200000) }).then((r) => r.text());
     assert.ok(seenTool, 'model vidí nástroj design');
+    assert.ok(autoDesign, 'plain website request enables FigCraft in the regular agent');
     console.log('popis nástroje:', seenTool.function.description.split('\n')[0]);
     assert.match(seenTool.function.description, /FigCraft/);
     assert.deepStrictEqual(seenTool.function.parameters.properties.action.enum, ['status', 'draft', 'commands', 'run', 'batch', 'inspect', 'screenshot', 'new', 'open', 'save', 'raw']);
-    assert.deepStrictEqual(apiCalls.map((c) => c.action), ['run', 'batch', 'draft'], 'všechny akce prošly na server plátna');
+    assert.deepStrictEqual(apiCalls.map((c) => c.action), ['run', 'batch', 'draft', 'draft'], 'všechny akce prošly na server plátna');
     assert.strictEqual(apiCalls[0].body.command, 'node.create');
     assert.deepStrictEqual(apiCalls[0].body.params, { type: 'frame', name: 'Home – phone', x: 0, y: 0, width: 390, height: 844 }, 'params jako objekt');
     assert.strictEqual(path.resolve(apiCalls[0].body.dir).toLowerCase(), path.resolve(proj).toLowerCase(), 'složka projektu relace');
     assert.strictEqual(apiCalls[1].body.commands[0].params.text, 'Úkoly na dnes');
-    assert.deepStrictEqual(apiCalls[2].body.layout, layout, 'layout JSON reaches the canvas as an object');
+    const boardSchema = seenTool.function.parameters.properties.desktop;
+    assert.equal(boardSchema.type, 'object');
+    assert.equal(boardSchema.properties.layers.items.properties.text.type, 'string');
+    assert.deepStrictEqual(apiCalls[2].body.layout, layout, 'typed boards reach the canvas as objects');
+    assert.deepStrictEqual(apiCalls[3].body.layout, layout, 'legacy layout JSON still works');
     assert.match(results[2], /Draft saved to design\/Original\.figcraft/);
     console.log('výsledky nástroje pro model:\n ' + results.map((r) => r.replace(/\s+/g, ' ')).join('\n '));
     assert.match(results[0], /"id":193[\s\S]*saved to design/, 'run: model dostal výsledek');

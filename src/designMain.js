@@ -180,7 +180,30 @@ function initDesign(o) {
   const READONLY = /^(doc\.list|inspect\.|template\.list|node\.get|help\.|view\.|zoom\.|select|file\.(saveAs|save|markSaved|export\w*))/;
 
   // ------------------------------------------------------------ API nástroje design (guard → HTTP)
-  async function api(action, body) {
+  async function renderFile(p, params, ui = false) {
+    const r = ui ? await call('ui.screenshot', {}) : await call('ui.render', params);
+    if (!r?.data) throw new Error('nothing to render (select layers or pass ids of frames)');
+    const dir = path.join(p, '.czek', 'screenshots');
+    const name = `design-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`;
+    const png = Buffer.from(r.data, 'base64');
+    fs.mkdirSync(dir, { recursive: true });
+    let file;
+    for (let n = 1; ; n++) {
+      file = path.join(dir, `${name}${n === 1 ? '' : '-' + n}.png`);
+      try { fs.writeFileSync(file, png, { flag: 'wx' }); break; }
+      catch (error) { if (error.code !== 'EEXIST') throw error; }
+    }
+    return { text: `Screenshot saved: ${rel(p, file)} (absolute: ${file})${r.width ? `, ${r.width}x${r.height}` : ''}.`, png: file };
+  }
+
+  let pendingApi = Promise.resolve();
+  function api(action, body) {
+    const next = pendingApi.then(() => runApi(action, body));
+    pendingApi = next.catch(() => {});
+    return next;
+  }
+
+  async function runApi(action, body) {
     const p = path.resolve(body.dir);
     if (!fs.existsSync(p)) throw new Error('project directory does not exist: ' + p);
     if (!proj || proj.toLowerCase() !== p.toLowerCase()) { proj = p; readyFor = null; }
@@ -193,10 +216,22 @@ function initDesign(o) {
         await exec('file.new');
         const result = await exec('command.batch', { commands: draft, label: name });
         const file = await saveActive(path.join('design', `${name}-${randomUUID().slice(0, 8)}.figcraft`));
+        const previews = [];
+        for (const [i, step] of draft.entries()) {
+          if (!step.as) continue;
+          const id = result?.[i]?.id;
+          if (id == null) continue;
+          try {
+            const shot = await renderFile(p, { ids: [id], scale: step.as === 'desktop' ? 0.75 : 1 });
+            previews.push({ board: step.as, id, file: rel(p, shot.png) });
+          } catch (error) {
+            previews.push({ board: step.as, id, error: 'Preview failed. Retry with design screenshot for this frame.' });
+            log('[canvas] draft preview:', error.message);
+          }
+        }
         const doc = await call('document.inspect', { depth: 1, outline: true });
-        return { text: `Draft saved to ${rel(p, file)}. Use design screenshot for both frames before writing the page.
-`
-          + out({ batch: result, pages: doc.pages }) };
+        return { previews, text: `Draft saved to ${rel(p, file)}. Use these previews and the actual layout when building the page.\n`
+          + out({ previews, pages: doc.pages }) };
       }
       case 'status': {
         const docs = await exec('doc.list');
@@ -254,19 +289,7 @@ function initDesign(o) {
         const params = {};
         if (body.ids) params.ids = body.ids;
         if (body.scale) params.scale = Math.max(0.1, Math.min(4, Number(body.scale)));
-        const r = body.ui ? await call('ui.screenshot', {}) : await call('ui.render', params);
-        if (!r?.data) throw new Error('nothing to render (select layers or pass ids of frames)');
-        const dir = path.join(p, '.czek', 'screenshots');
-        const name = `design-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`;
-        const png = Buffer.from(r.data, 'base64');
-        fs.mkdirSync(dir, { recursive: true });
-        let file;
-        for (let n = 1; ; n++) {
-          file = path.join(dir, `${name}${n === 1 ? '' : '-' + n}.png`);
-          try { fs.writeFileSync(file, png, { flag: 'wx' }); break; }
-          catch (error) { if (error.code !== 'EEXIST') throw error; }
-        }
-        return { text: `Screenshot saved: ${rel(p, file)} (absolute: ${file})${r.width ? `, ${r.width}x${r.height}` : ''}.`, png: file };
+        return renderFile(p, params, body.ui);
       }
       case 'open': {
         if (!body.path) throw new Error('path required (a .figcraft, .fig, .svg, .penpot, .sketch or image inside the project)');

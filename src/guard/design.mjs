@@ -21,12 +21,17 @@ const parseJson = (v, what) => {
 /** @param {{ designUrl?: () => string|undefined, visionUrl?: () => string|undefined }} o */
 export function designTool(plug, ctx, o = {}) {
   const z = plug.tool.schema;
+  const layer = z.object({
+    name: z.string().optional(), x: z.number(), y: z.number(), width: z.number(), height: z.number(),
+    color: z.string(), text: z.string().optional(), size: z.number().optional(), font: z.string().optional(),
+  });
+  const board = z.object({ height: z.number(), background: z.string(), layers: z.array(layer) });
   return plug.tool({
     description: [
       'Design on the czek-ai canvas: FigCraft, a full Figma-like editor (frames, auto layout, components and variants, styles, variables, vector networks, prototypes, Developer Mode code export) shown in a panel next to this chat. The user sees every change live and can edit too.',
       'Actions:',
-      '- draft (name, layout): draw an original responsive concept into a new blank FigCraft file in one call. layout is a JSON object with desktop and mobile boards. Each board: {height, background:"#RRGGBB", layers:[{name,x,y,width,height,color:"#RRGGBB",text?,size?,font?}]}. A layer with text is editable typography, otherwise a coloured rectangle. Coordinates are relative to its board (1440 and 390 wide). Supply real headings, calls to action and all important sections. Use the resulting frame IDs with screenshot.',
-      '- status: open documents, the project design files and the active page outline (ids, names, types, text). Call it first.',
+      '- draft (name, desktop, mobile): start a new responsive concept and render both boards automatically. Pass desktop and mobile as objects. Coordinates are relative to the 1440 px and 390 px boards. Use #RRGGBB colours and include actual headings and a primary action. Layers with text are editable type, other layers are shapes.',
+      '- status: inspect open documents and their outline when continuing an existing design.',
       '- commands (filter): find commands and their params, e.g. filter "node.", "layout", "component", "text", "inspect.code", "template".',
       '- run (command, params): run one FigCraft command, e.g. node.create {type:"frame", name, x, y, width, height, props:{fill, layout:{mode:"vertical"}, gap, padding}}, node.set {ids, props}, file.newFromTemplate {template}, component.create, instance.create, inspect.code {id, language:"html"|"react"|"css"}, inspect.designContext.',
       '- batch (commands: [{command, params, as?}], label): several commands as one undo step; later steps refer to earlier results with {"$ref": "name"}.',
@@ -41,7 +46,9 @@ export function designTool(plug, ctx, o = {}) {
       command: z.string().optional().describe('run: the FigCraft command id, e.g. "node.create".'),
       params: z.string().optional().describe('run/raw: the command parameters as a JSON object string, e.g. {"type":"frame","width":390,"height":844}.'),
       commands: z.string().optional().describe('batch: JSON array of steps [{"command":"node.create","as":"card","params":{…}}, …].'),
-      layout: z.string().optional().describe('draft: object as JSON with desktop and mobile boards. Each board has height, background and layers; see tool description.'),
+      desktop: board.optional().describe('draft: desktop board, 1440 px wide.'),
+      mobile: board.optional().describe('draft: phone board, 390 px wide.'),
+      layout: z.string().optional().describe('Legacy draft input. Prefer desktop and mobile objects.'),
       label: z.string().optional().describe('batch: undo step name.'),
       filter: z.string().optional().describe('commands: text to look for in command ids and labels.'),
       id: z.union([z.number(), z.string()]).optional().describe('inspect: a layer id.'),
@@ -65,7 +72,13 @@ export function designTool(plug, ctx, o = {}) {
         const body = { dir, command: args.command, label: args.label, filter: args.filter, id: args.id, depth: args.depth, outline: args.outline, scale: args.scale, template: args.template, name: args.name, path: args.path, method: args.method };
         body.params = parseJson(args.params, 'params');
         body.commands = parseJson(args.commands, 'commands');
-        body.layout = parseJson(args.layout, 'layout');
+        if (a === 'draft') {
+          if (args.desktop || args.mobile) body.layout = { desktop: args.desktop, mobile: args.mobile };
+          else body.layout = parseJson(args.layout, 'layout');
+          if (!body.layout?.desktop || !body.layout?.mobile) {
+            return 'design draft failed: pass both desktop and mobile objects with height, background and layers.';
+          }
+        }
         body.ids = parseJson(args.ids, 'ids');
         body.fields = parseJson(args.fields, 'fields');
         const r = await callDesign(url, a, body);

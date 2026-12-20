@@ -20,13 +20,25 @@ const criteria = [
   [/game|hru|hra |bludiště|bludiste/i, 'Exercise input, a real win or loss, and restart. Verify reset state.']
 ];
 const clip = s => Array.from(String(s).replace(/[<>\x00-\x1f]/g,' ')).slice(0,96).join('');
-export function acceptance(messages) {
+// Only carry a request across a continuation that adds no new instructions.
+export function isContinuation(text) {
+  return /^(?:(?:please\s+)?(?:continue|keep going|go on|carry on)(?:\s+(?:with (?:it|the (?:task|request))|from where you left off|working))?|(?:pros[ií]m\s+)?(?:pokra[cč]uj(?:te)?(?:\s+d[aá]l)?|pracuj d[aá]l|jedeme d[aá]l|d[aá]l))[\s.!…]*$/iu.test(text.trim());
+}
+function requestIn(messages, end, isInternal) {
+  for (let i = end - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m?.info?.role !== 'user') continue;
+    const text = (m.parts || []).filter(p => p.type === 'text' && !p.synthetic).map(p => p.text || '').join('\n').trim();
+    if (!text || isInternal(text) || isContinuation(text)) continue;
+    return { start: i, text };
+  }
+  return null;
+}
+export function acceptance(messages, { isInternal = () => false } = {}) {
   if (!Array.isArray(messages) || process.env.CZEK_REVIEW === '0') return;
-  let start = messages.length - 1;
-  while (start >= 0 && messages[start]?.info?.role !== 'user') start--;
-  if (start < 0) return;
-  const ask = (messages[start].parts || []).filter(p=>p.type==='text' && !p.synthetic).map(p=>p.text).join('\n');
-  if (!ask.trim()) return;
+  const request = requestIn(messages, messages.length, isInternal);
+  if (!request) return;
+  const { start, text: ask } = request;
   const checks = new Map();
   let edits = 0, todos = [], target, visual = false;
   for (let i=start+1;i<messages.length;i++) {

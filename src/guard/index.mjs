@@ -1,5 +1,5 @@
 import { inspectPage } from './render-check.mjs';
-import { acceptance } from './acceptance.mjs';
+import { acceptance, isContinuation } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
 // Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako plugin → tady smí být jen jeden export.
 import path from 'node:path';
@@ -425,14 +425,16 @@ export const CzekGuard = async (ctx, options) => {
         // again…") jinak nastavil action=true a odpověď „Hotovo…“ spustila falešné promised (běh 0715)
         const fromGuard = !!said && (guardSent.get(input.sessionID) || []).some((g) => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
         const ownText = fromGuard || said.startsWith('You answered as if') || /^(You announced|Your previous reply|The model stopped|The project still|The conversation was compacted|You left part of the task|czek-ai loop, round)/.test(said) || said.startsWith(WEB_PREFIX) || said.startsWith(RESCUE_PREFIX);
-        if (said && !ownText) {
+        if (said && !ownText && !isContinuation(said)) {
           canvasDue.delete(input.sessionID);
-          const website = /web|site|landing|portfolio|homepage|str[aá]nk|framer/i.test(said);
-          const creation = /build|creat|design|from scratch|new |vytvo[řr]|navrh|od nuly|nov[ýáéou]|p[řr]ed[ěe]l/i.test(said);
+          const website = /\b(?:web(?:site|ový|ovou)?|site|landing|portfolio|homepage|framer)(?![\p{L}\p{N}_])|str[aá]nk/iu.test(said);
+          const creation = /\b(?:build|create|redesign|generate|make|develop|from scratch)\b|vytvo[řr]|navrhni|od nuly|p[řr]ed[ěe]lej/i.test(said);
           const wantsCanvas = /figcraft|pl[aá]tn|canvas|mockup|wireframe/i.test(said);
           const skipsCanvas = /bez (?:pl[aá]tna|figcraftu?|n[aá]vrhu)|nepou[zž][ií]vej (?:figcraft|pl[aá]tno)|(?:no|skip|without|avoid|don.t use|do not use) (?:the )?(?:canvas|figcraft|design)|code only|jen k[oó]d/i.test(said);
-          if (tools.design && presets[input.agent]?.id === 'web-design'
-            && !skipsCanvas && (wantsCanvas || (website && creation))) {
+          const defaultAgent = !input.agent || input.agent === 'build';
+          const webPreset = presets[input.agent]?.id === 'web-design';
+          if (tools.design && !skipsCanvas && (defaultAgent || webPreset)
+            && ((website && creation) || (wantsCanvas && (creation || webPreset)))) {
             canvasDue.set(input.sessionID, { reminded: false });
             if (canvasDue.size > 200) canvasDue.delete(canvasDue.keys().next().value);
           }
@@ -450,7 +452,11 @@ export const CzekGuard = async (ctx, options) => {
           }
         }
         if (said && !ownText) askOf.set(input.sessionID, { action: ACTION_ASK.test(said), tool: false, sent: false });
-        if (said && !ownText && !said.startsWith(LOOP_PREFIX)) { webTurn.set(input.sessionID, { at: Date.now() - 1500, text: said, rounds: 0, last: '', running: false }); if (webTurn.size > 200) webTurn.delete(webTurn.keys().next().value); }
+        if (said && !ownText && !said.startsWith(LOOP_PREFIX)) {
+          const previous = isContinuation(said) ? webTurn.get(input.sessionID) : null;
+          webTurn.set(input.sessionID, { at: previous?.at ?? Date.now() - 1500, text: previous?.text ?? said, rounds: 0, last: '', running: false });
+          if (webTurn.size > 200) webTurn.delete(webTurn.keys().next().value);
+        }
         if (askOf.size > 200) askOf.delete(askOf.keys().next().value);
         // smyčka /ralph: příkaz ji spustí, /ralph-stop nebo jakákoli další zpráva uživatele ukončí
         const loop = said.includes(STOP_TAG) ? null : parseRalph(said);
@@ -491,9 +497,13 @@ export const CzekGuard = async (ctx, options) => {
       }
     },
     // staré dlouhé výstupy nástrojů v dotazu zkrátit (trim.mjs), ať OpenCode nemusí shrnovat celou historii
-    'experimental.chat.messages.transform': async (_input, output) => {
+    'experimental.chat.messages.transform': async (input, output) => {
+      const guardNotes = guardSent.get(input?.sessionID) || [];
+      acceptance(output?.messages, {
+        isInternal: text => text.startsWith(WEB_PREFIX) || text.startsWith(RESCUE_PREFIX)
+          || guardNotes.some(note => text === note.text),
+      });
       const r = trimToolOutputs(output?.messages);
-      acceptance(output?.messages);
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)
@@ -534,6 +544,9 @@ export const CzekGuard = async (ctx, options) => {
       const a = input?.sessionID ? presetOf.get(input.sessionID) : null;
       const p = a ? presets[a] : null;
       if (p) output.system.push(presetBlock(p));
+      if (canvasDue.has(input.sessionID)) {
+        output.system.push('For this website or canvas request, use design draft with desktop and mobile boards before implementation. Use the actual headings, visual hierarchy and primary action. If continuing an existing design, make the changes with design batch. Use the saved previews and implement the chosen composition in the requested stack.');
+      }
       // přidané presety (kombinace): každý svůj blok, primární při rozporu vyhrává; duplicita primárního se přeskočí
       if (input?.sessionID) {
         const extra = extrasOf(loadExtras(extrasFile), input.sessionID, extrasAdopted).filter((x) => x !== a && presets[x]);

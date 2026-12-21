@@ -1248,13 +1248,20 @@ setInterval(async () => {
   }
   ocWatchBusySince = 0;
   ocWatchBusy = true;
+  const resetProbeState = () => { ocBlankSince = 0; ocLoadSince = 0; ocNoReplySince = 0; ocHealthySince = 0; ocFrozenStreak = 0; };
   try {
     if (quitting || settings.ocAutoRecover === false || !ocWin || ocWin.isDestroyed()) {
       ocWatchLog('guard', quitting ? 'app končí' : (settings.ocAutoRecover === false ? 'ocAutoRecover=false' : (!ocWin ? 'bez okna' : 'okno zničeno')));
-      ocBlankSince = 0; ocLoadSince = 0; ocNoReplySince = 0; ocHealthySince = 0; ocFrozenStreak = 0;
+      resetProbeState();
       return;
     }
-    if (ocWin.webContents.isLoading()) {
+    const win = ocWin;
+    const wc = win.webContents;
+    const url = wc.getURL();
+    const loading = wc.isLoading();
+    const isCurrent = () => !quitting && settings.ocAutoRecover !== false && ocWin === win && !win.isDestroyed() && wc.getURL() === url && wc.isLoading() === loading;
+    const recoverChecked = (why, opts = {}) => recoverBlank(why, { ...opts, isCurrent });
+    if (loading) {
       ocBlankSince = 0; ocNoReplySince = 0;
       if (!ocLoadSince) ocLoadSince = Date.now();
       const ls = Math.round((Date.now() - ocLoadSince) / 1000);
@@ -1271,7 +1278,8 @@ setInterval(async () => {
       let frozen = false;
       let serverStall = false; // IT 41: probe time out + neodpovídající server → vinný je server, ne renderer
       if (ls >= 45) {
-        const pr = await ocProbeLen(ocWin.webContents);
+        const pr = await ocProbeLen(wc);
+        if (!isCurrent()) { resetProbeState(); return; }
         if (pr === -2) {
           ocFrozenStreak++;
           logLine(`[opencode] hlídač stránky: renderer neodpovídá při načítání (${ocFrozenStreak}× timeout, načítá se už ${ls} s)`);
@@ -1281,6 +1289,7 @@ setInterval(async () => {
           // odpovídá → renderer je fakt zmrazený (IT 36); neodpovídá → restart serveru, renderer chráníme.
           if (it39FrozenConfirmed(ocFrozenStreak)) {
             const srvAlive = await ocServerAlive(3000).catch(() => false);
+            if (!isCurrent()) { resetProbeState(); return; }
             const verdict = it41FrozenVerdict(ocFrozenStreak, srvAlive);
             if (verdict === 'server-stall') serverStall = true;
             else if (verdict === 'frozen') frozen = true;
@@ -1292,7 +1301,7 @@ setInterval(async () => {
         // recoverBlank bez frozen eskaluje na restart serveru (ocServerAlive uvnitř je false).
         ocLoadSince = 0; ocFrozenStreak = 0;
         logLine(`[opencode] hlídač stránky: renderer neodpovídá při načítání (${ls} s), ale server také ne → renderer necháváme na pokoji, obnova přes restart serveru`);
-        recoverBlank(`hlídač stránky: server neodpovídá při načítání ${ls} s`).catch(() => {});
+        recoverChecked(`hlídač stránky: server neodpovídá při načítání ${ls} s`).catch(() => {});
         return;
       }
       if (frozen) {
@@ -1306,14 +1315,14 @@ setInterval(async () => {
         ocLastFrozenAt = Date.now();
         ocLoadSince = 0; ocFrozenStreak = 0;
         logLine(`[opencode] hlídač stránky: renderer zmrazen při načítání (${ls} s) → obnova recreate rendereru`);
-        recoverBlank(`hlídač stránky: zmrazený renderer při načítání ${ls} s`, { frozen: true }).catch(() => {});
+        recoverChecked(`hlídač stránky: zmrazený renderer při načítání ${ls} s`, { frozen: true }).catch(() => {});
         return;
       }
       // IT 32: práh 120 → 90 s (legitimní nabití max ~52 s z app-start-time; i když 90 s reloadne pomalé
       // legitimní nabití, přenačtení na teplem serveru dobehne) a po reloadu, který hang nepřešel, jen 60 s –
       // escalace na restart serveru musí stihnout okno testu (240 s), jinak reload zůstane slepou uličkou.
       const loadLimit = it32ReloadDidntHelp(ocLastFix) ? 60 : 90;
-      if (ls >= loadLimit) { ocLoadSince = 0; ocFrozenStreak = 0; recoverBlank(`hlídač stránky: načítání trvá ${ls} s`).catch(() => {}); }
+      if (ls >= loadLimit) { ocLoadSince = 0; ocFrozenStreak = 0; recoverChecked(`hlídač stránky: načítání trvá ${ls} s`).catch(() => {}); }
       return;
     }
     ocLoadSince = 0; ocFrozenStreak = 0;
@@ -1321,11 +1330,11 @@ setInterval(async () => {
     let err = '';
     try {
       len = await Promise.race([
-        ocWin.webContents.executeJavaScript(OC_TEXT_PROBE_JS).catch((e) => { err = String((e && e.message) || e); return -1; }),
+        wc.executeJavaScript(OC_TEXT_PROBE_JS).catch((e) => { err = String((e && e.message) || e); return -1; }),
         new Promise((r) => setTimeout(() => r(-2), 8000)),
       ]);
     } catch (e) { len = -1; err = String((e && e.message) || e); }
-    if (!ocWin || ocWin.isDestroyed()) return;
+    if (!isCurrent()) { resetProbeState(); return; }
     if (len === -1 || len === -2) {
       // renderer neodpovídá: -2 = timeout 8 s (zamrzlý renderer), -1 = executeJavaScript hodil chybu.
       // 10 s → diagnostický řádek (s chybovou zprávou), 45 s → obnovit (tentýž práh jako ocHangSince výše).
@@ -1335,7 +1344,7 @@ setInterval(async () => {
       if (ns >= 10 && Date.now() - ocDiagAt > 60000) { ocDiagAt = Date.now(); logLine(`[opencode] hlídač stránky: renderer neodpovídá (${len === -2 ? 'timeout 8 s' : 'chyba: ' + (err || '?').slice(0, 100)}) už ${ns} s`); }
       // IT 36: -2 (timeout executeJavaScript) = zmrazené hlavní vlákno → obnova musí renderer znovuvytvořit
       // (crash + root), loadURL/reload v tom stavu necommitne; -1 (chyba IPC) necháváme jako dosud (reload).
-      if (ns >= 45) { ocNoReplySince = 0; recoverBlank(`hlídač stránky: renderer neodpovídá ${ns} s (${len === -2 ? 'timeout' : 'chyba'})`, { frozen: len === -2 }).catch(() => {}); }
+      if (ns >= 45) { ocNoReplySince = 0; recoverChecked(`hlídač stránky: renderer neodpovídá ${ns} s (${len === -2 ? 'timeout' : 'chyba'})`, { frozen: len === -2 }).catch(() => {}); }
       return;
     }
     ocNoReplySince = 0;
@@ -1361,8 +1370,8 @@ setInterval(async () => {
     const secs = Math.round((Date.now() - ocBlankSince) / 1000);
     if (!ocRecoverInflight) {
       ocRecoverInflight = true;
-      recoverBlank(`hlídač stránky: prázdná ${secs} s`)
-        .then((r) => { if (it67RecoverProceeds(r)) ocBlankSince = 0; })
+      recoverChecked(`hlídač stránky: prázdná ${secs} s`)
+        .then((r) => { if (it67RecoverProceeds(r) && isCurrent()) ocBlankSince = 0; })
         .catch(() => {})
         .finally(() => { ocRecoverInflight = false; });
     }

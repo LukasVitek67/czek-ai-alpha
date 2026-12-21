@@ -2578,12 +2578,13 @@ function rememberUpdate(rel) {
   settings.updateAvail = { version: rel.version }; saveSettings();
   logLine('[update] karta v okně: nová czek-ai', rel.version, '| body:', (rel.highlights || []).join(' · ') || '–');
 }
-// Kontrola 30 s po startu, pak každou hodinu; dotaz na GitHub nejvýš jednou za 6 h (i přes restarty a spánek PC)
+// Kontrola 10 s po startu, pak každých 5 min; dotaz na GitHub nejvýš jednou za 15 min (i přes restarty a spánek PC)
+const UPDATE_INTERVAL_MS = 15 * 60000;
 if (UPDATE_KIND) app.whenReady().then(() => {
   const known = () => settings.updateAvail?.version && upgrade.cmp(settings.updateAvail.version, VERSION) > 0;
-  const due = () => known() || Date.now() - (settings.updateCheckedAt || 0) > 6 * 3600000;
-  setTimeout(() => { if (due()) releaseCheck(); }, Number(process.env.CZEK_UPDATE_DELAY_MS) || 30000);
-  setInterval(() => { if (Date.now() - (settings.updateCheckedAt || 0) > 6 * 3600000) releaseCheck(); }, 3600000);
+  const due = () => known() || Date.now() - (settings.updateCheckedAt || 0) > UPDATE_INTERVAL_MS;
+  setTimeout(() => { if (due()) releaseCheck(); }, Number(process.env.CZEK_UPDATE_DELAY_MS) || 10000);
+  setInterval(() => { if (Date.now() - (settings.updateCheckedAt || 0) > UPDATE_INTERVAL_MS) releaseCheck(); }, 5 * 60000);
 });
 ipcMain.handle('app:update', () => {
   if (DEV_DIR) return devPending ? { dev: true, current: devPending.head, version: devPending.up, subject: devPending.subject.slice(0, 80) } : null;
@@ -2933,6 +2934,18 @@ const freellmGateway = require('./freellmGateway');
 const panel = require('./panelMain').createPanel({
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
   dataDir: () => DATA(), checkUpdate: () => releaseCheck(true),
+  pendingUpdate: () => (relPending ? { version: relPending.version, ready: true } : relAvail ? { version: relAvail.version, page: relAvail.page, ready: false } : null),
+  applyUpdate: () => {
+    if (INSTALLED) {
+      if (!relPending || !fs.existsSync(relPending.file)) { relPending = null; return { ok: false }; }
+      logLine('[update] tichá instalace (z nastavení)', relPending.version, relPending.file);
+      require('child_process').spawn(relPending.file, releaseUpdate.installArgs(), { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      setTimeout(() => app.quit(), 300);
+      return { ok: true, installing: true };
+    }
+    if (relAvail?.page) { shell.openExternal(relAvail.page); logLine('[update] otevřena stránka vydání (z nastavení)', relAvail.version); return { ok: true, opened: true }; }
+    return { ok: false };
+  },
   localAiStatus: localStrata.status,
   freellmStatus: () => freellmGateway.status({ userData: app.getPath('userData'), appPath: app.getAppPath(), offline: SKIP_NET }),
   freellmStart: () => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }),

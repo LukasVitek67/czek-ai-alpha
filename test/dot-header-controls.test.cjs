@@ -3,10 +3,13 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const src=fs.readFileSync(require.resolve('../src/ocPreload.js'),'utf8');
 test('both top buttons close on the second click; native browser hides its view',()=>{
   for(const [section,name,key] of [['initBrowserDock','br','czek-br-open'],['initFigcraftDock','fc','czek-fc-open']]){
-    const slice=src.split('function '+section+'()')[1], hit=slice.match(/btn\.addEventListener\('click', [^\n]+/);
+    const slice=src.split('function '+section+'()')[1];
+    const start=slice.indexOf("btn.addEventListener('click',");
+    const end=slice.indexOf("close.addEventListener('click',",start);
+    assert.ok(start>=0&&end>start);
     const events=[]; let click, shown=false;
-    const c={btn:{addEventListener(_,fn){click=fn}},document:{documentElement:{classList:{contains:k=>k===key&&shown}}},open:()=>{events.push('open');shown=true},hide:()=>{events.push('hide');shown=false},isOpen:()=>shown,ipcRenderer:{invoke:()=>Promise.resolve()},apply(){}};
-    vm.runInNewContext(hit[0],c);click();click();assert.deepEqual(events,['open','hide']);
+    const c={browserStateVersion:0,btn:{addEventListener(_,fn){click=fn}},document:{documentElement:{classList:{contains:k=>k===key&&shown}}},open:()=>{events.push('open');shown=true},hide:()=>{events.push('hide');shown=false},isOpen:()=>shown,ipcRenderer:{invoke:()=>Promise.resolve()},apply(){}};
+    vm.runInNewContext(slice.slice(start,end),c);click();click();assert.deepEqual(events,['open','hide']);
     assert.ok(!src.includes('html.'+key+' [data-czek-'+name+'-btn]{display:none}'));
   }
   assert.match(src,/if \(!isOpen\(\) \|\| dragging\) \{ ipcRenderer.send\('br:rect', \{ open: false \}/);

@@ -12,7 +12,7 @@ const s=fs.readFileSync(require.resolve('../src/ocPreload.js'),'utf8');
 function section(first,last){const a=s.indexOf(first);const b=s.indexOf(last,a);assert.ok(a>=0&&b>a);return s.slice(a,b)}
 const parts=[section('const FC_CSS =','// Okno bez horn'),section('function initFigcraftDock()','// ------------------------------------------------------------ Prohl'),section('const BR_CSS =','// ------------------------------------------------------------ Vlo')];
 const html='<!doctype html><html lang="cs"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:14px system-ui}header{height:50px;background:#ddd}header .grid{display:grid;grid-template-columns:1fr auto 1fr;height:50px;align-items:center;padding:0 12px}.right{display:flex;justify-content:flex-end;align-items:center}.right>div{display:flex;align-items:center;gap:6px}aside{width:280px;background:#eee;min-height:400px}main{position:absolute;left:286px;top:82px}.dock-title{margin:0;height:24px;overflow:hidden;white-space:nowrap}button{min-height:22px}</style><header><div class="grid"><div><button>Back</button><button>Next</button></div><div></div><div class="right"><div><button aria-controls="terminal-panel" aria-expanded="false">Native</button><button>Panels</button></div></div></div></header><aside data-component="sidebar-nav-desktop"></aside><main><button class="dock-title" data-session-title>OpenCode regression fixture</button></main></html>';
-const pre='const el=(tag,cls,txt)=>{const e=document.createElement(tag); if(cls)e.className=cls;if(txt)e.textContent=txt;return e};const T=k=>k;const emitted=[];const listeners={};let finishCanvas;const ipcRenderer={on(k,fn){listeners[k]=fn},invoke(k){return k==="fc:url" ? new Promise(ok=>{finishCanvas=ok}) : Promise.resolve(null)},send(...x){emitted.push(x)}};';
+const pre='const el=(tag,cls,txt)=>{const e=document.createElement(tag); if(cls)e.className=cls;if(txt)e.textContent=txt;return e};const T=k=>k;const emitted=[];const listeners={};let finishCanvas,finishBrowser;const ipcRenderer={on(k,fn){listeners[k]=fn},invoke(k){return k==="fc:url" ? new Promise(ok=>{finishCanvas=ok}) : k==="br:state" ? new Promise(ok=>{finishBrowser=ok}) : Promise.resolve(null)},send(...x){emitted.push(x)}};';
 let timer;
 app.whenReady().then(async()=>{
  timer=setTimeout(()=>{console.error('UI harness timeout');app.exit(1)},40000);
@@ -98,10 +98,23 @@ app.whenReady().then(async()=>{
     checks.canvasLostCaptureRestoresFrame=firstFrame.style.pointerEvents==='';
     dragCanvas('pointerdown',24); dragCanvas('pointerup',24);
     checks.canvasReleaseRestoresFrame=firstFrame.style.pointerEvents==='';
+    $('.fc-x').click(); b.click();
+    const pendingBrowser=finishBrowser;
+    const address=$('.br-url');
+    listeners['br:state'](null,{url:'https://example.test/actual'});
+    pendingBrowser({url:'https://example.test/old'});
+    await Promise.resolve();
+    checks.browserKeepsNewAddress=address.value==='https://example.test/actual';
+    b.click(); b.click();
+    const freshBrowser=finishBrowser;
+    freshBrowser({url:'https://example.test/reopened'});
+    await Promise.resolve();
+    checks.browserUsesFreshSnapshot=address.value==='https://example.test/reopened';
+    b.click(); f.click();
     return {checks, debug:window.browserDebug};
    })()
   `);
-  assert.equal(Object.keys(facts.checks).length,26,JSON.stringify(facts));
+  assert.equal(Object.keys(facts.checks).length,28,JSON.stringify(facts));
   for(const [name,value] of Object.entries(facts.checks)) assert.equal(value,true,name+' '+JSON.stringify(facts.debug));
   win.setContentSize(640,800);
   const compact=await win.webContents.executeJavaScript(`

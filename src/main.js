@@ -2947,7 +2947,7 @@ const panel = require('./panelMain').createPanel({
     return { ok: false };
   },
   localAiStatus: localStrata.status,
-  freellmStatus: () => freellmGateway.status({ userData: app.getPath('userData'), appPath: app.getAppPath(), offline: SKIP_NET }),
+  freellmStatus: () => freellmGateway.status({ userData: app.getPath('userData'), appPath: app.getAppPath(), offline: !!process.env.ZDARMA_SKIP_NET }),
   freellmStart: () => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }),
   freellmStop: () => freellmGateway.stop((m) => logLine(m)),
   async refreshChatProviders() {
@@ -3956,9 +3956,6 @@ process.on('unhandledRejection', (e) => { try { logLine('[app] nezachycené odm�
 app.whenReady().then(async () => {
   if (!gotLock) return;
   logLine('[app] start', VERSION, process.execPath);
-  if (!SKIP_NET && (settings.providers?.freellmapi?.autoStart === true || (settings.providers?.freellmapi?.key && settings.providers?.freellmapi?.autoStart !== false))) {
-    setTimeout(() => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }).catch(() => {}), 800).unref?.();
-  }
   if (DEV_DIR) {
     if (!process.argv.includes('--dev-updated')) {
       const logs = path.join(app.getPath('userData'), 'logs');
@@ -3971,6 +3968,9 @@ app.whenReady().then(async () => {
     logLine('[dev] verze ze zdrojáků', (await devUpdate.git(DEV_DIR, ['rev-parse', '--short', 'HEAD'])).out, DEV_DIR);
   }
   loadSettings();
+  if (!process.env.ZDARMA_SKIP_NET && (settings?.providers?.freellmapi?.autoStart === true || (settings?.providers?.freellmapi?.key && settings?.providers?.freellmapi?.autoStart !== false))) {
+    setTimeout(() => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }).catch(() => {}), 800).unref?.();
+  }
   setLocalToolDirs();
   // Příkazová řádka (pro Clauda / skripty, bez okna): --keys-file=<cesta> uloží cestu, --export-keys=<soubor>
   // zapíše klíče do souboru, --import-keys=<soubor> z něj doplní chybějící. Pak konec.

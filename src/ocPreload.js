@@ -1544,8 +1544,9 @@ function initBrowserDock() {
     const r = view.getBoundingClientRect();
     ipcRenderer.send('br:rect', { open: true, x: r.left, y: r.top, w: r.width, h: r.height });
   };
-  const open = () => { root.classList.remove('czek-fc-open'); fcBtn()?.setAttribute('aria-pressed','false'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
-  const hide = () => { root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
+  let browserStateVersion = 0;
+  const open = () => { ++browserStateVersion; root.classList.remove('czek-fc-open'); fcBtn()?.setAttribute('aria-pressed','false'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
+  const hide = () => { ++browserStateVersion; root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
   const apply = (s) => {
     if (!s) return;
     if (document.activeElement !== url) url.value = s.url && s.url !== 'about:blank' ? s.url : '';
@@ -1577,7 +1578,14 @@ function initBrowserDock() {
     reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
   };
   btn.setAttribute('aria-pressed','false');
-  btn.addEventListener('click', () => { if (isOpen()) { hide(); return; } open(); ipcRenderer.invoke('br:state').then(apply).catch(() => {}); });
+  btn.addEventListener('click', () => {
+    if (isOpen()) { hide(); return; }
+    open();
+    const version = browserStateVersion;
+    ipcRenderer.invoke('br:state').then((state) => {
+      if (isOpen() && version === browserStateVersion) apply(state);
+    }).catch(() => {});
+  });
   close.addEventListener('click', () => { hide(); btn.focus(); });
   back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
   reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
@@ -1592,7 +1600,7 @@ function initBrowserDock() {
   });
   done.addEventListener('click', () => ipcRenderer.send('br:done'));
   ipcRenderer.on('br:show', (_e, s) => { open(); apply(s); });
-  ipcRenderer.on('br:state', (_e, s) => apply(s));
+  ipcRenderer.on('br:state', (_e, s) => { if (s) { ++browserStateVersion; apply(s); } });
   ipcRenderer.on('br:external', () => notice(T('oc.brExternal')));
   // „Pokračovat přes Google“ na Frameru v panelu → rovnou přihlášení účtu v prohlížeči
   ipcRenderer.on('br:framer-login', () => frSignIn());

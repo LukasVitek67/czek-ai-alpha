@@ -1,0 +1,301 @@
+{
+ "at": "2026-12-19",
+ "source": "tools/skill-bench",
+ "skills": {
+  "code": {
+   "tasks": [
+    "code-interp",
+    "code-break",
+    "code-pack"
+   ],
+   "models": {
+    "gemini-3.6-flash": 0.516,
+    "gpt-oss-120b": 0.344,
+    "glyph-cluster": 0.341,
+    "gemini-3.8-flash": 0.34,
+    "deepseek-v4.1-flash-1214-free": 0.261,
+    "gemini-3.5-flash-lite": 0.23,
+    "nemotron-3.5-super-vl": 0.141,
+    "glm-4.7-flash": 0.094,
+    "ministral-3b-2512": 0.058,
+    "solar-mini-4-5-free": 0.05,
+    "nemotron-3.5-lightning-30b-a3b": 0.048,
+    "inkling-2-mini": 0.047,
+    "ministral-8b-2512": 0.043,
+    "codestral-2508": 0.034,
+    "ministral-14b-2512": 0.034,
+    "gemini-3.1-flash-lite": 0.03,
+    "laguna-xs-2.1": 0.01,
+    "glm-5.3-flash-free": 0.007,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.007,
+    "qwen3.8-27b": 0.007,
+    "voxtral-small-2507": 0.007
+   }
+  },
+  "reverse": {
+   "tasks": [
+    "reverse-vm",
+    "reverse-format",
+    "reverse-cipher"
+   ],
+   "models": {
+    "glyph-cluster": 0.434,
+    "deepseek-v4.1-flash-1214-free": 0.289,
+    "glm-5.3-flash-free": 0.171,
+    "gemini-3.5-flash-lite": 0.083,
+    "codestral-2508": 0.037,
+    "gemini-3.1-flash-lite": 0.022,
+    "voxtral-small-2507": 0.02,
+    "ministral-14b-2512": 0.018,
+    "qwen3.8-27b": 0.008,
+    "ministral-3b-2512": 0.007,
+    "nemotron-3.5-lightning-30b-a3b": 0.004,
+    "solar-mini-4-5-free": 0.004,
+    "ministral-8b-2512": 0.003,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.003
+   }
+  },
+  "cad": {
+   "tasks": [
+    "cad-bracket",
+    "cad-gear",
+    "cad-design",
+    "cad-manifold"
+   ],
+   "models": {
+    "gemini-3.8-flash": 0.731,
+    "deepseek-v4.1-flash-1214-free": 0.679,
+    "glyph-cluster": 0.679,
+    "gemini-helium": 0.515,
+    "gemini-3.5-flash-lite": 0.441,
+    "gpt-oss-120b": 0.231,
+    "solar-mini-4-5-free": 0.218,
+    "gemini-3.1-flash-lite": 0.204,
+    "intellect-4": 0.166,
+    "codestral-2508": 0.132,
+    "gpt-oss-20b": 0.115,
+    "nemotron-3.5-lightning-30b-a3b": 0.115,
+    "nemotron-3.5-super-vl": 0.115,
+    "qwen3.8-27b": 0.066,
+    "ministral-14b-2512": 0.064,
+    "voxtral-small-2507": 0.058,
+    "laguna-xs-2.1": 0.053,
+    "ministral-8b-2512": 0.036,
+    "ministral-3b-2512": 0.023,
+    "glm-5.3-flash-free": 0.013,
+    "inkling-2-mini": 0.013,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.013
+   }
+  },
+  "model3d": {
+   "tasks": [
+    "mesh-mug",
+    "mesh-knot",
+    "mesh-cross"
+   ],
+   "models": {
+    "gemini-3.5-flash-lite": 0.469,
+    "glyph-cluster": 0.447,
+    "gpt-oss-120b": 0.445,
+    "gemini-3.1-flash-lite": 0.369,
+    "deepseek-v4.1-flash-1214-free": 0.286,
+    "nemotron-3.5-super-vl": 0.286,
+    "voxtral-small-2507": 0.064,
+    "laguna-xs-2.1": 0.006,
+    "codestral-2508": 0,
+    "glm-5.3-flash-free": 0,
+    "inkling-2-mini": 0,
+    "ministral-14b-2512": 0,
+    "ministral-3b-2512": 0,
+    "ministral-8b-2512": 0,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0,
+    "qwen3.8-27b": 0,
+    "solar-mini-4-5-free": 0
+   }
+  },
+  "organic": {
+   "tasks": [
+    "organic-hand",
+    "organic-elephant"
+   ],
+   "models": {
+    "glyph-cluster": 0.678,
+    "inkling-2-mini": 0.542,
+    "deepseek-v4.1-flash-1214-free": 0.476,
+    "gemini-3.5-flash-lite": 0.258,
+    "solar-mini-4-5-free": 0.226,
+    "intellect-4": 0.225,
+    "nemotron-3.5-super-vl": 0.153,
+    "glm-4.5-flash": 0.11,
+    "gemini-helium": 0.07,
+    "nemotron-3.5-lightning-30b-a3b": 0.07,
+    "flint-v1.1": 0.068,
+    "gemini-3.1-flash-lite": 0.067,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.064,
+    "gpt-oss-120b": 0.063,
+    "codestral-2508": 0.059,
+    "voxtral-small-2507": 0.053,
+    "qwen3.8-27b": 0.045,
+    "ministral-3b-2512": 0.04,
+    "ministral-8b-2512": 0.038,
+    "ministral-14b-2512": 0.028,
+    "laguna-xs-2.1": 0.015,
+    "glm-5.3-flash-free": 0.014
+   }
+  },
+  "writing": {
+   "tasks": [
+    "write-sonet",
+    "write-story"
+   ],
+   "models": {
+    "deepseek-v4.1-flash-1214-free": 0.55,
+    "glyph-cluster": 0.498,
+    "glm-5.3-flash-free": 0.315,
+    "gpt-oss-120b": 0.29,
+    "qwen3.8-27b": 0.221,
+    "gemini-3.5-flash-lite": 0.216,
+    "gemini-3.1-flash-lite": 0.204,
+    "codestral-2508": 0.198,
+    "laguna-xs-2.1": 0.179,
+    "voxtral-small-2507": 0.169,
+    "inkling-2-mini": 0.142,
+    "intellect-4": 0.142,
+    "nemotron-3.5-lightning-30b-a3b": 0.142,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.041
+   }
+  },
+  "image": {
+   "tasks": [
+    "draw-emblem",
+    "draw-perspective"
+   ],
+   "models": {
+    "deepseek-v4.1-flash-1214-free": 0.811,
+    "glyph-cluster": 0.807,
+    "inkling-2-mini": 0.706,
+    "gemini-helium": 0.695,
+    "glm-5.3-flash-free": 0.416,
+    "solar-mini-4-5-free": 0.305,
+    "gpt-oss-120b": 0.292,
+    "gemini-3.1-flash-lite": 0.258,
+    "codestral-2508": 0.193,
+    "gemini-3.5-flash-lite": 0.17,
+    "qwen3.8-27b": 0.11,
+    "ministral-8b-2512": 0.061,
+    "voxtral-small-2507": 0.05,
+    "ministral-14b-2512": 0.042,
+    "ministral-3b-2512": 0.039,
+    "glm-4.5-flash": 0.039,
+    "nemotron-3.5-lightning-30b-a3b": 0.039,
+    "laguna-xs-2.1": 0.037,
+    "intellect-4": 0.022,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.022,
+    "nemotron-3.5-super-vl": 0.022
+   }
+  },
+  "web": {
+   "tasks": [
+    "web-grid",
+    "web-layout"
+   ],
+   "models": {
+    "inkling-2-mini": 0.893,
+    "glyph-cluster": 0.869,
+    "gemini-helium": 0.786,
+    "solar-mini-4-5-free": 0.77,
+    "gemini-4-helium": 0.736,
+    "intellect-4": 0.648,
+    "gemini-3.5-flash-lite": 0.605,
+    "gemini-3.1-flash-lite": 0.588,
+    "gpt-oss-120b": 0.586,
+    "codestral-2508": 0.558,
+    "voxtral-small-2507": 0.475,
+    "deepseek-v4.1-flash-1214-free": 0.463,
+    "nemotron-3.5-super-vl": 0.445,
+    "glm-4.5-flash": 0.438,
+    "ministral-14b-2512": 0.427,
+    "laguna-xs-2.1": 0.42,
+    "nemotron-3.5-lightning-30b-a3b": 0.249,
+    "ministral-8b-2512": 0.203,
+    "ministral-3b-2512": 0.156,
+    "gpt-oss-20b": 0.154,
+    "qwen3.8-27b": 0.154,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.148,
+    "glm-5.3-flash-free": 0.093
+   }
+  },
+  "game": {
+   "tasks": [
+    "game-2048",
+    "game-step"
+   ],
+   "models": {
+    "glyph-cluster": 0.483,
+    "gpt-oss-120b": 0.48,
+    "qwen3.8-27b": 0.472,
+    "deepseek-v4.1-flash-1214-free": 0.434,
+    "gemini-helium": 0.434,
+    "gemini-3.5-flash-lite": 0.419,
+    "intellect-4": 0.228,
+    "gpt-oss-20b": 0.212,
+    "gemini-3.1-flash-lite": 0.211,
+    "glm-4.5-flash": 0.181,
+    "codestral-2508": 0.17,
+    "inkling-2-mini": 0.141,
+    "voxtral-small-2507": 0.084,
+    "laguna-xs-2.1": 0.069,
+    "ministral-14b-2512": 0.057,
+    "ministral-8b-2512": 0.047,
+    "glm-5.3-flash-free": 0.034,
+    "ministral-3b-2512": 0.034,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.034,
+    "nemotron-3.5-lightning-30b-a3b": 0.034,
+    "nemotron-3.5-super-vl": 0.034
+   }
+  },
+  "vision": {
+   "tasks": [
+    "see-scene",
+    "see-maze"
+   ],
+   "models": {
+    "deepseek-v4.1-flash-1214-free": 0.425,
+    "ministral-8b-2512": 0.316,
+    "gemini-3.1-flash-lite": 0.287,
+    "gemini-3.5-flash-lite": 0.268,
+    "qwen3.8-27b": 0.187,
+    "ministral-3b-2512": 0.175,
+    "ministral-14b-2512": 0.154,
+    "glm-5.3-flash-free": 0.054
+   }
+  },
+  "video": {
+   "tasks": [
+    "see-video"
+   ],
+   "models": {
+    "deepseek-v4.1-flash-1214-free": 0.853,
+    "glm-5.3-flash-free": 0.853,
+    "gemini-helium": 0.827,
+    "gemini-3.1-flash-lite": 0.809,
+    "gemini-3.5-flash-lite": 0.72,
+    "ministral-8b-2512": 0.418
+   }
+  },
+  "audio": {
+   "tasks": [
+    "hear-melody"
+   ],
+   "models": {
+    "gemini-helium": 0.39,
+    "deepseek-v4.1-flash-1214-free": 0.114,
+    "gemini-3.1-flash-lite": 0.109,
+    "nemotron-3-nano-omni-30b-a3b-reasoning": 0.109,
+    "gemini-3.5-flash-lite": 0.036,
+    "laguna-xs-2.1": 0.036,
+    "nemotron-3.5-lightning-30b-a3b": 0.036
+   }
+  }
+ }
+}

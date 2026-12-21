@@ -18,6 +18,8 @@ const { hasImages, rewriteImages } = require('./vision');
 const brainstorm = require('./brainstorm');
 const localSummary = require('./localSummary');
 const { toolBlock, parseToolCall } = require('./webai/toolcalls');
+const { withLessons, effortFor } = require('./lessons'); // ověřená poučení pro silné modely + nižší reasoning_effort
+const skills = require('./modelSkills'); // adaptivní řazení modelů podle typu úkolu
 
 // Přednost silnějšího modelu: vyhraje-li slabší, čeká se ještě GRACE_MS, jestli nezačne model výš v pořadí.
 // 1,2 s bylo málo (bench 20. 11.: Nemotron začíná za 2–3 s, slabší modely za 1 s) → slabší vítězili.
@@ -541,7 +543,8 @@ function createRaceProxy(o) {
   const runner = (req, body, model, rank, cb) => {
     const t = o.target();
     const u = new URL(req.url, t);
-    const data = Buffer.from(JSON.stringify({ ...body, model }));
+    const effort = body.reasoning == null ? effortFor(model, body.reasoning_effort) : undefined;
+    const data = Buffer.from(JSON.stringify({ ...body, model, ...(effort ? { reasoning_effort: effort } : {}), ...(cb.skill ? { messages: withLessons(body.messages, model, cb.skill) } : {}) }));
     // identity: stream se tu čte jako text (gzip od OmniRoute by čtení rozbil) a klientovi jde nekomprimovaný
     const headers = upHeaders(req, u.host, { 'content-length': data.length, accept: 'text/event-stream', 'accept-encoding': 'identity' });
     let buf = ''; const events = []; let got = false; let ended = false; let resp = null;
@@ -753,7 +756,7 @@ function createRaceProxy(o) {
     saveMemo();
   };
 
-  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, qualityFirst = false) => {
+  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, qualityFirst = false, taskSkill = null) => {
     const t0 = tr ? tr.t : Date.now();
     const runners = [];
     const reserve = pool.slice(n);
@@ -905,6 +908,7 @@ function createRaceProxy(o) {
       if (!waiting.length) { if (pending.length) launchPending(); else fallback(); }
     };
     const cb = {
+      skill: taskSkill,
       onOutput: (r) => {
         // A4: čas do první odpovědi každého závodníka (tFirst nastaví runner při prvním smysluplném kusu) →
         // podklad pro řazení čela podle naměřené rychlosti (ttftMedian) a pro odstupňovaný start (hedgeFor)
@@ -1231,6 +1235,8 @@ function createRaceProxy(o) {
         pool = [st.model, ...pool.filter((m) => m !== st.model)];
         stats.sticky++;
       }
+      const taskSkill = canRace && !united ? skills.skill(body.messages) : null;
+      if (taskSkill) pool = skills.order(pool, taskSkill, (m) => m);
       if (strongOnly(body) && pool.some((m) => !isSmall(m))) pool = [...pool.filter((m) => !isSmall(m)), ...pool.filter(isSmall)];
       // webai/<služba> (použití 3) se přidá za modely = nejnižší priorita: modely odpoví první, web AI přebírá až
       // když modely vypadnou (náhradníci v race(); u nástrojových kroků jen striktní formát TOOL: → tool_calls).
@@ -1247,7 +1253,7 @@ function createRaceProxy(o) {
       const nRace = front.length ? Math.min(n, front.length) : Math.min(n, pool.length);
       const tr = o.onCall && body && typeof body === 'object' ? newTrace(req, body, !!tools) : null;
       if (!pool.length || (pool.length < 2 && !webaiEntries.length) || (!o.target() && !webaiEntries.length)) return forward(req, res, raw, tr, !!(body && Array.isArray(body.messages)));
-      race(req, res, body, pool, nRace, tr, conv, inputTokens, preferHead);
+      race(req, res, body, pool, nRace, tr, conv, inputTokens, preferHead, taskSkill);
     });
   });
   return {

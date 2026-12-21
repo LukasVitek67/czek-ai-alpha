@@ -1,0 +1,19 @@
+{
+  "note": "Rozpoznání úkolu ze zadání (bez diakritiky, malými písmeny). Vyhrává druh zmíněný nejdřív; používá ho guard (postup), úvodní obrazovka i řazení modelů (src/taskKind.js). preset = agent z presets.json nebo null.",
+  "kinds": [
+    { "id": "bugfix", "preset": "bugfix", "skill": "code", "early": 60, "re": "\\boprav|nefunguj|\\bnejde\\b|\\bpada\\b|\\bspadl|hazi chyb|\\bcrash|\\bfix\\b|\\bbroken\\b|not working|doesn'?t work" },
+    { "id": "reverse", "preset": "architecture", "skill": "reverse", "re": "reverse.?engineer|zpetn[ae] anal|dekompil|decompil|disassembl|deobfusk|deobfusc|\\bghidra\\b|crackme|binarni soubor|\\bbinary\\b" },
+    { "id": "cad", "preset": null, "skill": "cad", "re": "\\bcad\\b|openscad|cadquery|\\bstl\\b|3d tisk|na 3d tiskarn|vytisknout na 3d|3d print|drzak|ozuben|\\bfusion 360\\b|\\bstep soubor" },
+    { "id": "organic", "preset": null, "skill": "organic", "re": "organick[ye] (model|tvar)|\\bsculpt|postav[uia]ck?[ua]? ve? 3d|3d (postav|zvir|hlav|oblicej|strom|character|creature)" },
+    { "id": "model3d", "preset": "game-3d", "skill": "model3d", "re": "3d model|3d scen|3d scene|\\bblender\\b|three\\.?js|\\bwebgl\\b|\\bmesh\\b|\\bglb\\b" },
+    { "id": "game", "preset": "game-3d", "skill": "game", "re": "\\bhr[uay]\\b|\\bhricku\\b|\\bhre\\b|\\bgames?\\b|plosinovk|bludist|\\btetris\\b|\\bpexes|strileck|platformer|\\bmaze\\b" },
+    { "id": "design", "preset": "ui-design", "skill": "web", "re": "na platn|ve figcraft|\\bfigma\\b|wireframe|\\bmockup|navrh (obrazov|vzhled|ui\\b|rozhran)|design system" },
+    { "id": "writing", "preset": null, "skill": "writing", "re": "\\bbasen|\\bbasn|poezi|povidk|\\besej|slohov|\\bpohadk|\\bpribeh|\\bscenar|napis (mi )?(text|dopis|e-?mail|clanek|projev)|\\bpoem|\\bessay|short story|write (me )?(a )?(letter|article|email)" },
+    { "id": "image", "preset": null, "skill": "image", "re": "\\bnakresl|\\bnamaluj|ilustrac|\\blogo\\b|\\bplakat|\\bobrazek\\b|\\bdraw\\b|\\bpaint\\b|illustration|\\bposter\\b" },
+    { "id": "school", "preset": "school", "skill": "code", "re": "do skoly|domaci ukol|skolni (projekt|ukol|prac)|\\breferat|seminark|seminarni|maturit|homework|school project" },
+    { "id": "refactor", "preset": "refactor", "skill": "code", "re": "refaktor|refactor|\\buklid(it|)? (v )?kod|zrychli|zoptimaliz|\\boptimi[sz]e\\b|clean up" },
+    { "id": "backend", "preset": "backend", "skill": "code", "re": "\\bbackend|\\brest api\\b|\\bapi\\b|\\bserver\\b|databaz|\\bsql\\b|\\bendpoint|\\bdatabase\\b" },
+    { "id": "app", "preset": "web-app", "skill": "code", "re": "aplikac|\\bappk|\\bdashboard|kalkulack|\\btodo\\b|\\bformular|prihlasov|\\bweb app|\\bapp\\b|calculator" },
+    { "id": "web", "preset": "web-design", "skill": "web", "re": "\\bweb(u|ovk[ua]|ovou stranku|ove stranky|ik)?\\b|\\bstranky\\b|landing|portfolio|e-?shop|homepage|\\bwebsite\\b|web ?page|\\bredesign" }
+  ]
+}

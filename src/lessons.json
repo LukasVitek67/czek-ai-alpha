@@ -1,0 +1,20 @@
+{
+ "note": "Krátká poučení z chyb v tools/skill-bench podle oboru. Jen obory, kde v měření před/po pomohla i na nových pokusech (19. 12. 2026), a jen pro celkově silné modely: slabším nepomáhala, na webu škodila.",
+ "skills": {
+  "web": [
+   "State belongs to data, not to DOM nodes: selection, sorting and filters must survive a re-render, keyed by id.",
+   "If the URL reflects state, support Back and Forward (pushState + popstate).",
+   "Shortcuts must not steal the browser's own behaviour inside text fields.",
+   "Sort text with localeCompare and the page language, numbers as numbers.",
+   "Check the layout at 320 px and one pixel on each side of every breakpoint; nothing may overflow."
+  ],
+  "cad": [
+   "Write down each feature with its numeric position first, then build: all additions, then all cuts, so no later addition refills a hole.",
+   "Check a point just inside and just outside every feature.",
+   "Compute the limits you were given (volume, clearance, keep-out, connection) before you answer."
+  ]
+ },
+ "effort": {
+  "glm-5.3-flash": "low"
+ }
+}

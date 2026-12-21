@@ -80,6 +80,7 @@ const coolSpec = (why, resetMs) => {
   // 529 = přetížený poskytovatel (zai 1305, Anthropic overloaded) → třída limitu jako 429 (IT 83; dřív 60s generika)
   if (/^HTTP 429|^HTTP 529|rate.?limit|cooling down|cooldown|quota/i.test(w)) return { ms: COOL_LIMIT_MS, why: 'limit poskytovatele' };
   if (/^bez odpovědi/.test(w)) return { ms: COOL_HANG_MS, why: 'nezačal odpovídat' };
+  if (/^uvažování přes limit/.test(w)) return { ms: COOL_HANG_MS, why: 'uvažování přes limit' };
   // TASK C12: model odpověděl, ale volání nástroje napsal jako text (krok by zahodil OpenCode) → krátká pauza
   // jako u chyby; DEADMEM čítač selhání se aplikuje (trvalé chování modelu ven na hodiny, výhra ho vynuluje)
   if (/jako text/.test(w)) return { ms: COOL_ERROR_MS, why: 'volání nástroje jako text' };
@@ -327,6 +328,7 @@ function createRaceProxy(o) {
   const log = o.log || (() => {});
   const GRACE = o.graceMs ?? GRACE_MS; // testy zkracují
   const FIRST = o.firstOutputMs ?? FIRST_OUTPUT_MS;
+  const MAX_REASONING = o.maxReasoningMs ?? FIRST * 2;
   const STALL = o.stallMs ?? STALL_MS;
   const ESCALATE = o.escalateMs ?? (process.env.ZDARMA_RACE_ESCALATE_MS !== undefined ? Number(process.env.ZDARMA_RACE_ESCALATE_MS) || 0 : ESCALATE_MS);
   // Druhá vlna po selhání všech závodníků (viz WAVE2_N_DEFAULT výše): kolik modelů hlouběji v tierlistu; 0 =
@@ -536,8 +538,16 @@ function createRaceProxy(o) {
     let buf = ''; const events = []; let got = false; let ended = false; let resp = null;
     const r = { model, rank, events, res: null, abort: () => {}, started: false, failed: false, tStart: Date.now(), tFirst: null, tEnd: null, status: null, why: null, aborted: false, reasoning: false };
     let timer = setTimeout(() => { if (!got) { fail('bez odpovědi do ' + FIRST / 1000 + ' s'); } }, FIRST);
-    // TASK C16: delta uvažování drží runnera živého (timer se resetuje), ale nekommituje se (viz NOREASON výše)
-    const armFirst = () => { clearTimeout(timer); timer = setTimeout(() => { if (!got) { fail('bez odpovědi do ' + FIRST / 1000 + ' s'); } }, FIRST); };
+    const reasonDeadline = r.tStart + MAX_REASONING;
+    // TASK C16: delta uvažování drží runnera živého, ale jen do tvrdého stropu MAX_REASONING (žádné nekonečné „myšlení“)
+    const armFirst = () => {
+      const left = reasonDeadline - Date.now();
+      if (left <= 0) { fail('uvažování přes limit ' + Math.round(MAX_REASONING / 1000) + ' s'); return; }
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!got) fail(r.reasoning ? 'uvažování přes limit ' + Math.round(MAX_REASONING / 1000) + ' s' : 'bez odpovědi do ' + FIRST / 1000 + ' s');
+      }, Math.min(FIRST, left));
+    };
     const fail = (why) => { if (r.failed || got) return; r.failed = true; r.why = why; r.tEnd = Date.now(); clearTimeout(timer); try { up.destroy(); } catch {} cb.onFail(r, why); };
     const up = http.request(u, { method: 'POST', headers }, (rs) => {
       resp = rs; r.res = rs; r.status = rs.statusCode;

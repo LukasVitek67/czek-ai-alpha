@@ -5,7 +5,7 @@
 // (<projekt>/design/*.figcraft, exporty do design-export/) a API nástroje design v czek-guard (CZEK_DESIGN_URL).
 const fs = require('fs');
 const path = require('path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const fc = require('./figcraft');
 
 const AGENT = 'czek-ai';
@@ -65,7 +65,7 @@ function initDesign(o) {
   let downloading = null;
   let proj = null; // projekt, do kterého se ukládá
   const docFile = new Map(); // id dokumentu FigCraftu → soubor v projektu
-  const kept = new Map(); // soubor uložený v editoru (Ctrl+S) → velikost už zapsaná do projektu
+  let syncEpoch = null; // aktivní časovač a stav zrcadlení projektu
   let syncTimer = null;
   let readyFor = null; // rám, pro který proběhlo nastavení (captureDownloads, otevření souboru projektu)
 
@@ -138,41 +138,106 @@ function initDesign(o) {
     try { if (!(await f.executeJavaScript('typeof window.figcraft === "object"', true))) return; } catch { return; }
     if (!isCurrent()) return;
     readyFor = key;
+    const epoch = { key, busy:false, turn:0, kept:new Map() };
+    syncEpoch = epoch;
     try { await js('window.figcraft.captureDownloads(true)'); } catch {}
     if (!isCurrent()) return;
-    kept.clear(); docFile.clear();
+    if (syncEpoch !== epoch) return;
+    docFile.clear();
     if (project) {
       const dir = path.join(project, 'design');
       let files = [];
       try { files = fs.readdirSync(dir).filter((n) => n.endsWith('.figcraft')).map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t); } catch {}
       if (files[0]) { try { await openFile(path.join(dir, files[0].n)); log('[plátno] otevřen návrh projektu', files[0].n); } catch (e) { log('[plátno] otevření návrhu projektu selhalo', e.message); } }
     }
-    if (!isCurrent()) return;
+    if (!isCurrent() || syncEpoch !== epoch) return;
     clearInterval(syncTimer);
     let lastErr = '';
-    syncTimer = setInterval(() => syncKept(key).then(() => { lastErr = ''; }, (e) => { if (e.message !== lastErr) { lastErr = e.message; log('[plátno] synchronizace uložených souborů selhala', e.message); } }), 3000);
+    syncTimer = setInterval(() => syncKept(epoch).then(() => { lastErr = ''; }, (e) => { if (e.message !== lastErr) { lastErr = e.message; log('[plátno] synchronizace uložených souborů selhala', e.message); } }), 3000);
   }
 
-  /** Uložení z editoru (Ctrl+S, export) → soubor v projektu. */
-  async function syncKept(expectedKey) {
+  // Probe at most one unchanged-size file per poll. FigCraft 0.19 lists
+  // only paths and lengths; it provides no content revision or save event.
+  async function syncKept(epoch) {
     const f = frame();
     const p = projDir();
-    if (!f || !p || setupKey(f, p) !== expectedKey) return;
-    const isCurrent = () => setupKey(frame(), projDir()) === expectedKey;
-    const list = await js('window.figcraft.files()');
-    if (!isCurrent()) return;
-    if (process.env.CZEK_DESIGN_DEBUG) log('[plátno] uložené v editoru', JSON.stringify(list));
-    for (const k of Array.isArray(list) ? list : []) {
-      if (kept.get(k.path) === k.size) continue;
-      const b64 = await js(`Promise.resolve().then(() => window.figcraft.readFile(${JSON.stringify(k.path)})).then((v) => { const u = v instanceof Uint8Array ? v : new Uint8Array(v && v.buffer ? v.buffer : v); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, Array.from(u.subarray(i, i + 0x8000))); return btoa(s); }, (e) => { throw new Error('readFile: ' + (e && e.message || e)); })`);
-      if (!isCurrent()) return;
-      const name = safeName(path.basename(k.path));
-      const file = path.join(p, name.endsWith('.figcraft') ? 'design' : 'design-export', name);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, Buffer.from(b64, 'base64'));
-      kept.set(k.path, k.size);
-      log('[plátno] uloženo do projektu', file);
-    }
+    const isCurrent = () => syncEpoch === epoch && setupKey(frame(), projDir()) === epoch.key;
+    if (!f || !p || epoch.busy || !isCurrent()) return;
+    epoch.busy = true;
+    try {
+      const result = await js('window.figcraft.files()');
+      if (!isCurrent() || !Array.isArray(result)) return;
+      const files = result.filter(k => typeof k?.path === 'string' && Number.isSafeInteger(k.size) && k.size >= 0);
+      if (process.env.CZEK_DESIGN_DEBUG) log('[plátno] uložené v editoru', JSON.stringify(files));
+      const names = new Set(files.map(k => k.path));
+      for (const name of epoch.kept.keys()) if (!names.has(name)) epoch.kept.delete(name);
+      const ref = k => epoch.kept.get(k.path);
+      const destination = k => {
+        const name = safeName(path.basename(k.path));
+        return path.join(p, name.endsWith('.figcraft') ? 'design' : 'design-export', name);
+      };
+      const count = new Map();
+      for (const k of files) {
+        const key = destination(k).toLowerCase();
+        count.set(key, (count.get(key) || 0) + 1);
+      }
+      const maxProbeBytes = 8 * 1024 * 1024;
+      const probe = files.reduce((old, k) => ref(k)?.size === k.size && k.size <= maxProbeBytes
+        && count.get(destination(k).toLowerCase()) === 1
+        && (!old || ref(k).order < ref(old).order) ? k : old, null);
+      const queue = files.filter(k => ref(k)?.size !== k.size && count.get(destination(k).toLowerCase()) === 1);
+      if (probe) queue.unshift(probe);
+      let firstError;
+      for (const k of queue) {
+        try {
+          const prior = ref(k);
+          if (k === probe && prior) prior.order = ++epoch.turn;
+          const b64 = await js(`Promise.resolve().then(() => {
+            if (${k === probe} && !window.figcraft.files().some(f => f.path === ${JSON.stringify(k.path)} && f.size === ${k.size})) return null;
+            return window.figcraft.readFile(${JSON.stringify(k.path)});
+          }).then(async (v) => {
+            if (!(v instanceof Uint8Array) || v.byteLength !== ${k.size}) return null;
+            if (${k === probe} && globalThis.crypto?.subtle) {
+              const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', v));
+              const hex = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+              if (hex === ${JSON.stringify(prior?.digest ?? null)}) return null;
+            }
+            let s = ''; for (let i = 0; i < v.length; i += 0x8000) s += String.fromCharCode.apply(null, Array.from(v.subarray(i, i + 0x8000)));
+            return btoa(s);
+          })`);
+          if (!isCurrent()) return;
+          if (typeof b64 !== 'string') continue;
+          const data = Buffer.from(b64, 'base64');
+          if (data.length !== k.size) continue;
+          const digest = createHash('sha256').update(data).digest('hex');
+          const file = destination(k);
+          if (k === probe) {
+            if (prior.digest === digest) continue;
+            // Do not replace changes made on disk since our last successful mirror.
+            const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+            const onDisk = stat?.isFile() && stat.size === prior.size
+              ? createHash('sha256').update(fs.readFileSync(file)).digest('hex') : null;
+            if (onDisk !== prior.digest && onDisk !== digest) {
+              if (prior.conflict !== digest) log('[plátno] projektový soubor se změnil nebo zmizel; nezapsáno', file);
+              prior.conflict = digest;
+              continue;
+            }
+            if (onDisk === digest) {
+              epoch.kept.set(k.path, { size:k.size, digest, order:++epoch.turn });
+              continue;
+            }
+          }
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, data);
+          epoch.kept.set(k.path, { size:k.size, digest, order:++epoch.turn });
+          log('[plátno] uloženo do projektu', file);
+        } catch (e) {
+          if (!isCurrent()) return;
+          firstError ??= e;
+        }
+      }
+      if (firstError) throw firstError;
+    } finally { epoch.busy = false; }
   }
 
   async function activeDoc() {
@@ -234,7 +299,7 @@ function initDesign(o) {
   async function runApi(action, body) {
     const p = path.resolve(body.dir);
     if (!fs.existsSync(p)) throw new Error('project directory does not exist: ' + p);
-    if (!proj || proj.toLowerCase() !== p.toLowerCase()) { proj = p; readyFor = null; }
+    if (!proj || proj.toLowerCase() !== p.toLowerCase()) { proj = p; readyFor = null; syncEpoch = null; }
     const draft = action === 'draft' ? draftSteps(body.layout) : null;
     await ensurePanel();
     const autosave = async () => { try { const f = await saveActive(); return `\n(saved to ${rel(p, f)})`; } catch (e) { return `\n(autosave failed: ${e.message})`; } };
@@ -357,7 +422,7 @@ function initDesign(o) {
     ensureWeb,
     api,
     get server() { return server; },
-    close() { clearInterval(syncTimer); return server?.close(); },
+    close() { syncEpoch = null; clearInterval(syncTimer); return server?.close(); },
   };
 }
 

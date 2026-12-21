@@ -152,7 +152,7 @@ export const CzekGuard = async (ctx, options) => {
   // stream → pokračovat na tieru czek-ai (OmniRoute, záloha a hlídání zaseknutí). Uživatel 26. 11.: dsh-our-free-model.
   const ZEN_FALLBACK = opts.zenFallback || { providerID: 'opencode-omniroute', modelID: 'zdarma-max' };
   const nativeTiers = zenTierRouter(ctx?.client, opts.zenTiers, opts.zenTierAliases);
-  const ZEN_WATCHDOG_MS = Number(process.env.CZEK_ZEN_WATCHDOG_MS) || 75000;
+  const ZEN_WATCHDOG_MS = Number(process.env.CZEK_ZEN_WATCHDOG_MS) || 180000;
   const zenWatch = new Map(); // sessionID → { timer, tools: Set<callID> }
   const clearZenWatch = (id) => {
     const w = zenWatch.get(id);
@@ -176,7 +176,7 @@ export const CzekGuard = async (ctx, options) => {
       nativeTiers.slow(modelID, ZEN_WATCHDOG_MS);
       const sec = Math.round(ZEN_WATCHDOG_MS / 1000);
       zenFail.set(id, `Zen model ${modelID} exceeded ${sec}s step limit`);
-      glog('zen-watchdog-abort', `relace ${id}: Zen model ${modelID} trvá přes ${sec} s → pauza 30 min a přechod na ${(route?.fallback || ZEN_FALLBACK).modelID}`, { session: id, model: modelID, ms: ZEN_WATCHDOG_MS });
+      glog('zen-watchdog-abort', `relace ${id}: Zen model ${modelID} trvá přes ${sec} s → krátká pauza 3 min a přechod na ${(route?.fallback || ZEN_FALLBACK).modelID}`, { session: id, model: modelID, ms: ZEN_WATCHDOG_MS });
       try { await ctx?.client?.session?.abort({ path: { id } }); } catch (e) { glog('retry-abort-error', `zastavení relace ${id} selhalo: ${e?.message || e}`, { session: id }); }
     }, ZEN_WATCHDOG_MS);
     w.timer.unref?.();
@@ -783,12 +783,10 @@ export const CzekGuard = async (ctx, options) => {
         }
         if (m?.role === 'assistant' && m.sessionID && m.finish && !m.error) {
           resumeCount.delete(m.sessionID);
-          if (m.providerID === 'opencode' && m.time?.created && m.time?.completed) {
-            const stepMs = m.time.completed - m.time.created;
-            if (stepMs > 90000 && nativeRoute.get(m.sessionID)?.modelID === m.modelID) {
-              nativeTiers.slow(m.modelID, stepMs);
-              glog('zen-slow', `free model Zen ${m.modelID} byl pomalý (${Math.round(stepMs / 1000)} s) → pauza 30 min`, { session: m.sessionID, model: m.modelID, ms: stepMs });
-            }
+          // m.time.completed - m.time.created includes tool execution time (e.g. cargo build / tests).
+          // Never penalize a model for a step that succeeded — clear any stale cooldown instead.
+          if (m.providerID === 'opencode' && nativeRoute.get(m.sessionID)?.modelID === m.modelID) {
+            nativeTiers.ok?.(m.modelID);
           }
         }
         if (m?.role === 'assistant' && m.sessionID) lastAsst.set(m.sessionID, { id: m.id, finish: m.finish, providerID: m.providerID, modelID: m.modelID, agent: m.mode, summary: !!m.summary, stalled: /stream_stalled/.test(JSON.stringify(m.error || '')), toolval: TOOLVAL.test(JSON.stringify(m.error || '')) });

@@ -115,22 +115,42 @@ function createPanel(app) {
     return Object.fromEntries(MENU_KEYS.map((k) => [k, all.find((i) => i.label === app.I18N.t(k))]).filter(([, i]) => i));
   }
 
+  async function freellmapiAlive() {
+    if (offline) return false;
+    try {
+      const r = await fetch('http://127.0.0.1:31415/v1/models', { signal: AbortSignal.timeout(450), redirect: 'error' });
+      return r.status === 401 || r.status === 200;
+    } catch { return false; }
+  }
+
   async function state() {
     if (ghReady !== true) ghReady = testUrl ? true : offline ? false : await sync.github.ready();
     // nejdřív všechno, na co se čeká: stav synchronizace se musí číst až úplně nakonec, jinak pozdní odpověď ukáže starý
     const list = await projects();
     const me = await profile(S());
     const s = S();
+    const flmRunning = !s.providers?.freellmapi?.key && await freellmapiAlive();
+    const en = app.I18N.lang === 'en';
     return {
       profile: me, modelTiers: app.modelTiers?.() || [],
       lang: app.I18N.lang,
       version: app.version(),
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
-      providers: CONNECTIONS.filter((p) => p.keyUrl).map((p) => ({
-        id: p.id, name: app.I18N.lang === 'en' && p.nameEn ? p.nameEn : p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key,
-        note: (p.local && p.needsKey || p.keyEnv) ? app.I18N.lang === 'en' ? p.noteEn : p.note : '',
-        explicit: !!p.keyEnv,
-      })),
+      providers: CONNECTIONS.filter((p) => p.keyUrl).map((p) => {
+        let note = (p.local && p.needsKey || p.keyEnv || ['modelscope', 'dashscope', 'siliconflow', 'cloudflare', 'sambanova', 'opencode'].includes(p.id))
+          ? (en ? p.noteEn : p.note)
+          : '';
+        if (p.id === 'freellmapi' && flmRunning) {
+          note += en
+            ? ' Detected locally on port 31415 – paste your unified API key from the dashboard.'
+            : ' Detekováno: běží na portu 31415 – vlož sjednocený API klíč z panelu brány.';
+        }
+        return {
+          id: p.id, name: en && p.nameEn ? p.nameEn : p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key,
+          note,
+          explicit: !!p.keyEnv,
+        };
+      }),
       // Web AI (fáze 4): hlavní přepínač + přepínače služeb a jejich poslední stav z enginu ( stavů nezná,
       // ctl je null, dokud Web AI není zapnuto → stav „zatím neověřeno“). Žádný provoz tady nevzniká.
       webai: (() => {

@@ -725,7 +725,16 @@ export const CzekGuard = async (ctx, options) => {
           if (nativeRoute.get(m.sessionID)?.modelID === m.modelID) nativeTiers.failed(m.modelID);
           if (zenFail.size > 200) zenFail.delete(zenFail.keys().next().value);
         }
-        if (m?.role === 'assistant' && m.sessionID && m.finish && !m.error) resumeCount.delete(m.sessionID);
+        if (m?.role === 'assistant' && m.sessionID && m.finish && !m.error) {
+          resumeCount.delete(m.sessionID);
+          if (m.providerID === 'opencode' && m.time?.created && m.time?.completed) {
+            const stepMs = m.time.completed - m.time.created;
+            if (stepMs > 90000 && nativeRoute.get(m.sessionID)?.modelID === m.modelID) {
+              nativeTiers.slow(m.modelID, stepMs);
+              glog('zen-slow', `free model Zen ${m.modelID} byl pomalý (${Math.round(stepMs / 1000)} s) → pauza 30 min`, { session: m.sessionID, model: m.modelID, ms: stepMs });
+            }
+          }
+        }
         if (m?.role === 'assistant' && m.sessionID) lastAsst.set(m.sessionID, { id: m.id, finish: m.finish, providerID: m.providerID, modelID: m.modelID, agent: m.mode, summary: !!m.summary, stalled: /stream_stalled/.test(JSON.stringify(m.error || '')), toolval: TOOLVAL.test(JSON.stringify(m.error || '')) });
         // Dočasný limit poskytovatele (Groq 413 TPM, IT 11) ≠ přetečení kontextu → neglogovat jako overflow a
         // nekrátit; OpenCode si z toho může udělat kompresi, hook výše vypne syntetickou zprávu a po idle

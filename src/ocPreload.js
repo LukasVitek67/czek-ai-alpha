@@ -459,11 +459,12 @@ const PRESET_CSS = `
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 22%,transparent)}
 [data-czek-presets] .fr-go:hover{background:var(--surface-base-hover,rgba(127,127,127,.08))}
 [data-czek-presets] .fr-go:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
+[data-czek-welcome-panel]{box-sizing:border-box;flex:0 1 auto;min-height:0;width:min(100%,800px);margin:auto auto 16px;padding:12px 12px 2px;overflow:auto;container-type:inline-size}
 [data-czek-presets]{--line:color-mix(in srgb,currentColor 18%,transparent);--ink:var(--text-strong,#eee);--accent:#de7955;max-height:calc(100dvh - 260px);overflow:auto;padding:6px 5px 12px;scrollbar-width:thin;container-type:inline-size}
-[data-czek-presets] .brand{font-size:clamp(28px,4vw,40px);font-weight:620;letter-spacing:-.055em;line-height:1.2;color:var(--ink);margin:0 0 22px}
+[data-czek-presets] .brand{font-size:clamp(24px,3vw,32px);font-weight:620;letter-spacing:-.045em;line-height:1.2;color:var(--ink);margin:0 0 14px}
 [data-czek-presets] .brand span{color:var(--accent)}
 [data-czek-presets] .cp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-[data-czek-presets] .cp-cell>.cp-opt{height:56px;display:grid;grid-template-columns:32px 1fr;grid-template-rows:1fr 1fr;gap:0 10px;padding:8px 36px 8px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
+[data-czek-presets] .cp-cell>.cp-opt{height:49px;display:grid;grid-template-columns:32px 1fr;grid-template-rows:1fr 1fr;gap:0 10px;padding:8px 36px 8px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
 [data-czek-presets] .cp-cell>.cp-opt:hover,[data-czek-presets] .ws-choice:hover{background:color-mix(in srgb,var(--c,#de7955) 10%,transparent)}
 [data-czek-presets] .cp-cell>.cp-opt[aria-checked=true]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,transparent);background:color-mix(in srgb,var(--c) 9%,transparent)}
 [data-czek-presets] .cp-cell .cp-mark{grid-row:1/3;align-self:center;display:grid;place-items:center;width:32px;height:32px;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:9px}
@@ -508,7 +509,7 @@ function initPresetPicker() {
   style.textContent = PRESET_CSS;
   document.head.append(style);
   const known = new Set([...list.map((p) => p.agent), 'build', 'plan']);
-  let host = null; let logo = null; let busy = false; let failUntil = 0;
+  let host = null; let welcome = null; let busy = false; let failUntil = 0;
   const isNew = () => isNewPath(location.pathname);
   const promptBox = () => document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]');
   // tlačítko agenta v liště promptu: aria-label je podle jazyka, poznáme ho podle textu = jméno aktuálního agenta
@@ -813,30 +814,23 @@ function initPresetPicker() {
     }
     if (!nowNew) {
       document.querySelectorAll('[data-czek-welcome]').forEach(x=>x.removeAttribute('data-czek-welcome'));
-      if (host) { host.remove(); host = null; }
-      if (logo) { logo.style.display = ''; logo = null; }
+      welcome?.remove();
+      welcome = null;
+      host = null;
       return;
     }
-    const form = promptBox()?.closest('form');
-    if (!form) return;
-    let col = form;
-    while (col && !String(col.className || '').includes('max-w-')) col = col.parentElement;
-    col = col || form.parentElement;
-    // OpenCode 1.19 renders the empty-session header outside the composer.
-    for(let node=col;node&&node!==document.body;node=node.parentElement){
-      const cover=node.querySelector('div.pb-30.items-center.justify-center.text-center');
-      if(cover && !cover.contains(form) && cover.querySelector('svg,.text-20-medium')){
-        if(!cover.hasAttribute('data-czek-welcome'))cover.setAttribute('data-czek-welcome','');
-        break;
-      }
-    }
-    if (!host || !host.isConnected) {
+    const dock = promptBox()?.closest('[data-component="session-prompt-dock"]');
+    if (!dock) return;
+    const cover = dock.parentElement.querySelector('div.pb-30.items-center.justify-center.text-center');
+    if (cover && !cover.contains(dock) && !dock.contains(cover)) cover.setAttribute('data-czek-welcome', '');
+    if (!welcome) {
+      welcome = el('div');
+      welcome.setAttribute('data-czek-welcome-panel', '');
       host = render();
       shown = '';
-      const lg = [...col.children].find((c) => !c.contains(form) && !c.matches('[data-zdarma-active]') && (c.matches('svg') || c.querySelector('svg')));
-      if (lg) { lg.style.display = 'none'; logo = lg; }
-      col.insertBefore(host, col.firstChild);
+      welcome.append(host);
     }
+    if (welcome.nextElementSibling !== dock) dock.before(welcome);
     update();
   };
   let queued = false;
@@ -1621,9 +1615,172 @@ function initBlankWatch() {
   setInterval(tick, 1000);
 }
 
+// Keep native tool views in their original positions. Only their visibility and an
+// adjacent disclosure are owned by Czek AI, so OpenCode can keep streaming into them.
+const ACTIVITY_CSS = `
+[data-czek-activity-hidden]{display:none!important}
+[data-czek-activity-quiet]{min-height:1px!important;padding-top:0!important;padding-bottom:0!important}
+[data-czek-activity]{display:flex;align-items:center;gap:8px;max-width:100%;margin:2px 0;padding:4px 7px;border:0;border-radius:6px;background:transparent;color:var(--text-base,#a0a0a0);font:inherit;text-align:start;cursor:pointer}
+[data-czek-activity]:hover{background:var(--surface-base-hover,#2f2f2f);color:var(--text-strong,#eee)}
+[data-czek-activity]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+[data-czek-activity] .czek-activity-name{color:var(--text-strong,#eee);font-weight:550}
+[data-czek-activity] .czek-activity-arrow{font-size:14px;line-height:1}
+[data-czek-activity][aria-expanded=true] .czek-activity-arrow{transform:rotate(90deg)}
+`;
+const TOOL_ROW = '[data-component="tool-part-wrapper"]';
+const ASSISTANT_TIMELINE = '[data-slot="session-turn-assistant-content"]';
+const TOOL_LABEL = '[data-slot="basic-tool-tool-title"]';
+function activityKind(row) {
+  // Questions, requests for permission and failures keep their original, visible controls.
+  if (row.querySelector('[data-component="tool-error-card-icon"], [data-component*="permission"], [data-component*="question"], [data-slot^="permission-"], [data-slot^="question-"], [role=alert]')) return null;
+  const head = row.querySelector('[data-component="tool-trigger"]');
+  const title = head?.querySelector(TOOL_LABEL)?.textContent || head?.querySelector('[data-component="tool-status-title"]')?.textContent || '';
+  const label = title.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase();
+  const text = (head?.textContent || '').slice(0, 400);
+  const design = /\b(?:design|figcraft|css_(?:inspect|find|conditions))\b/.test(label);
+  if (/\b(?:question|permission|otazka|povoleni)\b/.test(label)) return null;
+  if (design) return 'ui';
+  if (/^(?:write|edit|apply patch|upravit|upravuje|napiste|zapisuje|zapise)\b/.test(label) ||
+      row.querySelector('[data-component="edit-tool"],[data-component="write-tool"],[data-component="apply-patch-tool"]')) {
+    return /\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i.test(text) ? 'ui' : 'files';
+  }
+  const shell = head?.querySelector('[data-component="shell-submessage"]');
+  if (shell || /^(?:bash|shell|terminal|powershell|prikaz)\b/.test(label)) {
+    return /\b(?:(?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:run\s+)?(?:test|lint|check|build|typecheck)|node\s+--(?:test|check)|cargo\s+(?:check|test|build)|pytest|vitest|playwright test)\b/i.test(shell?.textContent || text) ? 'checks' : 'shell';
+  }
+  if (/\b(?:browser(?:_js)?|open page|websearch|webfetch|web search|fetch|search web)\b/i.test(label)) return 'web';
+  return title.trim() ? 'tools' : null;
+}
+
+function initActivities() {
+  const tx = (en, cs) => PREFS.lang === 'cs' ? cs : en;
+  const style = document.createElement('style'); style.textContent = ACTIVITY_CSS; document.head.append(style);
+  const labels = {
+    ui: tx('Updating UI', 'Upravuji vzhled UI'),
+    files: tx('Editing files', 'Upravuji soubory'),
+    checks: tx('Running checks', 'Ověřuji výsledek'),
+    shell: tx('Running commands', 'Spouštím příkazy'),
+    web: tx('Working in the browser', 'Pracuji v prohlížeči'),
+    tools: tx('Using tools', 'Pracuji s nástroji'),
+  };
+  const rendered = new Map();
+  const expanded = new Set();
+  const locales = new Intl.PluralRules(PREFS.lang === 'cs' ? 'cs' : 'en');
+  const labelCount = (n) => n + ' ' + tx(n === 1 ? 'action' : 'actions', ({one:'akce',few:'akce',other:'akcí'})[locales.select(n)]);
+  const setGroup = (group) => {
+    const open = expanded.has(group.id);
+    group.button.setAttribute('aria-expanded', String(open));
+    for (const { row, nativeSlot } of group.items) {
+      row.toggleAttribute('data-czek-activity-hidden', !open);
+      if (nativeSlot && row !== group.items[0].row) nativeSlot.toggleAttribute('data-czek-activity-quiet', !open);
+    }
+  };
+  const titleFor = (group, kind) => {
+    const active = group.items.some(({row}) => row.querySelector('[data-run="true"], [data-component="tool-status-title"][data-active=true]'));
+    const count = labelCount(group.items.length) + (active ? ' · ' + tx('running','probíhá') : '');
+    if (group.label.textContent !== labels[kind]) group.label.textContent = labels[kind];
+    if (group.count.textContent !== count) group.count.textContent = count;
+  };
+  const addGroup = (first) => {
+    const button = el('button');
+    button.type = 'button'; button.setAttribute('data-czek-activity','');
+    const arrow = el('span','czek-activity-arrow','›'); arrow.setAttribute('aria-hidden','true');
+    const label = el('span','czek-activity-name'), count = el('span');
+    button.append(arrow,label,count);
+    const group = { button,label,count,items:[],id:null };
+    button.addEventListener('click', () => {
+      if (expanded.has(group.id)) expanded.delete(group.id);
+      else {
+        expanded.add(group.id);
+        if (expanded.size > 200) expanded.delete(expanded.keys().next().value);
+      }
+      setGroup(group);
+    });
+    first.before(button);
+    rendered.set(first, group);
+    return group;
+  };
+  const sync = () => {
+    const timelines = new Map();
+    for (const row of document.querySelectorAll(ASSISTANT_TIMELINE + ' ' + TOOL_ROW)) {
+      if (row.parentElement.closest(TOOL_ROW)) continue;
+      const container = row.closest('[data-timeline-row="AssistantPart"]');
+      const nativeSlot = container?.querySelectorAll(TOOL_ROW).length === 1 ? container : null;
+      let slot = nativeSlot || row;
+      const viewport = slot.closest('[data-timeline-virtual-content]');
+      while (viewport && nativeSlot && slot.parentElement !== viewport) slot = slot.parentElement;
+      const parent = slot.parentElement;
+      if (!timelines.has(parent)) timelines.set(parent, new Map());
+      timelines.get(parent).set(slot, { row, nativeSlot });
+    }
+    const seen = new Set();
+    const grouped = new Set();
+    const quiet = new Set();
+    for (const [parent, items] of timelines) {
+      let run = [];
+      let kind = null;
+      let turn = null;
+      const flush = () => {
+        if (!run.length) return;
+        const first = run[0].row;
+        const group = rendered.get(first) || addGroup(first);
+        group.items = run;
+        group.id = first.dataset.timelinePartId || first;
+        if (group.button.nextElementSibling !== first) first.before(group.button);
+        titleFor(group, kind);
+        setGroup(group);
+        seen.add(first);
+        for (const { row, nativeSlot } of run) {
+          grouped.add(row);
+          if (row !== first && nativeSlot) quiet.add(nativeSlot);
+        }
+        run = [];
+      };
+      for (const slot of [...parent.children]) {
+        if (slot.hasAttribute('data-czek-activity')) continue;
+        const item = items.get(slot);
+        const next = item ? activityKind(item.row) : null;
+        const nextTurn = item?.nativeSlot?.dataset.messageId || null;
+        if (next !== kind || !next || nextTurn !== turn) flush();
+        kind = next;
+        turn = nextTurn;
+        if (kind) run.push(item);
+      }
+      flush();
+    }
+    for (const [first, group] of rendered) {
+      if (seen.has(first)) continue;
+      group.button.remove();
+      rendered.delete(first);
+    }
+    for (const row of document.querySelectorAll('[data-czek-activity-hidden]')) {
+      if (!grouped.has(row)) row.removeAttribute('data-czek-activity-hidden');
+    }
+    for (const slot of document.querySelectorAll('[data-czek-activity-quiet]')) {
+      if (!quiet.has(slot)) slot.removeAttribute('data-czek-activity-quiet');
+    }
+  };
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; sync(); });
+  };
+  const relevant = node => node.nodeType === 1 &&
+    (node.matches(ASSISTANT_TIMELINE) || node.querySelector(ASSISTANT_TIMELINE));
+  new MutationObserver(records => {
+    if (records.some(r => {
+      const target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      return !!target?.closest(ASSISTANT_TIMELINE) ||
+        (r.type === 'childList' && [...r.addedNodes, ...r.removedNodes].some(relevant));
+    })) schedule();
+  }).observe(document.body, {childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-run','data-active','data-timeline-part-id']});
+  sync();
+}
+
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initPresetPicker, initTeacherSwitch, initVscodeInsert, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

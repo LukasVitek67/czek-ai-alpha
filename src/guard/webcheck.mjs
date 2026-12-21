@@ -240,15 +240,45 @@ async function calcCheck(page, url) {
   await page.goto(url); page.events.errors.length = 0; await page.wait(300);
   const keys = await page.eval(KEYS), dot = keys['.'] ? '.' : keys[','] ? ',' : null;
   if (!keys['='] || !keys['+'] || ![...'0123456789'].every((d) => keys[d])) return [];
-  const run = async (seq) => { await page.goto(url); await page.wait(300); for (const k of seq) { const q = (await page.eval(KEYS))[k]; if (q) await page.click(...q); await page.wait(40); } await page.wait(150); return page.eval(`document.body.innerText+' '+[...document.querySelectorAll('input:not([type=button]),output,textarea')].map(e=>e.value||'').join(' ')`); };
+  // An unchanged example, keypad label or help text cannot stand in for the answer.
+  const DISPLAY = `(() => [...document.querySelectorAll('body *')].flatMap(e=>{
+    if(e.closest('button,[role=button],script,style,[hidden]')||!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))return [];
+    const value=e.matches('input:not([type=hidden]):not([type=button]),textarea')?e.value:
+      e.matches('output,[role=status]')||!e.children.length?e.innerText:'';
+    const raw=String(value||'').trim();
+    const result=raw.includes('=')?raw.slice(raw.lastIndexOf('=')+1).trim():raw;
+    return /^[-−+]?\\d+(?:[.,]\\d+)?$/.test(result)?[result.replace('−','-').replace(',','.')]:[];
+  }))()`;
+  const run = async (seq) => {
+    await page.goto(url); page.events.errors.length = 0; await page.wait(300);
+    const before = await page.eval(DISPLAY);
+    const counts = new Map();
+    for (const value of before) counts.set(value, (counts.get(value) || 0) + 1);
+    for (const k of seq) { const q = (await page.eval(KEYS))[k]; if (q) await page.click(...q); await page.wait(40); }
+    await page.wait(150);
+    return (await page.eval(DISPLAY)).filter(value => {
+      const remaining = counts.get(value) || 0;
+      if (!remaining) return true;
+      counts.set(value, remaining - 1);
+      return false;
+    });
+  };
   const out = [], a = await run(['7', '+', '8', '=']);
-  if (!/(^|\D)15(\D|$)/.test(a)) {
+  if (!a.some(value => Number(value) === 15)) {
     // proč: chyba z kliknutí (nejčastěji onclick="f(\\'7\\')" – v HTML se uvozovky neescapují)
     const err = page.events.errors[0], esc = await page.eval(`[...document.querySelectorAll('[onclick]')].filter(e=>/\\\\['"]/.test(e.getAttribute('onclick'))).length`);
     return ['This is a calculator, but clicking 7 + 8 = does not show 15.' + (err ? ` Error on click: ${err}.` : '') + (esc ? ` ${esc} onclick attributes contain \\' with a backslash. HTML needs plain quotes: onclick="add('7')".` : '')];
   }
   if (!dot) out.push('The calculator has no decimal point key, so 0.5 cannot be entered with the mouse.');
-  else { const b = await run(['0', dot, '1', '+', '0', dot, '2', '=']); if (/0{6,}\d/.test(b)) out.push('0.1 + 0.2 shows 0.30000000000000004. Round the result, for example Number(x.toPrecision(12)).'); else if (!/0[.,]3(\D|$)/.test(b)) out.push('Clicking 0.1 + 0.2 = does not show 0.3.'); }
+  else {
+    const b = await run(['0', dot, '1', '+', '0', dot, '2', '=']);
+    if (!b.some(value => Number(value) === 0.3)) {
+      const artifact = b.find(value => /^0\.3\d{10,}$/.test(value) && Math.abs(Number(value) - 0.3) < 1e-10);
+      const observed = artifact || b.at(-1);
+      const detail = observed ? ' The display shows ' + observed + '.' : ' The result display does not update.';
+      out.push('Clicking 0.1 + 0.2 = does not show 0.3.' + detail + ' Format the display value only, for example String(Number(result.toPrecision(12))), and keep the unrounded numeric value for subsequent operations. Recheck 7 + 8 = 15 too.');
+    }
+  }
   return out;
 }
 // co na stránce vidí člověk, ale ne měření funkcí: text splývající s pozadím, text přes text, fotka jako úzký pruh, jedna fotka pořád dokola

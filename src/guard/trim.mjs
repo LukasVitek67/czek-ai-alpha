@@ -5,9 +5,9 @@
 // Tady: nejnovější výstupy do KEEP_CHARS zůstanou celé, starším dlouhým zbude začátek a poznámka. Mění se jen kopie
 // zpráv pro tento dotaz (v historii relace zůstává všechno). Pokyny (task) se nezkracují.
 // ZDARMA_TRIM=0 vypne, ZDARMA_TRIM_CHARS změní rozpočet, ZDARMA_TRIM_SKILL=0 vrátí nezkrácené výstupy skill.
-const KEEP_CHARS = 60000; // ~23 000 tokenů posledních výstupů
+const KEEP_CHARS = 24000; // ~8 000 tokenů posledních výstupů (dřív 60k → prompt rostl nad 60k a zabíjel free limity)
 const KEEP_LAST = 4; // poslední výstupy vždy celé
-const SHORT = 1500; // kratší výstupy nestojí za zkracování
+const SHORT = 1000; // kratší výstupy nestojí za zkracování
 const HEAD = 300;
 const TRIMMABLE = new Set(['read', 'bash', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'browser', 'browser_js', 'design', 'look', 'clone_site', 'brainstorm', 'css_inspect', 'css_find', 'css_conditions']);
 

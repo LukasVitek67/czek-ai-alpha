@@ -240,7 +240,7 @@ function createPanel(app) {
       pendingUpdate: typeof app.pendingUpdate === 'function' ? app.pendingUpdate() : null,
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
       providers: CONNECTIONS.filter((p) => p.keyUrl).map((p) => {
-        let note = (p.local && p.needsKey || p.keyEnv || ['modelscope', 'dashscope', 'siliconflow', 'cloudflare', 'sambanova', 'opencode'].includes(p.id))
+        let note = (p.local && p.needsKey || p.keyEnv || ['modelscope', 'dashscope', 'siliconflow', 'cloudflare', 'sambanova', 'opencode', 'cheapllm', 'longcat', 'anyapi', 'powertokens', 'navy', 'sealion', 'radeon', 'tokenreply'].includes(p.id))
           ? (en ? p.noteEn : p.note)
           : '';
         if (p.id === 'freellmapi' && flmRunning) {

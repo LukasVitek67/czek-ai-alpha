@@ -93,3 +93,43 @@ test('a setup that never finished must not prevent the same project from startin
  await Promise.all([first,other]);
  assert.equal(x.opened.length,1);assert.equal(x.intervals(),1);
 });
+
+for(const event of ['doc.list','file.saveAs']){
+ test(`save stops if the editor frame changes while awaiting ${event}`,async()=>{
+  const x=await fixture();await x.design.api('status',{dir:'/project'});
+  const hold=x.pause(event);
+  const save=x.design.api('save',{dir:'/project',...(event==='file.saveAs'?{path:'design/explicit.figcraft'}:{})});
+  await hold.started.promise;
+  x.frame(2);await x.design.panelReady();
+  hold.done.resolve();
+  await assert.rejects(save,/canvas or project changed while saving/);
+  assert.deepEqual(x.writes,[]);
+  assert.equal(x.calls.filter(c=>c[0]==='file.markSaved').length,0);
+  assert.equal(x.calls.filter(c=>c[0]==='file.saveAs').length,event==='doc.list'?0:1);
+  assert.equal((await x.design.api('save',{dir:'/project'})).text,'Saved the active document to design/current.figcraft.');
+  assert.deepEqual(x.writes,[['/project/design/current.figcraft','latest']]);
+ });
+}
+test('a frame change after a completed disk write does not report a false save failure',async()=>{
+ const x=await fixture();await x.design.api('status',{dir:'/project'});
+ const hold=x.pause('file.markSaved');
+ const save=x.design.api('save',{dir:'/project',path:'design/explicit.figcraft'});
+ await hold.started.promise;
+ assert.deepEqual(x.writes,[['/project/design/explicit.figcraft','latest']]);
+ x.frame(2);await x.design.panelReady();hold.done.resolve();
+ assert.equal((await save).text,'Saved the active document to design/explicit.figcraft.');
+});
+
+test('save does not start on a replacement frame whose project setup never completed',async()=>{
+ const x=await fixture();await x.design.api('status',{dir:'/project'});
+ await x.design.api('open',{dir:'/project',path:'design/manual-from-frame1.figcraft'});
+ x.frame(2);
+ const ready=x.pause('ready'), setupReady=x.pause('ready');
+ const save=x.design.api('save',{dir:'/project'});
+ await ready.started.promise;ready.done.resolve();await setupReady.started.promise;
+ x.frame(3);setupReady.done.resolve();
+ await assert.rejects(save,/canvas or project changed while saving/);
+ assert.deepEqual(x.writes,[]);
+ assert.equal(x.calls.filter(c=>c[0]==='file.saveAs').length,0);
+ assert.equal((await x.design.api('save',{dir:'/project'})).text,'Saved the active document to design/current.figcraft.');
+});

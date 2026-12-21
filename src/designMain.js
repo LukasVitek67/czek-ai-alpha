@@ -261,12 +261,29 @@ function initDesign(o) {
     return (Array.isArray(list) ? list : []).find((d) => d.active) || null;
   }
 
+  // Bind a multi-step editor operation to the frame and project it began in.
+  function canvasOwner(action, requireReady = false) {
+    const epoch = syncEpoch;
+    const key = setupKey(frame(), projDir());
+    const ensureCurrent = () => {
+      if (epoch?.key !== key || syncEpoch !== epoch || setupKey(frame(), projDir()) !== key
+        || (requireReady && readyFor !== key)) {
+        throw new Error('the canvas or project changed while ' + action + ' the design');
+      }
+    };
+    ensureCurrent();
+    return ensureCurrent;
+  }
+
   /** Aktivní dokument → soubor v projektu (default design/<jméno>.figcraft). */
   async function saveActive(target) {
     const p = projDir();
     if (!p) throw new Error('no project directory');
+    const ensureCurrent = canvasOwner('saving', true);
     const d = await activeDoc();
+    ensureCurrent();
     const r = await exec('file.saveAs', { data: true });
+    ensureCurrent();
     const file = target ? path.resolve(p, target) : (d && docFile.get(d.id)) || path.join(p, 'design', safeName(r.name || d?.name || 'design').replace(/(\.figcraft)?$/, '.figcraft'));
     if (!file.startsWith(p + path.sep)) throw new Error('the file must be inside the project');
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -277,11 +294,7 @@ function initDesign(o) {
   }
 
   async function openFile(file) {
-    const epoch = syncEpoch;
-    const key = setupKey(frame(), projDir());
-    const ensureCurrent = () => {
-      if (syncEpoch !== epoch || setupKey(frame(), projDir()) !== key) throw new Error('the canvas or project changed while opening the design');
-    };
+    const ensureCurrent = canvasOwner('opening');
     const data = fs.readFileSync(file).toString('base64');
     const r = await exec('file.open', { data, name: path.basename(file) });
     ensureCurrent();

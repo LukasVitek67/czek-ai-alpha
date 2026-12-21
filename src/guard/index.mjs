@@ -150,6 +150,35 @@ export const CzekGuard = async (ctx, options) => {
   // stream → pokračovat na tieru czek-ai (OmniRoute, záloha a hlídání zaseknutí). Uživatel 26. 11.: dsh-our-free-model.
   const ZEN_FALLBACK = opts.zenFallback || { providerID: 'opencode-omniroute', modelID: 'zdarma-max' };
   const nativeTiers = zenTierRouter(ctx?.client, opts.zenTiers, opts.zenTierAliases);
+  const ZEN_WATCHDOG_MS = Number(process.env.CZEK_ZEN_WATCHDOG_MS) || 75000;
+  const zenWatch = new Map(); // sessionID → { timer, tools: Set<callID> }
+  const clearZenWatch = (id) => {
+    const w = zenWatch.get(id);
+    if (w?.timer) clearTimeout(w.timer);
+    zenWatch.delete(id);
+  };
+  const armZenWatch = (id) => {
+    if (!id || process.env.CZEK_ZEN_WATCHDOG === '0') return;
+    const route = nativeRoute.get(id);
+    const lm = lastModel.get(id);
+    const modelID = route?.modelID || (lm?.providerID === 'opencode' ? lm.modelID : null);
+    if (!modelID) { clearZenWatch(id); return; }
+    let w = zenWatch.get(id);
+    if (!w) { w = { timer: null, tools: new Set() }; zenWatch.set(id, w); }
+    if (w.timer) { clearTimeout(w.timer); w.timer = null; }
+    if (w.tools.size > 0) return; // právě běží nástroj (cargo build, dotaz uživateli…) → neměřit LLM timeout
+    w.timer = setTimeout(async () => {
+      w.timer = null;
+      if (zenAborted.has(id) || w.tools.size > 0) return;
+      zenAborted.add(id);
+      nativeTiers.slow(modelID, ZEN_WATCHDOG_MS);
+      const sec = Math.round(ZEN_WATCHDOG_MS / 1000);
+      zenFail.set(id, `Zen model ${modelID} exceeded ${sec}s step limit`);
+      glog('zen-watchdog-abort', `relace ${id}: Zen model ${modelID} trvá přes ${sec} s → pauza 30 min a přechod na ${(route?.fallback || ZEN_FALLBACK).modelID}`, { session: id, model: modelID, ms: ZEN_WATCHDOG_MS });
+      try { await ctx?.client?.session?.abort({ path: { id } }); } catch (e) { glog('retry-abort-error', `zastavení relace ${id} selhalo: ${e?.message || e}`, { session: id }); }
+    }, ZEN_WATCHDOG_MS);
+    w.timer.unref?.();
+  };
   const nativeRoute = new Map(); // sessionID → native model and the tier selected by the user
   const zenFail = new Map(); // sessionID → důvod selhání Zen (při nečinnosti relace → pokračování na tieru Max)
   const zenAborted = new Set(); // relace, kde opakování na Zen zastavil guard (ne uživatel)
@@ -768,6 +797,8 @@ export const CzekGuard = async (ctx, options) => {
       if (event?.type === 'session.status') {
         const id = event.properties?.sessionID;
         const st = event.properties?.status;
+        if (st?.type === 'busy') armZenWatch(id);
+        if (st?.type === 'idle') clearZenWatch(id);
         // relace zastavená kvůli smyčce → jen naše výzva, žádná další „pokračování“
         if (st?.type === 'idle' && loopNudge.has(id)) { aborted.delete(id); partsOf.delete(id); sendLoopNudge(id); lastAsst.delete(id); return; }
         const overflowIdle = st?.type === 'idle' && toCompact.has(id);
@@ -864,6 +895,15 @@ export const CzekGuard = async (ctx, options) => {
         if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) a.tool = true; }
         else if (typeof p.text === 'string') rec.texts.set(p.id, p.text.slice(p.type === 'text' ? -300000 : -4000));
         if (partsOf.size > 200) partsOf.delete(partsOf.keys().next().value);
+      }
+      if (p?.sessionID && p.type === 'tool' && p.callID) {
+        const w = zenWatch.get(p.sessionID);
+        if (p.state?.status === 'running') {
+          if (w) { w.tools.add(p.callID); if (w.timer) { clearTimeout(w.timer); w.timer = null; } }
+        } else if (w && (p.state?.status === 'completed' || p.state?.status === 'error')) {
+          w.tools.delete(p.callID);
+          armZenWatch(p.sessionID);
+        }
       }
       if (!p || p.type !== 'tool' || p.state?.status !== 'error' || failedSeen.has(p.callID)) return;
       failedSeen.add(p.callID);

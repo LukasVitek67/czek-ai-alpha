@@ -9,7 +9,7 @@ import { autoCheck } from './autocheck.mjs';
 import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
 import { footYearCheck } from './footyear.mjs';
-import { designTool } from './design.mjs';
+import { designTool, htmlBoardsReady } from './design.mjs';
 import { brainstormTool } from './brainstorm.mjs';
 import { cloneSiteTool } from './clonesite.mjs';
 import { browserTools } from './browser.mjs';
@@ -18,7 +18,7 @@ import { photosTool, siteTool } from './photos.mjs';
 import { baseCss, guide, pickCharacter } from './sitebase.mjs';
 import { gameTool, inlineBase } from './game.mjs';
 import { pickPair, fontCss } from './fontpairs.mjs';
-import { saveReply, rescueText, RESCUE_PREFIX } from './rescue.mjs';
+import { saveReply, rescueText } from './rescue.mjs';
 import { codeModeTools } from './codemode.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock, outputRules } from './presets.mjs';
@@ -32,8 +32,9 @@ import { basePromptTrim } from './baseprompt.mjs';
 import { omission, OMIT_TEXT, lazyEnding, LAZY_TEXT } from './lazy.mjs';
 import { parseRalph, promisedDone, roundText, STOP_TAG } from './ralph.mjs';
 import { zenTierRouter } from './zen-tiers.mjs';
-import { webCheck, webText, WEB_PREFIX, MAX_ROUNDS } from './webcheck.mjs';
-import { taskKind } from './task-kind.mjs';
+import { webCheck, webText, MAX_ROUNDS } from './webcheck.mjs';
+import { taskKind, isInternalPrompt, isQuestion } from './task-kind.mjs';
+import { editHints } from './edit-hint.mjs';
 
 // Úplný log czek-ai: každé rozhodnutí guardu (blok, přepis příkazu, poznámka modelu, kontrola po editu,
 // zastavení opakování, zkrácení kontextu) jako JSON řádek do souboru z CZEK_GUARD_LOG (nastaví czek-ai).
@@ -445,6 +446,12 @@ export const CzekGuard = async (ctx, options) => {
     },
     // nová zpráva uživatele → počty „za úkol“ od nuly
     'chat.message': async (input, output) => {
+      const said = (output?.parts || []).filter(p => p?.type === 'text' && !p.synthetic).map(p => p.text || '').join(' ').trim();
+      const fromGuard = !!said && (guardSent.get(input?.sessionID) || []).some(g => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
+      const ownText = fromGuard || isInternalPrompt(said);
+      const continuing = isContinuation(said);
+      const fresh = !!said && !ownText && !continuing;
+      const request = fresh ? taskKind(said) : null;
       // stav překladu jen z editů v tomto kole (dotaz uživatele bez editů → žádné pokračování „oprav build“)
       if (input?.sessionID) {
         const own = (output?.parts || []).some((p) => p?.type === 'text' && String(p.text || '').startsWith(LOOP_PREFIX));
@@ -453,25 +460,20 @@ export const CzekGuard = async (ctx, options) => {
       }
       if (input?.sessionID && input.model?.providerID && input.model?.modelID) { lastModel.set(input.sessionID, { providerID: input.model.providerID, modelID: input.model.modelID, agent: input.agent }); if (lastModel.size > 200) lastModel.delete(lastModel.keys().next().value); }
       if (input?.sessionID && resumeTimers.has(input.sessionID)) {
-        const said0 = (output?.parts || []).filter((p) => p?.type === 'text' && !p.synthetic).map((p) => p.text || '').join(' ');
-        if (!said0.startsWith('The previous attempt failed because the model provider')) { clearTimeout(resumeTimers.get(input.sessionID)); resumeTimers.delete(input.sessionID); resumeCount.delete(input.sessionID); glog('retry-resume-cancel', `relace ${input.sessionID}: uživatel napsal → automatické pokračování zrušeno`, { session: input.sessionID }); }
+        if (!said.startsWith('The previous attempt failed because the model provider')) { clearTimeout(resumeTimers.get(input.sessionID)); resumeTimers.delete(input.sessionID); resumeCount.delete(input.sessionID); glog('retry-resume-cancel', `relace ${input.sessionID}: uživatel napsal → automatické pokračování zrušeno`, { session: input.sessionID }); }
       }
       // zadání uživatele: je to úkol? (výzvy guardu samotného se nepočítají – kolo pokračuje)
       if (input?.sessionID) {
-        const said = (output?.parts || []).filter((p) => p?.type === 'text' && !p.synthetic).map((p) => p.text || '').join(' ');
-        // IT 17: zprávy odeslané guardem (guardSent) askOf nepřepisují – jejich text („Make the call
-        // again…") jinak nastavil action=true a odpověď „Hotovo…“ spustila falešné promised (běh 0715)
-        const fromGuard = !!said && (guardSent.get(input.sessionID) || []).some((g) => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
-        const ownText = fromGuard || said.startsWith('You answered as if') || /^(You announced|Your previous reply|The model stopped|The project still|The conversation was compacted|You left part of the task|czek-ai loop, round)/.test(said) || said.startsWith(WEB_PREFIX) || said.startsWith(RESCUE_PREFIX);
-        if (said && !ownText && !isContinuation(said)) {
+        if (fresh) {
           canvasDue.delete(input.sessionID);
-          const website = /\b(?:web(?:site|ový|ovou)?|site|landing|portfolio|homepage|framer)(?![\p{L}\p{N}_])|str[aá]nk/iu.test(said);
-          const creation = /\b(?:build|create|redesign|generate|make|develop|from scratch)\b|vytvo[řr]|navrhni|od nuly|p[řr]ed[ěe]lej/i.test(said);
+          // An API or game for the web does not need a website mockup.
+          const website = request?.id === 'web' || (!request && /\bframer\b/i.test(said));
+          const creation = /\b(?:build|create|redesign|design|generate|make|develop|from scratch|ud[eě]lej|postav|vytvo[řr]|navrhni|od nuly|p[řr]ed[ěe]lej|vygeneruj)(?![\p{L}\p{N}_])/iu.test(said);
           const wantsCanvas = /figcraft|pl[aá]tn|canvas|mockup|wireframe/i.test(said);
           const skipsCanvas = /bez (?:pl[aá]tna|figcraftu?|n[aá]vrhu)|nepou[zž][ií]vej (?:figcraft|pl[aá]tno)|(?:no|skip|without|avoid|don.t use|do not use) (?:the )?(?:canvas|figcraft|design)|code only|jen k[oó]d/i.test(said);
           const defaultAgent = !input.agent || input.agent === 'build';
           const webPreset = presets[input.agent]?.id === 'web-design';
-          if (tools.design && !skipsCanvas && (defaultAgent || webPreset)
+          if (tools.design && !skipsCanvas && !isQuestion(said) && (defaultAgent || webPreset || presets[input.agent]?.id === 'ui-design')
             && ((website && creation) || (wantsCanvas && (creation || webPreset)))) {
             canvasDue.set(input.sessionID, { reminded: false });
             if (canvasDue.size > 200) canvasDue.delete(canvasDue.keys().next().value);
@@ -490,11 +492,11 @@ export const CzekGuard = async (ctx, options) => {
           }
         }
         if (said && !ownText) {
-          const action = isContinuation(said) ? !!askOf.get(input.sessionID)?.action : ACTION_ASK.test(said);
+          const action = continuing ? !!askOf.get(input.sessionID)?.action : ACTION_ASK.test(said);
           askOf.set(input.sessionID, { action, tool: false, sent: false });
         }
         if (said && !ownText && !said.startsWith(LOOP_PREFIX)) {
-          const previous = isContinuation(said) ? webTurn.get(input.sessionID) : null;
+          const previous = continuing ? webTurn.get(input.sessionID) : null;
           webTurn.set(input.sessionID, { at: previous?.at ?? Date.now() - 1500, text: previous?.text ?? said, rounds: 0, last: '', running: false });
           if (webTurn.size > 200) webTurn.delete(webTurn.keys().next().value);
         }
@@ -534,25 +536,24 @@ export const CzekGuard = async (ctx, options) => {
           if (presetOf.get(input.sessionID) !== input.agent) glog('preset', `relace ${input.sessionID}: preset ${p.name} (${p.skills.length} skills)`, { session: input.sessionID, preset: p.id });
           presetOf.set(input.sessionID, input.agent);
         } else if (input.agent === 'build') {
-          // bez ručního výběru: postup podle zadání (web → Web Studio, „oprav…“ → Oprava chyby, hra → Hra a 3D…); drží celou relaci
-          const was = presetOf.get(input.sessionID);
-          const typed = (output?.parts || []).filter((x) => x?.type === 'text' && !x.synthetic).map((x) => x.text || '').join(' ');
-          const fromGuard2 = !!typed && (guardSent.get(input.sessionID) || []).some((g) => Date.now() - g.at < 600000 && (typed === g.text || typed.startsWith(g.text.slice(0, 80))));
-          const internalTurn = fromGuard2 || typed.startsWith('You answered as if') || /^(You announced|Your previous reply|The model stopped|The project still|The conversation was compacted|You left part of the task|czek-ai loop, round)/.test(typed) || typed.startsWith(WEB_PREFIX) || typed.startsWith(RESCUE_PREFIX) || isContinuation(typed);
-          if (was && was !== 'build' && !autoPreset.has(input.sessionID)) autoPreset.set(input.sessionID, 'off');
-          const mode = autoPreset.get(input.sessionID);
-          const picked = extrasOf(loadExtras(extrasFile), input.sessionID, extrasAdopted).length;
-          const auto = mode === 'off' || picked || opts.autoPreset === false || process.env.CZEK_AUTO_PRESET === '0'
-            ? null
-            : mode || (internalTurn ? null : taskKind(typed)?.preset);
+          // Keep the current workflow for follow-ups. A newly recognized request may change
+          // domains, including a task with no playbook. Never override an explicit selection.
+          const id = input.sessionID;
+          const was = presetOf.get(id);
+          if (was && was !== 'build' && !autoPreset.has(id)) autoPreset.set(id, 'off');
+          const mode = autoPreset.get(id);
+          const picked = extrasOf(loadExtras(extrasFile), id, extrasAdopted).length;
+          const enabled = mode !== 'off' && !picked && opts.autoPreset !== false && process.env.CZEK_AUTO_PRESET !== '0';
+          const auto = enabled && (request ? request.preset : mode);
           if (auto && presets[auto]) {
-            if (was !== auto) glog('preset', `relace ${input.sessionID}: postup ${presets[auto].name} zvolen automaticky podle zadání`, { session: input.sessionID, preset: presets[auto].id, auto: true });
-            presetOf.set(input.sessionID, auto);
-            autoPreset.set(input.sessionID, auto);
-            if (autoPreset.size > 200) autoPreset.delete(autoPreset.keys().next().value);
-          } else if (!internalTurn || !was) {
-            presetOf.set(input.sessionID, 'build');
+            if (was !== auto) glog('preset', `relace ${id}: postup ${presets[auto].name} zvolen automaticky podle zadání`, { session: id, preset: presets[auto].id, auto: true });
+            presetOf.set(id, auto);
+            autoPreset.set(id, auto);
+          } else {
+            if (mode !== 'off') autoPreset.delete(id);
+            presetOf.set(id, 'build');
           }
+          if (autoPreset.size > 200) autoPreset.delete(autoPreset.keys().next().value);
         }
         else presetOf.delete(input.sessionID);
         if (presetOf.size > 200) presetOf.delete(presetOf.keys().next().value);
@@ -562,9 +563,11 @@ export const CzekGuard = async (ctx, options) => {
     'experimental.chat.messages.transform': async (input, output) => {
       const guardNotes = guardSent.get(input?.sessionID) || [];
       acceptance(output?.messages, {
-        isInternal: text => text.startsWith(WEB_PREFIX) || text.startsWith(RESCUE_PREFIX)
+        isInternal: text => isInternalPrompt(text)
           || guardNotes.some(note => text === note.text),
       });
+      const hinted = editHints(output?.messages, { root: ctx?.directory });
+      if (hinted) glog('edit-hint', `relace ${input?.sessionID}: přidán tip pro neúspěšný edit (${hinted}×)`, { session: input?.sessionID, count: hinted });
       const r = trimToolOutputs(output?.messages);
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },
@@ -605,7 +608,7 @@ export const CzekGuard = async (ctx, options) => {
       }
       const a = input?.sessionID ? presetOf.get(input.sessionID) : null;
       const p = a ? presets[a] : null;
-      if (p) output.system.push(presetBlock(p));
+      if (p) output.system.push(presetBlock(p, autoPreset.get(input.sessionID) === a));
       if (canvasDue.has(input.sessionID)) {
         output.system.push('For this website or canvas request, use design draft with desktop and mobile boards (or design with action html to convert complete HTML+CSS into editable Desktop 1440 and Phone 390 layers) before implementation. Use the actual headings, visual hierarchy and primary action. If continuing an existing design, make the changes with design batch. Use the saved previews and implement the chosen composition in the requested stack.');
       }
@@ -716,7 +719,7 @@ export const CzekGuard = async (ctx, options) => {
         if (/canvas is not available|the canvas did not start|FigCraft could not be downloaded|the czek-ai OpenCode window is not open/i.test(result)) canvasDue.delete(input.sessionID);
         else if (action === 'status') output.output = result + '\nWeb Design: status is read-only. Next use design draft (or design with action html) for a blank desktop and mobile concept, or design batch in the matching existing file.';
         else if (!result.startsWith('design ') && !/autosave failed/i.test(result) && ((action === 'draft' && result.startsWith('Draft saved to '))
-          || (action === 'html' && /"frames"\s*:/.test(result))
+          || (action === 'html' && htmlBoardsReady(result, args.widths))
           || (action === 'run' && /^node\.(create|set|update)$/.test(args.command))
           || (action === 'batch' && Array.isArray(steps) && steps.some(step => /^node\.(create|set|update)$/.test(step?.command))))) canvasDue.delete(input.sessionID);
       }

@@ -23,10 +23,10 @@ function fixture(framerStatus=async()=>({status:"connected"})){
   requestAnimationFrame:fn=>fn()};
  vm.runInNewContext(src.slice(start,end)+';initBrowserDock()',ctx);
  const input=all.find(e=>e.className==='br-url');
- const key=k=>{const event={key:k,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;}};
+ const key=(k, props={})=>{const event={key:k,...props,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;}};
   return Promise.resolve(input.handlers.keydown(event)).then(()=>event);};
  const state=url=>events['br:state'](null,{url});
- return {input,key,state,presets,nav:()=>sent.filter(x=>x[0]==='br:nav')};
+ return {input,key,state,presets,focused:()=>doc.activeElement===input,nav:()=>sent.filter(x=>x[0]==='br:nav')};
 }
 test('leaving the address bar discards an abandoned draft and shows a redirect received while editing',()=>{
  const x=fixture();x.state('https://old.example/');
@@ -62,4 +62,18 @@ test('a deferred Framer brief does not overwrite a new address being typed',asyn
  const submit=x.key('Enter');x.input.focus();x.input.value='another draft';
  resolve({status:'connected'});await submit;
  assert.equal(x.input.value,'another draft');assert.equal(x.nav().length,0);
+});
+
+test('IME composition confirmation and cancellation must not navigate or discard the draft',async()=>{
+ const x=fixture();x.state('https://old.example/');x.input.focus();x.input.value='partial.example';
+ for(const props of [{isComposing:true},{keyCode:229}]){
+  for(const name of ['Enter','Escape']){
+   const e=await x.key(name,props);
+   assert.equal(e.prevented,undefined);assert.equal(e.stopped,undefined);
+   assert.equal(x.input.value,'partial.example');assert.equal(x.focused(),true);assert.equal(x.nav().length,0);
+  }
+ }
+ x.input.value='confirmed.example';
+ await x.key('Enter');
+ assert.equal(x.nav().length,1);assert.equal(x.nav()[0][1].url,'https://confirmed.example');
 });

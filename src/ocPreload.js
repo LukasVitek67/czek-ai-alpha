@@ -1595,6 +1595,8 @@ function initBrowserDock() {
   back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
   reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
   url.addEventListener('keydown', async (e) => {
+    // Let the input method handle its key, including a final VK_PROCESSKEY.
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
       syncAddress();

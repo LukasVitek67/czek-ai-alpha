@@ -16,6 +16,21 @@ const clip = (s) => (s.length > MAX_OUT ? s.slice(0, MAX_OUT) + `\n… (${s.leng
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const safeName = (n) => String(n || 'design').replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '').slice(0, 120) || 'design';
 
+const DRAFT_TEXT_LIMIT = 500;
+function capDraftText(text) {
+  const limit = DRAFT_TEXT_LIMIT;
+  const previous = text.charCodeAt(limit - 1), following = text.charCodeAt(limit);
+  const splitsPair = previous >= 0xd800 && previous <= 0xdbff && following >= 0xdc00 && following <= 0xdfff;
+  return text.slice(0, splitsPair ? limit - 1 : limit);
+}
+function draftLayerText(value) {
+  if (typeof value !== 'string') return null;
+  const prefix = capDraftText(value);
+  if (prefix.trim()) return prefix;
+  // Preserve ordinary indentation, but rescue text hidden entirely behind leading padding.
+  return capDraftText(value.trimStart()) || null;
+}
+
 function draftSteps(layout) {
   const hex = (color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
   const number = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
@@ -23,17 +38,20 @@ function draftSteps(layout) {
   for (const [id, width, x, name] of [['desktop', 1440, 0, 'Desktop 1440'], ['mobile', 390, 1520, 'Phone 390']]) {
     const board = layout?.[id];
     if (!board || !hex(board.background) || !number(board.height, 200, 7000)
-      || !Array.isArray(board.layers) || board.layers.length < 2 || board.layers.length > 48
-      || !board.layers.some(layer => typeof layer?.text === 'string' && layer.text.trim())) {
+      || !Array.isArray(board.layers) || board.layers.length < 2 || board.layers.length > 48) {
+      throw new Error(`${id} requires height (200–7000), a hex background and 2–48 layers including readable text`);
+    }
+    const layerText = board.layers.map(layer => draftLayerText(layer?.text));
+    if (!layerText.some(Boolean)) {
       throw new Error(`${id} requires height (200–7000), a hex background and 2–48 layers including readable text`);
     }
     steps.push({ as: id, command: 'node.create', params: { type: 'frame', name, x, y: 0, width, height: board.height, props: { fill: board.background } } });
-    for (const layer of board.layers) {
+    for (const [index, layer] of board.layers.entries()) {
       if (!layer || !hex(layer.color) || !number(layer.width, 1, width) || !number(layer.height, 1, board.height)
         || !number(layer.x, 0, width - layer.width) || !number(layer.y, 0, board.height - layer.height)) {
         throw new Error(`${id}: each layer must fit inside the board and use a hex colour`);
       }
-      const text = typeof layer.text === 'string' && layer.text.trim() ? layer.text.slice(0, 500) : null;
+      const text = layerText[index];
       const props = text ? { textFills: layer.color, fontSize: number(layer.size, 8, 160) ? layer.size : 20,
         ...(typeof layer.font === 'string' && layer.font.trim() ? { fontFamily: layer.font.trim().slice(0, 60) } : {}) }
         : { fill: layer.color };
@@ -413,4 +431,4 @@ function initDesign(o) {
   };
 }
 
-module.exports = { initDesign, draftFrames };
+module.exports = { initDesign, draftFrames, draftSteps };

@@ -191,6 +191,9 @@ function initDesign(o) {
       for (const k of queue) {
         try {
           const prior = ref(k);
+          // Keep the last mirrored version, but do not transfer the same large
+          // conflicting candidate every three seconds. A new length tries immediately.
+          if (prior?.retrySize === k.size && performance.now() < prior.retryAt) continue;
           if (k === probe && prior) prior.order = ++epoch.turn;
           const b64 = await js(`Promise.resolve().then(() => {
             if (${k === probe} && !window.figcraft.files().some(f => f.path === ${JSON.stringify(k.path)} && f.size === ${k.size})) return null;
@@ -220,6 +223,10 @@ function initDesign(o) {
             if (onDisk !== prior.digest && onDisk !== digest) {
               if (prior.conflict !== digest) log('[plátno] projektový soubor se změnil nebo zmizel; nezapsáno', file);
               prior.conflict = digest;
+              if (k.size > maxProbeBytes) {
+                prior.retrySize = k.size;
+                prior.retryAt = performance.now() + 30_000;
+              }
               continue;
             }
             if (onDisk === digest) {

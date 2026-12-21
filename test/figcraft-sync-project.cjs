@@ -5,16 +5,16 @@ const start=src.indexOf('  // Probe at most one unchanged-size file'),end=src.in
 assert.ok(start>=0&&end>start);
 const setupKey=src.split('\n').filter(l=>l.includes('  const frameKey =')||l.includes('  const setupKey =')).join('\n');
 function fixture(){
- let project='first',id=1;
+ let project='first',id=1,now=0;
  const pending=[], writes=[], kept=new Map();
  const disk=new Map();
- const c={frame:()=>({url:'about:blank',frameTreeNodeId:id,processId:id}),projDir:()=>project,syncEpoch:null,process:{env:{}},log(){},safeName:name=>name,path:require('node:path').posix,Buffer,createHash:require('node:crypto').createHash,
+ const c={frame:()=>({url:'about:blank',frameTreeNodeId:id,processId:id}),projDir:()=>project,syncEpoch:null,process:{env:{}},performance:{now:()=>now},log(){},safeName:name=>name,path:require('node:path').posix,Buffer,createHash:require('node:crypto').createHash,
   js:(code)=>new Promise((resolve,reject)=>pending.push(Object.assign(resolve,{code,reject}))),fs:{mkdirSync(){},writeFileSync:(path,data)=>{disk.set(path,data);writes.push([path,data.toString()]);},
    lstatSync: path=>disk.has(path)?{isFile:()=>true,size:disk.get(path).length}:undefined,readFileSync:path=>disk.get(path)}};
  vm.runInNewContext(setupKey+'\n'+src.slice(start,end),c);
  const key=vm.runInNewContext('setupKey(frame(),projDir())',c);
  const epoch={key,busy:false,turn:0,kept};c.syncEpoch=epoch;
- return {start:()=>c.syncKept(c.syncEpoch),reset:()=>{c.syncEpoch={key,busy:false,turn:0,kept:new Map()};},pending,writes,kept,disk,move:()=>{project='second'},replace:()=>{id++}};
+ return {advance:ms=>{now+=ms;},start:()=>c.syncKept(c.syncEpoch),reset:()=>{c.syncEpoch={key,busy:false,turn:0,kept:new Map()};},pending,writes,kept,disk,move:()=>{project='second'},replace:()=>{id++}};
 }
 const files=[{path:'draft.figcraft',size:3}];
 test('ignore a file list that finishes after the project changes',async()=>{
@@ -41,7 +41,7 @@ test('an old timer cannot begin sync under a different project',async()=>{
 async function poll(x,list,answers){
  const start=x.pending.length, result=x.start();x.pending[start](list);
  for(const [i,answer] of answers.entries()){
-  await new Promise(setImmediate);x.pending[start+1+i](Buffer.from(answer).toString('base64'));
+  await new Promise(setImmediate);x.pending[start+1+i]((Buffer.isBuffer(answer)?answer:Buffer.from(answer)).toString('base64'));
  }
  await result;
  return x.pending.slice(start+1).map(p=>p.code);
@@ -169,4 +169,49 @@ test('independently written identical new bytes are adopted without another writ
  await poll(x,grown,['larger']);
  assert.equal(x.writes.length,1);assert.equal(x.kept.get('draft.figcraft').size,6);
  await poll(x,grown,['latest']);assert.deepEqual(x.writes.map(w=>w[1]),['abc','latest']);
+});
+
+test('conflicted large resize skips nine polls, then retries and adopts matching disk bytes',async()=>{
+ const x=fixture();await poll(x,files,['abc']);
+ const file='first/design/draft.figcraft';
+ const bytes=Buffer.alloc(8*1024*1024+1, 120), list=[{path:'draft.figcraft',size:bytes.length}];
+ x.disk.set(file,Buffer.from('123'));
+ assert.equal((await poll(x,list,[bytes])).length,1);
+ assert.equal(x.disk.get(file).toString(),'123');
+ for(let i=1;i<=9;i++){
+  x.advance(3000);
+  const start=x.pending.length, p=x.start();x.pending[start](list);
+  await new Promise(setImmediate);
+  const retried=x.pending.length!==start+1;
+  if(retried)x.pending[start+1](null);
+  await p;assert.equal(retried,false,`3-second poll ${i} must skip the rejected size`);
+ }
+ x.disk.set(file,bytes);
+ x.advance(3000);
+ assert.equal((await poll(x,list,[bytes])).length,1);
+ assert.equal(x.writes.length,1);
+ assert.equal(x.kept.get('draft.figcraft').size,bytes.length);
+});
+test('a different resized candidate and another new document are not throttled',async()=>{
+ const x=fixture();await poll(x,files,['abc']);
+ const record=x.kept.get('draft.figcraft');
+ record.retrySize=8*1024*1024+1;record.retryAt=30000;
+ const rejected={path:'draft.figcraft',size:record.retrySize};
+ const newFile={path:'other.figcraft',size:3};
+ const start=x.pending.length,p=x.start();x.pending[start]([rejected,newFile]);
+ await new Promise(setImmediate);
+ const expression=x.pending[start+1].code;
+ x.pending[start+1]('eHl6');
+ if(expression.includes('draft.figcraft')){
+  await new Promise(setImmediate);x.pending[start+2]('eHl6');
+ }
+ await p;
+ assert.match(expression,/readFile\("other\.figcraft"\)/);
+ assert.equal(x.disk.get('first/design/other.figcraft').toString(),'xyz');
+ const changed=x.pending.length,next=x.start();x.pending[changed]([{...rejected,size:rejected.size+1}]);
+ await new Promise(setImmediate);
+ assert.match(x.pending[changed+1].code,/readFile\("draft\.figcraft"\)/);
+ x.pending[changed+1](null);await next;
+ await poll(x,[{path:'draft.figcraft',size:4}],['done']);
+ assert.equal(x.disk.get('first/design/draft.figcraft').toString(),'done');
 });

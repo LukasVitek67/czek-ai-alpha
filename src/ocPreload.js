@@ -305,7 +305,7 @@ const UPD_CSS = `
 @keyframes czekUpdIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){[data-czek-upgrade]{animation:none}}
 [data-czek-upgrade] .cu-top{display:flex;align-items:center;gap:8px}
-[data-czek-upgrade] .cu-dot{width:8px;height:8px;border-radius:50%;background:#2f9e5f;flex:none}
+[data-czek-upgrade] .cu-dot{width:8px;height:8px;border-radius:50%;background:#c96442;flex:none}
 [data-czek-upgrade] .cu-title{font-size:14px;font-weight:600;color:var(--text-strong,#ededed);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-czek-upgrade] .cu-x{background:transparent;border:0;color:var(--text-base,#a0a0a0);cursor:pointer;font-size:14px;line-height:1;padding:4px;border-radius:6px}
 [data-czek-upgrade] .cu-x:hover{background:var(--surface-base-hover,rgba(127,127,127,.12))}
@@ -315,11 +315,11 @@ const UPD_CSS = `
 [data-czek-upgrade] li::marker{color:var(--text-base,#a0a0a0)}
 [data-czek-upgrade] .cu-act{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 [data-czek-upgrade] .cu-act button{border-radius:6px;padding:5px 12px;font:inherit;font-weight:600;cursor:pointer}
-[data-czek-upgrade] .cu-go{background:#2f9e5f;color:#fff;border:1px solid #2f9e5f}
-[data-czek-upgrade] .cu-go:hover{background:#278a52}
+[data-czek-upgrade] .cu-go{background:#c96442;color:#fff;border:1px solid #c96442}
+[data-czek-upgrade] .cu-go:hover{background:#b4532f}
 [data-czek-upgrade] .cu-go:disabled{opacity:.7;cursor:default}
 [data-czek-upgrade] .cu-later{background:transparent;color:var(--text-strong,#ededed);border:1px solid var(--border-weak-base,rgba(127,127,127,.3))}
-[data-czek-upgrade] button:focus-visible{outline:2px solid #2f9e5f;outline-offset:2px}
+[data-czek-upgrade] button:focus-visible{outline:2px solid #c96442;outline-offset:2px}
 `;
 function initUpgradeBar() {
   let shown = '';
@@ -374,9 +374,9 @@ const BS_CSS = `
   box-shadow:inset 0 0 0 1px var(--border-weak-base,rgba(127,127,127,.3))}
 [data-czek-brainstorm] .cb-act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
 [data-czek-brainstorm] .cb-act button{border-radius:6px;padding:5px 12px;font:inherit;font-weight:600;cursor:pointer;background:transparent;color:var(--text-strong,#ededed);border:1px solid var(--border-weak-base,rgba(127,127,127,.3))}
-[data-czek-brainstorm] .cb-use{background:#2f9e5f!important;color:#fff!important;border-color:#2f9e5f!important}
+[data-czek-brainstorm] .cb-use{background:#c96442!important;color:#fff!important;border-color:#c96442!important}
 [data-czek-brainstorm] .cb-use:disabled{opacity:.45;cursor:default}
-[data-czek-brainstorm] button:focus-visible{outline:2px solid #2f9e5f;outline-offset:2px}
+[data-czek-brainstorm] button:focus-visible{outline:2px solid #c96442;outline-offset:2px}
 `;
 function initBrainstormCard() {
   let id = '';

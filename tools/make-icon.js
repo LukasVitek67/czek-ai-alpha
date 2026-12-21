@@ -35,7 +35,7 @@ for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     if (inRound(X, Y, 48, 8)) { bg++; if (inCzek(X, Y)) fg++; }
   }
   const a = bg / (SS * SS), f = fg / Math.max(1, bg);
-  const bgc = [47, 111, 79], fgc = [244, 241, 232];
+  const bgc = [201, 100, 66], fgc = [244, 241, 232]; // brand terracotta-orange (--czek-accent-strong #c96442)
   const i = (y * N + x) * 4;
   for (let k = 0; k < 3; k++) px[i + k] = Math.round(bgc[k] * (1 - f) + fgc[k] * f);
   px[i + 3] = Math.round(a * 255);

@@ -10,6 +10,22 @@ const KEEP_LAST = 4; // poslední výstupy vždy celé
 const SHORT = 1000; // kratší výstupy nestojí za zkracování
 const HEAD = 300;
 const TRIMMABLE = new Set(['read', 'bash', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'browser', 'browser_js', 'design', 'look', 'clone_site', 'brainstorm', 'css_inspect', 'css_find', 'css_conditions']);
+const INPUT_KEYS = ['content', 'html', 'newString', 'oldString', 'patchText', 'commands'];
+
+function trimInput(p, budgetActive) {
+  if (!budgetActive || !p?.state?.input || typeof p.state.input !== 'object') return 0;
+  let cut = 0; let next = null;
+  for (const k of INPUT_KEYS) {
+    const v = p.state.input[k];
+    if (typeof v !== 'string' || v.length <= SHORT) continue;
+    next = next || { ...p.state.input };
+    const note = `${v.slice(0, HEAD)}\n… [older ${p.tool} input.${k} trimmed: ${v.length} characters.]`;
+    next[k] = note;
+    cut += v.length - note.length;
+  }
+  if (!next) return 0;
+  return { input: next, saved: cut };
+}
 
 function terminalExcerpt(out) {
   const gap = '\n…\n';
@@ -35,13 +51,26 @@ export function trimToolOutputs(messages, budget = Number(process.env.ZDARMA_TRI
       seen++;
       const out = p.state.output;
       used += out.length;
+      const inLen = p.state.input && typeof p.state.input === 'object'
+        ? INPUT_KEYS.reduce((s, key) => s + (typeof p.state.input[key] === 'string' ? p.state.input[key].length : 0), 0) : 0;
+      used += inLen;
       // skill patří mezi zkracovatelné od IT 9: nabytou historii skill (až 93 kB) doteď netrimoval, OpenCode
       // proto shrnul celou historii. ZDARMA_TRIM_SKILL=0 vrací staré chování (skill celé).
       const canTrim = TRIMMABLE.has(p.tool) || (p.tool === 'skill' && process.env.ZDARMA_TRIM_SKILL !== '0');
-      if (seen <= KEEP_LAST || used <= budget || out.length <= SHORT || !canTrim) continue;
-      const note = `${p.tool === 'bash' ? terminalExcerpt(out) : out.slice(0, HEAD)}\n… [older ${p.tool} output trimmed to save context: ${out.length} characters. Run the tool again if you need the rest.]`;
-      parts[k] = { ...p, state: { ...p.state, output: note, attachments: [] } };
-      trimmed++; saved += out.length - note.length;
+      if (seen <= KEEP_LAST || used <= budget) continue;
+      let nextState = p.state;
+      let changed = false;
+      if (out.length > SHORT && canTrim) {
+        const note = `${p.tool === 'bash' ? terminalExcerpt(out) : out.slice(0, HEAD)}\n… [older ${p.tool} output trimmed to save context: ${out.length} characters. Run the tool again if you need the rest.]`;
+        nextState = { ...nextState, output: note, attachments: [] };
+        saved += out.length - note.length; changed = true;
+      }
+      const inTrim = trimInput(p, true);
+      if (inTrim && inTrim.saved > 0) {
+        nextState = { ...nextState, input: inTrim.input };
+        saved += inTrim.saved; changed = true;
+      }
+      if (changed) { parts[k] = { ...p, state: nextState }; trimmed++; }
     }
   }
   return { trimmed, saved };

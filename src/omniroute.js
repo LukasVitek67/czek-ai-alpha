@@ -493,7 +493,7 @@ class OmniRoute {
     let data = null;
     try { data = JSON.parse(text); } catch {}
     if (!r.ok) {
-      const det = (data?.error?.details || []).map((d) => `${d.field}: ${d.message}`).join('; ');
+      const det = (Array.isArray(data?.error?.details) ? data.error.details : []).map((d) => `${d.field}: ${d.message}`).join('; ');
       throw new Error(`OmniRoute ${method} ${p}: HTTP ${r.status} ${(data?.error?.message || text).slice(0, 200)}${det ? ' (' + det + ')' : ''}`);
     }
     return data;
@@ -564,6 +564,12 @@ class OmniRoute {
       if (!url) continue;
       const { baseUrl, chatPath } = splitChatUrl(url);
       want.set(id, { prov, ref: PREFIX + id, node: { type: 'openai-compatible', name: `czek-ai · ${prov.p.name || id}`, prefix: PREFIX + id, apiType: 'chat', baseUrl, chatPath, customHeaders: extraHeaders(prov) } });
+    }
+    // Ochrana proti dočasnému výpadku sítě / probuzení notebooku ze spánku:
+    // když bylo dřív živých ≥ 3 poskytovatelů a teď se náhle načetl ≤ 1, nemažeme zdravá combo.
+    if (process.env.ZDARMA_SYNC_OFFLINE_GUARD !== '0' && (this.lastSync?.providers || 0) >= 3 && want.size <= 1) {
+      this.log(`OmniRoute: náhlý pokles poskytovatelů ${this.lastSync.providers}→${want.size} (síť nedostupná / probuzení) → stávající combo zachována`);
+      return this.lastSync;
     }
     const prefixes = new Set([...want.values()].filter((w) => w.node).map((w) => w.ref));
 
@@ -1366,6 +1372,13 @@ class OmniRoute {
     }), concurrency).catch(() => {});
     const bad = Object.entries(results).filter(([, s]) => s !== 200);
     const spanMs = Date.now() - t0;
+    const timeouts = bad.filter(([, s]) => s === 0).length;
+    // Ochrana proti výpadku sítě / probuzení ze spánku: když selžou úplně všechny dotazy a ≥ 80 % jsou timeouty,
+    // nejde o výpadek 17 poskytovatelů najednou, ale o odpojenou síť → žádné pauzy modelů ani eskalace.
+    if (process.env.ZDARMA_PROBE_OFFLINE_GUARD !== '0' && refs.size >= 4 && bad.length === refs.size && timeouts / refs.size >= 0.8) {
+      this.log(`kontrola zdraví: všech ${refs.size} dotazů vypršelo za ${spanMs} ms (${timeouts}× timeout – síť nedostupná / probuzení) → pauzy modelů nenastavovány`);
+      return { checked: refs.size, ok: 0, bad: bad.length, spanMs, local: 0, offline: true };
+    }
     // Selhání, která OmniRoute nezapisuje do cooldownů (timeout, většina 429): bez lokalní pauzy je syncCooldowns()
     // nevidí a mrtvý model se vrátí do čela combo i do závodu. Timeout dostává jen krátkou pauzu – slowPass
     // rozhodne, jest model jen pomalý (→ konec combo) nebo skutečně mrtvý (→ dlouhá pauza).

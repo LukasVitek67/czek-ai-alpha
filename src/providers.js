@@ -213,6 +213,60 @@ const PROVIDERS = [
     headers: (key) => bearer(key),
     listModels(key) { return listOpenAIModels(this, key).then((l) => l.map((m) => ({ ...m, tools: true }))); },
   },
+  // --- přidáno 21. 12. 2026: další legitimní free / trial zdroje pro frontier modely (DeepSeek, Qwen, GLM) ---
+  {
+    id: 'modelscope',
+    name: 'ModelScope API-Inference',
+    baseUrl: 'https://api-inference.modelscope.cn/v1',
+    needsKey: true,
+    keyUrl: 'https://modelscope.cn/my/myaccesstoken',
+    note: 'Až 2 000 volání/den zdarma (~500/model/den), reset denně, BEZ limitu tokenů (skvělé pro dlouhé agentní relace). DeepSeek, Qwen, GLM. Vyžaduje propojení účtu ModelScope s Alibaba Cloud (bez karty).',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id), [
+        'deepseek-ai/DeepSeek-V3.2',
+        'deepseek-ai/DeepSeek-R1',
+        'Qwen/Qwen3-Coder-480B-A35B-Instruct',
+        'Qwen/Qwen3-235B-A22B',
+        'ZhipuAI/GLM-4.7-Flash',
+      ]);
+    },
+  },
+  {
+    id: 'dashscope',
+    name: 'Alibaba Cloud Model Studio (DashScope Intl)',
+    baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+    needsKey: true,
+    keyUrl: 'https://modelstudio.console.alibabacloud.com/?tab=model#/api-key',
+    note: 'Oficiální mezinárodní endpoint (Singapur) s free trial kvótou tokenů pro nové účty (Qwen 3.8 Flash/Max, Qwen 3.7 Plus, Qwen 4 Max) a silným voláním nástrojů.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /qwen|deepseek|glm|kimi/i.test(m.id) && !NOT_LLM.test(m.id), [
+        'qwen3.8-flash',
+        'qwen3.7-plus',
+        'qwen3.8-max',
+        'qwen4-max',
+      ]).then((l) => l.map((m) => ({ ...m, tools: m.tools ?? true })));
+    },
+  },
+  {
+    id: 'siliconflow',
+    name: 'SiliconFlow',
+    baseUrl: 'https://api.siliconflow.com/v1',
+    needsKey: true,
+    keyUrl: 'https://cloud.siliconflow.com/account/ak',
+    note: 'Mezinárodní OpenAI-kompatibilní brána. Vybrané bezplatné/promo modely (DeepSeek, Qwen) a vstupní kredity po registraci; nabídka zdarma se průběžně mění.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id), [
+        'deepseek-ai/DeepSeek-V3',
+        'deepseek-ai/DeepSeek-R1',
+        'Qwen/Qwen3-8B',
+        'Qwen/Qwen3-14B',
+        'Qwen/Qwen3-32B',
+      ]);
+    },
+  },
   // --- přidáno 7. 11. 2026 (ověřeno živě nebo podle oficiální dokumentace) ---
   {
     id: 'ovh',
@@ -719,6 +773,9 @@ const EN = {
   nvidia: ['Free for developers (~40 req/min). Dozens of open models: Kimi K3.1 Pro, DeepSeek V4.1, GLM 5.3, Qwen, Nemotron…'],
   huggingface: ['Router across dozens of inference providers. A free account has a small monthly credit.'],
   sambanova: ['Fast large open models (DeepSeek, Llama, Qwen), free tier with limits.'],
+  modelscope: ['Up to 2,000 free requests/day (~500/model/day), daily reset, NO token cap (great for long agent contexts). DeepSeek, Qwen, GLM. Requires binding your ModelScope account to Alibaba Cloud (no card).'],
+  dashscope: ['Official international endpoint (Singapore) with a free trial token quota for new accounts (Qwen 3.8 Flash/Max, Qwen 3.7 Plus, Qwen 4 Max) and strong tool calling.'],
+  siliconflow: ['International OpenAI-compatible gateway. Selected free/promo models (DeepSeek, Qwen) and sign-up credits; the free lineup rotates periodically.'],
   ovh: ['European provider, works without a key or sign-up: gpt-oss-120b, Qwen3.5 397B, Llama 3.3 70B… Without a key, since November 2026 only 1 request per model and IP per year (measured 20 Nov: header x-ratelimit-limit-year: 1, then 429 until 1 Jan) – practically a fallback only. With a key you pay for tokens.'],
   llm7: ['Works without a key (anonymously). A free token from llm7.io gives higher limits (~60 req/min, ~100k tokens/day). Only “turbo” tier models are free (gpt-oss 20B, Codestral, Nemotron 3 Nano…); “pro” models are paid.'],
   kilo: ['Free models of the Kilo Code gateway without a key (about 200 requests/hour per IP): Nemotron 3 Ultra 550B, Beam, openrouter/free… The offer changes often. Kilo says free-model prompts may be logged by the provider – nothing sensitive.'],

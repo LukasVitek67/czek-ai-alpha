@@ -8,12 +8,14 @@ const vm = require('node:vm');
 (async () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/designMain.js'), 'utf8');
   const handler = source.match(/^      case 'screenshot': \{[\s\S]*?^      \}/m)?.[0];
+  const render = source.match(/^  async function renderFile\([\s\S]*?^  \}/m)?.[0];
+  assert.ok(render, 'production renderer is present');
   assert.ok(handler, 'production design screenshot handler is present');
   const p = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-design-shot-'));
   try {
     const first = Buffer.from([1, 2, 3]), second = Buffer.from([4, 5, 6]);
     const methods = [];
-    const save = vm.runInNewContext(`(async (body) => { switch ('screenshot') { ${handler} } })`, {
+    const save = vm.runInNewContext(`(async (body) => { ${render} switch ('screenshot') { ${handler} } })`, {
       fs, path, p, Buffer, rel: path.relative, Date: class extends Date { constructor() { super('2026-01-02T03:04:05.999Z'); } },
       call: async (method) => {
         methods.push(method);

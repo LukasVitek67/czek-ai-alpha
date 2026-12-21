@@ -113,3 +113,35 @@ assert.match(result(ask(),shell('npm test',0,'No test files found'),shell('npm t
 assert.match(result(ask(),shell('npm test','1','Process exited')),/failed without/);
 assert.equal(result(ask(),fail,shell('npm test','0','3 passing')),'3 passing');
 assert.match(result(ask(),shell('npm test',0,'   1 failing')),/failed without/);
+
+for (const [command,output] of [
+  ['go test ./...','ok  example.org/app 0.003s [no tests to run]'],
+  ['go test ./...','?  example.org/lib [no test files]\nok  example.org/app 0.003s [no tests to run]'],
+  ['npx playwright test','Running 3 tests using 1 worker\n  3 skipped'],
+  ['npm test','\x1b[33m  2 skipped\x1b[39m'],
+  ['npx jest','Tests: 1 todo, 1 skipped, 2 total'],
+  ['pytest','=== 3 xfailed in 0.08s ==='],
+  ['node --test','ok 1 - 1 passed # TODO\n# tests 1\n# pass 0\n# fail 0'],
+  ['node --test','ℹ tests 3\nℹ pass 0\nℹ skipped 2\nℹ todo 1'],
+  ['node --test','ok 1 - case # SKIP\n# tests 1\n# pass 0\n# skipped 1'],
+  ['python -m unittest','Ran 2 tests in 0.000s\r\n\r\nOK (skipped=2)'],
+  ['pytest','=== 3 skipped, 2 deselected in 0.2s ==='],
+  ['npx jest','Tests: 2 skipped, 2 total'],
+  ['dotnet test','Passed! - Failed: 0, Passed: 0, Skipped: 1, Total: 1'],
+]) {
+  const skip=shell(command,0,output);
+  assert.match(result(ask(),skip,build),/Verification required[\s\S]*No tests ran/);
+  assert.match(result(ask(),shell(command,1),skip),/failed without/);
+  assert.equal(result(ask(),skip,shell(command,0,'1 passed'),build),'ok');
+}
+for (const [command,output] of [
+  ['go test ./...','ok  example.org/app 0.003s [no tests to run]\nok  example.org/api (cached)'],
+  ['npx playwright test','Running 4 tests using 1 worker\n  3 skipped\n  1 passed (2.1s)'],
+  ['node --test','ℹ tests 2\nℹ pass 1\nℹ skipped 1'],
+  ['node --test','# pass 1\n# pass 0'],
+  ['python -m unittest','Ran 3 tests in 0.012s\n\nOK (skipped=2)'],
+  ['pytest','=== 1 passed, 1 skipped in 0.04s ==='],
+  ['npx jest','Tests: 1 skipped, 1 passed, 2 total'],
+  ['dotnet test','Passed! - Failed: 0, Passed: 1, Skipped: 1, Total: 2'],
+]) assert.equal(result(ask(),shell(command,0,output)),output);
+assert.match(result(ask(),shell('node --test',0,'ℹ pass 0\nℹ cancelled 1')),/failed without/);

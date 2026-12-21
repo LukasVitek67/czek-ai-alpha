@@ -74,13 +74,15 @@ export function loadPresets(file = PRESETS_FILE) {
 }
 
 /** Text, který guard přidá do systémového promptu relace s presetem. */
-export function presetBlock(p) {
-  const list = (a) => a.map((s) => '`' + s + '`').join(', ');
+export function presetBlock(p, automatic = false) {
+  const source = automatic
+    ? 'Czek AI automatically selected this workflow for the current task. Apply only the parts relevant to the latest user request.'
+    : 'The user selected this preset.';
   const skills = !p.skills.length ? ''
     : `Its guides are listed at the end. `;
   // Plány píše model (tools/presets-generate.js) a občas napíše, že skill něco „spustí / vygeneruje / nahlásí“ – skill je
   // ale jen návod. Jedna věta to srovná pro všechny plány bez ohledu na formulaci.
-  return `# czek-ai preset: ${p.name}\nThe user started this chat with the "${p.name}" preset. ${skills}Then work by the playbook below; it takes priority over generic habits, but explicit instructions from the user always win. Skills are instructions you read and then follow yourself: wherever the playbook says a skill runs, scaffolds, reviews or reports something, do that work yourself as the skill describes.\n\n${p.plan}`;
+  return `# czek-ai preset: ${p.name}\n${source} ${skills}Follow explicit user instructions first. Skills are guides. Perform the work and verify the outcome yourself.\n\n${p.plan}`;
 }
 
 /** Je to dotaz na titulek relace (malý model, bez práce na úkolu)? Tam playbook nepatří. */

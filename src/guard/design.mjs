@@ -12,6 +12,19 @@ export async function callDesign(url, action, body, timeoutMs = 150000) {
   return j;
 }
 
+// designMain returns JSON followed by its autosave line. Only actual, populated
+// boards count. Do not mark a partial render or a failed save as a finished design.
+export function htmlBoardsReady(result, widths) {
+  const match = /^([^\r\n]+)\r?\n\(saved to .+\.figcraft\)\s*$/i.exec(result);
+  if (!match) return false;
+  let drawn;
+  try { drawn = JSON.parse(match[1])?.drawn; } catch { return false; }
+  if (!Array.isArray(drawn) || !drawn.length) return false;
+  const custom = Array.isArray(widths) ? widths.map(Number).filter(n => n >= 280 && n <= 3840).slice(0, 4) : [];
+  return (custom.length ? custom : [1440, 390]).every(width => drawn.some(board =>
+    Number.isInteger(board?.id) && board.id >= 0 && board.width === width && board.height > 0 && board.layers > 0));
+}
+
 const parseJson = (v, what) => {
   if (v == null || v === '') return undefined;
   if (typeof v === 'object') return v;
@@ -30,7 +43,7 @@ export function designTool(plug, ctx, o = {}) {
     description: [
       'Design on the czek-ai canvas: FigCraft, a full Figma-like editor (frames, auto layout, components and variants, styles, variables, vector networks, prototypes, Developer Mode code export) shown in a panel next to this chat. The user sees every change live and can edit too.',
       'Actions:',
-      '- html (html? | path?, name?, widths?): BEST way to draw a website/UI on the canvas. Pass a complete HTML document (with CSS in <style>) or a project .html file path; czek-ai renders it invisibly at 1440 and 390 px and turns it into real editable FigCraft frames, text, images and SVGs.',
+      '- html (html? | path?, name?, widths?): BEST way to draw a website/UI on the canvas. Pass a complete HTML document (with CSS in <style>) or a project .html file path; czek-ai renders it invisibly at 1440 and 390 px and returns editable FigCraft layers and saved PNG previews. Inspect the previews before coding.',
       '- draft (name, desktop, mobile): start a new responsive concept and render both boards automatically. Pass desktop and mobile as objects. Coordinates are relative to the 1440 px and 390 px boards. Use #RRGGBB colours and include actual headings and a primary action. Layers with text are editable type, other layers are shapes.',
       '- status: inspect open documents and their outline when continuing an existing design.',
       '- commands (filter): find commands and their params, e.g. filter "node.", "layout", "component", "text", "inspect.code", "template".',

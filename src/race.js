@@ -595,8 +595,9 @@ function createRaceProxy(o) {
               if (TOOLTEXT) {
                 const rchunk = typeof d.reasoning_content === 'string' ? d.reasoning_content : typeof d.reasoning === 'string' ? d.reasoning : '';
                 if (rchunk) {
-                  r.reasonTail = ((r.reasonTail || '') + rchunk).slice(-600);
-                  if (/<(?:tool_call|function=|invoke\s+name=|arg_key>)|<\|tool_call|\bproxy_(?:read|edit|write|bash|glob|grep|task|webfetch|skill)\b/i.test(r.reasonTail)) {
+                  const reasonText = (r.reasonTail || '') + rchunk;
+                  r.reasonTail = reasonText.slice(-600);
+                  if (/<(?:tool_call|function=|invoke\s+name=|arg_key>)|<\|tool_call|\bproxy_(?:read|edit|write|bash|glob|grep|task|webfetch|skill)\b/i.test(reasonText)) {
                     stats.textTool++;
                     fail('odpověď: volání nástroje jako text v uvažování');
                     return;

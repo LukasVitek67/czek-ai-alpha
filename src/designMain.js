@@ -16,21 +16,6 @@ const clip = (s) => (s.length > MAX_OUT ? s.slice(0, MAX_OUT) + `\n… (${s.leng
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const safeName = (n) => String(n || 'design').replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '').slice(0, 120) || 'design';
 
-const DRAFT_TEXT_LIMIT = 500;
-function capDraftText(text) {
-  const limit = DRAFT_TEXT_LIMIT;
-  const previous = text.charCodeAt(limit - 1), following = text.charCodeAt(limit);
-  const splitsPair = previous >= 0xd800 && previous <= 0xdbff && following >= 0xdc00 && following <= 0xdfff;
-  return text.slice(0, splitsPair ? limit - 1 : limit);
-}
-function draftLayerText(value) {
-  if (typeof value !== 'string') return null;
-  const prefix = capDraftText(value);
-  if (prefix.trim()) return prefix;
-  // Preserve ordinary indentation, but rescue text hidden entirely behind leading padding.
-  return capDraftText(value.trimStart()) || null;
-}
-
 function draftSteps(layout) {
   const hex = (color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
   const number = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
@@ -38,20 +23,17 @@ function draftSteps(layout) {
   for (const [id, width, x, name] of [['desktop', 1440, 0, 'Desktop 1440'], ['mobile', 390, 1520, 'Phone 390']]) {
     const board = layout?.[id];
     if (!board || !hex(board.background) || !number(board.height, 200, 7000)
-      || !Array.isArray(board.layers) || board.layers.length < 2 || board.layers.length > 48) {
-      throw new Error(`${id} requires height (200–7000), a hex background and 2–48 layers including readable text`);
-    }
-    const layerText = board.layers.map(layer => draftLayerText(layer?.text));
-    if (!layerText.some(Boolean)) {
+      || !Array.isArray(board.layers) || board.layers.length < 2 || board.layers.length > 48
+      || !board.layers.some(layer => typeof layer?.text === 'string' && layer.text.trim())) {
       throw new Error(`${id} requires height (200–7000), a hex background and 2–48 layers including readable text`);
     }
     steps.push({ as: id, command: 'node.create', params: { type: 'frame', name, x, y: 0, width, height: board.height, props: { fill: board.background } } });
-    for (const [index, layer] of board.layers.entries()) {
+    for (const layer of board.layers) {
       if (!layer || !hex(layer.color) || !number(layer.width, 1, width) || !number(layer.height, 1, board.height)
         || !number(layer.x, 0, width - layer.width) || !number(layer.y, 0, board.height - layer.height)) {
         throw new Error(`${id}: each layer must fit inside the board and use a hex colour`);
       }
-      const text = layerText[index];
+      const text = typeof layer.text === 'string' && layer.text.trim() ? layer.text.slice(0, 500) : null;
       const props = text ? { textFills: layer.color, fontSize: number(layer.size, 8, 160) ? layer.size : 20,
         ...(typeof layer.font === 'string' && layer.font.trim() ? { fontFamily: layer.font.trim().slice(0, 60) } : {}) }
         : { fill: layer.color };
@@ -254,6 +236,26 @@ function initDesign(o) {
     return { text: `Screenshot saved: ${rel(p, file)} (absolute: ${file})${r.width ? `, ${r.width}x${r.height}` : ''}.`, png: file };
   }
 
+  // Save the design before rendering previews. A single failed render must not lose
+  // an editable board or cause another import of the same HTML.
+  async function boardPreviews(p, frames) {
+    const previews = [];
+    for (const frame of frames) {
+      if (frame.error) { previews.push(frame); continue; }
+      const { board, id, width, height } = frame;
+      const scale = Math.min(board === 'desktop' ? 0.75 : 1, 1440 / (width || 1), 3840 / (height || 1));
+      try {
+        if (!Number.isInteger(id) || id < 0) throw new Error('Missing frame ID');
+        const shot = await renderFile(p, { ids: [id], scale });
+        previews.push({ board, id, file: rel(p, shot.png) });
+      } catch (error) {
+        previews.push({ board, id, error: 'Preview failed. Retry with design screenshot for this frame.' });
+        log('[canvas] preview:', error.message);
+      }
+    }
+    return previews;
+  }
+
   let pendingApi = Promise.resolve();
   function api(action, body) {
     const next = pendingApi.then(() => runApi(action, body));
@@ -274,18 +276,7 @@ function initDesign(o) {
         await exec('file.new');
         const result = await exec('command.batch', { commands: draft, label: name });
         const file = await saveActive(path.join('design', `${name}-${randomUUID().slice(0, 8)}.figcraft`));
-        const previews = [];
-        for (const frame of draftFrames(draft, result)) {
-          if (frame.error) { previews.push(frame); continue; }
-          const { board, id } = frame;
-          try {
-            const shot = await renderFile(p, { ids: [id], scale: board === 'desktop' ? 0.75 : 1 });
-            previews.push({ board, id, file: rel(p, shot.png) });
-          } catch (error) {
-            previews.push({ board, id, error: 'Preview failed. Retry with design screenshot for this frame.' });
-            log('[canvas] draft preview:', error.message);
-          }
-        }
+        const previews = await boardPreviews(p, draftFrames(draft, result));
         const doc = await call('document.inspect', { depth: 1, outline: true });
         return { previews, text: `Draft saved to ${rel(p, file)}. Use these previews and the actual layout when building the page.\n`
           + out({ previews, pages: doc.pages }) };
@@ -371,7 +362,12 @@ function initDesign(o) {
         if (lost) warn.push(`${lost} images could not be loaded (gray boxes)`);
         if (missing.length) warn.push(`fonts not found, drawn in Inter: ${missing.join(', ')}`);
         try { await exec('select.set', { ids: made.map((m) => m.id) }); await exec('view.zoomFit'); await exec('select.none'); } catch {}
-        return { text: out({ drawn: made, images: imgs, ...(warn.length ? { warnings: warn } : {}), next: 'The frames are real editable layers. Check them with action screenshot and these ids; adjust single layers with run node.set, or update the HTML and call html again.' }) + await autosave() };
+        const saved = await autosave();
+        const previews = await boardPreviews(p, made.filter(f => f.layers > 0).map(f => ({
+          ...f, board: f.width < 700 ? 'mobile' : f.width < 1100 ? 'tablet' : 'desktop',
+        })));
+        return { previews, text: out({ drawn: made, previews, images: imgs, ...(warn.length ? { warnings: warn } : {}),
+          next: 'Review the saved previews and address any warnings. Use run node.set for edits to existing layers. Use screenshot with the frame id for a missing preview.' }) + saved };
       }
       case 'inspect': {
         const opt = {};
@@ -431,4 +427,4 @@ function initDesign(o) {
   };
 }
 
-module.exports = { initDesign, draftFrames, draftSteps };
+module.exports = { initDesign, draftFrames };

@@ -1151,8 +1151,8 @@ html.czek-fc-open body{margin-right:var(--czek-fc-w,50vw)!important;width:auto!i
 [data-czek-fc] .fc-bar{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 12px;font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base,#a0a0a0)}
 [data-czek-fc] .fc-bar b{color:var(--text-strong,#ededed);font-weight:600}
 [data-czek-fc] .fc-sp{flex:1}
-[data-czek-fc] .fc-x{all:unset;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;cursor:pointer;color:var(--text-base,#a0a0a0)}
-[data-czek-fc] .fc-x:hover{color:var(--text-strong,#ededed);background:color-mix(in srgb,var(--text-strong,#ededed) 8%,transparent)}
+[data-czek-fc] .fc-x{all:unset;flex-shrink:0;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;cursor:pointer;font-size:18px;line-height:1;color:var(--text-strong,#ededed);background:color-mix(in srgb,var(--text-strong,#ededed) 7%,transparent)}
+[data-czek-fc] .fc-x:hover{color:#fff;background:color-mix(in srgb,var(--czek-accent,#e05a32) 32%,var(--surface-raised-base,#1c1c1c))}
 [data-czek-fc] .fc-x:focus-visible,[data-czek-fc-btn]:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
 [data-czek-fc] iframe{flex:1;width:100%;border:0;background:#2c2c2c}
 [data-czek-fc] .fc-msg{flex:1;display:grid;place-items:center;padding:24px;text-align:center;font:13px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-base,#a0a0a0)}
@@ -1161,7 +1161,8 @@ html.czek-fc-open body{margin-right:var(--czek-fc-w,50vw)!important;width:auto!i
 body>[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45}
 [data-czek-fc-btn]{order:2;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-fc-btn]:hover,[data-czek-fc-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
-html.czek-fc-open [data-czek-fc-btn]{display:none}`;
+[data-czek-fc-btn][aria-pressed="true"]{background:color-mix(in srgb,var(--czek-accent,#d97757) 22%,var(--surface-raised-base,#1c1c1c));box-shadow:0 0 0 1px color-mix(in srgb,var(--czek-accent,#d97757) 55%,transparent)}
+html.czek-fc-open body>[data-czek-fc-btn]{display:none}`;
 // Tlačítka czek-ai patří do hlavičky OpenCode do toku (dřív position:fixed → překryla „Nová relace“ a další prvky).
 // Hlavička se překresluje, proto slot hlídá MutationObserver; bez hlavičky zůstane tlačítko plovoucí (záloha).
 const hdrBtns = [];
@@ -1268,16 +1269,19 @@ function initFigcraftDock() {
     body.replaceWith(frame);
   };
   const open = async (u) => {
+    document.documentElement.classList.remove('czek-br-open');
     document.documentElement.classList.add('czek-fc-open');
     btn.setAttribute('aria-pressed', 'true');
     mount(u || url || await ipcRenderer.invoke('fc:url').catch(() => null));
     if (!url) body.textContent = T('oc.fcDownloading');
   };
   const hide = () => { document.documentElement.classList.remove('czek-fc-open'); btn.setAttribute('aria-pressed', 'false'); };
-  btn.addEventListener('click', () => open());
+  btn.addEventListener('click', () => (document.documentElement.classList.contains('czek-fc-open') ? hide() : open()));
   close.addEventListener('click', hide);
-  new MutationObserver(() => btn.setAttribute('aria-pressed', String(document.documentElement.classList.contains('czek-fc-open'))))
-    .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => {
+    const on = String(document.documentElement.classList.contains('czek-fc-open'));
+    if (btn.getAttribute('aria-pressed') !== on) btn.setAttribute('aria-pressed', on);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   ipcRenderer.on('fc:show', (_e, u) => open(u));
   ipcRenderer.on('fc:toggle', (_e, u) => (document.documentElement.classList.contains('czek-fc-open') ? hide() : open(u)));
   ipcRenderer.on('fc:url', (_e, u) => { if (document.documentElement.classList.contains('czek-fc-open')) mount(u); else url = u; });
@@ -1310,8 +1314,10 @@ html.czek-br-open body{margin-right:var(--czek-br-w,48vw)!important;width:auto!i
 [data-czek-br] .br-bar b{color:var(--text-strong,#ededed);font-weight:600;margin-right:4px}
 [data-czek-br] .br-url{flex:1;min-width:0;height:24px;padding:0 8px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);color:var(--text-strong,#ededed);font:12px/24px ui-monospace,SFMono-Regular,Menlo,monospace;outline:none}
 [data-czek-br] .br-url:focus-visible{box-shadow:0 0 0 1.5px var(--text-strong,#ededed)}
-[data-czek-br] .br-b{all:unset;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;cursor:pointer;color:var(--text-base,#a0a0a0);font-size:14px}
+[data-czek-br] .br-b{all:unset;flex-shrink:0;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;cursor:pointer;color:var(--text-base,#a0a0a0);font-size:15px;line-height:1}
 [data-czek-br] .br-b:hover{color:var(--text-strong,#ededed);background:color-mix(in srgb,var(--text-strong,#ededed) 8%,transparent)}
+[data-czek-br] .br-x{font-size:18px;color:var(--text-strong,#ededed);background:color-mix(in srgb,var(--text-strong,#ededed) 7%,transparent)}
+[data-czek-br] .br-x:hover{color:#fff;background:color-mix(in srgb,var(--czek-accent,#e05a32) 32%,var(--surface-raised-base,#1c1c1c))}
 [data-czek-br] .br-b:focus-visible,[data-czek-br-btn]:focus-visible,[data-czek-br] .br-done:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
 [data-czek-br] .br-hand{display:none;align-items:center;gap:10px;padding:10px 12px;font:13px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text-strong,#ededed);background:color-mix(in srgb,#e5a50a 16%,var(--background-base,#0c0c0c));border-top:1px solid color-mix(in srgb,#e5a50a 45%,transparent);border-bottom:1px solid color-mix(in srgb,#e5a50a 45%,transparent)}
 [data-czek-br].br-handoff .br-hand{display:flex}
@@ -1332,8 +1338,9 @@ html.czek-br-open body{margin-right:var(--czek-br-w,48vw)!important;width:auto!i
 body>[data-czek-br-btn]{position:fixed;top:12px;right:var(--czek-br-btn-r,140px);z-index:45}
 [data-czek-br-btn]{order:1;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-br-btn]:hover,[data-czek-br-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
+[data-czek-br-btn][aria-pressed="true"]{background:color-mix(in srgb,var(--czek-accent,#d97757) 22%,var(--surface-raised-base,#1c1c1c));box-shadow:0 0 0 1px color-mix(in srgb,var(--czek-accent,#d97757) 55%,transparent)}
 [data-czek-br] .br-done[hidden]{display:none}
-html.czek-br-open [data-czek-br-btn],html.czek-fc-open [data-czek-br-btn]{display:none}`;
+html.czek-br-open body>[data-czek-br-btn],html.czek-fc-open body>[data-czek-br-btn]{display:none}`;
 function initBrowserDock() {
   if (window.__CZEK_WEB__) return; // webový most (VS Code): nativní view tam není
   const style = document.createElement('style');
@@ -1347,7 +1354,7 @@ function initBrowserDock() {
   const dock = el('div'); dock.setAttribute('data-czek-br', '');
   const bar = el('div', 'br-bar');
   const mk = (txt, title) => { const b = el('button', 'br-b', txt); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); return b; };
-  const back = mk('\u2190', T('oc.brBack')); const reload = mk('\u21bb', T('oc.brReload')); const close = mk('\u00d7', T('oc.brClose'));
+  const back = mk('\u2190', T('oc.brBack')); const reload = mk('\u21bb', T('oc.brReload')); const close = mk('\u00d7', T('oc.brClose')); close.classList.add('br-x');
   const url = document.createElement('input'); url.className = 'br-url'; url.spellcheck = false; url.placeholder = 'https://…'; url.setAttribute('aria-label', T('oc.brUrl'));
   bar.append(el('b', '', T('oc.brTitle')), back, reload, url, close);
   const hand = el('div', 'br-hand'); const handText = el('span', '', ''); const done = el('button', 'br-done', T('oc.brDone')); done.type = 'button';
@@ -1444,7 +1451,7 @@ function initBrowserDock() {
     const r = view.getBoundingClientRect();
     ipcRenderer.send('br:rect', { open: true, x: r.left, y: r.top, w: r.width, h: r.height });
   };
-  const open = () => { root.classList.remove('czek-fc-open'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
+  const open = () => { root.classList.remove('czek-fc-open'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); report(); setTimeout(report, 32); requestAnimationFrame(() => requestAnimationFrame(report)); };
   const hide = () => { root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
   const apply = (s) => {
     if (!s) return;
@@ -1476,8 +1483,20 @@ function initBrowserDock() {
     strip();
     reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
   };
-  btn.addEventListener('click', () => { open(); ipcRenderer.invoke('br:state').then(apply).catch(() => {}); });
+  btn.addEventListener('click', () => {
+    if (isOpen()) { hide(); return; }
+    open();
+    ipcRenderer.invoke('br:state').then(apply).catch(() => {});
+  });
   close.addEventListener('click', hide);
+  let wasBrOpen = false;
+  new MutationObserver(() => {
+    const on = isOpen();
+    const pressed = String(on);
+    if (btn.getAttribute('aria-pressed') !== pressed) btn.setAttribute('aria-pressed', pressed);
+    if (wasBrOpen && !on) report();
+    wasBrOpen = on;
+  }).observe(root, { attributes: true, attributeFilter: ['class'] });
   back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
   reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
   url.addEventListener('keydown', async (e) => {

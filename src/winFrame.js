@@ -29,7 +29,7 @@ function setOverlay(win, css, height = HEIGHT) {
 }
 
 // --czek-wc = šířka systémových tlačítek (0 na celé obrazovce a tam, kde je kreslí systém).
-const WC = ':root { --czek-wc: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }';
+const WC = ':root { --czek-wc: max(144px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); } :root:fullscreen { --czek-wc: 0px; }';
 const DRAG = (h) => `html::before { content: ''; position: fixed; inset: 0 0 auto 0; height: ${h}px; z-index: -1; pointer-events: none; -webkit-app-region: drag; }`;
 
 /** Okno s OpenCode: jeho hlavička je zároveň titulek okna. Co je klikací a sahá nahoru, se z tažení vyjme. */
@@ -43,9 +43,10 @@ header :is(button, a, input, select, [role="button"]), [data-czek-hdr], [data-po
 [data-czek-settings] [data-main] { margin-top: ${HEIGHT}px; }
 [data-czek-settings] [data-column] { padding-top: 12px !important; }
 html:not(.czek-br-open):not(.czek-fc-open) body header:not(main header) { padding-right: var(--czek-wc); box-sizing: border-box; }
-/* Docked panels span full height to the top edge (no black strip). Their toolbar integrates with the native window controls. */
+/* Docked panels span full height to the top edge (no black strip). Reserve --czek-wc on the right so close × sits left of Windows − □ ×. */
 [data-czek-br], [data-czek-fc] { top: 0 !important; }
-[data-czek-br] .br-bar, [data-czek-fc] .fc-bar { height: ${HEIGHT}px; flex: 0 0 ${HEIGHT}px; box-sizing: border-box; padding-right: calc(var(--czek-wc) + 8px); -webkit-app-region: drag; }
+[data-czek-br] .br-bar, [data-czek-fc] .fc-bar { height: ${HEIGHT}px !important; flex: 0 0 ${HEIGHT}px !important; box-sizing: border-box; padding-right: calc(var(--czek-wc, 144px) + 10px) !important; -webkit-app-region: drag; }
+[data-czek-br] .br-bar :is(button, input), [data-czek-fc] .fc-bar button { -webkit-app-region: no-drag !important; app-region: no-drag !important; }
 `;
 
 /** Vlastní okna appky: tenký pruh nad obsahem, za který se okno táhne. */

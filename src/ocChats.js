@@ -7,8 +7,8 @@
 // chatsScript() vkládá main.js do stránky (executeJavaScript), CHATS_CSS je součást LOOK_CSS v ocLook.js.
 
 const TEXT = {
-  cs: { search: 'Hledat', newChat: 'Nový chat', chats: 'Chaty', folders: 'Složky', today: 'Dnes', yesterday: 'Včera', week: 'Posledních 7 dní', older: 'Starší', empty: 'Zatím žádné chaty', settings: 'Nastavení', help: 'Pomoc', profile: 'Profil', keys: 'Klíče a modely', sync: 'Synchronizace', more: 'Zobrazit všechno', less: 'Skrýt podrobnosti', running: 'pracuje', resize: 'Tažením změníš šířku, dvojklik vrátí výchozí' },
-  en: { search: 'Search', newChat: 'New chat', chats: 'Chats', folders: 'Folders', today: 'Today', yesterday: 'Yesterday', week: 'Last 7 days', older: 'Older', empty: 'No chats yet', settings: 'Settings', help: 'Help', profile: 'Profile', keys: 'Keys and models', sync: 'Sync', more: 'Show everything', less: 'Hide details', running: 'working', resize: 'Drag to resize, double-click to reset' },
+  cs: { search: 'Hledat', newChat: 'Nový chat', chats: 'Chaty', folders: 'Složky', today: 'Dnes', yesterday: 'Včera', week: 'Posledních 5 dní', older: 'Starší', showMore: 'Zobrazit více', showLess: 'Skrýt starší', empty: 'Zatím žádné chaty', settings: 'Nastavení', help: 'Pomoc', profile: 'Profil', more: 'Zobrazit všechno', less: 'Skrýt podrobnosti', running: 'pracuje', resize: 'Tažením změníš šířku, dvojklik vrátí výchozí' },
+  en: { search: 'Search', newChat: 'New chat', chats: 'Chats', folders: 'Folders', today: 'Today', yesterday: 'Yesterday', week: 'Last 5 days', older: 'Older', showMore: 'Show more', showLess: 'Show less', empty: 'No chats yet', settings: 'Settings', help: 'Help', profile: 'Profile', more: 'Show everything', less: 'Hide details', running: 'working', resize: 'Drag to resize, double-click to reset' },
 };
 
 // Běží ve stránce (serializuje se přes toString), nesmí používat nic z okolí.
@@ -93,8 +93,6 @@ function page(T) {
     // klíče, zobrazení i zbytek dřívější horní lišty je v nastavení (src/ocSettings.js)
     const settingsAt = (s) => (window.__czekOpenSettings ? window.__czekOpenSettings(s) : railClick(nav, 'settings-gear'));
     item(T.settings, () => settingsAt('general'));
-    item(T.keys, () => settingsAt('keys'));
-    item(T.sync, () => settingsAt('sync'));
     item(T.help, () => railClick(nav, 'help'));
     const context = el('button', { type: 'button', 'data-czek-context': '', hidden: '',
       'aria-label': tx('View context usage', 'Zobrazit využití kontextu') });
@@ -220,6 +218,7 @@ function page(T) {
     chatMenu.firstElementChild.focus({ preventScroll: true });
   }
 
+  let showOlder = false;
   const isBusy = (id) => Boolean(busy[id] && busy[id].type !== 'idle');
   const fill = (root) => {
     const cur = here();
@@ -227,8 +226,8 @@ function page(T) {
     // Use local calendar days: a day can span 23 or 25 hours at a DST change.
     const daysAgo = (n) => { const d = new Date(day); return d.setDate(d.getDate() - n); };
     const yesterday = daysAgo(1);
-    const week = daysAgo(6);
-    const key = JSON.stringify([view, cur, day, chats.map((c) => [c.id, c.title, c.time.updated, isBusy(c.id)])]);
+    const fiveDays = daysAgo(4); // today + 4 previous days = last 5 calendar days
+    const key = JSON.stringify([view, cur, day, showOlder, chats.map((c) => [c.id, c.title, c.time.updated, isBusy(c.id)])]);
     if (root.czekKey === key) return;
     root.czekKey = key;
     root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
@@ -240,11 +239,9 @@ function page(T) {
     const list = root.querySelector('[data-czek-list]');
     const scroll = list.scrollTop;
     const nodes = [];
+    const hiddenOlder = [];
     let group = '';
-    for (const c of chats) {
-      const t = c.time.updated;
-      const g = t >= day ? T.today : t >= yesterday ? T.yesterday : t >= week ? T.week : T.older;
-      if (g !== group) { group = g; nodes.push(el('h3', {}, g)); }
+    const makeRow = (c) => {
       const a = el('a', { href: `/${b64(c.directory)}/session/${c.id}`, title: `${c.title}\n${c.directory}` }, el('span', {}, c.title));
       if (c.id === cur.id) a.setAttribute('aria-current', 'page');
       if (isBusy(c.id)) a.append(el('i', { 'data-czek-busy': '', title: T.running }));
@@ -256,7 +253,21 @@ function page(T) {
         e.preventDefault();
         showChatMenu(c, more, { x: e.clientX, y: e.clientY });
       });
-      nodes.push(row);
+      return row;
+    };
+    for (const c of chats) {
+      const t = c.time.updated;
+      const isOld = t < fiveDays;
+      if (isOld && !showOlder && c.id !== cur.id) { hiddenOlder.push(c); continue; }
+      const g = t >= day ? T.today : t >= yesterday ? T.yesterday : t >= fiveDays ? T.week : T.older;
+      if (g !== group) { group = g; nodes.push(el('h3', {}, g)); }
+      nodes.push(makeRow(c));
+    }
+    if (hiddenOlder.length || (showOlder && chats.some((c) => c.time.updated < fiveDays))) {
+      const toggle = el('button', { type: 'button', 'data-czek-show-older': '', 'aria-expanded': String(showOlder) },
+        showOlder ? T.showLess : `${T.showMore} (${hiddenOlder.length})`);
+      toggle.addEventListener('click', () => { showOlder = !showOlder; root.czekKey = ''; fill(root); });
+      nodes.push(toggle);
     }
     list.replaceChildren(...(nodes.length ? nodes : [el('p', {}, T.empty)]));
     list.scrollTop = scroll;
@@ -398,7 +409,10 @@ const CHATS_CSS = `
   background: linear-gradient(#ffffff, #ffffff) center / 10px 2px no-repeat, linear-gradient(#ffffff, #ffffff) center / 2px 10px no-repeat, var(--czek-accent-strong);
 }
 [data-czek-new] small { margin-left: auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-weaker); }
-[data-czek-list] { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+[data-czek-list] { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+[data-czek-list]::-webkit-scrollbar { display: none; }
+[data-czek-chats] [data-czek-show-older] { display: flex; align-items: center; justify-content: center; width: 100%; height: 30px; margin-top: 6px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--text-weak); }
+[data-czek-chats] [data-czek-show-older]:hover { background: var(--surface-base-hover); color: var(--text-strong); }
 [data-czek-list] h3 { margin: 0; padding: 10px 8px 4px; font-size: 11px; font-weight: 500; color: var(--text-weak); }
 [data-czek-list] p { padding: 8px; color: var(--text-weak); }
 [data-czek-list] a { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 8px; }

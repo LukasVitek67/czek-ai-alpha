@@ -1,7 +1,8 @@
 // Native OpenCode sessions keep the standard tools, skills and preset hooks.
-// deepseek-v4.1-flash-free measured 108–400 s per step on live sessions (2026-12-20) → keep it last as fallback.
-const fast = ['mimo-v2.6-flash-free', 'nemotron-3.5-lightning-free', 'hy4-flash-free', 'iceman-free', 'deepseek-v4.1-flash-free'];
-const code = ['mimo-v2.6-flash-free', 'muse-ember-1.1-free', 'flint-v1.1-free', 'big-pickle', 'deepseek-v4.1-flash-free'];
+// deepseek-v4.1-flash-free measured 444/444 OK (7.4 s median!) on native OpenCode; when Zen temporarily
+// throttles it past 90 s, nativeTiers.slow() cools it down for 30 min so fast models take over automatically.
+const fast = ['deepseek-v4.1-flash-free', 'mimo-v2.6-flash-free', 'nemotron-3.5-lightning-free', 'hy4-flash-free', 'iceman-free'];
+const code = ['deepseek-v4.1-flash-free', 'mimo-v2.6-flash-free', 'muse-ember-1.1-free', 'flint-v1.1-free', 'big-pickle'];
 const context = ['nemotron-3.5-super-vl-free', 'muse-ember-1.1-free', 'subq-savant-1.4-free', 'hy4-flash-free'];
 const all = (...lists) => [...new Set(lists.flat())];
 export const candidates = {

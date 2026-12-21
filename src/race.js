@@ -62,13 +62,17 @@ function nextUtcMidnight(now = Date.now()) {
 // Třída modelů pauzovaná při účtovém 429 jako celek (coolClass v createRaceProxy, exportuje se pro monitor –
 // single source of truth, kdo do třídy openrouter :free patří).
 const SIGNUP_WALL_RE = /sign up for free to continue/i;
+const ZEN_ONLY_RE = /free models work in opencode/i;
 const COOL_SIGNUP_MS = 2 * 3600000;
+const COOL_ZEN_OMNI_MS = 6 * 3600000;
 const CLASS_OR_FREE = 'openrouter:free';
 const CLASS_KILO_FREE = 'kilo:free';
+const CLASS_ZEN_OMNI = 'opencode-zen:omni';
 const classOf = (m) => {
   const s = String(m || '');
   if (/^(?:z-)?openrouter\/.*:free$/i.test(s)) return CLASS_OR_FREE;
   if (/^(?:z-)?kilo\//i.test(s)) return CLASS_KILO_FREE;
+  if (/^opencode(?:-zen)?\//i.test(s)) return CLASS_ZEN_OMNI;
   return null;
 };
 // 429 „model_cooldown“ od OmniRoute nese reset_seconds (kolik model ještě drží v pauze). Krátká pauza = jen tak dlouho,
@@ -88,6 +92,7 @@ const coolSpec = (why, resetMs) => {
   if (/^HTTP 402\b/.test(w) || CREDIT_RE.test(w)) return { ms: COOL_CREDIT_MS, why: 'došly kredity poskytovatele' };
   if (/^HTTP 413|too large|context.length|maximum context/i.test(w)) return { ms: COOL_TOO_LARGE_MS, why: 'kontext relace pro model moc velký' };
   // 529 = přetížený poskytovatel (zai 1305, Anthropic overloaded) → třída limitu jako 429 (IT 83; dřív 60s generika)
+  if (ZEN_ONLY_RE.test(w)) return { ms: COOL_ZEN_OMNI_MS, why: 'Zen free funguje jen přímo v OpenCode' };
   if (SIGNUP_WALL_RE.test(w)) return { ms: COOL_SIGNUP_MS, why: 'limit anonymního účtu (vyžaduje přihlášení)' };
   if (/^HTTP 429|^HTTP 529|rate.?limit|cooling down|cooldown|quota/i.test(w)) return { ms: COOL_LIMIT_MS, why: 'limit poskytovatele' };
   if (/^bez odpovědi/.test(w)) return { ms: COOL_HANG_MS, why: 'nezačal odpovídat' };
@@ -939,7 +944,7 @@ function createRaceProxy(o) {
           }
           cool.set(r.model, { until: Date.now() + ms, why: spec.why, ...(quota ? { quota: true } : {}), ...(n > 0 ? { n } : {}) });
           saveMemo();
-          if (size > 20000 && /^HTTP 413\b|request (is )?too large/i.test(String(why))) tooBig.set(r.model, Math.min(tooBig.get(r.model) ?? Infinity, Math.floor(size * 0.9)));
+          if (size > 20000 && /^HTTP 413\b|request (is )?too large|prompt is longer than the free tier allows/i.test(String(why))) tooBig.set(r.model, Math.min(tooBig.get(r.model) ?? Infinity, Math.floor(size * 0.9)));
         }
         setRunner(tr, r.model, r.rank, 'vypadl: ' + String(why).slice(0, 80));
         log(`závod: ${r.model} vypadl (${why})`, { model: r.model, why });
@@ -951,6 +956,15 @@ function createRaceProxy(o) {
             coolClass.set(CLASS_OR_FREE, until);
             saveMemo();
             log(`závod: OpenRouter free-models-per-day (limit účtu) → všechny openrouter :free do pauzy do ${new Date(until).toISOString()}`, { until });
+          }
+        }
+        // OpenCode Zen free modely přes OmniRoute vždy odmítají („Free models work in OpenCode“, 0/28 v logu).
+        if (process.env.ZDARMA_RACE_FREE_PAUSE !== '0' && ZEN_ONLY_RE.test(String(why)) && classOf(r.model) === CLASS_ZEN_OMNI) {
+          const until = Date.now() + COOL_ZEN_OMNI_MS;
+          if ((coolClass.get(CLASS_ZEN_OMNI) || 0) < until) {
+            coolClass.set(CLASS_ZEN_OMNI, until);
+            saveMemo();
+            log('závod: OpenCode Zen free přes OmniRoute nefunguje → pauza 6 h (používej ho napřímo)', { model: r.model, class: CLASS_ZEN_OMNI, until });
           }
         }
         // Kilo anonymní zeď („Sign up for free to continue“) → pauza pro celou třídu kilo / z-kilo na 2 h,

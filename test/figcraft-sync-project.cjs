@@ -144,3 +144,29 @@ test('actual renderer expression transfers changed bytes only, after validating 
  x.pending[start+1]('eHl6');await p;
  assert.deepEqual(x.writes.map(w=>w[1]),['abc','xyz']);
 });
+
+test('larger editor save leaves independently modified bytes and resumes after old mirror is restored',async()=>{
+ const x=fixture();await poll(x,files,['abc']);
+ const file='first/design/draft.figcraft', grown=[{path:'draft.figcraft',size:6}];
+ x.disk.set(file,Buffer.from('123'));
+ await poll(x,grown,['larger']);assert.equal(x.disk.get(file).toString(),'123');
+ x.disk.set(file,Buffer.from('edited'));
+ await poll(x,grown,['larger']);assert.equal(x.disk.get(file).toString(),'edited');
+ x.disk.set(file,Buffer.from('abc'));
+ await poll(x,grown,['larger']);assert.deepEqual(x.writes.map(w=>w[1]),['abc','larger']);
+});
+test('smaller editor save does not recreate a removed tracked project file',async()=>{
+ const x=fixture();await poll(x,files,['abc']);
+ const file='first/design/draft.figcraft';
+ x.disk.delete(file);
+ await poll(x,[{path:'draft.figcraft',size:2}],['xy']);
+ assert.equal(x.disk.has(file),false);assert.equal(x.writes.length,1);
+});
+test('independently written identical new bytes are adopted without another write',async()=>{
+ const x=fixture();await poll(x,files,['abc']);
+ const file='first/design/draft.figcraft', grown=[{path:'draft.figcraft',size:6}];
+ x.disk.set(file,Buffer.from('larger'));
+ await poll(x,grown,['larger']);
+ assert.equal(x.writes.length,1);assert.equal(x.kept.get('draft.figcraft').size,6);
+ await poll(x,grown,['latest']);assert.deepEqual(x.writes.map(w=>w[1]),['abc','latest']);
+});

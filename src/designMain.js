@@ -211,11 +211,11 @@ function initDesign(o) {
           if (data.length !== k.size) continue;
           const digest = createHash('sha256').update(data).digest('hex');
           const file = destination(k);
-          if (k === probe) {
+          if (prior) {
             if (prior.digest === digest) continue;
             // Do not replace changes made on disk since our last successful mirror.
             const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-            const onDisk = stat?.isFile() && stat.size === prior.size
+            const onDisk = stat?.isFile() && (stat.size === prior.size || stat.size === k.size)
               ? createHash('sha256').update(fs.readFileSync(file)).digest('hex') : null;
             if (onDisk !== prior.digest && onDisk !== digest) {
               if (prior.conflict !== digest) log('[plátno] projektový soubor se změnil nebo zmizel; nezapsáno', file);

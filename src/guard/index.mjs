@@ -33,6 +33,7 @@ import { omission, OMIT_TEXT, lazyEnding, LAZY_TEXT } from './lazy.mjs';
 import { parseRalph, promisedDone, roundText, STOP_TAG } from './ralph.mjs';
 import { zenTierRouter } from './zen-tiers.mjs';
 import { webCheck, webText, WEB_PREFIX, MAX_ROUNDS } from './webcheck.mjs';
+import { taskKind } from './task-kind.mjs';
 
 // Úplný log czek-ai: každé rozhodnutí guardu (blok, přepis příkazu, poznámka modelu, kontrola po editu,
 // zastavení opakování, zkrácení kontextu) jako JSON řádek do souboru z CZEK_GUARD_LOG (nastaví czek-ai).
@@ -252,6 +253,7 @@ export const CzekGuard = async (ctx, options) => {
   const presets = opts.presets === false ? {} : loadPresets(opts.presetsFile); // presetsFile jen pro testy
   const canvasDue = new Map();
   const presetOf = new Map(); // sessionID → agent presetu
+  const autoPreset = new Map(); // relace → postup, který zvolila appka sama podle zadání ('off' = uživatel ho vypnul)
   let trimLogged = false;
   let baseTrimLogged = false;
   const footYearSeen = new Set(); // „relace|soubor“ – poznámka o roku v patičce jen jednou (footyear.mjs)
@@ -528,9 +530,30 @@ export const CzekGuard = async (ctx, options) => {
       if (input?.sessionID && input?.agent) {
         const p = presets[input.agent];
         if (p) {
+          autoPreset.delete(input.sessionID);
           if (presetOf.get(input.sessionID) !== input.agent) glog('preset', `relace ${input.sessionID}: preset ${p.name} (${p.skills.length} skills)`, { session: input.sessionID, preset: p.id });
           presetOf.set(input.sessionID, input.agent);
-        } else if (input.agent === 'build') presetOf.set(input.sessionID, 'build');
+        } else if (input.agent === 'build') {
+          // bez ručního výběru: postup podle zadání (web → Web Studio, „oprav…“ → Oprava chyby, hra → Hra a 3D…); drží celou relaci
+          const was = presetOf.get(input.sessionID);
+          const typed = (output?.parts || []).filter((x) => x?.type === 'text' && !x.synthetic).map((x) => x.text || '').join(' ');
+          const fromGuard2 = !!typed && (guardSent.get(input.sessionID) || []).some((g) => Date.now() - g.at < 600000 && (typed === g.text || typed.startsWith(g.text.slice(0, 80))));
+          const internalTurn = fromGuard2 || typed.startsWith('You answered as if') || /^(You announced|Your previous reply|The model stopped|The project still|The conversation was compacted|You left part of the task|czek-ai loop, round)/.test(typed) || typed.startsWith(WEB_PREFIX) || typed.startsWith(RESCUE_PREFIX) || isContinuation(typed);
+          if (was && was !== 'build' && !autoPreset.has(input.sessionID)) autoPreset.set(input.sessionID, 'off');
+          const mode = autoPreset.get(input.sessionID);
+          const picked = extrasOf(loadExtras(extrasFile), input.sessionID, extrasAdopted).length;
+          const auto = mode === 'off' || picked || opts.autoPreset === false || process.env.CZEK_AUTO_PRESET === '0'
+            ? null
+            : mode || (internalTurn ? null : taskKind(typed)?.preset);
+          if (auto && presets[auto]) {
+            if (was !== auto) glog('preset', `relace ${input.sessionID}: postup ${presets[auto].name} zvolen automaticky podle zadání`, { session: input.sessionID, preset: presets[auto].id, auto: true });
+            presetOf.set(input.sessionID, auto);
+            autoPreset.set(input.sessionID, auto);
+            if (autoPreset.size > 200) autoPreset.delete(autoPreset.keys().next().value);
+          } else if (!internalTurn || !was) {
+            presetOf.set(input.sessionID, 'build');
+          }
+        }
         else presetOf.delete(input.sessionID);
         if (presetOf.size > 200) presetOf.delete(presetOf.keys().next().value);
       }
@@ -584,7 +607,7 @@ export const CzekGuard = async (ctx, options) => {
       const p = a ? presets[a] : null;
       if (p) output.system.push(presetBlock(p));
       if (canvasDue.has(input.sessionID)) {
-        output.system.push('For this website or canvas request, use design draft with desktop and mobile boards before implementation. Use the actual headings, visual hierarchy and primary action. If continuing an existing design, make the changes with design batch. Use the saved previews and implement the chosen composition in the requested stack.');
+        output.system.push('For this website or canvas request, use design draft with desktop and mobile boards (or design with action html to convert complete HTML+CSS into editable Desktop 1440 and Phone 390 layers) before implementation. Use the actual headings, visual hierarchy and primary action. If continuing an existing design, make the changes with design batch. Use the saved previews and implement the chosen composition in the requested stack.');
       }
       // přidané presety (kombinace): každý svůj blok, primární při rozporu vyhrává; duplicita primárního se přeskočí
       if (input?.sessionID) {
@@ -631,7 +654,7 @@ export const CzekGuard = async (ctx, options) => {
           && (input.tool === 'site_start' || /\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i.test(
             output.args?.filePath || output.args?.file_path || output.args?.patchText || ''))) {
         canvas.reminded = true;
-        throw new Error('Before coding, use design draft with desktop and mobile boards and the actual copy, or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.');
+        throw new Error('Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.');
       }
       pending.set(input.callID, output.args);
       if (pending.size > 200) pending.delete(pending.keys().next().value);
@@ -691,8 +714,9 @@ export const CzekGuard = async (ctx, options) => {
         let steps = args?.commands;
         if (typeof steps === 'string') { try { steps = JSON.parse(steps); } catch { steps = []; } }
         if (/canvas is not available|the canvas did not start|FigCraft could not be downloaded|the czek-ai OpenCode window is not open/i.test(result)) canvasDue.delete(input.sessionID);
-        else if (action === 'status') output.output = result + '\nWeb Design: status is read-only. Next use design draft for a blank desktop and mobile concept, or design batch in the matching existing file.';
+        else if (action === 'status') output.output = result + '\nWeb Design: status is read-only. Next use design draft (or design with action html) for a blank desktop and mobile concept, or design batch in the matching existing file.';
         else if (!result.startsWith('design ') && !/autosave failed/i.test(result) && ((action === 'draft' && result.startsWith('Draft saved to '))
+          || (action === 'html' && /"frames"\s*:/.test(result))
           || (action === 'run' && /^node\.(create|set|update)$/.test(args.command))
           || (action === 'batch' && Array.isArray(steps) && steps.some(step => /^node\.(create|set|update)$/.test(step?.command))))) canvasDue.delete(input.sessionID);
       }

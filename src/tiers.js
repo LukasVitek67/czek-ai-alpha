@@ -147,7 +147,7 @@ function autoKeys(def, models, registry) {
   if (def.id === 'unlimited') return registry.autoOrder(models.filter((m) => isUnlimited(m) || m.provider === 'freellmapi' || m.local), false).map((m) => m.key);
   if (def.id === 'max') {
     const ranked = registry.autoOrder(models.filter((m) => classify(m) === 'max'), false);
-    const reserve = registry.autoOrder(models.filter((m) => MAX_RESERVES.has(m.key)), false);
+    const reserve = registry.autoOrder(models.filter((m) => MAX_RESERVES.has(m.key) || (classify(m) !== 'max' && require('./modelSkills').proven(m.id))), false);
     return [...new Set([...ranked.slice(0, 8), ...reserve, ...ranked.slice(8)].map((m) => m.key))];
   }
   // Specializované seznamy se překrývají, order odstraní duplicity.

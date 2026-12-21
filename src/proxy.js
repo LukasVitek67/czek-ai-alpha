@@ -8,6 +8,8 @@ const { streamChat, ProviderError, addToolCallDeltas, finishToolCalls } = requir
 const horde = require('./horde');
 const { toTextMode, lenientJson, cooldownFor, providerWide, KIND_CZ } = require('./agent');
 const tiers = require('./tiers');
+const skills = require('./modelSkills');
+const { withLessons, effortFor } = require('./lessons');
 const { chatUrlOf } = require('./providers');
 
 const MAX_ATTEMPTS = 15;
@@ -88,7 +90,7 @@ const OMNI_IDLE_MS = Number(process.env.ZDARMA_OMNI_IDLE_MS) || 120000;
 const DEEP_TIERS = new Set(['max', 'high', 'mid', 'auto']);
 // vlastní směrování: přidaný reasoning_effort jen poskytovatelům, kteří ho přijmou (ostatní, např. přísné
 // API s „extra fields forbidden“, by vrátili 400); přes OmniRoute ověřeno i na Codestral/OVH/Gemini Flash
-const EFFORT_PROVIDERS = new Set(['nvidia', 'kilo', 'openrouter', 'opencode', 'huggingface', 'ovh', 'gemini', 'groq']);
+const EFFORT_PROVIDERS = new Set(['nvidia', 'kilo', 'openrouter', 'opencode', 'huggingface', 'ovh', 'gemini', 'groq', 'orcarouter']);
 // vlastní směrování: nejdéle na první data od jednoho modelu (pak se zkusí další); OmniRoute má 30–45 s
 const FIRST_BYTE_MS = Number(process.env.ZDARMA_FIRST_BYTE_MS) || 45000;
 const estTokens = (x) => Math.ceil(JSON.stringify(x).length / 3.2);
@@ -200,11 +202,17 @@ function parseTextCalls(content, names) {
 
 // ------------------------------------------------------------ výběr modelů
 
-function candidates({ registry, models, requested, fallback, estTok, settings = {} }) {
+function candidates({ registry, models, requested, fallback, estTok, settings = {}, skill = null }) {
   // Model, kterému by konverzace nevešla (kontext od poskytovatele, jinak známý podle rodiny), se přeskočí.
   const fits = (m) => { const c = tiers.knownContext(m); return !c || c >= estTok + 1024; };
   // Tierlist: jeho modely v pořadí, po vyčerpání záložní tierlisty.
-  if (tiers.isTier(requested, settings)) return tiers.order(requested, models, settings, registry).filter(fits);
+  // Uvnitř tieru jdou dopředu modely nejlepší v tom, co uživatel zrovna dělá (stejně jako závod, src/modelSkills.js).
+  if (tiers.isTier(requested, settings)) {
+    const list = tiers.order(requested, models, settings, registry).filter(fits);
+    if (!list.length) return list;
+    const own = list.filter((m) => m.tier === list[0].tier);
+    return [...skills.order(own, skill), ...list.filter((m) => m.tier !== list[0].tier)];
+  }
   const unfiltered = requested === 'auto-unfiltered';
   const order = registry.autoOrder(models, unfiltered);
   if (requested === 'auto' || unfiltered) return order.filter(fits);
@@ -286,10 +294,11 @@ function withSignatures(messages) {
 
 // ------------------------------------------------------------ jedno volání
 
-async function callModel({ registry, prov, model, body, tools, signal, onDelta, onReasoning, maxOut }) {
+async function callModel({ registry, prov, model, body, tools, signal, onDelta, onReasoning, maxOut, skill = null }) {
   const isHorde = prov.p.kind === 'horde';
   const textMode = isHorde || model.tools === false || registry.textMode.has(model.key);
-  let messages = textMode ? toTextProtocol(body.messages, tools) : body.messages;
+  const told = withLessons(body.messages, model.id, skill);
+  let messages = textMode ? toTextProtocol(told, tools) : told;
   if (!textMode && isGemini(prov)) messages = withSignatures(messages);
   if (isHorde) {
     return {
@@ -643,7 +652,8 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
     }
 
     const { models } = await registry.list();
-    const list = candidates({ registry, models, requested: route, fallback: settings.fallback !== false, estTok, settings });
+    const taskSkill = skills.skill(messages);
+    const list = candidates({ registry, models, requested: route, fallback: settings.fallback !== false, estTok, settings, skill: taskSkill });
     // Retry reductions belong to one candidate, not to the next model that answers.
     const retryOut = new Map();
     const id = 'chatcmpl-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -692,7 +702,8 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
       activity.current.set(rid, { requested, model: model.key, providerName: pname, tier: model.tier || null, since: Date.now(), project });
       try {
         const { textMode, res: r } = await callModel({
-          registry, prov, model, body: effortInjected && !EFFORT_PROVIDERS.has(model.provider) ? { ...clean, reasoning_effort: undefined } : clean, tools, signal: ctrl.signal, maxOut: candidateOut,
+          skill: tiers.isTier(route, settings) ? taskSkill : null,
+          registry, prov, model, body: effortInjected && !EFFORT_PROVIDERS.has(model.provider) ? { ...clean, reasoning_effort: undefined } : effortInjected ? { ...clean, reasoning_effort: effortFor(model.id) || clean.reasoning_effort } : clean, tools, signal: ctrl.signal, maxOut: candidateOut,
           onDelta: (d) => delta({ content: d }),
           onReasoning: (d) => delta({ reasoning_content: d }),
         });

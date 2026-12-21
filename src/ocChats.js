@@ -239,6 +239,14 @@ function page(T) {
     add.querySelector('small').textContent = dir ? folder(dir) : '';
     const list = root.querySelector('[data-czek-list]');
     const scroll = list.scrollTop;
+    const active = document.activeElement;
+    const menuInList = menuButton && list.contains(menuButton);
+    const focusOrigin = menuInList && chatMenu.contains(active) ? menuButton : active;
+    const focusRow = list.contains(focusOrigin) && focusOrigin?.parentElement;
+    const focusId = focusRow && focusRow.getAttribute('data-czek-chat-id');
+    const focusOptions = focusId && focusOrigin.hasAttribute('data-czek-chat-options');
+    if (menuInList) closeChatMenu();
+    let nextFocus;
     const nodes = [];
     let group = '';
     for (const c of chats) {
@@ -250,7 +258,8 @@ function page(T) {
       if (isBusy(c.id)) a.append(el('i', { 'data-czek-busy': '', title: T.running }));
       const more = el('button', { type: 'button', 'data-czek-chat-options': '', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
         'aria-label': `${tx('Chat options', 'Možnosti chatu')} · ${c.title}` }, '⋯');
-      const row = el('div', { 'data-czek-chat-row': '' }, a, more);
+      const row = el('div', { 'data-czek-chat-row': '', 'data-czek-chat-id': c.id }, a, more);
+      if (c.id === focusId) nextFocus = focusOptions ? more : a;
       more.addEventListener('click', () => showChatMenu(c, more));
       row.addEventListener('contextmenu', e => {
         e.preventDefault();
@@ -260,6 +269,7 @@ function page(T) {
     }
     list.replaceChildren(...(nodes.length ? nodes : [el('p', {}, T.empty)]));
     list.scrollTop = scroll;
+    if (focusId) (nextFocus || add).focus({ preventScroll: true });
   };
 
   // pravý panel: úchop na levé hraně, šířka v --czek-side-w

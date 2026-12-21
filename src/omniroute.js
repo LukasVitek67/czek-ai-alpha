@@ -1316,7 +1316,7 @@ class OmniRoute {
     let limitRetry = 0;
     for (const name of combos) {
       for (const x of this.baseLists.get(name) || []) {
-        if (limitRetry >= LIMIT_PROBE_MAX || refs.has(x.ref) || this.isPaused(x) || sharedFull(x)) continue;
+        if (x.provider === 'opencode' || limitRetry >= LIMIT_PROBE_MAX || refs.has(x.ref) || this.isPaused(x) || sharedFull(x)) continue;
         const mk = this.matchKey(`${x.provider}/${x.id}`);
         const at = this.limitedAt?.get(mk);
         if (!this.limited?.has(mk) || !at || nowGate - at < LIMIT_REPROBE_MS) continue;
@@ -1326,7 +1326,7 @@ class OmniRoute {
     for (const name of combos) {
       const base = this.baseLists.get(name);
       if (!base?.length) continue;
-      for (const x of this.arrange(base).filter((y) => !this.isPaused(y)).slice(0, k)) {
+      for (const x of this.arrange(base).filter((y) => y.provider !== 'opencode' && !this.isPaused(y)).slice(0, k)) {
         if (refs.has(x.ref) || sharedFull(x)) continue;
         const kk = `${x.provider}/${x.id}`;
         if (freshMs > 0) {

@@ -350,7 +350,9 @@ let omniStartRetries = 0;
 // odpovídat. Proxy mezi pluginem OpenCode a OmniRoute běží pořád (stálý port → konfigurace OpenCode se nemění);
 // vypínač v menu mění jen počet závodníků (0 = jen přeposílá), bez restartu OpenCode.
 const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139; // env jen pro testy
-const raceN = () => (settings.race === false ? 0 : Math.min(4, Math.max(2, Number(settings.raceN) || 2))); // výchozí 2 (uživatel 20. 11.: šetřit free kvóty; 3 = ~3× dotazů)
+// S 4+ aktivními klíči závodí výchozí 3 nezávislí poskytovatelé najednou (nižší latence i méně čekání na 429);
+// s 1–3 klíči zůstávají 2 kvůli šetření kvót. Ruční hodnota settings.raceN má vždy přednost.
+const raceN = () => (settings.race === false ? 0 : Math.min(4, Math.max(2, Number(settings.raceN) || (WIZARD.keyed(settings) >= 4 ? 3 : 2))));
 let raceProxy = null;
 const chatModels = require('./modelStatus')();
 let raceUrl = null;
@@ -531,9 +533,17 @@ async function startRace() {
   raceProxy ||= createRaceProxy({
     gatewayReady: tier => {
       const name = omni?.comboFor(tier);
-      const provider = registry.provider('freellmapi');
-      return !!(name && provider?.enabled && provider.key &&
-        omni.comboModels.get(name)?.slice(0, 6).some(m => m.provider === 'freellmapi' && !omni.isPaused(m)));
+      if (!name || !omni?.ready) return false;
+      // Použij více-modelový závod (race.js + modelSkills + lessons + 13 API klíčů), kdykoli je v čele tieru
+      // připravený aspoň jeden model s klíčem, lokální AI nebo FreeLLMAPI. Na jednomodelový nativní Zen padáme
+      // jen tehdy, když žádný takový kandidát zrovna není k dispozici (čistý PC bez klíčů nebo vyčerpané kvóty).
+      const cands = omni.raceCandidates(name, 8, Math.max(2, raceN()), 0) || [];
+      return cands.some(ref => {
+        const provId = omni.providerOf(String(ref).split('/')[0]);
+        if (!provId || provId === 'opencode') return false;
+        const info = registry.provider(provId);
+        return !!(info?.enabled && (info.key || info.p?.local || provId === 'freellmapi'));
+      });
     },
     target: () => (omni?.ready ? omni.url : null),
     warm: () => (omniWarming && proxy.port ? `http://127.0.0.1:${proxy.port}` : null),

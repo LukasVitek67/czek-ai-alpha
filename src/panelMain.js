@@ -229,6 +229,9 @@ function createPanel(app) {
     const me = await profile(S());
     const s = S();
     const flmRunning = !s.providers?.freellmapi?.key && await freellmapiAlive();
+    const flmGw = typeof app.freellmStatus === 'function'
+      ? await app.freellmStatus().catch(() => null)
+      : { installed: false, running: flmRunning, managed: false, port: 31415 };
     const en = app.I18N.lang === 'en';
     return {
       profile: me, modelTiers: app.modelTiers?.() || [],
@@ -249,6 +252,12 @@ function createPanel(app) {
           id: p.id, name: en && p.nameEn ? p.nameEn : p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key,
           note,
           steps: guide ? (en ? guide.en : guide.cs) : null,
+          gateway: p.id === 'freellmapi' ? {
+            installed: !!flmGw?.installed,
+            running: !!flmGw?.running,
+            managed: !!flmGw?.managed,
+            autoStart: s.providers?.freellmapi?.autoStart === true || (!!s.providers?.freellmapi?.key && s.providers?.freellmapi?.autoStart !== false),
+          } : null,
           explicit: !!p.keyEnv,
         };
       }),
@@ -327,6 +336,28 @@ function createPanel(app) {
         delete S().providers[arg];
         app.saveSettings();
         message = app.I18N.lang === 'en' ? 'Connection removed. Refresh the model list.' : 'Připojení odebráno. Obnov seznam modelů.';
+      } else if (op === 'freellmAutoStart') {
+        S().providers.freellmapi = { ...S().providers.freellmapi, autoStart: arg === true };
+        app.saveSettings();
+        if (arg === true && typeof app.freellmStart === 'function') {
+          const r = await app.freellmStart();
+          message = app.I18N.lang === 'en'
+            ? (r.ready ? 'FreeLLMAPI background auto-start enabled and running.' : r.missing ? 'Auto-start enabled. Place FreeLLMAPI.exe in %APPDATA%\\czek-ai\\gateway\\.' : 'Auto-start enabled.')
+            : (r.ready ? 'Auto-start FreeLLMAPI zapnut a brána běží.' : r.missing ? 'Auto-start zapnut. Vlož FreeLLMAPI.exe do %APPDATA%\\czek-ai\\gateway\\.' : 'Auto-start FreeLLMAPI zapnut.');
+        }
+      } else if (op === 'freellmStart') {
+        if (typeof app.freellmStart !== 'function') return { error: 'Not available.' };
+        const r = await app.freellmStart();
+        if (r.missing) return { error: app.I18N.lang === 'en' ? 'FreeLLMAPI.exe not found in gateway folder.' : 'FreeLLMAPI.exe nenalezeno ve složce gateway.' };
+        if (r.error) return { error: r.error };
+        message = app.I18N.lang === 'en'
+          ? (r.alreadyRunning ? 'FreeLLMAPI is already running on port 31415.' : r.ready ? 'FreeLLMAPI started in background.' : 'FreeLLMAPI started, waiting for port 31415.')
+          : (r.alreadyRunning ? 'FreeLLMAPI už běží na portu 31415.' : r.ready ? 'FreeLLMAPI spuštěno na pozadí.' : 'FreeLLMAPI spuštěno, čeká na port 31415.');
+      } else if (op === 'freellmStop') {
+        const stopped = typeof app.freellmStop === 'function' ? app.freellmStop() : false;
+        message = stopped
+          ? (app.I18N.lang === 'en' ? 'FreeLLMAPI stopped.' : 'FreeLLMAPI zastaveno.')
+          : (app.I18N.lang === 'en' ? 'FreeLLMAPI was started externally — close it directly.' : 'FreeLLMAPI běží externě — zavři ho přímo v jeho okně.');
       } else if (op === 'keyUrl') {
         const p = CONNECTIONS.find((x) => x.id === arg);
         if (p?.keyUrl) app.openUrl(p.keyUrl);

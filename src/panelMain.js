@@ -115,6 +115,105 @@ function createPanel(app) {
     return Object.fromEntries(MENU_KEYS.map((k) => [k, all.find((i) => i.label === app.I18N.t(k))]).filter(([, i]) => i));
   }
 
+  const PROVIDER_GUIDES = {
+    freellmapi: {
+      cs: [
+        'Spusť aplikaci FreeLLMAPI Desktop (pokud ji nemáš, najdeš ji na GitHubu: tashfeenahmed/freellmapi).',
+        'Klikni na tlačítko „Panel brány“ — otevře se adresa http://127.0.0.1:31415.',
+        'V panelu FreeLLMAPI připoj své free účty (Groq, Gemini, OpenRouter…) a v sekci API Keys zkopíruj sjednocený API klíč.',
+        'Vlož klíč do pole níže a klikni na Uložit. czek-ai ho pak samo synchronizuje každou minutu.',
+      ],
+      en: [
+        'Start the FreeLLMAPI Desktop app (available on GitHub: tashfeenahmed/freellmapi).',
+        'Click “Dashboard” to open http://127.0.0.1:31415.',
+        'Connect your free-quota accounts inside FreeLLMAPI and copy the unified API key from API Keys.',
+        'Paste the key below and click Save. czek-ai syncs ready models every minute automatically.',
+      ],
+    },
+    modelscope: {
+      cs: [
+        'Klikni na „Získat klíč“ a přihlas se / založ účet ModelScope.',
+        'Propoj účet s Alibaba Cloud (vyžaduje ověření účtu; pro free tier bez platební karty).',
+        'V sekci My Access Token zkopíruj svůj token a vlož ho sem.',
+        'Ulož — získáš až 2 000 volání/den bez limitu tokenů (DeepSeek, Qwen, GLM).',
+      ],
+      en: [
+        'Click “Get key” and sign in or create a ModelScope account.',
+        'Bind your account to Alibaba Cloud (account verification required; no card for the free tier).',
+        'Copy your token from My Access Token and paste it below.',
+        'Save — up to 2,000 requests/day with no token cap (DeepSeek, Qwen, GLM).',
+      ],
+    },
+    dashscope: {
+      cs: [
+        'Klikni na „Získat klíč“ a přihlas se do Alibaba Cloud Model Studio (Singapur / Intl).',
+        'Aktivuj Model Studio — nové účty dostanou free trial kvótu tokenů na Qwen modely.',
+        'V záložce API Keys klikni na „Create API Key“, zkopíruj klíč a vlož ho sem.',
+      ],
+      en: [
+        'Click “Get key” and sign in to Alibaba Cloud Model Studio (Singapore / Intl).',
+        'Activate Model Studio — new accounts receive a free trial token quota for Qwen models.',
+        'In API Keys, click “Create API Key”, copy the key, and paste it below.',
+      ],
+    },
+    siliconflow: {
+      cs: [
+        'Klikni na „Získat klíč“ a zaregistruj se na cloud.siliconflow.com.',
+        'V menu Account → API Keys vytvoř nový klíč a zkopíruj ho.',
+        'Vlož klíč sem a klikni na Uložit (vybrané free/promo modely a vstupní kredity).',
+      ],
+      en: [
+        'Click “Get key” and sign up at cloud.siliconflow.com.',
+        'Go to Account → API Keys, create a new key, and copy it.',
+        'Paste it below and click Save (selected free/promo models and sign-up credits).',
+      ],
+    },
+    cloudflare: {
+      cs: [
+        'Klikni na „Získat klíč“ → Workers AI → Use REST API.',
+        'Vytvoř API token (s oprávněním Workers AI) a zkopíruj i své Account ID.',
+        'Vlož klíč přesně jako „AccountID:APItoken“ (s dvojtečkou uprostřed) a klikni na Uložit.',
+      ],
+      en: [
+        'Click “Get key” → Workers AI → Use REST API.',
+        'Create an API token (with Workers AI access) and copy your Account ID too.',
+        'Paste it as “AccountID:APItoken” (colon in between) and click Save.',
+      ],
+    },
+    sambanova: {
+      cs: [
+        'Klikni na „Získat klíč“ a přihlas se na cloud.sambanova.ai (bez karty).',
+        'Klikni na „Create API Key“, zkopíruj klíč a vlož ho sem.',
+      ],
+      en: [
+        'Click “Get key” and sign in at cloud.sambanova.ai (no card required).',
+        'Click “Create API Key”, copy it, and paste it below.',
+      ],
+    },
+    opencode: {
+      cs: [
+        'Free modely OpenCode Zen (např. DeepSeek Flash) fungují přímo v chatu i bez klíče.',
+        'Pro vlastní klíč klikni na „Získat klíč“ (opencode.ai/auth), přihlas se a vlož klíč sem.',
+      ],
+      en: [
+        'OpenCode Zen free models (such as DeepSeek Flash) work directly in chat even without a key.',
+        'For your own key, click “Get key” (opencode.ai/auth), sign in, and paste it below.',
+      ],
+    },
+    'czek-free-llm-router': {
+      cs: [
+        'Spusť Free-LLM Router na portu 4000 (viz tlačítko „Návod k nastavení“).',
+        'V jeho panelu vytvoř API klíč a vlož ho sem.',
+        'Po uložení klikni na „Obnovit seznam modelů“ a vyber ho přímo v chatu.',
+      ],
+      en: [
+        'Start Free-LLM Router on port 4000 (see “Setup guide”).',
+        'Create an API key in its dashboard and paste it below.',
+        'After saving, click “Refresh model list” and pick it directly in chat.',
+      ],
+    },
+  };
+
   async function freellmapiAlive() {
     if (offline) return false;
     try {
@@ -145,9 +244,11 @@ function createPanel(app) {
             ? ' Detected locally on port 31415 – paste your unified API key from the dashboard.'
             : ' Detekováno: běží na portu 31415 – vlož sjednocený API klíč z panelu brány.';
         }
+        const guide = PROVIDER_GUIDES[p.id];
         return {
           id: p.id, name: en && p.nameEn ? p.nameEn : p.name, needsKey: p.needsKey !== false, keyUrl: p.keyUrl, hasKey: !!s.providers?.[p.id]?.key,
           note,
+          steps: guide ? (en ? guide.en : guide.cs) : null,
           explicit: !!p.keyEnv,
         };
       }),

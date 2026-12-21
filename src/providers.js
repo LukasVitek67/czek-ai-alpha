@@ -209,7 +209,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.sambanova.ai/v1',
     needsKey: true,
     keyUrl: 'https://cloud.sambanova.ai/apis',
-    note: 'Rychlé velké open modely (DeepSeek, Llama, Qwen), free tier s limity.',
+    note: 'POZOR: trvalý free tier skončil – jen jednorázový kredit 5 $ (vyprší po 3 měsících), pak vyžaduje platbu (402).',
     headers: (key) => bearer(key),
     listModels(key) { return listOpenAIModels(this, key).then((l) => l.map((m) => ({ ...m, tools: true }))); },
   },
@@ -220,7 +220,7 @@ const PROVIDERS = [
     baseUrl: 'https://api-inference.modelscope.cn/v1',
     needsKey: true,
     keyUrl: 'https://modelscope.cn/my/myaccesstoken',
-    note: 'Až 2 000 volání/den zdarma (~500/model/den), reset denně, BEZ limitu tokenů (skvělé pro dlouhé agentní relace). DeepSeek, Qwen, GLM. Vyžaduje propojení účtu ModelScope s Alibaba Cloud (bez karty).',
+    note: 'Asi ~125 volání/den zdarma (kvóta ~250 魔粒/den), DeepSeek/Qwen/GLM. POZOR: vyžaduje čínský účet Alibaba Cloud (cn) s čínským ověřením identity – nepropojené tokeny vrací 401.',
     headers: (key) => bearer(key),
     listModels(key) {
       return keyedList(this, key, (m) => CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id), [
@@ -230,6 +230,108 @@ const PROVIDERS = [
         'Qwen/Qwen3-235B-A22B',
         'ZhipuAI/GLM-4.7-Flash',
       ]);
+    },
+  },
+  // --- portováno 22. 12. 2026 z MIT katalogu FreeLLMAPI (server/src/providers/index.ts) ---
+  {
+    id: 'cheapllm',
+    name: 'cheapllm.shop',
+    baseUrl: 'https://cheapllm.shop/v1',
+    needsKey: true,
+    keyUrl: 'https://cheapllm.shop',
+    note: 'Free host pro DeepSeek V4.1 Flash (deepseek-v4.1-flash-1017). Registrace e-mailem, bez karty. Při vytížení řadí do fronty místo chyby 429.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => !NOT_CHAT.test(m.id), ['deepseek-v4.1-flash-1017']);
+    },
+  },
+  {
+    id: 'longcat',
+    name: 'LongCat (Meituan)',
+    baseUrl: 'https://api.longcat.chat/openai/v1',
+    needsKey: true,
+    keyUrl: 'https://longcat.chat',
+    note: 'Denní free kvóta. Přijímá registraci e-mailem i mimo Čínu (na rozdíl od ModelScope/Qianfan nevyžaduje čínské ověření).',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => !NOT_CHAT.test(m.id), ['LongCat-Flash-Chat']);
+    },
+  },
+  {
+    id: 'anyapi',
+    name: 'AnyAPI',
+    baseUrl: 'https://api.anyapi.ai/v1',
+    needsKey: true,
+    keyUrl: 'https://anyapi.ai',
+    note: 'Zdarma, bez karty, obnovitelná kvóta 100k tokenů/den na free a základní modely (Llama 3.3 70B, Qwen3 Coder, Nemotron, Gemma).',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /:free$/i.test(m.id) || (CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id)), [
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'qwen/qwen3-coder:free',
+        'nvidia/nemotron-3-ultra-550b-a55b:free',
+        'google/gemma-4-26b-a4b-it:free',
+      ]);
+    },
+  },
+  {
+    id: 'powertokens',
+    name: 'PowerTokens',
+    baseUrl: 'https://api.powertokens.ai/v1',
+    needsKey: true,
+    keyUrl: 'https://powertokens.ai',
+    note: 'Brána s free modelem glm-4.7-flash (0 $ / 1M tokenů). Při zátěži vrací dočasné 429.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /glm-4\.7-flash/i.test(m.id), ['glm-4.7-flash']);
+    },
+  },
+  {
+    id: 'navy',
+    name: 'NavyAI',
+    baseUrl: 'https://api.navy/v1',
+    needsKey: true,
+    keyUrl: 'https://api.navy',
+    note: 'Free plán: 150k tokenů/den a 20 req/min. Přihlášení přes Discord, bez karty.',
+    headers: (key) => ({ ...bearer(key), 'User-Agent': 'czek-ai/1.0' }),
+    listModels(key) {
+      return keyedList(this, key, (m) => CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id));
+    },
+  },
+  {
+    id: 'sealion',
+    name: 'SEA-LION (AI Singapore)',
+    baseUrl: 'https://api.sea-lion.ai/v1',
+    needsKey: true,
+    keyUrl: 'https://sea-lion.ai',
+    note: 'Oficiální API od AI Singapore. Přihlášení přes Google, bez karty, bez regionálního omezení, trvalý free tier 10 req/min.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => !NOT_CHAT.test(m.id));
+    },
+  },
+  {
+    id: 'radeon',
+    name: 'AMD Radeon Cloud',
+    baseUrl: 'https://developer.amd.com.cn/radeon/api/v1',
+    needsKey: true,
+    keyUrl: 'https://developer.amd.com.cn/radeon',
+    note: 'Sdílené veřejné Model API od AMD – zdarma bez čerpání GPU kreditů. Experimentální nabídka modelů.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => !NOT_CHAT.test(m.id));
+    },
+  },
+  {
+    id: 'tokenreply',
+    name: 'TokenReply',
+    baseUrl: 'https://api.tokenreply.com/v1',
+    needsKey: true,
+    keyUrl: 'https://tokenreply.com',
+    note: 'OpenAI-kompatibilní relay s free reasoning modely (některé vyžadují propojení s Discordem).',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /:free$/i.test(m.id) || (CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id)));
     },
   },
   {
@@ -441,7 +543,7 @@ const PROVIDERS = [
     needsKey: true,
     keyUrl: 'https://routeway.ai',
     note: 'Router s modely :free: DeepSeek V4.1 Flash, MiniMax M3.1 Flash, Muse Glimmer 30B, Gemma 4… Asi 5 požadavků/min a 200/den. Kontext free modelů jen 42–131k.',
-    headers: (key) => bearer(key),
+    headers: (key) => ({ ...bearer(key), 'User-Agent': 'Mozilla/5.0 czek-ai/1.0' }),
     async listModels() {
       const j = await getJson(`${this.baseUrl}/models`, {});
       return (j.data || [])
@@ -772,8 +874,16 @@ const EN = {
   mistral: ['Free “Experiment” plan (Devstral, Codestral, Mistral Large…), low per-second limits.'],
   nvidia: ['Free for developers (~40 req/min). Dozens of open models: Kimi K3.1 Pro, DeepSeek V4.1, GLM 5.3, Qwen, Nemotron…'],
   huggingface: ['Router across dozens of inference providers. A free account has a small monthly credit.'],
-  sambanova: ['Fast large open models (DeepSeek, Llama, Qwen), free tier with limits.'],
-  modelscope: ['Up to 2,000 free requests/day (~500/model/day), daily reset, NO token cap (great for long agent contexts). DeepSeek, Qwen, GLM. Requires binding your ModelScope account to Alibaba Cloud (no card).'],
+  sambanova: ['NOTE: always-free tier retired – one-time $5 trial credit (expires in 3 months), then requires payment (402).'],
+  modelscope: ['About ~125 free requests/day (~250 daily magic-grain quota), DeepSeek/Qwen/GLM. NOTE: requires an Alibaba Cloud CHINA-site (cn) account with Chinese real-name verification; unbound tokens return 401.'],
+  cheapllm: ['Free host for DeepSeek V4.1 Flash (deepseek-v4.1-flash-1017). Email sign-up, no card. Queues under load instead of returning 429.'],
+  longcat: ['Daily free quota from Meituan. Accepts email sign-up from outside mainland China (no Chinese ID verification required).'],
+  anyapi: ['Free, no card, recurring 100k tokens/day on free and basic models (Llama 3.3 70B, Qwen3 Coder, Nemotron, Gemma).'],
+  powertokens: ['Gateway with free glm-4.7-flash ($0/1M tokens). Returns temporary 429 when overloaded.'],
+  navy: ['Free plan: 150k tokens/day and 20 req/min. Discord sign-in, no card.'],
+  sealion: ['Official AI Singapore API. Google sign-in, no card, no region wall, recurring 10 req/min free tier.'],
+  radeon: ['AMD shared public Model API – free without consuming GPU credits. Experimental lineup.'],
+  tokenreply: ['OpenAI-compatible relay with free reasoning models (some require linking Discord).'],
   dashscope: ['Official international endpoint (Singapore) with a free trial token quota for new accounts (Qwen 3.8 Flash/Max, Qwen 3.7 Plus, Qwen 4 Max) and strong tool calling.'],
   siliconflow: ['International OpenAI-compatible gateway. Selected free/promo models (DeepSeek, Qwen) and sign-up credits; the free lineup rotates periodically.'],
   ovh: ['European provider, works without a key or sign-up: gpt-oss-120b, Qwen3.5 397B, Llama 3.3 70B… Without a key, since November 2026 only 1 request per model and IP per year (measured 20 Nov: header x-ratelimit-limit-year: 1, then 429 until 1 Jan) – practically a fallback only. With a key you pay for tokens.'],

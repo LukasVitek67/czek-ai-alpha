@@ -117,14 +117,27 @@ function initDesign(o) {
   }
 
   /** Jednou na načtení rámu: ukládání do stránky místo stahování, otevřít návrh projektu, hlídat Ctrl+S. */
+  let setupFlight = null;
+  const frameKey = (f) => f && JSON.stringify([f.url, f.frameTreeNodeId, f.processId, f.routingId]);
   async function setup() {
     const f = frame();
     if (!f) return;
-    const key = `${f.url}:${f.frameTreeNodeId}:${f.processId}`;
+    const key = frameKey(f);
+    if (setupFlight?.key === key) return setupFlight.promise;
     if (readyFor === key) return;
+    const task = { key, promise: null };
+    setupFlight = task;
+    task.promise = setupFrame(f, key);
+    try { return await task.promise; }
+    finally { if (setupFlight === task) setupFlight = null; }
+  }
+  async function setupFrame(f, key) {
+    const isCurrent = () => frameKey(frame()) === key;
     try { if (!(await f.executeJavaScript('typeof window.figcraft === "object"', true))) return; } catch { return; }
+    if (!isCurrent()) return;
     readyFor = key;
     try { await js('window.figcraft.captureDownloads(true)'); } catch {}
+    if (!isCurrent()) return;
     kept.clear(); docFile.clear();
     const p = projDir();
     if (p) {
@@ -133,6 +146,7 @@ function initDesign(o) {
       try { files = fs.readdirSync(dir).filter((n) => n.endsWith('.figcraft')).map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t); } catch {}
       if (files[0]) { try { await openFile(path.join(dir, files[0].n)); log('[plátno] otevřen návrh projektu', files[0].n); } catch (e) { log('[plátno] otevření návrhu projektu selhalo', e.message); } }
     }
+    if (!isCurrent()) return;
     clearInterval(syncTimer);
     let lastErr = '';
     syncTimer = setInterval(() => syncKept().then(() => { lastErr = ''; }, (e) => { if (e.message !== lastErr) { lastErr = e.message; log('[plátno] synchronizace uložených souborů selhala', e.message); } }), 3000);

@@ -209,24 +209,48 @@ function page(T) {
 
   function checkUpdateRow() {
     const status = el('p', { role: 'status' });
+    const actionWrap = el('span', { style: 'margin-left:8px' });
+    const renderAction = (info) => {
+      actionWrap.textContent = '';
+      if (!info) return;
+      if (info.status === 'ready' || info.ready === true) {
+        const apply = button(tx(`Update & restart (${info.version})`, `Aktualizovat a restartovat (${info.version})`), async () => {
+          apply.disabled = true;
+          status.textContent = tx('Starting installer…', 'Spouštím instalátor…');
+          const res = await ask('applyUpdate');
+          if (!res?.ok) {
+            apply.disabled = false;
+            status.textContent = tx('Could not start installer. Try checking again.', 'Instalátor se nepodařilo spustit. Zkus znovu zkontrolovat.');
+          }
+        });
+        actionWrap.append(apply);
+      } else if ((info.status === 'available' || info.ready === false) && info.page) {
+        actionWrap.append(el('a', { href: info.page, target: '_blank', rel: 'noopener noreferrer' }, tx(`Open release ${info.version}`, `Otevřít vydání ${info.version}`)));
+      }
+    };
+    if (state.pendingUpdate) {
+      status.textContent = state.pendingUpdate.ready
+        ? tx(`Version ${state.pendingUpdate.version} is downloaded and ready.`, `Verze ${state.pendingUpdate.version} je stažená a připravená.`)
+        : tx(`Version ${state.pendingUpdate.version} is available.`, `Je dostupná verze ${state.pendingUpdate.version}.`);
+      renderAction(state.pendingUpdate);
+    }
     const check = button(tx('Check for updates', 'Zkontrolovat aktualizace'), async () => {
       check.disabled = true;
       status.textContent = tx('Checking GitHub…', 'Kontroluji GitHub…');
+      actionWrap.textContent = '';
       try {
         const result = await ask('checkUpdate');
         const messages = {
           current: tx('No update is available for this build.', 'Pro toto sestavení není dostupná aktualizace.'),
           available: tx(`Version ${result?.version} is available.`, `Je dostupná verze ${result?.version}.`),
-          ready: tx(`Version ${result?.version} is ready. Restart using the update card.`, `Verze ${result?.version} je připravená. Restartuj přes oznámení o aktualizaci.`),
+          ready: tx(`Version ${result?.version} is ready to install.`, `Verze ${result?.version} je připravená k instalaci.`),
           unavailable: tx('Updates are disabled for this build.', 'V tomto sestavení je aktualizátor vypnutý.'),
         };
         status.textContent = messages[result?.status] || tx('Update check failed. Try again.', 'Kontrola selhala. Zkus to znovu.');
-        if (result?.status === 'available' && result.page) {
-          status.append(' ', el('a', { href: result.page, target: '_blank', rel: 'noopener noreferrer' }, tx('Release page', 'Stránka vydání')));
-        }
+        renderAction(result);
       } finally { check.disabled = false; }
     });
-    return row(T.version, state.version, el('div', {}, check, status));
+    return row(T.version, state.version, el('div', {}, check, actionWrap, status));
   }
 
   let localForm;

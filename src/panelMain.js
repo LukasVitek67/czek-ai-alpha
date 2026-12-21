@@ -237,6 +237,7 @@ function createPanel(app) {
       profile: me, modelTiers: app.modelTiers?.() || [],
       lang: app.I18N.lang,
       version: app.version(),
+      pendingUpdate: typeof app.pendingUpdate === 'function' ? app.pendingUpdate() : null,
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
       providers: CONNECTIONS.filter((p) => p.keyUrl).map((p) => {
         let note = (p.local && p.needsKey || p.keyEnv || ['modelscope', 'dashscope', 'siliconflow', 'cloudflare', 'sambanova', 'opencode'].includes(p.id))
@@ -283,6 +284,7 @@ function createPanel(app) {
     try {
       let message = '';
       if (op === 'checkUpdate') return await app.checkUpdate();
+    if (op === 'applyUpdate') return typeof app.applyUpdate === 'function' ? app.applyUpdate() : { ok: false };
       if (op === 'localAiStatus') return await app.localAiStatus();
       if (op === 'localAiAction') {
         if (!['install', 'plan', 'start', 'stop'].includes(arg?.op)) return { error: 'Invalid Local AI action.' };

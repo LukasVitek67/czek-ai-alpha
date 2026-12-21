@@ -17,6 +17,13 @@
     "fixture": "bugfix",
     "at": "2026-12-13T04:42:04.288Z",
     "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-kilo-stealth_glyph-cluster.json"
+   },
+   {
+    "ok": true,
+    "wallS": 110.1,
+    "fixture": "feature",
+    "at": "2026-12-20T04:14:17.374Z",
+    "source": "docs/research/model-evidence-runs/2026-12-20/czek-feature-zdarma-max-weekly.json"
    }
   ],
   "beam-free": [
@@ -650,6 +657,13 @@
     "at": "2026-12-13T04:12:28.096Z",
     "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-nvidia-moonshotai_kimi-k3.1-pro.json",
     "slow": true
+   },
+   {
+    "ok": false,
+    "wallS": 901.3,
+    "fixture": "bugfix",
+    "at": "2026-12-20T04:26:09.184Z",
+    "source": "docs/research/model-evidence-runs/2026-12-20/e2e-bugfix-nvidia-moonshotai_kimi-k3.1-pro.json"
    }
   ],
   "glm-5.3-flash": [
@@ -674,6 +688,14 @@
     "fixture": "bugfix",
     "at": "2026-12-13T04:22:41.720Z",
     "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-nvidia-z-ai_glm-5.3-flash.json",
+    "slow": true
+   },
+   {
+    "ok": false,
+    "wallS": 901.2,
+    "fixture": "bugfix",
+    "at": "2026-12-20T04:41:16.474Z",
+    "source": "docs/research/model-evidence-runs/2026-12-20/e2e-bugfix-nvidia-z-ai_glm-5.3-flash.json",
     "slow": true
    }
   ],
@@ -989,6 +1011,13 @@
     "fixture": "bugfix",
     "at": "2026-12-09T02:23:43.189Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-zai_glm-4.7-flash-IT81-run1.json"
+   },
+   {
+    "ok": false,
+    "wallS": 585.9,
+    "fixture": "bugfix",
+    "at": "2026-12-20T04:57:44.776Z",
+    "source": "docs/research/model-evidence-runs/2026-12-20/e2e-bugfix-zai-glm-4.7-flash.json"
    }
   ],
   "flint-latest": [
@@ -1005,6 +1034,13 @@
     "fixture": "bugfix",
     "at": "2026-12-09T00:04:52.339Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-openrouter__recursive_flint-latest_free-IT78-repro.json"
+   },
+   {
+    "ok": true,
+    "wallS": 110.1,
+    "fixture": "bugfix",
+    "at": "2026-12-20T04:16:54.506Z",
+    "source": "docs/research/model-evidence-runs/2026-12-20/czek-bugfix-zdarma-max-weekly.json"
    }
   ],
   "glm-4.6v-flash": [

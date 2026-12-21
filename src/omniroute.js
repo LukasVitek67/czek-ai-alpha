@@ -693,6 +693,9 @@ class OmniRoute {
       for (const m of order) {
         const w = want.get(m.provider);
         if (!w || m.tools === false) continue;
+        // OpenCode Zen free modely přes OmniRoute vždy odmítají („Free models work in OpenCode“, 0/28 v živém logu),
+        // zatímco přímo v OpenCode (zen-tiers.mjs) fungují na 100 % → do OmniRoute combo patří jen případné placené modely.
+        if (m.provider === 'opencode' && /(-free|^big-pickle)$/i.test(String(m.id))) continue;
         const ref = `${w.ref}/${m.id}`;
         if (w.native && !catalogSupportsNative(nativeLive, w.ref, ref)) continue;
         if (seenRef.has(ref)) continue;
@@ -739,6 +742,7 @@ class OmniRoute {
       for (const m of u.usable) {
         const w = want.get(m.provider);
         if (!w || m.tools === false) continue;
+        if (m.provider === 'opencode' && /(-free|^big-pickle)$/i.test(String(m.id))) continue;
         const ref = availableRef(w, m);
         if (!ref || seenRef.has(ref)) continue;
         seenRef.add(ref);
@@ -1211,13 +1215,14 @@ class OmniRoute {
    * Pořadí výběru: spolehlivý a nový model → spolehlivý → nespolehlivý a nový model → ostatní.
    * Vrací řetězce modelů pro OmniRoute (jako v combo); [] = nezávodit.
    */
-  raceCandidates(comboName, n, racers = n, inputTokens = 0) {
+  raceCandidates(comboName, n, racers = n, inputTokens = 0, skill = null) {
     const base = this.baseLists.get(comboName) || this.baseLists.get(this.comboIdName?.get(comboName));
     if (!base || !base.length || !(n >= 2)) return [];
     // model v pauze OmniRoute by OmniRoute odmítl hned (429 model_cooldown) – ani jako náhradník (syncCooldowns)
     // směrovače nástrojů (…/toolcall) z uložených combo a seznamů z minula: k práci agenta nejsou (~128 tokenů výstupu, živý test 10. 12.)
-    const arranged = this.arrange(base).filter((x) => !this.isPaused(x) && !/\/toolcall(:free)?$/i.test(String(x.id))
-      && (!inputTokens || !x.context || x.context >= inputTokens + 1024));
+    // obor rozdělané práce (src/modelSkills.js) → nejvhodnější modely tieru dopředu ještě před výběrem čela RACE_TOP
+    const arranged = require('./modelSkills').order(this.arrange(base).filter((x) => !this.isPaused(x) && !/\/toolcall(:free)?$/i.test(String(x.id))
+      && (!inputTokens || !x.context || x.context >= inputTokens + 1024)), skill);
     const bad = (x) => (this.flaky || new Set()).has(`${x.provider}/${x.id}`) || (this.crowd || new Set()).has(`${x.provider}/${x.id}`) || (this.limited || new Set()).has(`${x.provider}/${x.id}`) || this.isSlow(x);
     // stejný model u různých poskytovatelů: „nvidia/nemotron-3-ultra-550b-a55b:free“ = „nemotron-3-ultra-550b-a55b“
     const fam = (x) => String(x.id).toLowerCase().split('/').pop().replace(/:[a-z-]+$/, '');
@@ -1651,7 +1656,7 @@ class OmniRoute {
         this.pausedSince.set(key, since);
         if (rem > PAUSE_LOG_MS) this.log(`OmniRoute: ${key} v pauze ${Math.round(rem / 3600000)} h (${it.reason || '?'}, do ${new Date(now + rem).toISOString()}) – czek-ai ho do závodu nedá, znovu zkusí za ${Math.round(this.reprobeMs / 60000)} min`);
       }
-      if (now - since >= this.reprobeMs) { reprobe.set(key, { provider: it.provider, model: it.model }); continue; }
+      if (prov !== 'opencode' && now - since >= this.reprobeMs) { reprobe.set(key, { provider: it.provider, model: it.model }); continue; }
       const until = now + rem;
       const prev = next.get(key);
       if (prev && prev.until >= until) continue;

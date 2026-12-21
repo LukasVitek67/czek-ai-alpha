@@ -551,7 +551,7 @@ async function startRace() {
     },
     target: () => (omni?.ready ? omni.url : null),
     warm: () => (omniWarming && proxy.port ? `http://127.0.0.1:${proxy.port}` : null),
-    candidates: (model, total, racers, tokens) => { try { return omni?.raceCandidates(model, total, racers, tokens) || []; } catch { return []; } },
+    candidates: (model, total, racers, tokens, skill) => { try { return omni?.raceCandidates(model, total, racers, tokens, skill) || []; } catch { return []; } },
     resolveTier: (model) => omni?.comboIdName?.get(model) || model,
     isUnited: (name) => omni?.comboMeta?.get(name)?.description === 'zdarma-united',
     hasCombo: (name) => omni?.baseLists?.has(name),

@@ -67,7 +67,7 @@
         "ux-laws"
       ],
       "goal": "Design user interfaces (website pages, app screens, components, design systems, prototypes) in FigCraft on the czek-ai canvas: a clear visual direction, real variants side by side, components and styles instead of copied layers, polished typography, colour and spacing checked by renders, and the chosen design turned into real code when the user asks.",
-      "extra": "Work in FigCraft with the design tool first (status, new, batch, run, screenshot); build real code only after the user picks a frame or asks for it."
+      "extra": "Work in FigCraft with the design tool first (html draws a whole screen from HTML; then screenshot, run and batch for changes); build real code only after the user picks a frame or asks for it."
     },
     {
       "id": "web-app",
@@ -260,16 +260,16 @@
       "color": "#8A8F98",
       "icon": "chat",
       "name": {
-        "cs": "Obecný chat",
-        "en": "General chat"
+        "cs": "Podle zadání",
+        "en": "From what you write"
       },
       "tag": {
-        "cs": "Běžný režim bez presetu",
-        "en": "Normal mode, no preset"
+        "cs": "Postup zvolí czek-ai",
+        "en": "czek-ai picks the workflow"
       },
       "desc": {
-        "cs": "Bez presetu – běžný režim, skills vybere agent sám.",
-        "en": "No preset – normal mode, the agent picks skills itself."
+        "cs": "Postup se zvolí automaticky podle toho, co napíšeš. Nemusíš nic vybírat.",
+        "en": "The workflow follows what you write automatically. Nothing to choose."
       },
       "skills": [],
       "goal": null

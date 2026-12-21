@@ -8,6 +8,7 @@ const path = require('path');
 const { randomUUID } = require('node:crypto');
 const fc = require('./figcraft');
 const fix = require('./designFix');
+const dh = require('./designHtml');
 
 const AGENT = 'czek-ai';
 const MAX_OUT = 24000;
@@ -105,6 +106,22 @@ function initDesign(o) {
   const call = (method, params = {}) => js(`window.figcraft.request(${JSON.stringify(method)}, ${JSON.stringify(params)})`);
   const exec = (command, params = {}) => call('engine.execute', { command, params, agent: AGENT });
   const names = new Map();
+  const SAME = { 'system-ui': 'Inter', '-apple-system': 'Inter', 'ui-sans-serif': 'Inter', 'sans-serif': 'Arimo', 'Segoe UI': 'Inter', 'Segoe UI Variable': 'Inter', BlinkMacSystemFont: 'Inter', Arial: 'Arimo', Helvetica: 'Arimo', 'Helvetica Neue': 'Arimo', Verdana: 'Arimo', Tahoma: 'Arimo', serif: 'Tinos', 'ui-serif': 'Tinos', 'Times New Roman': 'Tinos', Times: 'Tinos', Georgia: 'Gelasio', Cambria: 'Caladea', Calibri: 'Carlito', monospace: 'Cousine', 'ui-monospace': 'Cousine', 'Courier New': 'Cousine', Consolas: 'Cousine', Menlo: 'Cousine' };
+  const STYLE = { 100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black' };
+  async function ensureFonts(want) {
+    const alias = { ...SAME }, missing = [], need = new Map();
+    for (const [k, w] of want) { const r = SAME[k] || k; if (!need.has(r)) need.set(r, new Set()); for (const x of w) need.get(r).add(x); }
+    await Promise.all([...need].map(async ([k, w]) => {
+      let have = []; try { const t = await exec('text.fonts', { family: k }); have = Array.isArray(t) ? t : t?.styles || []; } catch {}
+      const fnames = have.map((x) => (typeof x === 'string' ? x : x?.style || x?.name || '')), lack = [...w].filter((x) => !fnames.includes(STYLE[x]));
+      if (!lack.length) return;
+      let list = []; try { list = await dh.fontFiles(k, lack, o.dataDir ? path.join(o.dataDir, 'figcraft-fonts') : null); } catch (e) { log('[plátno] písmo', k, e.message); }
+      for (const b of list) { try { await exec('text.loadFont', { data: b.toString('base64') }); } catch {} }
+      if (!list.length && !fnames.length) { missing.push(k); alias[k] = 'Inter'; for (const q in SAME) if (SAME[q] === k) alias[q] = 'Inter'; }
+    }));
+    return { alias, missing };
+  }
+  const loadMissing = async () => { try { const m = await exec('text.missingFonts'), l = (m?.families || []).map((x) => x.family); if (l.length) await ensureFonts(new Map(l.map((k) => [k, new Set([400, 500, 600, 700])]))); } catch {} };
   const withHint = async (fn) => {
     try { return await fn(); } catch (e) {
       const m = /unknown (?:command|method) `([^`]+)`/.exec(e.message); if (!m) throw e;
@@ -290,8 +307,53 @@ function initDesign(o) {
           return st;
         });
         const r = await withHint(() => exec('command.batch', { commands: steps, ...(body.label ? { label: String(body.label) } : {}), ...(body.onError ? { onError: body.onError } : {}) }));
-        if (Array.isArray(r?.results)) steps.forEach((st, i) => { if (st.as && r.results[i]?.id != null) names.set(st.as, r.results[i].id); });
+        if (/"fontFamily"/.test(JSON.stringify(steps))) await loadMissing();
+        const res = Array.isArray(r) ? r : r?.results;
+        if (Array.isArray(res)) steps.forEach((st, i) => { const id = res[i]?.id ?? res[i]?.result?.id; if (st.as && id != null) names.set(st.as, id); });
         return { text: out(r === undefined || r === null ? `ok (${steps.length} steps: ${steps.map((s) => s.command + (s.as ? ' as ' + s.as : '')).join(', ').slice(0, 300)})` : r) + await autosave() };
+      }
+      case 'html': {
+        const file = body.path ? path.resolve(p, String(body.path)) : null;
+        if (file && (!file.startsWith(p + path.sep) || !fs.existsSync(file))) throw new Error(`no such file inside the project: ${body.path}`);
+        if (!file && !String(body.html || '').trim()) throw new Error('html needs html = a complete HTML document (with its CSS in <style>), or path = an .html file in the project');
+        let widths = (Array.isArray(body.widths) ? body.widths : [1440, 390]).map(Number).filter((n) => n >= 280 && n <= 3840).slice(0, 4);
+        if (!widths.length) widths = [1440, 390];
+        const { pages, images } = await dh.measure({ html: body.html, file, base: p, widths });
+        const fam = new Map();
+        const walk = (l, f) => { for (const n of l) { f(n); if (n.children) walk(n.children, f); } };
+        for (const g of pages) walk(g.children, (n) => { if (n.type === 'text') for (const q of [n.props, ...(n.runs || []).map((v) => ({ fontFamily: n.props.fontFamily, ...v.props }))]) { const k = q.fontFamily; if (!fam.has(k)) fam.set(k, new Set()); fam.get(k).add(q.fontWeight || 400); } });
+        const { alias: GENERIC, missing } = await ensureFonts(fam);
+        const made = [], warn = [];
+        let x = 0, imgs = 0, lost = 0;
+        try { const d0 = await call('document.inspect', { depth: 2, fields: ['x', 'width', 'type'] }); for (const g of d0.pages || []) if (g.id === d0.currentPage) for (const n of g.children || []) x = Math.max(x, (Number(n.x) || 0) + (Number(n.width) || 0) + 160); } catch {}
+        for (const g of pages) {
+          const pics = [];
+          const strip = (n) => { const { img, svg, runs, children, ...rest } = n; if (rest.type === 'text' && GENERIC[rest.props.fontFamily]) rest.props = { ...rest.props, fontFamily: GENERIC[rest.props.fontFamily] }; return { ...rest, ...(children?.length ? { children: children.map(strip) } : {}) }; };
+          const label = `${body.name || g.title || 'Page'} – ${g.width < 700 ? 'Phone' : g.width < 1100 ? 'Tablet' : 'Desktop'} ${g.width}`;
+          const r = await exec('node.create', { type: 'frame', name: label, x, y: 0, width: g.width, height: g.height, props: { fills: [{ type: 'solid', color: g.bg }], clip: true }, children: g.children.map(strip) });
+          (function pair(src, res) { src.forEach((n, k) => { const id = res?.[k]?.id; if (id != null && (n.img || n.svg || n.runs)) pics.push({ id, n }); if (n.children) pair(n.children, res?.[k]?.children); }); })(g.children, r.children);
+          const jobs = pics.map(({ id, n }, k) => {
+            const svgIn = (data) => [{ command: 'file.import', as: `s${k}`, params: { data: data.toString('base64'), name: 'icon.svg', x: 0, y: 0 } }, { command: 'node.reparent', params: { ids: [{ $ref: `s${k}` }], parent: id, index: 0 } }, { command: 'node.set', params: { ids: [{ $ref: `s${k}` }], props: { x: 0, y: 0 } } }];
+            if (n.runs) return Object.assign(n.runs.map((v) => ({ command: 'text.style', params: { id, start: v.start, end: v.end, ...v.props, ...(GENERIC[v.props.fontFamily] ? { fontFamily: GENERIC[v.props.fontFamily] } : {}) } })), { text: true });
+            if (n.svg) return svgIn(Buffer.from(n.svg));
+            const b = images.get(n.img.url); if (!b) return null;
+            if (/^\s*(<\?xml|<svg|<!--)/.test(b.subarray(0, 200).toString())) return n.type === 'frame' ? svgIn(b) : null;
+            return [{ command: 'image.place', params: { data: dh.shrink(b, n.width, n.height).toString('base64'), target: id, mode: n.img.mode } }];
+          });
+          lost += jobs.filter((q) => !q).length;
+          const put = async (l) => { if (!l.length) return; try { await exec('command.batch', { commands: l.flat() }); imgs += l.filter((q) => !q.text).length; } catch { if (l.length === 1) { if (!l[0].text) lost++; return; } const h = l.length >> 1; await put(l.slice(0, h)); await put(l.slice(h)); } };
+          const ok = jobs.filter(Boolean);
+          for (let k = 0; k < ok.length; k += 12) await put(ok.slice(k, k + 12));
+          made.push({ id: r.id, name: label, width: g.width, height: g.height, layers: g.layers });
+          if (g.cut) warn.push(`${label}: only the first ${dh.MAX_LAYERS} layers were drawn`);
+          if (g.overflow > 1) warn.push(`${label}: the page is ${Math.round(g.overflow)} px wider than the screen (horizontal scroll) – fix the HTML`);
+          if (!g.layers) warn.push(`${label}: the page is empty`);
+          x += g.width + 160;
+        }
+        if (lost) warn.push(`${lost} images could not be loaded (gray boxes)`);
+        if (missing.length) warn.push(`fonts not found, drawn in Inter: ${missing.join(', ')}`);
+        try { await exec('select.set', { ids: made.map((m) => m.id) }); await exec('view.zoomFit'); await exec('select.none'); } catch {}
+        return { text: out({ drawn: made, images: imgs, ...(warn.length ? { warnings: warn } : {}), next: 'The frames are real editable layers. Check them with action screenshot and these ids; adjust single layers with run node.set, or update the HTML and call html again.' }) + await autosave() };
       }
       case 'inspect': {
         const opt = {};

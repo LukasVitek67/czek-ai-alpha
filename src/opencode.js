@@ -515,7 +515,8 @@ function installGuard() {
   fs.mkdirSync(dst, { recursive: true });
   // Všechny moduly guardu ze složky (dřív pevný seznam: nový soubor, který index.mjs importuje, se nezkopíroval → import
   // selhal a OpenCode nenačetl CELÝ guard – 6. 12. footyear.mjs: oc-guard 0/2. V app.asar readdirSync funguje.)
-  for (const f of fs.readdirSync(src).filter((n) => /\.(mjs|ps1)$|^gamebase\.js$|\.json\.gz$/.test(n)).sort()) {
+  // Only ship static task rules. presets.json, teacher.json and output-rules.json belong to the profile.
+  for (const f of fs.readdirSync(src).filter((n) => /\.(mjs|cjs|ps1)$|^gamebase\.js$|\.json\.gz$|^task-kinds\.json$/.test(n)).sort()) {
     const body = fs.readFileSync(path.join(src, f)); // Buffer: rejstřík fotek je binární
     let cur = null;
     try { cur = fs.readFileSync(path.join(dst, f)); } catch {}

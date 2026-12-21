@@ -46,10 +46,55 @@ const system = {system:['You are a coding agent.']};
 await hooks['experimental.chat.system.transform']({sessionID:'normal'},system);
 assert.match(system.system.join(' '),/use design draft with desktop and mobile boards/);
 await assert.rejects(write('normal'),/FigCraft/);
+await msg('manual-portal','Vytvor webovy portal','web-design');
+await assert.rejects(write('manual-portal'),/FigCraft/);
 await msg('normal-optout','Build a website without FigCraft','build');
 await write('normal-optout');
 await msg('normal-edit','Fix the website footer','build');
 await write('normal-edit');
+for (const [id,text] of [
+  ['czech','Udělej mi opravdu hezké webovky pro kavárnu'],
+  ['portal','Vytvoř webový portál pro školu'],
+  ['plain','Udelej web pro knihovnu'],
+  ['accent','Vytvoř stránku pro kavárnu'],
+  ['design','Design the checkout screen in FigCraft'],
+  ['brief','Postav webovou stránku pro kavárnu'],
+]) {
+  await msg(id,text,'build');
+  await assert.rejects(write(id),/FigCraft/);
+}
+for (const [id,text] of [
+  ['no-board','Udělej webovky bez FigCraftu'],
+  ['negative','Udělej web, nepoužívej plátno'],
+  ['how','Jak vytvořit webovky?'],
+  ['api','Create a REST API for my website'],
+  ['game','Build a game for the web'],
+  ['existing','Fix the login bug on the website'],
+]) {
+  await msg(id,text,'build');
+  await write(id);
+}
 await msg('normal-plan','Create a new website for a bakery','plan');
 await write('normal-plan');
+// The real HTML importer returns one JSON line plus an autosave confirmation.
+const htmlDone = async (id,drawn,suffix='(saved to design/Demo.figcraft)',widths) => {
+  await msg(id,'Create a website','build');
+  await hooks['tool.execute.after']({sessionID:id, tool:'design',callID:id,args:{action:'html',widths}},
+    {output:JSON.stringify({drawn,images:0})+'\n'+suffix});
+};
+const frames=[{id:0,width:1440,height:840,layers:7},{id:9,width:390,height:900,layers:6}];
+await htmlDone('both',frames);
+await write('both');
+await htmlDone('single',frames.slice(0,1),undefined,[1440]);
+await write('single');
+for(const [id,drawn,tail] of [
+  ['empty',[]], ['partial',frames.slice(0,1)], ['blank',[frames[0],{...frames[1],layers:0}]],
+  ['no-id',[frames[0],{...frames[1],id:null}]], ['not-saved',frames,'(autosave failed: read-only)'],
+]) {
+  await htmlDone(id,drawn,tail);
+  await assert.rejects(write(id),/FigCraft/);
+  await write(id); // only one reminder
+}
+await msg('explain','Explain how to build a website','build');
+await write('explain');
 console.log('Zen tiers and FigCraft routing OK');

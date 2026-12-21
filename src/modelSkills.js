@@ -11,7 +11,7 @@ const { modelKey } = require('./evidence');
 const BAND = 0.12; // modely do 12 % od nejlepšího jsou rovnocenné: mezi nimi rozhoduje rychlost a pořadí tieru
 const MIN_BEST = 0.2; // ani nejlepší obor neumí (pod 20 %) → rozdíly jsou náhoda, nech pořadí tieru
 const UNKNOWN = 0.8; // neměřený model: hned druhá skupina
-const PRESET_SKILL = { 'web-design': 'web', 'ui-design': 'web', 'web-app': 'web', backend: 'code', bugfix: 'code', 'game-3d': 'game', school: 'writing', refactor: 'code', architecture: 'reverse' };
+const PRESET_SKILL = { 'web-design': 'web', 'ui-design': 'web', 'web-app': 'code', backend: 'code', bugfix: 'code', 'game-3d': 'game', school: 'code', refactor: 'code', architecture: 'reverse' };
 // jiné sestavení téhož modelu (deepseek-v4.1-flash-1017 / -1214 / -free): není-li změřené samo, platí měření sourozence
 const family = (k) => k.replace(/-free$/, '').replace(/-\d{4}$/, '');
 let data = null;
@@ -37,7 +37,9 @@ function skill(messages) {
   if (!on() || !Array.isArray(messages)) return null;
   const users = messages.filter((m) => m?.role === 'user').slice(-30);
   for (let i = users.length - 1; i >= 0; i--) { const k = taskKind(textOf(users[i])); if (k) return k.skill; }
-  const name = /This chat uses the "([^"]{1,60})" playbook/.exec(messages.filter((m) => m?.role === 'system').map(textOf).join('\n'))?.[1];
+  const system = messages.filter((m) => m?.role === 'system').map(textOf).join('\n');
+  const name = /^# czek-ai preset: ([^\r\n]{1,60})\r?$/m.exec(system)?.[1]
+    || /This chat uses the "([^"]{1,60})" playbook/.exec(system)?.[1];
   return (name && presetNames().find(([n]) => n === name)?.[1]) || null;
 }
 /** Skóre 0–1 vůči nejlepšímu v oboru; neměřený = UNKNOWN. */

@@ -1545,11 +1545,16 @@ function initBrowserDock() {
     ipcRenderer.send('br:rect', { open: true, x: r.left, y: r.top, w: r.width, h: r.height });
   };
   let browserStateVersion = 0;
+  let submittingAddress = false;
+  const syncAddress = (s = frLast) => {
+    url.value = s?.url && s.url !== 'about:blank' ? s.url : '';
+  };
+  url.addEventListener('blur', () => { if (!submittingAddress) syncAddress(); });
   const open = () => { ++browserStateVersion; root.classList.remove('czek-fc-open'); fcBtn()?.setAttribute('aria-pressed','false'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
   const hide = () => { ++browserStateVersion; root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
   const apply = (s) => {
     if (!s) return;
-    if (document.activeElement !== url) url.value = s.url && s.url !== 'about:blank' ? s.url : '';
+    if (document.activeElement !== url) syncAddress(s);
     view.textContent = s.url && s.url !== 'about:blank' ? '' : T('oc.brEmpty');
     const wasFr = !!frCur;
     frLast = s;
@@ -1590,11 +1595,26 @@ function initBrowserDock() {
   back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
   reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
   url.addEventListener('keydown', async (e) => {
-    if (e.key !== 'Enter') return; let u = url.value.trim(); if (!u) return; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; url.blur();
+    if (e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      syncAddress();
+      return;
+    }
+    if (e.key !== 'Enter') return;
+    const draft = url.value;
+    let u = draft.trim();
+    if (!u) return;
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    // Leave the submitted address visible until the browser reports navigation.
+    submittingAddress = true;
+    try { url.blur(); } finally { submittingAddress = false; }
     // adresa Framer projektu z prohlížeče uživatele: panel přihlášený není → rovnou zadání pro agenta (Framer MCP)
     if (/^https:\/\/(www\.)?framer\.com\/projects\/[^/]+/i.test(u)) {
       const r = await ipcRenderer.invoke('fr:status', curDir()).catch(() => null);
-      if (r?.status === 'connected') { notice(''); toAgent(T('oc.frEditBrief', { url: u })); return; }
+      if (r?.status === 'connected') {
+        if (document.activeElement !== url && url.value === draft) syncAddress();
+        notice(''); toAgent(T('oc.frEditBrief', { url: u })); return;
+      }
     }
     ipcRenderer.send('br:nav', { type: 'url', url: u });
   });

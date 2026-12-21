@@ -10,7 +10,7 @@ const end = source.indexOf('  const setSide = ', start);
 assert.ok(start >= 0 && end > start);
 function el(tag, attrs, ...kids) {
   return {
-    attrs: { ...attrs }, children: kids, append(...nodes) { this.children.push(...nodes); },
+    attrs: { ...attrs }, children: kids, append(...nodes) { for(const node of nodes)node.parentElement=this; this.children.push(...nodes); }, remove() { const kids=this.parentElement.children; kids.splice(kids.indexOf(this),1); },
     setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {},
   };
 }

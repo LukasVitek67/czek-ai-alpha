@@ -221,6 +221,11 @@ function page(T) {
   }
 
   const isBusy = (id) => Boolean(busy[id] && busy[id].type !== 'idle');
+  const paintBusy = (entry, id) => {
+    if (isBusy(id)) {
+      if (!entry.badge) { entry.badge = el('i', { 'data-czek-busy': '', title: T.running }); entry.link.append(entry.badge); }
+    } else if (entry.badge) { entry.badge.remove(); entry.badge = null; }
+  };
   const fill = (root) => {
     const cur = here();
     const day = new Date().setHours(0, 0, 0, 0);
@@ -228,8 +233,12 @@ function page(T) {
     const daysAgo = (n) => { const d = new Date(day); return d.setDate(d.getDate() - n); };
     const yesterday = daysAgo(1);
     const week = daysAgo(6);
-    const key = JSON.stringify([view, cur, day, chats.map((c) => [c.id, c.title, c.time.updated, isBusy(c.id)])]);
-    if (root.czekKey === key) return;
+    const key = JSON.stringify([view, cur, day, chats.map((c) => [c.id, c.directory, c.title, c.time.updated])]);
+    if (root.czekKey === key) {
+      for (const [id, entry] of root.czekBusyLinks) paintBusy(entry, id);
+      return;
+    }
+    root.czekBusyLinks = new Map();
     root.czekKey = key;
     root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
     const dir = cur.dir || (chats[0] && chats[0].directory) || '';
@@ -255,7 +264,9 @@ function page(T) {
       if (g !== group) { group = g; nodes.push(el('h3', {}, g)); }
       const a = el('a', { href: `/${b64(c.directory)}/session/${c.id}`, title: `${c.title}\n${c.directory}` }, el('span', {}, c.title));
       if (c.id === cur.id) a.setAttribute('aria-current', 'page');
-      if (isBusy(c.id)) a.append(el('i', { 'data-czek-busy': '', title: T.running }));
+      const entry = { link: a, badge: null };
+      root.czekBusyLinks.set(c.id, entry);
+      paintBusy(entry, c.id);
       const more = el('button', { type: 'button', 'data-czek-chat-options': '', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
         'aria-label': `${tx('Chat options', 'Možnosti chatu')} · ${c.title}` }, '⋯');
       const row = el('div', { 'data-czek-chat-row': '', 'data-czek-chat-id': c.id }, a, more);

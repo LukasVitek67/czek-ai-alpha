@@ -119,29 +119,30 @@ function initDesign(o) {
   /** Jednou na načtení rámu: ukládání do stránky místo stahování, otevřít návrh projektu, hlídat Ctrl+S. */
   let setupFlight = null;
   const frameKey = (f) => f && JSON.stringify([f.url, f.frameTreeNodeId, f.processId, f.routingId]);
+  const setupKey = (f, project) => JSON.stringify([frameKey(f), project]);
   async function setup() {
     const f = frame();
     if (!f) return;
-    const key = frameKey(f);
+    const project = projDir();
+    const key = setupKey(f, project);
     if (setupFlight?.key === key) return setupFlight.promise;
     if (readyFor === key) return;
     const task = { key, promise: null };
     setupFlight = task;
-    task.promise = setupFrame(f, key);
+    task.promise = setupFrame(f, project, key);
     try { return await task.promise; }
     finally { if (setupFlight === task) setupFlight = null; }
   }
-  async function setupFrame(f, key) {
-    const isCurrent = () => frameKey(frame()) === key;
+  async function setupFrame(f, project, key) {
+    const isCurrent = () => setupKey(frame(), projDir()) === key;
     try { if (!(await f.executeJavaScript('typeof window.figcraft === "object"', true))) return; } catch { return; }
     if (!isCurrent()) return;
     readyFor = key;
     try { await js('window.figcraft.captureDownloads(true)'); } catch {}
     if (!isCurrent()) return;
     kept.clear(); docFile.clear();
-    const p = projDir();
-    if (p) {
-      const dir = path.join(p, 'design');
+    if (project) {
+      const dir = path.join(project, 'design');
       let files = [];
       try { files = fs.readdirSync(dir).filter((n) => n.endsWith('.figcraft')).map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t); } catch {}
       if (files[0]) { try { await openFile(path.join(dir, files[0].n)); log('[plátno] otevřen návrh projektu', files[0].n); } catch (e) { log('[plátno] otevření návrhu projektu selhalo', e.message); } }

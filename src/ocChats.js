@@ -179,18 +179,39 @@ function page(T) {
   document.body.append(chatMenu);
   let menuButton;
   const closeChatMenu = (restoreFocus = false) => {
-    chatMenu.hidden = true;
-    menuButton?.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) menuButton?.focus();
+    const trigger = menuButton;
     menuButton = null;
+    chatMenu.hidden = true;
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
   };
   document.addEventListener('pointerdown', e => {
     if (!chatMenu.contains(e.target) && !menuButton?.contains(e.target)) closeChatMenu();
   });
+  const closeChatMenuAfterLayout = () => {
+    const trigger = menuButton;
+    const restoreFocus = !chatMenu.hidden && chatMenu.contains(document.activeElement);
+    closeChatMenu();
+    if (!restoreFocus || !trigger?.isConnected) return;
+    const sidebar = trigger.closest('[data-czek-open="chats"]');
+    if (!sidebar) return;
+    const visibleIn = (node, bounds) => {
+      const r = node?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0
+        && r.top < Math.min(innerHeight, bounds?.bottom ?? innerHeight)
+        && r.bottom > Math.max(0, bounds?.top ?? 0)
+        && r.left < Math.min(innerWidth, bounds?.right ?? innerWidth)
+        && r.right > Math.max(0, bounds?.left ?? 0);
+    };
+    const listBounds = trigger.closest('[data-czek-list]')?.getBoundingClientRect();
+    const fallback = sidebar.querySelector('[data-czek-new]');
+    const next = visibleIn(trigger, listBounds) ? trigger : visibleIn(fallback) ? fallback : null;
+    next?.focus({ preventScroll: true });
+  };
   document.addEventListener('scroll', e => {
-    if (e.target?.contains?.(menuButton)) closeChatMenu();
+    if (e.target?.contains?.(menuButton)) closeChatMenuAfterLayout();
   }, true);
-  window.addEventListener('resize', () => closeChatMenu());
+  window.addEventListener('resize', closeChatMenuAfterLayout);
   chatMenu.addEventListener('keydown', e => {
     const buttons = [...chatMenu.querySelectorAll('button')];
     const index = buttons.indexOf(document.activeElement);

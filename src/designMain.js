@@ -150,19 +150,22 @@ function initDesign(o) {
     if (!isCurrent()) return;
     clearInterval(syncTimer);
     let lastErr = '';
-    syncTimer = setInterval(() => syncKept().then(() => { lastErr = ''; }, (e) => { if (e.message !== lastErr) { lastErr = e.message; log('[plátno] synchronizace uložených souborů selhala', e.message); } }), 3000);
+    syncTimer = setInterval(() => syncKept(key).then(() => { lastErr = ''; }, (e) => { if (e.message !== lastErr) { lastErr = e.message; log('[plátno] synchronizace uložených souborů selhala', e.message); } }), 3000);
   }
 
   /** Uložení z editoru (Ctrl+S, export) → soubor v projektu. */
-  async function syncKept() {
-    if (!frame()) return;
+  async function syncKept(expectedKey) {
+    const f = frame();
     const p = projDir();
-    if (!p) return;
+    if (!f || !p || setupKey(f, p) !== expectedKey) return;
+    const isCurrent = () => setupKey(frame(), projDir()) === expectedKey;
     const list = await js('window.figcraft.files()');
+    if (!isCurrent()) return;
     if (process.env.CZEK_DESIGN_DEBUG) log('[plátno] uložené v editoru', JSON.stringify(list));
     for (const k of Array.isArray(list) ? list : []) {
       if (kept.get(k.path) === k.size) continue;
       const b64 = await js(`Promise.resolve().then(() => window.figcraft.readFile(${JSON.stringify(k.path)})).then((v) => { const u = v instanceof Uint8Array ? v : new Uint8Array(v && v.buffer ? v.buffer : v); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, Array.from(u.subarray(i, i + 0x8000))); return btoa(s); }, (e) => { throw new Error('readFile: ' + (e && e.message || e)); })`);
+      if (!isCurrent()) return;
       const name = safeName(path.basename(k.path));
       const file = path.join(p, name.endsWith('.figcraft') ? 'design' : 'design-export', name);
       fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -2929,10 +2929,14 @@ function activeInfo(sid) {
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
 }
+const freellmGateway = require('./freellmGateway');
 const panel = require('./panelMain').createPanel({
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
   dataDir: () => DATA(), checkUpdate: () => releaseCheck(true),
   localAiStatus: localStrata.status,
+  freellmStatus: () => freellmGateway.status({ userData: app.getPath('userData'), appPath: app.getAppPath(), offline: SKIP_NET }),
+  freellmStart: () => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }),
+  freellmStop: () => freellmGateway.stop((m) => logLine(m)),
   async refreshChatProviders() {
     const ok = await refreshOpencodeModels(true);
     return ok || !ocServer.child;
@@ -3927,7 +3931,7 @@ app.on('second-instance', (_e, argv) => {
   }, 0);
 });
 
-app.on('will-quit', () => { try { webBridge?.close(); } catch {} try { designCanvas?.close(); } catch {} omniInstall.abort?.abort(); ocEvAbort?.abort(); ocServer.stop(); stopOmni(); });
+app.on('will-quit', () => { try { webBridge?.close(); } catch {} try { designCanvas?.close(); } catch {} try { freellmGateway.stop((m) => logLine(m)); } catch {} omniInstall.abort?.abort(); ocEvAbort?.abort(); ocServer.stop(); stopOmni(); });
 // Proč Zdarma skončila: 8. 11. 0.12.11 po 50 s zmizela a log neřekl nic (zavřené okno? pád?).
 let quitting = false;
 app.on('before-quit', () => { quitting = true; usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });
@@ -3939,6 +3943,9 @@ process.on('unhandledRejection', (e) => { try { logLine('[app] nezachycené odm�
 app.whenReady().then(async () => {
   if (!gotLock) return;
   logLine('[app] start', VERSION, process.execPath);
+  if (!SKIP_NET && (settings.providers?.freellmapi?.autoStart === true || (settings.providers?.freellmapi?.key && settings.providers?.freellmapi?.autoStart !== false))) {
+    setTimeout(() => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }).catch(() => {}), 800).unref?.();
+  }
   if (DEV_DIR) {
     if (!process.argv.includes('--dev-updated')) {
       const logs = path.join(app.getPath('userData'), 'logs');

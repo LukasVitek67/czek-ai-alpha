@@ -1,4 +1,5 @@
 'use strict';
+for (const s of [process.stdout, process.stderr]) s?.on?.('error', (e) => { if (e?.code !== 'EPIPE') throw e; });
 // The fixture uses the same preload and DOM slots as OpenCode.
 if (!process.versions.electron) {
   const { spawnSync } = require('node:child_process');
@@ -85,7 +86,8 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
   assert.equal(await visibility('css1'),true);
   await js('void '+ui+'.click()');
   assert.equal(await visibility('css2'),false);
+  win.destroy();
   server.close();
   console.log('chat activity UI OK (welcome placement, disclosure, live status, errors, questions, permissions)');
-  app.quit();
+  app.exit(0);
 })().catch(err=>{console.error(err); server.close(); app.exit(1);});

@@ -305,7 +305,7 @@ function page(T) {
       name.value = state.profile.custom;
       const saveName = async () => { await act('profileName', name.value); window.dispatchEvent(new Event('czek-profile')); };
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
-      return [checkUpdateRow(), shortcuts('keys','models','agent'), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang), menuRow('menu.claudeLook'), menuRow('menu.classicLayout'),
+      return [checkUpdateRow(), shortcuts('keys','models','agent'), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang),
         row(tx('Zoom','Zvětšení'), '', el('div', {'data-shortcuts':''}, ...[['zoomOut','−'],['zoomReset','100%'],['zoomIn','+']].map(([key,label])=>{
           const b=button(label,()=>act('menu','menu.'+key));
           b.setAttribute('aria-label',state.menu['menu.'+key]?.label||label);return b;

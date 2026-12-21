@@ -14,11 +14,11 @@ let PREFS = {};
 try {
   const prefs = ipcRenderer.sendSync('oc:prefs') || {};
   PREFS = prefs;
-  if (typeof prefs.classicLayout === 'boolean') {
-    const KEY = 'settings.v3'; // úložiště nastavení rozhraní OpenCode
+  {
+    const KEY = 'settings.v3'; // úložiště nastavení rozhraní OpenCode (vždy rozložení czek-ai s chaty vlevo)
     let s = {};
     try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
-    s.general = { ...(s.general || {}), newLayoutDesigns: !prefs.classicLayout, shouldDisplayTabsToast: false };
+    s.general = { ...(s.general || {}), newLayoutDesigns: false, shouldDisplayTabsToast: false };
     localStorage.setItem(KEY, JSON.stringify(s));
   }
   // Jazyk rozhraní OpenCode podle Zdarmy (Nastavení → Obecné). Jen když si uživatel v OpenCode nevybral

@@ -320,6 +320,9 @@ function loadSettings() {
   s.vaultCode = raw.vaultCode ? dec(raw.vaultCode) : ''; // kód sdílené schránky klíčů (src/keyVault.js) – šifrovaně jako klíče
   // kdo měl Unfiltered zapnutý dřív, než se přepínač schoval do Pokročilých, ho nepřijde
   if (raw.showUnfiltered === undefined && raw.unfiltered) s.showUnfiltered = true;
+  // Vždy používat moderní czek-ai rozložení s chaty vlevo (původní přepínač uživatele odřízl od nastavení).
+  s.ocClassicLayout = true;
+  if (s.ocLook === 'opencode') delete s.ocLook;
   settings = s;
   I18N.setLang(s.lang);
   if (recovered) { try { saveSettings(); } catch {} }
@@ -1637,15 +1640,6 @@ function opencodeMenu() {
     {
       label: I18N.t('menu.view'),
       submenu: [
-        {
-          label: I18N.t('menu.classicLayout'), type: 'checkbox', checked: settings.ocClassicLayout !== false,
-          click: (item) => { settings.ocClassicLayout = item.checked; saveSettings(); ocWin?.webContents.reload(); },
-        },
-        {
-          label: I18N.t('menu.claudeLook'), type: 'checkbox', checked: settings.ocLook !== 'opencode',
-          click: (item) => { settings.ocLook = item.checked ? 'claude' : 'opencode'; saveSettings(); ocWin?.webContents.reload(); },
-        },
-        { type: 'separator' },
         { label: I18N.t('menu.reloadPage'), accelerator: 'Ctrl+R', click: () => ocWin?.webContents.reload() },
         { type: 'separator' },
         { label: I18N.t('menu.zoomIn'), role: 'zoomIn' },
@@ -2250,7 +2244,7 @@ ipcMain.on('oc:prefs', (e) => {
   const strings = Object.fromEntries(I18N.keys().filter((k) => k.startsWith('oc.')).map((k) => [k, I18N.t(k)]));
   e.returnValue = fromOcOrBridge(e)
     ? {
-      classicLayout: settings.ocClassicLayout !== false,
+      classicLayout: true,
       videoDock: settings.videoDock !== false,
       lang: I18N.lang,
       locale: I18N.locale(),

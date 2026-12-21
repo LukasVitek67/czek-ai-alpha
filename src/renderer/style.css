@@ -5,7 +5,7 @@
   --text: #1d1d1b;
   --muted: #6d6b65;
   --rule: #dfddd6;
-  --accent: #2f6f4f;
+  --accent: #e05a32;
   --accent-text: #ffffff;
   --user: #eae7df;
   --code: #f0eee9;
@@ -15,7 +15,7 @@
   --del-text: #8a2a1f;
   --warn: #8a5a00;
   --err: #a42c1f;
-  --sel: #e4e9e4;
+  --sel: #f7e6df;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
   color-scheme: light;
@@ -28,8 +28,8 @@
     --text: #e6e4de;
     --muted: #9b988f;
     --rule: #34332f;
-    --accent: #6fbf8f;
-    --accent-text: #10241a;
+    --accent: #ff7847;
+    --accent-text: #1c100b;
     --user: #2a2a27;
     --code: #262624;
     --add: #1d3324;
@@ -38,7 +38,7 @@
     --del-text: #f0a99f;
     --warn: #e0b45c;
     --err: #ff8a7a;
-    --sel: #2c332e;
+    --sel: #382721;
     color-scheme: dark;
   }
 }

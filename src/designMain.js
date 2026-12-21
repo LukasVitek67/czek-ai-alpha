@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { randomUUID } = require('node:crypto');
 const fc = require('./figcraft');
+const fix = require('./designFix');
 
 const AGENT = 'czek-ai';
 const MAX_OUT = 24000;
@@ -95,10 +96,22 @@ function initDesign(o) {
   const js = async (code) => {
     const f = frame();
     if (!f) throw new Error('the canvas panel is not open');
-    return f.executeJavaScript(code, true);
+    // Chyba z rámu se při přenosu do hlavního procesu ztratí (message = undefined) a nástroj pak hlásil „ok“
+    // u každého odmítnutého příkazu → text chyby přenést jako obyčejnou hodnotu.
+    const r = await f.executeJavaScript(`(async () => { try { return { v: await (${code}) }; } catch (e) { return { e: String((e && e.message) || e || 'unknown error') }; } })()`, true);
+    if (r && r.e !== undefined) throw new Error(r.e);
+    return r?.v;
   };
   const call = (method, params = {}) => js(`window.figcraft.request(${JSON.stringify(method)}, ${JSON.stringify(params)})`);
   const exec = (command, params = {}) => call('engine.execute', { command, params, agent: AGENT });
+  const names = new Map();
+  const withHint = async (fn) => {
+    try { return await fn(); } catch (e) {
+      const m = /unknown (?:command|method) `([^`]+)`/.exec(e.message); if (!m) throw e;
+      let near = []; try { near = fix.closest(m[1], (await js('window.figcraft.commands()')).map((c) => c.id)); } catch {}
+      throw new Error(`${e.message}. Nothing was changed.${near.length ? ` Existing commands that look similar: ${near.join(', ')} (use action run).` : ''}`);
+    }
+  };
 
   /** Panel otevřený a editor připravený (otevře panel v okně OpenCode, počká na wasm). */
   async function ensurePanel(timeoutMs = 90000) {
@@ -259,14 +272,9 @@ function initDesign(o) {
       case 'run': {
         if (!body.command) throw new Error('command required (e.g. node.create, node.set, file.newFromTemplate); list them with action "commands"');
         const cmd = String(body.command);
-        // modely píšou parentId/parent_id (živý test 10. 12.) – FigCraft zná jen parent
-        if (body.params && typeof body.params === 'object' && body.params.parent == null) {
-          const alt = body.params.parentId ?? body.params.parent_id;
-          if (alt != null) { body.params.parent = alt; delete body.params.parentId; delete body.params.parent_id; }
-        }
-        const r = await exec(cmd, body.params && typeof body.params === 'object' ? body.params : {});
+        const p0 = fix.params(cmd, body.params, names);
+        const r = await withHint(() => exec(cmd, p0));
         // živý test 10. 12.: sekce bez parent skončily vedle rámu Desktop 1440 → render rámu prázdný
-        const p0 = body.params && typeof body.params === 'object' ? body.params : {};
         const orphan = cmd === 'node.create' && p0.type !== 'frame' && p0.type !== 'section' && p0.parent == null && p0.parentId == null
           ? '\nnote: created at the top level of the page (no parent) – to put it inside a frame or section pass params.parent = its id.' : '';
         const orphanFrame = cmd === 'node.create' && (p0.type === 'frame' || p0.type === 'section') && p0.parent == null && p0.parentId == null && !/desktop|phone|mobile|tablet|page|screen|artboard/i.test(String(p0.name || '')) && ![320, 360, 375, 390, 393, 412, 430, 768, 1024, 1280, 1366, 1440, 1536, 1920].includes(Number(p0.width))
@@ -275,16 +283,14 @@ function initDesign(o) {
       }
       case 'batch': {
         if (!Array.isArray(body.commands) || !body.commands.length) throw new Error('batch needs the parameter commands = a JSON array of steps (template/name/method/path are not batch parameters). Example: commands=[{"command":"node.create","as":"hero","params":{"type":"frame","name":"Hero","width":1440,"height":800}},{"command":"node.create","params":{"type":"text","parent":{"$ref":"hero"},"text":"Title"}}]. A new document from a template is action "new" with template, not batch. Look up a command with action "commands" + filter.');
-        // free modely posílají params kroku jako JSON řetězec (dvojí kódování, živý test 10. 12.) → rozbalit
+        const refs = new Set();
         const steps = body.commands.map((s, i) => {
-          if (!s || typeof s !== 'object' || !s.command) throw new Error(`step ${i + 1}: needs {"command": "…", "params": {…}}`);
-          if (typeof s.params === 'string') { try { s = { ...s, params: JSON.parse(s.params) }; } catch (e) { throw new Error(`step ${i + 1} (${s.command}): params is not valid JSON: ${e.message}`); } }
-          if (s.params && typeof s.params === 'object' && s.params.parent == null && (s.params.parentId ?? s.params.parent_id) != null) {
-            const { parentId, parent_id, ...rest } = s.params; s = { ...s, params: { ...rest, parent: parentId ?? parent_id } };
-          }
-          return s;
+          const st = fix.step(s, i, names, refs);
+          if (st.as) refs.add(st.as);
+          return st;
         });
-        const r = await exec('command.batch', { commands: steps, ...(body.label ? { label: String(body.label) } : {}), ...(body.onError ? { onError: body.onError } : {}) });
+        const r = await withHint(() => exec('command.batch', { commands: steps, ...(body.label ? { label: String(body.label) } : {}), ...(body.onError ? { onError: body.onError } : {}) }));
+        if (Array.isArray(r?.results)) steps.forEach((st, i) => { if (st.as && r.results[i]?.id != null) names.set(st.as, r.results[i].id); });
         return { text: out(r === undefined || r === null ? `ok (${steps.length} steps: ${steps.map((s) => s.command + (s.as ? ' as ' + s.as : '')).join(', ').slice(0, 300)})` : r) + await autosave() };
       }
       case 'inspect': {
@@ -304,10 +310,12 @@ function initDesign(o) {
         if (!body.path) throw new Error('path required (a .figcraft, .fig, .svg, .penpot, .sketch or image inside the project)');
         const file = path.resolve(p, String(body.path));
         if (!file.startsWith(p + path.sep)) throw new Error('the file must be inside the project');
+        names.clear();
         return { text: out(await openFile(file)) };
       }
       case 'save': { const f = await saveActive(body.path); return { text: `Saved the active document to ${rel(p, f)}.` }; }
       case 'new': {
+        names.clear();
         const r = body.template ? await exec('file.newFromTemplate', { template: String(body.template), ...(body.name ? { name: String(body.name) } : {}) }) : await exec('file.new');
         // file.new jméno nebere → prázdný dokument s name uložit rovnou jako design/<name>.figcraft (dřív vždy Untitled)
         if (!body.template && body.name) {

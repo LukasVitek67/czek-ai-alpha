@@ -59,8 +59,16 @@ function nextUtcMidnight(now = Date.now()) {
 }
 // Třída modelů pauzovaná při účtovém 429 jako celek (coolClass v createRaceProxy, exportuje se pro monitor –
 // single source of truth, kdo do třídy openrouter :free patří).
+const SIGNUP_WALL_RE = /sign up for free to continue/i;
+const COOL_SIGNUP_MS = 2 * 3600000;
 const CLASS_OR_FREE = 'openrouter:free';
-const classOf = (m) => (/^openrouter\/.*:free$/i.test(String(m || '')) ? CLASS_OR_FREE : null);
+const CLASS_KILO_FREE = 'kilo:free';
+const classOf = (m) => {
+  const s = String(m || '');
+  if (/^(?:z-)?openrouter\/.*:free$/i.test(s)) return CLASS_OR_FREE;
+  if (/^(?:z-)?kilo\//i.test(s)) return CLASS_KILO_FREE;
+  return null;
+};
 // 429 „model_cooldown“ od OmniRoute nese reset_seconds (kolik model ještě drží v pauze). Krátká pauza = jen tak dlouho,
 // dlouhá = nejvýš COOL_OMNI_MAX_MS: dlouhodobě model z kandidátů vyřadí OmniRoute.syncCooldowns (i s opakovaným
 // pokusem po 30 min), paměť závodu jen do první synchronizace.
@@ -78,6 +86,7 @@ const coolSpec = (why, resetMs) => {
   if (/^HTTP 402\b/.test(w) || CREDIT_RE.test(w)) return { ms: COOL_CREDIT_MS, why: 'došly kredity poskytovatele' };
   if (/^HTTP 413|too large|context.length|maximum context/i.test(w)) return { ms: COOL_TOO_LARGE_MS, why: 'kontext relace pro model moc velký' };
   // 529 = přetížený poskytovatel (zai 1305, Anthropic overloaded) → třída limitu jako 429 (IT 83; dřív 60s generika)
+  if (SIGNUP_WALL_RE.test(w)) return { ms: COOL_SIGNUP_MS, why: 'limit anonymního účtu (vyžaduje přihlášení)' };
   if (/^HTTP 429|^HTTP 529|rate.?limit|cooling down|cooldown|quota/i.test(w)) return { ms: COOL_LIMIT_MS, why: 'limit poskytovatele' };
   if (/^bez odpovědi/.test(w)) return { ms: COOL_HANG_MS, why: 'nezačal odpovídat' };
   if (/^uvažování přes limit/.test(w)) return { ms: COOL_HANG_MS, why: 'uvažování přes limit' };
@@ -699,7 +708,9 @@ function createRaceProxy(o) {
           const hasN = Number.isFinite(e.n) && e.n > 0;
           if (e.until > now || hasN) models[m] = { until: e.until, why: e.why, ...(hasN ? { n: e.n } : {}) };
         }
-        fs.writeFileSync(o.memoFile, JSON.stringify({ at: now, models, ...(keysSig !== null ? { keys: keysSig } : {}) }));
+        const classes = {};
+        for (const [c, until] of coolClass) if (until > now) classes[c] = until;
+        fs.writeFileSync(o.memoFile, JSON.stringify({ at: now, models, ...(Object.keys(classes).length ? { classes } : {}), ...(keysSig !== null ? { keys: keysSig } : {}) }));
       } catch {}
     }, 500);
   };
@@ -708,6 +719,9 @@ function createRaceProxy(o) {
       const j = JSON.parse(fs.readFileSync(o.memoFile, 'utf8'));
       const now = Date.now();
       if (typeof j.keys === 'string') keysSig = j.keys;
+      for (const [c, until] of Object.entries(j.classes || {})) {
+        if (Number.isFinite(until) && until > now) coolClass.set(c, until);
+      }
       for (const [m, e] of Object.entries(j.models || {})) {
         if (!e || typeof e !== 'object') continue;
         // vypršená pauza starší než strop gradace = historie stará → zahodit, čítač se obnovovat nebude
@@ -931,7 +945,18 @@ function createRaceProxy(o) {
           const until = nextUtcMidnight();
           if ((coolClass.get(CLASS_OR_FREE) || 0) < until) {
             coolClass.set(CLASS_OR_FREE, until);
+            saveMemo();
             log(`závod: OpenRouter free-models-per-day (limit účtu) → všechny openrouter :free do pauzy do ${new Date(until).toISOString()}`, { until });
+          }
+        }
+        // Kilo anonymní zeď („Sign up for free to continue“) → pauza pro celou třídu kilo / z-kilo na 2 h,
+        // ať se nezkouší 9 dalších Kilo modelů do stejné zdi (v logu 19.–20. 12. celkem 107× zbytečných 429).
+        if (process.env.ZDARMA_RACE_FREE_PAUSE !== '0' && /^HTTP 429\b/.test(String(why)) && SIGNUP_WALL_RE.test(String(why)) && classOf(r.model) === CLASS_KILO_FREE) {
+          const until = Date.now() + COOL_SIGNUP_MS;
+          if ((coolClass.get(CLASS_KILO_FREE) || 0) < until) {
+            coolClass.set(CLASS_KILO_FREE, until);
+            saveMemo();
+            log(`závod: Kilo vyžaduje přihlášení (limit anonymního účtu) → všechny kilo modely do pauzy na 2 h`, { model: r.model, class: CLASS_KILO_FREE, until });
           }
         }
         // vedoucí vypadl dřív, než přišel čas na další závodníky → startují hned (nečekat na HEDGE)

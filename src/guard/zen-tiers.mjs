@@ -45,10 +45,13 @@ export function zenTierRouter(client, enabled, aliases = {}) {
       return id ? { providerID: 'opencode', modelID: id } : null;
     },
     failed(modelID) {
-      if (modelID) cooling.set(modelID, Date.now() + 10 * 60000);
+      if (modelID) cooling.set(modelID, Date.now() + 2 * 60000);
     },
     slow(modelID, ms) {
-      if (modelID && ms > 90000) cooling.set(modelID, Date.now() + 30 * 60000);
+      if (modelID && ms >= 180000) cooling.set(modelID, Date.now() + 3 * 60000);
+    },
+    ok(modelID) {
+      if (modelID) cooling.delete(modelID);
     },
   };
 }

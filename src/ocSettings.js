@@ -135,10 +135,13 @@ function page(T) {
       return act('key', { id: p.id, key: input.value });
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+    const steps = Array.isArray(p.steps) && p.steps.length
+      ? el('ol', { 'data-steps': '' }, ...p.steps.map((s) => el('li', {}, s)))
+      : null;
     return el('div', { 'data-row': '', 'data-provider': p.id },
       el('div', { 'data-text': '' }, el('b', {}, p.name, p.hasKey ? el('span', { 'data-ok': '' }) : null),
         p.note ? el('p', {}, p.note) : p.needsKey ? null : el('p', {}, T.noKeyNeeded)),
-      el('div', { 'data-keyline': '' }, input, button(T.save, save), p.keyUrl ? button(p.id==='freellmapi' ? tx('Dashboard','Panel brány') : p.id==='czek-free-llm-router' ? tx('Setup guide','Návod k nastavení') : T.getKey, () => ask('keyUrl', p.id)) : null));
+      el('div', { 'data-keyline': '' }, steps, input, button(T.save, save), p.keyUrl ? button(p.id==='freellmapi' ? tx('Dashboard','Panel brány') : p.id==='czek-free-llm-router' ? tx('Setup guide','Návod k nastavení') : T.getKey, () => ask('keyUrl', p.id)) : null));
   };
 
   const tx = (en, cs) => T.title === 'Settings' ? en : cs;
@@ -476,6 +479,8 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-shortcuts] button:hover{border-color:#d97757}
 [data-czek-settings] [data-provider]{flex-wrap:wrap}
 [data-czek-settings] [data-provider] [data-keyline]{flex:1 1 100%;flex-wrap:wrap}
+[data-czek-settings] [data-steps]{flex:1 1 100%;margin:0 0 6px;padding:10px 14px 10px 28px;border-radius:8px;background:color-mix(in srgb,currentColor 4%,transparent);color:var(--text-weak);font-size:12.5px;line-height:1.5}
+[data-czek-settings] [data-steps] li{margin:2px 0}
 [data-czek-settings] [data-provider] [data-keyline] input{min-width:135px}
 [data-czek-settings] [data-provider] [data-text]{flex:1}
 [data-czek-settings] [data-row] [data-keyline]{max-width:100%}

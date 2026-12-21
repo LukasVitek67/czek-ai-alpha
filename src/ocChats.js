@@ -72,6 +72,10 @@ function page(T) {
 
   const railClick = (nav, icon) => nav.querySelector(`[data-component="sidebar-rail"] button[data-icon="${icon}"]`)?.click();
 
+  let outsideProfileMenu;
+  for (const type of ['pointerdown', 'focusin']) {
+    document.addEventListener(type, (e) => outsideProfileMenu?.(e.target));
+  }
   const build = (nav) => {
     const search = el('button', { type: 'button', 'data-czek-search': '' }, el('span', {}, T.search), el('kbd', {}, 'Ctrl+P'));
     search.addEventListener('click', () => document.querySelector('header button:has([data-component="keybind"])')?.click());
@@ -82,12 +86,29 @@ function page(T) {
       tabs.append(b);
     }
     // dole jen Profil; po kliknutí nabídka jako v Claude (i s položkami dřívější horní lišty okna)
-    const menu = el('div', { 'data-czek-menu': '', role: 'menu', hidden: '' });
+    const menu = el('div', { 'data-czek-menu': '', role: 'menu', 'aria-label': T.profile, hidden: '' });
     const profile = el('button', { type: 'button', 'data-czek-profile': '', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, el('i', { 'aria-hidden': 'true' }, T.profile[0]), el('span', {}, T.profile));
-    const open = (on) => { menu.hidden = !on; profile.setAttribute('aria-expanded', String(on)); };
+    const items = [];
+    const close = (restoreFocus = false) => {
+      menu.hidden = true;
+      profile.setAttribute('aria-expanded', 'false');
+      if (outsideProfileMenu === closeIfOutside) outsideProfileMenu = undefined;
+      if (restoreFocus && profile.isConnected) profile.focus({ preventScroll: true });
+    };
+    const closeIfOutside = (target) => {
+      if (!menu.contains(target) && !profile.contains(target)) close();
+    };
+    const openAt = (index = 0) => {
+      outsideProfileMenu?.(profile);
+      outsideProfileMenu = closeIfOutside;
+      menu.hidden = false;
+      profile.setAttribute('aria-expanded', 'true');
+      items[index]?.focus({ preventScroll: true });
+    };
     const item = (label, run) => {
-      const b = el('button', { type: 'button', role: 'menuitem' }, label);
-      b.addEventListener('click', () => { open(false); run(); });
+      const b = el('button', { type: 'button', role: 'menuitem', tabindex: '-1' }, label);
+      b.addEventListener('click', () => { close(true); run(); });
+      items.push(b);
       menu.append(b);
     };
     // klíče, zobrazení i zbytek dřívější horní lišty je v nastavení (src/ocSettings.js)
@@ -100,9 +121,31 @@ function page(T) {
       'aria-label': tx('View context usage', 'Zobrazit využití kontextu') });
     context.title = context.getAttribute('aria-label');
     context.addEventListener('click', () => nativeContext()?.click());
-    profile.addEventListener('click', () => open(menu.hidden));
-    document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target) && !profile.contains(e.target)) open(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+    profile.addEventListener('click', () => { if (menu.hidden) openAt(); else close(true); });
+    profile.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopPropagation();
+        openAt(e.key === 'ArrowUp' ? items.length - 1 : 0);
+      } else if (e.key === 'Escape' && !menu.hidden) {
+        e.preventDefault(); e.stopPropagation();
+        close(true);
+      }
+    });
+    menu.addEventListener('keydown', (e) => {
+      if (menu.hidden) return;
+      if (e.key === 'Tab') {
+        // Resume native Tab/Shift+Tab order from the trigger, not a hidden item.
+        close(true);
+        return;
+      }
+      if (!['Escape', 'Home', 'End', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape') { close(true); return; }
+      const index = items.indexOf(document.activeElement);
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
+        : (index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus({ preventScroll: true });
+    });
     const root = el('div', { 'data-czek-chats': '' },
       search,
       tabs,
@@ -476,7 +519,10 @@ const CHATS_CSS = `
 }
 [data-czek-menu][hidden] { display: none; }
 [data-czek-chats] [data-czek-menu] button { padding: 8px 10px; border-radius: 8px; text-align: left; }
-[data-czek-chats] [data-czek-menu] button:hover { background: var(--surface-base-hover); color: var(--text-strong); }
+[data-czek-chats] [data-czek-menu] button:is(:hover, :focus-visible) { background: var(--surface-base-hover); color: var(--text-strong); }
+[data-czek-chats] :is([data-czek-profile], [data-czek-menu] button):focus-visible {
+  outline: 2px solid var(--text-strong); outline-offset: -2px;
+}
 
 /* pole promptu: preset a model v jedné řadě vedle „+“ (uživatel 10. 12.), řádek pod polem tím odpadne */
 form[data-dock-surface="shell"] + [data-dock-surface="tray"][data-dock-attach="top"] { position: relative; z-index: 12; margin: -40px 52px 8px 44px !important; padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; pointer-events: none; }

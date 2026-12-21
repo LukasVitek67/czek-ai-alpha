@@ -129,15 +129,16 @@ function initDesign(o) {
     if (readyFor === key) return;
     const task = { key, promise: null };
     setupFlight = task;
-    task.promise = setupFrame(f, project, key);
+    task.promise = setupFrame(f, project, task);
     try { return await task.promise; }
     finally { if (setupFlight === task) setupFlight = null; }
   }
-  async function setupFrame(f, project, key) {
-    const isCurrent = () => setupKey(frame(), projDir()) === key;
+  async function setupFrame(f, project, task) {
+    const { key } = task;
+    const isCurrent = () => setupFlight === task && setupKey(frame(), projDir()) === key;
     try { if (!(await f.executeJavaScript('typeof window.figcraft === "object"', true))) return; } catch { return; }
     if (!isCurrent()) return;
-    readyFor = key;
+    readyFor = null;
     const epoch = { key, busy:false, turn:0, kept:new Map() };
     syncEpoch = epoch;
     try { await js('window.figcraft.captureDownloads(true)'); } catch {}
@@ -148,12 +149,20 @@ function initDesign(o) {
       const dir = path.join(project, 'design');
       let files = [];
       try { files = fs.readdirSync(dir).filter((n) => n.endsWith('.figcraft')).map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t); } catch {}
-      if (files[0]) { try { await openFile(path.join(dir, files[0].n)); log('[plátno] otevřen návrh projektu', files[0].n); } catch (e) { log('[plátno] otevření návrhu projektu selhalo', e.message); } }
+      if (files[0]) {
+        try {
+          await openFile(path.join(dir, files[0].n));
+          if (isCurrent() && syncEpoch === epoch) log('[plátno] otevřen návrh projektu', files[0].n);
+        } catch (e) {
+          if (isCurrent() && syncEpoch === epoch) log('[plátno] otevření návrhu projektu selhalo', e.message);
+        }
+      }
     }
     if (!isCurrent() || syncEpoch !== epoch) return;
     clearInterval(syncTimer);
     let lastErr = '';
     syncTimer = setInterval(() => syncKept(epoch).then(() => { lastErr = ''; }, (e) => { if (e.message !== lastErr) { lastErr = e.message; log('[plátno] synchronizace uložených souborů selhala', e.message); } }), 3000);
+    readyFor = key;
   }
 
   // Probe at most one unchanged-size file per poll. FigCraft 0.19 lists
@@ -268,9 +277,16 @@ function initDesign(o) {
   }
 
   async function openFile(file) {
+    const epoch = syncEpoch;
+    const key = setupKey(frame(), projDir());
+    const ensureCurrent = () => {
+      if (syncEpoch !== epoch || setupKey(frame(), projDir()) !== key) throw new Error('the canvas or project changed while opening the design');
+    };
     const data = fs.readFileSync(file).toString('base64');
     const r = await exec('file.open', { data, name: path.basename(file) });
+    ensureCurrent();
     const d = await activeDoc();
+    ensureCurrent();
     if (d) docFile.set(d.id, file);
     return r;
   }

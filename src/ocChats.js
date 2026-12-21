@@ -32,25 +32,42 @@ function page(T) {
   let view = localStorage.getItem(VIEW) === 'folders' ? 'folders' : 'chats';
   let chats = [];
   let busy = {};
+  let busyDir = '';
   let loadedAt = 0;
   let loadedPath = '';
-  let loading = false;
+  let loading = null;
 
   const load = async () => {
-    if (loading) return;
-    loading = true;
+    const { dir } = here();
+    if (loading?.dir === dir) return;
+    const previous = loading;
+    const task = { dir, controller: new AbortController() };
+    loading = task;
+    previous?.controller.abort();
+    const isCurrent = () => loading === task && here().dir === dir;
+    const options = { signal: task.controller.signal };
     loadedAt = Date.now();
     loadedPath = location.pathname;
     try {
-      const r = await fetch('/experimental/session?roots=true&limit=200');
-      if (r.ok) chats = (await r.json()).filter((s) => !s.parentID && !(s.time && s.time.archived)).sort((a, b) => b.time.updated - a.time.updated);
-      const { dir } = here();
+      const r = await fetch('/experimental/session?roots=true&limit=200', options);
+      const sessions = r.ok ? await r.json() : null;
+      if (!isCurrent()) return;
+      if (Array.isArray(sessions)) chats = sessions.filter((s) => !s.parentID && !(s.time && s.time.archived)).sort((a, b) => b.time.updated - a.time.updated);
       if (dir) {
-        const st = await fetch('/session/status?directory=' + encodeURIComponent(dir));
-        if (st.ok) busy = await st.json();
+        const st = await fetch('/session/status?directory=' + encodeURIComponent(dir), options);
+        const snapshot = st.ok ? await st.json() : null;
+        if (isCurrent() && snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot)) {
+          busy = snapshot;
+          busyDir = dir;
+        }
+      } else {
+        busy = {};
+        busyDir = '';
       }
-    } catch { /* server se restartuje – zkusí se znovu */ } finally { loading = false; }
-    tick();
+    } catch { /* server se restartuje – zkusí se znovu */ }
+    finally {
+      if (loading === task) { loading = null; tick(); }
+    }
   };
 
   // jméno a fotka účtu z hlavního procesu (přes preload, stejně jako nastavení)
@@ -284,9 +301,12 @@ function page(T) {
     chatMenu.firstElementChild.focus({ preventScroll: true });
   }
 
-  const isBusy = (id) => Boolean(busy[id] && busy[id].type !== 'idle');
-  const paintBusy = (entry, id) => {
-    if (isBusy(id)) {
+  const isBusy = (id, dir) => {
+    const type = dir && busyDir === dir ? busy[id]?.type : null;
+    return type === 'busy' || type === 'retry';
+  };
+  const paintBusy = (entry, id, dir) => {
+    if (isBusy(id, dir)) {
       if (!entry.badge) { entry.badge = el('i', { 'data-czek-busy': '', title: T.running }); entry.link.append(entry.badge); }
     } else if (entry.badge) { entry.badge.remove(); entry.badge = null; }
   };
@@ -299,7 +319,7 @@ function page(T) {
     const week = daysAgo(6);
     const key = JSON.stringify([view, cur, day, chats.map((c) => [c.id, c.directory, c.title, c.time.updated])]);
     if (root.czekKey === key) {
-      for (const [id, entry] of root.czekBusyLinks) paintBusy(entry, id);
+      for (const [id, entry] of root.czekBusyLinks) paintBusy(entry, id, cur.dir);
       return;
     }
     root.czekBusyLinks = new Map();
@@ -330,7 +350,7 @@ function page(T) {
       if (c.id === cur.id) a.setAttribute('aria-current', 'page');
       const entry = { link: a, badge: null };
       root.czekBusyLinks.set(c.id, entry);
-      paintBusy(entry, c.id);
+      paintBusy(entry, c.id, cur.dir);
       const more = el('button', { type: 'button', 'data-czek-chat-options': '', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
         'aria-label': `${tx('Chat options', 'Možnosti chatu')} · ${c.title}` }, '⋯');
       const row = el('div', { 'data-czek-chat-row': '', 'data-czek-chat-id': c.id }, a, more);

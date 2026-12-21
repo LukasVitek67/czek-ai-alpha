@@ -24,7 +24,7 @@ const RULES = [
   ['high', /glm[-_.]?[0-9.]+v?-flash/], // GLM Flash = menší varianty
   // Modely změřené na úlohách agenta už tu ruční pravidla nemají (dřív glyph-cluster, beam, Gemini 3.x Flash, ERNIE,
   // particle-1): o tieru Max rozhoduje měření (src/evidence.js, classify níž), které vyprší po 45 dnech.
-  ['max', /deepseek[-_.]?(v3|v4|r1(?!-distill)|chat|r1t)|kimi[-_]?k[23]|glm[-_.]?(4\.5(?!-air)|4\.6|4\.7|5)|qwen-?3?-?coder.*480|qwen-?3-?coder(?!.*(30b|14b|7b|flash))|235b|253b|405b|480b|671b|gpt-oss-120b|gemini-(2\.5|3)(\.\d)?-pro|mistral-large|devstral-(medium|large)|magistral-medium|nemotron.*ultra|minimax[-_]?m[12]|grok-(3|4)(?!-mini)|claude|big-pickle|\bgpt-5(?!-(mini|nano))|\bgpt-4\.1(?!-(mini|nano))|\bgpt-4o(?!-mini)|\bo3(?!-mini)\b|\bo4(?!-mini)\b/],
+  ['max', /deepseek[-_.]?(v3|v4|r1(?!-distill)|chat|r1t)|kimi[-_]?k[23]|glm[-_.]?(4\.5(?!-air)|4\.6|4\.7|5)|qwen-?4[-_.]?(max|plus|pro|coder)|qwen-?3\.[78][-_.]?(max|plus|pro|coder)|qwen-?3?-?coder.*480|qwen-?3-?coder(?!.*(30b|14b|7b|flash))|235b|253b|405b|480b|671b|gpt-oss-120b|gemini-(2\.5|3)(\.\d)?-pro|mistral-large|devstral-(medium|large)|magistral-medium|nemotron.*ultra|minimax[-_]?m[12]|grok-(3|4)(?!-mini)|claude|big-pickle|\bgpt-5(?!-(mini|nano))|\bgpt-4\.1(?!-(mini|nano))|\bgpt-4o(?!-mini)|\bo3(?!-mini)\b|\bo4(?!-mini)\b/],
   // Jednociferné miliardy (llama-3.1-8b, qwen2.5-coder-7b) jsou malé i ze starší generace – před pravidlem níž.
   // Ne „a3b“: to je aktivní část velkého MoE (qwen3-30b-a3b).
   ['low', /(?<![a-z\d.])[1-9](\.\d)?b\b/],
@@ -32,7 +32,7 @@ const RULES = [
   // Podle usage.json uživatele 7. 11. 2026 nesly nejvíc skutečné práce v High (Llama 3.3 70B 39×,
   // Codestral 23×) – OVH je píše „Meta-Llama-3_3-70B“, takže dřív propadly do High podle velikosti.
   ['mid', /llama[-_]?3|llama-?4-(scout|maverick)|\bscout\b|maverick|qwen-?2(\.5)?[-_]|qwen2\b|mixtral|codestral|distill-llama|hermes-[34]-/],
-  ['high', /glm-4\.5-air|qwen-?3-32b|qwen-?3-30b|coder.*30b|devstral|gemini-(2\.5|3)(\.\d)?-flash|mistral-medium|command-a|gpt-4\.1-mini|gpt-5-mini|o3-mini|o4-mini|grok-3-mini|nemotron.*super|minimax[-_]?m3/],
+  ['high', /glm-4\.5-air|qwen-?4[-_.]?flash|qwen-?3\.[78][-_.]?flash|qwen-?3-32b|qwen-?3-30b|coder.*30b|devstral|gemini-(2\.5|3)(\.\d)?-flash|mistral-medium|command-a|gpt-4\.1-mini|gpt-5-mini|o3-mini|o4-mini|grok-3-mini|nemotron.*super|nemotron[-_.]?3\.5[-_.]?lightning|minimax[-_]?m3/],
   ['mid', /gpt-oss-20b|openai-fast|gemma-?3-27b|gemma-?4|mistral-small|magistral-small|qwen.*14b|phi-4|gpt-4o-mini|nemotron-nano/],
   // [78]b jen jako samostatné číslo – dřív „7b“ chytalo i 27b (Qwen 3.6/3.8 27B padaly do Low)
   ['low', /mini|small|lite|\b[1-9]b\b|-[1-9]b|:[1-9]b|(?<![\d.])[78]b\b/],
@@ -47,7 +47,7 @@ const KNOWN_CTX = [
   [/codestral|devstral/, 256000],
   [/glm[-_.]?(4\.6|4\.7|5)|claude|minimax[-_]?m[23]/, 200000],
   [/deepseek/, 128000],
-  [/gpt-oss|openai-fast|llama-3\.[1-3]|llama-4|qwen-?3|qwen2\.5|mistral-(large|medium|small)|magistral|ministral|nemotron|gemma-?3(?!-1b|n)|gemma-?4|glm[-_.]?4\.5|command-a|phi-3|jamba|granite-?4/, 131072],
+  [/gpt-oss|openai-fast|llama-3\.[1-3]|llama-4|qwen-?[34]|qwen2\.5|mistral-(large|medium|small)|magistral|ministral|nemotron|gemma-?3(?!-1b|n)|gemma-?4|glm[-_.]?4\.5|command-a|phi-3|jamba|granite-?4/, 131072],
   [/phi-4/, 16384],
 ];
 

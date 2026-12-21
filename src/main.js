@@ -36,13 +36,22 @@ let fullLog = null;
 {
   const lastArgs = new Map();
   const repeats = new Map();
+  const SECRET_KEY = /^(key|apikey|api_key|token|secret|password)$/i;
+  const redact = (v, depth = 0) => {
+    if (depth > 4 || v == null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map((x) => redact(x, depth + 1));
+    const out = {};
+    for (const [k, val] of Object.entries(v)) out[k] = SECRET_KEY.test(k) && typeof val === 'string' && val.length ? '[REDACTED]' : redact(val, depth + 1);
+    return out;
+  };
   const argStr = (a) => { try { return JSON.stringify(a); } catch { return String(a); } };
   const note = (kind, ch, args) => {
     if (!fullLog) return false;
-    const s = argStr(args);
+    const safe = redact(args);
+    const s = argStr(safe);
     if (lastArgs.get(ch) === s) { repeats.set(ch, (repeats.get(ch) || 0) + 1); return false; }
     lastArgs.set(ch, s);
-    fullLog.write('app', kind, `Akce v appce: ${ch}`, { channel: ch, args });
+    fullLog.write('app', kind, `Akce v appce: ${ch}`, { channel: ch, args: safe });
     return true;
   };
   setInterval(() => {

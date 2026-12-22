@@ -54,9 +54,10 @@ function appendGuardNote(note, text) {
 }
 
 const guards = new Map(); // sessionID → Guard
-const guardOf = (id, opts) => {
+const guardOf = (id, opts, directory) => {
   let g = guards.get(id);
-  if (!g) { g = new Guard(opts); guards.set(id, g); if (guards.size > 50) guards.delete(guards.keys().next().value); }
+  if (!g) { g = new Guard(opts, directory); guards.set(id, g); if (guards.size > 50) guards.delete(guards.keys().next().value); }
+  g.directory = directory;
   return g;
 };
 
@@ -424,7 +425,7 @@ export const CzekGuard = async (ctx, options) => {
       if (input?.sessionID) {
         const own = (output?.parts || []).some((p) => p?.type === 'text' && String(p.text || '').startsWith(LOOP_PREFIX));
         if (!own) loopNudge.delete(input.sessionID); // uživatel napsal sám → naši výzvu už neposílat
-        guardOf(input.sessionID, opts).userTurn(own); lastAsst.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
+        guardOf(input.sessionID, opts, ctx.directory).userTurn(own); lastAsst.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
       }
       if (input?.sessionID && input.model?.providerID && input.model?.modelID) { lastModel.set(input.sessionID, { providerID: input.model.providerID, modelID: input.model.modelID, agent: input.agent }); if (lastModel.size > 200) lastModel.delete(lastModel.keys().next().value); }
       if (input?.sessionID && resumeTimers.has(input.sessionID)) {
@@ -611,7 +612,7 @@ export const CzekGuard = async (ctx, options) => {
       const compilerTurn = compilerEdit ? broken.turn(input.sessionID) : null;
       pending.set(pendingKey(input.sessionID, input.callID), { args: output.args, compilerTurn });
       if (pending.size > 200) pending.delete(pending.keys().next().value);
-      const g = guardOf(input.sessionID, opts);
+      const g = guardOf(input.sessionID, opts, ctx.directory);
       const cmdBefore = output.args?.command;
       if (g.widen(input.tool, output.args)) glog('widen', `příkaz s uříznutým výstupem rozšířen: ${cmdBefore} → ${output.args.command}`, { session: input.sessionID, from: cmdBefore, to: output.args.command });
       const msg = g.before(input.tool, output.args);
@@ -678,7 +679,7 @@ export const CzekGuard = async (ctx, options) => {
           || (action === 'run' && /^node\.(create|set|update)$/.test(args.command))
           || (action === 'batch' && Array.isArray(steps) && steps.some(step => /^node\.(create|set|update)$/.test(step?.command))))) canvasDue.delete(input.sessionID);
       }
-      const g = guardOf(input.sessionID, opts);
+      const g = guardOf(input.sessionID, opts, ctx.directory);
       const short = g.shrink(input.tool, args, output.output);
       if (short != null && typeof output.output === 'string') { glog('shrink', `výstup ${input.tool} zkrácen pro model`, { session: input.sessionID, tool: input.tool, original: output.output, shortened: short }); output.output = short; }
       let note = g.after(input.tool, args, output.output);
@@ -875,7 +876,7 @@ export const CzekGuard = async (ctx, options) => {
       const args = p.state.input ?? pending.get(key)?.args;
       pending.delete(key);
       glog('tool-fail', `nástroj ${p.tool} selhal (započítáno): ${p.state.error}`, { session: p.sessionID, tool: p.tool, args, error: p.state.error });
-      guardOf(p.sessionID || event.properties?.sessionID, opts).fail(p.tool, args, p.state.error);
+      guardOf(p.sessionID || event.properties?.sessionID, opts, ctx.directory).fail(p.tool, args, p.state.error);
     },
     'shell.env': async (_input, output) => {
       for (const [k, v] of Object.entries(SHELL_ENV)) if (output.env[k] == null) output.env[k] = v;

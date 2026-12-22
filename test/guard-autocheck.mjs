@@ -616,6 +616,46 @@ try {
   assert.ok(bgResult.includes('tmp-$&-$$/czek-run/'),'log path remains literal');
   assert.equal(bgResult.split('</system-reminder>').length-1,1);
   assert.equal(fakeSpawns,3,'no bash or real subprocess executed');
+  // Registered lifecycle: failure input is relative to the nested instance,
+  // not worktree; a different absolute index.ts must not reset its counter.
+  const instance=path.join(noteRoot,'nested');
+  const fileIdentityPlugin=await CzekGuard({directory:instance,worktree:noteRoot,client:noteClient},
+    {...noteOpts,autoCheck:false,footYear:false,loopStop:false,turnEdits:2,tinyEdits:2});
+  const fiSession='file-identity-hook';
+  let fiCount=0;
+  const fiCall=tool=>({tool,sessionID:fiSession,callID:'fi-'+(++fiCount)});
+  const clientRel='packages/client/index.ts';
+  const clientAbs=path.join(instance,'packages','client','index.ts');
+  const serverAbs=path.join(instance,'packages','server','index.ts');
+  const wrongBase=path.join(noteRoot,'packages','client','index.ts');
+  async function fiRun(tool,args,failed=false) {
+    const input=fiCall(tool);
+    await fileIdentityPlugin['tool.execute.before'](input,{args});
+    if(failed){
+      await fileIdentityPlugin.event({event:{type:'message.part.updated',properties:{part:{
+        type:'tool',...input,state:{status:'error',input:args,error:'stale oldString'}
+      }}}});
+      return;
+    }
+    const out={output:'ok',metadata:{},title:'fixture'};
+    await fileIdentityPlugin['tool.execute.after'](input,out);
+    return out.output;
+  }
+  for(let i=0;i<3;i++)await fiRun('edit',{filePath:clientRel,oldString:'a'+i,newString:'b'+i},true);
+  const retry={filePath:clientAbs,oldString:'x',newString:'y'};
+  await assert.rejects(fiRun('edit',retry),/3 edits/);
+  assert.equal(await fiRun('read',{filePath:serverAbs}),'ok');
+  assert.equal(await fiRun('write',{filePath:wrongBase,content:'fixture'}),'ok');
+  await assert.rejects(fiRun('edit',retry),/3 edits/);
+  assert.equal(await fiRun('edit',{...retry,filePath:serverAbs}),'ok');
+  await assert.rejects(fiRun('edit',retry),/3 edits/);
+  await fiRun('read',{filePath:clientAbs});
+  assert.equal(await fiRun('edit',{...retry,oldString:'y',newString:'x'}),'ok');
+  const sameFile=await fiRun('edit',{filePath:clientRel,oldString:'x',newString:'y'});
+  assert.match(sameFile,/undoes one of your earlier edits of packages\/client\/index\.ts/);
+  assert.match(sameFile,/one-line edit/);
+  assert.match(sameFile,/2 times for this request/);
+  assert.equal(fakeSpawns,3,'file identity checks executed no subprocess');
 } finally {
   noteFs.existsSync=oldNoteFns.existsSync;noteFs.statSync=oldNoteFns.statSync;
   noteFs.readFileSync=oldNoteFns.readFileSync;noteFs.readdirSync=oldNoteFns.readdirSync;

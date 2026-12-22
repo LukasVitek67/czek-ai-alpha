@@ -42,6 +42,17 @@ const glog = (kind, msg, data) => {
   try { fs.appendFileSync(f, JSON.stringify({ t: new Date().toISOString(), kind, msg, ...data }) + '\n'); } catch {}
 };
 
+// Join tool-derived text literally: replacement strings interpret dollar
+// sequences such as $$ and $&. Insert before the final guard-owned suffix,
+// not the first matching substring that might occur in the note's content.
+const REMINDER_END = '\n</system-reminder>';
+function appendGuardNote(note, text) {
+  if (note?.endsWith(REMINDER_END)) {
+    return note.slice(0, -REMINDER_END.length) + '\n' + text + REMINDER_END;
+  }
+  return (note || '') + '\n\n<system-reminder>\n' + text + REMINDER_END;
+}
+
 const guards = new Map(); // sessionID → Guard
 const guardOf = (id, opts) => {
   let g = guards.get(id);
@@ -676,8 +687,7 @@ export const CzekGuard = async (ctx, options) => {
       if (bg && typeof output.output === 'string') { const m = /Running `([^`]+?\.exe)/.exec(output.output); if (m) lastApp.set(input.sessionID, appName(m[1])); }
       if (bg) {
         launched.delete(input.callID);
-        const n = `\n\n<system-reminder>\n${bg.note}\n</system-reminder>`;
-        note = note ? note.replace('\n</system-reminder>', '\n' + bg.note + '\n</system-reminder>') : n;
+        note = appendGuardNote(note, bg.note);
       }
       // po úspěšném editu kontrolu (cargo check / tsc) spustí guard sám, viz autocheck.mjs
       const file = args?.filePath || args?.file_path;
@@ -696,7 +706,7 @@ export const CzekGuard = async (ctx, options) => {
         if (rep) glog('autocheck', `kontrola po editu ${abs} (${Date.now() - t0} ms): ${rep}`, { session: input.sessionID, file: abs, ms: Date.now() - t0, report: rep });
         // stav překladu relace pro pokračování po „stop“ (jen celý výsledek kontroly, ne věta „checked together“)
         if (currentTurn) broken.record(input.sessionID, checked, compilerTurn);
-        if (rep) note = note ? note.replace('\n</system-reminder>', '\n' + rep + '\n</system-reminder>') : '\n\n<system-reminder>\n' + rep + '\n</system-reminder>';
+        if (rep) note = appendGuardNote(note, rep);
       }
       // rok v patičce webu (© 2025 místo aktuálního roku) – footyear.mjs
       if (opts.footYear !== false && file) {
@@ -704,7 +714,7 @@ export const CzekGuard = async (ctx, options) => {
         const fy = footYearCheck({ tool: input.tool, file: abs, session: input.sessionID, seen: footYearSeen });
         if (fy) {
           glog('foot-year', `relace ${input.sessionID}: zastaralý rok v patičce ${abs}`, { session: input.sessionID, file: abs });
-          note = note ? note.replace('\n</system-reminder>', '\n' + fy + '\n</system-reminder>') : '\n\n<system-reminder>\n' + fy + '\n</system-reminder>';
+          note = appendGuardNote(note, fy);
         }
       }
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });

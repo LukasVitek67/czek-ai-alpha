@@ -217,6 +217,9 @@ assert.equal(evidence.count('session1'),1,'another session cannot clear the firs
 evidence.record('session1',cleanTS);
 assert.equal(evidence.count('session1'),0);
 evidence.record('session1',mkRust);
+assert.equal(evidence.count('session1'),0,'clean tombstone rejects delayed older failure');
+const againRust=await autoCheck('main.rs',{checkerFor:mixedChecker,run:async()=>({code:101,out:OUT}),delay:0,structured:true});
+evidence.record('session1',againRust);
 evidence.record('session1',cleanTS);
 assert.equal(evidence.count('session1'),2,'TypeScript success does not erase Rust diagnostics');
 const otherRust=await autoCheck('main.rs',{checkerFor:()=>({...rustChecker,root:'other-fixture-root'}),run:async()=>({code:0,out:''}),delay:0,structured:true});
@@ -257,3 +260,96 @@ assert.equal(shared[1].checker,shared[2].checker);
 assert.match(shared[0].text,/result is on the last edit/);
 assert.match(shared[1].text,/E0283/);
 assert.match(shared[2].text,/E0283/);
+
+
+// Older checks must never overwrite evidence from a newer queued batch.
+const delayedChecker={root:'fixture-out-of-order',kind:'cargo',label:'cargo check'};
+function deferred(){
+  let resolve;
+  const promise=new Promise(r=>resolve=r);
+  return {promise,resolve};
+}
+async function delayedRun(oldResult,newResult,oldFirst=false){
+  const entered=deferred(),pendingResult=deferred();
+  const old=autoCheck('old.rs',{checkerFor:()=>delayedChecker,run:()=>{entered.resolve();return pendingResult.promise;},delay:0,structured:true});
+  await entered.promise;
+  const fresh=autoCheck('new.rs',{checkerFor:()=>delayedChecker,run:async()=>newResult,delay:oldFirst?20:0,structured:true});
+  if(oldFirst) pendingResult.resolve(oldResult);
+  const recent=await fresh;
+  if(!oldFirst) pendingResult.resolve(oldResult);
+  return [await old,recent];
+}
+for(const [oldResult,newResult] of [
+  [{code:0,out:''},{code:101,out:OUT}],
+  [{code:101,out:OUT},{code:0,out:''}],
+  [{code:0,out:''},{code:null,signal:'SIGTERM',out:''}]
+]){
+  for(const oldFirst of [true,false]){
+    const [old,recent]=await delayedRun(oldResult,newResult,oldFirst);
+    assert.equal(old.errors,null,'superseded result cannot certify a fix or revive an error');
+    assert.match(old.text,/superseded|newer/i);
+    assert.doesNotMatch(old.text,/You do not need to run|Fix ALL/);
+    assert.ok(old.sequence<recent.sequence,'the order comes from batch issuance, not completion');
+  }
+}
+
+
+const orderedEvidence=new CompilerEvidence();
+const initialTurn=orderedEvidence.turn('order-session');
+const key='fixture-scope';
+const verified=(sequence,errors,checker=key)=>({sequence,errors,checker});
+assert.equal(orderedEvidence.record('order-session',verified(2,2),initialTurn),true);
+assert.equal(orderedEvidence.record('order-session',verified(1,0),initialTurn),false);
+assert.equal(orderedEvidence.count('order-session'),2);
+assert.equal(orderedEvidence.record('order-session',verified(3,0),initialTurn),true);
+assert.equal(orderedEvidence.record('order-session',verified(2,2),initialTurn),false);
+assert.equal(orderedEvidence.count('order-session'),0,'clean sequence is retained until turn reset');
+assert.equal(orderedEvidence.record('order-session',verified(4,1),initialTurn),true);
+assert.equal(orderedEvidence.record('order-session',verified(5,null),initialTurn),false);
+assert.equal(orderedEvidence.count('order-session'),1,'inconclusive result is not a clean check');
+assert.equal(orderedEvidence.record('order-session',verified(1,2,'other-scope'),initialTurn),true);
+assert.equal(orderedEvidence.count('order-session'),3,'ordering is independent per checker');
+orderedEvidence.clear('order-session');
+const freshTurn=orderedEvidence.turn('order-session');
+assert.notEqual(initialTurn,freshTurn);
+assert.equal(orderedEvidence.record('order-session',verified(6,2),initialTurn),false);
+assert.equal(orderedEvidence.count('order-session'),0);
+assert.equal(orderedEvidence.record('order-session',verified(7,1),freshTurn),true);
+assert.equal(orderedEvidence.record('order-session',verified(8,0),initialTurn),false);
+assert.equal(orderedEvidence.count('order-session'),1,'previous-turn clean cannot erase current error');
+assert.equal(orderedEvidence.record('other-session',verified(9,2),freshTurn),false);
+orderedEvidence.clear('order-session');
+assert.equal(orderedEvidence.current('order-session',freshTurn),false);
+assert.equal(orderedEvidence.record('order-session',verified(9,0),freshTurn),false);
+assert.equal(orderedEvidence.count('order-session'),0);
+console.log('compiler batch and turn ownership: ok');
+
+
+let abandonedCalls=0;
+const abandonedScope={root:'fixture-abandoned-turn',kind:'cargo',label:'cargo check'};
+const skip=await autoCheck('src/main.rs',{checkerFor:()=>abandonedScope,run:async()=>{abandonedCalls++;return {code:101,out:OUT};},delay:1,structured:true,ownerCurrent:()=>false});
+assert.equal(abandonedCalls,0,'no compiler starts if every owner is already stale');
+assert.equal(skip.errors,null);
+let ownerCurrent=true;
+const began=deferred(),held=deferred();
+const pending=autoCheck('src/main.rs',{checkerFor:()=>abandonedScope,run:()=>{began.resolve();return held.promise;},delay:0,structured:true,ownerCurrent:()=>ownerCurrent});
+await began.promise;
+ownerCurrent=false;
+held.resolve({code:101,out:OUT});
+const abandoned=await pending;
+assert.equal(abandoned.errors,null);
+assert.doesNotMatch(abandoned.text,/Fix ALL/);
+for(let i=1;i<=4;i++){
+  const r=await autoCheck('src/main.rs',{checkerFor:()=>abandonedScope,run:async()=>({code:101,out:OUT}),delay:0,structured:true,ownerCurrent:()=>true});
+  if(i<4) assert.doesNotMatch(r.text,/conclusive checks/);
+  else assert.match(r.text,/last 4 conclusive checks/);
+}
+let sameOwnerCalls=0;
+const sharedWithLease={checkerFor:()=>abandonedScope,run:async()=>{sameOwnerCalls++;return {code:101,out:OUT};},delay:1,structured:true,owner:'shared'};
+const retained=await Promise.all([
+  autoCheck('fresh.rs',{...sharedWithLease,ownerCurrent:()=>true}),
+  autoCheck('stale.rs',{...sharedWithLease,ownerCurrent:()=>false})
+]);
+assert.equal(sameOwnerCalls,1);
+assert.deepStrictEqual(retained.map(r=>r.errors),[2,null]);
+console.log('abandoned compiler owners do not affect checking or history: ok');

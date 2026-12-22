@@ -1494,7 +1494,7 @@ function initBrowserDock() {
     if (!document.execCommand('insertText', false, pre + text)) { pb.append(document.createTextNode(pre + text)); pb.dispatchEvent(new InputEvent('input', { bubbles: true })); }
     return true;
   };
-  const toAgent = (text) => { window.dispatchEvent(new CustomEvent('czek:preset', { detail: { agent: 'web-design' } })); setTimeout(() => insertPrompt(text), 400); };
+  const toAgent = (text, isCurrent = () => true) => { window.dispatchEvent(new CustomEvent('czek:preset', { detail: { agent: 'web-design' } })); setTimeout(() => { if (isCurrent()) insertPrompt(text); }, 400); };
   const frBuild = () => { if (frCur) toAgent(T('oc.frBuildBrief', { title: frCur.title, url: frCur.url, preview: frCur.preview ? ` – ${T('oc.frPreviewAt')} ${frCur.preview}` : '' })); };
   const frLoggedIn = () => frAuth.status === 'connected';
   // proužek „otevřel jsem to v tvém prohlížeči“ (stejné místo jako předání, bez tlačítka), sám za minutu zmizí
@@ -1532,7 +1532,7 @@ function initBrowserDock() {
     if (frCur.kind === 'page' && frCur.remix && frLoggedIn()) { ipcRenderer.invoke('open:external', frCur.remix); notice(T('oc.frRemixOut')); return; }
     if (frCur.kind !== 'list') frBuild();
   });
-  window.addEventListener('czek:br-open', (e) => { const u = e.detail?.url; if (!/^https:\/\//.test(u || '')) return; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); });
+  window.addEventListener('czek:br-open', (e) => { const u = e.detail?.url; if (!/^https:\/\//.test(u || '')) return; ++addressIntent; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); });
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-br-btn', ''); btn.textContent = T('oc.brTitle'); btn.title = T('oc.brBtnTitle');
   document.body.append(dock); headerBtn(btn);
   const fcBtn = () => document.querySelector('[data-czek-fc-btn]');
@@ -1545,13 +1545,14 @@ function initBrowserDock() {
     ipcRenderer.send('br:rect', { open: true, x: r.left, y: r.top, w: r.width, h: r.height });
   };
   let browserStateVersion = 0;
+  let addressIntent = 0;
   let submittingAddress = false;
   const syncAddress = (s = frLast) => {
     url.value = s?.url && s.url !== 'about:blank' ? s.url : '';
   };
   url.addEventListener('blur', () => { if (!submittingAddress) syncAddress(); });
   const open = () => { ++browserStateVersion; root.classList.remove('czek-fc-open'); fcBtn()?.setAttribute('aria-pressed','false'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
-  const hide = () => { ++browserStateVersion; root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
+  const hide = () => { ++browserStateVersion; ++addressIntent; root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
   const apply = (s) => {
     if (!s) return;
     if (document.activeElement !== url) syncAddress(s);
@@ -1592,8 +1593,8 @@ function initBrowserDock() {
     }).catch(() => {});
   });
   close.addEventListener('click', () => { hide(); btn.focus(); });
-  back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
-  reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
+  back.addEventListener('click', () => { ++addressIntent; ipcRenderer.send('br:nav', { type: 'back' }); });
+  reload.addEventListener('click', () => { ++addressIntent; ipcRenderer.send('br:nav', { type: 'reload' }); });
   url.addEventListener('keydown', async (e) => {
     // Let the input method handle its key, including a final VK_PROCESSKEY.
     if (e.isComposing || e.keyCode === 229) return;
@@ -1605,7 +1606,10 @@ function initBrowserDock() {
     if (e.key !== 'Enter') return;
     const draft = url.value;
     let u = draft.trim();
-    if (!u) return;
+    if (!u || !isOpen()) return;
+    const intent = ++addressIntent;
+    const route = location.pathname;
+    const isCurrent = () => intent === addressIntent && isOpen() && route === location.pathname;
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
     // Leave the submitted address visible until the browser reports navigation.
     submittingAddress = true;
@@ -1613,9 +1617,10 @@ function initBrowserDock() {
     // adresa Framer projektu z prohlížeče uživatele: panel přihlášený není → rovnou zadání pro agenta (Framer MCP)
     if (/^https:\/\/(www\.)?framer\.com\/projects\/[^/]+/i.test(u)) {
       const r = await ipcRenderer.invoke('fr:status', curDir()).catch(() => null);
+      if (!isCurrent()) return;
       if (r?.status === 'connected') {
         if (document.activeElement !== url && url.value === draft) syncAddress();
-        notice(''); toAgent(T('oc.frEditBrief', { url: u })); return;
+        notice(''); toAgent(T('oc.frEditBrief', { url: u }), isCurrent); return;
       }
     }
     ipcRenderer.send('br:nav', { type: 'url', url: u });

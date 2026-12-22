@@ -337,6 +337,18 @@ function upHeaders(req, host, extra) {
 // česky, co se stalo a co dělat. 22. 11. po dni měření: OpenCode ukazoval „All credentials for model zdarma-max are
 // cooling down“ – student neví, že stačí počkat nebo si přidat vlastní free klíče (limity bez klíče sdílí celá třída).
 const QUOTA_RE = /cooling down|rate.?limit|quota|too many requests|credits?|insufficient|exhausted|sign up/i;
+// Placený API klíč s vyčerpaným zůstatkem (NewAPI/OneAPI HTTP 403 „token quota is not enough, token remain quota: $0.65, need quota: $1.38“).
+// Nesmí se hlásit jako „všechny free modely mají vyčerpaný limit“ a guard ho nesmí opakovat.
+const PAID_BALANCE_RE = /token quota is not enough|token remain quota|need quota:|remain(?:ing)?\s+quota|insufficient.{0,24}(?:balance|funds)/i;
+const PAID_AMT_RE = /remain(?:ing)?\s+quota\s*[:=]\s*[$＄]?\s*([0-9]+(?:\.[0-9]+)?)|need\s+quota\s*[:=]\s*[$＄]?\s*([0-9]+(?:\.[0-9]+)?)/gi;
+function parsePaidAmounts(text) {
+  let remain = null; let need = null;
+  for (const m of String(text || '').matchAll(PAID_AMT_RE)) {
+    if (m[1] != null) remain = m[1];
+    if (m[2] != null) need = m[2];
+  }
+  return { remain, need };
+}
 // IT 83 (F23 zai): „temporarily overloaded“ (kód 1305, bývá jako 429 i 529) je dočasná přetíženost poskytovatele, ne
 // limit účtu – navrhnout klíče by byla špatná rada a syrová anglická chyba nesrozumitelná. Probe stranu (omniroute.js)
 // to IT 62 řešilo eskalací; závodní straně to chybělo: 529 padalo do 60s generika, 429 dostalo kvóto hlášku.
@@ -350,6 +362,14 @@ function friendlyNoQuota(status, raw, combo, keyed, t) {
   let msg = raw;
   try { const j = JSON.parse(raw); msg = j?.error?.message || j?.message || raw; } catch {}
   msg = String(msg || '').replace(/\s+/g, ' ').trim();
+  if ((status === 403 || status === 402) && PAID_BALANCE_RE.test(msg)) {
+    const { remain, need } = parsePaidAmounts(msg);
+    const amounts = remain != null || need != null
+      ? t('race.paidBalanceAmounts', { remain: remain != null ? '$' + remain : '?', need: need != null ? '$' + need : '?' })
+      : '';
+    const text = t('race.paidBalance', { combo: combo || 'model', amounts, orig: msg.slice(0, 160) });
+    return JSON.stringify({ error: { message: text, type: 'czek_paid_balance', code: status, remaining: remain != null ? Number(remain) : null, needed: need != null ? Number(need) : null, original: msg.slice(0, 300) } });
+  }
   if ((status === 429 || status === 529) && OVERLOAD_RE.test(msg)) {
     const text = t('race.overloaded', { combo: combo || 'tier', orig: msg.slice(0, 160) });
     return JSON.stringify({ error: { message: text, type: 'czek_provider_overloaded', code: status, original: msg.slice(0, 300) } });
@@ -546,7 +566,7 @@ function createRaceProxy(o) {
           const out = nice || raw;
           const wait = r.headers['retry-after'];
           try { res.writeHead(r.statusCode, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(out), ...(wait ? { 'retry-after': wait } : {}) }); res.end(out); } catch {}
-          if (nice) log('závod: combo bez volného limitu → hláška s průvodcem klíči', { combo, status: r.statusCode });
+          if (nice) log(/czek_paid_balance/.test(nice) ? 'závod: placený API účet nemá dostatečný zůstatek' : 'závod: combo bez volného limitu → hláška s průvodcem klíči', { combo, status: r.statusCode });
           finishTrace(tr, { error: 'HTTP ' + r.statusCode + ' ' + raw.slice(0, 300), upstream: { status: r.statusCode } });
         });
         r.on('error', (e) => finishTrace(tr, { error: 'přerušeno: ' + e.message, upstream: { status: r.statusCode } }));

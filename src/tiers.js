@@ -70,6 +70,8 @@ function knownContext(m) {
  * tierlistu strop nemá.
  */
 const AUTO_CTX_MAX = 96000;
+const CLAUDE_55_CTX_MAX = 200000;
+const CLAUDE_55_PLUS_RE = /claude[-_](?:(?:opus|sonnet|haiku|fable|mythos)[-_])?(?:5[._-](?:[5-9]|\d{2,})|(?:[6-9]|\d{2,})(?:[._-]\d+)?)(?=$|[^0-9])/i;
 function tierContext(keys, models) {
   const byKey = new Map((models || []).map((m) => [m.key, m]));
   const ctxs = keys.slice(0, 8).map((k) => knownContext(byKey.get(k))).filter(Boolean).sort((a, b) => a - b);
@@ -382,7 +384,8 @@ function uniteModels(models, settings = {}, registry = null) {
     if (!sample) continue;
     const strength = classify({ id: sample.id, name: g.title }, `${g.slug} ${sample.id}`);
     const rawCtx = g.rawContext || knownContext(sample) || 32000;
-    const context = Math.max(16000, Math.min(AUTO_CTX_MAX, rawCtx));
+    const ctxCap = CLAUDE_55_PLUS_RE.test(`${g.slug} ${sample.id}`) ? CLAUDE_55_CTX_MAX : AUTO_CTX_MAX;
+    const context = Math.max(16000, Math.min(ctxCap, rawCtx));
     const fRank = famRank({ id: g.slug, name: g.title });
     out.push({
       slug: g.slug,

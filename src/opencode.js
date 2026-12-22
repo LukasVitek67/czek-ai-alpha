@@ -24,7 +24,16 @@ const { applyCommands } = require('./commands');
 // 128k (0.15.6: Z.ai GLM 4.5 Flash na 98,7k). Stejně jako vlastní combo zdarma-* (96 000): OpenCode zkracuje
 // od 96 000 − min(výstup, 32 000), tedy dřív, než to člen se 128k odmítne. Guard (přetečení → summarize) zůstává záloha.
 const AUTO_CONTEXT = 96000;
-const AUTO_MARK = '/*czek-auto-context-2*/';
+const AUTO_MARK = '/*czek-auto-context-3*/';
+// Claude 5.5+ přes OmniRoute plugin: dřív měl z-venus/claude-opus-5-6 jen max_output_tokens 8192 a combo 96k
+// kontext (compaction každých ~8 kroků). 32 000 = 4× víc místa než 8192 (stejně jako čisté OpenCode), přitom
+// bezpečné i pro NewAPI/Venus balance pre-check.
+const CLAUDE_55_PLUGIN_OUT = 32000;
+const CLAUDE_55_CTX = 200000;
+// Claude 5.5+ (Opus 5.5/5.6, Sonnet 5.5/5.6, Haiku 5.5+): thinking counts toward max_tokens;
+// Anthropic recommends 128,000 for agentic coding (claude.dev/blog/getting-the-most-out-of-opus-5-6/).
+const CLAUDE_55_PLUS_RE = /claude[-_](?:(?:opus|sonnet|haiku|fable|mythos)[-_])?(?:5[._-](?:[5-9]|\d{2,})|(?:[6-9]|\d{2,})(?:[._-]\d+)?)(?=$|[^0-9])/i;
+const claude55Out = (id) => (CLAUDE_55_PLUS_RE.test(String(id || '')) ? 128000 : null);
 // Výstup: plugin u combo hlásí MINIMUM přes všechny členy (zdarma-unlimited: 60 členů, 35 z HuggingFace s 8192),
 // OpenCode pak posílá max_tokens 8192. Se zapnutým uvažováním (reasoning_effort medium) to nestačí: 14. 11. krok
 // spotřeboval všech 8192 tokenů na uvažování a skončil „length“ bez nástroje. Čisté OpenCode s jedním modelem
@@ -40,10 +49,16 @@ const SMALL_MODEL = 'opencode-omniroute/zdarma-low';
 const DEFAULT_MODEL = 'opencode-omniroute/zdarma-max';
 // Zastropuje kontext modelů auto/* v obou místech, kde plugin vrací katalog (hook provider.models i config shim).
 const AUTO_CLAMP_FN = `function czekClampAuto(models) { ${AUTO_MARK}
+  const c55Re = ${CLAUDE_55_PLUS_RE.toString()};
   for (const [key, m] of Object.entries(models || {})) {
     if (!m || !m.limit) continue;
     const auto = /(^|\\/)auto(\\/|$)/.test(key);
     if ((auto || /(^|\\/)zdarma-/.test(key)) && !(m.limit.output >= ${COMBO_OUTPUT})) m.limit.output = ${COMBO_OUTPUT};
+    if (c55Re.test(key)) {
+      if (!(m.limit.output >= ${CLAUDE_55_PLUGIN_OUT})) m.limit.output = ${CLAUDE_55_PLUGIN_OUT};
+      if (!(m.limit.context >= ${CLAUDE_55_CTX})) m.limit.context = ${CLAUDE_55_CTX};
+      continue;
+    }
     if (!auto) continue;
     if (!(m.limit.context > 0) || m.limit.context > ${AUTO_CONTEXT}) m.limit.context = ${AUTO_CONTEXT};
     if (m.limit.input > ${AUTO_CONTEXT}) m.limit.input = ${AUTO_CONTEXT};
@@ -190,11 +205,6 @@ function writeOmniAuth(baseURL, apiKey) {
   }
   return changed;
 }
-
-// Claude 5.5+ (Opus 5.5/5.6, Sonnet 5.5/5.6, Haiku 5.5+): thinking counts toward max_tokens;
-// Anthropic recommends 128,000 for agentic coding (claude.dev/blog/getting-the-most-out-of-opus-5-6/).
-const CLAUDE_55_PLUS_RE = /claude[-_](?:(?:opus|sonnet|haiku|fable|mythos)[-_])?(?:5[._-](?:[5-9]|\d{2,})|(?:[6-9]|\d{2,})(?:[._-]\d+)?)(?=$|[^0-9])/i;
-const claude55Out = (id) => (CLAUDE_55_PLUS_RE.test(String(id || '')) ? 128000 : null);
 
 // Každý model ze Zdarmy jako samostatná volba v OpenCode.
 function modelEntries(models) {
@@ -416,6 +426,30 @@ function homeInGit(home = os.homedir()) {
     if (fs.existsSync(path.join(d, '.git'))) return d;
     if (path.dirname(d) === d) return null;
   }
+}
+// Složka projektu (např. Documents\claude code), která je sama git repo a obsahuje vnořené .git repozitáře:
+// OpenCode pak při KAŽDÉM kroku volá `git add` přes všechny vnořené repozitáře a selhává s exitCode=128
+// (22. 12. 2026: 703× selhání = 3,17 hod. mrtvého času, ~30,7 s na snímek × 2–3 za krok).
+function hasEmbeddedGitRepos(dir, maxDepth = 2) {
+  if (!dir) return false;
+  let root;
+  try { root = path.resolve(dir); if (!fs.existsSync(path.join(root, '.git'))) return false; } catch { return false; }
+  const walk = (cur, depth) => {
+    if (depth > maxDepth) return false;
+    let entries;
+    try { entries = fs.readdirSync(cur, { withFileTypes: true }); } catch { return false; }
+    for (const ent of entries) {
+      if (!ent.isDirectory() || ent.name === '.git' || ent.name === 'node_modules' || ent.name === 'target' || ent.name === 'dist') continue;
+      const sub = path.join(cur, ent.name);
+      try { if (fs.existsSync(path.join(sub, '.git'))) return true; } catch {}
+      if (depth < maxDepth && walk(sub, depth + 1)) return true;
+    }
+    return false;
+  };
+  return walk(root, 1);
+}
+function dirNeedsNoSnapshot(dir, home = os.homedir()) {
+  return !!(homeInGit(home) || hasEmbeddedGitRepos(dir));
 }
 // Pokyny pro agenta, které OpenCode přidá do systémového promptu (konfigurace "instructions").
 // Každý bod je z živého záznamu 8. 11.: `npm run tauri dev` v popředí 2× po 124 s utnuté a procesy
@@ -905,7 +939,7 @@ function writeConfig(port, models, o = {}) {
   if (cfg.compaction === undefined || JSON.stringify(cfg.compaction) === '{"auto":true,"prune":true}') cfg.compaction = { auto: true, prune: true, preserve_recent_tokens: KEEP_RECENT };
   applyFullAuto(cfg, !!o.fullAuto, o.todo === true);
   applySkills(cfg, o.skillsAllow, o.skillsDeny);
-  applySnapshot(cfg, o.snapshotOff ?? !!homeInGit());
+  applySnapshot(cfg, o.snapshotOff ?? dirNeedsNoSnapshot(o.cwd));
   applyGuard(cfg, o.guard !== false, o.builtinFree === true ? o.zenTiers : null, o.zenTierAliases);
   applyFramer(cfg, o.framer === true);
   applyCodeMode(cfg, o.guard !== false && o.codemode !== false); // MCP servery → mcp_search + mcp_execute v czek-guard
@@ -1010,4 +1044,4 @@ function isConfigured(port, omniUrl) {
   } catch { return false; }
 }
 
-module.exports = { applyCodeMode, applyFramer, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };
+module.exports = { applyCodeMode, applyFramer, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, hasEmbeddedGitRepos, dirNeedsNoSnapshot, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };

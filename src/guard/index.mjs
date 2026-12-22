@@ -920,6 +920,13 @@ export const CzekGuard = async (ctx, options) => {
           try { await ctx?.client?.session?.abort({ path: { id } }); } catch (e) { glog('retry-abort-error', `zastavení relace ${id} selhalo: ${e?.message || e}`, { session: id }); }
           return;
         }
+        const paidEmpty = /token quota is not enough|czek_paid_balance|token remain quota|insufficient.{0,24}(?:balance|funds)|paid api balance|nedostatečný zůstatek/i.test(String(st.message || ''));
+        if (paidEmpty && id && !aborted.has(id)) {
+          aborted.add(id);
+          glog('retry-abort', `relace ${id}: vyčerpaný zůstatek placeného API – zastavuji bez opakování; důvod: ${st.message}`, { session: id, attempt: st.attempt, message: st.message, paidBalance: true });
+          try { await ctx?.client?.session?.abort({ path: { id } }); } catch (e) { glog('retry-abort-error', `zastavení relace ${id} selhalo: ${e?.message || e}`, { session: id }); }
+          return;
+        }
         if (maxRetries > 0 && st.attempt >= maxRetries && id && !aborted.has(id)) {
           aborted.add(id);
           glog('retry-abort', `relace ${id}: pokus ${st.attempt} – zastavuji nekonečné opakování; důvod chyby: ${st.message}`, { session: id, attempt: st.attempt, message: st.message });

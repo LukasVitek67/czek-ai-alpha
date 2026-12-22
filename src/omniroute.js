@@ -153,6 +153,30 @@ function splitChatUrl(url) {
   if (/\/chat\/completions\/?$/.test(u.pathname)) return { baseUrl: u.origin + u.pathname.replace(/\/chat\/completions\/?$/, ''), chatPath: '' }; // '' = výchozí /chat/completions
   return { baseUrl: u.origin, chatPath: u.pathname };
 }
+function splitAnthropicBase(url) {
+  const u = new URL(url);
+  const p = u.pathname.replace(/\/(?:chat\/completions|messages|models)\/?$/, '').replace(/\/+$/, '');
+  return { baseUrl: u.origin + (p || '/v1'), chatPath: '/messages' };
+}
+// Unauthenticated probe: zjistí, jestli custom provider podporuje nativní Anthropic /v1/messages
+// (HTTP 401/403 = endpoint žije, takže OmniRoute zapne cache_control i preserved thinking).
+const _anthropicProbe = new Map();
+async function supportsAnthropicMessages(baseUrl, fetchImpl = global.fetch) {
+  if (process.env.ZDARMA_AUTO_ANTHROPIC === '0' || typeof fetchImpl !== 'function') return false;
+  let probeUrl;
+  try { probeUrl = splitAnthropicBase(baseUrl).baseUrl + '/messages'; } catch { return false; }
+  if (_anthropicProbe.has(probeUrl)) return _anthropicProbe.get(probeUrl);
+  let ok = false;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 3000);
+  t.unref?.();
+  try {
+    const r = await fetchImpl(probeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: ctrl.signal });
+    ok = r.status === 401 || r.status === 403;
+  } catch { ok = false; } finally { clearTimeout(t); }
+  _anthropicProbe.set(probeUrl, ok);
+  return ok;
+}
 
 /** Bez hlavičky s klíčem (tu dává OmniRoute z připojení). */
 function extraHeaders(prov) {
@@ -562,8 +586,16 @@ class OmniRoute {
       let url;
       try { url = chatUrlOf(prov.p, prov.key); } catch { continue; }
       if (!url) continue;
-      const { baseUrl, chatPath } = splitChatUrl(url);
-      want.set(id, { prov, ref: PREFIX + id, node: { type: 'openai-compatible', name: `czek-ai · ${prov.p.name || id}`, prefix: PREFIX + id, apiType: 'chat', baseUrl, chatPath, customHeaders: extraHeaders(prov) } });
+      const hasClaude = models.some((m) => m.usable && m.provider === id && /claude/i.test(String(m.id || '')));
+      const useAnthropic = prov.p.protocol === 'anthropic'
+        || (prov.p.custom && hasClaude && await supportsAnthropicMessages(prov.p.baseUrl || url));
+      if (useAnthropic) {
+        const { baseUrl, chatPath } = splitAnthropicBase(prov.p.baseUrl || url);
+        want.set(id, { prov, ref: PREFIX + id, node: { type: 'anthropic-compatible', name: `czek-ai · ${prov.p.name || id}`, prefix: PREFIX + id, apiType: 'messages', baseUrl, chatPath, customHeaders: extraHeaders(prov) } });
+      } else {
+        const { baseUrl, chatPath } = splitChatUrl(url);
+        want.set(id, { prov, ref: PREFIX + id, node: { type: 'openai-compatible', name: `czek-ai · ${prov.p.name || id}`, prefix: PREFIX + id, apiType: 'chat', baseUrl, chatPath, customHeaders: extraHeaders(prov) } });
+      }
     }
     // Ochrana proti dočasnému výpadku sítě / probuzení notebooku ze spánku:
     // když bylo dřív živých ≥ 3 poskytovatelů a teď se náhle načetl ≤ 1, nemažeme zdravá combo.
@@ -606,7 +638,16 @@ class OmniRoute {
       }
       const prefix = w.ref;
       let node = nodes.find((n) => n.prefix === prefix);
-      const same = node && node.baseUrl === w.node.baseUrl && (node.chatPath || '') === (w.node.chatPath || '')
+      const nodeType = node?.type || 'openai-compatible';
+      const typeChanged = node && nodeType !== w.node.type;
+      if (typeChanged) {
+        // OmniRoute určuje protokol podle prefixu ID uzlu (anthropic-compatible-* vs openai-compatible-*):
+        // při změně typu se starý uzel smaže a založí nový.
+        await this.api('DELETE', `/api/provider-nodes/${encodeURIComponent(node.id)}`).catch((e) => this.log(e.message));
+        this.log(`OmniRoute: přepínám ${w.prov.p.id} na ${w.node.type} (prompt caching)`);
+        node = null;
+      }
+      const same = node && nodeType === w.node.type && node.baseUrl === w.node.baseUrl && (node.chatPath || '') === (w.node.chatPath || '')
         && JSON.stringify(node.customHeaders || null) === JSON.stringify(w.node.customHeaders);
       if (node && !same) node = (await this.api('PUT', `/api/provider-nodes/${encodeURIComponent(node.id)}`, w.node)).node || node;
       if (!node) node = (await this.api('POST', '/api/provider-nodes', w.node)).node;

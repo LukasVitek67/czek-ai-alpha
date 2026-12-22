@@ -83,6 +83,7 @@ const { OmniRoute, find: findOmni, findNode, setLocal: setOmniLocal, isTestRow }
 const { createRaceProxy } = require('./race');
 const { CallLog } = require('./callLog');
 const { Monitor, alertText } = require('./monitor');
+const { fetchAllBalances } = require('./billing');
 // Úplný záznam volání modelů (src/callLog.js) – běží spolu s úplným logem; monitor (src/monitor.js) – vždy.
 let callLog = null;
 const monitor = new Monitor({ logDir: () => FULLLOG_DIR() }); // líně: testy mění profil až po načtení modulu
@@ -1474,6 +1475,7 @@ async function syncOpencodeConfig(so = {}) {
     if (apiKey) {
       if (raceUrl && settings.warmUrl !== raceUrl) { settings.warmUrl = raceUrl; saveSettings(); }
       return opencode.writeConfig(proxy.port || settings.proxyPort, [], {
+        cwd: ocCwd(),
         localProvider, connectedProviders,
         // ZDARMA_TEST_PLUGIN_URL jen pro test/app-models.js: plugin jde přes proxy testu, který řídí,
         // jestli OmniRoute „odpovídá“ (start appky, kdy /v1/models nestihne odpovědět)
@@ -1506,6 +1508,7 @@ async function syncOpencodeConfig(so = {}) {
   let models = [];
   try { models = (await registry.list()).models; } catch {}
   const r = opencode.writeConfig(proxy.port || settings.proxyPort, models, {
+    cwd: ocCwd(),
     localProvider, connectedProviders,
     tiers: tiers.overview(models, settings, registry),
     onlyTiers: settings.ocOnlyTiers !== false,
@@ -2056,13 +2059,32 @@ ipcMain.handle('skills:show', () => { openSkillsWindow(); return true; });
 // logs/monitor-now.json (čte ho i Claude při ladění) a nová / skončená upozornění do úplného logu.
 let monitorWin = null;
 let omniRowsAt = 0;
+let balancesAt = 0;
+let balancesCache = [];
 let monitorBusy = null;
+function lastCustomQuotaErrors() {
+  const out = {};
+  const nodeToProv = omni?.nodeToProvider || new Map();
+  for (const r of monitor.omniRows.values()) {
+    if (!r.error || !/quota|balance|insufficient/i.test(r.error)) continue;
+    const pid = nodeToProv.get(r.provider) || String(r.requested || '').split('/')[0] || r.provider;
+    if (!pid) continue;
+    const prev = out[pid];
+    if (!prev || r.at >= prev.at) out[pid] = { at: r.at, error: r.error };
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.error]));
+}
 async function monitorSnapshot() {
   if (monitorBusy) return monitorBusy;
   monitorBusy = (async () => {
     if (omni?.ready && Date.now() - omniRowsAt > 8000) {
       omniRowsAt = Date.now();
       try { monitor.addOmniRows(await omni.api('GET', '/api/usage/call-logs?limit=300')); } catch {}
+    }
+    const customList = (settings.customProviders || []).filter((c) => c && c.id && c.baseUrl && c.key);
+    if (customList.length && Date.now() - balancesAt > 60000) {
+      balancesAt = Date.now();
+      try { balancesCache = await fetchAllBalances(customList, { lastErrors: lastCustomQuotaErrors() }); } catch {}
     }
     let diskFree = null;
     try { const st = fs.statfsSync(DATA()); diskFree = st.bavail * st.bsize; } catch {}
@@ -2075,6 +2097,7 @@ async function monitorSnapshot() {
       fullLog: { on: !!fullLog, file: fullLog ? fullLog.file() : '' },
       callLog: { on: !!callLog, todayBytes: callLog ? callLog.todayBytes() : 0, dir: callLog ? callLog.dir : '' },
       calls: callLog ? callLog.recent : [],
+      balances: balancesCache,
       keyHealth,
       diskFree,
       webai: webaiInfo(),

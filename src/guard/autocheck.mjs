@@ -149,7 +149,9 @@ export function stuckNote(root, errors, kind = 'cargo') {
 
 // Odložené spuštění na kořen projektu: víc editů v jednom kroku (paralelní volání) = jedna kontrola.
 // Celý výsledek dostane poslední edit, ostatní jen krátkou větu.
-const queues = new Map(); // checker identity → { timer, waiters }
+const queues = new Map(); // checker identity → pending debounce batch
+const currentBatches = new Map(); // newest queued/running batch per checker
+let nextSequence = 0;
 
 // Cargo and tsc can use the same directory but neither verifies the other.
 const checkerIdentity = c => JSON.stringify([c.root, c.kind]);
@@ -158,22 +160,31 @@ const checkerIdentity = c => JSON.stringify([c.root, c.kind]);
 // and project. A clean result clears only that exact scope.
 export class CompilerEvidence {
   #sessions = new Map();
-  record(session, checked) {
-    const { checker, errors } = checked || {};
-    if (typeof session !== 'string' || !session || typeof checker !== 'string' || !checker ||
-        !Number.isInteger(errors) || errors < 0) return;
+  // The actual turn object is a lease. Clearing it invalidates every older
+  // callback, even when the same session ID is reused by the next user message.
+  turn(session) {
+    if (typeof session !== 'string' || !session) return null;
     let scopes = this.#sessions.get(session);
-    if (errors === 0) {
-      scopes?.delete(checker);
-      if (scopes?.size === 0) this.#sessions.delete(session);
-      return;
-    }
     if (!scopes) this.#sessions.set(session, scopes = new Map());
-    scopes.set(checker, errors);
+    return scopes;
+  }
+  current(session, turn) {
+    return turn != null && this.#sessions.get(session) === turn;
+  }
+  record(session, checked, turn) {
+    const { checker, errors, sequence } = checked || {};
+    if (typeof checker !== 'string' || !checker || !Number.isInteger(errors) || errors < 0 ||
+        !Number.isSafeInteger(sequence) || sequence <= 0) return false;
+    const scopes = turn === undefined ? this.turn(session) : turn;
+    if (!this.current(session, scopes)) return false;
+    // Keep clean tombstones until turn reset: a late older error must not revive.
+    if ((scopes.get(checker)?.sequence || 0) >= sequence) return false;
+    scopes.set(checker, { errors, sequence });
+    return true;
   }
   count(session) {
     let count = 0;
-    for (const errors of this.#sessions.get(session)?.values() || []) count += errors;
+    for (const value of this.#sessions.get(session)?.values() || []) count += value.errors;
     return count;
   }
   clear(session) { this.#sessions.delete(session); }
@@ -185,7 +196,7 @@ const MANIFEST = /^(Cargo\.toml|package\.json|package-lock\.json|pnpm-lock\.yaml
 export function autoCheck(file, o = {}) {
   // Legacy callers still receive text. The guard consumes structured evidence
   // so arbitrary compiler diagnostics can no longer mutate session state.
-  const result = (text, errors = null, checker = null) => o.structured ? { text, errors, checker } : text;
+  const result = (text, errors = null, checker = null, sequence = null) => o.structured ? { text, errors, checker, sequence } : text;
   if (MANIFEST.test(path.basename(String(file || '')))) {
     return Promise.resolve(result('czek-guard: manifest changed; skipping inline check (dependency resolve is slow). The build will catch errors.'));
   }
@@ -195,23 +206,43 @@ export function autoCheck(file, o = {}) {
   const key = checkerIdentity(c);
   return new Promise((resolve) => {
     let q = queues.get(key);
-    if (!q) { q = { waiters: [], timer: null }; queues.set(key, q); }
+    if (!q) {
+      q = { waiters: [], timer: null, sequence: ++nextSequence };
+      queues.set(key, q);
+      currentBatches.set(key, q);
+    }
     const owner = typeof o.owner === 'string' && o.owner ? o.owner : null;
-    q.waiters.push({ owner, deliver: (text, errors) => resolve(result(text, errors, key)) });
+    q.waiters.push({ owner, ownerCurrent: o.ownerCurrent, deliver: (text, errors) => resolve(result(text, errors, key, q.sequence)) });
     clearTimeout(q.timer);
     q.timer = setTimeout(async () => {
       queues.delete(key);
+      const live = w => {
+        try { return typeof w.ownerCurrent !== 'function' || w.ownerCurrent() === true; } catch { return false; }
+      };
       let r;
-      try { r = await (o.run || runCheck)(c, o.timeoutMs ?? 90000); } catch { r = null; }
-      let text = report(c, r);
-      const diagnostics = conclusive(r) ? parse(c.kind, r.out).errors : [];
-      const errors = conclusive(r) && (diagnostics.length || r.code === 0) ? diagnostics.length : null;
+      // Do not launch an inline process solely for a turn already abandoned.
+      if (q.waiters.some(live)) {
+        try { r = await (o.run || runCheck)(c, o.timeoutMs ?? 90000); } catch { r = null; }
+      }
+      const ownersCurrent = q.waiters.map(live);
+      const anyCurrent = ownersCurrent.some(Boolean);
+      const obsoleteText = `czek-guard: this inline check belongs to a previous request and does not verify the current task.`;
+      // A newer batch invalidates an older running one as soon as it is queued,
+      // not merely after the new compiler exits. Never label the old snapshot
+      // clean or use it to update diagnostic/stuck history.
+      const superseded = currentBatches.get(key) !== q;
+      if (!superseded) currentBatches.delete(key);
+      let text = superseded ? `czek-guard: an older \`${c.label}\` check was superseded by a newer check for this project. It does not verify the current state.` : anyCurrent ? report(c, r) : obsoleteText;
+      const complete = !superseded && anyCurrent && conclusive(r);
+      const diagnostics = complete ? parse(c.kind, r.out).errors : [];
+      const errors = complete && (diagnostics.length || r.code === 0) ? diagnostics.length : null;
       if (errors !== null) text += stuckNote(key, diagnostics, c.kind);
       // Share one actual compiler run across affected sessions, but never
       // discard the result of an earlier owner just because another joined.
-      const lastByOwner = new Map(q.waiters.map((w, i) => [w.owner, i]));
+      const lastByOwner = new Map(q.waiters.flatMap((w, i) => ownersCurrent[i] ? [[w.owner, i]] : []));
       q.waiters.forEach((w, i) => {
-        if (i === lastByOwner.get(w.owner)) w.deliver(text, errors);
+        if (!ownersCurrent[i]) w.deliver(obsoleteText, null);
+        else if (i === lastByOwner.get(w.owner)) w.deliver(text, errors);
         else w.deliver(text ? `(czek-guard grouped this with the other edits in this step; the \`${c.label}\` result is on the last edit.)` : '', null);
       });
     }, delay);

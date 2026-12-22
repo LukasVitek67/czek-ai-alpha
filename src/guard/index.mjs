@@ -52,7 +52,9 @@ const guardOf = (id, opts) => {
 /** @type {import('@opencode-ai/plugin').Plugin} */
 export const CzekGuard = async (ctx, options) => {
   const opts = options && typeof options === 'object' ? options : {};
-  const pending = new Map(); // callID → args (after hook je dostává taky, ale ne ve všech verzích)
+  const pending = new Map(); // session+callID → args a vlastnictví kontroly před editem
+  const pendingKey = (sessionID, callID) => JSON.stringify([sessionID, callID]);
+  let compilerBeforeSeen = false;
   const launched = new Map(); // callID → { log, note } příkazů přepsaných na spuštění na pozadí
   const lastApp = new Map(); // sessionID → název procesu appky spuštěné naposledy (výchozí cíl nástroje look)
   const appName = (exe) => String(exe || '').replace(/\\/g, '/').split('/').pop().replace(/\.exe$/i, '');
@@ -593,7 +595,10 @@ export const CzekGuard = async (ctx, options) => {
         canvas.reminded = true;
         throw new Error('Before coding, use design draft with desktop and mobile boards and the actual copy, or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.');
       }
-      pending.set(input.callID, output.args);
+      const compilerEdit = opts.autoCheck !== false && /^(edit|write|multiedit)$/.test(input.tool);
+      if (compilerEdit) compilerBeforeSeen = true;
+      const compilerTurn = compilerEdit ? broken.turn(input.sessionID) : null;
+      pending.set(pendingKey(input.sessionID, input.callID), { args: output.args, compilerTurn });
       if (pending.size > 200) pending.delete(pending.keys().next().value);
       const g = guardOf(input.sessionID, opts);
       const cmdBefore = output.args?.command;
@@ -643,8 +648,14 @@ export const CzekGuard = async (ctx, options) => {
       }
     },
     'tool.execute.after': async (input, output) => {
-      const args = input.args ?? pending.get(input.callID);
-      pending.delete(input.callID);
+      const key = pendingKey(input.sessionID, input.callID);
+      const before = pending.get(key);
+      const args = input.args ?? before?.args;
+      // Compatible with after-only integrations, but once compiler before hooks
+      // have been observed, an evicted/missing entry cannot acquire a fresh turn.
+      const compilerTurn = opts.autoCheck !== false && /^(edit|write|multiedit)$/.test(input.tool)
+        ? (before ? before.compilerTurn : compilerBeforeSeen ? null : broken.turn(input.sessionID)) : null;
+      pending.delete(key);
       if (input.tool === 'design' && canvasDue.has(input.sessionID)) {
         const action = args?.action;
         const result = String(output.output || '');
@@ -677,11 +688,14 @@ export const CzekGuard = async (ctx, options) => {
           if (audit && typeof output.output === 'string') output.output += audit;
         }
         const t0 = Date.now();
-        const checked = await autoCheck(abs, { structured: true, owner: input.sessionID }).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return { text: '', errors: null }; });
-        const rep = checked.text;
+        const checked = broken.current(input.sessionID, compilerTurn)
+          ? await autoCheck(abs, { structured: true, owner: input.sessionID, ownerCurrent: () => broken.current(input.sessionID, compilerTurn) }).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return { text: '', errors: null }; })
+          : { text: '', errors: null };
+        const currentTurn = broken.current(input.sessionID, compilerTurn);
+        const rep = currentTurn ? checked.text : 'czek-guard: the inline check belongs to a previous or unverified request, not verification of the current task.';
         if (rep) glog('autocheck', `kontrola po editu ${abs} (${Date.now() - t0} ms): ${rep}`, { session: input.sessionID, file: abs, ms: Date.now() - t0, report: rep });
         // stav překladu relace pro pokračování po „stop“ (jen celý výsledek kontroly, ne věta „checked together“)
-        broken.record(input.sessionID, checked);
+        if (currentTurn) broken.record(input.sessionID, checked, compilerTurn);
         if (rep) note = note ? note.replace('\n</system-reminder>', '\n' + rep + '\n</system-reminder>') : '\n\n<system-reminder>\n' + rep + '\n</system-reminder>';
       }
       // rok v patičce webu (© 2025 místo aktuálního roku) – footyear.mjs
@@ -847,8 +861,9 @@ export const CzekGuard = async (ctx, options) => {
       if (!p || p.type !== 'tool' || p.state?.status !== 'error' || failedSeen.has(p.callID)) return;
       failedSeen.add(p.callID);
       if (failedSeen.size > 500) failedSeen.delete(failedSeen.values().next().value);
-      const args = p.state.input ?? pending.get(p.callID);
-      pending.delete(p.callID);
+      const key = pendingKey(p.sessionID || event.properties?.sessionID, p.callID);
+      const args = p.state.input ?? pending.get(key)?.args;
+      pending.delete(key);
       glog('tool-fail', `nástroj ${p.tool} selhal (započítáno): ${p.state.error}`, { session: p.sessionID, tool: p.tool, args, error: p.state.error });
       guardOf(p.sessionID || event.properties?.sessionID, opts).fail(p.tool, args, p.state.error);
     },

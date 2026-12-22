@@ -3977,6 +3977,22 @@ app.whenReady().then(async () => {
     logLine('[dev] verze ze zdrojáků', (await devUpdate.git(DEV_DIR, ['rev-parse', '--short', 'HEAD'])).out, DEV_DIR);
   }
   loadSettings();
+  if (INSTALLED && process.platform === 'win32') {
+    try {
+      const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'czek-ai.lnk');
+      if (!fs.existsSync(lnk)) {
+        const ok = shell.writeShortcutLink(lnk, 'create', {
+          target: process.execPath,
+          cwd: path.dirname(process.execPath),
+          icon: process.execPath,
+          iconIndex: 0,
+          appUserModelId: 'cz.lukasvitek.czekai',
+          description: 'czek-ai',
+        });
+        if (ok) logLine('[app] obnoven zástupce v nabídce Start:', lnk);
+      }
+    } catch (e) { logLine('[app] obnova zástupce Start selhala:', e.message); }
+  }
   if (!process.env.ZDARMA_SKIP_NET && (settings?.providers?.freellmapi?.autoStart === true || (settings?.providers?.freellmapi?.key && settings?.providers?.freellmapi?.autoStart !== false))) {
     setTimeout(() => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }).catch(() => {}), 800).unref?.();
   }

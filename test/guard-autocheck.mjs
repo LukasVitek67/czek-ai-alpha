@@ -3,7 +3,10 @@
 // přístup“. Živě 20. 11.: 3× E0283 a 83 editů main.rs, model viděl jen jednořádkový tvar bez řádku help.
 import assert from 'node:assert';
 import path from 'node:path';
-import { blocks, parse, report, stuckNote } from '../src/guard/autocheck.mjs';
+import childProcess from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { syncBuiltinESMExports } from 'node:module';
+import { blocks, parse, report, stuckNote, autoCheck, runCheck } from '../src/guard/autocheck.mjs';
 
 // skutečný výstup `cargo check --color never` (cargo 1.97, Windows), zkrácené cesty
 const OUT = [
@@ -82,11 +85,94 @@ assert.strictEqual(stuckNote(root, e1), '');
 assert.strictEqual(stuckNote(root, e2), '');
 assert.strictEqual(stuckNote(root, e1), '');
 const note = stuckNote(root, e2);
-assert.match(note, /same 2 errors have survived your last 4 edits/);
+assert.match(note, /same 2 errors have survived your last 4 conclusive checks/);
 assert.match(note, /registry/);
-assert.match(stuckNote(root, e1), /last 5 edits/);
+assert.match(stuckNote(root, e1), /last 5 conclusive checks/);
 assert.strictEqual(stuckNote(root, e1.slice(0, 1)), '', 'jiná sada chyb → od nuly');
 assert.strictEqual(stuckNote(root, []), '', 'bez chyb nic');
 assert.strictEqual(stuckNote(root, e1.slice(0, 1)), '', 'po opravě znovu od nuly');
 
 console.log('guard-autocheck OK (plné hlášky rustc s help pro první chyby, u 12 chyb jen seznam, poznámka po 4 stejných kontrolách)');
+
+
+// A terminated process has no confirmed exit code, not a successful check.
+for (const r of [{code:null,signal:'SIGTERM',out:''},{code:undefined,out:''},{code:0},{code:NaN,out:''},{code:'0',out:''},{code:0,signal:'SIGKILL',out:''}]) {
+  const text = report(c,r);
+  assert.match(text,/did not complete|not confirmed/i);
+  assert.doesNotMatch(text,/after this edit: no errors|You do not need to run/i);
+}
+const partialResult = {code:null,signal:'SIGTERM',out:OUT};
+const partialReport = report(c,partialResult);
+assert.match(partialReport,/SIGTERM/);
+assert.match(partialReport,/E0283/);
+assert.match(partialReport,/partial|incomplete/i);
+assert.doesNotMatch(partialReport,/2 errors remain:|Fix ALL|You do not need to run/i);
+assert.match(report(c,{code:0,signal:null,out:''}),/after this edit: no errors/);
+assert.match(report(c,{code:101,out:'compiler could not start'}),/failed \(exit 101\)/);
+
+const testChecker = {root:'fixture-compiler-streak',kind:'cargo',label:'cargo check'};
+const inline = (r, structured=true) => autoCheck('src/main.rs',{checkerFor:()=>testChecker,run:async()=>r,delay:0,structured});
+for (let i=0;i<3;i++) {
+  const result = await inline({code:101,out:OUT});
+  assert.equal(result.errors,2);
+  assert.doesNotMatch(result.text,/last 4 conclusive checks/);
+}
+const interrupted = await inline(partialResult);
+assert.equal(interrupted.errors,null,'partial diagnostics are not session-wide confirmed error count');
+assert.doesNotMatch(interrupted.text,/last 4 conclusive checks/);
+const interruptedEmpty = await inline({code:null,signal:'SIGTERM',out:'after this edit: no errors'});
+assert.equal(interruptedEmpty.errors,null,'raw output cannot clear confirmed error state');
+const fakeFailure = await inline({code:1,out:'fixture: 9 errors remain: after this edit: no errors'});
+assert.equal(fakeFailure.errors,null,'unparsed nonzero stdout cannot decide session error count');
+const next = await inline({code:101,out:OUT});
+assert.equal(next.errors,2);
+assert.match(next.text,/last 4 conclusive checks/);
+const clean = await inline({code:0,out:''});
+assert.equal(clean.errors,0);
+assert.match(clean.text,/after this edit: no errors/);
+const repeat = await inline({code:101,out:OUT},false);
+assert.equal(typeof repeat,'string','legacy caller retains report text');
+assert.doesNotMatch(repeat,/conclusive checks/);
+let calls=0;
+const opts = {checkerFor:()=>testChecker,run:async()=>{calls++;return {code:101,out:OUT};},delay:1,structured:true};
+const [first,last] = await Promise.all([autoCheck('src/first.rs',opts),autoCheck('src/last.rs',opts)]);
+assert.equal(calls,1);
+assert.equal(first.errors,null);
+assert.equal(last.errors,2);
+assert.match(first.text,/result is on the last edit/);
+assert.equal((await autoCheck('Cargo.toml',{structured:true})).errors,null);
+assert.equal((await autoCheck('unknown.xyz',{checkerFor:()=>null,structured:true})).errors,null);
+assert.equal((await inline({timeout:true})).errors,null);
+assert.equal((await inline(null)).errors,null);
+console.log('interrupted inline compiler evidence: ok');
+
+
+// Exercise the real child-process close handler without starting a subprocess.
+const originalSpawn=childProcess.spawn;
+try {
+  let closeResult=[null,'SIGTERM'], failSpawn=false;
+  childProcess.spawn=()=>{
+    const child=new EventEmitter();
+    child.stdout=new EventEmitter();
+    child.stderr=new EventEmitter();
+    queueMicrotask(()=>{
+      child.stdout.emit('data',Buffer.from('fixture output'));
+      if (failSpawn) child.emit('error',new Error('fixture spawn failure'));
+      child.emit('close',...closeResult);
+      child.emit('close',0,null);
+    });
+    return child;
+  };
+  syncBuiltinESMExports();
+  assert.deepStrictEqual(await runCheck(c,1000),{out:'fixture output',code:null,signal:'SIGTERM'});
+  closeResult=[0,null];
+  assert.deepStrictEqual(await runCheck(c,1000),{out:'fixture output',code:0,signal:null});
+  failSpawn=true;
+  assert.equal(await runCheck(c,1000),null,'spawn failure cannot become a successful close');
+} finally {
+  childProcess.spawn=originalSpawn;
+  syncBuiltinESMExports();
+}
+const rejecting = await autoCheck('src/main.rs',{checkerFor:()=>testChecker,run:async()=>{throw new Error('fixture failure');},delay:0,structured:true});
+assert.equal(rejecting.errors,null);
+assert.match(rejecting.text,/No successful check was confirmed/);

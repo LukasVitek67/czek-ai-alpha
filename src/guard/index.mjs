@@ -187,7 +187,7 @@ export const CzekGuard = async (ctx, options) => {
   // F9: neplatné volání nástroje odmítnuté providerelem (validace schématu / nástroj není v request.tools).
   // OpenCode u cesty „chyba na assistant zprávě“ relaci ukončí; guard pošle výzvu zopakovat volání správně.
   const TOOLVAL_TEXT = 'Your previous tool call was rejected by validation before it ran (the parameters did not match the tool schema, or the tool is not available). Nothing was executed and the task is not done. Make the call again correctly: use only tools that are actually available and pass every required parameter with the right type and name. If you truly cannot proceed, say what is missing instead of stopping.';
-  const BROKEN_TEXT = (n) => `The project still does not compile: the last check after your edit reported ${n} error${n > 1 ? 's' : ''}, so the task is not finished. Continue fixing ${n > 1 ? 'them' : 'it'} now, using the full compiler message from that check (read its note/help lines). If you truly cannot go on without the user, ask one concrete question instead of stopping.`;
+  const BROKEN_TEXT = (n) => `The previous attempt failed verification: the last conclusive compiler check reported ${n} error${n > 1 ? 's' : ''}, and no later confirmed clean check has verified a fix. Recheck if permitted, then address any remaining errors using the full compiler messages (read their note/help lines). If you truly cannot go on without the user, ask one concrete question instead of stopping.`;
   // Slíbil, ale nic neudělal: uživatel zadal úkol („udělej mi web“), model napsal „jasně, tady to máš“ / „hotovo“
   // (nebo kód jen do chatu) a skončil bez jediného nástroje → v projektu nic nevzniklo. Hlášení 25. 11. (kamarád
   // uživatele: po odmítnuté první zprávě druhá „udělej web“ → „jasně“ a konec). Jednou za zadání uživatele.
@@ -677,12 +677,12 @@ export const CzekGuard = async (ctx, options) => {
           if (audit && typeof output.output === 'string') output.output += audit;
         }
         const t0 = Date.now();
-        const rep = await autoCheck(abs).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return ''; });
+        const checked = await autoCheck(abs, { structured: true }).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return { text: '', errors: null }; });
+        const rep = checked.text;
         if (rep) glog('autocheck', `kontrola po editu ${abs} (${Date.now() - t0} ms): ${rep}`, { session: input.sessionID, file: abs, ms: Date.now() - t0, report: rep });
         // stav překladu relace pro pokračování po „stop“ (jen celý výsledek kontroly, ne věta „checked together“)
-        const remain = /\b(\d+) errors? remains?:/.exec(rep || '');
-        if (remain) broken.set(input.sessionID, Number(remain[1]));
-        else if (/after this edit: no errors/.test(rep || '')) broken.delete(input.sessionID);
+        if (Number.isInteger(checked.errors) && checked.errors > 0) broken.set(input.sessionID, checked.errors);
+        else if (checked.errors === 0) broken.delete(input.sessionID);
         if (rep) note = note ? note.replace('\n</system-reminder>', '\n' + rep + '\n</system-reminder>') : '\n\n<system-reminder>\n' + rep + '\n</system-reminder>';
       }
       // rok v patičce webu (© 2025 místo aktuálního roku) – footyear.mjs

@@ -51,7 +51,7 @@ export function runCheck(c, timeoutMs = 90000) {
     child.stdout?.on('data', (d) => { out += d; });
     child.stderr?.on('data', (d) => { out += d; });
     child.on('error', () => fin(null));
-    child.on('close', (code) => fin({ out, code }));
+    child.on('close', (code, signal) => fin({ out, code, signal }));
   });
 }
 
@@ -96,13 +96,25 @@ const DETAIL_MAX_ERRORS = 8;
 const DETAIL_BLOCKS = 3;
 const DETAIL_LINES = 90;
 
+// An OS signal produces code=null. No valid numeric exit means no completed check.
+function conclusive(r) {
+  return r != null && !r.timeout && Number.isInteger(r.code) && r.signal == null && typeof r.out === 'string';
+}
 export function report(c, r, maxLines = 50) {
-  if (!r) return '';
+  if (!r) return `czek-guard could not run \`${c.label}\` after this edit. No successful check was confirmed.`;
   if (r.timeout) return `czek-guard tried to run \`${c.label}\` after this edit, but it did not finish in time. Run it yourself once, in the background if it is slow.`;
   const { errors, warnings } = parse(c.kind, r.out);
   const rel = (l) => l.split(c.root + path.sep).join('');
+  const incomplete = !conclusive(r);
+  const signal = typeof r.signal === 'string' && /^SIG[A-Z0-9]+$/.test(r.signal) ? ' (' + r.signal + ')' : '';
+  const stopped = `czek-guard's \`${c.label}\` check after this edit did not complete${signal}.`;
   if (!errors.length) {
-    if (r.code && r.code !== 0) {
+    if (incomplete) {
+      const tail = String(r.out || '').slice(-12000).trim().split(/\r?\n/).slice(-15).map(rel).join('\n');
+      return stopped + (tail ? '\nPartial output:\n' + tail : '') +
+        '\nNo successful check was confirmed. Recheck if permitted before calling this done.';
+    }
+    if (r.code !== 0) {
       const tail = String(r.out).trim().split(/\r?\n/).slice(-15).map(rel).join('\n');
       return `czek-guard ran \`${c.label}\` after this edit and it failed (exit ${r.code}):\n${tail}`;
     }
@@ -119,6 +131,7 @@ export function report(c, r, maxLines = 50) {
     for (const b of bl) { if (pick.length >= DETAIL_BLOCKS || (pick.length && total + b.lines > DETAIL_LINES)) break; pick.push(rel(b.text)); total += b.lines; }
     detail = `\nFull compiler message${pick.length > 1 ? 's' : ''}${pick.length < bl.length ? ` for the first ${pick.length}` : ''} (the note/help lines often say exactly what to change):\n${pick.join('\n\n')}`;
   }
+  if (incomplete) return `${stopped} ${errors.length} error(s) observed in partial output:\n${shown.join('\n')}${more}${detail}\nThis is incomplete compiler evidence. Recheck if permitted before calling this done.`;
   return `czek-guard ran \`${c.label}\` after this edit (you do not need to run it yourself). ${errors.length} error${errors.length > 1 ? 's' : ''} remain${errors.length > 1 ? '' : 's'}:\n${shown.join('\n')}${more}${detail}\nFix ALL of them in your next response: call the edit tool several times in that one response (one call per error), not one edit per response.`;
 }
 
@@ -131,7 +144,7 @@ export function stuckNote(root, errors) {
   const n = errors.length && h && h.sig === sig ? h.n + 1 : 1;
   history.set(root, { sig, n });
   if (!errors.length || n < STUCK_AFTER) return '';
-  return `\nThe same ${errors.length > 1 ? `${errors.length} errors have` : 'error has'} survived your last ${n} edits, so the current approach does not work. Do not try another small variation. Read the full compiler message (note/help), check the real signature of the API you call (crate sources are under ~/.cargo/registry/src), then change the approach: write the types out explicitly, or restructure that code.`;
+  return `\nThe same ${errors.length > 1 ? `${errors.length} errors have` : 'error has'} survived your last ${n} conclusive checks, so the current approach does not work. Do not try another small variation. Read the full compiler message (note/help), check the real signature of the API you call (crate sources are under ~/.cargo/registry/src), then change the approach: write the types out explicitly, or restructure that code.`;
 }
 
 // Odložené spuštění na kořen projektu: víc editů v jednom kroku (paralelní volání) = jedna kontrola.
@@ -142,23 +155,32 @@ const queues = new Map(); // root → { timer, waiters, c, running }
 const MANIFEST = /^(Cargo\.toml|package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|go\.mod|go\.sum|requirements\.txt|pyproject\.toml|Gemfile|Gemfile\.lock|composer\.json)$/i;
 
 export function autoCheck(file, o = {}) {
+  // Legacy callers still receive text. The guard consumes structured evidence
+  // so arbitrary compiler diagnostics can no longer mutate session state.
+  const result = (text, errors = null) => o.structured ? { text, errors } : text;
   if (MANIFEST.test(path.basename(String(file || '')))) {
-    return Promise.resolve('czek-guard: manifest changed; skipping inline check (dependency resolve is slow). The build will catch errors.');
+    return Promise.resolve(result('czek-guard: manifest changed; skipping inline check (dependency resolve is slow). The build will catch errors.'));
   }
   const c = (o.checkerFor || checkerFor)(file);
-  if (!c) return Promise.resolve('');
+  if (!c) return Promise.resolve(result(''));
   const delay = o.delay ?? 400;
   return new Promise((resolve) => {
     let q = queues.get(c.root);
     if (!q) { q = { waiters: [], timer: null, c }; queues.set(c.root, q); }
-    q.waiters.push(resolve);
+    q.waiters.push((text, errors) => resolve(result(text, errors)));
     clearTimeout(q.timer);
     q.timer = setTimeout(async () => {
       queues.delete(c.root);
-      const r = await (o.run || runCheck)(c, o.timeoutMs ?? 90000);
+      let r;
+      try { r = await (o.run || runCheck)(c, o.timeoutMs ?? 90000); } catch { r = null; }
       let text = report(c, r);
-      if (r && !r.timeout) text += stuckNote(c.root, parse(c.kind, r.out).errors);
-      q.waiters.forEach((w, i) => w(i === q.waiters.length - 1 ? text : (text ? `(czek-guard checked this together with the other edits in this step; the \`${c.label}\` result is on the last edit.)` : '')));
+      const diagnostics = conclusive(r) ? parse(c.kind, r.out).errors : [];
+      const errors = conclusive(r) && (diagnostics.length || r.code === 0) ? diagnostics.length : null;
+      if (errors !== null) text += stuckNote(c.root, diagnostics);
+      q.waiters.forEach((w, i) => {
+        if (i === q.waiters.length - 1) w(text, errors);
+        else w(text ? `(czek-guard grouped this with the other edits in this step; the \`${c.label}\` result is on the last edit.)` : '', null);
+      });
     }, delay);
   });
 }

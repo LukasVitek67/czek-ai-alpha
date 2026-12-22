@@ -76,11 +76,22 @@ export function blocks(out) {
     });
 }
 
+// tsc --pretty false uses either a global diagnostic or a file-prefixed
+// one (TypeScript formatDiagnostic); indented message-chain lines are not
+// separate diagnostics. Do not treat arbitrary mentions of TS codes as errors.
+const TS_GLOBAL_HEADER = /^(error|warning|message|suggestion) TS\d+: /;
+const TS_LOCATED_HEADER = /^(\S.*?)\([1-9]\d*,[1-9]\d*\): ((error|warning|message|suggestion) TS\d+: )/;
+function isTsError(line) {
+  const global = TS_GLOBAL_HEADER.exec(line);
+  if (global) return global[1] === 'error';
+  return TS_LOCATED_HEADER.exec(line)?.[3] === 'error';
+}
+
 /** Výstup kontroly → { errors: [...], warnings: n }. */
 export function parse(kind, out) {
   const lines = String(out || '').split(/\r?\n/);
   if (kind === 'tsc') {
-    return { errors: lines.filter((l) => /\): error TS\d+/.test(l)), warnings: 0 };
+    return { errors: lines.filter((l) => isTsError(l)), warnings: 0 };
   }
   if (/^\s*--> .+:\d+:\d+\s*$/m.test(String(out || ''))) { // plný formát rustc
     const bl = blocks(out);
@@ -139,11 +150,14 @@ export function report(c, r, maxLines = 50) {
 const STUCK_AFTER = 4;
 const history = new Map(); // identity kontroly (kořen + kompilátor) → { sig, n }
 export function stuckNote(root, errors, kind = 'cargo') {
-  const sig = errors.map((l) => l.replace(/:\d+:\d+:/, ':')).sort().join('\n');
+  const sig = errors.map((l) => kind === 'tsc'
+    ? (TS_GLOBAL_HEADER.test(l) ? l : l.replace(TS_LOCATED_HEADER, '$1: $2'))
+    : l.replace(/:\d+:\d+:/, ':')).sort().join('\n');
   const h = history.get(root);
   const n = errors.length && h && h.sig === sig ? h.n + 1 : 1;
   history.set(root, { sig, n });
   if (!errors.length || n < STUCK_AFTER) return '';
+  if (kind === 'tsc') return `\nThe same ${errors.length > 1 ? `${errors.length} diagnostic headlines have` : 'diagnostic headline has'} appeared in your last ${n} conclusive checks. Review the full TypeScript diagnostics, including nested messages, before trying another small variation. Check the configuration or API types and reconsider the approach.`;
   return `\nThe same ${errors.length > 1 ? `${errors.length} errors have` : 'error has'} survived your last ${n} conclusive checks, so the current approach does not work. Do not try another small variation. Read the full compiler message (note/help), check the real signature of the API you call${kind === 'cargo' ? ' (crate sources are under ~/.cargo/registry/src)' : ''}, then change the approach: write the types out explicitly, or restructure that code.`;
 }
 

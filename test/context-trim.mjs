@@ -3,6 +3,7 @@
 import assert from 'node:assert';
 import { compactSkillList, dropSkillIntro } from '../src/guard/skilllist.mjs';
 import { trimToolOutputs } from '../src/guard/trim.mjs';
+import { messageSessionID } from '../src/guard/acceptance.mjs';
 import { presetBlock } from '../src/guard/presets.mjs';
 
 // seznam skills
@@ -123,3 +124,75 @@ process.env.ZDARMA_SKILL_LIST = 'full';
 assert.equal(dropSkillIntro(joinedIntro), joinedIntro);
 delete process.env.ZDARMA_SKILL_LIST;
 console.log('skill intro boundaries: ok');
+
+const request = text => ({ info: { role: 'user' }, parts: [{ type: 'text', text }] });
+const partMessage = p => ({ info: { role: 'assistant' }, parts: [p] });
+const guide = (name, length = 4096) => {
+  const opening = '<skill_content name="' + name + '">\n# Skill: ' + name + '\n\n';
+  const closing = '\nKeep Czech CSV columns in the original order.\nBase directory for this skill: C:/demo/skills/' + name + '\n</skill_content>';
+  const content = opening + 'x'.repeat(length - opening.length - closing.length) + closing;
+  const p = tool('skill', 0, name);
+  p.state = { ...p.state, output: content, input: { name }, metadata: { name }, attachments: [] };
+  return p;
+};
+const manyReads = () => Array.from({ length: 5 }, (_, i) => partMessage(tool('read', 16000, 'recent-' + i)));
+const oldGuide = guide('old-task');
+const guideA = guide('a');
+const guideB = guide('b');
+const earlierGuide = guide('earlier');
+const guides = [request('Previous task'), partMessage(oldGuide), request('Current task'),
+  partMessage(earlierGuide), partMessage(guideA), partMessage(guideB), request('Pokra\u010duj, pros\u00edm.'),
+  request('[guard-owned continuation]'), ...manyReads()];
+const rGuides = trimToolOutputs(guides, 60000, { isInternal: text => text === '[guard-owned continuation]' });
+assert.equal(guides[4].parts[0], guideA, 'active guide A remains complete');
+assert.equal(guides[5].parts[0], guideB, 'active guide B remains complete');
+assert.match(guides[1].parts[0].state.output, /older skill output trimmed/);
+assert.match(guides[3].parts[0].state.output, /older skill output trimmed/, 'bounded reserve cannot retain a third guide');
+assert.ok(rGuides.saved > 0);
+const firstPass = guides.map(m => m.parts[0]);
+trimToolOutputs(guides, 60000, { isInternal: text => text === '[guard-owned continuation]' });
+assert.deepEqual(guides.map(m => m.parts[0]), firstPass, 'active preservation idempotent on model-facing copy');
+assert.equal(guideA.state.output.length, 4096, 'original history unchanged');
+
+const duplicate = guide('same');
+const recentGuide = guide('same');
+const duplicateHistory = [request('Current task'), partMessage(duplicate), ...manyReads(), partMessage(recentGuide)];
+trimToolOutputs(duplicateHistory, 60000);
+assert.match(duplicateHistory[1].parts[0].state.output, /older skill output trimmed/, 'recent reload supersedes old duplicate');
+assert.equal(duplicateHistory.at(-1).parts[0], recentGuide);
+const oldWithFile = guide('before-file');
+const withFile = [request('Current task'), partMessage(oldWithFile),
+  { info: { role: 'user' }, parts: [{ type: 'file', mime: 'text/plain', url: 'data:text/plain,fixture' }] }, ...manyReads()];
+trimToolOutputs(withFile, 60000);
+assert.match(withFile[1].parts[0].state.output, /older skill output trimmed/, 'attachment-only turn defines new context');
+for (const mutate of [
+  p => { p.state.time.compacted = 1; },
+  p => { p.state.metadata.truncated = true; },
+  p => { p.state.output = p.state.output.slice(0, -20); },
+  p => { p.state.attachments = [{ type: 'file', url: 'data:image/png;base64,fixture' }]; },
+]) {
+  const old = guide('same');
+  const latest = guide('same');
+  mutate(latest);
+  const history = [request('Current task'), partMessage(old), partMessage(latest), ...manyReads()];
+  trimToolOutputs(history, 60000);
+  assert.match(history[1].parts[0].state.output, /older skill output trimmed/, 'no superseded version protected');
+  if (!latest.state.time.compacted) assert.match(history[2].parts[0].state.output, /older skill output trimmed/, 'incomplete or attached skill not exempt');
+}
+const bigGuide = guide('same', 93000);
+const huge = [request('Current task'), partMessage(guide('same')), partMessage(bigGuide), ...manyReads()];
+trimToolOutputs(huge, 60000);
+for (const i of [1, 2]) assert.match(huge[i].parts[0].state.output, /older skill output trimmed/, 'oversize newest cannot promote older version');
+const smallBudget = [request('Current task'), partMessage(guide('budget')), ...manyReads()];
+trimToolOutputs(smallBudget, 16000);
+assert.match(smallBudget[1].parts[0].state.output, /older skill output trimmed/, 'reserve scales down to quarter of budget');
+console.log('active skill retention: ok');
+
+const sameSession = [{ info: { sessionID: 'session-a' } }, { info: { sessionID: 'session-a' } }];
+assert.equal(messageSessionID({}, sameSession), 'session-a');
+assert.equal(messageSessionID({}, [sameSession[0], { info: { sessionID: 'session-b' } }]), null);
+assert.equal(messageSessionID({}, [sameSession[0], { info: {} }]), null);
+assert.equal(messageSessionID({ sessionID: 'session-b' }, sameSession), null);
+assert.equal(messageSessionID({ sessionID: 'session-a' }, [{ info: {} }]), 'session-a');
+assert.equal(messageSessionID({}, []), null);
+console.log('owned guard note session scope: ok');

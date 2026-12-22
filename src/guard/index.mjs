@@ -35,6 +35,7 @@ import { zenTierRouter } from './zen-tiers.mjs';
 import { webCheck, webText, MAX_ROUNDS } from './webcheck.mjs';
 import { taskKind, isInternalPrompt, isQuestion } from './task-kind.mjs';
 import { editHints } from './edit-hint.mjs';
+import { isClaude55Plus, stripLegacyForClaude55, CLAUDE_55_PROFILE } from './claude55.mjs';
 
 // Úplný log czek-ai: každé rozhodnutí guardu (blok, přepis příkazu, poznámka modelu, kontrola po editu,
 // zastavení opakování, zkrácení kontextu) jako JSON řádek do souboru z CZEK_GUARD_LOG (nastaví czek-ai).
@@ -560,8 +561,11 @@ export const CzekGuard = async (ctx, options) => {
       }
     },
     // staré dlouhé výstupy nástrojů v dotazu zkrátit (trim.mjs), ať OpenCode nemusí shrnovat celou historii
+    // Claude 5.5+: neupravovat dřívější zprávy (validace preserved thinking -> HTTP 400 na Opus 5.6).
     'experimental.chat.messages.transform': async (input, output) => {
       const sid = input?.sessionID || output?.messages?.find?.((m) => m?.info?.sessionID)?.info?.sessionID;
+      const msgModel = output?.messages?.findLast?.((m) => m?.info?.modelID)?.info?.modelID;
+      if (isClaude55Plus(msgModel || lastModel.get(sid)?.modelID)) return;
       const guardNotes = (sid && guardSent.get(sid)) || [];
       acceptance(output?.messages, {
         isInternal: text => isInternalPrompt(text)
@@ -575,13 +579,24 @@ export const CzekGuard = async (ctx, options) => {
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)
     'experimental.chat.system.transform': async (input, output) => {
       if (!Array.isArray(output?.system) || isTitleRequest(output.system)) return;
+      const c55 = isClaude55Plus(input?.model?.modelID || input?.model?.id || lastModel.get(input?.sessionID)?.modelID);
+      if (c55) {
+        let stripped = 0;
+        for (let i = 0; i < output.system.length; i++) {
+          const r = stripLegacyForClaude55(output.system[i]);
+          if (r.removed.length) { output.system[i] = r.text; stripped += r.removed.length; }
+        }
+        if (stripped) glog('claude55', `Claude 5.5+ profil: odstraněno ${stripped} starých bloků/pravidel`, { session: input?.sessionID });
+      }
       let baseSaved = 0;
       for (let i = 0; i < output.system.length; i++) {
         output.system[i] = compactSkillList(output.system[i]);
         output.system[i] = dropSkillIntro(output.system[i]);
-        const lenBefore = output.system[i].length;
-        output.system[i] = basePromptTrim(output.system[i]);
-        if (output.system[i].length < lenBefore) baseSaved += lenBefore - output.system[i].length;
+        if (!c55) {
+          const lenBefore = output.system[i].length;
+          output.system[i] = basePromptTrim(output.system[i]);
+          if (output.system[i].length < lenBefore) baseSaved += lenBefore - output.system[i].length;
+        }
       }
       if (baseSaved && !baseTrimLogged) { baseTrimLogged = true; glog('baseprompt', `základní prompt OpenCode zkrácen o ${baseSaved} znaků (B6)`); }
       const elsewhere = input?.sessionID ? originNote(input.sessionID, opts.originsFile || process.env.CZEK_ORIGINS_FILE) : '';
@@ -628,6 +643,7 @@ export const CzekGuard = async (ctx, options) => {
         const rules = outputRules(a, extra, opts.presetsFile);
         if (rules) output.system.push(rules);
       }
+      if (c55) output.system.push(CLAUDE_55_PROFILE);
     },
     // Po kompresi se OpenCode ptá pluginu hookem experimental.compaction.autocontinue, jestli má vpravit
     // syntetickou user zprávu („The previous request exceeded the provider's size limit due to large media

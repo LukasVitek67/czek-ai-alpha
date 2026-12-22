@@ -1131,6 +1131,14 @@ async function recoverBlankNow(why, opts) {
   const reload = !reloadDidntHelp && await ocServerAlive();
   if (quitting || !ocWin || ocWin.isDestroyed() || it61AgentBusy(opencodeActivity())) return { ok: false, why: 'busy' };
   if (opts.isCurrent && !opts.isCurrent()) return { ok: false, why: 'stale' };
+  if (opts.confirmBlank) {
+    // The composer may have recovered while the server health check was pending.
+    let confirmed = false;
+    try { confirmed = await opts.confirmBlank(); } catch {}
+    if (!confirmed) return { ok: false, why: 'not-confirmed-blank' };
+    if (opts.isCurrent && !opts.isCurrent()) return { ok: false, why: 'stale' };
+    if (quitting || !ocWin || ocWin.isDestroyed() || it61AgentBusy(opencodeActivity())) return { ok: false, why: 'busy' };
+  }
   blankFixes.splice(0, blankFixes.length, ...recent, now);
   if (reload) {
     logLine('[opencode] prázdné okno →', why, frozen ? '→ renderer zmrazený → crash rendereru + root' : '→ znovu načíst stránku');
@@ -1389,13 +1397,17 @@ app.whenReady().then(() => {
         const active = () => settings.ocAutoRecover !== false && !quitting && ocWin === win && !win.isDestroyed();
         if (!active()) return;
         const wc = win.webContents;
-        const url = wc.getURL();
-        const isCurrent = () => active() && wc.getURL() === url;
-        const len = await ocProbeLen(wc);
-        // A probe belongs to one window and route; never reload a chat selected while it was pending.
-        if (isCurrent() && (len === 0 || len === -1 || len === -2)) {
-          return recoverBlank(len === -2 ? 'resume: renderer unresponsive' : 'resume: blank page', { isCurrent }).catch(() => {});
-        }
+        try {
+          const url = wc.getURL();
+          const isCurrent = () => active() && !wc.isDestroyed?.() && wc.getURL() === url;
+          // Let the persistent watchdog handle inconclusive or unresponsive probes.
+          if (await ocProbeLen(wc) === 0 && isCurrent()) {
+            return recoverBlank('resume: blank page', {
+              isCurrent,
+              confirmBlank: async () => await ocProbeLen(wc) === 0,
+            }).catch(() => {});
+          }
+        } catch { /* window changed or renderer unavailable */ }
       }, 15000);
     });
   } catch {}

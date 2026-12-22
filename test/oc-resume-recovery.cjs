@@ -47,3 +47,58 @@ test('a chat switch during server health check cancels reload or restart',async(
   assert.equal(result.why,'stale');assert.equal(calls,0);assert.equal(c.blankFixes.length,0);
  }
 });
+
+function resumeRecovery(){
+ const begin=src.indexOf('let blankRecoveryRunning =');
+ const end=src.indexOf("ipcMain.handle('oc:blank'",begin);
+ assert.ok(begin>=0&&end>begin);
+ const hooks=fixture(),c=hooks.c;
+ let healthReply,healthCalls=0,activity=false;
+ const actions=[];
+ Object.assign(c,{
+  blankFixes:[],ocLastFix:null,ocBlockLog:null,URL,
+  opencodeActivity:()=>activity,it61AgentBusy:value=>value,
+  ocServer:{url:'http://localhost:9000',busy:async()=>false,restart:async()=>{actions.push('restart');}},
+  it32ReloadDidntHelp:()=>false,ocServerAlive:()=>{healthCalls++;return new Promise(ok=>{healthReply=ok;});}
+ });
+ c.ocWin.webContents.reload=()=>actions.push('reload');
+ c.ocWin.loadURL=async()=>{actions.push('load');};
+ vm.runInNewContext(src.slice(begin,end),c);
+ return {...hooks,actions,health:alive=>healthReply(alive),healthCalls:()=>healthCalls,busy:()=>{activity=true;}};
+}
+const settle=()=>new Promise(setImmediate);
+
+test('resume cannot reload or restart after the composer reappears during the server check',async()=>{
+ for(const alive of [true,false]){
+  const x=resumeRecovery();x.resume();const run=x.tick();x.finish(0);await settle();
+  assert.equal(x.healthCalls(),1);x.health(alive);await settle();
+  if(x.count()===2)x.finish(1);
+  await run;
+  assert.deepEqual(x.actions,[]);assert.equal(x.count(),2);assert.equal(x.c.blankFixes.length,0);
+ }
+});
+test('resume sends an inconclusive first probe to the existing watchdog instead of starting recovery',async()=>{
+ for(const initial of [-1,-2]){
+  const x=resumeRecovery();x.resume();const run=x.tick();x.finish(initial);await settle();
+  if(x.healthCalls())x.health(true);
+  await run;
+  assert.equal(x.healthCalls(),0);assert.deepEqual(x.actions,[]);assert.equal(x.c.blankFixes.length,0);
+ }
+});
+test('resume still recovers a confirmed blank page on both live-server and offline-server branches',async()=>{
+ for(const alive of [true,false]){
+  const x=resumeRecovery();x.resume();const run=x.tick();x.finish(0);await settle();
+  x.health(alive);await settle();if(x.count()===2)x.finish(0);await run;
+  assert.deepEqual(x.actions,alive?['reload']:['restart','load']);
+  assert.equal(x.count(),2);assert.equal(x.c.blankFixes.length,1);
+ }
+});
+test('resume cancels if the confirmation is unknown, the route changes or model activity starts',async()=>{
+ const alterations=[x=>x.finish(-2),x=>{x.move('/other-chat');x.finish(0);},
+  x=>{x.c.settings.ocAutoRecover=false;x.finish(0);},x=>{x.busy();x.finish(0);}];
+ for(const alter of alterations){
+  const x=resumeRecovery();x.resume();const run=x.tick();x.finish(0);await settle();
+  x.health(true);await settle();if(x.count()===2)alter(x);await run;
+  assert.deepEqual(x.actions,[]);assert.equal(x.count(),2);assert.equal(x.c.blankFixes.length,0);
+ }
+});

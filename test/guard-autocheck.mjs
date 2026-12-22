@@ -540,3 +540,87 @@ assert.match(rustBound,/inspect full diagnostics if needed/);
 const tinyDiagnostic=report(nestedChecker,{code:2,out:'src/a.ts(2,3): error TS2322: short error'});
 assert.match(tinyDiagnostic,/src\/a\.ts\(2,3\): error TS2322: short error\nFix ALL/);
 console.log('bounded compiler display without changing evidence: ok');
+
+// Exercise actual plugin hooks without creating fixtures or running programs.
+const { CzekGuard }=await import('../src/guard/index.mjs');
+const { Guard }=await import('../src/guard/guard-core.mjs');
+const { default: noteFs }=await import('node:fs');
+const { default: noteOs }=await import('node:os');
+const { footYearCheck }=await import('../src/guard/footyear.mjs');
+const noteRoot=path.resolve('fixture-literal-guard');
+const literalTokens=['$$','$&','$'+String.fromCharCode(96),"$'",'$1','$<name>'].join(' ');
+const htmlPath=path.join(noteRoot,"cash-$$-$&-$"+String.fromCharCode(96)+"-$'.html");
+const fakeTmp=path.join(noteRoot,'tmp-$&-$$');
+const fakeLogDir=path.join(fakeTmp,'czek-run');
+const oldNoteFns={existsSync:noteFs.existsSync,statSync:noteFs.statSync,readFileSync:noteFs.readFileSync,readdirSync:noteFs.readdirSync,mkdirSync:noteFs.mkdirSync,spawn:childProcess.spawn,tmpdir:noteOs.tmpdir};
+const prevGuardLog=process.env.CZEK_GUARD_LOG;
+const noteOpts={turnEdits:1,repeat:100,lazy:false,background:false,css:false,search:false,look:false,design:false,photos:false,brainstorm:false,cloneSite:false,browser:false,webai:false,codemode:false,presets:false,webCheck:false};
+const noteClient={session:{promptAsync:async()=>({})}};
+const closing='\n</system-reminder>';
+let fakeCompilerOutput='',fakeSpawns=0;
+try {
+  delete process.env.CZEK_GUARD_LOG;
+  noteOs.tmpdir=()=>fakeTmp;
+  noteFs.readdirSync=(p,...a)=>p===fakeLogDir?[]:oldNoteFns.readdirSync(p,...a);
+  noteFs.mkdirSync=(p,...a)=>{if(p===fakeLogDir)return;throw new Error('unexpected mkdir in note fixture');};
+  noteFs.existsSync=p=>p===path.join(noteRoot,'tsconfig.json')||p===path.join(noteRoot,'node_modules','typescript','bin','tsc')||oldNoteFns.existsSync(p);
+  noteFs.statSync=(p,...a)=>p===htmlPath?{size:40}:oldNoteFns.statSync(p,...a);
+  noteFs.readFileSync=(p,...a)=>p===htmlPath?'<footer>© 2020 Demo</footer>':oldNoteFns.readFileSync(p,...a);
+  childProcess.spawn=()=>{
+    fakeSpawns++;
+    const child=new EventEmitter();
+    child.stdout=new EventEmitter();child.stderr=new EventEmitter();
+    queueMicrotask(()=>{child.stdout.emit('data',Buffer.from(fakeCompilerOutput));child.emit('close',2,null);});
+    return child;
+  };
+  syncBuiltinESMExports();
+  const plugin=await CzekGuard({directory:noteRoot,client:noteClient},noteOpts);
+  const filePath=path.join(noteRoot,'src','a.ts');
+  const args={filePath,content:'export const x=1;'};
+  async function runNote(h,tool,id,params) {
+    const input={tool,sessionID:id,callID:'call-'+id};
+    await h['tool.execute.before'](input,{args:params});
+    const output={output:'Tool completed',metadata:{},title:'fixture'};
+    await h['tool.execute.after'](input,output);
+    return output.output;
+  }
+  fakeCompilerOutput='src/a.ts(1,1): error TS2322: literal '+literalTokens;
+  const expectedReport=report({root:noteRoot,kind:'tsc',label:'tsc --noEmit'},{code:2,out:fakeCompilerOutput});
+  const baseNote=new Guard(noteOpts).after('write',args,'Tool completed');
+  assert.ok(baseNote.includes('You have changed'));
+  const joined=await runNote(plugin,'write','literal-compiler-combined',args);
+  assert.equal(joined,'Tool completed'+baseNote.slice(0,-closing.length)+'\n'+expectedReport+closing,
+     'compiler replacement syntax must survive exactly, without repeating the prior note');
+  const quietOpts={...noteOpts,turnEdits:100};
+  const quietPlugin=await CzekGuard({directory:noteRoot,client:noteClient},quietOpts);
+  const onlyCompiler=await runNote(quietPlugin,'write','literal-compiler-alone',args);
+  assert.equal(onlyCompiler,'Tool completed\n\n<system-reminder>\n'+expectedReport+closing);
+  fakeCompilerOutput='src/a.ts(1,1): error TS2322: '+('$'+String.fromCharCode(96)+' ').repeat(100);
+  const bigReport=report({root:noteRoot,kind:'tsc',label:'tsc --noEmit'},{code:2,out:fakeCompilerOutput});
+  const bigJoined=await runNote(plugin,'write','literal-compiler-repeated',args);
+  assert.equal(bigJoined,'Tool completed'+baseNote.slice(0,-closing.length)+'\n'+bigReport+closing);
+  assert.equal(fakeSpawns,3,'only mocked compiler invocations');
+  const htmlArgs={filePath:htmlPath,content:'<footer>© 2020 Demo</footer>'};
+  const htmlBase=new Guard(noteOpts).after('write',htmlArgs,'Tool completed');
+  const fy=footYearCheck({tool:'write',file:htmlPath,session:'fixture',seen:new Set()});
+  assert.ok(fy.includes("cash-$$-$&-$"));
+  const htmlJoined=await runNote(plugin,'write','literal-footyear',htmlArgs);
+  assert.equal(htmlJoined,'Tool completed'+htmlBase.slice(0,-closing.length)+'\n'+fy+closing);
+  const bgOpts={...noteOpts,background:true,repeat:1,turnEdits:100};
+  const bgPlugin=await CzekGuard({directory:noteRoot,client:noteClient},bgOpts);
+  const bgResult=await runNote(bgPlugin,'bash','literal-background',{command:'npm run dev',workdir:noteRoot});
+  // The actual rewritten background command contains a polling sleep, so the
+  // core guard returns no additional note on this path. Exercise its standalone
+  // wrapper rather than pretending a combined background note occurred.
+  assert.match(bgResult,/czek-guard ran this long-running command in the background/);
+  assert.ok(bgResult.includes('tmp-$&-$$/czek-run/'),'log path remains literal');
+  assert.equal(bgResult.split('</system-reminder>').length-1,1);
+  assert.equal(fakeSpawns,3,'no bash or real subprocess executed');
+} finally {
+  noteFs.existsSync=oldNoteFns.existsSync;noteFs.statSync=oldNoteFns.statSync;
+  noteFs.readFileSync=oldNoteFns.readFileSync;noteFs.readdirSync=oldNoteFns.readdirSync;
+  noteFs.mkdirSync=oldNoteFns.mkdirSync;childProcess.spawn=oldNoteFns.spawn;noteOs.tmpdir=oldNoteFns.tmpdir;
+  if(prevGuardLog===undefined)delete process.env.CZEK_GUARD_LOG;else process.env.CZEK_GUARD_LOG=prevGuardLog;
+  syncBuiltinESMExports();
+}
+console.log('literal composed guard reminders: ok');

@@ -141,6 +141,39 @@ function logLine(...parts) {
   } catch {}
 }
 function watchWindow(w, name) {
+  const wc = w.webContents;
+  let bootstrapCheck = null;
+  const cancelBootstrap = () => {
+    if (!bootstrapCheck) return;
+    clearTimeout(bootstrapCheck.timer);
+    bootstrapCheck = null;
+  };
+  if (name === 'opencode') {
+    // Includes same-URL reloads and SPA navigation. Subframes do not own the chat.
+    wc.on('did-start-navigation', (details, _url, _inPlace, isMainFrame) => {
+      if (details?.isMainFrame ?? isMainFrame) cancelBootstrap();
+    });
+    wc.on('destroyed', cancelBootstrap);
+  }
+  const scheduleBootstrap = () => {
+    const active = () => settings.ocAutoRecover !== false && !quitting && ocWin === w && !w.isDestroyed() && !wc.isDestroyed();
+    if (!active() || bootstrapCheck) return;
+    const url = wc.getURL();
+    const check = {};
+    bootstrapCheck = check;
+    const isCurrent = () => active() && bootstrapCheck === check && wc.getURL() === url && !wc.isLoadingMainFrame();
+    check.timer = setTimeout(async () => {
+      try {
+        if (isCurrent() && await ocProbeLen(wc) === 0 && isCurrent()) {
+          await recoverBlank('bootstrap selhal', {
+            isCurrent,
+            confirmBlank: async () => await ocProbeLen(wc) === 0,
+          });
+        }
+      } catch { /* window changed or renderer unavailable */ }
+      finally { if (bootstrapCheck === check) bootstrapCheck = null; }
+    }, 6000);
+  };
   w.webContents.on('render-process-gone', (_e, d) => { logLine(`[${name}] renderer gone`, d); if (name === 'opencode') recoverOpencodeGone(d && d.reason); });
   w.webContents.on('did-fail-load', (_e, code, desc, url) => logLine(`[${name}] did-fail-load`, code, desc, url));
   w.webContents.on('preload-error', (_e, p, err) => logLine(`[${name}] preload-error`, p, err?.stack || String(err)));
@@ -152,7 +185,7 @@ function watchWindow(w, name) {
     else if (fullLog) fullLog.write(name, 'console', `Konzole okna ${name} (${lv}): ${m}`, { level: lv, message: String(m), line: e?.lineNumber, source: e?.sourceId });
     if (name === 'opencode') recoverOpencode(m); // jednorázový reload okna po pádu markdown workeru
     // 27. 11.: po probuzení PC bez sítě „Failed to finish bootstrap instance“ → web zůstal bílý (uživatel: „neloaduje ui“)
-    if (name === 'opencode' && /Failed to finish bootstrap instance/i.test(String(m))) setTimeout(() => recoverBlank('bootstrap selhal').catch(() => {}), 6000);
+    if (name === 'opencode' && /Failed to finish bootstrap instance/i.test(String(m))) scheduleBootstrap();
   });
   w.webContents.on('did-navigate', (_e, url) => { if (fullLog) fullLog.write(name, 'navigate', `Okno ${name} načetlo ${url}`, { url }); });
   w.webContents.on('did-navigate-in-page', (_e, url) => { if (fullLog) fullLog.write(name, 'navigate', `Okno ${name} přešlo na ${url}`, { url }); });

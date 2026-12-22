@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {acceptance} from '../src/guard/acceptance.mjs';
+import {acceptance,isContinuation} from '../src/guard/acceptance.mjs';
 const ask=(text='Implement a feature')=>({info:{role:'user'},parts:[{type:'text',text}]});
 const tool=(tool,input={},exit,output='ok')=>({info:{role:'assistant'},parts:[{type:'tool',tool,state:{input,status:'completed',metadata:{exit},output}}]});
 const shell=(command,exit,output,workdir)=>tool('bash',{command,workdir},exit,output);
@@ -113,3 +113,21 @@ assert.match(result(ask(),shell('npm test',0,'No test files found'),shell('npm t
 assert.match(result(ask(),shell('npm test','1','Process exited')),/failed without/);
 assert.equal(result(ask(),fail,shell('npm test','0','3 passing')),'3 passing');
 assert.match(result(ask(),shell('npm test',0,'   1 failing')),/failed without/);
+
+const requested = ask('Oprav export a ulož stav.\n1. Exportuj české názvy\n2. Zachovej data po obnovení');
+for (const followUp of [
+ 'Pokra\u010duj pros\u00edm.', 'Pokra\u010duj, pros\u00edm!', 'Pros\u00edm, pokra\u010duj d\u00e1l.',
+ 'Keep going, please.', 'Continue with the request please\u2026', 'Please, carry on.',
+]) {
+ const review = result(requested,fail,ask(followUp),edit,build);
+ assert.match(review,/failed without/,followUp);
+ assert.match(review,/all 2 list items/,followUp);
+ assert.match(review,/reopening and reading it back/,followUp);
+}
+for (const followUp of [
+ 'Pokra\u010duj pros\u00edm jen vysv\u011btlen\u00edm.', 'Pokra\u010duj, pros\u00edm, ale bez exportu.',
+ 'Please continue with a different task.', 'Keep going, please skip the database.', 'Pokra\u010duj?',
+]) {
+ assert.equal(isContinuation(followUp),false,followUp);
+ assert.doesNotMatch(result(requested,fail,ask(followUp),edit,build),/failed without|all 2 list items/,followUp);
+}

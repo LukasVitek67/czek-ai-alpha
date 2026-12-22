@@ -22,7 +22,10 @@ const criteria = [
 const clip = s => Array.from(String(s).replace(/[<>\x00-\x1f]/g,' ')).slice(0,96).join('');
 // Only carry a request across a continuation that adds no new instructions.
 export function isContinuation(text) {
-  return /^(?:(?:please\s+)?(?:continue|keep going|go on|carry on)(?:\s+(?:with (?:it|the (?:task|request))|from where you left off|working))?|(?:pros[ií]m\s+)?(?:pokra[cč]uj(?:te)?(?:\s+d[aá]l)?|pracuj d[aá]l|jedeme d[aá]l|d[aá]l))[\s.!…]*$/iu.test(text.trim());
+  const say = text.trim();
+  const en = /^(?:please(?:,\s*|\s+))?(?:continue|keep going|go on|carry on)(?:\s+(?:with (?:it|the (?:task|request))|from where you left off|working))?(?:(?:\s*,\s*|\s+)please)?[\s.!\u2026]*$/iu;
+  const cs = /^(?:pros[i\u00ed]m(?:,\s*|\s+))?(?:pokra[c\u010d]uj(?:te)?(?:\s+d[a\u00e1]l)?|pracuj d[a\u00e1]l|jedeme d[a\u00e1]l|d[a\u00e1]l)(?:(?:\s*,\s*|\s+)pros[i\u00ed]m)?[\s.!\u2026]*$/iu;
+  return en.test(say) || cs.test(say);
 }
 function requestIn(messages, end, isInternal) {
   for (let i = end - 1; i >= 0; i--) {

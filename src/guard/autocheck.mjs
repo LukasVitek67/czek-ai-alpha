@@ -137,19 +137,47 @@ export function report(c, r, maxLines = 50) {
 
 // Stejné chyby po sobě (bez čísel řádků/sloupců – edity je posouvají) → model zkouší drobné obměny dokola.
 const STUCK_AFTER = 4;
-const history = new Map(); // kořen projektu → { sig, n }
-export function stuckNote(root, errors) {
+const history = new Map(); // identity kontroly (kořen + kompilátor) → { sig, n }
+export function stuckNote(root, errors, kind = 'cargo') {
   const sig = errors.map((l) => l.replace(/:\d+:\d+:/, ':')).sort().join('\n');
   const h = history.get(root);
   const n = errors.length && h && h.sig === sig ? h.n + 1 : 1;
   history.set(root, { sig, n });
   if (!errors.length || n < STUCK_AFTER) return '';
-  return `\nThe same ${errors.length > 1 ? `${errors.length} errors have` : 'error has'} survived your last ${n} conclusive checks, so the current approach does not work. Do not try another small variation. Read the full compiler message (note/help), check the real signature of the API you call (crate sources are under ~/.cargo/registry/src), then change the approach: write the types out explicitly, or restructure that code.`;
+  return `\nThe same ${errors.length > 1 ? `${errors.length} errors have` : 'error has'} survived your last ${n} conclusive checks, so the current approach does not work. Do not try another small variation. Read the full compiler message (note/help), check the real signature of the API you call${kind === 'cargo' ? ' (crate sources are under ~/.cargo/registry/src)' : ''}, then change the approach: write the types out explicitly, or restructure that code.`;
 }
 
 // Odložené spuštění na kořen projektu: víc editů v jednom kroku (paralelní volání) = jedna kontrola.
 // Celý výsledek dostane poslední edit, ostatní jen krátkou větu.
-const queues = new Map(); // root → { timer, waiters, c, running }
+const queues = new Map(); // checker identity → { timer, waiters }
+
+// Cargo and tsc can use the same directory but neither verifies the other.
+const checkerIdentity = c => JSON.stringify([c.root, c.kind]);
+
+// Session state records confirmed diagnostics independently for each checker
+// and project. A clean result clears only that exact scope.
+export class CompilerEvidence {
+  #sessions = new Map();
+  record(session, checked) {
+    const { checker, errors } = checked || {};
+    if (typeof session !== 'string' || !session || typeof checker !== 'string' || !checker ||
+        !Number.isInteger(errors) || errors < 0) return;
+    let scopes = this.#sessions.get(session);
+    if (errors === 0) {
+      scopes?.delete(checker);
+      if (scopes?.size === 0) this.#sessions.delete(session);
+      return;
+    }
+    if (!scopes) this.#sessions.set(session, scopes = new Map());
+    scopes.set(checker, errors);
+  }
+  count(session) {
+    let count = 0;
+    for (const errors of this.#sessions.get(session)?.values() || []) count += errors;
+    return count;
+  }
+  clear(session) { this.#sessions.delete(session); }
+}
 
 // Manifesty závislostí: přeložení po jejich změně trvá 80–90 s (znovu se řeší celý strom), tak se nespouští.
 const MANIFEST = /^(Cargo\.toml|package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|go\.mod|go\.sum|requirements\.txt|pyproject\.toml|Gemfile|Gemfile\.lock|composer\.json)$/i;
@@ -157,29 +185,34 @@ const MANIFEST = /^(Cargo\.toml|package\.json|package-lock\.json|pnpm-lock\.yaml
 export function autoCheck(file, o = {}) {
   // Legacy callers still receive text. The guard consumes structured evidence
   // so arbitrary compiler diagnostics can no longer mutate session state.
-  const result = (text, errors = null) => o.structured ? { text, errors } : text;
+  const result = (text, errors = null, checker = null) => o.structured ? { text, errors, checker } : text;
   if (MANIFEST.test(path.basename(String(file || '')))) {
     return Promise.resolve(result('czek-guard: manifest changed; skipping inline check (dependency resolve is slow). The build will catch errors.'));
   }
   const c = (o.checkerFor || checkerFor)(file);
   if (!c) return Promise.resolve(result(''));
   const delay = o.delay ?? 400;
+  const key = checkerIdentity(c);
   return new Promise((resolve) => {
-    let q = queues.get(c.root);
-    if (!q) { q = { waiters: [], timer: null, c }; queues.set(c.root, q); }
-    q.waiters.push((text, errors) => resolve(result(text, errors)));
+    let q = queues.get(key);
+    if (!q) { q = { waiters: [], timer: null }; queues.set(key, q); }
+    const owner = typeof o.owner === 'string' && o.owner ? o.owner : null;
+    q.waiters.push({ owner, deliver: (text, errors) => resolve(result(text, errors, key)) });
     clearTimeout(q.timer);
     q.timer = setTimeout(async () => {
-      queues.delete(c.root);
+      queues.delete(key);
       let r;
       try { r = await (o.run || runCheck)(c, o.timeoutMs ?? 90000); } catch { r = null; }
       let text = report(c, r);
       const diagnostics = conclusive(r) ? parse(c.kind, r.out).errors : [];
       const errors = conclusive(r) && (diagnostics.length || r.code === 0) ? diagnostics.length : null;
-      if (errors !== null) text += stuckNote(c.root, diagnostics);
+      if (errors !== null) text += stuckNote(key, diagnostics, c.kind);
+      // Share one actual compiler run across affected sessions, but never
+      // discard the result of an earlier owner just because another joined.
+      const lastByOwner = new Map(q.waiters.map((w, i) => [w.owner, i]));
       q.waiters.forEach((w, i) => {
-        if (i === q.waiters.length - 1) w(text, errors);
-        else w(text ? `(czek-guard grouped this with the other edits in this step; the \`${c.label}\` result is on the last edit.)` : '', null);
+        if (i === lastByOwner.get(w.owner)) w.deliver(text, errors);
+        else w.deliver(text ? `(czek-guard grouped this with the other edits in this step; the \`${c.label}\` result is on the last edit.)` : '', null);
       });
     }, delay);
   });

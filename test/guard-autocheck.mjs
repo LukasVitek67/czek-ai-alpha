@@ -390,3 +390,53 @@ for(let i=1;i<=4;i++){
   assert.equal(stuckNote('fixture-ts-located-message-changes',[`src/a.ts(${i},1): error TS2322: got path:${i}:4: mismatch`],'tsc'),'');
 }
 console.log('global TypeScript diagnostics and location-only streak signatures: ok');
+
+// tsc non-pretty diagnostics flatten nested causes into indented lines.
+const nestedTs = [
+  'src/widget.ts(12,5): error TS2322: Type A is not assignable to type B.',
+  "  Types of property 'config' are incompatible.",
+  "    Type 'string' is not assignable to type 'number'.",
+  'warning TS9999: non-error boundary',
+  '  WARNING_DETAIL_MUST_NOT_LEAK',
+  'error TS2200: The types of inputs are incompatible.',
+  '  GLOBAL_DETAIL',
+  '  src/quoted.ts(3,4): error TS1234: nested text, not an independent error',
+  'ordinary non-diagnostic boundary',
+  '  UNRELATED_DETAIL_MUST_NOT_LEAK',
+  'src/widget.ts(12,5): error TS2322: Type A is not assignable to type B.',
+  '  DIFFERENT_CAUSE_FOR_DUPLICATE_HEADLINE',
+  '',
+  '  AFTER_BLANK_MUST_NOT_LEAK'
+].join('\r\n');
+const nestedChecker={root:'fixture-ts-nested',kind:'tsc',label:'tsc --noEmit'};
+assert.equal(parse('tsc',nestedTs).errors.length,3);
+const nestedReport=report(nestedChecker,{code:2,out:nestedTs});
+assert.match(nestedReport,/3 errors remain:/);
+assert.match(nestedReport,/Error #1:\n  Types of property 'config' are incompatible\.\n    Type 'string' is not assignable to type 'number'/);
+assert.match(nestedReport,/Error #2:\n  GLOBAL_DETAIL\n  src\/quoted\.ts/);
+assert.match(nestedReport,/Error #3:\n  DIFFERENT_CAUSE_FOR_DUPLICATE_HEADLINE/);
+assert.doesNotMatch(nestedReport,/MUST_NOT_LEAK/);
+const firstOnly=report(nestedChecker,{code:2,out:nestedTs},1);
+assert.match(firstOnly,/Error #1:/);
+assert.doesNotMatch(firstOnly,/Error #2:|GLOBAL_DETAIL|DIFFERENT_CAUSE/);
+const nestedPartial=report(nestedChecker,{code:null,signal:'SIGTERM',out:nestedTs});
+assert.match(nestedPartial,/incomplete compiler evidence/i);
+assert.match(nestedPartial,/GLOBAL_DETAIL/);
+assert.doesNotMatch(nestedPartial,/Fix ALL|You do not need to run/i);
+const boundedNested=Array.from({length:5},(_,i)=>[
+  `src/a.ts(${i+1},1): error TS2322: short header`,
+  '  '+ 'x'.repeat(509)+'😀TAIL_NOT_PRESENT',
+  ...Array.from({length:20},(_,j)=>'  '+`detail-${i}-${j} `+'y'.repeat(300))
+].join('\n')).join('\n');
+const limited=report(nestedChecker,{code:2,out:boundedNested});
+assert.match(limited,/5 errors remain:/);
+assert.match(limited,/Error #1:/);
+assert.match(limited,/Error #3:/);
+assert.doesNotMatch(limited,/Error #4:|TAIL_NOT_PRESENT|detail-0-19/);
+assert.match(limited,/omitted/i);
+assert.ok(limited.length<7500,'nested detail must have a bounded total size');
+assert.equal(limited.isWellFormed(),true,'clipping must not split a surrogate pair');
+const nestedRun=await autoCheck('src/widget.ts',{checkerFor:()=>nestedChecker,run:async()=>({code:2,out:nestedTs}),delay:0,structured:true});
+assert.equal(nestedRun.errors,3);
+assert.match(nestedRun.text,/DIFFERENT_CAUSE_FOR_DUPLICATE_HEADLINE/);
+console.log('bounded TypeScript nested diagnostic details: ok');

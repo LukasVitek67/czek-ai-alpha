@@ -107,6 +107,48 @@ const DETAIL_MAX_ERRORS = 8;
 const DETAIL_BLOCKS = 3;
 const DETAIL_LINES = 90;
 
+// Non-pretty TypeScript flattens child diagnostics using two ASCII spaces
+// per nesting level. Keep limited adjacent child lines for displayed errors,
+// by occurrence (identical headlines can have different underlying causes).
+const TS_DETAIL_LINES = 12;
+const TS_DETAIL_UNITS = 2048;
+const TS_DETAIL_LINE_UNITS = 512;
+function tsNestedDetails(out, shownCount) {
+  const selected = [];
+  let index = 0, current = null;
+  for (const line of String(out || '').split(/\r?\n/)) {
+    if (isTsError(line)) {
+      index++;
+      if (index > shownCount) break;
+      current = { index, lines: [], units: 0, omitted: false };
+      continue;
+    }
+    // A warning, another diagnostic category, blank line or unrelated log
+    // terminates ownership. Never promote an indented child to a new error.
+    if (!current || !/^ {2}.*\S/.test(line)) { current = null; continue; }
+    if (!current.lines.length) {
+      if (selected.length >= DETAIL_BLOCKS) { current = null; continue; }
+      selected.push(current);
+    }
+    const separator = current.lines.length ? 1 : 0;
+    const available = Math.min(TS_DETAIL_LINE_UNITS, TS_DETAIL_UNITS - current.units - separator);
+    if (current.lines.length >= TS_DETAIL_LINES || available <= 0) {
+      current.omitted = true;
+      continue;
+    }
+    let text = line;
+    if (line.length > available) {
+      text = line.slice(0, available - 1).replace(/[\uD800-\uDBFF]$/, '') + '…';
+      current.omitted = true;
+    }
+    current.lines.push(text);
+    current.units += separator + text.length;
+  }
+  if (!selected.length) return '';
+  return '\nSelected TypeScript nested diagnostic details (bounded excerpts):\n' +
+    selected.map(b => `Error #${b.index}:\n${b.lines.join('\n')}${b.omitted ? '\n  … additional detail omitted' : ''}`).join('\n');
+}
+
 // An OS signal produces code=null. No valid numeric exit means no completed check.
 function conclusive(r) {
   return r != null && !r.timeout && Number.isInteger(r.code) && r.signal == null && typeof r.out === 'string';
@@ -142,6 +184,7 @@ export function report(c, r, maxLines = 50) {
     for (const b of bl) { if (pick.length >= DETAIL_BLOCKS || (pick.length && total + b.lines > DETAIL_LINES)) break; pick.push(rel(b.text)); total += b.lines; }
     detail = `\nFull compiler message${pick.length > 1 ? 's' : ''}${pick.length < bl.length ? ` for the first ${pick.length}` : ''} (the note/help lines often say exactly what to change):\n${pick.join('\n\n')}`;
   }
+  if (c.kind === 'tsc' && errors.length <= DETAIL_MAX_ERRORS) detail = tsNestedDetails(r.out, shown.length);
   if (incomplete) return `${stopped} ${errors.length} error(s) observed in partial output:\n${shown.join('\n')}${more}${detail}\nThis is incomplete compiler evidence. Recheck if permitted before calling this done.`;
   return `czek-guard ran \`${c.label}\` after this edit (you do not need to run it yourself). ${errors.length} error${errors.length > 1 ? 's' : ''} remain${errors.length > 1 ? '' : 's'}:\n${shown.join('\n')}${more}${detail}\nFix ALL of them in your next response: call the edit tool several times in that one response (one call per error), not one edit per response.`;
 }

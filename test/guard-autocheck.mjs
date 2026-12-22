@@ -353,3 +353,40 @@ const retained=await Promise.all([
 assert.equal(sameOwnerCalls,1);
 assert.deepStrictEqual(retained.map(r=>r.errors),[2,null]);
 console.log('abandoned compiler owners do not affect checking or history: ok');
+
+// Non-pretty tsc emits global diagnostics as well as located diagnostics.
+const tsGlobalA = "error TS18003: No inputs were found in config file 'tsconfig.json'.";
+const tsGlobalB = "error TS5023: Unknown compiler option 'noEmitt'.";
+const tsLocated = "packages/(legacy)/src/main.ts(2,3): error TS2322: Type 'string' is not assignable to type 'number'.";
+const tsWindows = "C:\\Work Space\\src\\a.tsx(42,1): error TS2304: Cannot find name 'x'.";
+const tsJson = "tsconfig.json(1,2): error TS5023: Unknown compiler option 'foo'.";
+const tsMalformed = [
+  'log): error TS123fake', '  src/a.ts(2,3): error TS2322: nested quoted output',
+  'src/a.ts(2,3): error TS123fake', 'src/a.ts(2,3): error TS123',
+  'log: error TS18003: a quoted diagnostic', 'warning TS5023: not an error',
+  'warning TS1234: mentions src/a.ts(2,3): error TS2322: quoted',
+  'src/a.ts(1,2): warning TS1234: mentions src/b.ts(2,3): error TS2322: quoted',
+  'src/a.ts(0,3): error TS2322: invalid line'
+];
+assert.deepEqual(parse('tsc',[tsGlobalA,tsGlobalB,tsLocated,tsWindows,tsJson,...tsMalformed].join('\r\n')).errors,
+  [tsGlobalA,tsGlobalB,tsLocated,tsWindows,tsJson]);
+const tsScope={root:'fixture-ts-global',kind:'tsc',label:'tsc --noEmit'};
+const tsInline=out=>autoCheck('src/main.ts',{checkerFor:()=>tsScope,run:async()=>({code:2,out}),delay:0,structured:true});
+assert.equal((await tsInline(tsGlobalA)).errors,1);
+assert.match((await tsInline(tsGlobalB)).text,/1 error remains:/);
+assert.equal((await tsInline(tsMalformed.join('\n'))).errors,null);
+const tsStreakScope='fixture-ts-moving-lines';
+for(let i=1;i<=4;i++){
+  const line=tsLocated.replace('(2,3)',`(${i+10},${i+2})`);
+  const note=stuckNote(tsStreakScope,[line],'tsc');
+  if(i<4) assert.equal(note,'');
+  else assert.match(note,/last 4 conclusive checks/);
+}
+assert.equal(stuckNote(tsStreakScope,[tsLocated.replace('packages/(legacy)','other')],'tsc'),'');
+assert.equal(stuckNote(tsStreakScope,[],'tsc'),'');
+for(let i=1;i<=4;i++){
+  // Numeric coordinates in the actual message are meaningful, even for global diagnostics.
+  assert.equal(stuckNote('fixture-ts-message-changes',[`error TS5023: Unknown compiler option 'a(${i},1): error TS1234: b'.`],'tsc'),'');
+  assert.equal(stuckNote('fixture-ts-located-message-changes',[`src/a.ts(${i},1): error TS2322: got path:${i}:4: mismatch`],'tsc'),'');
+}
+console.log('global TypeScript diagnostics and location-only streak signatures: ok');

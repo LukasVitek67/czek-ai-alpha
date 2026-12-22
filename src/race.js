@@ -33,8 +33,14 @@ const isSmall = (m) => SMALL_RE.test(String(m || ''));
 const STRONG_TIERS = /^zdarma-(?:max|high)$/;
 const GRACE_SMALL_MS = 12000;
 const GRACE_SKILL_MS = 6000; // model prokazatelně lepší v oboru, který uživatel dělá (src/modelSkills.js)
-// Strop délky promptu známý z bezplatného API: Pollinations Classic API odmítne vše nad 16 000 znaků až po ~14 s streamu.
-const hardCharLimit = (m) => (/^(?:z-)?pollinations\/openai-fast$/i.test(String(m || '')) ? 15500 : Infinity);
+// Strop délky promptu známý z bezplatného API: Pollinations Classic API odmítne vše nad 16 000 znaků až po ~14 s streamu,
+// Groq free tier má tvrdý strop 6–12 tis. tokenů/požadavek (413 Request too large u delších agentních relací).
+const hardCharLimit = (m) => {
+  const s = String(m || '');
+  if (/^(?:z-)?pollinations\/openai-fast$/i.test(s)) return 15500;
+  if (/^(?:z-)?groq\//i.test(s)) return 36000;
+  return Infinity;
+};
 const PROMPT_TOO_BIG_RE = /^HTTP 413\b|\[413\]|too large|prompt (?:is )?(?:too long|longer than)|exceeds (?:the )?max(?:imum)? (?:input |prompt |context )?length|context[._ ]length|maximum context/i;
 const FIRST_OUTPUT_MS = 45000; // stejně jako limit OmniRoute na první odpověď
 const RESERVE = 4; // náhradníků za vypadlé
@@ -384,8 +390,15 @@ function createRaceProxy(o) {
   // model → délka nejmenšího dotazu, který odmítl jako moc velký (413): delší už mu neposílat (Groq 8–30 tis. tokenů,
   // kroky agenta mají 40–80 tis.; dřív zpátky do závodu po každých 10 minutách)
   const tooBig = new Map();
-  // modely, které u poskytovatele odmítly dotaz s nástroji (422 „needs tool calling…“) → přeskočit jen u dotazů s nástroji
-  const noTools = new Set();
+  // modely, které u poskytovatele odmítly dotaz s nástroji (422 „needs tool calling…“) → přeskočit jen u dotazů s nástroji (TTL 24 h)
+  const noTools = new Map();
+  const NO_TOOLS_TTL_MS = 24 * 3600000;
+  const isNoTools = (m) => {
+    const until = noTools.get(m);
+    if (!until) return false;
+    if (until <= Date.now()) { noTools.delete(m); return false; }
+    return true;
+  };
   const stats = { races: 0, won: {}, fallbacks: 0, wave2: 0, stalls: 0, lastMs: [], last: null, sticky: 0, calls: 0, hedged: 0, textTool: 0, reasoningOnly: 0, swaps: 0 };
   const HEDGE_ENV = process.env.ZDARMA_RACE_HEDGE_MS;
   const ttftHist = new Map(); // model → posledních 10 časů do první odpovědi (ms) z odpovědí (vítězů i poražených, A4)
@@ -742,7 +755,18 @@ function createRaceProxy(o) {
         }
         const classes = {};
         for (const [c, until] of coolClass) if (until > now) classes[c] = until;
-        fs.writeFileSync(o.memoFile, JSON.stringify({ at: now, models, ...(Object.keys(classes).length ? { classes } : {}), ...(keysSig !== null ? { keys: keysSig } : {}) }));
+        const nt = {};
+        for (const [m, until] of noTools) if (until > now) nt[m] = until;
+        const tb = {};
+        for (const [m, limit] of tooBig) if (Number.isFinite(limit) && limit > 0) tb[m] = limit;
+        fs.writeFileSync(o.memoFile, JSON.stringify({
+          at: now,
+          models,
+          ...(Object.keys(classes).length ? { classes } : {}),
+          ...(Object.keys(nt).length ? { noTools: nt } : {}),
+          ...(Object.keys(tb).length ? { tooBig: tb } : {}),
+          ...(keysSig !== null ? { keys: keysSig } : {}),
+        }));
       } catch {}
     }, 500);
   };
@@ -753,6 +777,14 @@ function createRaceProxy(o) {
       if (typeof j.keys === 'string') keysSig = j.keys;
       for (const [c, until] of Object.entries(j.classes || {})) {
         if (Number.isFinite(until) && until > now) coolClass.set(c, until);
+      }
+      for (const [m, until] of Object.entries(j.noTools || {})) {
+        if (Number.isFinite(until) && until > now) noTools.set(m, until);
+      }
+      if (!Number.isFinite(j.at) || now - j.at < NO_TOOLS_TTL_MS) {
+        for (const [m, limit] of Object.entries(j.tooBig || {})) {
+          if (Number.isFinite(limit) && limit > 0) tooBig.set(m, limit);
+        }
       }
       for (const [m, e] of Object.entries(j.models || {})) {
         if (!e || typeof e !== 'object') continue;
@@ -778,7 +810,7 @@ function createRaceProxy(o) {
     try { sig = String(o.keysSig()); } catch { return; }
     if (sig === keysSig) return;
     if (keysSig !== null) {
-      cool.clear(); coolClass.clear(); lag.clear(); tooBig.clear();
+      cool.clear(); coolClass.clear(); lag.clear(); tooBig.clear(); noTools.clear();
       log('závod: klíče se změnily → vyřazené modely se zkusí znovu', {});
     }
     keysSig = sig;
@@ -828,7 +860,7 @@ function createRaceProxy(o) {
         const cand = o.candidates(String(body.model || ''), n + RESERVE + WAVE2_N + 6, n, inputTokens, united ? null : taskSkill) || [];
         for (const m of cand) {
           if (out.length >= WAVE2_N) break;
-          if (tried.includes(m) || out.includes(m) || cooling(m) || lagging(m) || (hasTools(body) && noTools.has(m)) || size >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity)) continue;
+          if (tried.includes(m) || out.includes(m) || cooling(m) || lagging(m) || (hasTools(body) && isNoTools(m)) || size >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity)) continue;
           out.push(m);
         }
       } catch {}
@@ -972,9 +1004,9 @@ function createRaceProxy(o) {
             if (ms > spec.ms) log(`závod: ${r.model} vypadl ${n}× za sebou (${why}) → pauza ${Math.round(ms / 60000)} min (místo ${spec.ms / 1000} s)`, { model: r.model, why, n, ms });
           }
           cool.set(r.model, { until: Date.now() + ms, why: spec.why, ...(quota ? { quota: true } : {}), ...(n > 0 ? { n } : {}) });
-          saveMemo();
           if (size > 12000 && PROMPT_TOO_BIG_RE.test(String(why))) tooBig.set(r.model, Math.min(tooBig.get(r.model) ?? Infinity, Math.floor(size * 0.9)));
-          if (hasTools(body) && NO_TOOLS_RE.test(String(why))) noTools.add(r.model);
+          if (hasTools(body) && NO_TOOLS_RE.test(String(why))) noTools.set(r.model, Date.now() + NO_TOOLS_TTL_MS);
+          saveMemo();
         }
         setRunner(tr, r.model, r.rank, 'vypadl: ' + String(why).slice(0, 80));
         log(`závod: ${r.model} vypadl (${why})`, { model: r.model, why });
@@ -1209,7 +1241,7 @@ function createRaceProxy(o) {
       const cand = canRace ? (o.candidates(String(body.model || ''), n + RESERVE, n, inputTokens, taskSkill) || []) : [];
       // cand.racers (OmniRoute.raceCandidates) = kolik prvních smí závodit (spolehliví); další jen náhradníci
       const k = Number.isInteger(cand.racers) ? cand.racers : cand.length;
-      const usable = (m) => !cooling(m) && !(tools && noTools.has(m)) && !(len >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity));
+      const usable = (m) => !cooling(m) && !(tools && isNoTools(m)) && !(len >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity));
       const racersOk = cand.slice(0, k).filter(usable);
       const frontBase = racersOk.filter((m) => !lagging(m));
       const recovered = !united && frontBase[0] && cool.get(frontBase[0])?.quota === true;

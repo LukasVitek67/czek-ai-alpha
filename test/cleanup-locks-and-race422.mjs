@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { cleanStaleSnapshotLocks } = require('../src/cleanup.js');
-const { coolSpec } = require('../src/race.js');
+const { coolSpec, createRaceProxy } = require('../src/race.js');
 const { PROVIDERS } = require('../src/providers.js');
 const { OmniRoute } = require('../src/omniroute.js');
 
@@ -53,5 +54,60 @@ omni.probeOnce = async () => {
 const pr = await omni.probeModel('nvidia/x', 'k', 1000);
 assert.equal(pr.status, 400);
 assert.equal(calls, 1, 'must not retry 400 active live catalog missing');
+
+// 5) Live race proxy: Groq skipped above 36k chars AND 422 noTools persists across restart via memoFile
+const memoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-memo422-'));
+const memoFile = path.join(memoDir, 'race-memo.json');
+const hitModels = [];
+const srv = http.createServer((req, res) => {
+  let b = ''; req.on('data', (c) => { b += c; });
+  req.on('end', () => {
+    const m = JSON.parse(b).model;
+    hitModels.push(m);
+    if (m === 'z-freellmapi/qwen3.6-35b-a3b') {
+      res.writeHead(422, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: '[422]: This request needs tool calling, but none of the configured providers for this model support tools' } }));
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'ok' } }] }) + '\n\ndata: [DONE]\n\n');
+  });
+});
+await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+const target = `http://127.0.0.1:${srv.address().port}`;
+const bigMsg = 'x'.repeat(40000);
+const reqBody = JSON.stringify({
+  model: 'zdarma-max', stream: true,
+  messages: [{ role: 'user', content: bigMsg }],
+  tools: [{ type: 'function', function: { name: 'read', parameters: { type: 'object' } } }],
+});
+try {
+  const p1 = createRaceProxy({
+    target: () => target, n: () => 2, graceMs: 30, memoFile,
+    candidates: () => Object.assign(['groq/openai/gpt-oss-120b', 'z-freellmapi/qwen3.6-35b-a3b', 'z-kilo/ok'], { racers: 2 }),
+  });
+  const u1 = await p1.listen(0);
+  const r1 = await fetch(u1 + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: reqBody });
+  assert.match(await r1.text(), /ok/);
+  assert.ok(!hitModels.includes('groq/openai/gpt-oss-120b'), 'Groq must be pre-filtered above 36k chars');
+  assert.ok(hitModels.includes('z-freellmapi/qwen3.6-35b-a3b'), '422 model tried once before learning');
+  await new Promise((r) => setTimeout(r, 650)); // allow debounced saveMemo (500ms)
+  await p1.close();
+
+  // Restart proxy with the same memoFile: 422 model must be skipped immediately on tool requests
+  hitModels.length = 0;
+  const p2 = createRaceProxy({
+    target: () => target, n: () => 2, graceMs: 30, memoFile,
+    candidates: () => Object.assign(['z-freellmapi/qwen3.6-35b-a3b', 'z-kilo/ok', 'z-kilo/ok2'], { racers: 2 }),
+  });
+  const u2 = await p2.listen(0);
+  const r2 = await fetch(u2 + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: reqBody });
+  assert.match(await r2.text(), /ok/);
+  assert.ok(!hitModels.includes('z-freellmapi/qwen3.6-35b-a3b'), '422 noTools model must stay skipped across restarts');
+  await p2.close();
+} finally {
+  srv.close();
+  fs.rmSync(memoDir, { recursive: true, force: true });
+}
 
 console.log('cleanup-locks-and-race422 OK');

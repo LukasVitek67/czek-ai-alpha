@@ -6,7 +6,7 @@ import path from 'node:path';
 import childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { syncBuiltinESMExports } from 'node:module';
-import { blocks, parse, report, stuckNote, autoCheck, runCheck } from '../src/guard/autocheck.mjs';
+import { blocks, parse, report, stuckNote, autoCheck, runCheck, CompilerEvidence } from '../src/guard/autocheck.mjs';
 
 // skutečný výstup `cargo check --color never` (cargo 1.97, Windows), zkrácené cesty
 const OUT = [
@@ -176,3 +176,84 @@ try {
 const rejecting = await autoCheck('src/main.rs',{checkerFor:()=>testChecker,run:async()=>{throw new Error('fixture failure');},delay:0,structured:true});
 assert.equal(rejecting.errors,null);
 assert.match(rejecting.text,/No successful check was confirmed/);
+
+
+// Rust and TypeScript can share a project root, but do not share a compiler.
+const mixedRoot='fixture-mixed-compiler';
+const rustChecker={root:mixedRoot,kind:'cargo',label:'cargo check'};
+const tsChecker={root:mixedRoot,kind:'tsc',label:'tsc --noEmit'};
+const tsDiagnostic='src/app.ts(1,1): error TS2322: fixture mismatch';
+const mixedChecker=file=>file.endsWith('.rs')?rustChecker:tsChecker;
+const mixedRun=async checker=>checker.kind==='cargo'?{code:0,out:''}:{code:2,out:tsDiagnostic};
+for(const order of [['main.rs','app.ts'],['app.ts','main.rs']]){
+  const calls=[];
+  const opts={checkerFor:mixedChecker,run:async c=>{calls.push(c.kind);return mixedRun(c);},delay:1,structured:true};
+  const results=await Promise.all(order.map(file=>autoCheck(file,opts)));
+  assert.deepStrictEqual(calls.sort(),['cargo','tsc'],'both actual checkers run once per mixed edit batch');
+  const rust=results[order.indexOf('main.rs')],ts=results[order.indexOf('app.ts')];
+  assert.equal(rust.errors,0);
+  assert.equal(ts.errors,1);
+  assert.match(ts.text,/TS2322/);
+  assert.notEqual(rust.checker,ts.checker,'different checkers have different evidence identities');
+}
+
+
+const evidence=new CompilerEvidence();
+const mkRust=await autoCheck('main.rs',{checkerFor:mixedChecker,run:async()=>({code:101,out:OUT}),delay:0,structured:true});
+const mkTS=await autoCheck('app.ts',{checkerFor:mixedChecker,run:mixedRun,delay:0,structured:true});
+const cleanRust=await autoCheck('main.rs',{checkerFor:mixedChecker,run:mixedRun,delay:0,structured:true});
+const cleanTS=await autoCheck('app.ts',{checkerFor:mixedChecker,run:async()=>({code:0,out:''}),delay:0,structured:true});
+assert.equal(mkRust.checker,cleanRust.checker);
+assert.equal(mkTS.checker,cleanTS.checker);
+evidence.record('session1',mkRust);
+evidence.record('session1',mkTS);
+assert.equal(evidence.count('session1'),3);
+evidence.record('session1',cleanRust);
+assert.equal(evidence.count('session1'),1,'Cargo success does not erase TypeScript diagnostic');
+evidence.record('session1',{...mkTS,errors:null});
+assert.equal(evidence.count('session1'),1);
+evidence.record('session2',cleanTS);
+assert.equal(evidence.count('session1'),1,'another session cannot clear the first');
+evidence.record('session1',cleanTS);
+assert.equal(evidence.count('session1'),0);
+evidence.record('session1',mkRust);
+evidence.record('session1',cleanTS);
+assert.equal(evidence.count('session1'),2,'TypeScript success does not erase Rust diagnostics');
+const otherRust=await autoCheck('main.rs',{checkerFor:()=>({...rustChecker,root:'other-fixture-root'}),run:async()=>({code:0,out:''}),delay:0,structured:true});
+evidence.record('session1',otherRust);
+assert.equal(evidence.count('session1'),2,'another root cannot clear the first');
+evidence.record('session1',{...mkRust,errors:'0'});
+evidence.record('session1',{errors:0,checker:null});
+assert.equal(evidence.count('session1'),2);
+evidence.clear('session1');
+assert.equal(evidence.count('session1'),0);
+
+// Other compiler successes cannot reset the checker-specific repetition history.
+const separateRoot='fixture-streak-mixed';
+const repeated=(kind, result)=>autoCheck(kind==='tsc'?'main.ts':'main.rs',{
+  checkerFor:()=>({root:separateRoot,kind,label:kind}),run:async()=>result,delay:0,structured:true});
+for(let i=0;i<3;i++){
+  const ts=await repeated('tsc',{code:2,out:tsDiagnostic});
+  assert.doesNotMatch(ts.text,/last 4 conclusive checks/);
+  await repeated('cargo',{code:0,out:''});
+}
+const fourth=await repeated('tsc',{code:2,out:tsDiagnostic});
+assert.match(fourth.text,/last 4 conclusive checks/);
+assert.doesNotMatch(fourth.text,/\.cargo\/registry/,'TypeScript receives no Rust-specific recovery hint');
+console.log('mixed compiler evidence and scoped diagnostics: ok');
+
+
+// A shared compiler result must reach each affected session, without a second run.
+let ownerCalls=0;
+const sharedOpts={checkerFor:()=>rustChecker,run:async()=>{ownerCalls++;return {code:101,out:OUT};},delay:1,structured:true};
+const shared=await Promise.all([
+  autoCheck('first.rs',{...sharedOpts,owner:'session1'}),
+  autoCheck('second.rs',{...sharedOpts,owner:'session2'}),
+  autoCheck('third.rs',{...sharedOpts,owner:'session1'})
+]);
+assert.equal(ownerCalls,1);
+assert.deepStrictEqual(shared.map(r=>r.errors),[null,2,2]);
+assert.equal(shared[1].checker,shared[2].checker);
+assert.match(shared[0].text,/result is on the last edit/);
+assert.match(shared[1].text,/E0283/);
+assert.match(shared[2].text,/E0283/);

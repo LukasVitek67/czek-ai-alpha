@@ -5,7 +5,7 @@ import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { Guard, SHELL_ENV, announcesNext } from './guard-core.mjs';
-import { autoCheck } from './autocheck.mjs';
+import { autoCheck, CompilerEvidence } from './autocheck.mjs';
 import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
 import { footYearCheck } from './footyear.mjs';
@@ -142,7 +142,7 @@ export const CzekGuard = async (ctx, options) => {
   // Agent skončí („stop“, bez nástroje), ale poslední kontrola po editu hlásila chyby = projekt nejde přeložit.
   // Živě 20. 11. (FurryBee): po 83 editech napsal „Currently stuck fixing 3 … errors. Next: fix these errors …“ a relace
   // stála do rána. Guard pošle pokračování (ne když se model ptá uživatele), nejvýš 3× za hodinu na relaci.
-  const broken = new Map(); // sessionID → počet chyb z poslední kontroly po editu
+  const broken = new CompilerEvidence(); // sessionID → potvrzené chyby podle projektu a kompilátoru
   const brokenSent = new Map(); // sessionID → [časy]
   // Závod modelů (src/race.js): vítěz začal odpovídat a pak 90 s nic → proxy krok ukončí chybou „stream_stalled“.
   // OpenCode takovou chybu nezopakuje (ověřeno test/oc-race.js) a relace by stála; guard pošle pokračování.
@@ -187,7 +187,7 @@ export const CzekGuard = async (ctx, options) => {
   // F9: neplatné volání nástroje odmítnuté providerelem (validace schématu / nástroj není v request.tools).
   // OpenCode u cesty „chyba na assistant zprávě“ relaci ukončí; guard pošle výzvu zopakovat volání správně.
   const TOOLVAL_TEXT = 'Your previous tool call was rejected by validation before it ran (the parameters did not match the tool schema, or the tool is not available). Nothing was executed and the task is not done. Make the call again correctly: use only tools that are actually available and pass every required parameter with the right type and name. If you truly cannot proceed, say what is missing instead of stopping.';
-  const BROKEN_TEXT = (n) => `The previous attempt failed verification: the last conclusive compiler check reported ${n} error${n > 1 ? 's' : ''}, and no later confirmed clean check has verified a fix. Recheck if permitted, then address any remaining errors using the full compiler messages (read their note/help lines). If you truly cannot go on without the user, ask one concrete question instead of stopping.`;
+  const BROKEN_TEXT = (n) => `The previous attempt failed verification: confirmed compiler checks reported ${n} error${n > 1 ? 's' : ''} for which no later matching clean check has verified a fix. Recheck if permitted, then address any remaining errors using the full compiler messages (read their note/help lines). If you truly cannot go on without the user, ask one concrete question instead of stopping.`;
   // Slíbil, ale nic neudělal: uživatel zadal úkol („udělej mi web“), model napsal „jasně, tady to máš“ / „hotovo“
   // (nebo kód jen do chatu) a skončil bez jediného nástroje → v projektu nic nevzniklo. Hlášení 25. 11. (kamarád
   // uživatele: po odmítnuté první zprávě druhá „udělej web“ → „jasně“ a konec). Jednou za zadání uživatele.
@@ -254,7 +254,7 @@ export const CzekGuard = async (ctx, options) => {
       toolvalSent.set(id, [...hour, now]);
     }
     continued.set(id, [...recent, now]);
-    const errs = broken.get(id) || 0;
+    const errs = broken.count(id);
     glog('continue', why === 'rescue' ? `relace ${id}: stránka z chatu uložena → posílám pokračování` : why === 'promised' ? `relace ${id}: model odpověděl, jako by úkol udělal, ale nezavolal žádný nástroj → posílám výzvu udělat ho opravdu (${recent.length + 1}. za 10 min)`
       : why === 'announced' ? `relace ${id}: model oznámil další krok, ale skončil bez nástroje → posílám výzvu pokračovat (${recent.length + 1}. za 10 min)`
       : why === 'lazy' ? `relace ${id}: model kus práce přehodil na uživatele („${la.lazyPhrase}“) → posílám výzvu to dodělat (${recent.length + 1}. za 10 min)`
@@ -263,7 +263,7 @@ export const CzekGuard = async (ctx, options) => {
       : why === 'stalled' ? `model v relaci ${id} zmlkl uprostřed odpovědi (závod modelů krok ukončil) → posílám pokračování (${recent.length + 1}. za 10 min)`
       : why === 'toolval' ? `relace ${id}: předchozí volání nástroje odmítl provider (validace schématu / nástroj není k dispozici) → posílám výzvu zopakovat ho správně (${recent.length + 1}. za 10 min)`
       : why === 'compaction' ? `relace ${id} po kompresi (falešné přetečení, syntetická zpráva vypnuta) zůstala stát → posílám pokračování se shrnutím (${recent.length + 1}. za 10 min)`
-      : why === 'broken' ? `relace ${id} skončila, ale projekt nejde přeložit (${errs} chyb po posledním editu) → posílám pokračování (${recent.length + 1}. za 10 min)`
+      : why === 'broken' ? `relace ${id} skončila, ale neověřené opravy kompilátoru (${errs} hlášených chyb) → posílám pokračování (${recent.length + 1}. za 10 min)`
         : `odpověď relace ${id} skončila limitem výstupu → posílám pokračování (${recent.length + 1}. za 10 min)`, { session: id, ...model, agent: la.agent, count: recent.length + 1, why, ...(why === 'broken' ? { errors: errs } : {}) });
     const text = why === 'rescue' ? rescueText(la.savedAs) : why === 'zen' ? ZEN_TEXT(la.zenWhy, model.modelID) : why === 'promised' ? PROMISED_TEXT : why === 'announced' ? ANNOUNCED_TEXT : why === 'lazy' ? LAZY_TEXT(la.lazyPhrase) : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
     // zprávu, kterou guard sám odesílá, si zapamatuj: chat.message na ni nesmí přepsat askOf (IT 17)
@@ -411,7 +411,7 @@ export const CzekGuard = async (ctx, options) => {
       if (input?.sessionID) {
         const own = (output?.parts || []).some((p) => p?.type === 'text' && String(p.text || '').startsWith(LOOP_PREFIX));
         if (!own) loopNudge.delete(input.sessionID); // uživatel napsal sám → naši výzvu už neposílat
-        guardOf(input.sessionID, opts).userTurn(own); lastAsst.delete(input.sessionID); broken.delete(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
+        guardOf(input.sessionID, opts).userTurn(own); lastAsst.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
       }
       if (input?.sessionID && input.model?.providerID && input.model?.modelID) { lastModel.set(input.sessionID, { providerID: input.model.providerID, modelID: input.model.modelID, agent: input.agent }); if (lastModel.size > 200) lastModel.delete(lastModel.keys().next().value); }
       if (input?.sessionID && resumeTimers.has(input.sessionID)) {
@@ -677,12 +677,11 @@ export const CzekGuard = async (ctx, options) => {
           if (audit && typeof output.output === 'string') output.output += audit;
         }
         const t0 = Date.now();
-        const checked = await autoCheck(abs, { structured: true }).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return { text: '', errors: null }; });
+        const checked = await autoCheck(abs, { structured: true, owner: input.sessionID }).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return { text: '', errors: null }; });
         const rep = checked.text;
         if (rep) glog('autocheck', `kontrola po editu ${abs} (${Date.now() - t0} ms): ${rep}`, { session: input.sessionID, file: abs, ms: Date.now() - t0, report: rep });
         // stav překladu relace pro pokračování po „stop“ (jen celý výsledek kontroly, ne věta „checked together“)
-        if (Number.isInteger(checked.errors) && checked.errors > 0) broken.set(input.sessionID, checked.errors);
-        else if (checked.errors === 0) broken.delete(input.sessionID);
+        broken.record(input.sessionID, checked);
         if (rep) note = note ? note.replace('\n</system-reminder>', '\n' + rep + '\n</system-reminder>') : '\n\n<system-reminder>\n' + rep + '\n</system-reminder>';
       }
       // rok v patičce webu (© 2025 místo aktuálního roku) – footyear.mjs
@@ -789,7 +788,7 @@ export const CzekGuard = async (ctx, options) => {
             // kus práce přehodil na uživatele („pro stručnost…“, „you can add the remaining pages“) → jednou za zadání dodělat
             else if (lazy) { ask.lazySent = true; autoContinue(id, { ...la, lazyPhrase: lazy }, 'lazy'); }
             // projekt nejde přeložit a model se uživatele neptá → pokračovat
-            else if (text != null && broken.get(id) > 0 && !/\?\s*$/.test(text.trim())) autoContinue(id, la, 'broken');
+            else if (text != null && broken.count(id) > 0 && !/\?\s*$/.test(text.trim())) autoContinue(id, la, 'broken');
             // nic z výše uvedeného nezasáhlo a model se neptá → vyzkoušet hotovou stránku
             if (!ralph.has(id) && !la.summary && la.agent !== 'plan' && (continued.get(id) || []).length === contBefore && !/\?\s*$/.test(rec && rec.messageID === la.id ? [...rec.texts.values()].join(' ').trim() : '')) finishWeb(id, la);
           }

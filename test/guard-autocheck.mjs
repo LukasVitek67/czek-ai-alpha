@@ -623,21 +623,21 @@ try {
     {...noteOpts,autoCheck:false,footYear:false,loopStop:false,turnEdits:2,tinyEdits:2});
   const fiSession='file-identity-hook';
   let fiCount=0;
-  const fiCall=tool=>({tool,sessionID:fiSession,callID:'fi-'+(++fiCount)});
+  const fiCall=(tool,sessionID=fiSession)=>({tool,sessionID,callID:'fi-'+(++fiCount)});
   const clientRel='packages/client/index.ts';
   const clientAbs=path.join(instance,'packages','client','index.ts');
   const serverAbs=path.join(instance,'packages','server','index.ts');
   const wrongBase=path.join(noteRoot,'packages','client','index.ts');
-  async function fiRun(tool,args,failed=false) {
-    const input=fiCall(tool);
+  async function fiRun(tool,args,failed=false,text=failed?'stale oldString':'ok',sessionID=fiSession) {
+    const input=fiCall(tool,sessionID);
     await fileIdentityPlugin['tool.execute.before'](input,{args});
     if(failed){
       await fileIdentityPlugin.event({event:{type:'message.part.updated',properties:{part:{
-        type:'tool',...input,state:{status:'error',input:args,error:'stale oldString'}
+        type:'tool',...input,state:{status:'error',input:args,error:text}
       }}}});
       return;
     }
-    const out={output:'ok',metadata:{},title:'fixture'};
+    const out={output:text,metadata:{},title:'fixture'};
     await fileIdentityPlugin['tool.execute.after'](input,out);
     return out.output;
   }
@@ -652,10 +652,32 @@ try {
   await fiRun('read',{filePath:clientAbs});
   assert.equal(await fiRun('edit',{...retry,oldString:'y',newString:'x'}),'ok');
   const sameFile=await fiRun('edit',{filePath:clientRel,oldString:'x',newString:'y'});
-  assert.match(sameFile,/undoes one of your earlier edits of packages\/client\/index\.ts/);
+  assert.match(sameFile,/reverses the requested text of one of your earlier edits of packages\/client\/index\.ts/);
   assert.match(sameFile,/one-line edit/);
   assert.match(sameFile,/2 times for this request/);
   assert.equal(fakeSpawns,3,'file identity checks executed no subprocess');
+  // Whitespace-sensitive code through the real tool hooks. No files are edited.
+  const source='packages/client/whitespace.py';
+  const progressive=i=>({filePath:source,oldString:'x = "a'+' '.repeat(i)+'b"',newString:'x = "a'+' '.repeat(i+1)+'b"'});
+  for(let i=1;i<=5;i++){
+    const text=await fiRun('edit',progressive(i),false,'ok','exact-whitespace-edit');
+    assert.doesNotMatch(text,/reverses the requested text|exact edit call/);
+  }
+  const last=progressive(5);
+  assert.match(await fiRun('edit',{...last,oldString:last.newString,newString:last.oldString},false,'ok','exact-whitespace-edit'),/reverses the requested text/);
+  for(let i=1;i<=5;i++){
+    assert.equal(await fiRun('read',{filePath:source},false,'1: '+' '.repeat(i)+'return 0','exact-whitespace-read'),'1: '+' '.repeat(i)+'return 0');
+    await fiRun('apply_patch',{patchText:'*** Begin Patch\n*** Update File: a.py\n@@\n-x = "ab"\n+x = "a'+' '.repeat(i)+'b"\n*** End Patch'},false,'ok','exact-whitespace-patch');
+  }
+  for(let i=0;i<2;i++){
+    await fiRun('edit',last,false,'ERR denied','exact-result-domain');
+    await fiRun('edit',last,true,'denied','exact-result-domain');
+  }
+  await fiRun('edit',last,false,'ERR denied','exact-result-domain');
+  const sameRead={filePath:source};
+  for(let i=0;i<4;i++) await fiRun('read',sameRead,false,'1:    return 0','exact-identical-read');
+  await assert.rejects(fiRun('read',sameRead,false,'1:    return 0','exact-identical-read'),/exact read call/);
+  assert.equal(fakeSpawns,3,'exact file signatures executed no subprocess');
 } finally {
   noteFs.existsSync=oldNoteFns.existsSync;noteFs.statSync=oldNoteFns.statSync;
   noteFs.readFileSync=oldNoteFns.readFileSync;noteFs.readdirSync=oldNoteFns.readdirSync;

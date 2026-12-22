@@ -8,10 +8,10 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
-const norm = (v) => (Array.isArray(v) ? v.map(norm)
-  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, norm(v[k])]))
-    : typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : v);
-const hash = (x) => createHash('sha1').update(JSON.stringify(norm(x)) || '').digest('hex').slice(0, 12);
+const norm = (v, exact = false) => (Array.isArray(v) ? v.map(x => norm(x, exact))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, norm(v[k], exact)]))
+    : typeof v === 'string' && !exact ? v.trim().replace(/\s+/g, ' ') : v);
+const hash = (x, exact = false) => createHash('sha1').update(JSON.stringify(norm(x, exact)) || '').digest('hex').slice(0, 12);
 const lines = (s) => (typeof s === 'string' && s.length ? s.split('\n').length : 0);
 
 export const DEFAULTS = {
@@ -24,6 +24,7 @@ export const DEFAULTS = {
   loopTurn: 8, // nebo tolik zablokovaných celkem od poslední zprávy uživatele (proložených něčím jiným)
 };
 const EDIT_TOOLS = /^(edit|multiedit|apply_patch|write)$/;
+const FILE_TOOLS = /^(read|edit|multiedit|apply_patch|write)$/;
 const filePathOf = (args) => {
   const f = args?.filePath || args?.file_path || args?.path;
   return typeof f === 'string' ? f : '';
@@ -46,13 +47,20 @@ const fileOf = (args, directory) => {
   if (!path.isAbsolute(f) && fullRoot(directory)) f = path.join(directory, f);
   return win && !winDevice(f) ? f.replace(/\\/g, '/').replace(/^[a-z]:/i, d => d.toUpperCase()) : f;
 };
-// Retain the old approximate call signature, but do not normalize the path
-// itself: distinct filenames can differ only by whitespace.
-const callHash = (tool, args, directory) => {
-  const file = (tool === 'read' || EDIT_TOOLS.test(tool)) ? fileOf(args, directory) : '';
-  return file ? createHash('sha1').update(JSON.stringify([norm([tool, args]), file])).digest('hex').slice(0, 12)
-    : hash([tool, args]);
-};
+// File inputs contain literal code, patch hunks and paths. Only sort object
+// keys; never fold whitespace inside those values, even in nested edit arrays.
+// A pathless patch is scoped to the instance directory as well.
+const callHash = (tool, args, directory) => FILE_TOOLS.test(tool)
+  ? hash([tool, args, fileOf(args, directory) || directory], true)
+  : hash([tool, args]);
+// Successful outputs and failure messages are separate observations. For file
+// tools preserve the literal output, including indentation and line endings.
+const resultHash = (tool, kind, text) => FILE_TOOLS.test(tool)
+  ? hash([kind, text], true)
+  : hash(kind === 'error' ? 'ERR ' + text : text);
+// Keep only full text digests for the reverse-edit heuristic, not up to 30
+// potentially huge old/new source snapshots. JSON encoding preserves lone UTF-16 surrogates.
+const textID = (text) => createHash('sha256').update(JSON.stringify(text)).digest('hex');
 // Text výjimky z before() – její chybové události se nepočítají jako další selhání.
 const OURS = 'Blocked by czek-guard';
 
@@ -156,7 +164,7 @@ export class Guard {
     if (err.includes(OURS)) return;
     this.n++;
     const input = callHash(tool, args, this.directory);
-    this.calls.push({ tool, input, pair: input + hash('ERR ' + err), file: '', tiny: false, check: '', poll: false });
+    this.calls.push({ tool, input, pair: input + resultHash(tool, 'error', err), file: '', tiny: false, check: '', poll: false });
     if (this.calls.length > 60) this.calls.shift();
     if (tool !== 'todowrite') this.todoRun = 0;
     if (/^(edit|multiedit|apply_patch)$/.test(tool)) {
@@ -187,7 +195,7 @@ export class Guard {
     const cmd = tool === 'bash' ? String(args?.command || '') : '';
     const poll = tool === 'bash' && POLL.test(cmd);
     const input = callHash(tool, args, this.directory);
-    const pair = input + hash(String(output ?? ''));
+    const pair = input + resultHash(tool, 'output', String(output ?? ''));
     const file = EDIT_TOOLS.test(tool) ? fileOf(args, this.directory) : '';
     const label = filePathOf(args);
     const tiny = tool === 'edit' && Math.max(lines(args?.oldString), lines(args?.newString)) <= this.o.tinyLines && !args?.replaceAll;
@@ -236,12 +244,12 @@ export class Guard {
 
     // 3b) +1 −1 tam a zpět: edit, který přesně vrací dřívější edit téhož souboru
     if (tool === 'edit' && file && typeof args?.oldString === 'string' && typeof args?.newString === 'string') {
-      const o = norm(args.oldString), nw = norm(args.newString);
-      const undo = this.edits.some((e) => e.file === file && e.old === nw && e.new === o);
+      const o = textID(args.oldString), nw = textID(args.newString);
+      const undo = o !== nw && this.edits.some((e) => e.file === file && e.old === nw && e.new === o);
       this.edits.push({ file, old: o, new: nw });
       if (this.edits.length > 30) this.edits.shift();
       if (undo) {
-        once('undo:' + file + ':' + hash([o, nw]), 1, `This edit undoes one of your earlier edits of ${label} (you changed it to this before and then back). You are going in circles. Stop editing ${label}, re-read the actual error or test output, and decide what the code must look like before the next edit.`);
+        once('undo:' + file + ':' + hash([o, nw], true), 1, `This edit reverses the requested text of one of your earlier edits of ${label}. This may be intentional; verify the desired result against the actual file or test output before editing ${label} again.`);
       }
     }
 

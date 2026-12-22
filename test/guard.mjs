@@ -108,7 +108,7 @@ import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
   const f = 'src/app.rs';
   assert.strictEqual(g.after('edit', { filePath: f, oldString: 'let a = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;', newString: 'let a: u8 = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;' }, 'ok'), '');
   const n = g.after('edit', { filePath: f, oldString: 'let a: u8 = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;', newString: 'let a = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;' }, 'ok');
-  assert.match(n, /undoes one of your earlier edits of src\/app\.rs/);
+  assert.match(n, /reverses the requested text of one of your earlier edits of src\/app\.rs/);
 }
 // mnoho editů téhož souboru za úkol (velké, různé) → poznámka u 8.; nová zpráva uživatele nuluje
 {
@@ -158,7 +158,7 @@ console.log('guard OK');
   assert.equal(h.after('edit',{filePath:b,oldString:'y',newString:'x'},'ok'),'','not an undo or second edit of A');
   const same=h.after('edit',{filePath:a,oldString:'y',newString:'x'},'ok');
   assert.match(same,/one-line edit/);
-  assert.match(same,/undoes one/);
+  assert.match(same,/reverses the requested text of one/);
   assert.match(same,/2 times for this request/);
   h.userTurn();
   assert.doesNotMatch(h.after('edit',edit(a,10),'ok'),/times for this request/);
@@ -200,4 +200,77 @@ console.log('guard OK');
   assert.match(g.before('edit',absolute),/3 edits/);
   g.directory=base;
   assert.match(g.before('edit',a),/3 edits/);
+}
+
+// Whitespace is program text, not formatting noise. A succession of genuine
+// edits to a string literal must not hit the exact-repeat guard.
+{
+  const path='src/example.py';
+  const edit=i=>({filePath:path,oldString:'s = "a'+' '.repeat(i)+'b"',newString:'s = "a'+' '.repeat(i+1)+'b"'});
+  const g=new Guard({tinyEdits:100,turnEdits:100});
+  for(let i=1;i<=5;i++){
+    assert.equal(g.before('edit',edit(i)),null,'distinct whitespace-sensitive edit '+i);
+    assert.doesNotMatch(g.after('edit',edit(i),'Edit applied'),/reverses the requested text of one|exact edit call/);
+  }
+  const back={filePath:path,oldString:edit(5).newString,newString:edit(5).oldString};
+  assert.match(g.after('edit',back,'Edit applied'),/reverses the requested text of one/,'actual inverse stays detected');
+}
+// File reads can have identical input but a changing indentation-sensitive result.
+{
+  const g=new Guard();
+  const a={filePath:'src/example.py'};
+  for(let i=1;i<=5;i++){
+    assert.equal(g.before('read',a),null,'different read results should not block');
+    const note=g.after('read',a,'1: '+' '.repeat(i)+'return 0');
+    assert.doesNotMatch(note,/same result each time/);
+  }
+  const same=new Guard();
+  for(let i=0;i<4;i++){assert.equal(same.before('read',a),null);same.after('read',a,'1:    return 0');}
+  assert.match(same.before('read',a),/exact read call/);
+}
+// Exact contents even with no top-level path (apply_patch), and nested edits.
+for(const [tool,args] of [
+  ['write',i=>({filePath:'src/example.py',content:'x = "a'+' '.repeat(i)+'b"'})],
+  ['multiedit',i=>({filePath:'src/example.py',edits:[{oldString:'x = "ab"',newString:'x = "a'+' '.repeat(i)+'b"'}]})],
+  ['apply_patch',i=>({patchText:'*** Begin Patch\n*** Update File: src/example.py\n@@\n-x = "ab"\n+x = "a'+' '.repeat(i)+'b"\n*** End Patch'})],
+]){
+  const g=new Guard({turnEdits:100});
+  for(let i=1;i<=5;i++){
+    assert.equal(g.before(tool,args(i)),null,'distinct '+tool+' '+i);
+    assert.doesNotMatch(g.after(tool,args(i),'ok'),/exact .* call/);
+  }
+  const same=new Guard({turnEdits:100});
+  for(let i=0;i<4;i++){assert.equal(same.before(tool,args(1)),null);same.after(tool,args(1),'ok');}
+  assert.match(same.before(tool,args(1)),/exact .* call/);
+}
+
+// A successful literal result and a failure are not identical observations.
+{
+  const g=new Guard({failEdits:100,turnEdits:100,tinyEdits:100});
+  const a={filePath:'src/example.py',oldString:'a',newString:'b'};
+  for(let i=0;i<2;i++){
+    assert.equal(g.before('edit',a),null);
+    g.after('edit',a,'ERR message');
+    assert.equal(g.before('edit',a),null);
+    g.fail('edit',a,'message');
+  }
+  assert.equal(g.before('edit',a),null);
+}
+// Exact errors (failure threshold tested independently) and stable key order.
+{
+  const g=new Guard({failEdits:100});
+  const a={filePath:'src/example.py',oldString:'a',newString:'b'};
+  for(let i=1;i<=5;i++){
+    assert.equal(g.before('edit',a),null);
+    g.fail('edit',a,'Observed "a'+' '.repeat(i)+'b"');
+  }
+  const same=new Guard({failEdits:100});
+  for(let i=0;i<4;i++){assert.equal(same.before('edit',a),null);same.fail('edit',a,'same failure');}
+  assert.match(same.before('edit',{newString:'b',oldString:'a',filePath:a.filePath}),/exact edit call/);
+}
+// The scoped change must preserve approximate non-file repetition behavior.
+{
+  const g=new Guard();
+  for(let i=0;i<4;i++)g.after('bash',{command:'echo text'},'same'+' '.repeat(i+1)+'output');
+  assert.match(g.before('bash',{command:'echo  text'}),/exact bash call/);
 }

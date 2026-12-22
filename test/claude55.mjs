@@ -71,6 +71,8 @@ assert.ok(res.removed.includes('caveman-block'));
 assert.match(CLAUDE_55_PROFILE, /Run the tests for what you changed, once/);
 assert.match(CLAUDE_55_PROFILE, /Do not blindly defer to other agents/);
 assert.match(CLAUDE_55_PROFILE, /normal grammar/);
+assert.match(CLAUDE_55_PROFILE, /dedicated read\/edit\/glob\/grep tools/);
+assert.match(CLAUDE_55_PROFILE, /Move from investigation to editing promptly/);
 
 // 4) opencode.js sets output: 128000 ONLY on Claude 5.5+ models.
 const models = [

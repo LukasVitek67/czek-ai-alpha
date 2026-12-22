@@ -591,7 +591,14 @@ class OmniRoute {
         || (prov.p.custom && hasClaude && await supportsAnthropicMessages(prov.p.baseUrl || url));
       if (useAnthropic) {
         const { baseUrl, chatPath } = splitAnthropicBase(prov.p.baseUrl || url);
-        want.set(id, { prov, ref: PREFIX + id, node: { type: 'anthropic-compatible', name: `czek-ai · ${prov.p.name || id}`, prefix: PREFIX + id, apiType: 'messages', baseUrl, chatPath, customHeaders: extraHeaders(prov) } });
+        const fallback = splitChatUrl(url);
+        // OmniRoute Zod schema nepřijímá apiType: 'messages' (povoluje jen chat|responses|embeddings|audio-*|images-generations) →
+        // u anthropic-compatible vynechat apiType. Zároveň držíme fallback na openai-compatible, aby provider nikdy nezmizel.
+        want.set(id, {
+          prov, ref: PREFIX + id,
+          node: { type: 'anthropic-compatible', name: `czek-ai · ${prov.p.name || id}`, prefix: PREFIX + id, baseUrl, chatPath, customHeaders: extraHeaders(prov) },
+          fallbackNode: { type: 'openai-compatible', name: `czek-ai · ${prov.p.name || id}`, prefix: PREFIX + id, apiType: 'chat', baseUrl: fallback.baseUrl, chatPath: fallback.chatPath, customHeaders: extraHeaders(prov) },
+        });
       } else {
         const { baseUrl, chatPath } = splitChatUrl(url);
         want.set(id, { prov, ref: PREFIX + id, node: { type: 'openai-compatible', name: `czek-ai · ${prov.p.name || id}`, prefix: PREFIX + id, apiType: 'chat', baseUrl, chatPath, customHeaders: extraHeaders(prov) } });
@@ -650,7 +657,15 @@ class OmniRoute {
       const same = node && nodeType === w.node.type && node.baseUrl === w.node.baseUrl && (node.chatPath || '') === (w.node.chatPath || '')
         && JSON.stringify(node.customHeaders || null) === JSON.stringify(w.node.customHeaders);
       if (node && !same) node = (await this.api('PUT', `/api/provider-nodes/${encodeURIComponent(node.id)}`, w.node)).node || node;
-      if (!node) node = (await this.api('POST', '/api/provider-nodes', w.node)).node;
+      if (!node) {
+        try {
+          node = (await this.api('POST', '/api/provider-nodes', w.node)).node;
+        } catch (e) {
+          if (!w.fallbackNode) throw e;
+          this.log(`OmniRoute: ${w.prov.p.id} jako ${w.node.type} selhal (${e.message}) → vracím openai-compatible`);
+          node = (await this.api('POST', '/api/provider-nodes', w.fallbackNode)).node;
+        }
+      }
       this.nodeToProvider.set(node.id, w.prov.p.id);
       let conn = conns.find((c) => c.provider === node.id);
       if (!conn) conn = (await this.api('POST', '/api/providers', { provider: node.id, apiKey: key, name: 'zdarma', proxyEnabled: false })).connection;
@@ -975,6 +990,11 @@ class OmniRoute {
         continue;
       }
       const recent = now - t <= (st === 402 ? CREDIT_WINDOW_MS : DEAD_WINDOW_MS);
+      const errTxt = String(r.error || r.error_summary || '');
+      // 403 „token quota is not enough“ (NewAPI/Venus): jen jeden velký dotaz se nevešel do zbývajícího zůstatku
+      // (např. zbývá $0.65, Opus chtěl $1.38) – nezabíjet celého poskytovatele na 6 h (levnější modely pořád fungují).
+      const partialBalance = st === 403 && /token quota is not enough|token remain quota/i.test(errTxt);
+      if (partialBalance) continue; // neschovávat ani model ani poskytovatele (menší dotaz / cache / dobití projde)
       if ([401, 402, 403].includes(st)) { if (recent && !(t < (this.keyChangedAt?.get(prov) || 0))) deadProviders.add(prov); }
       else if (st === 404 || (st === 400 && r.routeGone === true)) {
         if (recent) deadModels.add(this.matchKey(key));

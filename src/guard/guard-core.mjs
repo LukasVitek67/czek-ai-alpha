@@ -6,13 +6,13 @@
 // Živý případ 12. 11.: Edit app.rs +1 −1 → cargo check | head -20 → Edit +1 −1 … pořád dokola
 // (model vidí jen první chybu, opraví jeden řádek a každý krok posílá celý kontext znovu).
 import { createHash } from 'node:crypto';
+import path from 'node:path';
 
 const norm = (v) => (Array.isArray(v) ? v.map(norm)
   : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, norm(v[k])]))
     : typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : v);
 const hash = (x) => createHash('sha1').update(JSON.stringify(norm(x)) || '').digest('hex').slice(0, 12);
 const lines = (s) => (typeof s === 'string' && s.length ? s.split('\n').length : 0);
-const base = (f) => String(f || '').split(/[\\/]/).pop();
 
 export const DEFAULTS = {
   window: 10, repeat: 3, block: 5, tinyLines: 3, tinyEdits: 3, tinyWindow: 8, checkRepeat: 2,
@@ -24,7 +24,35 @@ export const DEFAULTS = {
   loopTurn: 8, // nebo tolik zablokovaných celkem od poslední zprávy uživatele (proložených něčím jiným)
 };
 const EDIT_TOOLS = /^(edit|multiedit|apply_patch|write)$/;
-const fileOf = (args) => base(args?.filePath || args?.file_path || args?.path);
+const filePathOf = (args) => {
+  const f = args?.filePath || args?.file_path || args?.path;
+  return typeof f === 'string' ? f : '';
+};
+// Path identity, not inode identity. OpenCode joins relative edit/write paths
+// to the instance directory, and resolves relative read paths there as well.
+// Preserve case (including case-sensitive Windows directories) and absolute
+// '..' segments: resolving the latter lexically can merge distinct symlink paths.
+const win = process.platform === 'win32';
+const winDevice = (p) => /^[\\/]{2}[?.][\\/]/.test(p);
+const fullRoot = (p) => typeof p === 'string' && (win
+  ? !winDevice(p) && /^(?:[a-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+(?:[\\/]|$))/i.test(p)
+  : path.isAbsolute(p));
+const fileOf = (args, directory) => {
+  let f = filePathOf(args);
+  if (!f) return '';
+  // Drive-relative and drive-less rooted Windows paths are ambiguous. Don't
+  // invent a drive or rewrite device paths, or look up the filesystem.
+  if (win && (winDevice(f) || /^[a-z]:(?![\\/])/i.test(f) || /^[\\/](?![\\/])/.test(f))) return f;
+  if (!path.isAbsolute(f) && fullRoot(directory)) f = path.join(directory, f);
+  return win && !winDevice(f) ? f.replace(/\\/g, '/').replace(/^[a-z]:/i, d => d.toUpperCase()) : f;
+};
+// Retain the old approximate call signature, but do not normalize the path
+// itself: distinct filenames can differ only by whitespace.
+const callHash = (tool, args, directory) => {
+  const file = (tool === 'read' || EDIT_TOOLS.test(tool)) ? fileOf(args, directory) : '';
+  return file ? createHash('sha1').update(JSON.stringify([norm([tool, args]), file])).digest('hex').slice(0, 12)
+    : hash([tool, args]);
+};
 // Text výjimky z before() – její chybové události se nepočítají jako další selhání.
 const OURS = 'Blocked by czek-guard';
 
@@ -35,7 +63,8 @@ const CHECK = /\b(cargo\s+(check|build|clippy|test)|tsc\b|npm\s+run\s+(build|che
 const TRUNC = /\|\s*head\s+-(?:n\s*)?(\d+)/;
 
 export class Guard {
-  constructor(o = {}) {
+  constructor(o = {}, directory) {
+    this.directory = directory;
     this.o = { ...DEFAULTS, ...o };
     this.calls = []; // { tool, input, pair, file, tiny, check }
     this.warned = new Map(); // klíč → pořadí volání, kdy se naposledy varovalo
@@ -98,7 +127,7 @@ export class Guard {
 
   check(tool, args) {
     if (tool === 'bash' && POLL.test(String(args?.command || ''))) return null;
-    const input = hash([tool, args]);
+    const input = callHash(tool, args, this.directory);
     const recent = this.calls.slice(-this.o.window);
     const same = recent.filter((c) => c.input === input);
     if (same.length >= this.o.block - 1 && new Set(same.map((c) => c.pair)).size === 1) {
@@ -108,10 +137,11 @@ export class Guard {
     // voláními vestavěný doom_loop nikdy nechytí. Po N selháních edit souboru zablokovat, dokud ho model
     // znovu nepřečte (nebo nepřepíše celý přes write).
     if (/^(edit|multiedit|apply_patch)$/.test(tool)) {
-      const file = fileOf(args);
+      const file = fileOf(args, this.directory);
       const f = file && this.failed.get(file);
+      const label = filePathOf(args);
       if (f >= this.o.failEdits) {
-        return `${OURS}: ${f} edits of ${file} have failed in a row, so your idea of the file's content is out of date (a formatter may have changed it, or an earlier edit already applied). Read ${file} again with the read tool first. Then either make one edit with oldString copied exactly from the fresh content, or rewrite the whole file with the write tool.`;
+        return `${OURS}: ${f} edits of ${label} have failed in a row, so your idea of the file's content is out of date (a formatter may have changed it, or an earlier edit already applied). Read ${label} again with the read tool first. Then either make one edit with oldString copied exactly from the fresh content, or rewrite the whole file with the write tool.`;
       }
     }
     if (tool === 'todowrite' && this.todoRun >= this.o.todoStreak) {
@@ -125,12 +155,12 @@ export class Guard {
     const err = String(error ?? '');
     if (err.includes(OURS)) return;
     this.n++;
-    const input = hash([tool, args]);
+    const input = callHash(tool, args, this.directory);
     this.calls.push({ tool, input, pair: input + hash('ERR ' + err), file: '', tiny: false, check: '', poll: false });
     if (this.calls.length > 60) this.calls.shift();
     if (tool !== 'todowrite') this.todoRun = 0;
     if (/^(edit|multiedit|apply_patch)$/.test(tool)) {
-      const file = fileOf(args);
+      const file = fileOf(args, this.directory);
       if (file) this.failed.set(file, (this.failed.get(file) || 0) + 1);
     }
   }
@@ -156,9 +186,10 @@ export class Guard {
     this.blockRun = 0; // něco proběhlo → řada zablokovaných skončila
     const cmd = tool === 'bash' ? String(args?.command || '') : '';
     const poll = tool === 'bash' && POLL.test(cmd);
-    const input = hash([tool, args]);
+    const input = callHash(tool, args, this.directory);
     const pair = input + hash(String(output ?? ''));
-    const file = /^(edit|write|multiedit|apply_patch)$/.test(tool) ? base(args?.filePath || args?.file_path || args?.path) : '';
+    const file = EDIT_TOOLS.test(tool) ? fileOf(args, this.directory) : '';
+    const label = filePathOf(args);
     const tiny = tool === 'edit' && Math.max(lines(args?.oldString), lines(args?.newString)) <= this.o.tinyLines && !args?.replaceAll;
     const trunc = TRUNC.exec(cmd);
     const check = tool === 'bash' && CHECK.test(cmd) ? cmd.replace(/\s+/g, ' ').trim() : '';
@@ -166,7 +197,7 @@ export class Guard {
     if (this.calls.length > 60) this.calls.shift();
     this.todoRun = tool === 'todowrite' ? this.todoRun + 1 : 0;
     // čerstvé čtení nebo úspěšný zápis souboru = model zná aktuální obsah → selhání se nulují
-    if (tool === 'read' || EDIT_TOOLS.test(tool)) { const f = fileOf(args); if (f) this.failed.delete(f); }
+    if (tool === 'read' || EDIT_TOOLS.test(tool)) { const f = fileOf(args, this.directory); if (f) this.failed.delete(f); }
     if (poll) return '';
     const cut = this.widened.get(cmd.replace(/\s+/g, ' ').trim());
 
@@ -199,7 +230,7 @@ export class Guard {
       const win = this.calls.slice(-this.o.tinyWindow);
       const count = win.filter((c) => c.tiny && c.file === file).length;
       if (count >= this.o.tinyEdits) {
-        once('tiny:' + file, this.o.tinyEdits, `This is your ${count}th one-line edit of ${file} in a row. Each step re-sends the whole conversation, so this is slow. Collect ALL remaining problems first (full compiler/test output, not just the first lines), then fix them together: several edits in one step (call the edit tool multiple times in one response) or rewrite the affected function in one edit.`);
+        once('tiny:' + file, this.o.tinyEdits, `This is your ${count}th one-line edit of ${label} in a row. Each step re-sends the whole conversation, so this is slow. Collect ALL remaining problems first (full compiler/test output, not just the first lines), then fix them together: several edits in one step (call the edit tool multiple times in one response) or rewrite the affected function in one edit.`);
       }
     }
 
@@ -210,7 +241,7 @@ export class Guard {
       this.edits.push({ file, old: o, new: nw });
       if (this.edits.length > 30) this.edits.shift();
       if (undo) {
-        once('undo:' + file + ':' + hash([o, nw]), 1, `This edit undoes one of your earlier edits of ${file} (you changed it to this before and then back). You are going in circles. Stop editing ${file}, re-read the actual error or test output, and decide what the code must look like before the next edit.`);
+        once('undo:' + file + ':' + hash([o, nw]), 1, `This edit undoes one of your earlier edits of ${label} (you changed it to this before and then back). You are going in circles. Stop editing ${label}, re-read the actual error or test output, and decide what the code must look like before the next edit.`);
       }
     }
 
@@ -219,7 +250,7 @@ export class Guard {
       const c = (this.turn.get(file) || 0) + 1;
       this.turn.set(file, c);
       if (c >= this.o.turnEdits) {
-        once('turn:' + file, this.o.turnEdits, `You have changed ${file} ${c} times for this request. If you are fixing it piece by piece, stop: read the whole file once, list every problem, then fix them in one larger edit or rewrite the file with write.`);
+        once('turn:' + file, this.o.turnEdits, `You have changed ${label} ${c} times for this request. If you are fixing it piece by piece, stop: read the whole file once, list every problem, then fix them in one larger edit or rewrite the file with write.`);
       }
     }
 

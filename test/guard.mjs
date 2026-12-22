@@ -35,7 +35,7 @@ import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
     notes.push(g.after('bash', { command: 'cargo check 2>&1 | head -20' }, 'error[E0' + i + ']: something'));
   }
   const all = notes.join('\n');
-  const firstTiny = notes.findIndex((n) => /one-line edit of app\.rs/.test(n));
+  const firstTiny = notes.findIndex((n) => /one-line edit of C:\\p\\src\\app\.rs/.test(n));
   assert.strictEqual(firstTiny, 4, 'tiny-edit note on the 3rd small edit: ' + firstTiny);
   assert.match(all, /output cut to 20 lines/, 'truncated check note');
   assert.ok((all.match(/one-line edit/g) || []).length <= 2, 'not on every edit');
@@ -82,13 +82,13 @@ import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
     g.after('bash', { command: 'npm test ' + i }, 'fail ' + i); // jiná práce mezi tím
   }
   const blocked = g.before('edit', { filePath: f, oldString: 'y', newString: 'z' });
-  assert.match(blocked, /3 edits of app\.ts have failed.*Read app\.ts again/s);
+  assert.match(blocked, /3 edits of C:\/p\/src\/app\.ts have failed.*Read C:\/p\/src\/app\.ts again/s);
   assert.strictEqual(g.before('edit', { filePath: 'C:/p/src/other.ts', oldString: 'y', newString: 'z' }), null, 'other file not blocked');
   g.after('read', { filePath: f }, '1: const x = 5');
   assert.strictEqual(g.before('edit', { filePath: f, oldString: 'y', newString: 'z' }), null, 'read unblocks');
   // vlastní blok guardu se jako další selhání nepočítá
   g.fail('edit', { filePath: f }, 'Error: Blocked by czek-guard: …');
-  assert.strictEqual(g.failed.get('app.ts') ?? 0, 0);
+  assert.strictEqual(g.failed.size, 0);
 }
 // 5 stejných NEPOVEDENÝCH editů (after se u chyby nevolá) → blok jako u stejného výsledku
 {
@@ -108,7 +108,7 @@ import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
   const f = 'src/app.rs';
   assert.strictEqual(g.after('edit', { filePath: f, oldString: 'let a = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;', newString: 'let a: u8 = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;' }, 'ok'), '');
   const n = g.after('edit', { filePath: f, oldString: 'let a: u8 = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;', newString: 'let a = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;' }, 'ok');
-  assert.match(n, /undoes one of your earlier edits of app\.rs/);
+  assert.match(n, /undoes one of your earlier edits of src\/app\.rs/);
 }
 // mnoho editů téhož souboru za úkol (velké, různé) → poznámka u 8.; nová zpráva uživatele nuluje
 {
@@ -138,3 +138,66 @@ import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
 for (const t of ["Now the deal for sections. Let me run the deal line and photos pick.", 'OK, now I’ll write index.html.', 'Návrh je jasný. Teď vytvořím index.html:', 'Next, let me check the page.', 'Dále přidám mapu.', "I'll build the page now."]) assert.ok(announcesNext(t), t);
 for (const t of ['Hotovo, stránka je v index.html.', 'The page is done. Let me know if you want changes.', 'Let me ask: which colour?', 'Web je hotový. Teď ho můžeš otevřít v prohlížeči.', 'Teď funguje i na mobilu.', "Let me explain what I did.\n\nThe bug was in main.js and it is fixed.", "I'll be happy to adjust it.", 'Opravil jsem chybu. Dále stačí spustit npm start.', '']) assert.ok(!announcesNext(t), 'ne: ' + t);
 console.log('guard OK');
+
+// Independent file identity: two packages commonly contain index.ts.
+{
+  const a = 'packages/client/src/index.ts', b = 'packages/server/src/index.ts';
+  const edit = (filePath, n) => ({filePath, oldString:'old'+n,newString:'new'+n});
+  const g = new Guard();
+  for(let i=0;i<3;i++) g.fail('edit',edit(a,i),'stale oldString');
+  assert.equal(g.before('edit',edit(b,9)),null,'other package must not inherit failures');
+  assert.match(g.before('edit',edit(a,9)),/3 edits/);
+  g.after('read',{filePath:b},'other package');
+  assert.match(g.before('edit',edit(a,9)),/3 edits/,'other package read cannot clear failed edits');
+  g.after('write',{filePath:b},'other package');
+  assert.match(g.before('edit',edit(a,9)),/3 edits/,'other package write cannot clear failed edits');
+  g.after('read',{filePath:a},'actual fresh file');
+  assert.equal(g.before('edit',edit(a,9)),null);
+  const h=new Guard({turnEdits:2,tinyEdits:2,repeat:100});
+  assert.equal(h.after('edit',{filePath:a,oldString:'x',newString:'y'},'ok'),'');
+  assert.equal(h.after('edit',{filePath:b,oldString:'y',newString:'x'},'ok'),'','not an undo or second edit of A');
+  const same=h.after('edit',{filePath:a,oldString:'y',newString:'x'},'ok');
+  assert.match(same,/one-line edit/);
+  assert.match(same,/undoes one/);
+  assert.match(same,/2 times for this request/);
+  h.userTurn();
+  assert.doesNotMatch(h.after('edit',edit(a,10),'ok'),/times for this request/);
+}
+
+// The generic repeat signature must not merge two legitimate paths containing spaces.
+{
+  const a={filePath:'packages/a  b/index.ts',oldString:'x',newString:'y'};
+  const b={...a,filePath:'packages/a b/index.ts'};
+  const g=new Guard();
+  for(let i=0;i<4;i++){assert.equal(g.before('edit',a),null);g.after('edit',a,'same');}
+  assert.match(g.before('edit',a),/exact edit call/);
+  assert.equal(g.before('edit',b),null);
+}
+// Relative aliases resolve against the instance directory, not process.cwd or worktree.
+{
+  const windows=process.platform==='win32';
+  const base=windows?'C:/monorepo/nested':'/monorepo/nested';
+  const a={filePath:'packages/client/index.ts'}, absolute={filePath:base+'/packages/client/index.ts'};
+  const g=new Guard({block:100},base);
+  for(let i=0;i<3;i++)g.fail('edit',a,'stale');
+  assert.match(g.before('edit',absolute),/3 edits/);
+  assert.match(g.before('edit',{file_path:base+'/packages/client/index.ts'}),/3 edits/);
+  assert.equal(g.before('edit',{filePath:base+'/packages/Client/index.ts'}),null);
+  if(windows){
+    assert.match(g.before('edit',{filePath:'c:\\monorepo\\nested\\packages\\client\\index.ts'}),/3 edits/);
+    assert.equal(g.before('edit',{filePath:'C:packages/client/index.ts'}),null);
+    assert.equal(g.before('edit',{filePath:'\\packages\\client\\index.ts'}),null);
+    assert.equal(g.before('edit',{filePath:'\\\\?\\C:\\monorepo\\nested\\packages\\client\\index.ts'}),null);
+  }else{
+    assert.equal(g.before('edit',{filePath:base+'/packages\\client/index.ts'}),null);
+    assert.equal(g.before('edit',{filePath:base+'/link/../packages/client/index.ts'}),null);
+  }
+  g.after('read',{path:absolute.filePath},'fresh');
+  assert.equal(g.before('edit',a),null);
+  for(let i=0;i<3;i++)g.fail('edit',a,'stale');
+  g.directory=base+'/another';
+  assert.equal(g.before('edit',a),null);
+  assert.match(g.before('edit',absolute),/3 edits/);
+  g.directory=base;
+  assert.match(g.before('edit',a),/3 edits/);
+}

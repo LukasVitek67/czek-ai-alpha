@@ -6,8 +6,29 @@
 // (lint/typecheck, file:line, Task pro hledání, parallel batches) — ta se v kompaktních náhradách zachovají.
 // Module proto vynechá jen redundantní části (verbose příklady Tone, Proactiveness, Following conventions,
 // help/feedback + WebFetch odstavec v introdu) a nahradí verbose sekce kompaktní verzí se stejnou sémantikou.
-// Pojistky: ZDARMA_BASE_PROMPT=0 vypne (originál); zasahuje jen když doslovný marker sekce sedne
-// (upgrade OpenCode text změní → marker nesedne → originál zůstane); idempotní (druhý dotaz už nic nemění).
+// Pojistky: ZDARMA_BASE_PROMPT=0 vypne (originál); zasahuje jen při přesné shodě celého známého prefixu
+// (upgrade OpenCode text změní → originál zůstane); idempotní (druhý dotaz už nic nemění).
+import { createHash } from 'node:crypto';
+
+// The exact normalized OpenCode v1.19.5 default.txt prefix, excluding trailing
+// line breaks (see test/fixtures/opencode-v1.19.5-default.txt and license).
+// The second entry is the original abbreviated IT8 fixture. Any change in
+// content or format leaves the entire prompt intact, rather than guessing
+// which later heading belongs to the provider.
+const KNOWN_BASES = [
+  [8527, '9346d9789d01249331e56b93d7836f183c7185fa817a4c85e990d695f29d46ca'],
+  [2552, '09cb2cf742b2949daa0df7bead5438f31cc32e97a384f0a2a85b26107ba7e172'],
+];
+function baseEnd(text) {
+  if (!text.startsWith('You are opencode, an interactive CLI tool ')) return 0;
+  for (const [length, expected] of KNOWN_BASES) {
+    if (text.length < length) continue;
+    if (text.length !== length && text[length] !== '\n' && !text.startsWith('\r\n', length)) continue;
+    if (createHash('sha256').update(text.slice(0, length), 'utf8').digest('hex') === expected) return length;
+  }
+  return 0;
+}
+
 const COMPACT_TONE = `# Tone and style
 Be concise and direct — answers stay short (CLI), no preamble or postamble.
 When you run a non-trivial command, say in one line what it does and why.
@@ -62,13 +83,15 @@ function dropExample(text, head) {
 export function basePromptTrim(text) {
   if (typeof text !== 'string' || !text) return text;
   if (process.env.ZDARMA_BASE_PROMPT === '0') return text;
-  if (!text.includes('# Tone and style\n')) return text; // není základní prompt OpenCode
-  let t = dropIntro(text);
+  const end = baseEnd(text);
+  if (!end) return text;
+  const suffix = text.slice(end);
+  let t = dropIntro(text.slice(0, end) + '\n\n');
   t = replaceSection(t, 'Tone and style', 'Proactiveness', COMPACT_TONE);
   t = replaceSection(t, 'Proactiveness', 'Following conventions', '');
   t = replaceSection(t, 'Following conventions', 'Code style', '');
   t = replaceSection(t, 'Doing tasks', 'Tool usage policy', COMPACT_DOING);
   t = replaceSection(t, 'Tool usage policy', 'Code References', COMPACT_TOOLUSE);
   t = dropExample(t, '<example>\nuser: Where are errors from the client handled?');
-  return t;
+  return t.trimEnd() + suffix;
 }

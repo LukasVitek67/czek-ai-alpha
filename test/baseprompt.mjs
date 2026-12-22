@@ -3,6 +3,7 @@
 // Kontroluje: co mizí, co zůstává, kill switch ZDARMA_BASE_PROMPT=0, cizí texty nedotčené,
 // idempotenci a upgrade-safe chování (změněné markery → žádný zásah). 0 API volání.
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { basePromptTrim } from '../src/guard/baseprompt.mjs';
 
 const BASE = `You are opencode, an interactive CLI tool that helps users with software engineering tasks. Use the instructions below and the tools available to you to assist the user.
@@ -106,3 +107,52 @@ const changed = 'You are opencode\n\n# Tone and style\nNový text po upgrade.\n#
 assert.equal(basePromptTrim(changed), changed, 'cizí/posunuté markery nechá být');
 
 console.log('baseprompt: ok');
+const boundary = BASE.indexOf('You are powered by the model named ');
+const prefix = BASE.slice(0, boundary);
+const suffix = BASE.slice(boundary);
+const project = [
+  'Instructions from: C:/demo/AGENTS.md',
+  '# Tone and style',
+  'Answer only in Czech.',
+  '# Proactiveness',
+  'Only use local synthetic data.',
+  '# Following conventions',
+  'Preserve CSV column order.',
+  '# Code style',
+].join('\n') + '\n';
+assert.equal(basePromptTrim(project), project, 'standalone custom instructions are untouched');
+const customTail = suffix + '\n' + project + '\n# Doing tasks\nKeep all records.\n# Tool usage policy\nNever upload files.\n# Code References\n\u{1f642}\n';
+const custom = prefix + customTail;
+const compact = basePromptTrim(custom);
+assert.ok(compact.length < custom.length);
+assert.ok(compact.endsWith(customTail), 'all dynamic text preserved exactly');
+assert.equal(basePromptTrim(compact), compact, 'custom headers cannot affect a second pass');
+for (const drift of [
+  prefix.replace('# Proactiveness', '# Initiative'),
+  prefix.replace('# Tone and style\n', '# Tone and style\nNew instruction: preserve all CSV columns.\n'),
+  prefix.replace('# Following conventions', '# Tone and style'),
+  prefix.replace('</example>', '</other>'),
+  prefix.replace('You are opencode,', 'You are another tool,'),
+]) {
+  const unknown = drift + customTail;
+  assert.equal(basePromptTrim(unknown), unknown, 'unknown base must fail closed');
+}
+const crlfCustom = prefix + customTail.replaceAll('\n', '\r\n');
+assert.ok(basePromptTrim(crlfCustom).endsWith(customTail.replaceAll('\n', '\r\n')), 'suffix CRLF exact');
+console.log('baseprompt boundaries: ok');
+
+
+const upstream = readFileSync(new URL('./fixtures/opencode-v1.19.5-default.txt', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const upstreamBase = upstream.trimEnd();
+const upstreamSuffix = '\n\n' + customTail;
+const upstreamJoined = upstreamBase + upstreamSuffix;
+const upstreamCompact = basePromptTrim(upstreamJoined);
+assert.ok(upstreamCompact.length < upstreamJoined.length, 'actual pinned upstream default must still shrink');
+assert.ok(upstreamCompact.endsWith(upstreamSuffix), 'upstream model/environment/project suffix is exact');
+assert.equal(basePromptTrim(upstreamCompact), upstreamCompact, 'actual upstream idempotence');
+assert.ok(basePromptTrim(upstreamBase).length < upstreamBase.length, 'base-only fragment still shrinks');
+assert.equal(basePromptTrim(upstreamBase + 'unexpected continuation'), upstreamBase + 'unexpected continuation');
+assert.equal(basePromptTrim(upstreamBase.replace('# Proactiveness', '# Initiative') + upstreamSuffix), upstreamBase.replace('# Proactiveness', '# Initiative') + upstreamSuffix);
+const unknownInside = upstreamBase.replace('# Tone and style\n', '# Tone and style\nPreserve all CSV columns.\n') + upstreamSuffix;
+assert.equal(basePromptTrim(unknownInside), unknownInside);
+console.log('pinned upstream prompt: ok');

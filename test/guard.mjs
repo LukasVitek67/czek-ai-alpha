@@ -271,6 +271,67 @@ for(const [tool,args] of [
 // The scoped change must preserve approximate non-file repetition behavior.
 {
   const g=new Guard();
-  for(let i=0;i<4;i++)g.after('bash',{command:'echo text'},'same'+' '.repeat(i+1)+'output');
-  assert.match(g.before('bash',{command:'echo  text'}),/exact bash call/);
+  for(let i=0;i<4;i++)g.after('other',{command:'echo text'},'same'+' '.repeat(i+1)+'output');
+  assert.match(g.before('other',{command:'echo  text'}),/exact other call/);
+}
+
+// Shell quoting, line breaks and workdir are execution inputs, not prose.
+for(const [a,b] of [
+  [{command:"printf '%s' 'a b'"},{command:"printf '%s' 'a  b'"}],
+  [{command:'cat "my file.txt"'},{command:'cat "my  file.txt"'}],
+  [{command:'echo one\n echo two'},{command:'echo one echo two'}],
+  [{command:'npm test',workdir:'C:/a b'},{command:'npm test',workdir:'C:/a  b'}],
+]){
+  const g=new Guard();
+  for(let i=0;i<4;i++){assert.equal(g.before('bash',a),null);g.after('bash',a,'same');}
+  assert.match(g.before('bash',a),/exact bash call/);
+  assert.equal(g.before('bash',b),null);
+}
+{
+  const a={command:'npm test'};
+  const g=new Guard({},'C:/repo/client');
+  for(let i=0;i<4;i++)g.after('bash',a,'same');
+  g.directory='C:/repo/server';
+  assert.equal(g.before('bash',a),null);
+  g.directory='C:/repo/client';
+  assert.match(g.before('bash',a),/exact bash call/);
+}
+{
+  const g=new Guard();
+  const a={command:'git diff'};
+  for(let i=1;i<=5;i++){
+    assert.equal(g.before('bash',a),null);
+    assert.doesNotMatch(g.after('bash',a,'+'+' '.repeat(i)+'return 0'),/same result each time/);
+  }
+  const h=new Guard();
+  for(let i=0;i<2;i++){h.after('bash',a,'ERR message');h.fail('bash',a,'message');}
+  assert.equal(h.before('bash',a),null);
+  const j=new Guard();
+  for(let i=1;i<=5;i++){assert.equal(j.before('bash',a),null);j.fail('bash',a,'failure '+ ' '.repeat(i)+'detail');}
+}
+// Widening receipts must belong to a real call, not a string-keyed history.
+{
+  const g=new Guard();
+  const a={command:'npm run build | head -5',workdir:'C:/repo/client'};
+  assert.equal(g.widen('bash',a),true);
+  const other={command:a.command,workdir:'C:/repo/server'};
+  assert.doesNotMatch(g.after('bash',other,'ok'),/widened this command/);
+  const note=g.after('bash',a,'ok');
+  assert.match(note,/widened this command.*5 lines/);
+  assert.doesNotMatch(note,/This is the full list/);
+  assert.doesNotMatch(g.after('bash',{...a},'ok'),/widened this command/);
+  const b={command:'npm run build | head -10',workdir:a.workdir};
+  const c={command:'npm run build | head -20',workdir:a.workdir};
+  g.widen('bash',b);g.widen('bash',c);
+  assert.match(g.after('bash',c,'ok'),/widened this command.*20 lines/);
+  assert.match(g.after('bash',b,'ok'),/widened this command.*10 lines/);
+}
+// The truncated-check streak must stay in the same scope.
+{
+  const a={command:'npm run test | head -10',workdir:'C:/repo/client'};
+  const b={...a,workdir:'C:/repo/server'};
+  const g=new Guard();
+  assert.doesNotMatch(g.after('bash',a,'one'),/You ran this check/);
+  assert.doesNotMatch(g.after('bash',b,'one'),/You ran this check/);
+  assert.match(g.after('bash',a,'two'),/You ran this check 2 times/);
 }

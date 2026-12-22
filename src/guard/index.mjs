@@ -610,11 +610,20 @@ export const CzekGuard = async (ctx, options) => {
       const compilerEdit = opts.autoCheck !== false && /^(edit|write|multiedit)$/.test(input.tool);
       if (compilerEdit) compilerBeforeSeen = true;
       const compilerTurn = compilerEdit ? broken.turn(input.sessionID) : null;
-      pending.set(pendingKey(input.sessionID, input.callID), { args: output.args, compilerTurn });
+      const pendingCall = { args: output.args, compilerTurn, widened: null };
+      pending.set(pendingKey(input.sessionID, input.callID), pendingCall);
       if (pending.size > 200) pending.delete(pending.keys().next().value);
       const g = guardOf(input.sessionID, opts, ctx.directory);
       const cmdBefore = output.args?.command;
-      if (g.widen(input.tool, output.args)) glog('widen', `příkaz s uříznutým výstupem rozšířen: ${cmdBefore} → ${output.args.command}`, { session: input.sessionID, from: cmdBefore, to: output.args.command });
+      if (g.widen(input.tool, output.args)) {
+        pendingCall.widened = g.takeWidened(output.args);
+        glog('widen', `příkaz s uříznutým výstupem rozšířen: ${cmdBefore} → ${output.args.command}`, { session: input.sessionID, from: cmdBefore, to: output.args.command });
+      }
+      // Normalize the existing build timeout before comparing the effective call.
+      if (input.tool === 'bash' && typeof output.args?.command === 'string' && BUILD.test(output.args.command) && !(Number(output.args.timeout) >= BUILD_TIMEOUT)) {
+        glog('timeout', `build dostal limit ${BUILD_TIMEOUT / 60000} min místo ${Math.round((Number(output.args.timeout) || 120000) / 1000)} s: ${output.args.command}`, { session: input.sessionID, command: output.args.command });
+        output.args.timeout = BUILD_TIMEOUT;
+      }
       const msg = g.before(input.tool, output.args);
       if (msg) {
         glog('block', `ZABLOKOVÁNO ${input.tool}: ${msg}`, { session: input.sessionID, tool: input.tool, args: output.args });
@@ -640,10 +649,6 @@ export const CzekGuard = async (ctx, options) => {
       }
       // appka / dev server → na pozadí s logem (jinak nástroj visí do limitu 120 s a pak appku zabije), viz launch.mjs;
       // build / kopírování → nejdřív ukončit appky spuštěné v téže relaci (zamčený .exe)
-      if (input.tool === 'bash' && typeof output.args?.command === 'string' && BUILD.test(output.args.command) && !(Number(output.args.timeout) >= BUILD_TIMEOUT)) {
-        glog('timeout', `build dostal limit ${BUILD_TIMEOUT / 60000} min místo ${Math.round((Number(output.args.timeout) || 120000) / 1000)} s: ${output.args.command}`, { session: input.sessionID, command: output.args.command });
-        output.args.timeout = BUILD_TIMEOUT;
-      }
       if (input.tool === 'bash' && typeof output.args?.command === 'string' && opts.background !== false) {
         const orig = output.args.command;
         const bg = backgroundize(orig, { session: input.sessionID, cwd: output.args.workdir || ctx?.directory });
@@ -682,7 +687,11 @@ export const CzekGuard = async (ctx, options) => {
       const g = guardOf(input.sessionID, opts, ctx.directory);
       const short = g.shrink(input.tool, args, output.output);
       if (short != null && typeof output.output === 'string') { glog('shrink', `výstup ${input.tool} zkrácen pro model`, { session: input.sessionID, tool: input.tool, original: output.output, shortened: short }); output.output = short; }
-      let note = g.after(input.tool, args, output.output);
+      const shellMeta = input.tool === 'bash' ? {
+        exit: Number.isInteger(output.metadata?.exit) || output.metadata?.exit === null ? output.metadata.exit : undefined,
+        truncated: typeof output.metadata?.truncated === 'boolean' ? output.metadata.truncated : undefined,
+      } : undefined;
+      let note = g.after(input.tool, args, output.output, { widened: before?.widened ?? null, shellMeta });
       const bg = launched.get(input.callID);
       // cargo run: název binárky z „Running `target\\debug\\x.exe`“
       if (bg && typeof output.output === 'string') { const m = /Running `([^`]+?\.exe)/.exec(output.output); if (m) lastApp.set(input.sessionID, appName(m[1])); }

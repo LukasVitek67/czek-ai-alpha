@@ -628,7 +628,7 @@ try {
   const clientAbs=path.join(instance,'packages','client','index.ts');
   const serverAbs=path.join(instance,'packages','server','index.ts');
   const wrongBase=path.join(noteRoot,'packages','client','index.ts');
-  async function fiRun(tool,args,failed=false,text=failed?'stale oldString':'ok',sessionID=fiSession) {
+  async function fiRun(tool,args,failed=false,text=failed?'stale oldString':'ok',sessionID=fiSession,metadata={}) {
     const input=fiCall(tool,sessionID);
     await fileIdentityPlugin['tool.execute.before'](input,{args});
     if(failed){
@@ -637,7 +637,7 @@ try {
       }}}});
       return;
     }
-    const out={output:text,metadata:{},title:'fixture'};
+    const out={output:text,metadata,title:'fixture'};
     await fileIdentityPlugin['tool.execute.after'](input,out);
     return out.output;
   }
@@ -678,6 +678,43 @@ try {
   for(let i=0;i<4;i++) await fiRun('read',sameRead,false,'1:    return 0','exact-identical-read');
   await assert.rejects(fiRun('read',sameRead,false,'1:    return 0','exact-identical-read'),/exact read call/);
   assert.equal(fakeSpawns,3,'exact file signatures executed no subprocess');
+  // Registered shell hooks: the same text with a different exit status or
+  // truncation state is not the same observed result.
+  const diffArgs={command:'git diff --quiet',workdir:instance};
+  for(let i=0;i<5;i++){
+    await fiRun('bash',{...diffArgs},false,'(no output)','shell-exit',{exit:i%2,truncated:false});
+    await fiRun('bash',{...diffArgs},false,'same','shell-truncated',{exit:0,truncated:!!(i%2)});
+  }
+  for(let i=0;i<4;i++)await fiRun('bash',{...diffArgs},false,'same','shell-identical',{exit:0,truncated:false});
+  await assert.rejects(fiRun('bash',{...diffArgs},false,'same','shell-identical',{exit:0,truncated:false}),/exact bash call/);
+  const scope='shell-widen-overlap';
+  const low={command:'npm run build | head -5',workdir:instance};
+  const high={command:'npm run build | head -20',workdir:instance};
+  const manual={command:'npm run build | head -200',workdir:instance};
+  const x=fiCall('bash',scope),y=fiCall('bash',scope),z=fiCall('bash',scope);
+  await fileIdentityPlugin['tool.execute.before'](x,{args:low});
+  await fileIdentityPlugin['tool.execute.before'](y,{args:high});
+  await fileIdentityPlugin['tool.execute.before'](z,{args:manual});
+  assert.equal(low.command,manual.command);
+  assert.equal(high.command,manual.command);
+  async function completeShell(input,args){
+    const out={output:'compiler output',metadata:{exit:2,truncated:true},title:'fixture'};
+    await fileIdentityPlugin['tool.execute.after']({...input,args:{...args}},out);
+    return out.output;
+  }
+  assert.doesNotMatch(await completeShell(z,manual),/widened this command/);
+  const highNote=await completeShell(y,high);
+  assert.match(highNote,/widened this command.*20 lines/);
+  assert.doesNotMatch(highNote,/This is the full list/);
+  assert.match(await completeShell(x,low),/widened this command.*5 lines/);
+  assert.doesNotMatch(await completeShell(fiCall('bash',scope),manual),/widened this command/);
+  // Before and after must compare the same effective timeout, not the
+  // requested timeout before the existing automatic extension.
+  const build={command:'npm run build',workdir:instance};
+  for(let i=0;i<4;i++)await fiRun('bash',{...build},false,'same','shell-build-timeout',{exit:0,truncated:false});
+  await assert.rejects(fiRun('bash',{...build},false,'same','shell-build-timeout',{exit:0,truncated:false}),/exact bash call/);
+  await fiRun('bash',{...build,timeout:1200000},false,'same','shell-build-timeout',{exit:0,truncated:false});
+  assert.equal(fakeSpawns,3,'shell checks never ran a command');
 } finally {
   noteFs.existsSync=oldNoteFns.existsSync;noteFs.statSync=oldNoteFns.statSync;
   noteFs.readFileSync=oldNoteFns.readFileSync;noteFs.readdirSync=oldNoteFns.readdirSync;

@@ -191,6 +191,11 @@ function writeOmniAuth(baseURL, apiKey) {
   return changed;
 }
 
+// Claude 5.5+ (Opus 5.5/5.6, Sonnet 5.5/5.6, Haiku 5.5+): thinking counts toward max_tokens;
+// Anthropic recommends 128,000 for agentic coding (claude.dev/blog/getting-the-most-out-of-opus-5-6/).
+const CLAUDE_55_PLUS_RE = /claude[-_](?:(?:opus|sonnet|haiku|fable|mythos)[-_])?(?:5[._-](?:[5-9]|\d{2,})|(?:[6-9]|\d{2,})(?:[._-]\d+)?)(?=$|[^0-9])/i;
+const claude55Out = (id) => (CLAUDE_55_PLUS_RE.test(String(id || '')) ? 128000 : null);
+
 // Každý model ze Zdarmy jako samostatná volba v OpenCode.
 function modelEntries(models) {
   const out = {};
@@ -200,7 +205,7 @@ function modelEntries(models) {
     out[m.key] = {
       name: `${m.providerName || m.provider} · ${m.id}`.slice(0, 140),
       tool_call: true, // bez nativních nástrojů je doplní proxy textovým protokolem
-      limit: { context: ctx, output: m.maxLen || Math.min(8192, Math.max(1024, Math.floor(ctx / 4))) },
+      limit: { context: ctx, output: claude55Out(m.id) || m.maxLen || Math.min(8192, Math.max(1024, Math.floor(ctx / 4))) },
     };
   }
   return out;
@@ -234,7 +239,7 @@ function unitedEntries(models, o = {}) {
     out[u.slug] = {
       name: `${u.title} · ${u.usable.length}× (${u.providers.join(', ')})`.slice(0, 140),
       tool_call: true,
-      limit: { context: u.context, output: 8192 },
+      limit: { context: u.context, output: claude55Out(u.slug) || 8192 },
     };
   }
   return out;

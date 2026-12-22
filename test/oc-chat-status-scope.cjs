@@ -14,7 +14,7 @@ function fixture(){
  const add={setAttribute(){},querySelector:()=>({})};
  const root={querySelector:q=>q==='[data-czek-list]'?list:add,querySelectorAll:()=>[]};
  const row=id=>({id,title:id,directory:id.slice(-1),time:{updated:Date.now()}});
- const c={location,AbortController,setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:now+ms});return timerId;},clearTimeout:id=>timers.delete(id),localStorage:{getItem:()=>null},VIEW:'fixture',document,menuButton:null,T:{},el,tx:s=>s,folder:s=>s,b64:s=>s,root,
+ const c={location,AbortController,performance:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:now+ms});return timerId;},clearTimeout:id=>timers.delete(id),localStorage:{getItem:()=>null},VIEW:'fixture',document,menuButton:null,T:{},el,tx:s=>s,folder:s=>s,b64:s=>s,root,
   here:()=>({dir:directory(),id:location.pathname.split('/')[3]||''}),tick:()=>c.fillActual(root),fetch:async(url,options)=>{
    calls.push(url);signals.push(options?.signal);
    if(url.startsWith('/experimental/session'))return {ok:true,json:async()=>[row('chat-A'),row('chat-B')]};
@@ -26,7 +26,7 @@ function fixture(){
   status(value){statuses.push({ok:true,json:async()=>value});},
   failStatus(){statuses.push({ok:false});},
   delayedStatus(){const requested=deferred(),answer=deferred();statuses.push({ok:true,json:()=>{requested.resolve();return answer.promise;}});return {requested:requested.promise,answer:answer.resolve};},
-  calls,badged,aborted:()=>signals[0]?.aborted===true,signalFor:i=>signals[i],pendingTimers:()=>timers.size,advance(ms){now+=ms;for(const [id,t] of timers){if(t.at<=now){timers.delete(id);t.fn();}}}};
+  calls,badged,row:id=>list.nodes?.find(n=>n.attrs?.["data-czek-chat-id"]===id),aborted:()=>signals[0]?.aborted===true,signalFor:i=>signals[i],pendingTimers:()=>timers.size,advance(ms){now+=ms;for(const [id,t] of timers){if(t.at<=now){timers.delete(id);t.fn();}}}};
 }
 test('switching project immediately stops showing an old project working, including when status is unavailable',async()=>{
  const x=fixture();x.status({'chat-A':{type:'busy'}});await x.load();assert.equal(x.badged('chat-A'),true);
@@ -107,4 +107,24 @@ test('switching directories clears the old deadline without shortening the new o
  }
  assert.equal(x.pendingTimers(),0);
  assert.equal(x.badged('chat-B'),true);
+});
+
+test('the working indicator expires without fresh status and recovers on a valid retry',async()=>{
+ const x=fixture();x.status({'chat-A':{type:'busy'}});await x.load();
+ const before=x.row('chat-A');
+ x.advance(4500);x.failStatus();await x.load();
+ x.advance(4500);x.status([]);await x.load();
+ x.advance(5999);x.paint();assert.equal(x.badged('chat-A'),true);
+ x.advance(1);x.paint();assert.equal(x.badged('chat-A'),false);
+ assert.equal(x.row('chat-A'),before);
+ x.status({'chat-A':{type:'retry'}});await x.load();
+ assert.equal(x.badged('chat-A'),true);
+ x.advance(14000);x.status({'chat-A':{type:'busy'}});await x.load();
+ x.advance(1000);x.paint();assert.equal(x.badged('chat-A'),true);
+ x.status({});await x.load();assert.equal(x.badged('chat-A'),false);
+});
+test('returning to a project cannot repaint an expired working indicator',async()=>{
+ const x=fixture();x.status({'chat-A':{type:'busy'}});await x.load();
+ x.route('B');x.failStatus();await x.load();
+ x.advance(60000);x.route('A');x.paint();assert.equal(x.badged('chat-A'),false);
 });

@@ -33,6 +33,7 @@ function page(T) {
   let chats = [];
   let busy = {};
   let busyDir = '';
+  let busyUntil = 0;
   let loadedAt = 0;
   let loadedPath = '';
   let loading = null;
@@ -70,6 +71,8 @@ function page(T) {
         if (isCurrent() && snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot)) {
           busy = snapshot;
           busyDir = dir;
+          // Keep the last confirmed activity briefly across failed status polls.
+          busyUntil = performance.now() + 15_000;
         }
       } else {
         busy = {};
@@ -311,7 +314,7 @@ function page(T) {
   }
 
   const isBusy = (id, dir) => {
-    const type = dir && busyDir === dir ? busy[id]?.type : null;
+    const type = dir && busyDir === dir && performance.now() < busyUntil ? busy[id]?.type : null;
     return type === 'busy' || type === 'retry';
   };
   const paintBusy = (entry, id, dir) => {

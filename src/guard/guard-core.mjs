@@ -52,12 +52,16 @@ const fileOf = (args, directory) => {
 // A pathless patch is scoped to the instance directory as well.
 const callHash = (tool, args, directory) => FILE_TOOLS.test(tool)
   ? hash([tool, args, fileOf(args, directory) || directory], true)
-  : hash([tool, args]);
+  : tool === 'bash' ? hash([tool, args, directory], true) : hash([tool, args]);
+// Shell-specific path resolution belongs to OpenCode, not this heuristic.
+const shellCommandKey = (args, directory) =>
+  JSON.stringify([directory ?? null, args?.workdir ?? null, args?.command ?? '']);
 // Successful outputs and failure messages are separate observations. For file
 // tools preserve the literal output, including indentation and line endings.
-const resultHash = (tool, kind, text) => FILE_TOOLS.test(tool)
+const resultHash = (tool, kind, text, shellMeta) => FILE_TOOLS.test(tool)
   ? hash([kind, text], true)
-  : hash(kind === 'error' ? 'ERR ' + text : text);
+  : tool === 'bash' ? hash([kind, text, shellMeta], true)
+    : hash(kind === 'error' ? 'ERR ' + text : text);
 // Keep only full text digests for the reverse-edit heuristic, not up to 30
 // potentially huge old/new source snapshots. JSON encoding preserves lone UTF-16 surrogates.
 const textID = (text) => createHash('sha256').update(JSON.stringify(text)).digest('hex');
@@ -81,7 +85,7 @@ export class Guard {
     this.turn = new Map(); // soubor → počet editů od poslední zprávy uživatele
     this.edits = []; // poslední edity { file, old, new } kvůli poznání vracení změn tam a zpět
     this.todoRun = 0; // todowrite za sebou bez jiného nástroje
-    this.widened = new Map(); // rozšířený příkaz → původní počet řádků (kvůli poznámce po doběhnutí)
+    this.widened = new WeakMap(); // konkrétní objekt args → doklad rozšíření před dokončením volání
     this.blockRun = 0; // zablokovaná volání za sebou
     this.blockTurn = 0; // zablokovaná volání od poslední zprávy uživatele
     this.loopStops = 0; // kolikrát už se kvůli nim relace zastavila
@@ -101,9 +105,14 @@ export class Guard {
     let c = cmd.replace(TRUNC, '| head -200');
     if (!/--message-format/.test(c)) c = c.replace(/\bcargo\s+(check|build|clippy)\b/, (m) => m + ' --message-format=short');
     args.command = c;
-    this.widened.set(c.replace(/\s+/g, ' ').trim(), Number(t[1]));
-    if (this.widened.size > 20) this.widened.delete(this.widened.keys().next().value);
+    this.widened.set(args, { key: shellCommandKey(args, this.directory), lines: Number(t[1]) });
     return true;
+  }
+
+  takeWidened(args) {
+    const receipt = this.widened.get(args);
+    this.widened.delete(args);
+    return receipt;
   }
 
   /** Nová zpráva uživatele: počty „za úkol“ se nulují (smyčky přes víc zpráv asistenta zůstávají).
@@ -189,25 +198,25 @@ export class Guard {
   }
 
   /** Po volání: vrátí poznámku k připojení na konec výstupu (nebo ''). */
-  after(tool, args, output) {
+  after(tool, args, output, { widened = this.takeWidened(args), shellMeta } = {}) {
     this.n++;
     this.blockRun = 0; // něco proběhlo → řada zablokovaných skončila
     const cmd = tool === 'bash' ? String(args?.command || '') : '';
     const poll = tool === 'bash' && POLL.test(cmd);
     const input = callHash(tool, args, this.directory);
-    const pair = input + resultHash(tool, 'output', String(output ?? ''));
+    const pair = input + resultHash(tool, 'output', String(output ?? ''), shellMeta);
     const file = EDIT_TOOLS.test(tool) ? fileOf(args, this.directory) : '';
     const label = filePathOf(args);
     const tiny = tool === 'edit' && Math.max(lines(args?.oldString), lines(args?.newString)) <= this.o.tinyLines && !args?.replaceAll;
     const trunc = TRUNC.exec(cmd);
-    const check = tool === 'bash' && CHECK.test(cmd) ? cmd.replace(/\s+/g, ' ').trim() : '';
+    const check = tool === 'bash' && CHECK.test(cmd) ? shellCommandKey(args, this.directory) : '';
     this.calls.push({ tool, input, pair, file, tiny, check, poll });
     if (this.calls.length > 60) this.calls.shift();
     this.todoRun = tool === 'todowrite' ? this.todoRun + 1 : 0;
     // čerstvé čtení nebo úspěšný zápis souboru = model zná aktuální obsah → selhání se nulují
     if (tool === 'read' || EDIT_TOOLS.test(tool)) { const f = fileOf(args, this.directory); if (f) this.failed.delete(f); }
     if (poll) return '';
-    const cut = this.widened.get(cmd.replace(/\s+/g, ' ').trim());
+    const cut = tool === 'bash' && widened?.key === shellCommandKey(args, this.directory) ? widened.lines : null;
 
     const recent = this.calls.slice(-this.o.window);
     const notes = [];
@@ -263,8 +272,8 @@ export class Guard {
     }
 
     // 4) opakovaná kontrola s uříznutým výstupem (… | head -20)
-    if (cut) {
-      notes.push(`czek-guard widened this command (output was cut to ${cut} lines, which hides all but the first error). This is the full list. Fix ALL of these errors in this one step (call the edit tool several times in one response, or rewrite the affected function), then run the check once.`);
+    if (cut !== null) {
+      notes.push(`czek-guard widened this command (output was cut to ${cut} lines in the requested command; the limit is now 200). More diagnostics may still be missing. Review the full check output if needed, fix confirmed related errors together, and run the check again.`);
     } else if (check) {
       const checks = this.calls.slice(-12).filter((c) => c.check === check).length;
       if (trunc && Number(trunc[1]) <= 40 && checks >= this.o.checkRepeat) {

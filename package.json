@@ -1,7 +1,7 @@
 {
   "name": "czek-ai",
   "productName": "czek-ai",
-  "version": "0.15.122",
+  "version": "0.15.123",
   "description": "czek-ai (Czech AI · čekaj) – kódovací agent (OpenCode + OmniRoute) nad free modely z mnoha poskytovatelů",
   "main": "src/main.js",
   "author": "Lukas Vitek",
@@ -81,6 +81,7 @@
       "oneClick": false,
       "allowElevation": false,
       "perMachine": false,
+      "createStartMenuShortcut": true,
       "artifactName": "czek-ai-${version}-setup.${ext}",
       "shortcutName": "czek-ai",
       "deleteAppDataOnUninstall": false,

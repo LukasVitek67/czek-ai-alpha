@@ -1548,7 +1548,7 @@ class OmniRoute {
    */
   async probeModel(ref, key, ms) {
     const first = await this.probeOnce(ref, key, ms);
-    if (first.status !== 400) return first;
+    if (first.status !== 400 || /not available in the active live catalog|model[_ ]not[_ ]found|does not exist|no such model/i.test(first.body || '')) return first;
     const second = await this.probeOnce(ref, key, ms, { maxTokens: 64, content: 'OK' });
     return { ...second, firstStatus: first.status, firstBody: first.body };
   }

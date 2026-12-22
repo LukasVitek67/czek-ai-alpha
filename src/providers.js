@@ -379,7 +379,7 @@ const PROVIDERS = [
     note: 'Evropský poskytovatel, funguje bez klíče i registrace: gpt-oss-120b, Qwen3.5 397B, Llama 3.3 70B… Bez klíče od listopadu 2026 jen 1 dotaz na model a IP za rok (změřeno 20. 11.: hlavička x-ratelimit-limit-year: 1, pak 429 do 1. 1.) – prakticky jen záloha. S klíčem se platí za tokeny.',
     headers: (key) => bearer(key),
     listModels(key) {
-      return listOpenAIModels(this, key, (m) => !/stable-diffusion|whisper|guard|bge|e5|embed/i.test(m.id))
+      return listOpenAIModels(this, key, (m) => !/stable-diffusion|whisper|guard|bge|e5|embed|\bvl\b|-vl-|vision/i.test(m.id))
         .then((l) => l.map((m) => ({ ...m, tools: /gpt-oss|qwen3|llama-3_3|mistral-small/i.test(m.id) ? true : null })));
     },
   },

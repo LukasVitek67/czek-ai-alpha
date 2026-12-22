@@ -65,4 +65,43 @@ function sizeOf(p) {
   return s;
 }
 
-module.exports = { cleanStaleUnpacks, isZdarmaUnpack };
+/**
+ * Smaže osiřelé git `index.lock` ve snapshot repozitářích OpenCode (starší než minAgeMs).
+ * Po pádu / zabití git procesu jinak každý krok agenta selže na `failed to add snapshot files` (exitCode=128) + EPIPE.
+ */
+function cleanStaleSnapshotLocks({ dirs, minAgeMs = 5 * 60e3, now = Date.now() } = {}) {
+  const roots = Array.isArray(dirs) && dirs.length ? dirs : [
+    path.join(os.homedir(), '.local', 'share', 'opencode', 'snapshot'),
+    process.env.XDG_DATA_HOME ? path.join(process.env.XDG_DATA_HOME, 'opencode', 'snapshot') : '',
+  ].filter(Boolean);
+  const removed = [];
+  const seen = new Set();
+  const walk = (dir, depth) => {
+    if (depth > 3) return;
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isFile() && e.name === 'index.lock') {
+        try {
+          const st = fs.statSync(full);
+          if (now - st.mtimeMs >= minAgeMs) {
+            fs.unlinkSync(full);
+            removed.push(full);
+          }
+        } catch {}
+      } else if (e.isDirectory()) {
+        walk(full, depth + 1);
+      }
+    }
+  };
+  for (const r of roots) {
+    const norm = path.resolve(r).toLowerCase();
+    if (seen.has(norm)) continue;
+    seen.add(norm);
+    walk(r, 0);
+  }
+  return { removed };
+}
+
+module.exports = { cleanStaleUnpacks, cleanStaleSnapshotLocks, isZdarmaUnpack };

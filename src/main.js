@@ -3981,6 +3981,10 @@ app.whenReady().then(async () => {
     setTimeout(() => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }).catch(() => {}), 800).unref?.();
   }
   setLocalToolDirs();
+  try {
+    const sl = require('./cleanup').cleanStaleSnapshotLocks();
+    if (sl.removed.length) logLine('[cleanup] smazány osiřelé git index.lock ve snapshotech OpenCode:', sl.removed.length);
+  } catch {}
   // Příkazová řádka (pro Clauda / skripty, bez okna): --keys-file=<cesta> uloží cestu, --export-keys=<soubor>
   // zapíše klíče do souboru, --import-keys=<soubor> z něj doplní chybějící. Pak konec.
   const argOf = (n) => { const a = process.argv.find((x) => x.startsWith(n + '=')); return a ? a.slice(n.length + 1) : null; };
@@ -4088,8 +4092,11 @@ app.whenReady().then(async () => {
   if (app.isPackaged && process.env.PORTABLE_EXECUTABLE_FILE) {
     setTimeout(() => {
       try {
-        const r = require('./cleanup').cleanStaleUnpacks();
+        const cl = require('./cleanup');
+        const r = cl.cleanStaleUnpacks();
         if (r.removed.length) logLine('[cleanup] smazány staré rozbalené kopie', r.removed.join(', '), `${Math.round(r.bytes / 1048576)} MB`);
+        const sl = cl.cleanStaleSnapshotLocks();
+        if (sl.removed.length) logLine('[cleanup] smazány osiřelé git index.lock ve snapshotech OpenCode:', sl.removed.length);
       } catch (e) { logLine('[cleanup] chyba', e.message); }
     }, 30000);
   }

@@ -67,6 +67,8 @@ function nextUtcMidnight(now = Date.now()) {
 // single source of truth, kdo do třídy openrouter :free patří).
 const SIGNUP_WALL_RE = /sign up for free to continue/i;
 const ZEN_ONLY_RE = /free models work in opencode/i;
+const NO_TOOLS_RE = /needs?\s+tool\s+calling|none of the configured providers.{0,60}support tools|does not support (?:tools|tool[ _-]?call|function[ _-]?call)|tool[ _-]?call(?:ing)? is not supported/i;
+const hasTools = (b) => !!(b && Array.isArray(b.tools) && b.tools.length && b.tool_choice !== 'none');
 const COOL_SIGNUP_MS = 2 * 3600000;
 const COOL_ZEN_OMNI_MS = 6 * 3600000;
 const CLASS_OR_FREE = 'openrouter:free';
@@ -98,7 +100,8 @@ const coolSpec = (why, resetMs) => {
   // 529 = přetížený poskytovatel (zai 1305, Anthropic overloaded) → třída limitu jako 429 (IT 83; dřív 60s generika)
   if (ZEN_ONLY_RE.test(w)) return { ms: COOL_ZEN_OMNI_MS, why: 'Zen free funguje jen přímo v OpenCode' };
   if (SIGNUP_WALL_RE.test(w)) return { ms: COOL_SIGNUP_MS, why: 'limit anonymního účtu (vyžaduje přihlášení)' };
-  if (/^HTTP 429|^HTTP 529|rate.?limit|cooling down|cooldown|quota/i.test(w)) return { ms: COOL_LIMIT_MS, why: 'limit poskytovatele' };
+  if (NO_TOOLS_RE.test(w)) return { ms: COOL_ERROR_MS, why: 'model nepodporuje nástroje' };
+  if (/^HTTP 429|^HTTP 529|rate.?limit|limit exceeded|daily limit|cooling down|cooldown|quota/i.test(w)) return { ms: COOL_LIMIT_MS, why: 'limit poskytovatele' };
   if (/^bez odpovědi/.test(w)) return { ms: COOL_HANG_MS, why: 'nezačal odpovídat' };
   if (/^uvažování přes limit/.test(w)) return { ms: COOL_HANG_MS, why: 'uvažování přes limit' };
   // TASK C12: model odpověděl, ale volání nástroje napsal jako text (krok by zahodil OpenCode) → krátká pauza
@@ -381,6 +384,8 @@ function createRaceProxy(o) {
   // model → délka nejmenšího dotazu, který odmítl jako moc velký (413): delší už mu neposílat (Groq 8–30 tis. tokenů,
   // kroky agenta mají 40–80 tis.; dřív zpátky do závodu po každých 10 minutách)
   const tooBig = new Map();
+  // modely, které u poskytovatele odmítly dotaz s nástroji (422 „needs tool calling…“) → přeskočit jen u dotazů s nástroji
+  const noTools = new Set();
   const stats = { races: 0, won: {}, fallbacks: 0, wave2: 0, stalls: 0, lastMs: [], last: null, sticky: 0, calls: 0, hedged: 0, textTool: 0, reasoningOnly: 0, swaps: 0 };
   const HEDGE_ENV = process.env.ZDARMA_RACE_HEDGE_MS;
   const ttftHist = new Map(); // model → posledních 10 časů do první odpovědi (ms) z odpovědí (vítězů i poražených, A4)
@@ -823,7 +828,7 @@ function createRaceProxy(o) {
         const cand = o.candidates(String(body.model || ''), n + RESERVE + WAVE2_N + 6, n, inputTokens, united ? null : taskSkill) || [];
         for (const m of cand) {
           if (out.length >= WAVE2_N) break;
-          if (tried.includes(m) || out.includes(m) || cooling(m) || lagging(m) || size >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity)) continue;
+          if (tried.includes(m) || out.includes(m) || cooling(m) || lagging(m) || (hasTools(body) && noTools.has(m)) || size >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity)) continue;
           out.push(m);
         }
       } catch {}
@@ -952,7 +957,7 @@ function createRaceProxy(o) {
         const spec = coolSpec(why, r.resetMs);
         const quota = !!(r.status === 429 || r.resetMs || /^HTTP 429\b/.test(why));
         if (quota) lag.delete(r.model);
-        let ms = r.retryAfterMs ?? spec.ms;
+        let ms = r.resetMs ? spec.ms : (r.retryAfterMs ?? spec.ms);
         if (!noCool) {
           // Po sobě jdoucí selhání: mrtvý model se nevrací každých 60–180 s, ale po coraz delších pauzách (viz
           // ESCALATE_CAP_MS výše). Negradují se dlouhá okna (reset OmniRoute, 6 h, 72 h) a účetový free-limit
@@ -969,6 +974,7 @@ function createRaceProxy(o) {
           cool.set(r.model, { until: Date.now() + ms, why: spec.why, ...(quota ? { quota: true } : {}), ...(n > 0 ? { n } : {}) });
           saveMemo();
           if (size > 12000 && PROMPT_TOO_BIG_RE.test(String(why))) tooBig.set(r.model, Math.min(tooBig.get(r.model) ?? Infinity, Math.floor(size * 0.9)));
+          if (hasTools(body) && NO_TOOLS_RE.test(String(why))) noTools.add(r.model);
         }
         setRunner(tr, r.model, r.rank, 'vypadl: ' + String(why).slice(0, 80));
         log(`závod: ${r.model} vypadl (${why})`, { model: r.model, why });
@@ -1203,7 +1209,7 @@ function createRaceProxy(o) {
       const cand = canRace ? (o.candidates(String(body.model || ''), n + RESERVE, n, inputTokens, taskSkill) || []) : [];
       // cand.racers (OmniRoute.raceCandidates) = kolik prvních smí závodit (spolehliví); další jen náhradníci
       const k = Number.isInteger(cand.racers) ? cand.racers : cand.length;
-      const usable = (m) => !cooling(m) && !(len >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity));
+      const usable = (m) => !cooling(m) && !(tools && noTools.has(m)) && !(len >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity));
       const racersOk = cand.slice(0, k).filter(usable);
       const frontBase = racersOk.filter((m) => !lagging(m));
       const recovered = !united && frontBase[0] && cool.get(frontBase[0])?.quota === true;

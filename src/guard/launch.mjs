@@ -118,12 +118,17 @@ const sh = (p) => p.replace(/\\/g, '/');
 const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 const short = (s) => createHash('sha1').update(String(s)).digest('hex').slice(0, 10);
 
+// Jednorázový CLI `cargo run` (př. `cargo run --quiet -- "query" -n 5 | tail -25`) nesmí jít na pozadí:
+// model čeká na stdout hned v odpovědi nástroje (22. 12. 2026: 4× unesen `ddg-rs` na pozadí).
+const ONE_SHOT_CARGO = /\bcargo\s+(?:\+\S+\s+)?run\b[^\n;&]*(?:\|\s*(?:head|tail|grep|rg|wc|jq|sed|awk|cut|sort|uniq|cat|tr|tee|python3?|node)\b|--(?:help|version)\b|-q(?:uiet)?\b[^\n;&]*--(?:\s|$)|--quiet\b[^\n;&]*--(?:\s|$))/i;
+
 /** Je příkaz dlouho běžící (appka, dev server)? Krátké dotazy (--version, build, test…) ne. */
 export function isLongRunning(command) {
   const c = String(command || '');
   if (!c.trim() || /czek-run\//.test(c)) return false; // už přepsaný
   if (findLaunch(c)) return true; // appka (.exe na místě příkazu), i když za ní model kontroluje `ps | grep`
   if (!LONG.some((re) => re.test(c))) return false;
+  if (ONE_SHOT_CARGO.test(c) && !/&\s*$/.test(c.trim()) && !/\b(?:tauri|server|serve|dev|watch)\b/i.test(c)) return false;
   if (QUERY.test(c) && !/\bcargo\s+(?:\+\S+\s+)?run\b/.test(c)) return false;
   return true;
 }

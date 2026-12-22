@@ -19,6 +19,14 @@ assert.strictEqual(oc.homeInGit(home), oc.homeInGit(tmp));
 fs.mkdirSync(path.join(tmp, 'a', '.git'));
 assert.strictEqual(oc.homeInGit(home), path.join(tmp, 'a'));
 
+// hasEmbeddedGitRepos / dirNeedsNoSnapshot: rodičovská složka s .git a vnořeným git repem → vypnout snapshot
+const parent = path.join(tmp, 'workspace');
+fs.mkdirSync(path.join(parent, '.git'), { recursive: true });
+assert.strictEqual(oc.hasEmbeddedGitRepos(parent), false);
+fs.mkdirSync(path.join(parent, 'subrepo', '.git'), { recursive: true });
+assert.strictEqual(oc.hasEmbeddedGitRepos(parent), true);
+assert.strictEqual(oc.dirNeedsNoSnapshot(parent, path.join(tmp, 'clean-home')), true);
+
 oc.writeConfig(4545, [], { tiers: [], snapshotOff: true });
 assert.strictEqual(read().snapshot, false);
 assert.ok(fs.existsSync(oc.SNAP_MARK()));

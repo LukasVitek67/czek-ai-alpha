@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { classOf } = require('./race.js'); // single source of truth: do jaké třídy model spadá (pauza openrouter :free)
+const { summarizeOmniUsage } = require('./billing');
 
 const MIN = 60000;
 const median = (xs) => { const a = xs.filter((x) => Number.isFinite(x)).sort((p, q) => p - q); return a.length ? a[Math.floor((a.length - 1) / 2)] : null; };
@@ -46,7 +47,17 @@ class Monitor {
       if (!r || !r.timestamp || r.model === 'model-sync' || /connection-test|model-sync/.test(String(r.requestedModel || r.requested_model || ''))) continue;
       if (r.path && !/chat\/completions|\/messages|\/responses/.test(String(r.path))) continue;
       const id = r.id ?? `${r.timestamp}|${r.provider}|${r.model}|${r.status}`;
-      this.omniRows.set(id, { id, at: Date.parse(r.timestamp), provider: r.provider, model: r.model, requested: r.requestedModel || r.requested_model || null, status: Number(r.status) || 0, duration: Number(r.duration) || 0, error: String(r.error || r.error_summary || '').slice(0, 300) });
+      const u = r.usage || {};
+      this.omniRows.set(id, {
+        id, at: Date.parse(r.timestamp), provider: r.provider, model: r.model,
+        requested: r.requestedModel || r.requested_model || null,
+        status: Number(r.status) || 0, duration: Number(r.duration) || 0,
+        error: String(r.error || r.error_summary || '').slice(0, 300),
+        tokensIn: Number(r.tokens_in ?? r.prompt_tokens ?? r.tokensIn ?? u.input_tokens ?? u.prompt_tokens ?? 0) || 0,
+        tokensOut: Number(r.tokens_out ?? r.completion_tokens ?? r.tokensOut ?? u.output_tokens ?? u.completion_tokens ?? 0) || 0,
+        cacheRead: Number(r.cache_read_input_tokens ?? r.cacheRead ?? u.cache_read_input_tokens ?? 0) || 0,
+        cacheWrite: Number(r.cache_creation_input_tokens ?? r.cacheWrite ?? u.cache_creation_input_tokens ?? 0) || 0,
+      });
     }
     for (const [id, r] of this.omniRows) if (!(now - r.at <= 120 * MIN)) this.omniRows.delete(id);
   }
@@ -137,7 +148,8 @@ class Monitor {
     const guard = this.guard.slice(-30).reverse();
     const components = buildComponents(x, now);
     const alerts = buildAlerts({ x, models, calls, sessions, guard, components, rows: [...this.omniRows.values()] }, now);
-    return { at: now, version: x.version || null, ok: !alerts.some((a) => a.level === 'error'), components, alerts, active: x.race?.active || [], models, calls, sessions, guard };
+    const usage = summarizeOmniUsage([...this.omniRows.values()].filter((r) => now - r.at <= 60 * MIN));
+    return { at: now, version: x.version || null, ok: !alerts.some((a) => a.level === 'error'), components, alerts, active: x.race?.active || [], balances: x.balances || [], usage, models, calls, sessions, guard };
   }
 
   /** Změny upozornění od minula (nová / skončená) – pro úplný log. */

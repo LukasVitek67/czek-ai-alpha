@@ -87,7 +87,10 @@ assert.equal(entries['orcarouter/deepseek-v4.1-flash-1214-free'].limit.output, 8
 
 const united = unitedEntries(models);
 assert.equal(united['claude-opus-5-6'].limit.output, 128000);
+assert.equal(united['claude-opus-5-6'].limit.context, 200000);
 assert.equal(united['claude-sonnet-5-6'].limit.output, 128000);
+assert.equal(united['claude-sonnet-5-6'].limit.context, 200000);
 assert.equal(united['claude-opus-4-6'].limit.output, 8192);
+assert.equal(united['claude-opus-4-6'].limit.context, 96000);
 
 console.log('claude55 OK');

@@ -816,6 +816,7 @@ function makeCustomProvider(c) {
     baseUrl: String(c.baseUrl || '').replace(/\/+$/, ''),
     needsKey: false,
     custom: true,
+    protocol: c.protocol || null,
     note: 'Vlastní OpenAI-kompatibilní endpoint.',
     headers: (key) => bearer(key),
     listModels(key) {

@@ -78,6 +78,16 @@ assert.ok(!/Průvodce klíči/.test(u429.error.message), 'upstream limit ≠ kv�
 assert.ok(!/vyčerpaný limit/.test(u429.error.message), 'nejde o vyčerpaný limit');
 assert.match(u429.error.original, /rate-limited upstream/, 'detail z metadata.raw se zachová v original');
 
+// 403 placený API účet (NewAPI/Venus, včetně fullwidth ＄): nesmí se tvářit jako „free modely“
+const paid403Raw = JSON.stringify({ error: { message: '[openai-compatible-chat-x/claude-opus-5-6] [403]: token quota is not enough, token remain quota: \uFF040.656774, need quota: \uFF041.385352' } });
+const p403 = JSON.parse(friendlyNoQuota(403, paid403Raw, 'claude-opus-5-6', 1, t));
+assert.strictEqual(p403.error.type, 'czek_paid_balance');
+assert.strictEqual(p403.error.code, 403);
+assert.strictEqual(p403.error.remaining, 0.656774);
+assert.strictEqual(p403.error.needed, 1.385352);
+assert.match(p403.error.message, /zůstatek|balance/i);
+assert.ok(!/Průvodce klíči|Key setup guide|free models/i.test(p403.error.message), '403 placený limit ≠ free modely');
+
 // celá cesta: falešný OmniRoute vrací 429 na všechno
 (async () => {
   const up = http.createServer((req, res) => {

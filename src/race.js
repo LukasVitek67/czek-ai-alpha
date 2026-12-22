@@ -74,6 +74,8 @@ function nextUtcMidnight(now = Date.now()) {
 const SIGNUP_WALL_RE = /sign up for free to continue/i;
 const ZEN_ONLY_RE = /free models work in opencode/i;
 const NO_TOOLS_RE = /needs?\s+tool\s+calling|none of the configured providers.{0,60}support tools|does not support (?:tools|tool[ _-]?call|function[ _-]?call)|tool[ _-]?call(?:ing)? is not supported/i;
+const NO_TOOLS_CLASS_RE = /none of your available models support tools/i;
+const NO_TOOLS_CLASS_TTL_MS = 30 * 60000;
 const hasTools = (b) => !!(b && Array.isArray(b.tools) && b.tools.length && b.tool_choice !== 'none');
 const COOL_SIGNUP_MS = 2 * 3600000;
 const COOL_ZEN_OMNI_MS = 6 * 3600000;
@@ -392,12 +394,24 @@ function createRaceProxy(o) {
   const tooBig = new Map();
   // modely, které u poskytovatele odmítly dotaz s nástroji (422 „needs tool calling…“) → přeskočit jen u dotazů s nástroji (TTL 24 h)
   const noTools = new Map();
+  // poskytovatel, u kterého ŽÁDNÝ dostupný model neumí nástroje (např. FreeLLMAPI bez tool-calling klíče) → TTL 30 min
+  const noToolsClass = new Map();
   const NO_TOOLS_TTL_MS = 24 * 3600000;
+  const provKey = (m) => String(m || '').split('/')[0].replace(/^z-/, '').toLowerCase();
   const isNoTools = (m) => {
+    const now = Date.now();
     const until = noTools.get(m);
-    if (!until) return false;
-    if (until <= Date.now()) { noTools.delete(m); return false; }
-    return true;
+    if (until) {
+      if (until <= now) noTools.delete(m);
+      else return true;
+    }
+    const pk = provKey(m);
+    const cUntil = noToolsClass.get(pk);
+    if (cUntil) {
+      if (cUntil <= now) noToolsClass.delete(pk);
+      else return true;
+    }
+    return false;
   };
   const stats = { races: 0, won: {}, fallbacks: 0, wave2: 0, stalls: 0, lastMs: [], last: null, sticky: 0, calls: 0, hedged: 0, textTool: 0, reasoningOnly: 0, swaps: 0 };
   const HEDGE_ENV = process.env.ZDARMA_RACE_HEDGE_MS;
@@ -810,7 +824,7 @@ function createRaceProxy(o) {
     try { sig = String(o.keysSig()); } catch { return; }
     if (sig === keysSig) return;
     if (keysSig !== null) {
-      cool.clear(); coolClass.clear(); lag.clear(); tooBig.clear(); noTools.clear();
+      cool.clear(); coolClass.clear(); lag.clear(); tooBig.clear(); noTools.clear(); noToolsClass.clear();
       log('závod: klíče se změnily → vyřazené modely se zkusí znovu', {});
     }
     keysSig = sig;
@@ -902,6 +916,7 @@ function createRaceProxy(o) {
       committed = w; clearTimeout(graceTimer); clearTimeout(hedgeTimer); clearTimeout(escTimer); pending = [];
       if (DEADMEM && cool.has(w.model)) saveMemo(); // výhra maže čítač selhání modelu (i v paměti na disku)
       cool.delete(w.model); lag.delete(w.model);
+      if (hasTools(body)) { noTools.delete(w.model); noToolsClass.delete(provKey(w.model)); }
       // A4: při zapnutém řazení se TTFT zapisuje v onOutput pro každého, kdo odpověděl (ne jen vítěz) – odtud
       // nepisovat, aby se nevěřilo dvakrát. Kill switch (ZDARMA_RACE_TTFT=0) = přesně staré chování: TTFT vítěze
       // jen do ttftHist pro hedgeFor, bez řazení čela a bez souboru (saveTtft pod switchem nic nepíše).
@@ -1005,7 +1020,13 @@ function createRaceProxy(o) {
           }
           cool.set(r.model, { until: Date.now() + ms, why: spec.why, ...(quota ? { quota: true } : {}), ...(n > 0 ? { n } : {}) });
           if (size > 12000 && PROMPT_TOO_BIG_RE.test(String(why))) tooBig.set(r.model, Math.min(tooBig.get(r.model) ?? Infinity, Math.floor(size * 0.9)));
-          if (hasTools(body) && NO_TOOLS_RE.test(String(why))) noTools.set(r.model, Date.now() + NO_TOOLS_TTL_MS);
+          if (hasTools(body) && NO_TOOLS_RE.test(String(why))) {
+            noTools.set(r.model, Date.now() + NO_TOOLS_TTL_MS);
+            if (NO_TOOLS_CLASS_RE.test(String(why)) && provKey(r.model) === 'freellmapi') {
+              noToolsClass.set('freellmapi', Date.now() + NO_TOOLS_CLASS_TTL_MS);
+              log('závod: FreeLLMAPI nemá žádný dostupný model s podporou nástrojů → přeskakuji z-freellmapi/* u kroků s nástroji na 30 min', { model: r.model });
+            }
+          }
           saveMemo();
         }
         setRunner(tr, r.model, r.rank, 'vypadl: ' + String(why).slice(0, 80));
@@ -1248,6 +1269,17 @@ function createRaceProxy(o) {
       const preferHead = qualityFirst || recovered;
       // A4 (IT 4): závodníky seřadit podle kvality v oboru (bandOf) a pak naměřeného času do první odpovědi
       let front = TTFTORD && !preferHead ? frontBase.slice().sort((a, b) => { if (bandOf(a) !== bandOf(b)) return bandOf(a) - bandOf(b); const ta = ttftMedian(a); const tb = ttftMedian(b); return ta === tb ? 0 : ta < tb ? -1 : 1; }) : frontBase;
+      // Stejný alias téhož modelu u stejného poskytovatele (např. openrouter/~recursive/flint-latest:free + openrouter/recursive/flint-v1.1:free) nemá zabírat 2 sloty v jedné vlně.
+      const seenAlias = new Set();
+      const aliasOf = (m) => {
+        const s = String(m || '');
+        const i = s.indexOf('/');
+        if (i < 0) return s;
+        const prov = s.slice(0, i).replace(/^z-/, '').toLowerCase();
+        const id = s.slice(i + 1).replace(/^~/, '').replace(/-latest(:free)?$/i, '$1');
+        return `${prov}/${id.replace(/-v\d+(?:\.\d+)?(:free)?$/i, '$1')}`;
+      };
+      front = front.filter((m) => { const k = aliasOf(m); if (seenAlias.has(k)) return false; seenAlias.add(k); return true; });
       if (process.env.ZDARMA_RACE_BACKFILL !== '0' && front.length > 0 && front.length < Math.min(n, k)) {
         const fill = cand.slice(k).filter(usable).filter((m) => !lagging(m) && !front.includes(m)).slice(0, Math.min(n, k) - front.length);
         if (fill.length) { front = [...front, ...fill]; log(`závod: čelo má jen ${front.length - fill.length} živých → přidávám náhradníky ${fill.join(', ')}`); }

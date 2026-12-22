@@ -43,8 +43,19 @@ function page(T) {
     const previous = loading;
     const task = { dir, controller: new AbortController() };
     loading = task;
-    previous?.controller.abort();
-    const isCurrent = () => loading === task && here().dir === dir;
+    if (previous) {
+      clearTimeout(previous.deadline);
+      previous.controller.abort();
+    }
+    const finish = () => {
+      clearTimeout(task.deadline);
+      if (loading === task) { loading = null; tick(); }
+    };
+    task.deadline = setTimeout(() => {
+      task.controller.abort();
+      finish();
+    }, 10_000);
+    const isCurrent = () => loading === task && !task.controller.signal.aborted && here().dir === dir;
     const options = { signal: task.controller.signal };
     loadedAt = Date.now();
     loadedPath = location.pathname;
@@ -65,9 +76,7 @@ function page(T) {
         busyDir = '';
       }
     } catch { /* server se restartuje – zkusí se znovu */ }
-    finally {
-      if (loading === task) { loading = null; tick(); }
-    }
+    finally { finish(); }
   };
 
   // jméno a fotka účtu z hlavního procesu (přes preload, stejně jako nastavení)

@@ -561,13 +561,14 @@ export const CzekGuard = async (ctx, options) => {
     },
     // staré dlouhé výstupy nástrojů v dotazu zkrátit (trim.mjs), ať OpenCode nemusí shrnovat celou historii
     'experimental.chat.messages.transform': async (input, output) => {
-      const guardNotes = guardSent.get(input?.sessionID) || [];
+      const sid = input?.sessionID || output?.messages?.find?.((m) => m?.info?.sessionID)?.info?.sessionID;
+      const guardNotes = (sid && guardSent.get(sid)) || [];
       acceptance(output?.messages, {
         isInternal: text => isInternalPrompt(text)
           || guardNotes.some(note => text === note.text),
       });
       const hinted = editHints(output?.messages, { root: ctx?.directory });
-      if (hinted) glog('edit-hint', `relace ${input?.sessionID}: přidán tip pro neúspěšný edit (${hinted}×)`, { session: input?.sessionID, count: hinted });
+      if (hinted) glog('edit-hint', `${sid ? `relace ${sid}` : 'edit-hint'}: přidán tip pro neúspěšný edit (${hinted}×)`, { session: sid || null, count: hinted });
       const r = trimToolOutputs(output?.messages);
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },

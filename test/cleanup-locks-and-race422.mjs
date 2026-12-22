@@ -34,7 +34,7 @@ try {
 }
 
 // 2) HTTP 422 tool-calling unsupported & 422 daily limit classification in race.js
-const noTools = coolSpec('HTTP 422 {"error":{"message":"[422]: This request needs tool calling, but none of the configured providers for this model support tools"}}');
+const noTools = coolSpec('HTTP 422 {"error":{"message":"[422]: This request needs tool calling, but none of your available models support tools."}}');
 assert.equal(noTools.why, 'model nepodporuje nástroje');
 
 const daily422 = coolSpec('HTTP 422 {"error":{"message":"[422]: The model provider refused this request. Provider message: Key limit exceeded (daily limit)."}}');
@@ -66,7 +66,7 @@ const srv = http.createServer((req, res) => {
     hitModels.push(m);
     if (m === 'z-freellmapi/qwen3.6-35b-a3b') {
       res.writeHead(422, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: { message: '[422]: This request needs tool calling, but none of the configured providers for this model support tools' } }));
+      res.end(JSON.stringify({ error: { message: '[422]: This request needs tool calling, but none of your available models support tools. Add keys from more providers.' } }));
       return;
     }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -84,13 +84,35 @@ const reqBody = JSON.stringify({
 try {
   const p1 = createRaceProxy({
     target: () => target, n: () => 2, graceMs: 30, memoFile,
-    candidates: () => Object.assign(['groq/openai/gpt-oss-120b', 'z-freellmapi/qwen3.6-35b-a3b', 'z-kilo/ok'], { racers: 2 }),
+    candidates: () => Object.assign(['groq/openai/gpt-oss-120b', 'z-freellmapi/qwen3.6-35b-a3b', 'z-freellmapi/qwen3.5-9b', 'z-kilo/ok'], { racers: 2 }),
   });
   const u1 = await p1.listen(0);
   const r1 = await fetch(u1 + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: reqBody });
   assert.match(await r1.text(), /ok/);
   assert.ok(!hitModels.includes('groq/openai/gpt-oss-120b'), 'Groq must be pre-filtered above 36k chars');
   assert.ok(hitModels.includes('z-freellmapi/qwen3.6-35b-a3b'), '422 model tried once before learning');
+  // Another freellmapi model must be skipped immediately by noToolsClass on tool requests
+  hitModels.length = 0;
+  const r1b = await fetch(u1 + '/v1/chat/completions', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'zdarma-max', stream: true, messages: [{ role: 'user', content: 'hi' }], tools: [{ type: 'function', function: { name: 'read', parameters: { type: 'object' } } }] }),
+  });
+  assert.match(await r1b.text(), /ok/);
+  assert.ok(!hitModels.includes('z-freellmapi/qwen3.5-9b'), 'freellmapi noToolsClass must skip sibling freellmapi models on tool requests');
+  // Duplicate alias on same provider must not occupy two front slots
+  hitModels.length = 0;
+  const pAlias = createRaceProxy({
+    target: () => target, n: () => 2, graceMs: 30, hedgeMs: 0,
+    candidates: () => Object.assign(['openrouter/~recursive/flint-latest:free', 'openrouter/recursive/flint-v1.1:free', 'z-kilo/ok'], { racers: 2 }),
+  });
+  const uAlias = await pAlias.listen(0);
+  const rAlias = await fetch(uAlias + '/v1/chat/completions', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'zdarma-max', stream: true, messages: [{ role: 'user', content: 'hi' }], tools: [{ type: 'function', function: { name: 'read', parameters: { type: 'object' } } }] }),
+  });
+  assert.match(await rAlias.text(), /ok/);
+  assert.equal(hitModels.includes('openrouter/recursive/flint-v1.1:free'), false, 'duplicate flint alias on openrouter must be deduped');
+  await pAlias.close();
   await new Promise((r) => setTimeout(r, 650)); // allow debounced saveMemo (500ms)
   await p1.close();
 

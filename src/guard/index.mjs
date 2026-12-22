@@ -514,8 +514,8 @@ export const CzekGuard = async (ctx, options) => {
       if (!Array.isArray(output?.system) || isTitleRequest(output.system)) return;
       let baseSaved = 0;
       for (let i = 0; i < output.system.length; i++) {
-        output.system[i] = compactSkillList(output.system[i]);
         output.system[i] = dropSkillIntro(output.system[i]);
+        output.system[i] = compactSkillList(output.system[i]);
         const lenBefore = output.system[i].length;
         output.system[i] = basePromptTrim(output.system[i]);
         if (output.system[i].length < lenBefore) baseSaved += lenBefore - output.system[i].length;

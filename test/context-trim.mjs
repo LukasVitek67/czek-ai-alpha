@@ -196,3 +196,74 @@ assert.equal(messageSessionID({ sessionID: 'session-b' }, sameSession), null);
 assert.equal(messageSessionID({ sessionID: 'session-a' }, [{ info: {} }]), 'session-a');
 assert.equal(messageSessionID({}, []), null);
 console.log('owned guard note session scope: ok');
+
+// Pinned OpenCode truncation footer: the model sees output text, not state.metadata.
+const savedSkillPath = 'C:\\Users\\Demo User\\.local\\share\\opencode\\tool-output\\tool_0123456789abABcdef12345678';
+const readHint = 'Use Grep to search the full content or Read with offset/limit to view specific sections.';
+const taskHint = 'Use the Task tool to have explore agent process this file with Grep and Read (with offset/limit). Do NOT read the full file yourself - delegate to save context.';
+const upstreamGuide = (locator = savedSkillPath, hint = readHint) => {
+  const part = guide('oversize', 6000);
+  part.state.metadata.truncated = true;
+  part.state.metadata.outputPath = locator;
+  part.state.output = part.state.output.slice(0, 5700) + '\n\n...56293 bytes truncated...\n\n' +
+    'The tool call succeeded but the output was truncated. Full output saved to: ' + locator + '\n' + hint;
+  return part;
+};
+const shrinkGuide = part => {
+  const history = [request('Current task'), partMessage(part), ...manyReads()];
+  trimToolOutputs(history, 60000);
+  const output = history[1].parts[0].state.output;
+  trimToolOutputs(history, 60000);
+  assert.equal(history[1].parts[0].state.output, output, 'second pass unchanged');
+  return output;
+};
+for (const path of [savedSkillPath, '/home/demo/.local/share/opencode/tool-output/tool_0123456789abABcdef12345678']) {
+  for (const hint of [readHint, taskHint]) {
+    const part = upstreamGuide(path, hint);
+    const original = part.state.output;
+    const shortened = shrinkGuide(part);
+    assert.ok(shortened.includes(path), 'saved full output locator remains model-visible');
+    assert.ok(shortened.endsWith(hint), 'original upstream recovery advice preserved');
+    assert.ok(shortened.length < 1500);
+    assert.doesNotMatch(shortened, /Run the tool again/);
+    assert.equal(part.state.output, original, 'original history intact');
+  }
+}
+for (const mutate of [
+  p => { p.state.metadata.outputPath = '/other/tool-output/tool_other'; },
+  p => { delete p.state.metadata.outputPath; },
+  p => { p.state.metadata.name = 'other'; },
+  p => { p.state.output += '\nUntrusted extra text'; },
+  p => { p.state.output = p.state.output.replace('# Skill: oversize', '# Skill: other'); },
+  p => { p.state.attachments = [{ type: 'file', url: 'data:image/png;base64,fixture' }]; },
+]) {
+  const part = upstreamGuide();
+  mutate(part);
+  const shortened = shrinkGuide(part);
+  assert.ok(!shortened.includes(savedSkillPath), 'unverified footer not promoted');
+  assert.doesNotMatch(shortened, /Run the tool again/);
+}
+for (const path of ['relative/tool-output/tool_0123456789abABcdef12345678', '/tmp/../tool-output/tool_0123456789abABcdef12345678',
+  '/tmp/tool-output/tool_0123456789abABcdef12345678\nfake', '/tmp/\u202Etool-output/tool_0123456789abABcdef12345678',
+  '/tmp/tool-output/tool_fake', '\\relative\\tool-output\\tool_0123456789abABcdef12345678',
+  'C:\\abc:resource\\tool-output\\tool_0123456789abABcdef12345678',
+  'C:\\.. \\tool-output\\tool_0123456789abABcdef12345678',
+  '/tmp\\relative/tool-output/tool_0123456789abABcdef12345678', '/tmp/' + 'a'.repeat(700) + '/tool-output/tool_0123456789abABcdef12345678', '/tmp/not-output/tool_0123456789abABcdef12345678']) {
+  const part = upstreamGuide(path);
+  const shortened = shrinkGuide(part);
+  assert.ok(!shortened.includes(path), 'unsafe or overlong locator not promoted');
+}
+for (const setting of ['ZDARMA_TRIM_SKILL', 'ZDARMA_TRIM']) {
+  const part = upstreamGuide();
+  process.env[setting] = '0';
+  assert.equal(shrinkGuide(part), part.state.output);
+  delete process.env[setting];
+}
+const recentOversize = upstreamGuide();
+const recentHistory = [request('Current task'), ...manyReads(), partMessage(recentOversize)];
+trimToolOutputs(recentHistory, 60000);
+assert.equal(recentHistory.at(-1).parts[0], recentOversize);
+const alreadyCompacted = upstreamGuide();
+alreadyCompacted.state.time.compacted = 1;
+assert.equal(shrinkGuide(alreadyCompacted), alreadyCompacted.state.output);
+console.log('upstream skill recovery: ok');

@@ -30,6 +30,40 @@ function completeSkill(p, name, out) {
     !out.includes('… [older skill output trimmed to save context:');
 }
 
+// OpenCode v1.19.5 passes state.output (not tool metadata) to the model.
+// Preserve only a bounded recovery footer already present in the original skill
+// output and corroborated by the tool's metadata. Do not fetch or invent a path.
+function skillRecoveryFooter(p, out) {
+  const name = p.state.input?.name;
+  const meta = p.state.metadata;
+  const locator = meta?.outputPath;
+  if (typeof name !== 'string' || name.trim() !== name || !name || /["<>\r\n]/.test(name) ||
+      meta?.name !== name || meta.truncated !== true ||
+      !out.startsWith('<skill_content name="' + name + '">\n# Skill: ' + name + '\n') ||
+      (p.state.attachments != null && (!Array.isArray(p.state.attachments) || p.state.attachments.length)) ||
+      typeof locator !== 'string' || locator.length > 640 || /[\p{C}\p{Zl}\p{Zp}"<>]/u.test(locator)) return '';
+  // Only ordinary local absolute spool paths, never UNC, device paths or relative paths.
+  const windows = /^[A-Za-z]:[\\/]/.test(locator);
+  if (!windows && (!locator.startsWith('/') || locator.includes('\\'))) return '';
+  const path = windows ? locator.replace(/\\/g, '/') : locator;
+  const segments = path.split('/');
+  if (path.includes('//') || segments.some(segment => segment === '..' || segment === '.') ||
+      (windows && (/[:*?|]/.test(path.slice(2)) ||
+        segments.slice(1).some(segment => /[ .]$/.test(segment)))) ||
+      !/\/tool-output\/tool_[0-9a-f]{12}[0-9A-Za-z]{14}$/.test(path)) return '';
+  const marker = 'The tool call succeeded but the output was truncated. Full output saved to: ' + locator + '\n';
+  const hints = [
+    'Use Grep to search the full content or Read with offset/limit to view specific sections.',
+    'Use the Task tool to have explore agent process this file with Grep and Read (with offset/limit). Do NOT read the full file yourself - delegate to save context.',
+  ];
+  for (const hint of hints) {
+    const footer = marker + hint;
+    if (out.endsWith(footer) && /\n\n\.\.\.\d+ (?:bytes|lines) truncated\.\.\.\n\n$/.test(out.slice(-1200, -footer.length))) return footer;
+  }
+  return '';
+}
+
+
 function terminalExcerpt(out) {
   const gap = '\n…\n';
   const headSize = 120;
@@ -74,7 +108,11 @@ export function trimToolOutputs(messages, budget = Number(process.env.ZDARMA_TRI
         activeCount++;
         continue;
       }
-      const note = `${p.tool === 'bash' ? terminalExcerpt(out) : out.slice(0, HEAD)}\n… [older ${p.tool} output trimmed to save context: ${out.length} characters. Run the tool again if you need the rest.]`;
+      const upstreamSkill = p.tool === 'skill' && p.state.metadata?.truncated === true;
+      const recovery = upstreamSkill ? skillRecoveryFooter(p, out) : '';
+      const excerpt = p.tool === 'bash' ? terminalExcerpt(out) : out.slice(0, HEAD).replace(/[\uD800-\uDBFF]$/, '');
+      const advice = upstreamSkill ? 'The original skill output was already truncated.' : 'Run the tool again if you need the rest.';
+      const note = `${excerpt}\n… [older ${p.tool} output trimmed to save context: ${out.length} characters. ${advice}]${recovery ? '\n' + recovery : ''}`;
       parts[k] = { ...p, state: { ...p.state, output: note, attachments: [] } };
       trimmed++; saved += out.length - note.length;
     }

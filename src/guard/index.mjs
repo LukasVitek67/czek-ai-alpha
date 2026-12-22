@@ -1,5 +1,5 @@
 import { inspectPage } from './render-check.mjs';
-import { acceptance, isContinuation } from './acceptance.mjs';
+import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
 // Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako plugin → tady smí být jen jeden export.
 import path from 'node:path';
@@ -501,12 +501,11 @@ export const CzekGuard = async (ctx, options) => {
     },
     // staré dlouhé výstupy nástrojů v dotazu zkrátit (trim.mjs), ať OpenCode nemusí shrnovat celou historii
     'experimental.chat.messages.transform': async (input, output) => {
-      const guardNotes = guardSent.get(input?.sessionID) || [];
-      acceptance(output?.messages, {
-        isInternal: text => text.startsWith(WEB_PREFIX) || text.startsWith(RESCUE_PREFIX)
-          || guardNotes.some(note => text === note.text),
-      });
-      const r = trimToolOutputs(output?.messages);
+      const guardNotes = guardSent.get(messageSessionID(input, output?.messages)) || [];
+      const isInternal = text => text.startsWith(WEB_PREFIX) || text.startsWith(RESCUE_PREFIX)
+        || guardNotes.some(note => text === note.text);
+      acceptance(output?.messages, { isInternal });
+      const r = trimToolOutputs(output?.messages, undefined, { isInternal });
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)

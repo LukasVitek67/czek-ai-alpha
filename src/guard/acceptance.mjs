@@ -27,11 +27,25 @@ export function isContinuation(text) {
   const cs = /^(?:pros[i\u00ed]m(?:,\s*|\s+))?(?:pokra[c\u010d]uj(?:te)?(?:\s+d[a\u00e1]l)?|pracuj d[a\u00e1]l|jedeme d[a\u00e1]l|d[a\u00e1]l)(?:(?:\s*,\s*|\s+)pros[i\u00ed]m)?[\s.!\u2026]*$/iu;
   return en.test(say) || cs.test(say);
 }
-function requestIn(messages, end, isInternal) {
+
+// OpenCode v1.19.5 exposes an empty input for messages.transform, but each
+// Message.info has its sessionID. Only use owned notes from an unambiguous
+// session; mixed histories must not borrow a different session's guard notes.
+export function messageSessionID(input, messages) {
+  const explicit = typeof input?.sessionID === 'string' && input.sessionID ? input.sessionID : null;
+  if (!Array.isArray(messages)) return explicit;
+  if (explicit) return messages.some(m => m?.info?.sessionID != null && m.info.sessionID !== explicit) ? null : explicit;
+  const inferred = messages[0]?.info?.sessionID;
+  return typeof inferred === 'string' && inferred && messages.every(m => m?.info?.sessionID === inferred) ? inferred : null;
+}
+
+export function requestIn(messages, end, isInternal, { attachmentBoundary = false } = {}) {
   for (let i = end - 1; i >= 0; i--) {
     const m = messages[i];
     if (m?.info?.role !== 'user') continue;
-    const text = (m.parts || []).filter(p => p.type === 'text' && !p.synthetic).map(p => p.text || '').join('\n').trim();
+    const parts = Array.isArray(m.parts) ? m.parts : [];
+    const text = parts.filter(p => p?.type === 'text' && !p.synthetic).map(p => p.text || '').join('\n').trim();
+    if (attachmentBoundary && parts.some(p => p?.type === 'file' && !p.synthetic)) return { start: i, text };
     if (!text || isInternal(text) || isContinuation(text)) continue;
     return { start: i, text };
   }

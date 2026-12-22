@@ -5,6 +5,7 @@
 // přímo u editu odpadá krok s kontrolou a model hned vidí VŠECHNY zbývající chyby.
 // Bez závislostí (OpenCode plugin), jen vestavěné moduly.
 import { spawn, execFileSync } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -48,10 +49,38 @@ export function runCheck(c, timeoutMs = 90000) {
       try { if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else child.kill('SIGKILL'); } catch {}
       fin({ timeout: true });
     }, timeoutMs);
-    child.stdout?.on('data', (d) => { out += d; });
-    child.stderr?.on('data', (d) => { out += d; });
+    // A Buffer chunk may end halfway through a UTF-8 character. Decode
+    // stdout/stderr separately so bytes from different pipes never combine.
+    // Append completed text in delivery order; cross-pipe ordering is not
+    // guaranteed by the child process API.
+    const capture = (stream) => {
+      const decoder = new StringDecoder('utf8');
+      let ended = false;
+      const flush = () => {
+        if (done || ended) return;
+        ended = true;
+        out += decoder.end();
+      };
+      stream?.on('data', (d) => {
+        if (done || ended) return;
+        // Real spawned pipes emit Buffers; also tolerate an already-decoded
+        // string without joining it to unfinished bytes from an earlier chunk.
+        out += typeof d === 'string' ? decoder.end() + d : decoder.write(d);
+      });
+      stream?.on('end', flush);
+      return flush;
+    };
+    const flushStdout = capture(child.stdout);
+    const flushStderr = capture(child.stderr);
     child.on('error', () => fin(null));
-    child.on('close', (code, signal) => fin({ out, code, signal }));
+    child.on('close', (code, signal) => {
+      if (done) return;
+      // 'close' follows stdio closure. Flush even if a pipe was destroyed
+      // before emitting 'end'; keep incomplete encoding as replacement text.
+      flushStdout();
+      flushStderr();
+      fin({ out, code, signal });
+    });
   });
 }
 

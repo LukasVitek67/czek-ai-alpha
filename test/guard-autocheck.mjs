@@ -440,3 +440,58 @@ const nestedRun=await autoCheck('src/widget.ts',{checkerFor:()=>nestedChecker,ru
 assert.equal(nestedRun.errors,3);
 assert.match(nestedRun.text,/DIFFERENT_CAUSE_FOR_DUPLICATE_HEADLINE/);
 console.log('bounded TypeScript nested diagnostic details: ok');
+
+// Compiler stdio is a byte stream, not one independently decoded string per chunk.
+const unicodeDiag="src/příliš-žluťoučký.ts(1,2): error TS2322: Typ '😀' není přiřaditelný.\n  Důvod: číselná hodnota.\n";
+let byteEvents=[], utfClose=[2,null], utfError=false, utfMissingStderr=false;
+const utfOriginalSpawn=childProcess.spawn;
+try {
+  childProcess.spawn=()=>{
+    const child=new EventEmitter();
+    child.stdout=new EventEmitter();
+    child.stderr=utfMissingStderr?null:new EventEmitter();
+    queueMicrotask(()=>{
+      for(const [stream,event,chunk] of byteEvents) child[stream]?.emit(event,chunk);
+      if(utfError) child.emit('error',new Error('fixture error'));
+      child.emit('close',...utfClose);
+      child.emit('close',0,null);
+      child.stdout.emit('data',Buffer.from('LATE'));
+    });
+    return child;
+  };
+  syncBuiltinESMExports();
+  const bytes=Buffer.from(unicodeDiag);
+  for(const stream of ['stdout','stderr']){
+    for(let i=1;i<bytes.length;i++){
+      byteEvents=[[stream,'data',bytes.subarray(0,i)],[stream,'data',bytes.subarray(i)],[stream,'end']];
+      assert.deepEqual(await runCheck(nestedChecker,1000),{out:unicodeDiag,code:2,signal:null},`${stream} byte offset ${i}`);
+    }
+    byteEvents=Array.from(bytes,b=>[stream,'data',Buffer.from([b])]);
+    const result=await runCheck(nestedChecker,1000);
+    assert.equal(result.out,unicodeDiag);
+    assert.match(report(nestedChecker,result),/příliš-žluťoučký/);
+    assert.match(report(nestedChecker,result),/Důvod: číselná hodnota/);
+  }
+  const a=Buffer.from('ž'), b=Buffer.from('😀');
+  byteEvents=[['stdout','data',a.subarray(0,1)],['stderr','data',b.subarray(0,2)],
+              ['stdout','data',a.subarray(1)],['stderr','data',b.subarray(2)]];
+  assert.equal((await runCheck(nestedChecker,1000)).out,'ž😀','separate stream decoding state');
+  byteEvents=[['stdout','data',Buffer.from([0xe2,0x82])],['stdout','end'],['stderr','data',Buffer.from('tail')]];
+  assert.equal((await runCheck(nestedChecker,1000)).out,'�tail','flush at individual EOF');
+  byteEvents=[['stdout','data',Buffer.from([0xf0,0x9f])],['stderr','data',Buffer.from([0xff])]];
+  assert.equal((await runCheck(nestedChecker,1000)).out,'��','flush pending bytes at child close');
+  byteEvents=[['stdout','data',Buffer.from('valid')],['stderr','data',Buffer.from(' ASCII')]];
+  assert.equal((await runCheck(nestedChecker,1000)).out,'valid ASCII','ordinary output order retained');
+  byteEvents=[['stdout','data',Buffer.from([0xe2,0x82])],['stdout','data',Buffer.from('X')]];
+  assert.equal((await runCheck(nestedChecker,1000)).out,'�X','invalid sequence does not consume subsequent ASCII');
+  utfMissingStderr=true;
+  byteEvents=[['stdout','data',Buffer.from('č')]];
+  utfClose=[null,'SIGTERM'];
+  assert.deepEqual(await runCheck(nestedChecker,1000),{out:'č',code:null,signal:'SIGTERM'});
+  utfError=true;
+  assert.equal(await runCheck(nestedChecker,1000),null);
+} finally {
+  childProcess.spawn=utfOriginalSpawn;
+  syncBuiltinESMExports();
+}
+console.log('compiler UTF-8 byte stream integrity: ok');

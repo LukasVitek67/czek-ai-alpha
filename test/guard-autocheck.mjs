@@ -495,3 +495,48 @@ try {
   syncBuiltinESMExports();
 }
 console.log('compiler UTF-8 byte stream integrity: ok');
+
+// Display bounds never change the parsed error count or trust status.
+const longType = 'src/deep.ts(7,8): error TS2322: Type '+ '😀'.repeat(12000)+" is not assignable to type 'Expected'.";
+const longTypeReport=report(nestedChecker,{code:2,out:longType});
+assert.ok(longTypeReport.length<2000,'one long headline cannot fill the model context');
+assert.match(longTypeReport,/src\/deep\.ts\(7,8\): error TS2322/);
+assert.match(longTypeReport,/not assignable to type 'Expected'/);
+assert.match(longTypeReport,/omitted/i);
+assert.ok(longTypeReport.isWellFormed());
+assert.match(longTypeReport,/1 error remains:/);
+const longPaths='root/'+ 'directory/'.repeat(150)+'leaf.ts(2,3): error TS2304: Missing identifier.';
+const pathRep=report(nestedChecker,{code:2,out:longPaths});
+assert.ok(pathRep.length<2000);
+assert.match(pathRep,/leaf\.ts\(2,3\): error TS2304: Missing identifier/);
+const mass=Array.from({length:51},(_,i)=>`pkg/a.ts(${i+1},1): error TS2322: `+'x'.repeat(1400)+` cause-${i}`).join('\n');
+const massRes=await autoCheck('src/deep.ts',{checkerFor:()=>nestedChecker,run:async()=>({code:2,out:mass}),delay:0,structured:true});
+assert.equal(massRes.errors,51);
+assert.match(massRes.text,/51 errors remain:/);
+assert.ok(massRes.text.length<14000);
+assert.match(massRes.text,/and \d+ more/);
+assert.doesNotMatch(massRes.text,/Fix ALL of them/);
+const partialMass=report(nestedChecker,{code:null,signal:'SIGTERM',out:mass});
+assert.ok(partialMass.length<14000);
+assert.match(partialMass,/51 error\(s\) observed in partial output/);
+assert.match(partialMass,/incomplete compiler evidence/);
+assert.doesNotMatch(partialMass,/Fix ALL|You do not need to run/i);
+const unknownLong='compiler log '+ 'x'.repeat(30000)+' END';
+const unknownBound=report(nestedChecker,{code:2,out:unknownLong});
+assert.ok(unknownBound.length<2000);
+assert.match(unknownBound,/failed \(exit 2\)/);
+assert.match(unknownBound,/compiler log .*END/);
+assert.match(unknownBound,/omitted/i);
+const hugeRust=['error[E0308]: mismatched types',' --> src/main.rs:4:5',
+  ...Array.from({length:500},(_,i)=>`  | line-${i} `+'z'.repeat(280)),
+  'help: retain the final actionable fix'].join('\n');
+const rustBound=report(c,{code:101,out:hugeRust});
+assert.match(rustBound,/1 error remains:/);
+assert.ok(rustBound.length<24000);
+assert.match(rustBound,/help: retain the final actionable fix/);
+assert.match(rustBound,/omitted/i);
+assert.doesNotMatch(rustBound,/Full compiler message|Fix ALL|you do not need to run/i);
+assert.match(rustBound,/inspect full diagnostics if needed/);
+const tinyDiagnostic=report(nestedChecker,{code:2,out:'src/a.ts(2,3): error TS2322: short error'});
+assert.match(tinyDiagnostic,/src\/a\.ts\(2,3\): error TS2322: short error\nFix ALL/);
+console.log('bounded compiler display without changing evidence: ok');

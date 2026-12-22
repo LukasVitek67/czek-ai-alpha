@@ -84,6 +84,18 @@ export function runCheck(c, timeoutMs = 90000) {
   });
 }
 
+// Presentation only: keep both sides of long types and paths, never split a
+// valid UTF-16 surrogate pair, and never feed clipped text back into parsing.
+function middleExcerpt(text, limit) {
+  if (text.length <= limit) return text;
+  const marker = ' … [omitted] … ';
+  const available = limit - marker.length;
+  const first = Math.ceil(available * 2 / 3);
+  const last = available - first;
+  return text.slice(0, first).replace(/[\uD800-\uDBFF]$/, '') + marker +
+    text.slice(-last).replace(/^[\uDC00-\uDFFF]/, '');
+}
+
 /**
  * Plný výstup rustc/cargo → hlášky { kind, short, text, lines }. Hláška začíná „error[E…]: …“ / „warning: …“ na
  * začátku řádku, pokračuje řádkem „--> soubor:ř:s“, ukázkou kódu, note a help. short = tvar --message-format=short.
@@ -101,7 +113,7 @@ export function blocks(out) {
       while (b.lines.length && !b.lines[b.lines.length - 1].trim()) b.lines.pop();
       const loc = b.lines.map((x) => /^\s*--> (.+?:\d+:\d+)\s*$/.exec(x)).find(Boolean);
       const kind = b.head.startsWith('error') ? 'error' : 'warning';
-      return { kind, short: loc ? `${loc[1]}: ${b.head}` : b.head, text: b.lines.map((x) => (x.length > 240 ? x.slice(0, 240) + '…' : x)).join('\n'), lines: b.lines.length };
+      return { kind, short: loc ? `${loc[1]}: ${b.head}` : b.head, text: b.lines.map((x) => middleExcerpt(x, 240)).join('\n'), lines: b.lines.length, clipped: b.lines.some(x => x.length > 240) };
     });
 }
 
@@ -135,6 +147,24 @@ export function parse(kind, out) {
 const DETAIL_MAX_ERRORS = 8;
 const DETAIL_BLOCKS = 3;
 const DETAIL_LINES = 90;
+const SUMMARY_LINE_UNITS = 768;
+const SUMMARY_UNITS = 12288;
+const SUMMARY_LINES = 50;
+function summaryExcerpt(kind, line) {
+  if (line.length <= SUMMARY_LINE_UNITS) return line;
+  const prefix = kind === 'tsc'
+    ? (TS_GLOBAL_HEADER.exec(line) || TS_LOCATED_HEADER.exec(line))?.[0]
+    : /^(?:\S.*?:\d+:\d+: )?error(?:\[E\d+\])?: /.exec(line)?.[0];
+  if (!prefix) return middleExcerpt(line, SUMMARY_LINE_UNITS);
+  // Preserve the actual error code and end of an unusually long file path.
+  const head = middleExcerpt(prefix, SUMMARY_LINE_UNITS / 2);
+  return head + middleExcerpt(line.slice(prefix.length), SUMMARY_LINE_UNITS - head.length);
+}
+function reportTail(out, rel) {
+  const lines = String(out || '').trim().split(/\r?\n/);
+  const prefix = lines.length > 15 ? '… [earlier output omitted]\n' : '';
+  return prefix + lines.slice(-15).map(l => middleExcerpt(rel(l), SUMMARY_LINE_UNITS)).join('\n');
+}
 
 // Non-pretty TypeScript flattens child diagnostics using two ASCII spaces
 // per nesting level. Keep limited adjacent child lines for displayed errors,
@@ -192,30 +222,60 @@ export function report(c, r, maxLines = 50) {
   const stopped = `czek-guard's \`${c.label}\` check after this edit did not complete${signal}.`;
   if (!errors.length) {
     if (incomplete) {
-      const tail = String(r.out || '').slice(-12000).trim().split(/\r?\n/).slice(-15).map(rel).join('\n');
+      const tail = reportTail(r.out, rel);
       return stopped + (tail ? '\nPartial output:\n' + tail : '') +
         '\nNo successful check was confirmed. Recheck if permitted before calling this done.';
     }
     if (r.code !== 0) {
-      const tail = String(r.out).trim().split(/\r?\n/).slice(-15).map(rel).join('\n');
+      const tail = reportTail(r.out, rel);
       return `czek-guard ran \`${c.label}\` after this edit and it failed (exit ${r.code}):\n${tail}`;
     }
     return `czek-guard ran \`${c.label}\` after this edit: no errors${warnings ? ` (${warnings} warnings)` : ''}. You do not need to run the check yourself.`;
   }
-  const shown = errors.slice(0, maxLines).map(rel);
+  const shown = [];
+  let summaryUnits = 0, summaryClipped = false;
+  for (const raw of errors.slice(0, Math.max(0, Math.min(SUMMARY_LINES, maxLines)))) {
+    const line = rel(raw);
+    const excerpt = summaryExcerpt(c.kind, line);
+    const units = excerpt.length + (shown.length ? 1 : 0);
+    if (summaryUnits + units > SUMMARY_UNITS) break;
+    shown.push(excerpt);
+    summaryUnits += units;
+    if (excerpt !== line) summaryClipped = true;
+  }
   const more = errors.length > shown.length ? `\n… and ${errors.length - shown.length} more` : '';
+  const limitedSummary = summaryClipped || errors.length > shown.length;
   // Živě 20. 11. (FurryBee, egui): 3× E0283 „type annotations needed“ a 83 editů main.rs za 15 min, pak to model
   // vzdal. Viděl jen jednořádkový tvar (--message-format=short); oprava byla v řádku „help:“ plné hlášky.
-  let detail = '';
+  let detail = '', detailClipped = false;
   const bl = c.kind === 'cargo' ? blocks(r.out).filter((b) => b.kind === 'error') : [];
-  if (bl.length && bl.length <= DETAIL_MAX_ERRORS) {
-    const pick = []; let total = 0;
-    for (const b of bl) { if (pick.length >= DETAIL_BLOCKS || (pick.length && total + b.lines > DETAIL_LINES)) break; pick.push(rel(b.text)); total += b.lines; }
-    detail = `\nFull compiler message${pick.length > 1 ? 's' : ''}${pick.length < bl.length ? ` for the first ${pick.length}` : ''} (the note/help lines often say exactly what to change):\n${pick.join('\n\n')}`;
+  if (bl.length && bl.length <= DETAIL_MAX_ERRORS && shown.length) {
+    const pick = []; let total = 0, clipped = false;
+    for (const b of bl.slice(0, shown.length)) {
+      if (pick.length >= DETAIL_BLOCKS || (pick.length && total + b.lines > DETAIL_LINES)) break;
+      let text = b.text;
+      if (b.lines > DETAIL_LINES) {
+        const lines = text.split('\n');
+        const head = Math.floor((DETAIL_LINES - 1) * 2 / 3);
+        text = [...lines.slice(0, head), '… [middle detail lines omitted]', ...lines.slice(-(DETAIL_LINES - 1 - head))].join('\n');
+        clipped = true;
+      }
+      pick.push(rel(text));
+      total += Math.min(b.lines, DETAIL_LINES);
+      clipped ||= b.clipped;
+    }
+    detailClipped = clipped;
+    const label = clipped ? 'Selected compiler message excerpts' : `Full compiler message${pick.length > 1 ? 's' : ''}`;
+    detail = `\n${label}${pick.length < bl.length ? ` for the first ${pick.length}` : ''} (the note/help lines often say exactly what to change):\n${pick.join('\n\n')}`;
   }
   if (c.kind === 'tsc' && errors.length <= DETAIL_MAX_ERRORS) detail = tsNestedDetails(r.out, shown.length);
   if (incomplete) return `${stopped} ${errors.length} error(s) observed in partial output:\n${shown.join('\n')}${more}${detail}\nThis is incomplete compiler evidence. Recheck if permitted before calling this done.`;
-  return `czek-guard ran \`${c.label}\` after this edit (you do not need to run it yourself). ${errors.length} error${errors.length > 1 ? 's' : ''} remain${errors.length > 1 ? '' : 's'}:\n${shown.join('\n')}${more}${detail}\nFix ALL of them in your next response: call the edit tool several times in that one response (one call per error), not one edit per response.`;
+  const limitedReport = limitedSummary || detailClipped;
+  const checkNote = limitedReport ? 'bounded excerpts; inspect full diagnostics if needed' : 'you do not need to run it yourself';
+  const next = limitedReport
+    ? 'Address the shown errors, then recheck if permitted. Omitted diagnostics have not been verified as fixed.'
+    : 'Fix ALL of them in your next response: call the edit tool several times in that one response (one call per error), not one edit per response.';
+  return `czek-guard ran \`${c.label}\` after this edit (${checkNote}). ${errors.length} error${errors.length > 1 ? 's' : ''} remain${errors.length > 1 ? '' : 's'}:\n${shown.join('\n')}${more}${detail}\n${next}`;
 }
 
 // Stejné chyby po sobě (bez čísel řádků/sloupců – edity je posouvají) → model zkouší drobné obměny dokola.

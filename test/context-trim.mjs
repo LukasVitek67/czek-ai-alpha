@@ -1,7 +1,7 @@
 // Úspora kontextu (czek-guard): zkrácený seznam skills, zkracování starých výstupů nástrojů, preset s „core“ skills.
 // node test/context-trim.mjs
 import assert from 'node:assert';
-import { compactSkillList } from '../src/guard/skilllist.mjs';
+import { compactSkillList, dropSkillIntro } from '../src/guard/skilllist.mjs';
 import { trimToolOutputs } from '../src/guard/trim.mjs';
 import { presetBlock } from '../src/guard/presets.mjs';
 
@@ -74,3 +74,52 @@ assert.match(b, /guides are listed at the end/);
 assert.doesNotMatch(b, /Read every|Follow the instructions for all/);
 assert.equal(presetBlock({ ...p, core: null }), b);
 console.log('context-trim: ok');
+
+const largeDescription = 'x'.repeat(6100);
+const formatSkill = (name, description, location = '&lt;built-in&gt;') =>
+  '<skill>\n  <name>' + name + '</name>\n  <description>' + description + '</description>\n  <location>' + location + '</location>\n</skill>';
+const catalog = (...items) => 'prefix\n<available_skills>\n' + items.join('\n') + '\n</available_skills>\nsuffix';
+const healthy = formatSkill('healthy-skill', largeDescription);
+const second = formatSkill('other-skill', 'Multiline\ndescription with <em>markup</em>.');
+assert.ok(compactSkillList(catalog(healthy, second)).includes('- other-skill\n'));
+const malformed = [
+  '<skill><description>no name</description><location>unknown</location></skill>',
+  '<skill><name>missing-description</name><location>unknown</location></skill>',
+  '<skill><name>missing-location</name><description>critical rule</description></skill>',
+  formatSkill('unknown-field', 'description').replace('</skill>', '<required>Keep all backups</required></skill>'),
+  formatSkill('duplicate-name', 'description').replace('<description>', '<name>second-name</name><description>'),
+  formatSkill(' leading-space', 'description'),
+  formatSkill('multiline\nname', 'description'),
+  formatSkill('malformed-desc', 'unexpected </skill> tag'),
+  'unrecognized project text: preserve the CSV columns',
+];
+for (const item of malformed) {
+  for (const body of [catalog(item, healthy), catalog(healthy, item)]) {
+    assert.equal(compactSkillList(body), body, 'entire malformed block is retained');
+  }
+}
+process.env.ZDARMA_SKILL_LIST = 'desc';
+const emojiTail = 'a'.repeat(59) + '\uD83D\uDE42' + 'b'.repeat(6080);
+const emojiCatalog = compactSkillList(catalog(formatSkill('emoji', emojiTail), second));
+assert.match(emojiCatalog, /- other-skill: Multiline description with <em>markup<\/em>\./);
+assert.doesNotMatch(emojiCatalog, /[\uD800-\uDFFF]/u, 'no split surrogate in shortened description');
+for (const item of malformed) {
+  const body = catalog(healthy, item);
+  assert.equal(compactSkillList(body), body, 'desc mode also fails closed');
+}
+delete process.env.ZDARMA_SKILL_LIST;
+console.log('skill catalog integrity: ok');
+
+const intro = 'Skills provide specialized instructions and workflows for specific tasks.\nUse the skill tool to load a skill when a task matches its description.\n';
+assert.equal(dropSkillIntro('project text\n' + intro + 'keep this'), 'project text\n' + intro + 'keep this');
+const joinedIntro = catalog(healthy, second).replace('<available_skills>', intro + '<available_skills>');
+assert.equal(dropSkillIntro(joinedIntro), catalog(healthy, second));
+const unknownIntro = catalog(healthy, malformed[0]).replace('<available_skills>', intro + '<available_skills>');
+assert.equal(dropSkillIntro(unknownIntro), unknownIntro);
+const ambiguousCatalog = catalog(healthy, catalog(second), healthy);
+assert.equal(compactSkillList(ambiguousCatalog), ambiguousCatalog, 'nested catalog not partially erased');
+assert.equal(compactSkillList(catalog(healthy) + '\n</available_skills>'), catalog(healthy) + '\n</available_skills>');
+process.env.ZDARMA_SKILL_LIST = 'full';
+assert.equal(dropSkillIntro(joinedIntro), joinedIntro);
+delete process.env.ZDARMA_SKILL_LIST;
+console.log('skill intro boundaries: ok');

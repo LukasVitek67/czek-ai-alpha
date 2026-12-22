@@ -77,6 +77,19 @@ const NO_TOOLS_RE = /needs?\s+tool\s+calling|none of the configured providers.{0
 const NO_TOOLS_CLASS_RE = /none of your available models support tools/i;
 const NO_TOOLS_CLASS_TTL_MS = 30 * 60000;
 const hasTools = (b) => !!(b && Array.isArray(b.tools) && b.tools.length && b.tool_choice !== 'none');
+// Token-degeneration doomloop (např. „grep. Execute. GO. bash “ opakované 12 min):
+// přesná sekvence 6–80 znaků opakovaná ≥ 6× za sebou (celkem ≥ 96 znaků), bez čistě interpunkce/mezer/oddělovačů tabulek.
+const DOOM_LOOP_RE = /(.{6,80}?)\1{5,}$/;
+const COOL_DOOMLOOP_MS = 10 * 60000;
+function isDoomLoop(text) {
+  if (!text || text.length < 96) return false;
+  const tail = text.slice(-600);
+  const m = DOOM_LOOP_RE.exec(tail);
+  if (!m || m[0].length < 96) return false;
+  const unit = m[1];
+  const meaningfulChars = unit.replace(/[\s\-_=|*#.:`~+,;:/\\()[\]{}]+/g, '');
+  return meaningfulChars.length >= 4 && /[\p{L}\p{N}]/u.test(meaningfulChars);
+}
 const COOL_SIGNUP_MS = 2 * 3600000;
 const COOL_ZEN_OMNI_MS = 6 * 3600000;
 const CLASS_OR_FREE = 'openrouter:free';
@@ -413,7 +426,7 @@ function createRaceProxy(o) {
     }
     return false;
   };
-  const stats = { races: 0, won: {}, fallbacks: 0, wave2: 0, stalls: 0, lastMs: [], last: null, sticky: 0, calls: 0, hedged: 0, textTool: 0, reasoningOnly: 0, swaps: 0 };
+  const stats = { races: 0, won: {}, fallbacks: 0, wave2: 0, stalls: 0, doomLoops: 0, lastMs: [], last: null, sticky: 0, calls: 0, hedged: 0, textTool: 0, reasoningOnly: 0, swaps: 0 };
   const HEDGE_ENV = process.env.ZDARMA_RACE_HEDGE_MS;
   const ttftHist = new Map(); // model → posledních 10 časů do první odpovědi (ms) z odpovědí (vítězů i poražených, A4)
   const ttftMedian = (m) => {
@@ -955,8 +968,35 @@ function createRaceProxy(o) {
           done(w, { race: { stalled: true }, error: err.error.message });
         }, STALL);
       };
+      const DOOMLOOP = process.env.ZDARMA_RACE_DOOMLOOP !== '0';
+      let contentTail = '';
       arm();
-      w.onEvent = (ev) => { if (/^data:/m.test(ev)) arm(); try { res.write(ev); } catch {} };
+      w.onEvent = (ev) => {
+        if (finished) return;
+        if (/^data:/m.test(ev)) {
+          arm();
+          if (DOOMLOOP) {
+            const j = parseData(ev);
+            const d = j && j !== SSE_DONE ? (j.choices?.[0]?.delta || j.choices?.[0]?.message || null) : null;
+            if (typeof d?.content === 'string' && d.content) {
+              contentTail = (contentTail + d.content).slice(-600);
+              if (isDoomLoop(contentTail)) {
+                clearTimeout(stall);
+                finished = true; stats.doomLoops++; stats.stalls++;
+                cool.set(w.model, { until: Date.now() + COOL_DOOMLOOP_MS, why: 'opakování textu (doomloop)' });
+                saveMemo();
+                log(`závod: vítěz ${w.model} se zacyklil (opakování textu) → ukončeno, pauza 10 min`, { model: w.model });
+                w.abort();
+                const err = { error: { message: `czek-ai: model ${w.model} se zacyklil (opakovaný text), přepínám na jiný model`, type: 'stream_stalled', code: 'doom_loop' } };
+                try { res.end('data: ' + JSON.stringify(err) + '\n\n'); } catch {}
+                done(w, { race: { stalled: true, doomLoop: true }, error: err.error.message });
+                return;
+              }
+            }
+          }
+        }
+        try { res.write(ev); } catch {}
+      };
       w.onEnd = () => {
         clearTimeout(stall);
         if (finished) return;
@@ -1369,4 +1409,4 @@ function createRaceProxy(o) {
   };
 }
 
-module.exports = { friendlyNoQuota, createRaceProxy, repeatedToolResult, meaningful, startsAsToolText, cooldownResetMs, lastUserText, GRACE_MS, isSmall, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec };
+module.exports = { friendlyNoQuota, createRaceProxy, repeatedToolResult, meaningful, startsAsToolText, cooldownResetMs, lastUserText, GRACE_MS, isSmall, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec, isDoomLoop };

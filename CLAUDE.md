@@ -58,6 +58,13 @@ node test/omni-hang-memo.js                           # řada visení přežije 
 node test/guard-launch.mjs                            # které příkazy jsou appka / dev server (26 skutečných z relace) a jak je guard spustí na pozadí
 node test/oc-launch.js                                # appka/dev server na pozadí za ~15 s místo 120 s, běží dál, před cp/buildem ukončena; build dostane limit 10 min
 node test/omni-pause-persist.js                       # pauzy/odsunutí z kontroly zdraví přežijí restart (zdarma-sync.json)
+node test/race-scarce.js                              # poskytovatelé s malým denním limitem startují v závodě později a po jednom, web AI jen mimo kroky s nástroji (ZDARMA_RACE_SCARCE=0 vypne)
+node test/guard-toolgate.mjs && node test/oc-toolgate.js  # model dostane jen skupiny nástrojů, které chat potřebuje (52 → 15 u opravy v Rustu); CZEK_TOOLGATE=0 vypne
+node test/guard-savings.mjs                           # staré uvažování pryč z historie, hledání po celém disku zastaveno (CZEK_WHOLEDISK=0 vypne)
+node test/guard-shape.mjs                             # dlouhý výstup příkazu: ⅓ začátku + ⅔ konce, celý v <tmp>/czek-out; po editu výsledné řádky (CZEK_SHAPE=0 vypne)
+OPENCODE_BIN=<opencode> node test/oc-accounts.js      # přihlášení k předplatnému přes vlastní přihlášení OpenCode (ChatGPT, Copilot, SuperGrok, Poe, GitLab)
+OPENCODE_BIN=<opencode> node test/oc-providers.js     # krátký seznam poskytovatelů v konfiguraci → /provider 1,2 s → 0,4 s (CZEK_LEAN_CATALOG=0 vypne)
+node test/usage-view.js                               # Nastavení → Využití: dnešní odpovědi podle poskytovatele, kdo má po limitu a do kdy, zůstatek kreditu
 node test/race-sticky.js                              # věrnost vítězi: vítěz kroku vede další krok téže konverzace, po výpadku přejde (ZDARMA_RACE_STICKY=0 vypne)
 node test/race-quota.js                               # combo bez volného limitu (cooling down/429/402) → česká hláška s Průvodcem klíči, status zachován
 node test/race.js                                     # závod modelů (src/race.js): krok agenta na 3 modely najednou, vyhraje první odpovídající (silnější do 2,5 s má přednost), náhradníci za vypadlé, paměť selhání, odsunutí mlčících, hlídač zmlklého vítěze, záloha combo; výběr z prvních 6 a různých modelů

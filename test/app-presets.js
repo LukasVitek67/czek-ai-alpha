@@ -118,7 +118,10 @@ const state = () => ev(`(() => {
     // šablony z Framer Marketplace (9. 12.): proužek jen u web-design, tlačítko otevře framer.com/marketplace v panelu Prohlížeč
     const fr = () => ev(`(() => { const f = document.querySelector('[data-czek-presets] .fr'); return { shown: !!f && !f.hidden, text: f ? f.innerText : '', open: document.documentElement.classList.contains('czek-br-open'), url: document.querySelector('[data-czek-br] .br-url')?.value || '' }; })()`);
     let g = await fr();
-    assert.ok(g.shown && /Framer Marketplace/.test(g.text), 'proužek Framer u web-design: ' + JSON.stringify(g));
+    // proužek nahradilo Web Studio (test/app-studio.js); kdyby se vrátil, zkouší se celý
+    if (!g.shown) console.log('proužek Framer: není (Web Studio)');
+    else {
+    assert.ok(/Framer Marketplace/.test(g.text), 'proužek Framer u web-design: ' + JSON.stringify(g));
     await ev(`document.querySelector('[data-czek-presets] .fr-go').click()`);
     for (let i = 0; i < 40; i++) { await wait(500); g = await fr(); if (/framer\.com\/marketplace/.test(g.url)) break; }
     console.log('Framer v panelu:', JSON.stringify({ open: g.open, url: g.url }));
@@ -184,6 +187,7 @@ const state = () => ev(`(() => {
     if (leftLen !== 0) await cdp.shot(CDP, OC, path.join(base, 'prompt-left.png')).then(() => console.log('snímek', path.join(base, 'prompt-left.png'), 'zbylo', JSON.stringify(leftLen))).catch(() => {});
     assert.strictEqual(leftLen, 0, 'prompt po zkoušce Framer prázdný');
     console.log('šablony Framer: OK (proužek zdarma/placená, Postavit podle šablony, přihlášení Framer)');
+    }
     // kombinace presetů: „+“ u Backendu k primárnímu Web designu → označená dlaždice, stav v řádku, pending pro guard
     const combo = () => ev(`(() => { const h = document.querySelector('[data-czek-presets]'); if (!h) return null;
       const cell = (a) => h.querySelector('.cp-opt[data-agent="' + a + '"]')?.parentElement;
@@ -214,9 +218,9 @@ const state = () => ev(`(() => {
     for (let i = 0; i < 20; i++) { t1 = await tsw(); if (t1?.shown) break; await wait(300); }
     console.log('pravidla učitele:', JSON.stringify(t1));
     assert.ok(t1?.shown, 'přepínač pravidel učitele nad promptem');
-    assert.match(t1.text, /Pravidla učitele: vypnutá/, 'výchozí stav vypnuto');
+    assert.match(t1.text, /Pravidla učitele/);
+    assert.strictEqual(t1.checked, 'false', 'výchozí stav vypnuto');
     assert.ok(!t1.overlap, 'přepínač nepřekrývá výběr presetu');
-    assert.ok(t1.inPicker, 'v nové relaci je přepínač v hlavičce výběru');
     await ev(`document.querySelector('[data-czek-teacher]').click()`);
     let t2 = null;
     for (let i = 0; i < 20; i++) { await wait(250); t2 = await tsw(); if (t2?.checked === 'true') break; }

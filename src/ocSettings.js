@@ -210,7 +210,7 @@ function page(T) {
     const lang = state.lang === 'en' ? 'en' : 'cs';
     const nf = new Intl.NumberFormat(lang), plural = new Intl.PluralRules(lang);
     const count = (r) => nf.format(r.ok) + ' ' + tx(r.ok === 1 ? 'answer' : 'answers', { one: 'odpověď', few: 'odpovědi' }[plural.select(r.ok)] || 'odpovědí')
-      + (r.calls > r.ok ? tx(` from ${nf.format(r.calls)} attempts`, ` z ${nf.format(r.calls)} pokusů`) : '');
+      + (r.calls > r.ok ? ' · ' + nf.format(r.calls) + ' ' + tx('attempts', { one: 'pokus', few: 'pokusy' }[plural.select(r.calls)] || 'pokusů') : '');
     const tokens = (n) => (n >= 1e6 ? nf.format(Math.round(n / 1e5) / 10) + tx('M', ' mil.') : n >= 1e3 ? nf.format(Math.round(n / 1e3)) + tx('k', ' tis.') : nf.format(n)) + ' ' + tx('tokens', 'tokenů');
     const when = (t) => {
       const d = new Date(t), h = d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });

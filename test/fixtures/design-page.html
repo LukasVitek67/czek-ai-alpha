@@ -1,0 +1,15 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Zkouška</title><style>
+*{box-sizing:border-box;margin:0}body{font:16px/1.5 "DM Sans",sans-serif;background:oklch(0.97 0.01 90);color:#1b1a17}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 40px;border-bottom:1px solid #d8d4c8}nav{display:flex;gap:24px}a{color:#8a3b12}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;padding:64px 40px;background:linear-gradient(135deg,#1f3a2e 0%,#2f5a44 100%);color:#fff}
+h1{font:700 56px/1.05 "Fraunces",serif;letter-spacing:-.02em;text-wrap:balance}.btn{display:inline-block;margin-top:24px;padding:14px 24px;border-radius:6px;background:#f2c14e;color:#1b1a17;font-weight:700;text-decoration:none}
+.card{background:#fff;color:#1b1a17;border-radius:12px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,.18);border:2px dashed #8a3b12}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;padding:48px 40px}.c{text-align:center;max-width:46ch;margin:0 auto;padding:32px}
+p.x{white-space:pre-line}input{padding:12px;border:1px solid #999;border-radius:6px;width:100%;font:inherit}.up{text-transform:uppercase;letter-spacing:.08em;font-size:13px}
+@media(max-width:700px){.hero{grid-template-columns:1fr;padding:40px 20px}h1{font-size:36px}nav{display:none}}</style></head><body>
+<header><strong>Pekárna U Lípy</strong><span style="font:500 16px Arial">Arial 500</span><b style="font-family:Georgia">Georgia tučně</b><nav><a href="#">Chléb</a><a href="#">Dorty</a><a href="#">Kontakt</a></nav></header>
+<section class="hero"><div><h1>Chléb, který voní ještě odpoledne</h1><p>Pečeme z <b>českého žita</b> a pšenice, kterou <a href="#" style="color:#f2c14e">sami meleme</a> každé ráno na kamenném mlýnku za pekárnou.</p><a class="btn" href="#">Objednat na zítra</a></div>
+<form class="card"><p class="up">Rychlá objednávka</p><input placeholder="Vaše jméno"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#8a3b12" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></form></section>
+<p class="c">Tento text je zarovnaný na střed a zalomí se na několik řádků, aby bylo vidět, že se zalomení zachová.</p>
+<section class="row"><article class="card">Žitný<br>1 kg</article><article class="card"><p class="x">První řádek je docela dlouhý text, který se musí zalomit sám.
+Druhý řádek.</p></article><article class="card"><em>Kurzíva</em> a <code>kód</code></article></section></body></html>

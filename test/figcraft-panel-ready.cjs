@@ -8,7 +8,9 @@ async function fixture(){
  const captures=[],opened=[],writes=[], calls=[],blocks=[];
  const find=n=>n==='/project/old'?'old.figcraft':n==='/project'?'current.figcraft':'other.figcraft';
  const makeFrame=id=>({url:'http://127.0.0.1/design',frameTreeNodeId:id,processId:id,routingId:id,
-  async executeJavaScript(code){
+  // js() v designMain.js čeká {v: výsledek} (nebo {e: chyba}); přímý dotaz „typeof“ dostane hodnotu rovnou
+  async executeJavaScript(code){const r=await this.run(code);return code.startsWith('typeof')?r:{v:r};},
+  async run(code){
    const kind=code.startsWith('typeof')?'ready':code.includes('captureDownloads')?'capture':
     ['file.open','doc.list','file.saveAs','file.markSaved'].find(n=>code.includes(`"${n}"`))||'other';
    calls.push([kind,id]);
@@ -29,7 +31,8 @@ async function fixture(){
   }};
  const server={listen:async()=>{},port:8000,appUrl:()=>frame.url,appBase:()=>frame.url,apiUrl:()=>frame.url,close(){}};
  const box={module:{exports:{}},Buffer,process:{env:{},pid:1},setInterval:()=>++intervals,clearInterval(){},
-  require:n=>n==='fs'?disk:n==='path'?path:n==='./figcraft'?{ready:()=>true,createServer:()=>server}:require(n)};
+  // moduly vedle designMain.js (designFix, designHtml…) skutečné, jen disk a server falešné
+  require:n=>n==='fs'?disk:n==='path'?path:n==='./figcraft'?{ready:()=>true,createServer:()=>server}:require(n.startsWith('./')?'../src/'+n.slice(2):n)};
  vm.runInNewContext(src,box);
  const design=box.module.exports.initDesign({dataDir:'/test',settings:()=>({lastCwd:project}),ocWin:()=>w});
  await design.start();

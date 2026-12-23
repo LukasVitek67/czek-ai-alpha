@@ -24,9 +24,15 @@ user's Ctrl+S in the panel saves there too).
 3. Decide the direction first (one line each): who uses it and where, theme, colour strategy, type
    pairing, one layout idea. Follow the loaded design skills (frontend-design, impeccable,
    design-taste-frontend, unslop-ui): the canvas is where that taste is applied.
-4. Build with `batch` (one undo step, steps refer to earlier results with `{"$ref": "name"}`):
-   frames with auto layout, text, shapes. Find a command's params with `commands` (filter) – never
-   guess a parameter name; an unknown one is an error that lists the valid ones.
+4. Draw with `html`: write the screen as **one complete HTML document** (CSS in `<style>`, real copy,
+   real images: project files or https photos, inline SVG icons, media queries for the phone). FigCraft
+   gets it as real editable layers – frames, text with its styles, images, vectors – at Desktop 1440 and
+   Phone 390 (`widths` "[390]" for a phone app). An existing page: `html` with `path`. This is the way to
+   draw any page or screen; building it layer by layer with `batch` is slow and easy to get wrong.
+   Photos: take them from the project or get them with the `photos` / `site_start` tool. Never write an
+   image address from memory: it shows a burger where the cake should be, or nothing.
+   Small changes after that: `run node.set` / `batch` on the ids from the answer or from `inspect`. A big
+   change: correct the HTML, call `html` again and delete the old frames (`run edit.delete {"ids":[…]}`).
 5. Look: `screenshot` (ids of the frames) after each larger change; add a `question` for a vision
    model's critique. If your model reads images, open the PNG too. `inspect` (an id, `fields`) gives
    exact sizes, colours and text when you need numbers.
@@ -34,15 +40,23 @@ user's Ctrl+S in the panel saves there too).
    strategy), named "Home – A", "Home – B". Say in one line what each one tries.
 7. Finish: tell the user what is on the canvas and which frame you recommend.
 
-## Conventions you must follow (from FigCraft's guide)
+## What goes wrong most often
+
+- `design … failed` means nothing was drawn. Read the message, change that one thing, call again. Never
+  report a design as finished before a `screenshot` showed it.
+- Batch steps are `{"command", "params", "as"?}`: everything the command needs is inside `params`.
+- Refer to a layer by its number, or inside one batch by `{"$ref": "name"}`.
+- Do not make up commands (`document.*`, `layer.*`); look for the right one with `commands` (filter).
+- Do not call `new` again and again: one document per project, new screens go next to the old ones.
+
+## Conventions for single commands (from FigCraft's guide)
 
 - Coordinates are page units (1 = 1 px at 100%), y down. `x`/`y` in `node.create` / `node.set` are
   **relative to the parent frame**. New layers become the selection; most commands act on `ids`, else
   on the selection.
 - `node.create {type: frame|rectangle|ellipse|text|line|vector|section|component…, parent?, x, y,
   width, height, name, text?, props?}` returns `{id}`. `node.set {ids, props}` changes layers.
-- Auto layout instead of x/y for children: props `layout: {mode: "vertical"|"horizontal"}` (or
-  `"grid"`), `gap`, `padding`, `mainAlign` (`min|center|max|spaceBetween…`), `crossAlign`,
+- Auto layout instead of x/y for children: props `layout: "vertical"|"horizontal"|"grid"`, `gap`, `padding`, `mainAlign` (`min|center|max|spaceBetween…`), `crossAlign`,
   `sizingH`/`sizingV` (`fixed|hug|fill`), `wrap`, `minWidth`/`maxWidth`.
 - Repeated UI (buttons, inputs, cards, list rows, nav items, icons) is a **component**:
   `component.create`, then `instance.create {component, parent?, x?, y?}` for every other copy;

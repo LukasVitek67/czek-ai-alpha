@@ -16,6 +16,21 @@ const clip = (s) => (s.length > MAX_OUT ? s.slice(0, MAX_OUT) + `\n… (${s.leng
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const safeName = (n) => String(n || 'design').replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '').slice(0, 120) || 'design';
 
+const DRAFT_TEXT_LIMIT = 500;
+function capDraftText(text) {
+  const limit = DRAFT_TEXT_LIMIT;
+  const previous = text.charCodeAt(limit - 1), following = text.charCodeAt(limit);
+  const splitsPair = previous >= 0xd800 && previous <= 0xdbff && following >= 0xdc00 && following <= 0xdfff;
+  return text.slice(0, splitsPair ? limit - 1 : limit);
+}
+function draftLayerText(value) {
+  if (typeof value !== 'string') return null;
+  const prefix = capDraftText(value);
+  if (prefix.trim()) return prefix;
+  // Preserve ordinary indentation, but rescue text hidden entirely behind leading padding.
+  return capDraftText(value.trimStart()) || null;
+}
+
 function draftSteps(layout) {
   const hex = (color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
   const number = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
@@ -23,17 +38,20 @@ function draftSteps(layout) {
   for (const [id, width, x, name] of [['desktop', 1440, 0, 'Desktop 1440'], ['mobile', 390, 1520, 'Phone 390']]) {
     const board = layout?.[id];
     if (!board || !hex(board.background) || !number(board.height, 200, 7000)
-      || !Array.isArray(board.layers) || board.layers.length < 2 || board.layers.length > 48
-      || !board.layers.some(layer => typeof layer?.text === 'string' && layer.text.trim())) {
+      || !Array.isArray(board.layers) || board.layers.length < 2 || board.layers.length > 48) {
+      throw new Error(`${id} requires height (200–7000), a hex background and 2–48 layers including readable text`);
+    }
+    const layerText = board.layers.map(layer => draftLayerText(layer?.text));
+    if (!layerText.some(Boolean)) {
       throw new Error(`${id} requires height (200–7000), a hex background and 2–48 layers including readable text`);
     }
     steps.push({ as: id, command: 'node.create', params: { type: 'frame', name, x, y: 0, width, height: board.height, props: { fill: board.background } } });
-    for (const layer of board.layers) {
+    for (const [index, layer] of board.layers.entries()) {
       if (!layer || !hex(layer.color) || !number(layer.width, 1, width) || !number(layer.height, 1, board.height)
         || !number(layer.x, 0, width - layer.width) || !number(layer.y, 0, board.height - layer.height)) {
         throw new Error(`${id}: each layer must fit inside the board and use a hex colour`);
       }
-      const text = typeof layer.text === 'string' && layer.text.trim() ? layer.text.slice(0, 500) : null;
+      const text = layerText[index];
       const props = text ? { textFills: layer.color, fontSize: number(layer.size, 8, 160) ? layer.size : 20,
         ...(typeof layer.font === 'string' && layer.font.trim() ? { fontFamily: layer.font.trim().slice(0, 60) } : {}) }
         : { fill: layer.color };
@@ -510,17 +528,23 @@ function initDesign(o) {
       }
       case 'save': { const f = await saveActive(body.path); return { text: `Saved the active document to ${rel(p, f)}.` }; }
       case 'new': {
+        if (body.template) { const t = await exec('template.list'); if (Array.isArray(t) && !t.some((x) => x.id === String(body.template))) throw new Error(`unknown template "${body.template}". Templates: ${t.map((x) => x.id).join(', ')}; or leave template out for an empty document`); }
         names.clear();
         const r = body.template ? await exec('file.newFromTemplate', { template: String(body.template), ...(body.name ? { name: String(body.name) } : {}) }) : await exec('file.new');
         // file.new jméno nebere → prázdný dokument s name uložit rovnou jako design/<name>.figcraft (dřív vždy Untitled)
         if (!body.template && body.name) {
           try { const f = await saveActive(path.join('design', safeName(String(body.name)) + '.figcraft')); return { text: out(r === undefined || r === null ? 'ok' : r) + `\n(saved to ${rel(p, f)})` }; } catch {}
         }
-        return { text: out(r === undefined || r === null ? 'ok' : r) + await autosave() };
+        return { text: out(r === undefined || r === null ? 'ok' : r) + (body.template ? '\nThis is a sample of a made-up product. Replace every text and image in it, or leave it and draw your own page with action html (new empty document). Never hand over the sample as the design.' : '') + await autosave() };
       }
       case 'raw': {
         if (!body.method) throw new Error('method required (a FigCraft control method, e.g. ui.inspect, ui.key, document.inspect)');
-        return { text: out(await call(String(body.method), body.params && typeof body.params === 'object' ? body.params : {})) };
+        const p1 = body.params && typeof body.params === 'object' ? body.params : {}, m = String(body.method);
+        // příkaz editoru zavolaný jako metoda (template.list, file.newFromTemplate…) → provést ho; vymyšlený → nejbližší skutečné
+        try { return { text: out(await call(m, p1) ?? 'done') }; } catch (e) {
+          if (!/unknown method/.test(e.message)) throw e;
+          return { text: out(await withHint(() => exec(m, fix.params(m, p1, names))) ?? 'done') + (READONLY.test(m) ? '' : await autosave()) };
+        }
       }
       default: throw new Error(`unknown action "${action}"`);
     }
@@ -546,4 +570,4 @@ function initDesign(o) {
   };
 }
 
-module.exports = { initDesign, draftFrames };
+module.exports = { initDesign, draftFrames, draftSteps };

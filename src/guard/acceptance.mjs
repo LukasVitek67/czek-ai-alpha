@@ -19,7 +19,13 @@ function reviewSegments(output) {
   return { text: [head, tail], incomplete: true };
 }
 
+/** Shrnutí běhu + `passed` = výstup opravdu dokládá aspoň jeden provedený test. */
 function runSummary(command, output) {
+  const r = summarize(command, output);
+  const seen = !r.failed && !r.empty && reviewSegments(output).text.some(t => /(?:\b[1-9]\d* (?:passed|passing)\b|^Ran [1-9]\d* tests?\b|^[ \t]*[#ℹ] pass [1-9]|^ok\s+\S+|\bPassed:\s*[1-9])/mi.test(t.replace(/\x1b\[[0-9;]*m/g, '')));
+  return { ...r, passed: seen };
+}
+function summarize(command, output) {
   const { text, incomplete } = reviewSegments(output);
   const segments = text.map(s => s.replace(/\x1b\[[0-9;]*m/g, ''));
   const any = pattern => segments.some(s => pattern.test(s));
@@ -46,6 +52,59 @@ function runSummary(command, output) {
     || any(/^[ \t]*[1-9]\d* (?:skipped|did not run)[ \t]*\r?$/mi);
   const passed = empty && any(/(?:\b[1-9]\d* (?:passed|passing)\b|\bPassed:\s*[1-9])/mi);
   return { failed, empty: empty && !passed, incomplete };
+}
+// Recognize explicit modes of known runners, not flags of package scripts
+// (which can point to any executable). This is not a general shell parser.
+function testInvocation(command, prefix) {
+  if (/[|;&\r\n]/.test(command)) return;
+  const runner = prefix.toLowerCase().split(/\s+/).at(-1);
+  const cargo = /^cargo\s+test$/i.test(prefix);
+  const playwright = /\bplaywright\s+test$/i.test(prefix);
+  if (!cargo && !playwright && !['pytest','jest'].includes(runner)) return;
+  const args = [];
+  let arg = '', quote = '', started = false, redirected = false;
+  for (const ch of command.slice(prefix.length)) {
+    if (quote) {
+      if (ch === quote) quote = '';
+      else arg += ch;
+      continue;
+    }
+    if (ch === '#' && !started) break;
+    if (/[<>]/.test(ch)) { redirected = true; break; }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      started = true;
+    } else if (/\s/.test(ch)) {
+      if (started) args.push(arg);
+      arg = '';
+      started = false;
+    } else {
+      arg += ch;
+      started = true;
+    }
+  }
+  if (quote) return;
+  if (started) args.push(arg);
+  const sep = args.indexOf('--');
+  const flags = sep < 0 ? args : args.slice(0, sep);
+  const mode = new Set();
+  let listing = false;
+  for (const [i, flag] of flags.entries()) {
+    if ((runner === 'pytest' && /^--(?:collect-only|collectonly|co)$/.test(flag))
+      || (playwright && flag === '--list') || (cargo && flag === '--no-run')) mode.add(i);
+    if (runner === 'jest' && /^--(?:no-)?list(?:Tests|-tests)(?:=(?:true|false))?$/.test(flag)) {
+      listing = !flag.startsWith('--no-') && !flag.endsWith('=false') && (flag.includes('=') || args[i+1] !== 'false');
+      mode.add(i);
+      if (!flag.includes('=') && /^(?:true|false)$/.test(args[i+1] || '')) mode.add(i+1);
+    }
+  }
+  if (cargo && sep >= 0) {
+    for (let i=sep+1;i<args.length && args[i]!=='--';i++)
+      if (args[i]==='--list') mode.add(i);
+    if (sep === args.length-1 || args.slice(sep+1).every((_,i)=>mode.has(i+sep+1))) mode.add(sep);
+  }
+  const scope = [prefix.toLowerCase(), ...args.filter((_,i)=>!mode.has(i))];
+  return { discovery:runner === 'jest' ? listing : [...mode].some(i=>i!==sep), scope, redirected };
 }
 const mark = '[Czek AI / acceptance review]';
 const criteria = [
@@ -93,7 +152,7 @@ export function acceptance(messages, { isInternal = () => false } = {}) {
   const request = requestIn(messages, messages.length, isInternal);
   if (!request) return;
   const { start, text: ask } = request;
-  const checks = new Map();
+  const checks = new Map(), discoveries = new Set();
   let edits = 0, todos = [], target, visual = false;
   for (let i=start+1;i<messages.length;i++) {
     const parts = messages[i]?.parts || [];
@@ -110,18 +169,26 @@ export function acceptance(messages, { isInternal = () => false } = {}) {
         todos = input.todos.filter(t=>['pending','in_progress'].includes(t?.status));
       if (!['bash','powershell','shell'].includes(p.tool)) continue;
       const cmd = String(input?.command || '').trim();
-      if (!check.test(cmd) || !['completed','error'].includes(status)) continue;
+      const prefix = cmd.match(check)?.[0];
+      if (!prefix || !['completed','error'].includes(status)) continue;
       if (!done && typeof p.state.error === 'string' && !time?.compacted) target = {parts,j,p,field:'error'};
       const statusCode = metadata?.exit ?? metadata?.exitCode;
       const exit = typeof statusCode === 'string' && /^-?\d{1,10}$/.test(statusCode) ? Number(statusCode) : statusCode;
+      const invocation = testInvocation(cmd, prefix);
+      const discovery = invocation?.discovery === true;
+      const scope = invocation && JSON.stringify([input?.workdir, invocation.scope]);
       const summary=runSummary(cmd,output);
       const failed = !done || (Number.isInteger(exit) && exit!==0) || summary.failed;
       const incomplete = summary.incomplete || metadata?.truncated === true || Boolean(time?.compacted) || (done && typeof output !== 'string');
       const key = JSON.stringify([input?.workdir,cmd]);
       const prev = checks.get(key);
-      const clean = exit===0 && !failed && !summary.empty && !incomplete && !/[|;&\r\n]/.test(cmd);
-      const label=cmd.match(check)[0].replace(/[\\/]$/, '');
-      checks.set(key,{label,empty:(!incomplete && summary.empty) || (!clean && !!prev?.empty),failed:failed || (!clean && !!prev?.failed),incomplete:incomplete || (!clean && !!prev?.incomplete),rev:edits,clean});
+      const commandSucceeded = exit===0 && !failed && !/[|;&\r\n]/.test(cmd);
+      const clean = commandSucceeded && !discovery && !summary.empty && !incomplete && !invocation?.redirected;
+      if (discovery) discoveries.add(scope);
+      else if (clean && scope && summary.passed) discoveries.delete(scope);
+      const resolved = clean || (discovery && commandSucceeded);
+      const label=prefix.replace(/[\\/]$/, '');
+      checks.set(key,{label,empty:(!discovery && !incomplete && summary.empty) || (!clean && !!prev?.empty),failed:failed || (!resolved && !!prev?.failed),incomplete:incomplete || (!clean && !!prev?.incomplete),rev:edits,clean});
     }
   }
   if (!target || target.parts !== messages.at(-1)?.parts || (!edits && !checks.size && !todos.length)) return;
@@ -133,6 +200,7 @@ export function acceptance(messages, { isInternal = () => false } = {}) {
   const stale=results.filter(c=>c.clean && c.rev<edits).length;
   const incomplete=results.filter(c=>c.incomplete).length;
   const notes=[mark,'Compare the actual deliverable with each user requirement, including constraints. Respect explicit limits on running tests.'];
+  if (discoveries.size) notes.push('A discovery or compile-only command did not execute tests. Its output is not evidence that those tests passed.');
   if (results.some(c=>c.empty)) notes.push('No tests ran in at least one check. Verify the test path, skipped/pending tests, runner configuration and filters. Run the relevant tests if allowed. A zero exit code alone is not evidence of coverage.');
   if (failures || stale || incomplete || results.some(c=>c.empty)) {
     const labels = [...new Set(results.filter(c=>c.failed || c.empty || c.incomplete || (c.clean && c.rev<edits)).map(c=>c.label))];
@@ -153,6 +221,6 @@ export function acceptance(messages, { isInternal = () => false } = {}) {
   const bullets=ask.split(/\r?\n/).filter(s=>/^\s*(?:[-*•]|\d+[.)])\s+/.test(s));
   if (bullets.length>=2) notes.push('Revisit all '+bullets.length+' list items in the request, including the last one.');
   if (notes.length===2) return;
-  if (!failures && !stale && !incomplete && !results.some(c=>c.empty) && !todos.length && !['write','edit','multiedit','apply_patch','todowrite','bash','powershell','shell'].includes(p.tool)) return;
+  if (!failures && !stale && !incomplete && !results.some(c=>c.empty) && !discoveries.size && !todos.length && !['write','edit','multiedit','apply_patch','todowrite','bash','powershell','shell'].includes(p.tool)) return;
   parts[j]={...p,state:{...p.state,[field]:p.state[field]+'\n\n'+notes.join('\n')}};
 }

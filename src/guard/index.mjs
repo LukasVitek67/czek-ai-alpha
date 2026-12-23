@@ -1,11 +1,11 @@
 import { inspectPage } from './render-check.mjs';
-import { acceptance, isContinuation } from './acceptance.mjs';
+import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
 // Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako plugin → tady smí být jen jeden export.
 import path from 'node:path';
 import fs from 'node:fs';
 import { Guard, SHELL_ENV, announcesNext } from './guard-core.mjs';
-import { autoCheck } from './autocheck.mjs';
+import { autoCheck, CompilerEvidence } from './autocheck.mjs';
 import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
 import { footYearCheck } from './footyear.mjs';
@@ -45,18 +45,31 @@ const glog = (kind, msg, data) => {
   try { fs.appendFileSync(f, JSON.stringify({ t: new Date().toISOString(), kind, msg, ...data }) + '\n'); } catch {}
 };
 
+// Join tool-derived text literally: replacement strings interpret dollar
+// sequences such as $$ and $&. Insert before the final guard-owned suffix,
+// not the first matching substring that might occur in the note's content.
+const REMINDER_END = '\n</system-reminder>';
+function appendGuardNote(note, text) {
+  if (note?.endsWith(REMINDER_END)) {
+    return note.slice(0, -REMINDER_END.length) + '\n' + text + REMINDER_END;
+  }
+  return (note || '') + '\n\n<system-reminder>\n' + text + REMINDER_END;
+}
+
 const guards = new Map(); // sessionID → Guard
-const guardOf = (id, opts) => {
+const guardOf = (id, opts, directory) => {
   let g = guards.get(id);
-  if (!g) { g = new Guard(opts); guards.set(id, g); if (guards.size > 50) guards.delete(guards.keys().next().value); }
+  if (!g) { g = new Guard(opts, directory); guards.set(id, g); if (guards.size > 50) guards.delete(guards.keys().next().value); }
+  g.directory = directory;
   return g;
 };
 
 /** @type {import('@opencode-ai/plugin').Plugin} */
 export const CzekGuard = async (ctx, options) => {
   const opts = options && typeof options === 'object' ? options : {};
-  const pending = new Map(); // callID → args (after hook je dostává taky, ale ne ve všech verzích)
-  const launched = new Map(); // callID → { log, note } příkazů přepsaných na spuštění na pozadí
+  const pending = new Map(); // session+callID → args a vlastnictví kontroly před editem
+  const pendingKey = (sessionID, callID) => JSON.stringify([sessionID, callID]);
+  let compilerBeforeSeen = false;
   const lastApp = new Map(); // sessionID → název procesu appky spuštěné naposledy (výchozí cíl nástroje look)
   const appName = (exe) => String(exe || '').replace(/\\/g, '/').split('/').pop().replace(/\.exe$/i, '');
   // build / instalace závislostí: výchozí limit nástroje bash je 120 s. Release build Tauri trval 100–300 s → OpenCode
@@ -145,7 +158,7 @@ export const CzekGuard = async (ctx, options) => {
   // Agent skončí („stop“, bez nástroje), ale poslední kontrola po editu hlásila chyby = projekt nejde přeložit.
   // Živě 20. 11. (FurryBee): po 83 editech napsal „Currently stuck fixing 3 … errors. Next: fix these errors …“ a relace
   // stála do rána. Guard pošle pokračování (ne když se model ptá uživatele), nejvýš 3× za hodinu na relaci.
-  const broken = new Map(); // sessionID → počet chyb z poslední kontroly po editu
+  const broken = new CompilerEvidence(); // sessionID → potvrzené chyby podle projektu a kompilátoru
   const brokenSent = new Map(); // sessionID → [časy]
   // Závod modelů (src/race.js): vítěz začal odpovídat a pak 90 s nic → proxy krok ukončí chybou „stream_stalled“.
   // OpenCode takovou chybu nezopakuje (ověřeno test/oc-race.js) a relace by stála; guard pošle pokračování.
@@ -219,7 +232,7 @@ export const CzekGuard = async (ctx, options) => {
   // F9: neplatné volání nástroje odmítnuté providerelem (validace schématu / nástroj není v request.tools).
   // OpenCode u cesty „chyba na assistant zprávě“ relaci ukončí; guard pošle výzvu zopakovat volání správně.
   const TOOLVAL_TEXT = 'Your previous tool call was rejected by validation before it ran (the parameters did not match the tool schema, or the tool is not available). Nothing was executed and the task is not done. Make the call again correctly: use only tools that are actually available and pass every required parameter with the right type and name. If you truly cannot proceed, say what is missing instead of stopping.';
-  const BROKEN_TEXT = (n) => `The project still does not compile: the last check after your edit reported ${n} error${n > 1 ? 's' : ''}, so the task is not finished. Continue fixing ${n > 1 ? 'them' : 'it'} now, using the full compiler message from that check (read its note/help lines). If you truly cannot go on without the user, ask one concrete question instead of stopping.`;
+  const BROKEN_TEXT = (n) => `The previous attempt failed verification: confirmed compiler checks reported ${n} error${n > 1 ? 's' : ''} for which no later matching clean check has verified a fix. Recheck if permitted, then address any remaining errors using the full compiler messages (read their note/help lines). If you truly cannot go on without the user, ask one concrete question instead of stopping.`;
   // Slíbil, ale nic neudělal: uživatel zadal úkol („udělej mi web“), model napsal „jasně, tady to máš“ / „hotovo“
   // (nebo kód jen do chatu) a skončil bez jediného nástroje → v projektu nic nevzniklo. Hlášení 25. 11. (kamarád
   // uživatele: po odmítnuté první zprávě druhá „udělej web“ → „jasně“ a konec). Jednou za zadání uživatele.
@@ -287,7 +300,7 @@ export const CzekGuard = async (ctx, options) => {
       toolvalSent.set(id, [...hour, now]);
     }
     continued.set(id, [...recent, now]);
-    const errs = broken.get(id) || 0;
+    const errs = broken.count(id);
     glog('continue', why === 'rescue' ? `relace ${id}: stránka z chatu uložena → posílám pokračování` : why === 'promised' ? `relace ${id}: model odpověděl, jako by úkol udělal, ale nezavolal žádný nástroj → posílám výzvu udělat ho opravdu (${recent.length + 1}. za 10 min)`
       : why === 'announced' ? `relace ${id}: model oznámil další krok, ale skončil bez nástroje → posílám výzvu pokračovat (${recent.length + 1}. za 10 min)`
       : why === 'lazy' ? `relace ${id}: model kus práce přehodil na uživatele („${la.lazyPhrase}“) → posílám výzvu to dodělat (${recent.length + 1}. za 10 min)`
@@ -296,7 +309,7 @@ export const CzekGuard = async (ctx, options) => {
       : why === 'stalled' ? `model v relaci ${id} zmlkl uprostřed odpovědi (závod modelů krok ukončil) → posílám pokračování (${recent.length + 1}. za 10 min)`
       : why === 'toolval' ? `relace ${id}: předchozí volání nástroje odmítl provider (validace schématu / nástroj není k dispozici) → posílám výzvu zopakovat ho správně (${recent.length + 1}. za 10 min)`
       : why === 'compaction' ? `relace ${id} po kompresi (falešné přetečení, syntetická zpráva vypnuta) zůstala stát → posílám pokračování se shrnutím (${recent.length + 1}. za 10 min)`
-      : why === 'broken' ? `relace ${id} skončila, ale projekt nejde přeložit (${errs} chyb po posledním editu) → posílám pokračování (${recent.length + 1}. za 10 min)`
+      : why === 'broken' ? `relace ${id} skončila, ale neověřené opravy kompilátoru (${errs} hlášených chyb) → posílám pokračování (${recent.length + 1}. za 10 min)`
         : `odpověď relace ${id} skončila limitem výstupu → posílám pokračování (${recent.length + 1}. za 10 min)`, { session: id, ...model, agent: la.agent, count: recent.length + 1, why, ...(why === 'broken' ? { errors: errs } : {}) });
     const text = why === 'rescue' ? rescueText(la.savedAs) : why === 'zen' ? ZEN_TEXT(la.zenWhy, model.modelID) : why === 'promised' ? PROMISED_TEXT : why === 'announced' ? ANNOUNCED_TEXT : why === 'lazy' ? LAZY_TEXT(la.lazyPhrase) : why === 'tooltext' ? TOOLTEXT_TEXT : why === 'broken' ? BROKEN_TEXT(errs) : why === 'stalled' ? STALLED_TEXT : why === 'toolval' ? TOOLVAL_TEXT : why === 'compaction' ? COMPACTION_TEXT : CONTINUE_TEXT;
     // zprávu, kterou guard sám odesílá, si zapamatuj: chat.message na ni nesmí přepsat askOf (IT 17)
@@ -457,7 +470,7 @@ export const CzekGuard = async (ctx, options) => {
       if (input?.sessionID) {
         const own = (output?.parts || []).some((p) => p?.type === 'text' && String(p.text || '').startsWith(LOOP_PREFIX));
         if (!own) loopNudge.delete(input.sessionID); // uživatel napsal sám → naši výzvu už neposílat
-        guardOf(input.sessionID, opts).userTurn(own); lastAsst.delete(input.sessionID); broken.delete(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
+        guardOf(input.sessionID, opts, ctx.directory).userTurn(own); lastAsst.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
       }
       if (input?.sessionID && input.model?.providerID && input.model?.modelID) { lastModel.set(input.sessionID, { providerID: input.model.providerID, modelID: input.model.modelID, agent: input.agent }); if (lastModel.size > 200) lastModel.delete(lastModel.keys().next().value); }
       if (input?.sessionID && resumeTimers.has(input.sessionID)) {
@@ -563,17 +576,17 @@ export const CzekGuard = async (ctx, options) => {
     // staré dlouhé výstupy nástrojů v dotazu zkrátit (trim.mjs), ať OpenCode nemusí shrnovat celou historii
     // Claude 5.5+: neupravovat dřívější zprávy (validace preserved thinking -> HTTP 400 na Opus 5.6).
     'experimental.chat.messages.transform': async (input, output) => {
-      const sid = input?.sessionID || output?.messages?.find?.((m) => m?.info?.sessionID)?.info?.sessionID;
+      const sid = messageSessionID(input, output?.messages);
       const msgModel = output?.messages?.findLast?.((m) => m?.info?.modelID)?.info?.modelID;
       if (isClaude55Plus(msgModel || lastModel.get(sid)?.modelID)) return;
       const guardNotes = (sid && guardSent.get(sid)) || [];
-      acceptance(output?.messages, {
-        isInternal: text => isInternalPrompt(text)
-          || guardNotes.some(note => text === note.text),
-      });
+      const isInternal = text => isInternalPrompt(text)
+        || text.startsWith(WEB_PREFIX) || text.startsWith(RESCUE_PREFIX)
+        || guardNotes.some(note => text === note.text);
+      acceptance(output?.messages, { isInternal });
       const hinted = editHints(output?.messages, { root: ctx?.directory });
       if (hinted) glog('edit-hint', `${sid ? `relace ${sid}` : 'edit-hint'}: přidán tip pro neúspěšný edit (${hinted}×)`, { session: sid || null, count: hinted });
-      const r = trimToolOutputs(output?.messages);
+      const r = trimToolOutputs(output?.messages, undefined, { isInternal });
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)
@@ -590,8 +603,8 @@ export const CzekGuard = async (ctx, options) => {
       }
       let baseSaved = 0;
       for (let i = 0; i < output.system.length; i++) {
-        output.system[i] = compactSkillList(output.system[i]);
         output.system[i] = dropSkillIntro(output.system[i]);
+        output.system[i] = compactSkillList(output.system[i]);
         if (!c55) {
           const lenBefore = output.system[i].length;
           output.system[i] = basePromptTrim(output.system[i]);
@@ -676,11 +689,23 @@ export const CzekGuard = async (ctx, options) => {
         canvas.reminded = true;
         throw new Error('Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.');
       }
-      pending.set(input.callID, output.args);
+      const compilerEdit = opts.autoCheck !== false && /^(edit|write|multiedit)$/.test(input.tool);
+      if (compilerEdit) compilerBeforeSeen = true;
+      const compilerTurn = compilerEdit ? broken.turn(input.sessionID) : null;
+      const pendingCall = { args: output.args, compilerTurn, widened: null };
+      pending.set(pendingKey(input.sessionID, input.callID), pendingCall);
       if (pending.size > 200) pending.delete(pending.keys().next().value);
-      const g = guardOf(input.sessionID, opts);
+      const g = guardOf(input.sessionID, opts, ctx.directory);
       const cmdBefore = output.args?.command;
-      if (g.widen(input.tool, output.args)) glog('widen', `příkaz s uříznutým výstupem rozšířen: ${cmdBefore} → ${output.args.command}`, { session: input.sessionID, from: cmdBefore, to: output.args.command });
+      if (g.widen(input.tool, output.args)) {
+        pendingCall.widened = g.takeWidened(output.args);
+        glog('widen', `příkaz s uříznutým výstupem rozšířen: ${cmdBefore} → ${output.args.command}`, { session: input.sessionID, from: cmdBefore, to: output.args.command });
+      }
+      // Normalize the existing build timeout before comparing the effective call.
+      if (input.tool === 'bash' && typeof output.args?.command === 'string' && BUILD.test(output.args.command) && !(Number(output.args.timeout) >= BUILD_TIMEOUT)) {
+        glog('timeout', `build dostal limit ${BUILD_TIMEOUT / 60000} min místo ${Math.round((Number(output.args.timeout) || 120000) / 1000)} s: ${output.args.command}`, { session: input.sessionID, command: output.args.command });
+        output.args.timeout = BUILD_TIMEOUT;
+      }
       const msg = g.before(input.tool, output.args);
       if (msg) {
         glog('block', `ZABLOKOVÁNO ${input.tool}: ${msg}`, { session: input.sessionID, tool: input.tool, args: output.args });
@@ -706,16 +731,12 @@ export const CzekGuard = async (ctx, options) => {
       }
       // appka / dev server → na pozadí s logem (jinak nástroj visí do limitu 120 s a pak appku zabije), viz launch.mjs;
       // build / kopírování → nejdřív ukončit appky spuštěné v téže relaci (zamčený .exe)
-      if (input.tool === 'bash' && typeof output.args?.command === 'string' && BUILD.test(output.args.command) && !(Number(output.args.timeout) >= BUILD_TIMEOUT)) {
-        glog('timeout', `build dostal limit ${BUILD_TIMEOUT / 60000} min místo ${Math.round((Number(output.args.timeout) || 120000) / 1000)} s: ${output.args.command}`, { session: input.sessionID, command: output.args.command });
-        output.args.timeout = BUILD_TIMEOUT;
-      }
       if (input.tool === 'bash' && typeof output.args?.command === 'string' && opts.background !== false) {
         const orig = output.args.command;
         const bg = backgroundize(orig, { session: input.sessionID, cwd: output.args.workdir || ctx?.directory });
         if (bg) {
           output.args.command = bg.command;
-          launched.set(input.callID, bg);
+          pendingCall.background = { ...bg, workdir: output.args.workdir };
           const L = findLaunch(orig);
           if (L) lastApp.set(input.sessionID, appName(L.exe));
           glog('background', `dlouho běžící příkaz spuštěn na pozadí (výstup ${bg.log}): ${orig}`, { session: input.sessionID, from: orig, log: bg.log });
@@ -726,8 +747,14 @@ export const CzekGuard = async (ctx, options) => {
       }
     },
     'tool.execute.after': async (input, output) => {
-      const args = input.args ?? pending.get(input.callID);
-      pending.delete(input.callID);
+      const key = pendingKey(input.sessionID, input.callID);
+      const before = pending.get(key);
+      const args = input.args ?? before?.args;
+      // Compatible with after-only integrations, but once compiler before hooks
+      // have been observed, an evicted/missing entry cannot acquire a fresh turn.
+      const compilerTurn = opts.autoCheck !== false && /^(edit|write|multiedit)$/.test(input.tool)
+        ? (before ? before.compilerTurn : compilerBeforeSeen ? null : broken.turn(input.sessionID)) : null;
+      pending.delete(key);
       if (input.tool === 'design' && canvasDue.has(input.sessionID)) {
         const action = args?.action;
         const result = String(output.output || '');
@@ -740,17 +767,24 @@ export const CzekGuard = async (ctx, options) => {
           || (action === 'run' && /^node\.(create|set|update)$/.test(args.command))
           || (action === 'batch' && Array.isArray(steps) && steps.some(step => /^node\.(create|set|update)$/.test(step?.command))))) canvasDue.delete(input.sessionID);
       }
-      const g = guardOf(input.sessionID, opts);
+      const g = guardOf(input.sessionID, opts, ctx.directory);
       const short = g.shrink(input.tool, args, output.output);
       if (short != null && typeof output.output === 'string') { glog('shrink', `výstup ${input.tool} zkrácen pro model`, { session: input.sessionID, tool: input.tool, original: output.output, shortened: short }); output.output = short; }
-      let note = g.after(input.tool, args, output.output);
-      const bg = launched.get(input.callID);
+      const shellMeta = input.tool === 'bash' ? {
+        exit: Number.isInteger(output.metadata?.exit) || output.metadata?.exit === null ? output.metadata.exit : undefined,
+        truncated: typeof output.metadata?.truncated === 'boolean' ? output.metadata.truncated : undefined,
+      } : undefined;
+      // Generated launch wrappers contain a polling sleep, but must be
+      // distinguished from arbitrary model-written scripts. Use the same
+      // bounded session/call receipt and exact effective command/workdir.
+      const bg = input.tool === 'bash' && before?.background
+        && before.background.command === args?.command && before.background.workdir === args?.workdir
+        ? before.background : null;
+      let note = g.after(input.tool, args, output.output, { widened: before?.widened ?? null, shellMeta, backgroundLaunch: !!bg });
       // cargo run: název binárky z „Running `target\\debug\\x.exe`“
       if (bg && typeof output.output === 'string') { const m = /Running `([^`]+?\.exe)/.exec(output.output); if (m) lastApp.set(input.sessionID, appName(m[1])); }
       if (bg) {
-        launched.delete(input.callID);
-        const n = `\n\n<system-reminder>\n${bg.note}\n</system-reminder>`;
-        note = note ? note.replace('\n</system-reminder>', '\n' + bg.note + '\n</system-reminder>') : n;
+        note = appendGuardNote(note, bg.note);
       }
       // po úspěšném editu kontrolu (cargo check / tsc) spustí guard sám, viz autocheck.mjs
       const file = args?.filePath || args?.file_path;
@@ -761,13 +795,15 @@ export const CzekGuard = async (ctx, options) => {
           if (audit && typeof output.output === 'string') output.output += audit;
         }
         const t0 = Date.now();
-        const rep = await autoCheck(abs).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return ''; });
+        const checked = broken.current(input.sessionID, compilerTurn)
+          ? await autoCheck(abs, { structured: true, owner: input.sessionID, ownerCurrent: () => broken.current(input.sessionID, compilerTurn) }).catch((e) => { glog('autocheck-error', `kontrola po editu selhala: ${e?.message || e}`, { file: abs }); return { text: '', errors: null }; })
+          : { text: '', errors: null };
+        const currentTurn = broken.current(input.sessionID, compilerTurn);
+        const rep = currentTurn ? checked.text : 'czek-guard: the inline check belongs to a previous or unverified request, not verification of the current task.';
         if (rep) glog('autocheck', `kontrola po editu ${abs} (${Date.now() - t0} ms): ${rep}`, { session: input.sessionID, file: abs, ms: Date.now() - t0, report: rep });
         // stav překladu relace pro pokračování po „stop“ (jen celý výsledek kontroly, ne věta „checked together“)
-        const remain = /\b(\d+) errors? remains?:/.exec(rep || '');
-        if (remain) broken.set(input.sessionID, Number(remain[1]));
-        else if (/after this edit: no errors/.test(rep || '')) broken.delete(input.sessionID);
-        if (rep) note = note ? note.replace('\n</system-reminder>', '\n' + rep + '\n</system-reminder>') : '\n\n<system-reminder>\n' + rep + '\n</system-reminder>';
+        if (currentTurn) broken.record(input.sessionID, checked, compilerTurn);
+        if (rep) note = appendGuardNote(note, rep);
       }
       // rok v patičce webu (© 2025 místo aktuálního roku) – footyear.mjs
       if (opts.footYear !== false && file) {
@@ -775,7 +811,7 @@ export const CzekGuard = async (ctx, options) => {
         const fy = footYearCheck({ tool: input.tool, file: abs, session: input.sessionID, seen: footYearSeen });
         if (fy) {
           glog('foot-year', `relace ${input.sessionID}: zastaralý rok v patičce ${abs}`, { session: input.sessionID, file: abs });
-          note = note ? note.replace('\n</system-reminder>', '\n' + fy + '\n</system-reminder>') : '\n\n<system-reminder>\n' + fy + '\n</system-reminder>';
+          note = appendGuardNote(note, fy);
         }
       }
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });
@@ -882,7 +918,7 @@ export const CzekGuard = async (ctx, options) => {
             // kus práce přehodil na uživatele („pro stručnost…“, „you can add the remaining pages“) → jednou za zadání dodělat
             else if (lazy) { ask.lazySent = true; autoContinue(id, { ...la, lazyPhrase: lazy }, 'lazy'); }
             // projekt nejde přeložit a model se uživatele neptá → pokračovat
-            else if (text != null && broken.get(id) > 0 && !/\?\s*$/.test(text.trim())) autoContinue(id, la, 'broken');
+            else if (text != null && broken.count(id) > 0 && !/\?\s*$/.test(text.trim())) autoContinue(id, la, 'broken');
             // nic z výše uvedeného nezasáhlo a model se neptá → vyzkoušet hotovou stránku
             if (!ralph.has(id) && !la.summary && la.agent !== 'plan' && (continued.get(id) || []).length === contBefore && !/\?\s*$/.test(rec && rec.messageID === la.id ? [...rec.texts.values()].join(' ').trim() : '')) finishWeb(id, la);
           }
@@ -957,10 +993,11 @@ export const CzekGuard = async (ctx, options) => {
       if (!p || p.type !== 'tool' || p.state?.status !== 'error' || failedSeen.has(p.callID)) return;
       failedSeen.add(p.callID);
       if (failedSeen.size > 500) failedSeen.delete(failedSeen.values().next().value);
-      const args = p.state.input ?? pending.get(p.callID);
-      pending.delete(p.callID);
+      const key = pendingKey(p.sessionID || event.properties?.sessionID, p.callID);
+      const args = p.state.input ?? pending.get(key)?.args;
+      pending.delete(key);
       glog('tool-fail', `nástroj ${p.tool} selhal (započítáno): ${p.state.error}`, { session: p.sessionID, tool: p.tool, args, error: p.state.error });
-      guardOf(p.sessionID || event.properties?.sessionID, opts).fail(p.tool, args, p.state.error);
+      guardOf(p.sessionID || event.properties?.sessionID, opts, ctx.directory).fail(p.tool, args, p.state.error);
     },
     'shell.env': async (_input, output) => {
       for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK_PUTER_CHAT_KEY', 'CZEK_FREE_LLM_ROUTER_KEY']) output.env[name] = '';

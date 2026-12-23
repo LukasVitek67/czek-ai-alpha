@@ -6,13 +6,13 @@
 // Živý případ 12. 11.: Edit app.rs +1 −1 → cargo check | head -20 → Edit +1 −1 … pořád dokola
 // (model vidí jen první chybu, opraví jeden řádek a každý krok posílá celý kontext znovu).
 import { createHash } from 'node:crypto';
+import path from 'node:path';
 
-const norm = (v) => (Array.isArray(v) ? v.map(norm)
-  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, norm(v[k])]))
-    : typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : v);
-const hash = (x) => createHash('sha1').update(JSON.stringify(norm(x)) || '').digest('hex').slice(0, 12);
+const norm = (v, exact = false) => (Array.isArray(v) ? v.map(x => norm(x, exact))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, norm(v[k], exact)]))
+    : typeof v === 'string' && !exact ? v.trim().replace(/\s+/g, ' ') : v);
+const hash = (x, exact = false) => createHash('sha1').update(JSON.stringify(norm(x, exact)) || '').digest('hex').slice(0, 12);
 const lines = (s) => (typeof s === 'string' && s.length ? s.split('\n').length : 0);
-const base = (f) => String(f || '').split(/[\\/]/).pop();
 
 export const DEFAULTS = {
   window: 10, repeat: 3, block: 5, tinyLines: 3, tinyEdits: 3, tinyWindow: 8, checkRepeat: 2,
@@ -24,18 +24,105 @@ export const DEFAULTS = {
   loopTurn: 8, // nebo tolik zablokovaných celkem od poslední zprávy uživatele (proložených něčím jiným)
 };
 const EDIT_TOOLS = /^(edit|multiedit|apply_patch|write)$/;
-const fileOf = (args) => base(args?.filePath || args?.file_path || args?.path);
+const FILE_TOOLS = /^(read|edit|multiedit|apply_patch|write)$/;
+const filePathOf = (args) => {
+  const f = args?.filePath || args?.file_path || args?.path;
+  return typeof f === 'string' ? f : '';
+};
+// Path identity, not inode identity. OpenCode joins relative edit/write paths
+// to the instance directory, and resolves relative read paths there as well.
+// Preserve case (including case-sensitive Windows directories) and absolute
+// '..' segments: resolving the latter lexically can merge distinct symlink paths.
+const win = process.platform === 'win32';
+const winDevice = (p) => /^[\\/]{2}[?.][\\/]/.test(p);
+const fullRoot = (p) => typeof p === 'string' && (win
+  ? !winDevice(p) && /^(?:[a-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+(?:[\\/]|$))/i.test(p)
+  : path.isAbsolute(p));
+const fileOf = (args, directory) => {
+  let f = filePathOf(args);
+  if (!f) return '';
+  // Drive-relative and drive-less rooted Windows paths are ambiguous. Don't
+  // invent a drive or rewrite device paths, or look up the filesystem.
+  if (win && (winDevice(f) || /^[a-z]:(?![\\/])/i.test(f) || /^[\\/](?![\\/])/.test(f))) return f;
+  if (!path.isAbsolute(f) && fullRoot(directory)) f = path.join(directory, f);
+  return win && !winDevice(f) ? f.replace(/\\/g, '/').replace(/^[a-z]:/i, d => d.toUpperCase()) : f;
+};
+// File inputs contain literal code, patch hunks and paths. Only sort object
+// keys; never fold whitespace inside those values, even in nested edit arrays.
+// A pathless patch is scoped to the instance directory as well.
+const callHash = (tool, args, directory) => FILE_TOOLS.test(tool)
+  ? hash([tool, args, fileOf(args, directory) || directory], true)
+  : tool === 'bash' ? hash([tool, args, directory], true) : hash([tool, args]);
+// Shell-specific path resolution belongs to OpenCode, not this heuristic.
+const shellCommandKey = (args, directory) =>
+  JSON.stringify([directory ?? null, args?.workdir ?? null, args?.command ?? '']);
+// Successful outputs and failure messages are separate observations. For file
+// tools preserve the literal output, including indentation and line endings.
+const resultHash = (tool, kind, text, shellMeta) => FILE_TOOLS.test(tool)
+  ? hash([kind, text], true)
+  : tool === 'bash' ? hash([kind, text, shellMeta], true)
+    : hash(kind === 'error' ? 'ERR ' + text : text);
+// Keep only full text digests for the reverse-edit heuristic, not up to 30
+// potentially huge old/new source snapshots. JSON encoding preserves lone UTF-16 surrogates.
+const textID = (text) => createHash('sha256').update(JSON.stringify(text)).digest('hex');
 // Text výjimky z before() – její chybové události se nepočítají jako další selhání.
 const OURS = 'Blocked by czek-guard';
 
 // příkazy, u kterých je opakování se stejným vstupem normální (čekání na build, čtení logu)
-const POLL = /^\s*(sleep\b|tail\b|cat\s+\S+\.log\b)|\bsleep\s+\d+\s*[;&]/;
+// Recognize only complete, simple polling commands, not shell fragments.
+// A compound command that happens to contain "sleep" can make real changes.
+// This is a conservative heuristic, not shell parsing or permission checking.
+function isPolling(command) {
+  if (typeof command !== 'string' || command.length > 8192 || /[\r\n\u2028\u2029]/.test(command)) return false;
+  let c = command.replace(/^[ \t]+|[ \t]+$/g, '');
+  const wait = /^sleep[ \t]+([0-9]+(?:\.[0-9]+)?)[smhd]?(?:[ \t]*(?:;|&&)[ \t]*(.+))?$/.exec(c);
+  if (wait) {
+    if (!Number.isFinite(Number(wait[1])) || Number(wait[1]) <= 0) return false;
+    if (!wait[2]) return true;
+    c = wait[2];
+  }
+  // One named literal file; no expansions, shell escapes, globs or arbitrary
+  // flags. Quoted paths with spaces include the path emitted by launch.mjs.
+  const read = /^(tail|cat)[ \t]+(?:(-(?:n[ \t]*)?[0-9]+|--lines(?:=|[ \t]+)[0-9]+)[ \t]+)?(?:--[ \t]+)?(?:"([\p{L}\p{M}\p{N}._:/,+ -]+)"|'([\p{L}\p{M}\p{N}._:/,+ -]+)'|([\p{L}\p{M}\p{N}._:/,+-]+))(?:[ \t]+2>\/dev\/null)?$/u.exec(c);
+  if (!read) return false;
+  const file = read[3] ?? read[4] ?? read[5];
+  if (!file.trim() || file.startsWith('-')) return false;
+  return read[1] === 'tail' || (!read[2] && /\.log$/i.test(file));
+}
 // kontrola/sestavení, jejíž výstup je uříznutý na pár řádků → model vidí jen první chybu
-const CHECK = /\b(cargo\s+(check|build|clippy|test)|tsc\b|npm\s+run\s+(build|check|lint|test)|pnpm\s+(build|check)|go\s+(build|vet)|dotnet\s+build|gradlew?\b|make\b)/;
-const TRUNC = /\|\s*head\s+-(?:n\s*)?(\d+)/;
+// Deliberately recognize a small literal command grammar, not arbitrary shell
+// source. OpenCode's bash tool can use several shell implementations. Quoted
+// arguments, escapes, expansions, comments and compound pipelines stay untouched.
+const CHECK_START = /^(?:cargo[ \t]+(?:check|build|clippy|test)|(?:npx[ \t]+)?tsc|npm[ \t]+run[ \t]+(?:build|check|lint|test)|pnpm[ \t]+(?:build|check)|go[ \t]+(?:build|vet)|dotnet[ \t]+build|(?:\.\/)?gradlew?|make)(?=[ \t]|$)/;
+const SIMPLE_WORDS = /^[\p{L}\p{M}\p{N}._:/,+=-]+(?:[ \t]+[\p{L}\p{M}\p{N}._:/,+=-]+)*$/u;
+const HEAD = /\|[ \t]*head[ \t]+-(?:n[ \t]*)?([0-9]+)[ \t]*$/;
+function checkHead(command) {
+  if (typeof command !== 'string' || command.length > 8192 || /[\r\n\u2028\u2029]/.test(command)) return null;
+  const tail = HEAD.exec(command);
+  if (!tail) return null;
+  const limit = Number(tail[1]);
+  if (!Number.isSafeInteger(limit)) return null;
+  let left = command.slice(0, tail.index);
+  // Only an ordinary initial cd with one simple path and && is supported.
+  // Never interpret quotes or escapes ourselves.
+  const cd = /^[ \t]*cd[ \t]+[\p{L}\p{M}\p{N}._:/+-]+[ \t]*&&[ \t]*/u.exec(left);
+  const start = cd ? cd[0].length : /^[ \t]*/.exec(left)[0].length;
+  left = left.slice(start).replace(/[ \t]+2>&1[ \t]*$/, '').replace(/[ \t]+$/, '');
+  if (!SIMPLE_WORDS.test(left)) return null;
+  const check = CHECK_START.exec(left);
+  if (!check) return null;
+  const words = left.split(/[ \t]+/);
+  if (words.some(w => /^(?:--help|-h|--version|-V)$/.test(w))) return null;
+  const cargoShort = /^cargo[ \t]+(?:check|build|clippy)$/.test(check[0])
+    && !words.includes('--')
+    && !words.some(w => /^(?:--message-format|--config)(?:=|$)/.test(w));
+  return { limit, digits: tail.index + tail[0].lastIndexOf(tail[1]), length: tail[1].length,
+    cargoEnd: cargoShort ? start + check[0].length : null };
+}
 
 export class Guard {
-  constructor(o = {}) {
+  constructor(o = {}, directory) {
+    this.directory = directory;
     this.o = { ...DEFAULTS, ...o };
     this.calls = []; // { tool, input, pair, file, tiny, check }
     this.warned = new Map(); // klíč → pořadí volání, kdy se naposledy varovalo
@@ -44,7 +131,7 @@ export class Guard {
     this.turn = new Map(); // soubor → počet editů od poslední zprávy uživatele
     this.edits = []; // poslední edity { file, old, new } kvůli poznání vracení změn tam a zpět
     this.todoRun = 0; // todowrite za sebou bez jiného nástroje
-    this.widened = new Map(); // rozšířený příkaz → původní počet řádků (kvůli poznámce po doběhnutí)
+    this.widened = new WeakMap(); // konkrétní objekt args → doklad rozšíření před dokončením volání
     this.blockRun = 0; // zablokovaná volání za sebou
     this.blockTurn = 0; // zablokovaná volání od poslední zprávy uživatele
     this.loopStops = 0; // kolikrát už se kvůli nim relace zastavila
@@ -59,14 +146,20 @@ export class Guard {
   widen(tool, args) {
     if (tool !== 'bash' || typeof args?.command !== 'string') return false;
     const cmd = args.command;
-    const t = TRUNC.exec(cmd);
-    if (!t || !CHECK.test(cmd) || Number(t[1]) >= 150) return false;
-    let c = cmd.replace(TRUNC, '| head -200');
-    if (!/--message-format/.test(c)) c = c.replace(/\bcargo\s+(check|build|clippy)\b/, (m) => m + ' --message-format=short');
+    const t = checkHead(cmd);
+    if (!t || t.limit >= 150) return false;
+    // Keep the original head option form (-N or -n N) and all other text.
+    let c = cmd.slice(0, t.digits) + '200' + cmd.slice(t.digits + t.length);
+    if (t.cargoEnd !== null) c = c.slice(0, t.cargoEnd) + ' --message-format=short' + c.slice(t.cargoEnd);
     args.command = c;
-    this.widened.set(c.replace(/\s+/g, ' ').trim(), Number(t[1]));
-    if (this.widened.size > 20) this.widened.delete(this.widened.keys().next().value);
+    this.widened.set(args, { key: shellCommandKey(args, this.directory), lines: t.limit });
     return true;
+  }
+
+  takeWidened(args) {
+    const receipt = this.widened.get(args);
+    this.widened.delete(args);
+    return receipt;
   }
 
   /** Nová zpráva uživatele: počty „za úkol“ se nulují (smyčky přes víc zpráv asistenta zůstávají).
@@ -97,8 +190,8 @@ export class Guard {
   }
 
   check(tool, args) {
-    if (tool === 'bash' && POLL.test(String(args?.command || ''))) return null;
-    const input = hash([tool, args]);
+    if (tool === 'bash' && isPolling(args?.command)) return null;
+    const input = callHash(tool, args, this.directory);
     const recent = this.calls.slice(-this.o.window);
     const same = recent.filter((c) => c.input === input);
     if (same.length >= this.o.block - 1 && new Set(same.map((c) => c.pair)).size === 1) {
@@ -108,10 +201,11 @@ export class Guard {
     // voláními vestavěný doom_loop nikdy nechytí. Po N selháních edit souboru zablokovat, dokud ho model
     // znovu nepřečte (nebo nepřepíše celý přes write).
     if (/^(edit|multiedit|apply_patch)$/.test(tool)) {
-      const file = fileOf(args);
+      const file = fileOf(args, this.directory);
       const f = file && this.failed.get(file);
+      const label = filePathOf(args);
       if (f >= this.o.failEdits) {
-        return `${OURS}: ${f} edits of ${file} have failed in a row, so your idea of the file's content is out of date (a formatter may have changed it, or an earlier edit already applied). Read ${file} again with the read tool first. Then either make one edit with oldString copied exactly from the fresh content, or rewrite the whole file with the write tool.`;
+        return `${OURS}: ${f} edits of ${label} have failed in a row, so your idea of the file's content is out of date (a formatter may have changed it, or an earlier edit already applied). Read ${label} again with the read tool first. Then either make one edit with oldString copied exactly from the fresh content, or rewrite the whole file with the write tool.`;
       }
     }
     if (tool === 'todowrite' && this.todoRun >= this.o.todoStreak) {
@@ -125,12 +219,12 @@ export class Guard {
     const err = String(error ?? '');
     if (err.includes(OURS)) return;
     this.n++;
-    const input = hash([tool, args]);
-    this.calls.push({ tool, input, pair: input + hash('ERR ' + err), file: '', tiny: false, check: '', poll: false });
+    const input = callHash(tool, args, this.directory);
+    this.calls.push({ tool, input, pair: input + resultHash(tool, 'error', err), file: '', tiny: false, check: '', poll: false });
     if (this.calls.length > 60) this.calls.shift();
     if (tool !== 'todowrite') this.todoRun = 0;
     if (/^(edit|multiedit|apply_patch)$/.test(tool)) {
-      const file = fileOf(args);
+      const file = fileOf(args, this.directory);
       if (file) this.failed.set(file, (this.failed.get(file) || 0) + 1);
     }
   }
@@ -151,24 +245,25 @@ export class Guard {
   }
 
   /** Po volání: vrátí poznámku k připojení na konec výstupu (nebo ''). */
-  after(tool, args, output) {
+  after(tool, args, output, { widened = this.takeWidened(args), shellMeta, backgroundLaunch = false } = {}) {
     this.n++;
     this.blockRun = 0; // něco proběhlo → řada zablokovaných skončila
     const cmd = tool === 'bash' ? String(args?.command || '') : '';
-    const poll = tool === 'bash' && POLL.test(cmd);
-    const input = hash([tool, args]);
-    const pair = input + hash(String(output ?? ''));
-    const file = /^(edit|write|multiedit|apply_patch)$/.test(tool) ? base(args?.filePath || args?.file_path || args?.path) : '';
+    const poll = tool === 'bash' && (backgroundLaunch || isPolling(cmd));
+    const input = callHash(tool, args, this.directory);
+    const pair = input + resultHash(tool, 'output', String(output ?? ''), shellMeta);
+    const file = EDIT_TOOLS.test(tool) ? fileOf(args, this.directory) : '';
+    const label = filePathOf(args);
     const tiny = tool === 'edit' && Math.max(lines(args?.oldString), lines(args?.newString)) <= this.o.tinyLines && !args?.replaceAll;
-    const trunc = TRUNC.exec(cmd);
-    const check = tool === 'bash' && CHECK.test(cmd) ? cmd.replace(/\s+/g, ' ').trim() : '';
+    const trunc = tool === 'bash' ? checkHead(cmd) : null;
+    const check = trunc ? shellCommandKey(args, this.directory) : '';
     this.calls.push({ tool, input, pair, file, tiny, check, poll });
     if (this.calls.length > 60) this.calls.shift();
     this.todoRun = tool === 'todowrite' ? this.todoRun + 1 : 0;
     // čerstvé čtení nebo úspěšný zápis souboru = model zná aktuální obsah → selhání se nulují
-    if (tool === 'read' || EDIT_TOOLS.test(tool)) { const f = fileOf(args); if (f) this.failed.delete(f); }
+    if (tool === 'read' || EDIT_TOOLS.test(tool)) { const f = fileOf(args, this.directory); if (f) this.failed.delete(f); }
     if (poll) return '';
-    const cut = this.widened.get(cmd.replace(/\s+/g, ' ').trim());
+    const cut = tool === 'bash' && widened?.key === shellCommandKey(args, this.directory) ? widened.lines : null;
 
     const recent = this.calls.slice(-this.o.window);
     const notes = [];
@@ -199,18 +294,18 @@ export class Guard {
       const win = this.calls.slice(-this.o.tinyWindow);
       const count = win.filter((c) => c.tiny && c.file === file).length;
       if (count >= this.o.tinyEdits) {
-        once('tiny:' + file, this.o.tinyEdits, `This is your ${count}th one-line edit of ${file} in a row. Each step re-sends the whole conversation, so this is slow. Collect ALL remaining problems first (full compiler/test output, not just the first lines), then fix them together: several edits in one step (call the edit tool multiple times in one response) or rewrite the affected function in one edit.`);
+        once('tiny:' + file, this.o.tinyEdits, `This is your ${count}th one-line edit of ${label} in a row. Each step re-sends the whole conversation, so this is slow. Collect ALL remaining problems first (full compiler/test output, not just the first lines), then fix them together: several edits in one step (call the edit tool multiple times in one response) or rewrite the affected function in one edit.`);
       }
     }
 
     // 3b) +1 −1 tam a zpět: edit, který přesně vrací dřívější edit téhož souboru
     if (tool === 'edit' && file && typeof args?.oldString === 'string' && typeof args?.newString === 'string') {
-      const o = norm(args.oldString), nw = norm(args.newString);
-      const undo = this.edits.some((e) => e.file === file && e.old === nw && e.new === o);
+      const o = textID(args.oldString), nw = textID(args.newString);
+      const undo = o !== nw && this.edits.some((e) => e.file === file && e.old === nw && e.new === o);
       this.edits.push({ file, old: o, new: nw });
       if (this.edits.length > 30) this.edits.shift();
       if (undo) {
-        once('undo:' + file + ':' + hash([o, nw]), 1, `This edit undoes one of your earlier edits of ${file} (you changed it to this before and then back). You are going in circles. Stop editing ${file}, re-read the actual error or test output, and decide what the code must look like before the next edit.`);
+        once('undo:' + file + ':' + hash([o, nw], true), 1, `This edit reverses the requested text of one of your earlier edits of ${label}. This may be intentional; verify the desired result against the actual file or test output before editing ${label} again.`);
       }
     }
 
@@ -219,17 +314,17 @@ export class Guard {
       const c = (this.turn.get(file) || 0) + 1;
       this.turn.set(file, c);
       if (c >= this.o.turnEdits) {
-        once('turn:' + file, this.o.turnEdits, `You have changed ${file} ${c} times for this request. If you are fixing it piece by piece, stop: read the whole file once, list every problem, then fix them in one larger edit or rewrite the file with write.`);
+        once('turn:' + file, this.o.turnEdits, `You have changed ${label} ${c} times for this request. If you are fixing it piece by piece, stop: read the whole file once, list every problem, then fix them in one larger edit or rewrite the file with write.`);
       }
     }
 
     // 4) opakovaná kontrola s uříznutým výstupem (… | head -20)
-    if (cut) {
-      notes.push(`czek-guard widened this command (output was cut to ${cut} lines, which hides all but the first error). This is the full list. Fix ALL of these errors in this one step (call the edit tool several times in one response, or rewrite the affected function), then run the check once.`);
+    if (cut !== null) {
+      notes.push(`czek-guard widened this command (output was cut to ${cut} lines in the requested command; the limit is now 200). More diagnostics may still be missing. Review the full check output if needed, fix confirmed related errors together, and run the check again.`);
     } else if (check) {
       const checks = this.calls.slice(-12).filter((c) => c.check === check).length;
-      if (trunc && Number(trunc[1]) <= 40 && checks >= this.o.checkRepeat) {
-        once('check:' + check, 4, `You ran this check ${checks} times with output cut to ${trunc[1]} lines, so you only see the first error each time. List all errors at once, e.g. \`cargo check --message-format=short 2>&1 | grep -E "^(error|warning: unused)" | head -60\` (or the equivalent for this tool), then fix them in one step.`);
+      if (trunc && trunc.limit <= 40 && checks >= this.o.checkRepeat) {
+        once('check:' + check, 4, `You ran this check ${checks} times with output limited to ${trunc.limit} lines. More diagnostics may be missing. Inspect the complete check output without a head limit, or its saved log, then fix related confirmed problems together.`);
       }
     }
 

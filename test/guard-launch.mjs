@@ -56,7 +56,7 @@ SHORT.push(
   'rm -f target/release/FurryBee.exe',
   'file "C:/Users/student/Desktop/FurryBee.exe"',
   'ps aux | grep -i "FurryBee.exe"',
-  'cd "C:/Users/lukas.vitek/Documents/claude code/ddg-rs" && cargo run --quiet -- "rust programming language" -n 5 2>&1 | tail -25',
+  'cd "C:/Users/student/Documents/Claude code/ddg-rs" && cargo run --quiet -- "rust programming language" -n 5 2>&1 | tail -25',
   'cargo run -- --help',
   'cargo run --release -- -q "test" | head -n 20',
 );

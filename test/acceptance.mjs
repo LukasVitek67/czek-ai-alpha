@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {acceptance} from '../src/guard/acceptance.mjs';
+import {acceptance,isContinuation} from '../src/guard/acceptance.mjs';
 const ask=(text='Implement a feature')=>({info:{role:'user'},parts:[{type:'text',text}]});
 const tool=(tool,input={},exit,output='ok')=>({info:{role:'assistant'},parts:[{type:'tool',tool,state:{input,status:'completed',metadata:{exit},output}}]});
 const shell=(command,exit,output,workdir)=>tool('bash',{command,workdir},exit,output);
@@ -145,3 +145,82 @@ for (const [command,output] of [
   ['dotnet test','Passed! - Failed: 0, Passed: 1, Skipped: 1, Total: 2'],
 ]) assert.equal(result(ask(),shell(command,0,output)),output);
 assert.match(result(ask(),shell('node --test',0,'ℹ pass 0\nℹ cancelled 1')),/failed without/);
+
+const requested = ask('Oprav export a ulož stav.\n1. Exportuj české názvy\n2. Zachovej data po obnovení');
+for (const followUp of [
+ 'Pokra\u010duj pros\u00edm.', 'Pokra\u010duj, pros\u00edm!', 'Pros\u00edm, pokra\u010duj d\u00e1l.',
+ 'Keep going, please.', 'Continue with the request please\u2026', 'Please, carry on.',
+]) {
+ const review = result(requested,fail,ask(followUp),edit,build);
+ assert.match(review,/failed without/,followUp);
+ assert.match(review,/all 2 list items/,followUp);
+ assert.match(review,/reopening and reading it back/,followUp);
+}
+for (const followUp of [
+ 'Pokra\u010duj pros\u00edm jen vysv\u011btlen\u00edm.', 'Pokra\u010duj, pros\u00edm, ale bez exportu.',
+ 'Please continue with a different task.', 'Keep going, please skip the database.', 'Pokra\u010duj?',
+]) {
+ assert.equal(isContinuation(followUp),false,followUp);
+ assert.doesNotMatch(result(requested,fail,ask(followUp),edit,build),/failed without|all 2 list items/,followUp);
+}
+
+const verbose = 'diagnostic detail without a runner result\n'.repeat(650);
+const lateFailA = 'FAIL src/price.test.js\n' + verbose;
+const lateFailB = verbose.slice(0, 13000) + '\n\x1b[31mTests: 2 failed\x1b[0m\n' + verbose;
+for (const log of [lateFailA, lateFailB]) {
+  const hidden = shell('npm test', 0, log);
+  assert.match(result(ask(), hidden), /failed without/, 'long diagnostics cannot hide an observed failure');
+  assert.match(result(ask(), fail, hidden, build), /failed without/, 'misleading zero does not clear a prior failure');
+  assert.equal(result(ask(), hidden, shell('npm test', 0, '3 passing')), '3 passing');
+}
+const cutFalse = 'prefix' + 'x'.repeat(14000) + 'FAIL not a separate runner line' + 'z'.repeat(12000 - 'FAIL not a separate runner line'.length);
+assert.equal(result(ask(), shell('npm test', 0, cutFalse)), cutFalse, 'arbitrary character cut must not invent a failure line');
+const longEmpty = 'No tests found\n' + verbose;
+assert.match(result(ask(), shell('npm test', 0, longEmpty)), /No tests ran/);
+
+const partial = shell('npm test', 0, '3 passing');
+partial.parts[0].state.metadata.truncated = true;
+assert.match(result(ask(), partial), /incomplete output|output was truncated/i, 'truncation cannot be clean evidence');
+assert.match(result(ask(), fail, partial, build), /failed without/);
+assert.match(result(ask(), partial, build), /incomplete output|output was truncated/i, 'unrelated build cannot clear incomplete test evidence');
+assert.equal(result(ask(), partial, shell('npm test', 0, '3 passing')), '3 passing');
+const big = 'log message\n'.repeat(10000);
+assert.match(result(ask(), shell('npm test', 0, big)), /incomplete output|output was truncated/i, 'over-limit output explicitly uncertain');
+const middleFailHuge = big.slice(0, 70000) + '\nFAIL actual.spec.js\n' + big;
+assert.match(result(ask(), fail, shell('npm test', 0, middleFailHuge), build), /failed without/);
+const hugeHead = 'FAIL front.spec.js\n' + big;
+const hugeTail = big + '\nFAIL last.spec.js\n';
+for (const log of [hugeHead,hugeTail]) assert.match(result(ask(), shell('npm test', 0, log)), /failed without/);
+const largeClean = 'normal logs\n'.repeat(5000) + '\n3 passing';
+assert.equal(result(ask(), shell('npm test', 0, largeClean)), largeClean, 'normal available log is not uncertain');
+console.log('bounded verification evidence: ok');
+
+const compactedPreview = shell('npm test', 0, '[Old tool result content cleared]');
+compactedPreview.parts[0].state.time = { compacted: 100 };
+assert.match(result(ask(), fail, compactedPreview, build), /failed without/);
+assert.match(result(ask(), compactedPreview, build), /incomplete output/);
+assert.equal(result(ask(), compactedPreview, shell('npm test', 0, '3 passing')), '3 passing');
+const truncatedEmpty = shell('npm test', 0, 'No tests found');
+truncatedEmpty.parts[0].state.metadata.truncated = true;
+assert.match(result(ask(), truncatedEmpty), /incomplete output/);
+assert.doesNotMatch(result(ask(), truncatedEmpty), /No tests ran in at least one check/);
+const hugeMixed = 'No tests found\n' + big + '\n3 passing\n' + big;
+assert.match(result(ask(), shell('npm test', 0, hugeMixed)), /incomplete output/);
+assert.doesNotMatch(result(ask(), shell('npm test', 0, hugeMixed)), /No tests ran in at least one check/);
+assert.match(result(ask(), shell('npm test', 0, 'No tests found'), partial, build), /No tests ran in at least one check/, 'previous complete zero-test evidence remains');
+console.log('compacted and provisional evidence: ok');
+
+const cap = 65536;
+const atCap = 'x'.repeat(cap);
+assert.equal(result(ask(), shell('npm test', 0, atCap)), atCap, 'inclusive inspection limit');
+const aboveCap = result(ask(), shell('npm test', 0, atCap + 'x'));
+assert.match(aboveCap, /incomplete output/);
+assert.doesNotMatch(aboveCap, /failed without/);
+const falseTailWindow = 'debug prefix ' + 'x'.repeat(50000) + 'FAIL not at a line start' + 'y'.repeat(32768 - 'FAIL not at a line start'.length);
+const falseTailReview = result(ask(), shell('npm test', 0, falseTailWindow));
+assert.match(falseTailReview, /incomplete output/);
+assert.doesNotMatch(falseTailReview, /failed without/);
+const separateWindows = '# fail\n' + 'x'.repeat(32768) + '\n' + 'y'.repeat(70000) + '\n2\n';
+const separateReview = result(ask(), shell('npm test', 0, separateWindows));
+assert.match(separateReview, /incomplete output/);
+assert.doesNotMatch(separateReview, /failed without/, 'never join disjoint log samples into one artificial failure');

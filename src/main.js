@@ -3055,6 +3055,11 @@ const panel = require('./panelMain').createPanel({
     return { ok: false };
   },
   localAiStatus: localStrata.status,
+  accounts: require('./ocAccounts').ocAccounts({
+    ocUrl: () => ocServer.url, log: logLine,
+    openUrl: (u) => (process.env.ZDARMA_HIDDEN ? null : shell.openExternal(u)), // testy: žádná okna
+    onChange: (e) => { if (!e.error) refreshOpencodeModels(true).catch((err) => logLine('[účty] obnova modelů', err.message)); }, // nové modely do nabídky (restart až v klidu)
+  }),
   freellmStatus: () => freellmGateway.status({ userData: app.getPath('userData'), appPath: app.getAppPath(), offline: !!process.env.ZDARMA_SKIP_NET }),
   freellmStart: () => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }),
   freellmStop: () => freellmGateway.stop((m) => logLine(m)),

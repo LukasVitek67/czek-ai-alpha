@@ -598,6 +598,18 @@ const PROVIDERS = [
     },
   },
   {
+    // 23. 12. 2026 ověřeno na munito.ai/pricing: trvalý free tier po ověření telefonu, bez karty, volání nástrojů ano
+    id: 'munito',
+    name: 'Munito AI',
+    baseUrl: 'https://api.munito.ai/inference/v1',
+    needsKey: true,
+    keyUrl: 'https://console.munito.ai/keys',
+    note: 'DeepSeek V4.1 Flash zdarma (v našem měření nejlepší na kód). Francouzská firma, trvalý free tier s denním limitem na model; stačí ověřit telefon, bez karty.',
+    noteEn: 'Free DeepSeek V4.1 Flash (best at code in our tests). French company, standing free tier with a daily limit per model; phone verification, no card.',
+    headers: (key) => bearer(key),
+    listModels(key) { return keyedList(this, key, (m) => /deepseek|glm-?[5-9]|qwen-?(3\.[6-9]|[4-9])|inkling|kimi|minimax/i.test(m.id) && !/ablit|uncensor|ocr/i.test(m.id), ['deepseek-ai/deepseek-v4.1-flash-1214', 'deepseek-ai/deepseek-v4.1-flash-1017', 'zai-org/glm-5.3-flash']); },
+  },
+  {
     id: 'tokenharbor',
     name: 'TokenHarbor',
     baseUrl: 'https://tokenharbor.ai/v1',

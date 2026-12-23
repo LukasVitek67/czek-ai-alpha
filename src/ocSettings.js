@@ -162,6 +162,41 @@ function page(T) {
   const shortcuts = (...keys) => el('div', {'data-shortcuts':''}, ...keys.map(shortcut));
   let filter = '', savedOnly = false;
   let connectionChanged = false;
+  // Předplatné, které uživatel už má: přihlášení proběhne v jeho prohlížeči (src/ocAccounts.js)
+  let accounts = null, accTimer = 0;
+  const loadAccounts = async (op = 'accounts', arg) => {
+    const r = await ask(op, arg);
+    if (r && r.error && !r.list) { message = T.failed + r.error; } else if (r) { accounts = r; if (op !== 'accounts') message = ''; }
+    clearTimeout(accTimer); accTimer = 0;
+    if (root && section === 'keys') draw();
+  };
+  function accountRows() {
+    if (!accounts) { loadAccounts(); return [el('p', { 'data-lead': '' }, T.loading)]; }
+    if (!accounts.list.length) return [el('p', { 'data-lead': '' }, tx('Sign-in is available once the chat is running.', 'Přihlášení půjde, jakmile poběží chat.')), button(tx('Try again', 'Zkusit znovu'), () => loadAccounts())];
+    if (accounts.list.some((a) => a.waiting) && !accTimer) accTimer = setTimeout(() => { accTimer = 0; if (root && section === 'keys') loadAccounts(); }, 2500);
+    return accounts.list.map((a) => {
+      const plan = a.plan[state.lang === 'en' ? 1 : 0];
+      const models = tx(`${a.count} models: ${a.show}`, `${a.count} modelů: ${a.show}`);
+      let control;
+      if (a.waiting) {
+        const kids = [];
+        if (a.waiting.code) {
+          const input = el('input', { type: 'text', autocomplete: 'off', placeholder: tx('Code from the page', 'Kód ze stránky'), 'aria-label': tx('Code from the page', 'Kód ze stránky') });
+          kids.push(input, button(tx('Confirm', 'Potvrdit'), () => loadAccounts('accountCode', { id: a.id, code: input.value })));
+        }
+        kids.push(button(tx('Open the page again', 'Otevřít stránku znovu'), () => loadAccounts('accountLogin', a.id)), button(tx('Cancel', 'Zrušit'), () => loadAccounts('accountCancel')));
+        control = el('div', { 'data-keyline': '' }, ...kids);
+      } else control = button(a.connected ? tx('Sign out', 'Odhlásit') : tx('Sign in', 'Přihlásit'), () => loadAccounts(a.connected ? 'accountLogout' : 'accountLogin', a.id));
+      const note = a.waiting ? (a.waiting.text || tx('Finish signing in on the page that opened in your browser.', 'Dokonči přihlášení na stránce, která se otevřela v prohlížeči.'))
+        : a.connected ? tx('Signed in. ', 'Přihlášeno. ') + models + tx('. Pick them beside the chat box.', '. Vybereš je u zprávy.')
+          : a.error ? tx('Sign-in failed: ', 'Přihlášení se nepovedlo: ') + a.error : plan + '. ' + models;
+      const r = row(a.name, note, control);
+      r.setAttribute('data-account', a.id);
+      if (a.connected) r.querySelector('b').append(el('span', { 'data-ok': '', title: tx('Signed in', 'Přihlášeno') }));
+      return r;
+    });
+  }
+
   function connections() {
     const placeholder = tx('Search providers', 'Hledat poskytovatele');
     const search = el('input', {type:'search', placeholder, 'aria-label':placeholder});
@@ -195,7 +230,11 @@ function page(T) {
     }
     search.oninput=()=>{filter=search.value;update();};
     update();
-    return [el('p',{'data-lead':''},T.providersD),shortcuts('models'),
+    return [el('h2', {}, tx('Subscriptions you already have', 'Předplatné, které už máš')),
+      el('p', { 'data-lead': '' }, tx('Strongest models. You sign in on the service\'s own page; czek-ai never sees your password and usage counts against your plan.', 'Nejsilnější modely. Přihlásíš se přímo na stránce služby, czek-ai heslo nevidí a dotazy jdou z tvého předplatného.')),
+      ...accountRows(),
+      el('h2', {}, tx('Free keys', 'Klíče zdarma')),
+      el('p',{'data-lead':''},T.providersD),shortcuts('models'),
       connectionChanged || state.providers.some(p => p.explicit && p.hasKey)
         ? row(tx('Apply connections', 'Použít připojení'), tx('Refresh OpenCode models after saving a connection.', 'Po uložení připojení obnov modely OpenCode.'),
           button(tx('Refresh model list', 'Obnovit seznam modelů'), () => act('refreshChatProviders'))) : null,
@@ -425,7 +464,7 @@ function page(T) {
   }
 
   function close() {
-    root?.remove(); root = null; filter = ''; savedOnly = false;
+    root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0;
     clearTimeout(polling); polling = 0;
     document.querySelector('form [contenteditable=true]')?.focus();
   }

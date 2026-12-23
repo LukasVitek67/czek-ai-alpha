@@ -7,8 +7,8 @@
 // chatsScript() vkládá main.js do stránky (executeJavaScript), CHATS_CSS je součást LOOK_CSS v ocLook.js.
 
 const TEXT = {
-  cs: { search: 'Hledat', newChat: 'Nový chat', chats: 'Chaty', folders: 'Složky', today: 'Dnes', yesterday: 'Včera', week: 'Posledních 5 dní', older: 'Starší', showMore: 'Zobrazit více', showLess: 'Skrýt starší', empty: 'Zatím žádné chaty', settings: 'Nastavení', help: 'Pomoc', profile: 'Profil', more: 'Zobrazit všechno', less: 'Skrýt podrobnosti', running: 'pracuje', resize: 'Tažením změníš šířku, dvojklik vrátí výchozí' },
-  en: { search: 'Search', newChat: 'New chat', chats: 'Chats', folders: 'Folders', today: 'Today', yesterday: 'Yesterday', week: 'Last 5 days', older: 'Older', showMore: 'Show more', showLess: 'Show less', empty: 'No chats yet', settings: 'Settings', help: 'Help', profile: 'Profile', more: 'Show everything', less: 'Hide details', running: 'working', resize: 'Drag to resize, double-click to reset' },
+  cs: { search: 'Hledat', newChat: 'Nový chat', chats: 'Chaty', folders: 'Složky', today: 'Dnes', yesterday: 'Včera', week: 'Posledních 5 dní', older: 'Starší', showMore: 'Zobrazit více', showLess: 'Skrýt starší', empty: 'Zatím žádné chaty', loading: 'Načítám chaty…', settings: 'Nastavení', help: 'Pomoc', profile: 'Profil', more: 'Zobrazit všechno', less: 'Skrýt podrobnosti', running: 'pracuje', resize: 'Tažením změníš šířku, dvojklik vrátí výchozí' },
+  en: { search: 'Search', newChat: 'New chat', chats: 'Chats', folders: 'Folders', today: 'Today', yesterday: 'Yesterday', week: 'Last 5 days', older: 'Older', showMore: 'Show more', showLess: 'Show less', empty: 'No chats yet', loading: 'Loading chats…', settings: 'Settings', help: 'Help', profile: 'Profile', more: 'Show everything', less: 'Hide details', running: 'working', resize: 'Drag to resize, double-click to reset' },
 };
 
 // Běží ve stránce (serializuje se přes toString), nesmí používat nic z okolí.
@@ -30,7 +30,11 @@ function page(T) {
     return e;
   };
   let view = localStorage.getItem(VIEW) === 'folders' ? 'folders' : 'chats';
+  // seznam z minula hned, čerstvý přijde za chvíli; dokud nedorazí, „žádné chaty“ netvrdit (server při startu i vteřiny mlčí)
+  const CACHE = 'czek-chats-cache';
+  let known = false;
   let chats = [];
+  try { const c = JSON.parse(localStorage.getItem(CACHE) || '[]'); if (Array.isArray(c)) chats = c.filter((x) => x && x.id && x.time); } catch {}
   let busy = {};
   let busyDir = '';
   let busyUntil = 0;
@@ -64,7 +68,11 @@ function page(T) {
       const r = await fetch('/experimental/session?roots=true&limit=200', options);
       const sessions = r.ok ? await r.json() : null;
       if (!isCurrent()) return;
-      if (Array.isArray(sessions)) chats = sessions.filter((s) => !s.parentID && !(s.time && s.time.archived)).sort((a, b) => b.time.updated - a.time.updated);
+      if (Array.isArray(sessions)) {
+        chats = sessions.filter((s) => !s.parentID && !(s.time && s.time.archived)).sort((a, b) => b.time.updated - a.time.updated);
+        known = true;
+        try { localStorage.setItem(CACHE, JSON.stringify(chats.slice(0, 80).map(({ id, title, directory, time }) => ({ id, title, directory, time })))); } catch {}
+      }
       if (dir) {
         const st = await fetch('/session/status?directory=' + encodeURIComponent(dir), options);
         const snapshot = st.ok ? await st.json() : null;
@@ -385,7 +393,7 @@ function page(T) {
       toggle.addEventListener('click', () => { showOlder = !showOlder; root.czekKey = ''; fill(root); });
       nodes.push(toggle);
     }
-    list.replaceChildren(...(nodes.length ? nodes : [el('p', {}, T.empty)]));
+    list.replaceChildren(...(nodes.length ? nodes : [el('p', {}, known ? T.empty : T.loading)]));
     list.scrollTop = scroll;
     if (focusId) (nextFocus || add).focus({ preventScroll: true });
   };

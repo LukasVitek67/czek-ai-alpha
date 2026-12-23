@@ -21,4 +21,15 @@ const u = read(oc.writeConfig(4999, models, { tiers: ov, onlyTiers: true, ocProv
 u.enabled_providers = ['zdarma', 'zai']; fs.writeFileSync(oc.writeConfig(4999, models, { tiers: ov, onlyTiers: true, ocProviders: true }).file, JSON.stringify(u));
 c = read(oc.writeConfig(4999, models, { tiers: ov, onlyTiers: true, ocProviders: true }));
 assert.deepStrictEqual(c.enabled_providers, ['zdarma', 'zai'], 'vlastní enabled_providers uživatele se nemaže');
+// napojení přes OmniRoute: krátký seznam poskytovatelů místo všech 324 (skládání katalogu blokovalo server 1,1 s na dotaz)
+const inst = path.join(process.env.APPDATA || '', 'czek-ai', 'omniroute-app', 'node_modules', 'omniroute'); // plugin OmniRoute je součást jeho instalace
+if (!process.env.ZDARMA_OMNIROUTE_ROOT && fs.existsSync(inst)) process.env.ZDARMA_OMNIROUTE_ROOT = inst;
+if (!process.env.ZDARMA_OMNIROUTE_ROOT) { console.log('oc-providers OK (krátký seznam přeskočen: chybí ZDARMA_OMNIROUTE_ROOT)'); process.exit(0); }
+const O = { tiers: ov, onlyTiers: true, ocProviders: true, omniUrl: 'http://127.0.0.1:9', omniKey: 'k', dcp: false }, file = oc.writeConfig(4999, [], O).file;
+const put = (f) => { const j = JSON.parse(fs.readFileSync(file, 'utf8')); f(j); fs.writeFileSync(file, JSON.stringify(j)); };
+put((j) => { delete j.enabled_providers; j.provider = { ...j.provider, 'muj-server': { name: 'x' } }; });
+c = read(oc.writeConfig(4999, [], O));
+for (const id of ['openai', 'github-copilot', 'xai', 'opencode', 'opencode-omniroute', 'muj-server']) assert.ok(c.enabled_providers.includes(id), id);
+assert.ok(c.enabled_providers.length < 80); assert.strictEqual(oc.writeConfig(4999, [], O).changed, false, 'podruhé beze změny (jinak by se OpenCode pořád restartoval)');
+put((j) => { j.enabled_providers = ['openai']; }); assert.deepStrictEqual(read(oc.writeConfig(4999, [], O)).enabled_providers, ['openai'], 'vlastní seznam uživatele zůstává');
 console.log('oc-providers OK');

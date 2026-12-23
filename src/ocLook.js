@@ -362,6 +362,7 @@ body [data-component="markdown"] :not(pre) > code {
   color: #ffffff !important;
   border-radius: 8px !important;
 }
+[data-component="session-prompt-dock"] form button[type="submit"]:disabled { background: var(--surface-base-active) !important; color: var(--text-weaker) !important; border-radius: 8px !important; }
 [data-component="session-prompt-dock"] form button[type="submit"]:not(:disabled):hover { background: var(--czek-accent) !important; }
 
 /* součty tokenů czek-ai pod hlavičkou relace: ve sloupci konverzace a tlumeně, ne přes celou šířku */

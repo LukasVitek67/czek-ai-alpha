@@ -81,11 +81,23 @@ function initActive() {
     window.postMessage({ czekRes: { n: q.n, res } }, location.origin);
   });
   const style = document.createElement('style');
-  style.textContent = '@keyframes zdarmaPulse{0%,100%{opacity:1}50%{opacity:.35}}';
+  style.textContent = '@keyframes zdarmaPulse{0%,100%{opacity:1}50%{opacity:.35}}[data-czek-keys-btn]{flex:none;order:9;height:28px;margin-left:4px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--text-interactive-base);font:inherit;font-size:13px;cursor:pointer}[data-czek-keys-btn]:hover{background:var(--surface-base-hover)}[data-czek-keys-btn]:focus-visible{outline:2px solid var(--czek-accent);outline-offset:-2px}';
   document.head.append(style);
   let tick = 0;
   // uživatel 9. 12.: „ať je vidět přesně jaký model aktuálně pracuje, stačí drobně pod chatem“ → řádek pod polem promptu
   const formOf = () => (document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form') || null;
+  // „Připojení“ v hlavičce nabídky modelů: kdo hledá silnější model, připojí si účet nebo klíč rovnou odtud
+  const pickerButton = () => {
+    const row = document.querySelector('[data-slot="list-search"]:has(input[placeholder*="model" i])');
+    if (!row || row.querySelector('[data-czek-keys-btn]')) return;
+    const kb = el('button', '', T('oc.keysBtn'));
+    kb.type = 'button'; kb.setAttribute('data-czek-keys-btn', ''); kb.title = T('oc.keysBtnTitle');
+    // pointerdown: nabídka by se kliknutím mimo svůj seznam zavřela dřív, než by přišel click
+    kb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+    kb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); ipcRenderer.invoke('oc:openSettings', 'providers'); });
+    row.append(kb);
+  };
+  document.addEventListener('focusin', (e) => { if (/model/i.test(e.target?.placeholder || '')) pickerButton(); });
   let latestRequest = 0;
   let paintedSession;
   const update = async () => {
@@ -105,16 +117,6 @@ function initActive() {
     }
     try { a = await ipcRenderer.invoke('oc:active', sid); } catch {}
     if (request !== latestRequest || sid !== currentSession()) return false;
-    const names = a ? Object.values(a.tierNames || {}) : [];
-    const btn = [...document.querySelectorAll('button')].find((b) => !b.closest('[data-zdarma-limits]') && (names.some((n) => b.textContent.trim().startsWith(`${n} ·`)) || /\bauto\/|OmniRoute|·\s*\d+×/i.test(b.textContent)));
-    if (btn && !document.querySelector('[data-czek-keys-btn]')) {
-      const kb = el('button', 'text-12-regular text-text-weak', '⚙ ' + T('oc.keysBtn'));
-      kb.type = 'button'; kb.setAttribute('data-czek-keys-btn', '');
-      kb.title = T('oc.keysBtnTitle');
-      kb.style.cssText = 'display:inline-flex;align-items:center;padding:2px 8px;margin-left:6px;border-radius:5px;border:1px solid var(--border-weak-base,rgba(127,127,127,.28));background:transparent;cursor:pointer;white-space:nowrap';
-      kb.onclick = (e) => { e.preventDefault(); e.stopPropagation(); ipcRenderer.invoke('oc:openSettings', 'providers'); };
-      btn.after(kb);
-    }
     let pill = document.querySelector('[data-zdarma-active]');
     const form = formOf();
     if (!form || !a) { pill?.remove(); return false; }
@@ -1052,8 +1054,8 @@ async function openPresetEditor() {
 const TEACHER_CSS = `[data-czek-teacher]{position:fixed;z-index:40;display:none;align-items:center;gap:8px;height:26px;padding:0 10px 0 8px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:color .16s cubic-bezier(.22,1,.36,1)}
 [data-czek-teacher]:hover{color:var(--text-strong,#ededed)}
 [data-czek-teacher]:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
-[data-czek-teacher] .ct-track{position:relative;flex:none;width:22px;height:12px;border-radius:6px;background:color-mix(in srgb,var(--text-strong,#ededed) 22%,transparent);transition:background-color .16s}
-[data-czek-teacher] .ct-knob{position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:var(--text-strong,#ededed);transition:transform .16s cubic-bezier(.22,1,.36,1)}
+[data-czek-teacher] .ct-track{position:relative;flex:none;width:22px;height:12px;border-radius:6px;background:var(--czek-switch-off,#6b6962);transition:background-color .16s}
+[data-czek-teacher] .ct-knob{position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:#fff;transition:transform .16s cubic-bezier(.22,1,.36,1)}
 [data-czek-teacher][aria-checked="true"]{color:var(--text-strong,#ededed)}
 [data-czek-teacher][aria-checked="true"] .ct-track{background:var(--czek-accent-strong,#c96442)}
 [data-czek-teacher][aria-checked="true"] .ct-knob{transform:translateX(10px);background:#fff}

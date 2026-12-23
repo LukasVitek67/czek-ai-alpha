@@ -511,7 +511,7 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-nav] button:hover { background: var(--surface-base-hover); color: var(--text-strong); }
 [data-czek-settings] [data-nav] button[data-active] { background: var(--surface-base-active); color: var(--text-strong); }
 [data-czek-settings] [data-back] { color: var(--text-weak) !important; }
-[data-czek-settings] [data-main] { flex: 1; min-width: 0; margin-top: var(--czek-tools-top, 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+[data-czek-settings] [data-main] { flex: 1; min-width: 0; margin-top: var(--czek-tools-top, 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong-base) transparent; }
 [data-czek-settings] [data-column] { max-width: 760px; margin: 0 auto; padding: 8px 32px 64px; }
 [data-czek-settings] h1 { margin: 0 0 12px; color: var(--text-strong); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
 [data-czek-settings] h2 { margin: 32px 0 4px; color: var(--text-strong); font-size: 15px; line-height: 20px; font-weight: 600; }
@@ -554,7 +554,7 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 @media (max-width: 850px) { [data-czek-settings] [data-row], [data-czek-settings] [data-keyline] { flex-wrap: wrap; } [data-czek-settings] [data-row] { gap: 10px 16px; } }
 @media (max-width: 620px) {
   [data-czek-settings] { flex-direction: column; }
-  [data-czek-settings] [data-nav] { flex: 0 0 auto; flex-direction: row; overflow-x: auto; margin-top: var(--czek-tools-top, 40px); padding: 8px; border-right: 0; border-bottom: 1px solid var(--v2-border-border-muted); }
+  [data-czek-settings] [data-nav] { flex: 0 0 auto; flex-direction: row; overflow-x: auto; scrollbar-width: none; margin-top: var(--czek-tools-top, 40px); padding: 8px; border-right: 0; border-bottom: 1px solid var(--v2-border-border-muted); }
   [data-czek-settings] [data-nav] strong { display: none; }
   [data-czek-settings] [data-main] { margin-top: 0; }
   [data-czek-settings] [data-column] { padding: 16px; }

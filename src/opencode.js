@@ -713,6 +713,25 @@ function applyGuard(cfg, on, zenTiers, zenTierAliases) {
 // každou operaci MCP dostane jen 2 (mcp_search + mcp_execute, src/guard/codemode.mjs) a píše krátký JS.
 // Bez přesunu: servery s OAuth (objekt oauth nebo uložené přihlášení OpenCode v mcp-auth.json) – přihlašování
 // umí jen OpenCode; servery, které si uživatel vypnul sám. Vypnutí (on=false) vrátí servery do původního stavu.
+// OpenCode při každém načtení okna 4–7× skládá katalog všech 324 poskytovatelů z models.dev. Změřeno 23. 12. 2026: 1,1–1,3 s
+// čistého výpočtu na jeden dotaz a server mezitím neodpovídá nikomu (dlouhý chat se otevřel až za 25 s, panel ukázal
+// „Zatím žádné chaty“, v logu 123× „renderer neodpovídá při načítání“). Zůstanou poskytovatelé, ke kterým má smysl se
+// připojit, a všechno, co má uživatel v konfiguraci nebo přihlášené. Vlastní seznam uživatele se nemění.
+// CZEK_LEAN_CATALOG=0 vypne.
+const LEAN_MARK = 'czek-ai-short-list';
+const LEAN = ['opencode', 'opencode-go', 'opencode-omniroute', 'omniroute', 'openai', 'anthropic', 'google', 'github-copilot', 'xai', 'poe', 'gitlab', 'openrouter', 'groq', 'mistral', 'cerebras',
+  'deepseek', 'zai', 'zai-coding-plan', 'moonshotai', 'kimi-for-coding', 'minimax', 'minimax-coding-plan', 'alibaba', 'alibaba-coding-plan', 'huggingface', 'nvidia', 'togetherai', 'fireworks-ai', 'deepinfra',
+  'baseten', 'novita-ai', 'siliconflow', 'vercel', 'cloudflare-workers-ai', 'cloudflare-ai-gateway', 'azure', 'amazon-bedrock', 'google-vertex', 'google-vertex-anthropic', 'cohere', 'perplexity', 'github-models',
+  'ollama-cloud', 'lmstudio', 'digitalocean', 'snowflake-cortex', 'requesty', 'nebius', 'sambanova', 'orcarouter'];
+function applyLeanCatalog(cfg) {
+  const ours = Array.isArray(cfg.enabled_providers) && cfg.enabled_providers.includes(LEAN_MARK);
+  if (cfg.enabled_providers && !ours) return;
+  if (process.env.CZEK_LEAN_CATALOG === '0') { delete cfg.enabled_providers; return; }
+  let signed = [];
+  try { signed = Object.keys(JSON.parse(fs.readFileSync(AUTH_FILE(), 'utf8'))); } catch {}
+  cfg.enabled_providers = [LEAN_MARK, ...new Set([...LEAN, ...Object.keys(cfg.provider || {}), ...signed])];
+}
+
 // Framer MCP (src/framerMcp.js): po přihlášení Framer účtem zůstane v konfiguraci i pro další starty. Objekt oauth
 // ho drží mimo Code Mode (OAuth umí jen OpenCode). Vlastní záznam uživatele „framer“ s jinou adresou se nemění.
 function applyFramer(cfg, on) {
@@ -1016,6 +1035,7 @@ function writeConfig(port, models, o = {}) {
       if (Array.isArray(cfg.enabled_providers)) cfg.enabled_providers.push(id);
     } else if (cfg.provider) delete cfg.provider[id];
   }
+  if (o.omniUrl && o.omniKey) applyLeanCatalog(cfg);
   if (cfg.provider && !Object.keys(cfg.provider).length) delete cfg.provider;
   if (o.localProvider) {
     // Let OpenCode compact with the session model when our generated cloud default was installed.

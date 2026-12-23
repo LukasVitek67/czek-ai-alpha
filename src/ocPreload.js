@@ -1800,6 +1800,7 @@ function initActivities() {
     shell: tx('Running commands', 'Spouštím příkazy'),
     web: tx('Working in the browser', 'Pracuji v prohlížeči'),
     tools: tx('Using tools', 'Pracuji s nástroji'),
+    mixed: tx('Actions', 'Akce'),
   };
   const rendered = new Map();
   const expanded = new Set();
@@ -1816,7 +1817,8 @@ function initActivities() {
   const titleFor = (group, kind) => {
     const active = group.items.some(({row}) => row.querySelector('[data-run="true"], [data-component="tool-status-title"][data-active=true]'));
     const count = labelCount(group.items.length) + (active ? ' · ' + tx('running','probíhá') : '');
-    if (group.label.textContent !== labels[kind]) group.label.textContent = labels[kind];
+    const text = labels[kind] || labels.mixed;
+    if (group.label.textContent !== text) group.label.textContent = text;
     if (group.count.textContent !== count) group.count.textContent = count;
   };
   const addGroup = (first) => {
@@ -1838,6 +1840,10 @@ function initActivities() {
     rendered.set(first, group);
     return group;
   };
+  const isVisibleBreak = (slot) => !!(
+    slot.textContent.trim().length > 0 ||
+    slot.querySelector('button,input,textarea,select,img,svg,[role=alert]')
+  );
   const sync = () => {
     const timelines = new Map();
     for (const row of document.querySelectorAll(ASSISTANT_TIMELINE + ' ' + TOOL_ROW)) {
@@ -1856,8 +1862,7 @@ function initActivities() {
     const quiet = new Set();
     for (const [parent, items] of timelines) {
       let run = [];
-      let kind = null;
-      let turn = null;
+      let kinds = new Set();
       const flush = () => {
         if (!run.length) return;
         const first = run[0].row;
@@ -1865,7 +1870,7 @@ function initActivities() {
         group.items = run;
         group.id = first.dataset.timelinePartId || first;
         if (group.button.nextElementSibling !== first) first.before(group.button);
-        titleFor(group, kind);
+        titleFor(group, kinds.size === 1 ? [...kinds][0] : 'mixed');
         setGroup(group);
         seen.add(first);
         for (const { row, nativeSlot } of run) {
@@ -1873,16 +1878,20 @@ function initActivities() {
           if (row !== first && nativeSlot) quiet.add(nativeSlot);
         }
         run = [];
+        kinds = new Set();
       };
       for (const slot of [...parent.children]) {
         if (slot.hasAttribute('data-czek-activity')) continue;
         const item = items.get(slot);
-        const next = item ? activityKind(item.row) : null;
-        const nextTurn = item?.nativeSlot?.dataset.messageId || null;
-        if (next !== kind || !next || nextTurn !== turn) flush();
-        kind = next;
-        turn = nextTurn;
-        if (kind) run.push(item);
+        if (item) {
+          const next = activityKind(item.row);
+          if (!next) { flush(); continue; } // errors, permissions, questions stay visible
+          run.push(item);
+          kinds.add(next);
+          continue;
+        }
+        // Only split the single box on visible content (e.g. assistant text, user message), not empty step wrappers.
+        if (isVisibleBreak(slot)) flush();
       }
       flush();
     }

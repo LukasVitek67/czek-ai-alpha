@@ -24,6 +24,7 @@ import { saveReply, rescueText } from './rescue.mjs';
 import { codeModeTools } from './codemode.mjs';
 import { toolGate } from './toolgate.mjs';
 import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
+import { shapeShell, editResult } from './shape.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock, outputRules } from './presets.mjs';
 import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
@@ -824,6 +825,13 @@ export const CzekGuard = async (ctx, options) => {
           glog('foot-year', `relace ${input.sessionID}: zastaralý rok v patičce ${abs}`, { session: input.sessionID, file: abs });
           note = appendGuardNote(note, fy);
         }
+      }
+      // až po kontrolách výše (ty potřebují celý výstup): kratší výpis a co je po úpravě v souboru (shape.mjs)
+      if (typeof output.output === 'string') {
+        if (input.tool === 'bash') {
+          const shaped = shapeShell(output.output, args?.command);
+          if (shaped != null) { if (output.output.length - shaped.length > 2000) glog('shape', `výpis zkrácen o ${output.output.length - shaped.length} znaků`, { session: input.sessionID, from: output.output.length, to: shaped.length }); output.output = shaped; }
+        } else if (/^(edit|multiedit)$/.test(input.tool)) output.output += editResult(output.metadata?.diff, file);
       }
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });
       if (note && typeof output.output === 'string') output.output += note;

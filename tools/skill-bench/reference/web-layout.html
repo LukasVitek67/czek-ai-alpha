@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rozvržení</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#111}#top{position:sticky;top:0;height:56px;background:#234;z-index:5}
+#page{max-width:1200px;margin:0 auto;padding:16px 32px 0;display:grid;grid-template-columns:240px minmax(0,1fr);gap:40px;align-items:start}
+#side{position:sticky;top:72px;height:calc(100vh - 88px);background:#dde}#main{height:2000px;min-width:0}#hero{width:100%;aspect-ratio:21/9;background:#9ab}
+#cards{margin-top:24px;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.card{height:180px;background:#cba}#fab{position:fixed;right:24px;bottom:24px;width:56px;height:56px;background:#b43}
+#wrap{container-type:inline-size}@container (min-width:692px){.card:first-child{grid-column:span 2}}
+@media (max-width:999.98px){#page{display:block;padding:16px 24px 0}#side{position:static;height:48px}#main{margin-top:16px;height:auto}}
+@media (max-width:599.98px){#page{padding:16px 16px 80px}#side{position:fixed;left:0;right:0;bottom:0;height:64px;z-index:5}#main{margin-top:0}#hero{aspect-ratio:4/3}#cards{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory}.card{flex:0 0 75%;scroll-snap-align:start}#fab{right:16px;bottom:80px}}
+</style></head><body><div id="top"></div><div id="page"><div id="side"></div><div id="main"><div id="hero"></div><div id="wrap"><div id="cards"><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div></div></div></div></div><div id="fab"></div></body></html>

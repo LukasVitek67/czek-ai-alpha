@@ -1,0 +1,90 @@
+f:
+ push rbx
+ xor edx, -1756908916
+ xor eax, eax
+ xor ecx, ecx
+ test esi, esi
+ je .L11
+ xor r8d, r8d
+ xor r9d, r9d
+.L2:
+ mov r10d, r8d
+ movzx r10d, byte ptr [rdi + r10]
+ cmp r10d, 92
+ jne .L3
+ add r8d, 2
+ rol edx, 5
+ add edx, 27
+ cmp r8d, esi
+ jb .L2
+ jmp .L11
+.L3:
+ cmp r10d, 40
+ je .L8
+ cmp r10d, 41
+ jne .L12
+ test ecx, ecx
+ je .L13
+ dec ecx
+ imul r10d, ecx, 16777619
+ xor edx, r10d
+ inc r8d
+ cmp r8d, esi
+ jb .L2
+ jmp .L11
+.L8:
+ inc ecx
+ inc r8d
+ cmp r8d, esi
+ jb .L2
+ jmp .L11
+.L12:
+ test cl, 1
+ jne .L9
+.L13:
+ lea r11d, [r10 - 97]
+ movzx ebx, r10b
+ and r10b, 95
+ cmp r11b, 26
+ movzx r10d, r10b
+ cmovae r10d, ebx
+ cmp r10b, r9b
+ jne .L14
+ movzx r10d, r9b
+ sub edx, r10d
+.L9:
+ inc r8d
+ cmp r8d, esi
+ jb .L2
+ jmp .L11
+.L14:
+ movzx r9d, r10b
+ xor edx, r9d
+ imul r9d, edx, 1540483477
+ mov edx, r9d
+ shr edx, 15
+ xor edx, r9d
+ mov r9d, r10d
+ inc r8d
+ cmp r8d, esi
+ jb .L2
+.L11:
+ neg ecx
+ sbb eax, eax
+ xor eax, edx
+ mov ecx, eax
+ bswap ecx
+ shl esi, 3
+ xor esi, ecx
+ imul rcx, rax, 12619885
+ shr rcx, 32
+ mov edx, eax
+ sub edx, ecx
+ shr edx
+ add edx, ecx
+ shr edx, 9
+ imul ecx, edx, 1021
+ sub eax, ecx
+ xor eax, esi
+ pop rbx
+ ret

@@ -41,6 +41,12 @@ node test/oc-auto-context.js # auto/coding hlásí 1 050 000 → czek-ai strop 9
 node test/oc-reasoning.js   # přes OmniRoute reasoning_effort medium (jinak GLM bez uvažování), bez omniroute_sync_models
 node test/oc-system.js      # oddíl o počítači a uživateli (OS, Git Bash, žádný nástroj ls, účet, složky) v systémovém promptu
 node test/oc-search.js      # glob/grep z czek-guard bez node_modules (rg si najde a zkopíruje sám), časový strop, velký kořen
+node test/omni-native-models.js                       # modely, které klíč umí, ale OmniRoute je nezná, se zapíší (Gemini 4 Helium, Codestral…); CZEK_NATIVE_MODELS=0 vypne
+node test/design-fix.js && node --test test/figcraft-draft-text.cjs test/figcraft-panel-ready.cjs  # plátno: opravy parametrů, texty, jedno otevření panelu
+FIGCRAFT_WEB=<rozbalené figcraft-web> node_modules/electron/dist/electron.exe test/design-html.js  # plátno na skutečném FigCraftu: HTML → vrstvy, chyby se neztrácejí (~40 s)
+node test/model-skills.js                             # pořadí modelů podle oboru (src/skill-scores.json)
+# Benchmark modelů podle oborů (čerpá denní limity klíčů): run.js sbírá, grade.js (electron) známkuje, scores.js --write zapíše src/skill-scores.json
+node tools/skill-bench/run.js <složka> auto:16 && node_modules/electron/dist/electron.exe tools/skill-bench/grade.js <složka> && node tools/skill-bench/scores.js <složka> --write
 node test/oc-reviewer.js    # kontrolní subagenti reviewer/reviewer-alt v konfiguraci (vzájemná kontrola přes task)
 node test/self-report.js    # sebe-audit: report o výkonu z logů (síť vs mrtvý model, start, maskování klíčů)
 node test/oc-recover.js     # matcher auto-zotavení okna OpenCode po pádu markdown workeru

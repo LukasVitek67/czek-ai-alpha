@@ -71,8 +71,35 @@ const OURS = 'Blocked by czek-guard';
 // příkazy, u kterých je opakování se stejným vstupem normální (čekání na build, čtení logu)
 const POLL = /^\s*(sleep\b|tail\b|cat\s+\S+\.log\b)|\bsleep\s+\d+\s*[;&]/;
 // kontrola/sestavení, jejíž výstup je uříznutý na pár řádků → model vidí jen první chybu
-const CHECK = /\b(cargo\s+(check|build|clippy|test)|tsc\b|npm\s+run\s+(build|check|lint|test)|pnpm\s+(build|check)|go\s+(build|vet)|dotnet\s+build|gradlew?\b|make\b)/;
-const TRUNC = /\|\s*head\s+-(?:n\s*)?(\d+)/;
+// Deliberately recognize a small literal command grammar, not arbitrary shell
+// source. OpenCode's bash tool can use several shell implementations. Quoted
+// arguments, escapes, expansions, comments and compound pipelines stay untouched.
+const CHECK_START = /^(?:cargo[ \t]+(?:check|build|clippy|test)|(?:npx[ \t]+)?tsc|npm[ \t]+run[ \t]+(?:build|check|lint|test)|pnpm[ \t]+(?:build|check)|go[ \t]+(?:build|vet)|dotnet[ \t]+build|(?:\.\/)?gradlew?|make)(?=[ \t]|$)/;
+const SIMPLE_WORDS = /^[\p{L}\p{M}\p{N}._:/,+=-]+(?:[ \t]+[\p{L}\p{M}\p{N}._:/,+=-]+)*$/u;
+const HEAD = /\|[ \t]*head[ \t]+-(?:n[ \t]*)?([0-9]+)[ \t]*$/;
+function checkHead(command) {
+  if (typeof command !== 'string' || command.length > 8192 || /[\r\n\u2028\u2029]/.test(command)) return null;
+  const tail = HEAD.exec(command);
+  if (!tail) return null;
+  const limit = Number(tail[1]);
+  if (!Number.isSafeInteger(limit)) return null;
+  let left = command.slice(0, tail.index);
+  // Only an ordinary initial cd with one simple path and && is supported.
+  // Never interpret quotes or escapes ourselves.
+  const cd = /^[ \t]*cd[ \t]+[\p{L}\p{M}\p{N}._:/+-]+[ \t]*&&[ \t]*/u.exec(left);
+  const start = cd ? cd[0].length : /^[ \t]*/.exec(left)[0].length;
+  left = left.slice(start).replace(/[ \t]+2>&1[ \t]*$/, '').replace(/[ \t]+$/, '');
+  if (!SIMPLE_WORDS.test(left)) return null;
+  const check = CHECK_START.exec(left);
+  if (!check) return null;
+  const words = left.split(/[ \t]+/);
+  if (words.some(w => /^(?:--help|-h|--version|-V)$/.test(w))) return null;
+  const cargoShort = /^cargo[ \t]+(?:check|build|clippy)$/.test(check[0])
+    && !words.includes('--')
+    && !words.some(w => /^(?:--message-format|--config)(?:=|$)/.test(w));
+  return { limit, digits: tail.index + tail[0].lastIndexOf(tail[1]), length: tail[1].length,
+    cargoEnd: cargoShort ? start + check[0].length : null };
+}
 
 export class Guard {
   constructor(o = {}, directory) {
@@ -100,12 +127,13 @@ export class Guard {
   widen(tool, args) {
     if (tool !== 'bash' || typeof args?.command !== 'string') return false;
     const cmd = args.command;
-    const t = TRUNC.exec(cmd);
-    if (!t || !CHECK.test(cmd) || Number(t[1]) >= 150) return false;
-    let c = cmd.replace(TRUNC, '| head -200');
-    if (!/--message-format/.test(c)) c = c.replace(/\bcargo\s+(check|build|clippy)\b/, (m) => m + ' --message-format=short');
+    const t = checkHead(cmd);
+    if (!t || t.limit >= 150) return false;
+    // Keep the original head option form (-N or -n N) and all other text.
+    let c = cmd.slice(0, t.digits) + '200' + cmd.slice(t.digits + t.length);
+    if (t.cargoEnd !== null) c = c.slice(0, t.cargoEnd) + ' --message-format=short' + c.slice(t.cargoEnd);
     args.command = c;
-    this.widened.set(args, { key: shellCommandKey(args, this.directory), lines: Number(t[1]) });
+    this.widened.set(args, { key: shellCommandKey(args, this.directory), lines: t.limit });
     return true;
   }
 
@@ -208,8 +236,8 @@ export class Guard {
     const file = EDIT_TOOLS.test(tool) ? fileOf(args, this.directory) : '';
     const label = filePathOf(args);
     const tiny = tool === 'edit' && Math.max(lines(args?.oldString), lines(args?.newString)) <= this.o.tinyLines && !args?.replaceAll;
-    const trunc = TRUNC.exec(cmd);
-    const check = tool === 'bash' && CHECK.test(cmd) ? shellCommandKey(args, this.directory) : '';
+    const trunc = tool === 'bash' ? checkHead(cmd) : null;
+    const check = trunc ? shellCommandKey(args, this.directory) : '';
     this.calls.push({ tool, input, pair, file, tiny, check, poll });
     if (this.calls.length > 60) this.calls.shift();
     this.todoRun = tool === 'todowrite' ? this.todoRun + 1 : 0;
@@ -276,8 +304,8 @@ export class Guard {
       notes.push(`czek-guard widened this command (output was cut to ${cut} lines in the requested command; the limit is now 200). More diagnostics may still be missing. Review the full check output if needed, fix confirmed related errors together, and run the check again.`);
     } else if (check) {
       const checks = this.calls.slice(-12).filter((c) => c.check === check).length;
-      if (trunc && Number(trunc[1]) <= 40 && checks >= this.o.checkRepeat) {
-        once('check:' + check, 4, `You ran this check ${checks} times with output cut to ${trunc[1]} lines, so you only see the first error each time. List all errors at once, e.g. \`cargo check --message-format=short 2>&1 | grep -E "^(error|warning: unused)" | head -60\` (or the equivalent for this tool), then fix them in one step.`);
+      if (trunc && trunc.limit <= 40 && checks >= this.o.checkRepeat) {
+        once('check:' + check, 4, `You ran this check ${checks} times with output limited to ${trunc.limit} lines. More diagnostics may be missing. Inspect the complete check output without a head limit, or its saved log, then fix related confirmed problems together.`);
       }
     }
 

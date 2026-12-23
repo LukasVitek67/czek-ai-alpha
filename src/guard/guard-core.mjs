@@ -69,7 +69,26 @@ const textID = (text) => createHash('sha256').update(JSON.stringify(text)).diges
 const OURS = 'Blocked by czek-guard';
 
 // příkazy, u kterých je opakování se stejným vstupem normální (čekání na build, čtení logu)
-const POLL = /^\s*(sleep\b|tail\b|cat\s+\S+\.log\b)|\bsleep\s+\d+\s*[;&]/;
+// Recognize only complete, simple polling commands, not shell fragments.
+// A compound command that happens to contain "sleep" can make real changes.
+// This is a conservative heuristic, not shell parsing or permission checking.
+function isPolling(command) {
+  if (typeof command !== 'string' || command.length > 8192 || /[\r\n\u2028\u2029]/.test(command)) return false;
+  let c = command.replace(/^[ \t]+|[ \t]+$/g, '');
+  const wait = /^sleep[ \t]+([0-9]+(?:\.[0-9]+)?)[smhd]?(?:[ \t]*(?:;|&&)[ \t]*(.+))?$/.exec(c);
+  if (wait) {
+    if (!Number.isFinite(Number(wait[1])) || Number(wait[1]) <= 0) return false;
+    if (!wait[2]) return true;
+    c = wait[2];
+  }
+  // One named literal file; no expansions, shell escapes, globs or arbitrary
+  // flags. Quoted paths with spaces include the path emitted by launch.mjs.
+  const read = /^(tail|cat)[ \t]+(?:(-(?:n[ \t]*)?[0-9]+|--lines(?:=|[ \t]+)[0-9]+)[ \t]+)?(?:--[ \t]+)?(?:"([\p{L}\p{M}\p{N}._:/,+ -]+)"|'([\p{L}\p{M}\p{N}._:/,+ -]+)'|([\p{L}\p{M}\p{N}._:/,+-]+))(?:[ \t]+2>\/dev\/null)?$/u.exec(c);
+  if (!read) return false;
+  const file = read[3] ?? read[4] ?? read[5];
+  if (!file.trim() || file.startsWith('-')) return false;
+  return read[1] === 'tail' || (!read[2] && /\.log$/i.test(file));
+}
 // kontrola/sestavení, jejíž výstup je uříznutý na pár řádků → model vidí jen první chybu
 // Deliberately recognize a small literal command grammar, not arbitrary shell
 // source. OpenCode's bash tool can use several shell implementations. Quoted
@@ -171,7 +190,7 @@ export class Guard {
   }
 
   check(tool, args) {
-    if (tool === 'bash' && POLL.test(String(args?.command || ''))) return null;
+    if (tool === 'bash' && isPolling(args?.command)) return null;
     const input = callHash(tool, args, this.directory);
     const recent = this.calls.slice(-this.o.window);
     const same = recent.filter((c) => c.input === input);
@@ -226,11 +245,11 @@ export class Guard {
   }
 
   /** Po volání: vrátí poznámku k připojení na konec výstupu (nebo ''). */
-  after(tool, args, output, { widened = this.takeWidened(args), shellMeta } = {}) {
+  after(tool, args, output, { widened = this.takeWidened(args), shellMeta, backgroundLaunch = false } = {}) {
     this.n++;
     this.blockRun = 0; // něco proběhlo → řada zablokovaných skončila
     const cmd = tool === 'bash' ? String(args?.command || '') : '';
-    const poll = tool === 'bash' && POLL.test(cmd);
+    const poll = tool === 'bash' && (backgroundLaunch || isPolling(cmd));
     const input = callHash(tool, args, this.directory);
     const pair = input + resultHash(tool, 'output', String(output ?? ''), shellMeta);
     const file = EDIT_TOOLS.test(tool) ? fileOf(args, this.directory) : '';

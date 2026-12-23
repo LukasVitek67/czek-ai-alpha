@@ -609,9 +609,8 @@ try {
   const bgOpts={...noteOpts,background:true,repeat:1,turnEdits:100};
   const bgPlugin=await CzekGuard({directory:noteRoot,client:noteClient},bgOpts);
   const bgResult=await runNote(bgPlugin,'bash','literal-background',{command:'npm run dev',workdir:noteRoot});
-  // The actual rewritten background command contains a polling sleep, so the
-  // core guard returns no additional note on this path. Exercise its standalone
-  // wrapper rather than pretending a combined background note occurred.
+  // Only an owned, exact generated background wrapper avoids the extra repeat
+  // reminder; a model-written script containing sleep is not exempt.
   assert.match(bgResult,/czek-guard ran this long-running command in the background/);
   assert.ok(bgResult.includes('tmp-$&-$$/czek-run/'),'log path remains literal');
   assert.equal(bgResult.split('</system-reminder>').length-1,1);
@@ -744,6 +743,59 @@ try {
     assert.equal(args.command,expected);
     assert.match(await completeShell(input,args),/widened this command.*5 lines/);
   }
+
+  // Actual registered hook regression: ordinary polling remains exempt, but
+  // a shell action containing sleep or a log read must reach repeat detection.
+  const pollPlugin=await CzekGuard({directory:instance,client:noteClient},
+    {...noteOpts,autoCheck:false,loopStop:false,repeat:3});
+  async function pollRun(h,command,session){
+    const args={command,workdir:instance};
+    const input=fiCall('bash',session);
+    await h['tool.execute.before'](input,{args});
+    assert.equal(args.command,command);
+    const out={output:'same',metadata:{exit:0,truncated:false},title:'fixture'};
+    await h['tool.execute.after']({...input,args:{...args}},out);
+    return out.output;
+  }
+  for(const command of ['printf "%s" "sleep 1;"','sleep 1; npm run check',
+      'tail -20 build.log && npm run test','cat build.log; git status']){
+    for(let i=1;i<=4;i++){
+      const out=await pollRun(pollPlugin,command,'not-poll-'+command);
+      if(i===3)assert.match(out,/same result each time/);
+    }
+    await assert.rejects(pollRun(pollPlugin,command,'not-poll-'+command),/exact bash call/);
+  }
+  for(const command of ['sleep 30; tail -20 build.log','cat "C:/Project Files/build.log"',
+      'tail -n 80 "C:/Project Files/ready.log"']){
+    for(let i=0;i<8;i++)assert.equal(await pollRun(pollPlugin,command,'real-poll-'+command),'same');
+  }
+
+  // Generated wrapper identity is not inferred from its content. A different
+  // session using the same call ID, a changed workdir, or replay cannot consume
+  // the owning session's receipt or gain the background exception.
+  const launchArgs={command:'npm run dev',workdir:instance};
+  const launchInput=fiCall('bash','owned-background');
+  await bgPlugin['tool.execute.before'](launchInput,{args:launchArgs});
+  assert.notEqual(launchArgs.command,'npm run dev');
+  const finishLaunch=async(input,args)=>{
+    const out={output:'same',metadata:{exit:0,truncated:false},title:'fixture'};
+    await bgPlugin['tool.execute.after']({...input,args:{...args}},out);
+    return out.output;
+  };
+  const foreign=await finishLaunch({...launchInput,sessionID:'foreign-background'},launchArgs);
+  assert.match(foreign,/same result each time/);
+  assert.doesNotMatch(foreign,/ran this long-running command/);
+  const own=await finishLaunch(launchInput,launchArgs);
+  assert.match(own,/ran this long-running command/);
+  assert.doesNotMatch(own,/same result each time/);
+  const replay=await finishLaunch(launchInput,launchArgs);
+  assert.doesNotMatch(replay,/ran this long-running command/);
+  const changedInput=fiCall('bash','changed-background');
+  const changedArgs={command:'npm run dev',workdir:instance};
+  await bgPlugin['tool.execute.before'](changedInput,{args:changedArgs});
+  const changed=await finishLaunch(changedInput,{...changedArgs,workdir:noteRoot});
+  assert.match(changed,/same result each time/);
+  assert.doesNotMatch(changed,/ran this long-running command/);
 
   assert.equal(fakeSpawns,3,'shell checks never ran a command');
 } finally {

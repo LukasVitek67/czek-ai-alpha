@@ -67,7 +67,6 @@ export const CzekGuard = async (ctx, options) => {
   const pending = new Map(); // session+callID → args a vlastnictví kontroly před editem
   const pendingKey = (sessionID, callID) => JSON.stringify([sessionID, callID]);
   let compilerBeforeSeen = false;
-  const launched = new Map(); // callID → { log, note } příkazů přepsaných na spuštění na pozadí
   const lastApp = new Map(); // sessionID → název procesu appky spuštěné naposledy (výchozí cíl nástroje look)
   const appName = (exe) => String(exe || '').replace(/\\/g, '/').split('/').pop().replace(/\.exe$/i, '');
   // build / instalace závislostí: výchozí limit nástroje bash je 120 s. Release build Tauri trval 100–300 s → OpenCode
@@ -654,7 +653,7 @@ export const CzekGuard = async (ctx, options) => {
         const bg = backgroundize(orig, { session: input.sessionID, cwd: output.args.workdir || ctx?.directory });
         if (bg) {
           output.args.command = bg.command;
-          launched.set(input.callID, bg);
+          pendingCall.background = { ...bg, workdir: output.args.workdir };
           const L = findLaunch(orig);
           if (L) lastApp.set(input.sessionID, appName(L.exe));
           glog('background', `dlouho běžící příkaz spuštěn na pozadí (výstup ${bg.log}): ${orig}`, { session: input.sessionID, from: orig, log: bg.log });
@@ -691,12 +690,16 @@ export const CzekGuard = async (ctx, options) => {
         exit: Number.isInteger(output.metadata?.exit) || output.metadata?.exit === null ? output.metadata.exit : undefined,
         truncated: typeof output.metadata?.truncated === 'boolean' ? output.metadata.truncated : undefined,
       } : undefined;
-      let note = g.after(input.tool, args, output.output, { widened: before?.widened ?? null, shellMeta });
-      const bg = launched.get(input.callID);
+      // Generated launch wrappers contain a polling sleep, but must be
+      // distinguished from arbitrary model-written scripts. Use the same
+      // bounded session/call receipt and exact effective command/workdir.
+      const bg = input.tool === 'bash' && before?.background
+        && before.background.command === args?.command && before.background.workdir === args?.workdir
+        ? before.background : null;
+      let note = g.after(input.tool, args, output.output, { widened: before?.widened ?? null, shellMeta, backgroundLaunch: !!bg });
       // cargo run: název binárky z „Running `target\\debug\\x.exe`“
       if (bg && typeof output.output === 'string') { const m = /Running `([^`]+?\.exe)/.exec(output.output); if (m) lastApp.set(input.sessionID, appName(m[1])); }
       if (bg) {
-        launched.delete(input.callID);
         note = appendGuardNote(note, bg.note);
       }
       // po úspěšném editu kontrolu (cargo check / tsc) spustí guard sám, viz autocheck.mjs

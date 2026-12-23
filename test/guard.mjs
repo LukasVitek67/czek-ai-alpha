@@ -379,3 +379,48 @@ for(const [command,expected] of [
   assert.equal(a.command,expected,command);
   assert.match(g.after('bash',a,'fixture'),/widened this command/);
 }
+
+
+// Only standalone waiting/log observation may skip repeat detection; an
+// incidental sleep/tail/cat substring must not exempt a compound action.
+for (const command of [
+  'printf "%s" "sleep 1;"',
+  'git grep "sleep 1;"',
+  'sleep 1; npm run check',
+  'tail -20 build.log && npm run test',
+  'cat build.log; git status',
+  'cat build.log | head -5',
+  'cat build.log.txt',
+  'tail-helper build.log',
+  'sleep-test',
+  'tail -20 build.log # comment',
+  'sleep 1\nnpm run check',
+  'tail -20 "$(printf build.log)"',
+  'tail -20 build.log > copy.log',
+  'cat build.log\u2028',
+]) {
+  const g=new Guard(), a={command};
+  for(let i=1;i<=4;i++){
+    assert.equal(g.before('bash',a),null,command);
+    const note=g.after('bash',a,'same');
+    if(i===3)assert.match(note,/same result each time/,command);
+  }
+  assert.match(g.before('bash',a),/exact bash call/,command);
+}
+for (const command of [
+  'sleep 30',
+  'sleep 0.5',
+  'tail -20 build.log',
+  'tail -n 80 "C:/Project Files/build.log"',
+  "cat 'C:/Project Files/build.log'",
+  'cat "C:/Project Files/build.log"',
+  'sleep 1; tail -n 20 build.log',
+  'sleep 1 && cat build.log',
+  'tail --lines=20 -- build.log 2>/dev/null',
+]) {
+  const g=new Guard(), a={command};
+  for(let i=0;i<8;i++){
+    assert.equal(g.before('bash',a),null,command);
+    assert.equal(g.after('bash',a,'same'),'',command);
+  }
+}

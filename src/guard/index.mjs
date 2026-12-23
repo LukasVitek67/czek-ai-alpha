@@ -581,7 +581,6 @@ export const CzekGuard = async (ctx, options) => {
       if (isClaude55Plus(msgModel || lastModel.get(sid)?.modelID)) return;
       const guardNotes = (sid && guardSent.get(sid)) || [];
       const isInternal = text => isInternalPrompt(text)
-        || text.startsWith(WEB_PREFIX) || text.startsWith(RESCUE_PREFIX)
         || guardNotes.some(note => text === note.text);
       acceptance(output?.messages, { isInternal });
       const hinted = editHints(output?.messages, { root: ctx?.directory });

@@ -37,7 +37,7 @@ import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
   const all = notes.join('\n');
   const firstTiny = notes.findIndex((n) => /one-line edit of C:\\p\\src\\app\.rs/.test(n));
   assert.strictEqual(firstTiny, 4, 'tiny-edit note on the 3rd small edit: ' + firstTiny);
-  assert.match(all, /output cut to 20 lines/, 'truncated check note');
+  assert.match(all, /output limited to 20 lines/, 'truncated check note');
   assert.ok((all.match(/one-line edit/g) || []).length <= 2, 'not on every edit');
 }
 // S6b (živě 13. 11.: cargo check 2>&1 | head -30): příkaz se rozšíří ještě před spuštěním
@@ -49,7 +49,7 @@ import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
   assert.match(g.after('bash', a, 'src/app.rs:1:1: error: x'), /widened this command \(output was cut to 30 lines/);
   const b = { command: 'npx tsc --noEmit | head -n 20' };
   assert.strictEqual(g.widen('bash', b), true);
-  assert.strictEqual(b.command, 'npx tsc --noEmit | head -200');
+  assert.strictEqual(b.command, 'npx tsc --noEmit | head -n 200');
   for (const cmd of ['git log | head -5', 'cargo check 2>&1 | head -300', 'cargo check --message-format=json | head -10']) {
     const c = { command: cmd };
     const changed = g.widen('bash', c);
@@ -334,4 +334,48 @@ for(const [a,b] of [
   assert.doesNotMatch(g.after('bash',a,'one'),/You ran this check/);
   assert.doesNotMatch(g.after('bash',b,'one'),/You ran this check/);
   assert.match(g.after('bash',a,'two'),/You ran this check 2 times/);
+}
+
+// Guard may widen a real simple compiler pipeline, but must never edit literal
+// script/text, comments, filenames, unsupported head syntax or other pipelines.
+for(const command of [
+  'echo "cargo check | head -5"',
+  "printf '%s' 'npm run build | head -10'",
+  'echo cargo check | head -5',
+  'node Makefile.js 2>&1 | head -5 # make',
+  'echo text # cargo check | head -5',
+  'cargo check \\| head -5',
+  'cargo check | head -5K',
+  'cargo check | head -5 file.txt',
+  'cargo check | head -5 | tail -1',
+  'cat file | head -5; cargo check',
+  'cargo check > saved.log | head -5',
+  'cargo check | head -5 > sample.log',
+  'cargo check | head -5 && echo done',
+  'cargo check | head -5\nprintf done',
+  'cargo check | head -5\u2028',
+  'cargo check | head -5\u2029',
+  'cargo check || head -5',
+  'npm run build --help | head -5',
+]){
+  const g=new Guard();
+  const a={command};
+  assert.equal(g.widen('bash',a),false,command);
+  assert.equal(a.command,command);
+  g.after('bash',a,'first');
+  assert.doesNotMatch(g.after('bash',a,'second'),/You ran this check|widened this command/,command);
+}
+for(const [command,expected] of [
+  ['cargo check 2>&1 | head -5','cargo check --message-format=short 2>&1 | head -200'],
+  ['cd /c/p && cargo build --release | head -n20','cd /c/p && cargo build --message-format=short --release | head -n200'],
+  ['cargo clippy -- -D warnings | head -5','cargo clippy -- -D warnings | head -200'],
+  ['cargo check --message-format=json | head -n 10','cargo check --message-format=json | head -n 200'],
+  ['npx tsc --noEmit | head -n 20','npx tsc --noEmit | head -n 200'],
+  ['npm run check --silent 2>&1 | head -5','npm run check --silent 2>&1 | head -200'],
+]){
+  const g=new Guard();
+  const a={command};
+  assert.equal(g.widen('bash',a),true,command);
+  assert.equal(a.command,expected,command);
+  assert.match(g.after('bash',a,'fixture'),/widened this command/);
 }

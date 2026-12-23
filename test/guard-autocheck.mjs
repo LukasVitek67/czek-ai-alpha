@@ -714,6 +714,37 @@ try {
   for(let i=0;i<4;i++)await fiRun('bash',{...build},false,'same','shell-build-timeout',{exit:0,truncated:false});
   await assert.rejects(fiRun('bash',{...build},false,'same','shell-build-timeout',{exit:0,truncated:false}),/exact bash call/);
   await fiRun('bash',{...build,timeout:1200000},false,'same','shell-build-timeout',{exit:0,truncated:false});
+
+  // Only actual simple check pipelines may be rewritten. All of these
+  // command strings are simulated; no child process receives them.
+  for(const command of [
+    'printf "%s" "cargo check | head -5"',
+    "npm run build -- --label='| head -2' | head -5",
+    'cargo check || head -5',
+    'cargo check | head -5 files.txt',
+    'cargo check | head -5K',
+    'node script.js | head -5 # make',
+    'cargo check; echo x | head -5',
+    'cargo rustc -- --cfg cargo check | head -5',
+  ]){
+    const args={command,workdir:instance};
+    const input=fiCall('bash','literal-widen');
+    await fileIdentityPlugin['tool.execute.before'](input,{args});
+    assert.equal(args.command,command);
+    assert.doesNotMatch(await completeShell(input,args),/widened this command|You ran this check/);
+  }
+  for(const [command,expected] of [
+    ['cd /c/project && cargo check 2>&1 | head -n 5','cd /c/project && cargo check --message-format=short 2>&1 | head -n 200'],
+    ['cargo clippy -- -D warnings | head -5','cargo clippy -- -D warnings | head -200'],
+    ['npm run check --silent | head -5','npm run check --silent | head -200'],
+  ]){
+    const args={command,workdir:instance};
+    const input=fiCall('bash','literal-widen-positive');
+    await fileIdentityPlugin['tool.execute.before'](input,{args});
+    assert.equal(args.command,expected);
+    assert.match(await completeShell(input,args),/widened this command.*5 lines/);
+  }
+
   assert.equal(fakeSpawns,3,'shell checks never ran a command');
 } finally {
   noteFs.existsSync=oldNoteFns.existsSync;noteFs.statSync=oldNoteFns.statSync;

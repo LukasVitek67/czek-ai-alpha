@@ -3,6 +3,8 @@ import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
 // Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako plugin → tady smí být jen jeden export.
 import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { Guard, SHELL_ENV, announcesNext } from './guard-core.mjs';
 import { autoCheck, CompilerEvidence } from './autocheck.mjs';
@@ -20,13 +22,15 @@ import { gameTool, inlineBase } from './game.mjs';
 import { pickPair, fontCss } from './fontpairs.mjs';
 import { saveReply, rescueText } from './rescue.mjs';
 import { codeModeTools } from './codemode.mjs';
+import { toolGate } from './toolgate.mjs';
+import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock, outputRules } from './presets.mjs';
 import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 import { originNote } from './origin.mjs';
 import { compactSkillList, dropSkillIntro } from './skilllist.mjs';
-import { trimToolOutputs } from './trim.mjs';
+import { trimToolOutputs, trimReasoning } from './trim.mjs';
 import { toolDescHook } from './tooldesc.mjs';
 import { basePromptTrim } from './baseprompt.mjs';
 import { omission, OMIT_TEXT, lazyEnding, LAZY_TEXT } from './lazy.mjs';
@@ -272,6 +276,7 @@ export const CzekGuard = async (ctx, options) => {
   let trimLogged = false;
   let baseTrimLogged = false;
   const footYearSeen = new Set(); // „relace|soubor“ – poznámka o roku v patičce jen jednou (footyear.mjs)
+  const gate = toolGate(opts.toolgateFile || path.join(/[\\/]src[\\/]guard$/.test(path.dirname(fileURLToPath(import.meta.url))) ? os.tmpdir() : path.dirname(fileURLToPath(import.meta.url)), 'toolgate.json')); // testy ze zdrojáků do nich nic nepíšou
   const teacherFile = opts.teacherFile; // jen pro testy (jinak teacher.json vedle pluginu)
   const teacherAdopted = new Map(); // sessionID → stav z přepnutí v rozepsaném chatu (pending)
   const teacherSeen = new Map(); // sessionID → naposledy použitý stav (log jen při změně)
@@ -466,6 +471,11 @@ export const CzekGuard = async (ctx, options) => {
       const continuing = isContinuation(said);
       const fresh = !!said && !ownText && !continuing;
       const request = fresh ? taskKind(said) : null;
+      // jen nástroje, které chat potřebuje (definice jdou s každým krokem, toolgate.mjs)
+      if (output?.message && input?.sessionID) {
+        const now = gate.apply(input.sessionID, output.message, ownText ? '' : said, { fresh, kind: request?.id || null, presetId: presets[input.agent]?.id || request?.preset || null });
+        if (now) glog('toolgate', `relace ${input.sessionID}: skupiny nástrojů ${now.join(', ') || 'základ'}`, { session: input.sessionID, groups: now });
+      }
       // stav překladu jen z editů v tomto kole (dotaz uživatele bez editů → žádné pokračování „oprav build“)
       if (input?.sessionID) {
         const own = (output?.parts || []).some((p) => p?.type === 'text' && String(p.text || '').startsWith(LOOP_PREFIX));
@@ -585,7 +595,8 @@ export const CzekGuard = async (ctx, options) => {
       acceptance(output?.messages, { isInternal });
       const hinted = editHints(output?.messages, { root: ctx?.directory });
       if (hinted) glog('edit-hint', `${sid ? `relace ${sid}` : 'edit-hint'}: přidán tip pro neúspěšný edit (${hinted}×)`, { session: sid || null, count: hinted });
-      const r = trimToolOutputs(output?.messages, undefined, { isInternal });
+      const r = trimToolOutputs(output?.messages, undefined, { isInternal }), rs = trimReasoning(output?.messages);
+      r.trimmed += rs.trimmed; r.saved += rs.saved;
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)
@@ -694,6 +705,7 @@ export const CzekGuard = async (ctx, options) => {
       const pendingCall = { args: output.args, compilerTurn, widened: null };
       pending.set(pendingKey(input.sessionID, input.callID), pendingCall);
       if (pending.size > 200) pending.delete(pending.keys().next().value);
+      if (input.tool === 'bash' && wholeDisk(output.args?.command)) throw new Error(WHOLE_DISK_NOTE);
       const g = guardOf(input.sessionID, opts, ctx.directory);
       const cmdBefore = output.args?.command;
       if (g.widen(input.tool, output.args)) {

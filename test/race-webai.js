@@ -12,6 +12,7 @@ const http = require('http');
 const { createRaceProxy, lastUserText, nextUtcMidnight } = require('../src/race');
 
 process.env.ZDARMA_RACE_TTFT = '0'; // pevné pořadí čela jako test/race.js (TTFTORD vypnuto)
+process.env.ZDARMA_RACE_WEBAI_TOOLS = '1'; // kroky s nástroji: od 23. 12. vypnuté (test/race-scarce.js), tady se zkouší samotný převod
 process.env.ZDARMA_RACE_WAVE2 = '0'; // selhání všech → rovnou combo (jinak by druhá vlna míchala hry)
 
 const results = [];

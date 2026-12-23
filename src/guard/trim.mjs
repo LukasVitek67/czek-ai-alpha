@@ -148,3 +148,26 @@ export function trimToolOutputs(messages, budget = Number(process.env.ZDARMA_TRI
   }
   return { trimmed, saved };
 }
+
+/**
+ * Staré úvahy modelu: OpenCode je posílá zpět celé v každém dalším kroku (log 23. 12.: 24 000 znaků, desetina kontextu),
+ * na další práci ale vliv nemají. Posledních KEEP_REASONING zůstane, starším zbude začátek. Prázdné nesmí být (DeepSeek
+ * s nástroji pole vyžaduje) a podepsané úvahy (Claude) se nemění. ZDARMA_TRIM_REASONING=0 vypne.
+ */
+const KEEP_REASONING = 8, REASON_HEAD = 160;
+export function trimReasoning(messages) {
+  let trimmed = 0, saved = 0, seen = 0;
+  if (!Array.isArray(messages) || process.env.ZDARMA_TRIM === '0' || process.env.ZDARMA_TRIM_REASONING === '0') return { trimmed, saved };
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const parts = messages[i]?.parts;
+    if (!Array.isArray(parts)) continue;
+    for (let k = parts.length - 1; k >= 0; k--) {
+      const p = parts[k];
+      if (p?.type !== 'reasoning' || typeof p.text !== 'string' || !p.text) continue;
+      if (++seen <= KEEP_REASONING || p.text.length <= REASON_HEAD * 2 || /signature|redacted|encrypted/i.test(JSON.stringify(p.metadata || ''))) continue;
+      const text = p.text.slice(0, REASON_HEAD).replace(/[\uD800-\uDBFF]$/, '') + ' …';
+      saved += p.text.length - text.length; trimmed++; parts[k] = { ...p, text };
+    }
+  }
+  return { trimmed, saved };
+}

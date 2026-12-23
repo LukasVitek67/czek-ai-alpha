@@ -165,6 +165,13 @@ const escalatedMs = (base, n) => Math.min(ESCALATE_CAP_MS, base * 2 ** Math.min(
 // odstup – startuje se PARALELNě (hedge 0). Odstup má smysl jen když je vedoucí rychlý (pali kvótu jen 1 dotaz);
 // bez historie to nevíme a první krok relace je nejpomalejší (TASK: 10 % kroků čeká přes 30 s = 61 % času modelů).
 // ZDARMA_RACE_COLDPAR=0 = staré chování (studený vedoucí 3 s sám).
+// Vzácné denní limity (OpenRouter a OrcaRouter 50 dotazů denně, Gemini desítky): i zrušený poražený se do nich počítá.
+// Změřeno na logu 20.–23. 12. (248 kroků): 3 závodníci už po 1,5 s, ale v 79 % kroků vyhrál první; na OpenRouteru
+// 149 zrušených dotazů proti 62 výhrám. Proto další závodníci od těchto poskytovatelů čekají 1,5× typický čas vedoucího
+// (nejmíň do první eskalace) a jdou po jednom; ostatní startují dál po 1,5 s. Přehrání logu: 1,52 → 0,79 vzácného
+// dotazu na krok, čekání v průměru +1 s. ZDARMA_RACE_SCARCE=0 vypne.
+const SCARCE_RE = /^(openrouter\/.*(:free|\/free)$|openrouter\/~|orcarouter\/|gemini\/)/i;
+const isScarce = (m) => process.env.ZDARMA_RACE_SCARCE !== '0' && SCARCE_RE.test(String(m));
 const HEDGE_DEFAULT_MS = 3000;
 const HEDGE_MIN_MS = 2000;
 const HEDGE_MAX_MS = 6000;
@@ -871,6 +878,7 @@ function createRaceProxy(o) {
     const tried = pool.slice(0, n);
     let committed = null; let graceTimer = null; let finished = false;
     const emitted = new Set();
+    const saveScarce = qualityFirst && pool.slice(1, n).some(isScarce);
     let pending = []; let hedgeTimer = null; // odstupňovaný start: [model, pořadí] čekající na HEDGE
     let escTimer = null; let escalated = 0;
     const size = JSON.stringify(body.messages || []).length + JSON.stringify(body.tools || []).length;
@@ -879,9 +887,13 @@ function createRaceProxy(o) {
     const hasLiveApi = () => runners.some((x) => !x.failed && !String(x.model).startsWith('webai/')) || pending.some(([m]) => !String(m).startsWith('webai/'));
     const escalate = () => {
       escTimer = null;
-      if (committed || finished || emitted.size || !reserve.length || escalated >= ESCALATE_MAX) return;
+      if (committed || finished || emitted.size || (!reserve.length && !(saveScarce && pending.length)) || escalated >= ESCALATE_MAX) return;
       // Nespouštět těžký Web AI prohlížeč, dokud ještě běží živý API model (Web AI nastoupí hned, jakmile selže poslední API model).
-      if (String(reserve[0] || '').startsWith('webai/') && hasLiveApi()) return;
+      if (!pending.length && String(reserve[0] || '').startsWith('webai/') && hasLiveApi()) return;
+      if (saveScarce && pending.length) { // odložený závodník se vzácným limitem: teď, a jen jeden
+        const [m, i] = pending.shift(); stats.hedged++; launch(m, i);
+        escTimer = setTimeout(escalate, ESCALATE); return;
+      }
       launchPending();
       const m = reserve.shift(); tried.push(m); escalated++;
       stats.escalated = (stats.escalated || 0) + 1;
@@ -891,8 +903,10 @@ function createRaceProxy(o) {
     };
     const launchPending = () => {
       clearTimeout(hedgeTimer); hedgeTimer = null;
-      const p = pending; pending = [];
+      const p = saveScarce ? pending.filter(([m]) => !isScarce(m)) : pending;
+      pending = saveScarce ? pending.filter(([m]) => isScarce(m)) : [];
       if (p.length && !committed && !finished) { stats.hedged++; p.forEach(([m, i]) => launch(m, i)); }
+      return p.length;
     };
     // Druhá vlna (A2): dřív, než combo zkouší modely po jednom (u uživatele medián 98 s), se najednou nechá
     // závodit WAVE2_N modelů hlouběji v tierlistu – jiní poskytovatelé než v první vlně (kandidáti se volají
@@ -1121,8 +1135,12 @@ function createRaceProxy(o) {
           }
         }
         // vedoucí vypadl dřív, než přišel čas na další závodníky → startují hned (nečekat na HEDGE)
-        if (!committed && !finished && !emitted.size && pending.length) launchPending();
-        if (!committed && !finished && !emitted.size && reserve.length && !(String(reserve[0] || '').startsWith('webai/') && hasLiveApi())) {
+        let replaced = false;
+        if (!committed && !finished && !emitted.size && pending.length) {
+          const got = launchPending();
+          if (saveScarce) { if (!got && pending.length) { const [m, i] = pending.shift(); stats.hedged++; launch(m, i); } replaced = true; } // náhrada už běží, další dotaz netřeba
+        }
+        if (!replaced && !committed && !finished && !emitted.size && reserve.length && !(String(reserve[0] || '').startsWith('webai/') && hasLiveApi())) {
           const m = reserve.shift(); tried.push(m);
           log(`závod: místo ${r.model} nastupuje ${m}`, { model: m, replaces: r.model });
           launch(m, pool.indexOf(m));
@@ -1137,7 +1155,8 @@ function createRaceProxy(o) {
       pending = pool.slice(1, n).map((m, j) => [m, j + 1]);
       hedgeTimer = setTimeout(launchPending, hedge);
     } else pool.slice(0, n).forEach((m, i) => launch(m, i));
-    if (ESCALATE > 0) escTimer = setTimeout(escalate, ESCALATE);
+    // vzácní čekají na typický čas vedoucího; bez historie jako dřív první eskalace
+    if (ESCALATE > 0) escTimer = setTimeout(escalate, saveScarce ? Math.max(ESCALATE, hedgeFor(pool[0])) : ESCALATE);
     res.on('close', () => {
       clearTimeout(hedgeTimer); clearTimeout(escTimer); pending = [];
       if (finished || committed?.fallback) return;
@@ -1299,7 +1318,10 @@ function createRaceProxy(o) {
       const united = tier && o.isUnited?.(tier);
       // U jmenovitě zvoleného sjednoceného modelu zálohujeme poskytovatele stejného modelu.
       const wbCtl = body && body.stream && n >= 2 && !united && o.webai ? (typeof o.webai === 'function' ? o.webai() : o.webai) : null;
-      const webaiIds = wbCtl && typeof wbCtl.raceServices === 'function' ? wbCtl.raceServices() : [];
+      // Kroky s nástroji už web AI nedostanou: log 19.–22. 12. = 76 startů, 0 výher, 65 min čekání (ChatGPT visel vždy
+      // 2–5 min, dokud krok nezrušil OpenCode) a poslední záchrana (combo) mezitím nenastoupila.
+      // ZDARMA_RACE_WEBAI_TOOLS=1 vrátí staré chování; nástroj web_ai na přání uživatele funguje dál.
+      const webaiIds = !(tools && process.env.ZDARMA_RACE_WEBAI_TOOLS !== '1') && wbCtl && typeof wbCtl.raceServices === 'function' ? wbCtl.raceServices() : [];
       // kandidáti v pořadí combo bez nedávno vypadlých; prvních n závodí, další jsou náhradníci
       const canRace = body && body.stream && n >= 2 && (tools || united || webaiIds.length);
       const len = canRace || tier === 'zdarma-auto' ? JSON.stringify(body.messages || []).length + JSON.stringify(body.tools || []).length : 0;

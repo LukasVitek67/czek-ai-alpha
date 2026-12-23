@@ -112,6 +112,7 @@ const DARK = `
   --icon-strong-base: #faf9f5;
   --icon-interactive-base: #d97757;
   --icon-agent-build-base: #d97757;
+  --icon-success-base: #5fae6e;
   --markdown-heading: #faf9f5;
   --markdown-text: #e8e6dc;
   --markdown-link: #e3967c;
@@ -232,6 +233,7 @@ const LIGHT = `
   --icon-strong-base: #141413;
   --icon-interactive-base: #c96442;
   --icon-agent-build-base: #c96442;
+  --icon-success-base: #4a8a55;
   --markdown-heading: #141413;
   --markdown-text: #141413;
   --markdown-link: #b4532f;
@@ -333,8 +335,9 @@ body [data-component="markdown"] :not(pre) > code {
   background: var(--surface-raised-base);
   border: 1px solid var(--v2-border-border-base);
   border-radius: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
+[data-component="session-prompt-dock"] { padding-bottom: 6px !important; }
 [data-component="session-prompt-dock"] div:has(> form):focus-within { border-color: var(--v2-border-border-strong); }
 [data-component="session-prompt-dock"] form {
   background: transparent !important;
@@ -374,14 +377,22 @@ body [data-component="markdown"] :not(pre) > code {
   background: var(--background-weak);
 }
 
-/* tlačítka czek-ai v hlavičce: tichá jako ikony Claude */
+/* tlačítka czek-ai v hlavičce: bez rámečku, stejně tichá jako ikony vedle; zapnuté = šedá plocha */
+[data-czek-hdr] { gap: 2px !important; }
 [data-czek-fc-btn], [data-czek-br-btn] {
+  height: 28px !important;
   background: transparent !important;
   box-shadow: none !important;
-  border: 1px solid var(--v2-border-border-base) !important;
-  border-radius: 8px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  color: var(--text-weak) !important;
+  font-weight: 400 !important;
 }
-[data-czek-fc-btn]:hover, [data-czek-br-btn]:hover { background: var(--surface-base-hover) !important; }
+[data-czek-fc-btn]:hover, [data-czek-br-btn]:hover { background: var(--surface-base-hover) !important; color: var(--text-strong) !important; }
+[data-czek-fc-btn][aria-pressed="true"], [data-czek-br-btn][aria-pressed="true"] { background: var(--surface-base-active) !important; color: var(--text-strong) !important; }
+
+/* název chatu drží levý okraj textu konverzace */
+@media (min-width: 768px) { [data-session-title]:not([data-czek-title-lift]) { padding-inline: 20px !important; } }
 
 /* přepínače v nastavení: OpenCode má tmavý čtvereček na tmavé liště (stav nejde poznat). Jako v Claude: pilulka,
    bílý puntík, zapnuto = akcent */

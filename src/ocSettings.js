@@ -158,8 +158,6 @@ function page(T) {
   T.models = T.tools;
   T.agent = tx('Skills & permissions', 'Dovednosti a oprávnění');
   const detail = (title, hint, page) => row(title, hint, button(T.open, () => act('page', page)));
-  const shortcut = (key) => button(T[key] + ' →', () => root.querySelector('[data-section="'+key+'"]').click());
-  const shortcuts = (...keys) => el('div', {'data-shortcuts':''}, ...keys.map(shortcut));
   let filter = '', savedOnly = false;
   let connectionChanged = false;
   // Předplatné, které uživatel už má: přihlášení proběhne v jeho prohlížeči (src/ocAccounts.js)
@@ -234,7 +232,7 @@ function page(T) {
       el('p', { 'data-lead': '' }, tx('Strongest models. You sign in on the service\'s own page; czek-ai never sees your password and usage counts against your plan.', 'Nejsilnější modely. Přihlásíš se přímo na stránce služby, czek-ai heslo nevidí a dotazy jdou z tvého předplatného.')),
       ...accountRows(),
       el('h2', {}, tx('Free keys', 'Klíče zdarma')),
-      el('p',{'data-lead':''},T.providersD),shortcuts('models'),
+      el('p',{'data-lead':''},T.providersD),
       connectionChanged || state.providers.some(p => p.explicit && p.hasKey)
         ? row(tx('Apply connections', 'Použít připojení'), tx('Refresh OpenCode models after saving a connection.', 'Po uložení připojení obnov modely OpenCode.'),
           button(tx('Refresh model list', 'Obnovit seznam modelů'), () => act('refreshChatProviders'))) : null,
@@ -380,7 +378,7 @@ function page(T) {
       name.value = state.profile.custom;
       const saveName = async () => { await act('profileName', name.value); window.dispatchEvent(new Event('czek-profile')); };
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
-      return [checkUpdateRow(), shortcuts('keys','models','agent'), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang),
+      return [checkUpdateRow(), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang),
         row(tx('Zoom','Zvětšení'), '', el('div', {'data-shortcuts':''}, ...[['zoomOut','−'],['zoomReset','100%'],['zoomIn','+']].map(([key,label])=>{
           const b=button(label,()=>act('menu','menu.'+key));
           b.setAttribute('aria-label',state.menu['menu.'+key]?.label||label);return b;
@@ -395,7 +393,7 @@ function page(T) {
       detail(tx('Model library','Knihovna modelů'),tx('Available models and providers','Dostupné modely a poskytovatelé'),'models'),
       detail(tx('Tier order','Pořadí v tierech'),tx('Choose which model runs first in each tier','Který model se použije v každé skupině jako první'),'tiers'),
       ...['menu.zen','menu.race','menu.reload'].map(menuRow),
-      detail(tx('Routing','Směrování'),tx('OpenCode and proxy','OpenCode a proxy'),'opencode'),menuRow('menu.omni'),shortcuts('keys')],
+      detail(tx('Routing','Směrování'),tx('OpenCode and proxy','OpenCode a proxy'),'opencode'),menuRow('menu.omni')],
     agent: () => ['menu.caveman', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.allSkills', 'menu.skills'].map(menuRow),
     // Web AI (fáze 4): varování + hlavní přepínač + přepínače služeb se stavem z enginu. Výchozí stav VYPNUTO.
     webai: () => {
@@ -502,65 +500,65 @@ function settingsScript(lang) {
 }
 
 const SETTINGS_CSS = `
-[data-czek-settings] { position: fixed; inset: 0; z-index: 200; display: flex; background: var(--background-base); color: var(--text-base); font-size: 14px; line-height: 20px; outline: none; -webkit-app-region: no-drag; }
+[data-czek-settings] { position: fixed; inset: 0; z-index: 200; display: flex; background: var(--background-base); color: var(--text-base); font-size: 14px; line-height: 20px; outline: none; -webkit-app-region: no-drag; app-region: no-drag; }
 /* Native browser content already sits above Settings. Its toolbar must sit there too. */
 body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
-[data-czek-settings] [data-nav] { display: flex; flex-direction: column; gap: 2px; flex: 0 0 248px; padding: 16px 12px; overflow-y: auto; border-right: 1px solid var(--v2-border-border-muted); }
-[data-czek-settings] [data-nav] strong { padding: 16px 10px 8px; color: var(--text-strong); font-size: 16px; }
-[data-czek-settings] [data-nav] button { padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-base); text-align: left; cursor: pointer; }
-[data-czek-settings] [data-nav] button:hover, [data-czek-settings] [data-nav] button[data-active] { background: var(--surface-base-hover); color: var(--text-strong); }
+[data-czek-settings] [hidden] { display: none !important; }
+/* nabídka: stejný tón a stejné řádky jako panel chatů */
+[data-czek-settings] [data-nav] { display: flex; flex-direction: column; gap: 1px; flex: 0 0 232px; padding: 12px 10px; overflow-y: auto; border-right: 1px solid var(--v2-border-border-muted); background: var(--v2-background-bg-deep); font-size: 13px; }
+[data-czek-settings] [data-nav] strong { padding: 20px 10px 8px; color: var(--text-strong); font-size: 15px; line-height: 20px; font-weight: 600; }
+[data-czek-settings] [data-nav] button { flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-base); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+[data-czek-settings] [data-nav] button:hover { background: var(--surface-base-hover); color: var(--text-strong); }
+[data-czek-settings] [data-nav] button[data-active] { background: var(--surface-base-active); color: var(--text-strong); }
 [data-czek-settings] [data-back] { color: var(--text-weak) !important; }
-[data-czek-settings] [data-main] { flex: 1; min-width: 0; overflow-y: auto; }
-[data-czek-settings] [data-column] { max-width: 760px; margin: 0 auto; padding: 40px 32px 64px; }
-[data-czek-settings] h1 { margin: 0 0 16px; color: var(--text-strong); font-size: 22px; line-height: 28px; font-weight: 600; }
-[data-czek-settings] h2 { margin: 32px 0 4px; color: var(--text-strong); font-size: 15px; font-weight: 600; }
-[data-czek-settings] [data-lead] { margin: 0 0 8px; color: var(--text-weak); }
-[data-czek-settings] [data-warn] { margin: 8px 0; padding: 10px 12px; border: 1px solid #d97757; border-radius: 8px; color: var(--text-strong); }
-[data-czek-settings] [data-row] { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--v2-border-border-muted); }
-[data-czek-settings] [data-text] { min-width: 0; }
+[data-czek-settings] [data-main] { flex: 1; min-width: 0; margin-top: var(--czek-tools-top, 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+[data-czek-settings] [data-column] { max-width: 760px; margin: 0 auto; padding: 8px 32px 64px; }
+[data-czek-settings] h1 { margin: 0 0 12px; color: var(--text-strong); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
+[data-czek-settings] h2 { margin: 32px 0 4px; color: var(--text-strong); font-size: 15px; line-height: 20px; font-weight: 600; }
+[data-czek-settings] h1 + h2 { margin-top: 8px; }
+[data-czek-settings] [data-lead] { max-width: 68ch; margin: 0 0 8px; color: var(--text-weak); font-size: 13px; }
+[data-czek-settings] [data-warn] { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--czek-accent); border-radius: 8px; color: var(--text-strong); }
+/* řádek = popis vlevo, ovládání vpravo, mezi řádky jen linka */
+[data-czek-settings] [data-row] { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 60px; padding: 12px 0; border-bottom: 1px solid var(--v2-border-border-muted); }
+[data-czek-settings] [data-text] { flex: 1; min-width: 0; }
 [data-czek-settings] [data-text] b { color: var(--text-strong); font-weight: 500; }
-[data-czek-settings] [data-text] p { margin: 2px 0 0; color: var(--text-weak); font-size: 13px; overflow-wrap: anywhere; }
-[data-czek-settings] [data-ok] { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: #5fae6e; }
-[data-czek-settings] [data-btn], [data-czek-settings] select, [data-czek-settings] input { height: 32px; padding: 0 12px; border: 1px solid var(--v2-border-border-base); border-radius: 8px; background: transparent; color: var(--text-strong); font: inherit; font-size: 13px; }
+[data-czek-settings] [data-text] p { max-width: 62ch; margin: 2px 0 0; color: var(--text-weak); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
+[data-czek-settings] [data-ok] { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--icon-success-base, #5fae6e); }
+[data-czek-settings] :is([data-btn], select, input) { height: 32px; padding: 0 12px; border: 1px solid var(--v2-border-border-base); border-radius: 8px; background: transparent; color: var(--text-strong); font: inherit; font-size: 13px; }
+[data-czek-settings] input { background: var(--surface-base); }
+[data-czek-settings] input::placeholder { color: var(--text-weak); }
 [data-czek-settings] [data-btn] { flex-shrink: 0; cursor: pointer; }
-[data-czek-settings] [data-btn]:hover { background: var(--surface-base-hover); }
+[data-czek-settings] :is([data-btn], select):hover { background: var(--surface-base-hover); }
 [data-czek-settings] [data-btn]:disabled { opacity: 0.5; cursor: default; }
+[data-czek-settings] [data-btn][aria-pressed="true"] { background: var(--surface-base-active); }
 [data-czek-settings] select option { background: var(--background-base); }
-[data-czek-settings] [data-keyline] { display: flex; gap: 8px; flex: 0 1 460px; justify-content: flex-end; }
-[data-czek-settings] [data-keyline] input { flex: 1; min-width: 0; }
+[data-czek-settings] [data-keyline] { display: flex; gap: 8px; flex: 0 1 460px; max-width: 100%; justify-content: flex-end; }
+[data-czek-settings] [data-keyline] input { flex: 1; min-width: 135px; }
+[data-czek-settings] [data-account] [data-keyline] { flex: 0 0 auto; flex-wrap: wrap; }
+[data-czek-settings] [data-shortcuts] { display: flex; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-filter] { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+[data-czek-settings] [data-filter] input { flex: 1; min-width: 160px; }
+[data-czek-settings] [data-provider] { flex-wrap: wrap; row-gap: 10px; }
+[data-czek-settings] [data-provider] [data-keyline] { flex: 1 1 100%; flex-wrap: wrap; }
+[data-czek-settings] [data-steps] { flex: 1 1 100%; margin: 0; padding: 10px 14px 10px 30px; border-radius: 8px; background: var(--surface-inset-base); color: var(--text-base); font-size: 13px; line-height: 1.5; }
+[data-czek-settings] [data-steps] li { margin: 2px 0; }
+[data-czek-settings] [data-gw-bar] { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-weak); }
+[data-czek-settings] [data-gw-state] { margin-right: auto; }
+[data-czek-settings] [data-tier] { display: inline-block; margin: 0 6px 6px 0; padding: 3px 10px; border: 1px solid var(--v2-border-border-base); border-radius: 6px; color: var(--text-base); font-size: 13px; }
 [data-czek-settings] [data-switch] { position: relative; flex: 0 0 36px; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: var(--czek-switch-off, #6b6962); cursor: pointer; }
 [data-czek-settings] [data-switch] i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
-[data-czek-settings] [data-switch][aria-checked="true"] { background: #d97757; }
+[data-czek-settings] [data-switch][aria-checked="true"] { background: var(--czek-accent-strong); }
 [data-czek-settings] [data-switch][aria-checked="true"] i { transform: translateX(16px); }
-[data-czek-settings] button:focus-visible, [data-czek-settings] input:focus-visible, [data-czek-settings] select:focus-visible { outline: 2px solid #d97757; outline-offset: 2px; }
-@media (max-width: 760px) { [data-czek-settings] [data-nav] { flex-basis: 170px; } [data-czek-settings] [data-row] { flex-wrap: wrap; } }
-
-[data-czek-settings] {--edge:color-mix(in srgb,currentColor 16%, transparent);--tint:color-mix(in srgb,#d97757 13%,transparent)}
-[data-czek-settings] [hidden]{display:none!important}
-[data-czek-settings] [data-nav]{background:color-mix(in srgb,currentColor 3%, transparent);padding:24px 16px;flex-basis:clamp(185px,24vw,260px);gap:5px}
-[data-czek-settings] [data-nav] strong {letter-spacing:-.03em;font-size:21px;margin:12px 0}
-[data-czek-settings] [data-nav] button{padding:10px 12px}
-[data-czek-settings] [data-nav] [data-section][data-active],[data-czek-settings] button[aria-pressed=true]{background:var(--tint);box-shadow:inset 3px 0 #d97757;color:var(--text-strong);font-weight:600}
-[data-czek-settings] [data-column]{max-width:820px;padding:48px clamp(16px,4vw,48px)}
-[data-czek-settings] h1 {font-size:28px;line-height:36px;letter-spacing:-.04em}
-[data-czek-settings] [data-row]{gap:12px;border:1px solid var(--edge);border-radius:12px;margin:8px 0;padding:16px;background:color-mix(in srgb,currentColor 2%,transparent)}
-[data-czek-settings] [data-shortcuts],[data-czek-settings] [data-filter]{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
-[data-czek-settings] [data-filter] input{flex:1;min-width:120px}
-[data-czek-settings] [data-btn],[data-czek-settings] input,[data-czek-settings] select{height:36px;border-color:var(--edge);background:var(--background-base)}
-[data-czek-settings] [data-shortcuts] button{flex:auto;background:var(--tint);border-color:transparent;font-weight:600}
-[data-czek-settings] [data-shortcuts] button:hover{border-color:#d97757}
-[data-czek-settings] [data-provider]{flex-wrap:wrap}
-[data-czek-settings] [data-provider] [data-keyline]{flex:1 1 100%;flex-wrap:wrap}
-[data-czek-settings] [data-steps]{flex:1 1 100%;margin:0 0 6px;padding:10px 14px 10px 28px;border-radius:8px;background:color-mix(in srgb,currentColor 4%,transparent);color:var(--text-weak);font-size:12.5px;line-height:1.5}
-[data-czek-settings] [data-steps] li{margin:2px 0}
-[data-czek-settings] [data-gw-bar]{flex:1 1 100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 6px;font-size:12.5px;color:var(--text-weak)}
-[data-czek-settings] [data-gw-state]{margin-right:auto}
-[data-czek-settings] [data-provider] [data-keyline] input{min-width:135px}
-[data-czek-settings] [data-provider] [data-text]{flex:1}
-[data-czek-settings] [data-row] [data-keyline]{max-width:100%}
-[data-czek-settings] [data-tier]{display:inline-block;padding:6px 12px;margin:0 6px 6px 0;border-radius:20px;background:var(--tint);color:var(--text-strong)}
-@media(max-width:850px){[data-czek-settings] [data-row]{flex-wrap:wrap}[data-czek-settings] [data-keyline]{flex-wrap:wrap}}
-@media(max-width:620px){[data-czek-settings]{flex-direction:column}[data-czek-settings] [data-nav]{flex:0 0 auto;overflow-x:auto;flex-direction:row;white-space:nowrap;padding:10px}[data-czek-settings] [data-nav] strong{display:none}[data-czek-settings] [data-column]{padding-top:16px}}
+[data-czek-settings] :is(button, input, select, a):focus-visible { outline: 2px solid var(--czek-accent); outline-offset: 2px; }
+[data-czek-settings] [data-nav] button:focus-visible { outline-offset: -2px; }
+@media (max-width: 850px) { [data-czek-settings] [data-row], [data-czek-settings] [data-keyline] { flex-wrap: wrap; } [data-czek-settings] [data-row] { gap: 10px 16px; } }
+@media (max-width: 620px) {
+  [data-czek-settings] { flex-direction: column; }
+  [data-czek-settings] [data-nav] { flex: 0 0 auto; flex-direction: row; overflow-x: auto; margin-top: var(--czek-tools-top, 40px); padding: 8px; border-right: 0; border-bottom: 1px solid var(--v2-border-border-muted); }
+  [data-czek-settings] [data-nav] strong { display: none; }
+  [data-czek-settings] [data-main] { margin-top: 0; }
+  [data-czek-settings] [data-column] { padding: 16px; }
+}
 @media (prefers-reduced-motion: reduce) { [data-czek-settings] [data-switch] i { transition: none; } }
 `;
 

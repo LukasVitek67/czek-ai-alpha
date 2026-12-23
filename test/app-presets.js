@@ -98,7 +98,7 @@ const state = () => ev(`(() => {
     console.log('po kliku:', JSON.stringify({ agent: s.agent, checked: s.checked, status: s.status }));
     assert.strictEqual(s.agent, 'bugfix', 'nativní agent OpenCode přepnutý na bugfix');
     assert.deepStrictEqual(s.checked, ['bugfix']);
-    assert.match(s.status, /bugfix · 5 skills/, 'stavový řádek: aktivní agent a počet skills');
+    assert.match(s.status, /^[^·]{3,40} · 5 skills/, 'stavový řádek: jméno postupu a počet skills');
     // ruční přepnutí v liště promptu (nativní menu) → výběr se srovná
     await ev(`(async () => {
       const ptr = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true };
@@ -196,7 +196,7 @@ const state = () => ev(`(() => {
     assert.deepStrictEqual([...c1.extra].sort(), ['backend', 'bugfix'], '+ a Shift+klik přidají');
     assert.deepStrictEqual(c1.checked, ['web-design'], 'primární se kombinací nemění');
     assert.ok(c1.plusPrimary === true && c1.plusBuild === false && c1.pressed === 'true', '+ není u primárního ani u obecného chatu');
-    assert.match(c1.status, /web-design \+ .*\+ .*skills/, 'stavový řádek ukazuje kombinaci');
+    assert.match(c1.status, /^[^+]+ \+ .*\+ .*skills/, 'stavový řádek ukazuje kombinaci');
     const xfile = path.join(env.XDG_CONFIG_HOME, 'opencode', 'plugins', 'czek-guard', 'preset-extras.json');
     const xj = JSON.parse(fs.readFileSync(xfile, 'utf8'));
     assert.deepStrictEqual([...xj.pending.extras].sort(), ['backend', 'bugfix'], 'pending pro guard');

@@ -81,7 +81,7 @@ function initActive() {
     window.postMessage({ czekRes: { n: q.n, res } }, location.origin);
   });
   const style = document.createElement('style');
-  style.textContent = '@keyframes zdarmaPulse{0%,100%{opacity:1}50%{opacity:.25}}[data-zdarma-active] .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:middle}';
+  style.textContent = '@keyframes zdarmaPulse{0%,100%{opacity:1}50%{opacity:.35}}';
   document.head.append(style);
   let tick = 0;
   // uživatel 9. 12.: „ať je vidět přesně jaký model aktuálně pracuje, stačí drobně pod chatem“ → řádek pod polem promptu
@@ -119,28 +119,25 @@ function initActive() {
     const form = formOf();
     if (!form || !a) { pill?.remove(); return false; }
     const box = form.parentElement; // rámeček chatu = formulář + řada s presetem a modelem
-    if (!pill || pill.nextElementSibling !== box) {
+    if (!pill || pill.previousElementSibling !== box) {
       pill?.remove();
       pill = el('div', 'text-text-weak');
       pill.setAttribute('data-zdarma-active', '');
-      pill.style.cssText = 'display:flex;align-items:center;min-width:0;margin:6px 6px 0;font-size:11.5px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85';
-      box.before(pill);
+      box.after(pill);
     }
     const c = a.current?.[0];
     const dot = el('span', 'dot');
     let text;
     if (c?.pending) {
-      dot.style.background = 'currentColor';
       text = T('oc.selecting');
       pill.title = a.current.map(r => r.model).join(', ');
     } else if (c) {
-      dot.style.background = '#3fb86b';
-      dot.style.animation = 'zdarmaPulse 1.2s ease-in-out infinite';
+      dot.dataset.s = 'live';
       const more = (a.current?.length || 0) > 1 ? ` · ${T('oc.mlRace', { n: a.current.length - 1 })}` : '';
       text = `${T('oc.mlNow')}: ${c.model} · ${c.providerName} · ${Math.round((a.now - c.since) / 1000)} s${more}`;
       pill.title = T('oc.now', { model: c.model }) + (c.tier ? T('oc.nowTier', { t: a.tierNames[c.tier] || c.tier }) : '');
     } else if (a.last) {
-      dot.style.background = a.last.ok ? '#8a8a8a' : '#e5534b';
+      if (!a.last.ok) dot.dataset.s = 'bad';
       text = a.last.ok ? `${T('oc.mlLast')}: ${a.last.model} · ${a.last.providerName}` : T('oc.error', { e: a.last.error || '' });
       pill.title = a.last.ok ? T('oc.last', { model: a.last.model, s: (a.last.ms / 1000).toFixed(1) }) : (a.last.error || '');
       if (a.last.ok && a.last.quotaFallbackToMax) {
@@ -160,24 +157,22 @@ function initActive() {
       warn.dataset.czekFullAuto = '';
       warn.textContent = T('oc.fullAuto');
       warn.title = T('oc.fullAutoTitle');
-      warn.style.cssText = 'color:#fff;background:#c62828;font-weight:600;padding:1px 6px;border-radius:3px;margin-right:6px;letter-spacing:.02em';
       parts.unshift(warn);
     }
     let toggle = pill.querySelector('[data-czek-bypass]');
     if (!toggle) {
       toggle = el('button');
       toggle.type = 'button'; toggle.dataset.czekBypass = '';
-      toggle.style.cssText = 'flex:none;cursor:pointer;margin-right:8px;padding:2px 6px;border:1px solid currentColor;border-radius:6px';
-      toggle.title = PREFS.lang==='cs'?'Automaticky schvalovat oprávnění':'Automatically approve permission requests';
+      toggle.title = PREFS.lang==='cs'?'Kliknutím přepneš, jestli se má agent před akcemi ptát':'Click to switch whether the agent asks before acting';
       toggle.onclick = async () => {
         await ipcRenderer.invoke('oc:bypass', toggle.getAttribute('aria-pressed') !== 'true');
         await update();
       };
-      pill.append(toggle, el('span'));
+      const now = el('span'); now.dataset.czekNow = '';
+      pill.append(toggle, now);
     }
-    toggle.textContent = (PREFS.lang==='cs'?'Bypass režim':'Bypass mode') + (a.bypass ? ' · ON' : ' · OFF');
+    toggle.textContent = PREFS.lang==='cs' ? (a.bypass ? 'Povolovat vše' : 'Ptát se na oprávnění') : (a.bypass ? 'Allow everything' : 'Ask permissions');
     toggle.setAttribute('aria-pressed', String(!!a.bypass));
-    toggle.style.color = a.bypass ? '#e57550' : 'inherit';
     toggle.nextElementSibling.replaceChildren(...parts);
     paintedSession = sid;
     tick++;
@@ -420,89 +415,72 @@ const isNewPath = (p) => p.includes('new-session') || /^\/[\w-]+\/session\/?$/.t
 // v liště promptu (stejné menu jako pod tlačítkem „Build“), takže stav drží OpenCode a ruční přepnutí se tu srovná.
 // Vzhled = tokeny OpenCode (Inter, tenký ring jako u pole promptu); kompaktní režim pro nízká okna (školní 1366×768 / 125 %).
 const PRESET_CSS = `
-[data-czek-presets]{font-family:inherit;color:var(--text-base,#a0a0a0)}
-[data-czek-presets] .cp-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0 2px 10px}
-[data-czek-presets] .cp-title{font-size:14px;line-height:20px;font-weight:500;color:var(--text-strong,#ededed)}
-[data-czek-presets] .cp-hint{font-size:12px;line-height:16px;color:var(--text-base,#a0a0a0)}
-[data-czek-presets] .cp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px}
-[data-czek-presets] .cp-opt{all:unset;box-sizing:border-box;display:grid;grid-template-columns:8px auto minmax(0,1fr);align-items:center;column-gap:10px;height:36px;padding:0 12px;border-radius:8px;cursor:pointer;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 11%,transparent);transition:background-color .16s cubic-bezier(.25,1,.5,1),box-shadow .16s cubic-bezier(.25,1,.5,1)}
-[data-czek-presets] .cp-opt:hover{background:var(--surface-base-hover,rgba(127,127,127,.08));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 22%,transparent)}
-[data-czek-presets] .cp-opt:active{background:color-mix(in srgb,var(--c) 18%,transparent)}
-[data-czek-presets] .cp-opt[aria-checked="true"]{background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 75%,transparent)}
-[data-czek-presets] .cp-opt:focus-visible{outline:2px solid var(--c);outline-offset:2px}
-[data-czek-presets][aria-busy="true"] .cp-opt{cursor:progress}
-[data-czek-presets] .cp-mark{width:8px;height:8px;border-radius:2px;background:var(--c)}
-[data-czek-presets] .cp-name{font-size:13px;line-height:18px;font-weight:500;color:var(--text-strong,#ededed);white-space:nowrap}
-[data-czek-presets] .cp-desc{font-size:12px;line-height:16px;color:var(--text-base,#a0a0a0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-czek-presets] .cp-status{margin:10px 2px 0;min-height:16px;font-size:12px;line-height:16px;color:var(--text-base,#a0a0a0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-czek-presets] .cp-status code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11.5px;color:var(--text-strong,#ededed)}
-[data-czek-presets] .cp-status.cp-fail{color:var(--text-strong,#ededed)}
-[data-czek-presets] .cp-cell{position:relative;min-width:0}
-[data-czek-presets] .cp-cell>.cp-opt{width:100%;padding-right:40px}
-[data-czek-presets] .cp-opt[data-extra="true"]{background:color-mix(in srgb,var(--c) 7%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
-[data-czek-presets] .cp-plus{all:unset;box-sizing:border-box;position:absolute;top:50%;right:7px;width:24px;height:24px;margin-top:-12px;border-radius:6px;display:grid;place-items:center;cursor:pointer;color:var(--text-base,#a0a0a0);font:500 15px/1 Inter,ui-sans-serif,system-ui,sans-serif;opacity:.55;transition:opacity .16s cubic-bezier(.25,1,.5,1),background-color .16s cubic-bezier(.25,1,.5,1),color .16s}
-[data-czek-presets] .cp-cell:hover .cp-plus,[data-czek-presets] .cp-plus:focus-visible{opacity:1}
-[data-czek-presets] .cp-plus:hover{color:var(--text-strong,#ededed);background:color-mix(in srgb,var(--text-strong,#888) 10%,transparent)}
-[data-czek-presets] .cp-plus:focus-visible{outline:2px solid var(--c);outline-offset:1px}
-[data-czek-presets] .cp-plus[aria-pressed="true"]{opacity:1;color:var(--text-strong,#ededed);background:color-mix(in srgb,var(--c) 22%,transparent)}
-[data-czek-presets] .cp-plus[hidden]{display:none}
-[data-czek-presets] .cp-add{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 11%,transparent)}
-[data-czek-presets] .cp-add .cp-mark{background:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 45%,transparent)}
-[data-czek-presets] .cp-add .cp-name{font-weight:400;color:var(--text-base,#a0a0a0)}
-[data-czek-presets] .cp-add:hover .cp-name{color:var(--text-strong,#ededed)}
-@media (max-height:720px){[data-czek-presets] .cp-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}[data-czek-presets] .cp-desc,[data-czek-presets] .cp-hint{display:none}[data-czek-presets] .cp-opt{grid-template-columns:8px minmax(0,1fr);height:32px}[data-czek-presets] .cp-name{overflow:hidden;text-overflow:ellipsis}}
-@media (max-height:720px){[data-czek-presets] .cp-cell>.cp-opt{padding-right:34px}[data-czek-presets] .cp-plus{right:5px;width:22px;height:22px;margin-top:-11px}}
-@media (prefers-reduced-motion:reduce){[data-czek-presets] .cp-opt,[data-czek-presets] .cp-plus{transition:none}}
-[data-czek-presets] .fr{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:12px;line-height:16px}
-[data-czek-presets] .fr[hidden]{display:none}
-[data-czek-presets] .fr-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-czek-presets] .fr-txt b{font-weight:500;color:var(--text-strong,#ededed)}
-[data-czek-presets] .fr-go{all:unset;box-sizing:border-box;flex-shrink:0;height:26px;padding:0 10px;border-radius:7px;font-size:12px;font-weight:500;cursor:pointer;color:var(--text-strong,#ededed);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-strong,#888) 22%,transparent)}
-[data-czek-presets] .fr-go:hover{background:var(--surface-base-hover,rgba(127,127,127,.08))}
-[data-czek-presets] .fr-go:focus-visible{outline:2px solid var(--text-strong,#ededed);outline-offset:2px}
-[data-czek-welcome-panel]{box-sizing:border-box;flex:0 1 auto;min-height:0;width:min(100%,800px);margin:auto auto 16px;padding:12px 12px 2px;overflow:auto;container-type:inline-size}
-[data-czek-presets]{--line:color-mix(in srgb,currentColor 18%,transparent);--ink:var(--text-strong,#eee);--accent:#de7955;max-height:calc(100dvh - 260px);overflow:auto;padding:6px 5px 12px;scrollbar-width:thin;container-type:inline-size}
-[data-czek-presets] .brand{font-size:clamp(24px,3vw,32px);font-weight:620;letter-spacing:-.045em;line-height:1.2;color:var(--ink);margin:0 0 14px}
+[data-czek-welcome]{display:none!important}
+/* stejná šířka a stejný levý okraj textu jako konverzace a pole promptu */
+[data-czek-welcome-panel]{box-sizing:border-box;flex:0 1 auto;min-height:0;width:min(100%,768px);margin:auto auto 14px;padding:12px 20px 4px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+[data-czek-presets]{--ink:var(--text-strong,#eee);--accent:var(--czek-accent,#d97757);--line:var(--v2-border-border-base,rgba(127,127,127,.2));color:var(--text-weak,#a0a0a0);font-family:inherit;container-type:inline-size}
+[data-czek-presets] [hidden]{display:none!important}
+[data-czek-presets] button{cursor:pointer}
+[data-czek-presets] .brand{margin:0 0 4px;font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
 [data-czek-presets] .brand span{color:var(--accent)}
-[data-czek-presets] .cp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-[data-czek-presets] .cp-cell>.cp-opt{height:49px;display:grid;grid-template-columns:32px 1fr;grid-template-rows:1fr 1fr;gap:0 10px;padding:8px 36px 8px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
-[data-czek-presets] .cp-cell>.cp-opt:hover,[data-czek-presets] .ws-choice:hover{background:color-mix(in srgb,var(--c,#de7955) 10%,transparent)}
-[data-czek-presets] .cp-cell>.cp-opt[aria-checked=true]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,transparent);background:color-mix(in srgb,var(--c) 9%,transparent)}
-[data-czek-presets] .cp-cell .cp-mark{grid-row:1/3;align-self:center;display:grid;place-items:center;width:32px;height:32px;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:9px}
-[data-czek-presets] .cp-name{font-weight:560;overflow:hidden;text-overflow:ellipsis}
-[data-czek-presets] .cp-cell .cp-name{align-self:end}
-[data-czek-presets] .cp-cell .cp-desc{align-self:start;display:block}
-[data-czek-presets] .cp-head{margin:0 0 12px;align-items:center}
-[data-czek-presets] .cp-add{height:30px;box-shadow:none;padding:0 5px;display:flex;gap:6px}
-[data-czek-presets] .cp-add .cp-mark{display:none}
-[data-czek-presets] .cp-add .cp-name{color:inherit;font-weight:450}
-[data-czek-presets] .cp-status{margin:4px 0}
-[data-czek-presets] .ws,[data-czek-presets] .ws-ready,[data-czek-presets][data-studio]>.cp-grid,[data-czek-presets][data-studio]>.cp-head,[data-czek-presets][data-studio]>.cp-status,[data-czek-presets] .fr,[data-czek-presets] [hidden]{display:none!important}
+[data-czek-presets] .cp-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0 0 14px}
+[data-czek-presets] .cp-title{font-size:14px;line-height:20px;color:var(--text-weak,#a0a0a0)}
+[data-czek-presets] .cp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px;margin:0 -10px}
+[data-czek-presets] .cp-cell{position:relative;min-width:0}
+[data-czek-presets] .cp-opt{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 40px 0 10px;border-radius:8px;cursor:pointer}
+[data-czek-presets] .cp-opt:hover{background:var(--surface-base-hover,rgba(127,127,127,.08))}
+[data-czek-presets] .cp-opt[aria-checked="true"]{background:var(--surface-base-active,rgba(127,127,127,.16))}
+[data-czek-presets] .cp-opt[data-extra="true"]{background:var(--czek-accent-weak,rgba(217,119,87,.16))}
+[data-czek-presets] .cp-opt:focus-visible,[data-czek-presets] .cp-plus:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[data-czek-presets][aria-busy="true"] .cp-opt{cursor:progress}
+[data-czek-presets] .cp-mark{display:grid;flex:none;place-items:center;width:18px;height:18px;color:var(--text-weak,#a0a0a0)}
+[data-czek-presets] .cp-opt:is(:hover,[aria-checked="true"],[data-extra="true"]) .cp-mark{color:var(--accent)}
+[data-czek-presets] .cp-name{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;line-height:20px;font-weight:500;color:var(--ink)}
+[data-czek-presets] .cp-desc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:20px;color:var(--text-weak,#a0a0a0)}
+[data-czek-presets] .cp-plus{all:unset;box-sizing:border-box;position:absolute;top:6px;right:6px;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;cursor:pointer;font-size:15px;line-height:1;color:var(--text-weak,#a0a0a0);opacity:0}
+[data-czek-presets] .cp-cell:is(:hover,:focus-within) .cp-plus,[data-czek-presets] .cp-plus[aria-pressed="true"]{opacity:1}
+[data-czek-presets] .cp-plus:hover{color:var(--ink);background:var(--surface-base-hover,rgba(127,127,127,.12))}
+[data-czek-presets] .cp-plus[aria-pressed="true"]{color:var(--accent)}
+[data-czek-presets] .cp-add{padding-right:10px}
+[data-czek-presets] .cp-add .cp-name{font-weight:400;color:var(--text-weak,#a0a0a0)}
+[data-czek-presets] .cp-add:hover .cp-name{color:var(--ink)}
+[data-czek-presets] .cp-add .cp-desc{display:none}
+[data-czek-presets] .cp-status{min-height:18px;margin:10px 0 0;font-size:12.5px;line-height:18px;color:var(--text-weak,#a0a0a0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-czek-presets] .cp-status b{font-weight:500;color:var(--ink)}
+[data-czek-presets] .cp-status.cp-fail{color:var(--ink)}
+/* Web Studio */
+[data-czek-presets] .ws,[data-czek-presets] .ws-ready,[data-czek-presets][data-studio]>.cp-grid,[data-czek-presets][data-studio]>.cp-head,[data-czek-presets][data-studio]>.cp-status,[data-czek-presets] .fr{display:none!important}
 [data-czek-presets][data-studio=open]>.ws{display:grid!important;gap:12px}
 [data-czek-presets][data-studio=ready]>.ws-ready{display:flex!important;justify-content:space-between}
 [data-czek-presets] .ws-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-[data-czek-presets] .ws h2{color:var(--ink);font-size:20px;letter-spacing:-.025em;font-weight:550;margin:3px 0}
+[data-czek-presets] .ws h2{margin:2px 0;font-size:18px;line-height:26px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
 [data-czek-presets] .ws-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-[data-czek-presets] .ws-choice,[data-czek-presets] .ws :is(input,textarea,select){border-radius:12px;border:1px solid var(--line);padding:12px 14px;background:var(--background-base);color:var(--ink);text-align:left;min-width:0;font:inherit}
-[data-czek-presets] .ws input,[data-czek-presets] .ws textarea{width:100%;resize:vertical;user-select:text}
-[data-czek-presets] .ws-choice[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
-[data-czek-presets] .ws-choice small{display:block;color:var(--text-base);font-size:12px;margin-top:3px}
-[data-czek-presets] .ws-link{background:none;color:var(--text-base);font-size:13px;border:0;padding:3px}
-[data-czek-presets] .ws-link:hover{color:var(--ink);text-decoration:underline}
-[data-czek-presets] button{cursor:pointer}
-[data-czek-presets] .ws-apply{background:var(--ink);color:var(--background-base);font-size:14px;font-weight:600;border-radius:10px;padding:11px 20px}
-[data-czek-presets] .ws-note{color:var(--accent)}
+[data-czek-presets] .ws-choice,[data-czek-presets] .ws :is(input,textarea,select){min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--background-base);color:var(--ink);font:inherit;text-align:left}
+[data-czek-presets] .ws :is(input,textarea){width:100%;resize:vertical;user-select:text}
+[data-czek-presets] .ws-choice:hover{background:var(--surface-base-hover)}
+[data-czek-presets] .ws-choice[aria-pressed=true]{border-color:var(--accent);background:var(--czek-accent-weak)}
+[data-czek-presets] .ws-choice strong{font-weight:500}
+[data-czek-presets] .ws-choice small{display:block;margin-top:2px;font-size:12.5px;line-height:18px;color:var(--text-weak)}
+[data-czek-presets] .ws-link{padding:2px 0;border:0;background:none;color:var(--text-weak);font-size:13px}
+[data-czek-presets] .ws-link:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+[data-czek-presets] .ws-apply{padding:8px 16px;border-radius:8px;background:var(--czek-accent-strong,#c96442);color:#fff;font-size:13.5px;font-weight:500}
+[data-czek-presets] .ws-apply:hover{background:var(--accent)}
+[data-czek-presets] .ws-note{color:var(--text-interactive-base,#e3967c)}
 [data-czek-presets] :is(button,input,textarea,select):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 [data-czek-presets] :is(.ws-note:empty,.ws-links:not(:has(button:not([hidden])))){display:none}
-[data-zdarma-active]{margin:4px 3px 9px!important;flex-wrap:wrap;gap:4px;line-height:22px!important}
-[data-zdarma-active]>span{flex:1;overflow:hidden;text-overflow:ellipsis}
-[data-zdarma-active] [data-czek-bypass]{padding:2px 9px!important;border-radius:8px!important;font-weight:500;line-height:20px}
-[data-zdarma-active] [data-czek-teacher]{position:static!important;margin-left:auto}
-[data-czek-welcome]{display:none!important}
-@container(max-width:530px){[data-czek-presets] .cp-grid,[data-czek-presets] .ws-choices{grid-template-columns:1fr}[data-czek-presets] .cp-head{flex-wrap:wrap}[data-czek-presets] .ws-row{flex-wrap:wrap}}
-@media(max-height:820px){[data-czek-presets] .brand{margin-bottom:10px;font-size:28px}[data-czek-presets] .cp-cell>.cp-opt{height:48px;padding-block:4px}[data-czek-presets] .cp-grid{gap:5px}}
+@container(max-width:600px){[data-czek-presets] :is(.cp-grid,.ws-choices){grid-template-columns:minmax(0,1fr)}[data-czek-presets] .ws-row{flex-wrap:wrap}}
+/* stavový řádek pod kartou promptu: oprávnění, model, pravidla učitele */
+[data-zdarma-active]{display:flex;align-items:center;gap:4px;min-width:0;min-height:26px;margin:4px 2px 0;font-size:12px;line-height:20px;color:var(--text-weak,#a0a0a0)}
+[data-zdarma-active]>[data-czek-now]{flex:1;min-width:0;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+[data-zdarma-active]>button{flex:none;height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:var(--text-weak,#a0a0a0);font:inherit;font-weight:400;cursor:pointer}
+[data-zdarma-active]>button:hover{background:var(--surface-base-hover,rgba(127,127,127,.1));color:var(--text-strong,#eee)}
+[data-zdarma-active]>button:focus-visible{outline:2px solid var(--czek-accent,#d97757);outline-offset:-2px}
+[data-zdarma-active] [data-czek-bypass][aria-pressed="true"]{color:var(--text-interactive-base,#e3967c);font-weight:500}
+[data-zdarma-active] .dot{display:inline-block;width:6px;height:6px;margin-right:7px;border-radius:50%;vertical-align:middle;background:var(--text-weaker,#75736b)}
+[data-zdarma-active] .dot[data-s="live"]{background:#5fae6e;animation:zdarmaPulse 1.6s ease-in-out infinite}
+[data-zdarma-active] .dot[data-s="bad"]{background:#e5534b}
+[data-zdarma-active] [data-czek-full-auto]{margin-right:8px;color:var(--text-interactive-base,#e3967c);font-weight:500}
+@media (prefers-reduced-motion:reduce){[data-zdarma-active] .dot{animation:none!important}}
 `;
 
 function initPresetPicker() {
@@ -571,10 +549,10 @@ function initPresetPicker() {
     const p = list.find((x) => x.agent === cur) || { agent: cur, skills: 0 };
     const ex = extras.map((a) => list.find((x) => x.agent === a)).filter(Boolean);
     const skills = p.skills + ex.reduce((n, x) => n + x.skills, 0);
-    const parts = [`${T('oc.presetActive')} `, el('code', '', p.agent)];
-    if (ex.length) parts.push(` ${T('oc.presetCombined', { names: ex.map((x) => x.name).join(' + ') })}`);
-    parts.push(` · ${skills ? T('oc.presetSkills', { n: skills }) : T('oc.presetAuto')}`);
-    status.replaceChildren(...parts);
+    status.dataset.agent = cur;
+    // výchozí volba to říká sama v seznamu; jméno interního agenta („build“) nikomu nic neřekne
+    if (!skills) { status.textContent = ''; return; }
+    status.replaceChildren(el('b', '', [p.name || p.agent, ...ex.map((x) => x.name)].join(' + ')), ` · ${T('oc.presetSkills', { n: skills })}`);
   }
   const fail = () => { failUntil = Date.now() + 8000; update(); setTimeout(update, 8100); };
 
@@ -730,7 +708,7 @@ function initPresetPicker() {
     const head = el('div', 'cp-head');
     const title=el('div','brand','Czek ');title.append(el('span','','AI'));
     h.append(title);
-    head.append(el('div','cp-title',tx('Choose a skill or start typing','Vyber dovednost nebo začni psát')),btn(tx('Settings','Nastavení'),'ws-link',()=>ipcRenderer.invoke('oc:openSettings','general')));
+    head.append(el('div','cp-title',tx('Describe what you need, or start from one of these.','Napiš, co potřebuješ, nebo začni odsud.')),btn(tx('Settings','Nastavení'),'ws-link',()=>ipcRenderer.invoke('oc:openSettings','general')));
     const grid = el('div', 'cp-grid');
     grid.setAttribute('role', 'radiogroup');
     grid.setAttribute('aria-label', T('oc.presetGroup'));
@@ -802,7 +780,17 @@ function initPresetPicker() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && isNew() && e.target?.closest?.('form')?.contains(promptBox())) sentAt = Date.now(); }, true);
   document.addEventListener('click', (e) => { if (isNew() && e.target?.closest?.('form button[type="submit"], form [data-action="prompt-submit"]')) sentAt = Date.now(); }, true);
   document.addEventListener('submit', () => { if (isNew()) sentAt = Date.now(); }, true);
+  const placeholder = () => {
+    const over = promptBox()?.parentElement?.querySelector(':scope > .pointer-events-none');
+    if (!over) return;
+    // jen běžná nápověda; příkazový režim („Zadejte příkaz…“) zůstává
+    const want = !/^(Zeptejte se|Ask anything)/.test(over.textContent.trim()) ? null
+      : isNew() ? tx('What do you want to do?', 'Co chceš udělat?') : tx('Reply or ask for a change', 'Odpověz nebo popiš další úpravu');
+    if (want === over.getAttribute('data-czek-ph')) return;
+    if (want) over.setAttribute('data-czek-ph', want); else over.removeAttribute('data-czek-ph');
+  };
   const check = () => {
+    placeholder();
     const nowNew = isNew();
     if (nowNew !== wasNew) {
       wasNew = nowNew;
@@ -1067,9 +1055,9 @@ const TEACHER_CSS = `[data-czek-teacher]{position:fixed;z-index:40;display:none;
 [data-czek-teacher] .ct-track{position:relative;flex:none;width:22px;height:12px;border-radius:6px;background:color-mix(in srgb,var(--text-strong,#ededed) 22%,transparent);transition:background-color .16s}
 [data-czek-teacher] .ct-knob{position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:var(--text-strong,#ededed);transition:transform .16s cubic-bezier(.22,1,.36,1)}
 [data-czek-teacher][aria-checked="true"]{color:var(--text-strong,#ededed)}
-[data-czek-teacher][aria-checked="true"] .ct-track{background:#0F8584}
+[data-czek-teacher][aria-checked="true"] .ct-track{background:var(--czek-accent-strong,#c96442)}
 [data-czek-teacher][aria-checked="true"] .ct-knob{transform:translateX(10px);background:#fff}
-[data-czek-teacher].ct-inline{position:static;margin-left:auto;align-self:center;flex:none}
+[data-czek-teacher].ct-inline{position:static;display:inline-flex;gap:7px;margin-left:auto}
 @media (prefers-reduced-motion:reduce){[data-czek-teacher],[data-czek-teacher] *{transition:none}}`;
 
 function initTeacherSwitch() {
@@ -1171,7 +1159,14 @@ body>[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45}
   html:root:is(.czek-fc-open,.czek-br-open) body{margin-right:0!important}
   html :is([data-czek-fc] .fc-grip,[data-czek-br] .br-grip){display:none}
 }
-[data-czek-title-lift]{position:fixed!important;top:var(--czek-title-y)!important;left:var(--czek-title-x)!important;width:var(--czek-title-width)!important;max-width:var(--czek-title-width)!important;transform:none!important;z-index:42;-webkit-app-region:no-drag;app-region:no-drag}`;
+[data-czek-title-lift]{position:fixed!important;top:var(--czek-title-y)!important;left:var(--czek-title-x)!important;width:var(--czek-title-width)!important;max-width:var(--czek-title-width)!important;transform:none!important;z-index:42;padding:0!important;background:none!important;pointer-events:none;-webkit-app-region:no-drag;app-region:no-drag}
+[data-czek-title-lift]>div{height:28px!important;justify-content:flex-start!important}
+[data-czek-title-lift]>div>*{pointer-events:auto}
+/* hlavní plocha má contain:strict → „fixed“ by zůstalo uvnitř ní a ořízlo se; layout a paint proto vynechat */
+main:has([data-czek-title-lift]){contain:size style!important}
+/* nápověda v poli: OpenCode střídá vykané programátorské příklady („Opravte TODO v kódové základně“) */
+[data-czek-ph]{font-size:0!important}
+[data-czek-ph]::after{content:attr(data-czek-ph);font-size:14px;line-height:25.2px}`;
 // Tlačítka czek-ai patří do hlavičky OpenCode do toku (dřív position:fixed → překryla „Nová relace“ a další prvky).
 // Hlavička se překresluje, proto slot hlídá MutationObserver; bez hlavičky zůstane tlačítko plovoucí (záloha).
 const hdrBtns = [];
@@ -1197,8 +1192,11 @@ function syncTitleLane() {
   if (!title) return;
   // The classic grid is 1fr / auto / 1fr: the empty center track can be
   // zero pixels wide. Bound the free space by the *controls*, not that track.
-  const rects = n => n ? [...n.querySelectorAll('button,a,input,[role="tab"],[data-czek-hdr]')].map(e=>e.getBoundingClientRect()).filter(r=>r.width && r.height) : [];
-  const nav = document.querySelector('[data-component="sidebar-nav-desktop"]')?.getBoundingClientRect();
+  // zavřený panel relací a hledání při otevřeném panelu jsou jen visibility:hidden → místo v liště nezabírají
+  const seen = e => getComputedStyle(e).visibility !== 'hidden';
+  const rects = n => n ? [...n.querySelectorAll('button,a,input,[role="tab"],[data-czek-hdr]')].filter(seen).map(e=>e.getBoundingClientRect()).filter(r=>r.width && r.height) : [];
+  const navEl = document.querySelector('[data-component="sidebar-nav-desktop"]');
+  const nav = navEl && seen(navEl) ? navEl.getBoundingClientRect() : null;
   const x = Math.ceil(Math.max(h?.left || 0, nav?.right || 0, ...rects(lane?.previousElementSibling).map(r=>r.right))) + 8;
   const end = Math.min(h?.right || 0, ...[...rects(lane), ...rects(lane?.nextElementSibling)].map(r=>r.left));
   const width = Math.min(540, Math.floor(end - x - 8));
@@ -1758,12 +1756,16 @@ function initBlankWatch() {
 const ACTIVITY_CSS = `
 [data-czek-activity-hidden]{display:none!important}
 [data-czek-activity-quiet]{min-height:1px!important;padding-top:0!important;padding-bottom:0!important}
-[data-czek-activity]{display:flex;align-items:center;gap:8px;max-width:100%;margin:2px 0;padding:4px 7px;border:0;border-radius:6px;background:transparent;color:var(--text-base,#a0a0a0);font:inherit;text-align:start;cursor:pointer}
+/* tišší než odpověď: hlavní je text agenta, akce jsou jen poznámka; text drží levý okraj konverzace */
+[data-czek-activity]{display:inline-flex;align-items:center;gap:8px;max-width:calc(100% + 14px);margin:2px -7px;padding:3px 7px;border:0;border-radius:6px;background:transparent;color:var(--text-weak,#a0a0a0);font:inherit;text-align:start;cursor:pointer}
 [data-czek-activity]:hover{background:var(--surface-base-hover,#2f2f2f);color:var(--text-strong,#eee)}
-[data-czek-activity]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-[data-czek-activity] .czek-activity-name{color:var(--text-strong,#eee);font-weight:550}
-[data-czek-activity] .czek-activity-arrow{font-size:14px;line-height:1}
-[data-czek-activity][aria-expanded=true] .czek-activity-arrow{transform:rotate(90deg)}
+[data-czek-activity]:focus-visible{outline:2px solid var(--czek-accent,#d97757);outline-offset:0}
+[data-czek-activity] .czek-activity-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-czek-activity][data-live] .czek-activity-name{color:var(--text-base,#c2c0b6)}
+[data-czek-activity] .czek-activity-count{flex:none;font-variant-numeric:tabular-nums}
+[data-czek-activity] .czek-activity-count:empty{display:none}
+[data-czek-activity] .czek-activity-arrow{flex:none;width:6px;height:6px;margin:0 3px 0 1px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);opacity:.7}
+[data-czek-activity][aria-expanded=true] .czek-activity-arrow{transform:translateY(-1px) rotate(45deg)}
 `;
 const TOOL_ROW = '[data-component="tool-part-wrapper"]';
 const ASSISTANT_TIMELINE = '[data-slot="session-turn-assistant-content"]';
@@ -1800,12 +1802,28 @@ function initActivities() {
     shell: tx('Running commands', 'Spouštím příkazy'),
     web: tx('Working in the browser', 'Pracuji v prohlížeči'),
     tools: tx('Using tools', 'Pracuji s nástroji'),
-    mixed: tx('Actions', 'Akce'),
+    mixed: tx('Working', 'Pracuji'),
   };
   const rendered = new Map();
   const expanded = new Set();
   const locales = new Intl.PluralRules(PREFS.lang === 'cs' ? 'cs' : 'en');
   const labelCount = (n) => n + ' ' + tx(n === 1 ? 'action' : 'actions', ({one:'akce',few:'akce',other:'akcí'})[locales.select(n)]);
+  // Hotová skupina říká, co se stalo („upraveny 3 soubory, spuštěno 5 příkazů“), ne že se to pořád děje.
+  const DONE = {
+    ui: [['1 UI edit','# UI edits'],{one:'1 úprava vzhledu',few:'# úpravy vzhledu',other:'# úprav vzhledu'}],
+    files: [['1 file edit','# file edits'],{one:'1 úprava souboru',few:'# úpravy souborů',other:'# úprav souborů'}],
+    checks: [['1 check','# checks'],{one:'1 kontrola',few:'# kontroly',other:'# kontrol'}],
+    shell: [['ran 1 command','ran # commands'],{one:'spuštěn 1 příkaz',few:'spuštěny # příkazy',other:'spuštěno # příkazů'}],
+    web: [['1 browser step','# browser steps'],{one:'1 krok v prohlížeči',few:'# kroky v prohlížeči',other:'# kroků v prohlížeči'}],
+    tools: [['used 1 tool','used # tools'],{one:'použit 1 nástroj',few:'použity # nástroje',other:'použito # nástrojů'}],
+  };
+  const doneText = (kinds) => {
+    const text = Object.keys(DONE).filter(k => kinds.get(k)).map(k => {
+      const n = kinds.get(k), [en, cs] = DONE[k];
+      return tx(en[n === 1 ? 0 : 1], cs[locales.select(n)] || cs.other).replace('#', n);
+    }).join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
   const setGroup = (group) => {
     const open = expanded.has(group.id);
     group.button.setAttribute('aria-expanded', String(open));
@@ -1814,19 +1832,20 @@ function initActivities() {
       if (nativeSlot && row !== group.items[0].row) nativeSlot.toggleAttribute('data-czek-activity-quiet', !open);
     }
   };
-  const titleFor = (group, kind) => {
+  const titleFor = (group, kinds) => {
     const active = group.items.some(({row}) => row.querySelector('[data-run="true"], [data-component="tool-status-title"][data-active=true]'));
-    const count = labelCount(group.items.length) + (active ? ' · ' + tx('running','probíhá') : '');
-    const text = labels[kind] || labels.mixed;
+    const count = active && group.items.length > 1 ? labelCount(group.items.length) : '';
+    const text = active ? labels[kinds.size === 1 ? [...kinds.keys()][0] : 'mixed'] : doneText(kinds);
+    group.button.toggleAttribute('data-live', active);
     if (group.label.textContent !== text) group.label.textContent = text;
     if (group.count.textContent !== count) group.count.textContent = count;
   };
   const addGroup = (first) => {
     const button = el('button');
     button.type = 'button'; button.setAttribute('data-czek-activity','');
-    const arrow = el('span','czek-activity-arrow','›'); arrow.setAttribute('aria-hidden','true');
-    const label = el('span','czek-activity-name'), count = el('span');
-    button.append(arrow,label,count);
+    const arrow = el('span','czek-activity-arrow'); arrow.setAttribute('aria-hidden','true');
+    const label = el('span','czek-activity-name'), count = el('span','czek-activity-count');
+    button.append(label,count,arrow);
     const group = { button,label,count,items:[],id:null };
     button.addEventListener('click', () => {
       if (expanded.has(group.id)) expanded.delete(group.id);
@@ -1862,7 +1881,7 @@ function initActivities() {
     const quiet = new Set();
     for (const [parent, items] of timelines) {
       let run = [];
-      let kinds = new Set();
+      let kinds = new Map(); // druh → počet
       const flush = () => {
         if (!run.length) return;
         const first = run[0].row;
@@ -1870,7 +1889,7 @@ function initActivities() {
         group.items = run;
         group.id = first.dataset.timelinePartId || first;
         if (group.button.nextElementSibling !== first) first.before(group.button);
-        titleFor(group, kinds.size === 1 ? [...kinds][0] : 'mixed');
+        titleFor(group, kinds);
         setGroup(group);
         seen.add(first);
         for (const { row, nativeSlot } of run) {
@@ -1878,7 +1897,7 @@ function initActivities() {
           if (row !== first && nativeSlot) quiet.add(nativeSlot);
         }
         run = [];
-        kinds = new Set();
+        kinds = new Map();
       };
       for (const slot of [...parent.children]) {
         if (slot.hasAttribute('data-czek-activity')) continue;
@@ -1887,7 +1906,7 @@ function initActivities() {
           const next = activityKind(item.row);
           if (!next) { flush(); continue; } // errors, permissions, questions stay visible
           run.push(item);
-          kinds.add(next);
+          kinds.set(next, (kinds.get(next) || 0) + 1);
           continue;
         }
         // Only split the single box on visible content (e.g. assistant text, user message), not empty step wrappers.

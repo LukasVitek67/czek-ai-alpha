@@ -542,6 +542,7 @@ const CHATS_CSS = `
 [data-czek-chats] [data-czek-chat-options], [data-czek-chats] [data-czek-context] {
   flex: 0 0 28px; height: 28px; border-radius: 6px; font-size: 17px;
 }
+[data-czek-chat-row]:not(:hover, :focus-within) [data-czek-chat-options]:not([aria-expanded="true"]) { opacity: 0; }
 [data-czek-chat-options]:hover, [data-czek-context]:hover { background: var(--surface-base-hover) !important; }
 [data-czek-foot] { display: flex; align-items: center; gap: 4px; }
 [data-czek-chats] [data-czek-foot] [data-czek-profile] { flex: 1; min-width: 0; }

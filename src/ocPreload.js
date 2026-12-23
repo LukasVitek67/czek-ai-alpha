@@ -36,7 +36,10 @@ try {
   }
 } catch {}
 
+let bypassPermissionNotices = PREFS.bypassPermissionNotices === true;
+ipcRenderer.on('oc:bypass-permission-notices', (_event, on) => { bypassPermissionNotices = on === true; });
 contextBridge.exposeInMainWorld('__ZDARMA__', {
+  bypassPermissionNotices: () => bypassPermissionNotices,
   /** @returns {Promise<string|string[]|null>} */
   pickFolder: (opts) => ipcRenderer.invoke('oc:pickFolder', { title: String(opts?.title || ''), multiple: !!opts?.multiple }),
   openSettings: (page) => ipcRenderer.invoke('oc:openSettings', page || 'providers'),
@@ -1162,7 +1165,13 @@ body>[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45}
 [data-czek-fc-btn]{order:2;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 [data-czek-fc-btn]:hover,[data-czek-fc-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
 [data-czek-fc-btn][aria-pressed="true"]{background:color-mix(in srgb,var(--czek-accent,#d97757) 22%,var(--surface-raised-base,#1c1c1c));box-shadow:0 0 0 1px color-mix(in srgb,var(--czek-accent,#d97757) 55%,transparent)}
-html.czek-fc-open body>[data-czek-fc-btn]{display:none}`;
+[data-czek-fc],[data-czek-br]{top:var(--czek-tools-top,48px)!important;-webkit-app-region:no-drag}
+@media (width < 720px){
+  html:root :is([data-czek-fc],[data-czek-br]){width:100%;min-width:0;max-width:none}
+  html:root:is(.czek-fc-open,.czek-br-open) body{margin-right:0!important}
+  html :is([data-czek-fc] .fc-grip,[data-czek-br] .br-grip){display:none}
+}
+[data-czek-title-lift]{position:fixed!important;top:var(--czek-title-y)!important;left:var(--czek-title-x)!important;width:var(--czek-title-width)!important;max-width:var(--czek-title-width)!important;transform:none!important;z-index:42;-webkit-app-region:no-drag;app-region:no-drag}`;
 // Tlačítka czek-ai patří do hlavičky OpenCode do toku (dřív position:fixed → překryla „Nová relace“ a další prvky).
 // Hlavička se překresluje, proto slot hlídá MutationObserver; bez hlavičky zůstane tlačítko plovoucí (záloha).
 const hdrBtns = [];
@@ -1174,6 +1183,32 @@ function headerSlotPlace() {
   const classic = document.querySelector('header > div.grid > div:last-child > div');
   if (classic) return { row: classic, ref: (kids) => kids[0] || null };
   return null;
+}
+// Keep the native session title (including rename/menu handlers) in the unused
+// classic titlebar lane. Narrow or populated lanes keep the original layout.
+function syncTitleLane() {
+  const root = document.documentElement;
+  const slot = headerSlotPlace();
+  const header = slot?.row.closest('header');
+  const h = header?.getBoundingClientRect();
+  const title = document.querySelector('[data-session-title]');
+  const lane = header?.querySelector(':scope > div.grid > div:nth-child(2)');
+  if (h?.height) root.style.setProperty('--czek-tools-top', Math.ceil(h.bottom) + 'px');
+  if (!title) return;
+  // The classic grid is 1fr / auto / 1fr: the empty center track can be
+  // zero pixels wide. Bound the free space by the *controls*, not that track.
+  const rects = n => n ? [...n.querySelectorAll('button,a,input,[role="tab"],[data-czek-hdr]')].map(e=>e.getBoundingClientRect()).filter(r=>r.width && r.height) : [];
+  const nav = document.querySelector('[data-component="sidebar-nav-desktop"]')?.getBoundingClientRect();
+  const x = Math.ceil(Math.max(h?.left || 0, nav?.right || 0, ...rects(lane?.previousElementSibling).map(r=>r.right))) + 8;
+  const end = Math.min(h?.right || 0, ...[...rects(lane), ...rects(lane?.nextElementSibling)].map(r=>r.left));
+  const width = Math.min(540, Math.floor(end - x - 8));
+  if (!h || !lane || width < 140 || !title.getBoundingClientRect().height) {
+    title.removeAttribute('data-czek-title-lift'); return;
+  }
+  root.style.setProperty('--czek-title-y', Math.max(h.top, h.top + (h.height - title.offsetHeight)/2) + 'px');
+  root.style.setProperty('--czek-title-x', x + 'px');
+  root.style.setProperty('--czek-title-width', width + 'px');
+  title.setAttribute('data-czek-title-lift','');
 }
 function placeHeaderBtns() {
   const at = headerSlotPlace();
@@ -1189,10 +1224,40 @@ let hdrQueued = false;
 function headerBtn(btn) {
   hdrBtns.push(btn); placeHeaderBtns();
   if (hdrBtns.length > 1) return;
+  requestAnimationFrame(syncTitleLane); addEventListener('resize', syncTitleLane);
+  // Opening a dock changes the header width without inserting DOM or resizing the window.
+  new MutationObserver(() => requestAnimationFrame(syncTitleLane))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(() => {
     if (hdrQueued) return; hdrQueued = true;
-    requestAnimationFrame(() => { hdrQueued = false; const at = headerSlotPlace(); const s = at?.row.querySelector(':scope > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });
+    requestAnimationFrame(() => { hdrQueued = false; syncTitleLane(); const at = headerSlotPlace(); const s = at?.row.querySelector(':scope > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });
   }).observe(document.body, { childList: true, subtree: true });
+}
+
+// Delegate to OpenCode's PTY toggle: no second terminal, synthetic shortcut, or shell IPC.
+function initTerminalControl() {
+  const selector = 'button[aria-controls="terminal-panel"][aria-expanded]:not([data-czek-terminal])';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = document.documentElement.lang?.startsWith('en') ? 'Terminal' : 'Termin\u00e1l';
+  btn.setAttribute('data-czek-terminal','');
+  btn.setAttribute('aria-controls','terminal-panel');
+  btn.style.cssText = 'order:3;flex:none;height:26px;padding:0 10px;border:1px solid var(--border-weak-base,#555);border-radius:7px;background:var(--surface-raised-base,#222);color:var(--text-strong,#eee);font:500 12px system-ui;cursor:pointer';
+  const native = () => document.querySelector(selector);
+  const sync = () => {
+    const target = native();
+    const disabled = !target || target.disabled;
+    if (btn.disabled !== disabled) btn.disabled = disabled;
+    if (btn.hidden !== !target) btn.hidden = !target;
+    const value = target?.getAttribute('aria-expanded') === 'true' ? 'true' : 'false';
+    if (btn.getAttribute('aria-expanded') !== value) btn.setAttribute('aria-expanded', value);
+  };
+  btn.addEventListener('click', () => { const target = native(); if (target && !target.disabled) target.click(); sync(); });
+  headerBtn(btn);
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; sync(); }); } })
+    .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-controls','aria-expanded','disabled']});
+  sync();
 }
 
 // Okno bez horní lišty (src/winFrame.js): systémová tlačítka mají barvu toho, co je pod nimi (hlavička, nastavení, panel).
@@ -1244,8 +1309,10 @@ function initFigcraftDock() {
   document.head.append(style);
   const W_KEY = 'czek-fc-w';
   let w = 0; try { w = Number(localStorage.getItem(W_KEY)) || 0; } catch {}
-  const setW = (px) => { w = Math.max(360, Math.min(innerWidth - 360, Math.round(px))); document.documentElement.style.setProperty('--czek-fc-w', w + 'px'); };
-  setW(w || innerWidth * 0.55);
+  const fitW = (px) => Math.max(360, Math.min(innerWidth - 360, Math.round(px)));
+  const layoutW = () => document.documentElement.style.setProperty('--czek-fc-w', fitW(w || innerWidth * 0.55) + 'px');
+  const setW = (px) => { w = fitW(px); layoutW(); };
+  layoutW();
   const dock = el('div'); dock.setAttribute('data-czek-fc', '');
   const bar = el('div', 'fc-bar');
   const title = el('b', '', T('oc.fcTitle'));
@@ -1255,52 +1322,74 @@ function initFigcraftDock() {
   const grip = el('div', 'fc-grip');
   dock.append(grip, bar, body);
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-fc-btn', ''); btn.setAttribute('aria-pressed', 'false'); btn.textContent = T('oc.fcTitle'); btn.title = T('oc.fcBtnTitle');
-  document.body.append(dock); headerBtn(btn);
-  let frame = null; let url = null;
+  document.body.append(dock); headerBtn(btn); initTerminalControl();
+  const root = document.documentElement;
+  const isOpen = () => root.classList.contains('czek-fc-open');
+  let frame = null; let url = null; let version = 0; let loadedTimer = null;
   const mount = (u) => {
     if (!u) return;
     url = u;
-    if (frame && frame.src === u) return;
-    frame = document.createElement('iframe');
-    frame.title = T('oc.fcTitle');
-    frame.allow = 'clipboard-read; clipboard-write; fullscreen';
-    frame.addEventListener('load', () => { let n = 0; const t = setInterval(() => { ipcRenderer.invoke('fc:loaded').catch(() => {}); if (++n > 40) clearInterval(t); }, 1500); });
-    frame.src = u;
-    body.replaceWith(frame);
+    if (frame?.getAttribute('src') === u) return;
+    if (loadedTimer !== null) { clearInterval(loadedTimer); loadedTimer = null; }
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.title = T('oc.fcTitle');
+      frame.allow = 'clipboard-read; clipboard-write; fullscreen';
+      frame.addEventListener('load', () => {
+        if (loadedTimer !== null) clearInterval(loadedTimer);
+        let n = 0;
+        loadedTimer = setInterval(() => {
+          ipcRenderer.invoke('fc:loaded').catch(() => {});
+          if (++n > 40) { clearInterval(loadedTimer); loadedTimer = null; }
+        }, 1500);
+      });
+      frame.src = u;
+      body.replaceWith(frame);
+    } else frame.src = u;
   };
   const open = async (u) => {
-    // Let the browser dock observer call hide() so IPC and aria-pressed agree.
-    document.documentElement.classList.add('czek-fc-open');
+    const request = ++version;
+    root.classList.add('czek-fc-open');
     btn.setAttribute('aria-pressed', 'true');
-    mount(u || url || await ipcRenderer.invoke('fc:url').catch(() => null));
-    if (!url) body.textContent = T('oc.fcDownloading');
+    if (u || url) { mount(u || url); return; }
+    const resolved = await ipcRenderer.invoke('fc:url').catch(() => null);
+    if (version !== request || !isOpen()) return;
+    if (resolved) mount(resolved);
+    else body.textContent = T('oc.fcDownloading');
   };
-  const hide = () => { document.documentElement.classList.remove('czek-fc-open'); btn.setAttribute('aria-pressed', 'false'); };
-  btn.addEventListener('click', () => (document.documentElement.classList.contains('czek-fc-open') ? hide() : open()));
-  close.addEventListener('click', hide);
-  new MutationObserver(() => {
-    const on = String(document.documentElement.classList.contains('czek-fc-open'));
-    if (btn.getAttribute('aria-pressed') !== on) btn.setAttribute('aria-pressed', on);
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  const hide = () => { ++version; root.classList.remove('czek-fc-open'); btn.setAttribute('aria-pressed', 'false'); };
+  btn.setAttribute('aria-pressed', 'false');
+  btn.addEventListener('click', () => (isOpen() ? hide() : open()));
+  close.addEventListener('click', () => { hide(); btn.focus(); });
   ipcRenderer.on('fc:show', (_e, u) => open(u));
-  ipcRenderer.on('fc:toggle', (_e, u) => (document.documentElement.classList.contains('czek-fc-open') ? hide() : open(u)));
-  ipcRenderer.on('fc:url', (_e, u) => { if (document.documentElement.classList.contains('czek-fc-open')) mount(u); else url = u; });
+  ipcRenderer.on('fc:toggle', (_e, u) => (isOpen() ? hide() : open(u)));
+  ipcRenderer.on('fc:url', (_e, u) => {
+    if (!u) return;
+    ++version;
+    if (isOpen()) mount(u); else url = u;
+  });
   ipcRenderer.on('fc:error', (_e, msg) => { if (!frame) body.textContent = T('oc.fcError', { err: String(msg || '') }); });
+  let dragging = false;
   grip.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    if (dragging || e.button !== 0) return;
+    const id = e.pointerId;
+    try { grip.setPointerCapture(id); } catch { return; }
+    e.preventDefault(); dragging = true;
     if (frame) frame.style.pointerEvents = 'none';
-    const mv = (m) => setW(innerWidth - m.clientX);
-    const up = () => {
+    const endEvents = ['pointerup', 'pointercancel', 'lostpointercapture'];
+    const mv = (m) => { if (m.pointerId === id) setW(innerWidth - m.clientX); };
+    const finish = (m) => {
+      if (m.pointerId !== id) return;
       grip.removeEventListener('pointermove', mv);
-      grip.removeEventListener('pointerup', up);
-      grip.removeEventListener('lostpointercapture', up);
+      for (const type of endEvents) grip.removeEventListener(type, finish);
+      dragging = false;
       if (frame) frame.style.pointerEvents = '';
       try { localStorage.setItem(W_KEY, String(w)); } catch {}
     };
-    grip.addEventListener('lostpointercapture', up);
-    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointermove', mv);
+    for (const type of endEvents) grip.addEventListener(type, finish);
   });
-  addEventListener('resize', () => setW(w));
+  addEventListener('resize', layoutW);
 }
 
 // ------------------------------------------------------------ Prohlížeč pro agenta (src/browserMain.js)
@@ -1340,7 +1429,7 @@ body>[data-czek-br-btn]{position:fixed;top:12px;right:var(--czek-br-btn-r,140px)
 [data-czek-br-btn]:hover,[data-czek-br-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
 [data-czek-br-btn][aria-pressed="true"]{background:color-mix(in srgb,var(--czek-accent,#d97757) 22%,var(--surface-raised-base,#1c1c1c));box-shadow:0 0 0 1px color-mix(in srgb,var(--czek-accent,#d97757) 55%,transparent)}
 [data-czek-br] .br-done[hidden]{display:none}
-html.czek-br-open body>[data-czek-br-btn],html.czek-fc-open body>[data-czek-br-btn]{display:none}`;
+`;
 function initBrowserDock() {
   if (window.__CZEK_WEB__) return; // webový most (VS Code): nativní view tam není
   const style = document.createElement('style');
@@ -1349,8 +1438,10 @@ function initBrowserDock() {
   const root = document.documentElement;
   const W_KEY = 'czek-br-w';
   let w = 0; try { w = Number(localStorage.getItem(W_KEY)) || 0; } catch {}
-  const setW = (px) => { w = Math.max(360, Math.min(innerWidth - 360, Math.round(px))); root.style.setProperty('--czek-br-w', w + 'px'); };
-  setW(w || innerWidth * 0.48);
+  const fitW = (px) => Math.max(360, Math.min(innerWidth - 360, Math.round(px)));
+  const layoutW = () => root.style.setProperty('--czek-br-w', fitW(w || innerWidth * 0.48) + 'px');
+  const setW = (px) => { w = fitW(px); layoutW(); };
+  layoutW();
   const dock = el('div'); dock.setAttribute('data-czek-br', '');
   const bar = el('div', 'br-bar');
   const mk = (txt, title) => { const b = el('button', 'br-b', txt); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); return b; };
@@ -1401,7 +1492,7 @@ function initBrowserDock() {
     if (!document.execCommand('insertText', false, pre + text)) { pb.append(document.createTextNode(pre + text)); pb.dispatchEvent(new InputEvent('input', { bubbles: true })); }
     return true;
   };
-  const toAgent = (text) => { window.dispatchEvent(new CustomEvent('czek:preset', { detail: { agent: 'web-design' } })); setTimeout(() => insertPrompt(text), 400); };
+  const toAgent = (text, isCurrent = () => true) => { window.dispatchEvent(new CustomEvent('czek:preset', { detail: { agent: 'web-design' } })); setTimeout(() => { if (isCurrent()) insertPrompt(text); }, 400); };
   const frBuild = () => { if (frCur) toAgent(T('oc.frBuildBrief', { title: frCur.title, url: frCur.url, preview: frCur.preview ? ` – ${T('oc.frPreviewAt')} ${frCur.preview}` : '' })); };
   const frLoggedIn = () => frAuth.status === 'connected';
   // proužek „otevřel jsem to v tvém prohlížeči“ (stejné místo jako předání, bez tlačítka), sám za minutu zmizí
@@ -1439,7 +1530,7 @@ function initBrowserDock() {
     if (frCur.kind === 'page' && frCur.remix && frLoggedIn()) { ipcRenderer.invoke('open:external', frCur.remix); notice(T('oc.frRemixOut')); return; }
     if (frCur.kind !== 'list') frBuild();
   });
-  window.addEventListener('czek:br-open', (e) => { const u = e.detail?.url; if (!/^https:\/\//.test(u || '')) return; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); });
+  window.addEventListener('czek:br-open', (e) => { const u = e.detail?.url; if (!/^https:\/\//.test(u || '')) return; ++addressIntent; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); });
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-br-btn', ''); btn.setAttribute('aria-pressed', 'false'); btn.textContent = T('oc.brTitle'); btn.title = T('oc.brBtnTitle');
   document.body.append(dock); headerBtn(btn);
   const fcBtn = () => document.querySelector('[data-czek-fc-btn]');
@@ -1451,11 +1542,18 @@ function initBrowserDock() {
     const r = view.getBoundingClientRect();
     ipcRenderer.send('br:rect', { open: true, x: r.left, y: r.top, w: r.width, h: r.height });
   };
-  const open = () => { root.classList.remove('czek-fc-open'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); report(); setTimeout(report, 32); requestAnimationFrame(() => requestAnimationFrame(report)); };
-  const hide = () => { root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
+  let browserStateVersion = 0;
+  let addressIntent = 0;
+  let submittingAddress = false;
+  const syncAddress = (s = frLast) => {
+    url.value = s?.url && s.url !== 'about:blank' ? s.url : '';
+  };
+  url.addEventListener('blur', () => { if (!submittingAddress) syncAddress(); });
+  const open = () => { ++browserStateVersion; root.classList.remove('czek-fc-open'); fcBtn()?.setAttribute('aria-pressed', 'false'); root.classList.add('czek-br-open'); btn.setAttribute('aria-pressed', 'true'); requestAnimationFrame(() => requestAnimationFrame(report)); };
+  const hide = () => { ++browserStateVersion; ++addressIntent; root.classList.remove('czek-br-open'); btn.setAttribute('aria-pressed', 'false'); report(); };
   const apply = (s) => {
     if (!s) return;
-    if (document.activeElement !== url) url.value = s.url && s.url !== 'about:blank' ? s.url : '';
+    if (document.activeElement !== url) syncAddress(s);
     view.textContent = s.url && s.url !== 'about:blank' ? '' : T('oc.brEmpty');
     const wasFr = !!frCur;
     frLast = s;
@@ -1483,54 +1581,75 @@ function initBrowserDock() {
     strip();
     reload.textContent = s.loading ? '\u00b7\u00b7\u00b7' : '\u21bb';
   };
+  btn.setAttribute('aria-pressed', 'false');
   btn.addEventListener('click', () => {
     if (isOpen()) { hide(); return; }
     open();
-    ipcRenderer.invoke('br:state').then(apply).catch(() => {});
+    const version = browserStateVersion;
+    ipcRenderer.invoke('br:state').then((state) => {
+      if (isOpen() && version === browserStateVersion) apply(state);
+    }).catch(() => {});
   });
-  close.addEventListener('click', hide);
-  let wasBrOpen = false;
-  new MutationObserver(() => {
-    const on = isOpen();
-    const pressed = String(on);
-    if (btn.getAttribute('aria-pressed') !== pressed) btn.setAttribute('aria-pressed', pressed);
-    if (wasBrOpen && !on) report();
-    wasBrOpen = on;
-  }).observe(root, { attributes: true, attributeFilter: ['class'] });
-  back.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'back' }));
-  reload.addEventListener('click', () => ipcRenderer.send('br:nav', { type: 'reload' }));
+  close.addEventListener('click', () => { hide(); btn.focus(); });
+  back.addEventListener('click', () => { ++addressIntent; ipcRenderer.send('br:nav', { type: 'back' }); });
+  reload.addEventListener('click', () => { ++addressIntent; ipcRenderer.send('br:nav', { type: 'reload' }); });
   url.addEventListener('keydown', async (e) => {
-    if (e.key !== 'Enter') return; let u = url.value.trim(); if (!u) return; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; url.blur();
+    // Let the input method handle its key, including a final VK_PROCESSKEY.
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      syncAddress();
+      return;
+    }
+    if (e.key !== 'Enter') return;
+    const draft = url.value;
+    let u = draft.trim();
+    if (!u || !isOpen()) return;
+    const intent = ++addressIntent;
+    const route = location.pathname;
+    const isCurrent = () => intent === addressIntent && isOpen() && route === location.pathname;
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    // Leave the submitted address visible until the browser reports navigation.
+    submittingAddress = true;
+    try { url.blur(); } finally { submittingAddress = false; }
     // adresa Framer projektu z prohlížeče uživatele: panel přihlášený není → rovnou zadání pro agenta (Framer MCP)
     if (/^https:\/\/(www\.)?framer\.com\/projects\/[^/]+/i.test(u)) {
       const r = await ipcRenderer.invoke('fr:status', curDir()).catch(() => null);
-      if (r?.status === 'connected') { notice(''); toAgent(T('oc.frEditBrief', { url: u })); return; }
+      if (!isCurrent()) return;
+      if (r?.status === 'connected') {
+        if (document.activeElement !== url && url.value === draft) syncAddress();
+        notice(''); toAgent(T('oc.frEditBrief', { url: u }), isCurrent); return;
+      }
     }
     ipcRenderer.send('br:nav', { type: 'url', url: u });
   });
   done.addEventListener('click', () => ipcRenderer.send('br:done'));
   ipcRenderer.on('br:show', (_e, s) => { open(); apply(s); });
-  ipcRenderer.on('br:state', (_e, s) => apply(s));
+  ipcRenderer.on('br:state', (_e, s) => { if (s) { ++browserStateVersion; apply(s); } });
   ipcRenderer.on('br:external', () => notice(T('oc.brExternal')));
   // „Pokračovat přes Google“ na Frameru v panelu → rovnou přihlášení účtu v prohlížeči
   ipcRenderer.on('br:framer-login', () => frSignIn());
   // plátno a prohlížeč sdílí pravý okraj: otevření plátna prohlížeč zavře
   new MutationObserver(() => { if (root.classList.contains('czek-fc-open') && isOpen()) hide(); placeBtn(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   grip.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; report();
-    const mv = (m) => setW(innerWidth - m.clientX);
-    const up = () => {
+    if (dragging || e.button !== 0) return;
+    const id = e.pointerId;
+    try { grip.setPointerCapture(id); } catch { return; }
+    e.preventDefault(); dragging = true; report();
+    const endEvents = ['pointerup', 'pointercancel', 'lostpointercapture'];
+    const mv = (m) => { if (m.pointerId === id) setW(innerWidth - m.clientX); };
+    const finish = (m) => {
+      if (m.pointerId !== id) return;
       grip.removeEventListener('pointermove', mv);
-      grip.removeEventListener('pointerup', up);
-      grip.removeEventListener('lostpointercapture', up);
+      for (const type of endEvents) grip.removeEventListener(type, finish);
       dragging = false;
       try { localStorage.setItem(W_KEY, String(w)); } catch {}
       report();
     };
-    grip.addEventListener('lostpointercapture', up);
-    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointermove', mv);
+    for (const type of endEvents) grip.addEventListener(type, finish);
   });
-  addEventListener('resize', () => { setW(w); report(); });
+  addEventListener('resize', () => { layoutW(); report(); });
   new ResizeObserver(() => report()).observe(view);
   setTimeout(placeBtn, 500); setTimeout(placeBtn, 3000);
 }

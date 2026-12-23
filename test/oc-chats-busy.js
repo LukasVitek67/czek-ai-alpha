@@ -5,18 +5,18 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../src/ocChats.js'), 'utf8');
-const start = source.search(/^  const (?:isBusy|fill) = /m);
+const start = source.search(/^  (?:let showOlder = |const (?:isBusy|fill) = )/m);
 const end = source.indexOf('  const setSide = ', start);
 assert.ok(start >= 0 && end > start);
 function el(tag, attrs, ...kids) {
   return {
-    attrs: { ...attrs }, children: kids, append(...nodes) { this.children.push(...nodes); },
-    setAttribute(k, v) { this.attrs[k] = v; },
+    attrs: { ...attrs }, children: kids, append(...nodes) { for(const node of nodes)node.parentElement=this; this.children.push(...nodes); }, remove() { const kids=this.parentElement.children; kids.splice(kids.indexOf(this),1); },
+    setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {},
   };
 }
 const add = el('a');
 add.querySelector = () => ({});
-const list = { updates: 0, replaceChildren(...nodes) { this.nodes = nodes; this.updates++; } };
+const list = { contains: () => false, updates: 0, replaceChildren(...nodes) { this.nodes = nodes; this.updates++; } };
 const root = {
   querySelectorAll: () => [],
   querySelector: s => s === '[data-czek-new]' ? add : list,
@@ -24,11 +24,11 @@ const root = {
 const busy = { abc: { type: 'idle' } };
 const fill = vm.runInNewContext(source.slice(start, end) + '\nfill;', {
   here: () => ({ dir: '/project', id: 'abc' }),
-  view: 'chats', chats: [{ id: 'abc', directory: '/project', title: 'Chat', time: { updated: Date.now() } }],
-  busy, T: {}, el, folder: s => s, b64: s => Buffer.from(s).toString('base64url'),
+  document: { activeElement: null }, menuButton: null, tx: s => s, view: 'chats', chats: [{ id: 'abc', directory: '/project', title: 'Chat', time: { updated: Date.now() } }],
+  busy, busyDir: '/project', busyUntil: 15_000, performance: { now: () => 0 }, T: {}, el, folder: s => s, b64: s => Buffer.from(s).toString('base64url'),
 });
-const hasIndicator = () => list.nodes.some(node =>
-  node.children.some(child => child && child.attrs && Object.hasOwn(child.attrs, 'data-czek-busy')));
+const hasBadge = node => Boolean(node?.attrs && Object.hasOwn(node.attrs, 'data-czek-busy')) || Boolean(node?.children?.some(hasBadge));
+const hasIndicator = () => list.nodes.some(hasBadge);
 
 fill(root);
 assert.equal(hasIndicator(), false);
@@ -44,7 +44,7 @@ assert.equal(hasIndicator(), false, 'explicit busy → idle must remove the acti
 
 function calendarGroups(now, datedChats) {
   function FixedDate(...args) { return new Date(...(args.length ? args : [now])); }
-  const sidebar = { replaceChildren(...nodes) { this.nodes = nodes; } };
+  const sidebar = { contains: () => false, replaceChildren(...nodes) { this.nodes = nodes; } };
   const button = el('a');
   button.querySelector = () => ({});
   const container = {
@@ -53,14 +53,14 @@ function calendarGroups(now, datedChats) {
   };
   const paint = vm.runInNewContext(source.slice(start, end) + '\nfill;', {
     Date: FixedDate, here: () => ({ dir: '/project', id: '' }),
-    view: 'chats', chats: datedChats.map(([id, instant]) => ({
+    document: { activeElement: null }, menuButton: null, tx: s => s, view: 'chats', chats: datedChats.map(([id, instant]) => ({
       id, title: id, directory: '/project', time: { updated: Date.parse(instant) },
     })),
-    busy: {}, T: { today: 'Today', yesterday: 'Yesterday', week: 'Last 7 days', older: 'Older' },
+    busy: {}, busyDir: '/project', busyUntil: 15_000, performance: { now: () => 0 }, T: { today: 'Today', yesterday: 'Yesterday', week: 'Last 5 days', older: 'Older', showMore: 'Show older', showLess: 'Show less' },
     el, folder: s => s, b64: s => Buffer.from(s).toString('base64url'),
   });
   paint(container);
-  return sidebar.nodes.map(node => node.children[0]?.children?.[0] ?? node.children[0]);
+  return sidebar.nodes.map(node => node.children[0]?.children?.[0]?.children?.[0] ?? node.children[0]);
 }
 
 const prevTz = process.env.TZ;
@@ -74,14 +74,14 @@ try {
     ['saturday 23:30', '2026-03-28T22:30:00Z'],
     ['tuesday midnight', '2026-03-23T23:00:00Z'],
     ['monday 23:59', '2026-03-23T22:59:00Z'],
-  ]), ['Today', 'monday midnight', 'Yesterday', 'sunday midnight', 'Last 7 days', 'saturday 23:30', 'tuesday midnight', 'Older', 'monday 23:59']);
+  ]), ['Today', 'monday midnight', 'Yesterday', 'sunday midnight', 'Last 5 days', 'saturday 23:30', 'Show older (2)']);
   assert.deepEqual(calendarGroups('2026-10-26T12:00:00Z', [
     ['sunday 00:30', '2026-10-24T22:30:00Z'],
     ['sunday midnight', '2026-10-24T22:00:00Z'],
     ['saturday 23:59', '2026-10-24T21:59:00Z'],
     ['tuesday midnight', '2026-10-19T22:00:00Z'],
     ['monday 23:59', '2026-10-19T21:59:00Z'],
-  ]), ['Yesterday', 'sunday 00:30', 'sunday midnight', 'Last 7 days', 'saturday 23:59', 'tuesday midnight', 'Older', 'monday 23:59']);
+  ]), ['Yesterday', 'sunday 00:30', 'sunday midnight', 'Last 5 days', 'saturday 23:59', 'Show older (2)']);
 } finally {
   if (prevTz === undefined) delete process.env.TZ;
   else process.env.TZ = prevTz;

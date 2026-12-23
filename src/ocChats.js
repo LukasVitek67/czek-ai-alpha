@@ -32,25 +32,54 @@ function page(T) {
   let view = localStorage.getItem(VIEW) === 'folders' ? 'folders' : 'chats';
   let chats = [];
   let busy = {};
+  let busyDir = '';
+  let busyUntil = 0;
   let loadedAt = 0;
   let loadedPath = '';
-  let loading = false;
+  let loading = null;
 
   const load = async () => {
-    if (loading) return;
-    loading = true;
+    const { dir } = here();
+    if (loading?.dir === dir) return;
+    const previous = loading;
+    const task = { dir, controller: new AbortController() };
+    loading = task;
+    if (previous) {
+      clearTimeout(previous.deadline);
+      previous.controller.abort();
+    }
+    const finish = () => {
+      clearTimeout(task.deadline);
+      if (loading === task) { loading = null; tick(); }
+    };
+    task.deadline = setTimeout(() => {
+      task.controller.abort();
+      finish();
+    }, 10_000);
+    const isCurrent = () => loading === task && !task.controller.signal.aborted && here().dir === dir;
+    const options = { signal: task.controller.signal };
     loadedAt = Date.now();
     loadedPath = location.pathname;
     try {
-      const r = await fetch('/experimental/session?roots=true&limit=200');
-      if (r.ok) chats = (await r.json()).filter((s) => !s.parentID && !(s.time && s.time.archived)).sort((a, b) => b.time.updated - a.time.updated);
-      const { dir } = here();
+      const r = await fetch('/experimental/session?roots=true&limit=200', options);
+      const sessions = r.ok ? await r.json() : null;
+      if (!isCurrent()) return;
+      if (Array.isArray(sessions)) chats = sessions.filter((s) => !s.parentID && !(s.time && s.time.archived)).sort((a, b) => b.time.updated - a.time.updated);
       if (dir) {
-        const st = await fetch('/session/status?directory=' + encodeURIComponent(dir));
-        if (st.ok) busy = await st.json();
+        const st = await fetch('/session/status?directory=' + encodeURIComponent(dir), options);
+        const snapshot = st.ok ? await st.json() : null;
+        if (isCurrent() && snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot)) {
+          busy = snapshot;
+          busyDir = dir;
+          // Keep the last confirmed activity briefly across failed status polls.
+          busyUntil = performance.now() + 15_000;
+        }
+      } else {
+        busy = {};
+        busyDir = '';
       }
-    } catch { /* server se restartuje – zkusí se znovu */ } finally { loading = false; }
-    tick();
+    } catch { /* server se restartuje – zkusí se znovu */ }
+    finally { finish(); }
   };
 
   // jméno a fotka účtu z hlavního procesu (přes preload, stejně jako nastavení)
@@ -72,6 +101,10 @@ function page(T) {
 
   const railClick = (nav, icon) => nav.querySelector(`[data-component="sidebar-rail"] button[data-icon="${icon}"]`)?.click();
 
+  let outsideProfileMenu;
+  for (const type of ['pointerdown', 'focusin']) {
+    document.addEventListener(type, (e) => outsideProfileMenu?.(e.target));
+  }
   const build = (nav) => {
     const search = el('button', { type: 'button', 'data-czek-search': '' }, el('span', {}, T.search), el('kbd', {}, 'Ctrl+P'));
     search.addEventListener('click', () => document.querySelector('header button:has([data-component="keybind"])')?.click());
@@ -82,12 +115,29 @@ function page(T) {
       tabs.append(b);
     }
     // dole jen Profil; po kliknutí nabídka jako v Claude (i s položkami dřívější horní lišty okna)
-    const menu = el('div', { 'data-czek-menu': '', role: 'menu', hidden: '' });
+    const menu = el('div', { 'data-czek-menu': '', role: 'menu', 'aria-label': T.profile, hidden: '' });
     const profile = el('button', { type: 'button', 'data-czek-profile': '', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, el('i', { 'aria-hidden': 'true' }, T.profile[0]), el('span', {}, T.profile));
-    const open = (on) => { menu.hidden = !on; profile.setAttribute('aria-expanded', String(on)); };
+    const items = [];
+    const close = (restoreFocus = false) => {
+      menu.hidden = true;
+      profile.setAttribute('aria-expanded', 'false');
+      if (outsideProfileMenu === closeIfOutside) outsideProfileMenu = undefined;
+      if (restoreFocus && profile.isConnected) profile.focus({ preventScroll: true });
+    };
+    const closeIfOutside = (target) => {
+      if (!menu.contains(target) && !profile.contains(target)) close();
+    };
+    const openAt = (index = 0) => {
+      outsideProfileMenu?.(profile);
+      outsideProfileMenu = closeIfOutside;
+      menu.hidden = false;
+      profile.setAttribute('aria-expanded', 'true');
+      items[index]?.focus({ preventScroll: true });
+    };
     const item = (label, run) => {
-      const b = el('button', { type: 'button', role: 'menuitem' }, label);
-      b.addEventListener('click', () => { open(false); run(); });
+      const b = el('button', { type: 'button', role: 'menuitem', tabindex: '-1' }, label);
+      b.addEventListener('click', () => { close(true); run(); });
+      items.push(b);
       menu.append(b);
     };
     // klíče, zobrazení i zbytek dřívější horní lišty je v nastavení (src/ocSettings.js)
@@ -98,9 +148,31 @@ function page(T) {
       'aria-label': tx('View context usage', 'Zobrazit využití kontextu') });
     context.title = context.getAttribute('aria-label');
     context.addEventListener('click', () => nativeContext()?.click());
-    profile.addEventListener('click', () => open(menu.hidden));
-    document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target) && !profile.contains(e.target)) open(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+    profile.addEventListener('click', () => { if (menu.hidden) openAt(); else close(true); });
+    profile.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopPropagation();
+        openAt(e.key === 'ArrowUp' ? items.length - 1 : 0);
+      } else if (e.key === 'Escape' && !menu.hidden) {
+        e.preventDefault(); e.stopPropagation();
+        close(true);
+      }
+    });
+    menu.addEventListener('keydown', (e) => {
+      if (menu.hidden) return;
+      if (e.key === 'Tab') {
+        // Resume native Tab/Shift+Tab order from the trigger, not a hidden item.
+        close(true);
+        return;
+      }
+      if (!['Escape', 'Home', 'End', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape') { close(true); return; }
+      const index = items.indexOf(document.activeElement);
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
+        : (index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus({ preventScroll: true });
+    });
     const root = el('div', { 'data-czek-chats': '' },
       search,
       tabs,
@@ -134,18 +206,39 @@ function page(T) {
   document.body.append(chatMenu);
   let menuButton;
   const closeChatMenu = (restoreFocus = false) => {
-    chatMenu.hidden = true;
-    menuButton?.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) menuButton?.focus();
+    const trigger = menuButton;
     menuButton = null;
+    chatMenu.hidden = true;
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
   };
   document.addEventListener('pointerdown', e => {
     if (!chatMenu.contains(e.target) && !menuButton?.contains(e.target)) closeChatMenu();
   });
+  const closeChatMenuAfterLayout = () => {
+    const trigger = menuButton;
+    const restoreFocus = !chatMenu.hidden && chatMenu.contains(document.activeElement);
+    closeChatMenu();
+    if (!restoreFocus || !trigger?.isConnected) return;
+    const sidebar = trigger.closest('[data-czek-open="chats"]');
+    if (!sidebar) return;
+    const visibleIn = (node, bounds) => {
+      const r = node?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0
+        && r.top < Math.min(innerHeight, bounds?.bottom ?? innerHeight)
+        && r.bottom > Math.max(0, bounds?.top ?? 0)
+        && r.left < Math.min(innerWidth, bounds?.right ?? innerWidth)
+        && r.right > Math.max(0, bounds?.left ?? 0);
+    };
+    const listBounds = trigger.closest('[data-czek-list]')?.getBoundingClientRect();
+    const fallback = sidebar.querySelector('[data-czek-new]');
+    const next = visibleIn(trigger, listBounds) ? trigger : visibleIn(fallback) ? fallback : null;
+    next?.focus({ preventScroll: true });
+  };
   document.addEventListener('scroll', e => {
-    if (e.target?.contains?.(menuButton)) closeChatMenu();
+    if (e.target?.contains?.(menuButton)) closeChatMenuAfterLayout();
   }, true);
-  window.addEventListener('resize', () => closeChatMenu());
+  window.addEventListener('resize', closeChatMenuAfterLayout);
   chatMenu.addEventListener('keydown', e => {
     const buttons = [...chatMenu.querySelectorAll('button')];
     const index = buttons.indexOf(document.activeElement);
@@ -219,7 +312,15 @@ function page(T) {
   }
 
   let showOlder = false;
-  const isBusy = (id) => Boolean(busy[id] && busy[id].type !== 'idle');
+  const isBusy = (id, dir) => {
+    const type = dir && busyDir === dir && performance.now() < busyUntil ? busy[id]?.type : null;
+    return type === 'busy' || type === 'retry';
+  };
+  const paintBusy = (entry, id, dir) => {
+    if (isBusy(id, dir)) {
+      if (!entry.badge) { entry.badge = el('i', { 'data-czek-busy': '', title: T.running }); entry.link.append(entry.badge); }
+    } else if (entry.badge) { entry.badge.remove(); entry.badge = null; }
+  };
   const fill = (root) => {
     const cur = here();
     const day = new Date().setHours(0, 0, 0, 0);
@@ -227,8 +328,12 @@ function page(T) {
     const daysAgo = (n) => { const d = new Date(day); return d.setDate(d.getDate() - n); };
     const yesterday = daysAgo(1);
     const fiveDays = daysAgo(4); // today + 4 previous days = last 5 calendar days
-    const key = JSON.stringify([view, cur, day, showOlder, chats.map((c) => [c.id, c.title, c.time.updated, isBusy(c.id)])]);
-    if (root.czekKey === key) return;
+    const key = JSON.stringify([view, cur, day, showOlder, chats.map((c) => [c.id, c.directory, c.title, c.time.updated])]);
+    if (root.czekKey === key) {
+      for (const [id, entry] of root.czekBusyLinks) paintBusy(entry, id, cur.dir);
+      return;
+    }
+    root.czekBusyLinks = new Map();
     root.czekKey = key;
     root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
     const dir = cur.dir || (chats[0] && chats[0].directory) || '';
@@ -238,16 +343,27 @@ function page(T) {
     add.querySelector('small').textContent = dir ? folder(dir) : '';
     const list = root.querySelector('[data-czek-list]');
     const scroll = list.scrollTop;
+    const active = document.activeElement;
+    const menuInList = menuButton && list.contains(menuButton);
+    const focusOrigin = menuInList && chatMenu.contains(active) ? menuButton : active;
+    const focusRow = list.contains(focusOrigin) && focusOrigin?.parentElement;
+    const focusId = focusRow && focusRow.getAttribute('data-czek-chat-id');
+    const focusOptions = focusId && focusOrigin.hasAttribute('data-czek-chat-options');
+    if (menuInList) closeChatMenu();
+    let nextFocus;
     const nodes = [];
     const hiddenOlder = [];
     let group = '';
     const makeRow = (c) => {
       const a = el('a', { href: `/${b64(c.directory)}/session/${c.id}`, title: `${c.title}\n${c.directory}` }, el('span', {}, c.title));
       if (c.id === cur.id) a.setAttribute('aria-current', 'page');
-      if (isBusy(c.id)) a.append(el('i', { 'data-czek-busy': '', title: T.running }));
+      const entry = { link: a, badge: null };
+      root.czekBusyLinks.set(c.id, entry);
+      paintBusy(entry, c.id, cur.dir);
       const more = el('button', { type: 'button', 'data-czek-chat-options': '', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
         'aria-label': `${tx('Chat options', 'Možnosti chatu')} · ${c.title}` }, '⋯');
-      const row = el('div', { 'data-czek-chat-row': '' }, a, more);
+      const row = el('div', { 'data-czek-chat-row': '', 'data-czek-chat-id': c.id }, a, more);
+      if (c.id === focusId) nextFocus = focusOptions ? more : a;
       more.addEventListener('click', () => showChatMenu(c, more));
       row.addEventListener('contextmenu', e => {
         e.preventDefault();
@@ -271,6 +387,7 @@ function page(T) {
     }
     list.replaceChildren(...(nodes.length ? nodes : [el('p', {}, T.empty)]));
     list.scrollTop = scroll;
+    if (focusId) (nextFocus || add).focus({ preventScroll: true });
   };
 
   // pravý panel: úchop na levé hraně, šířka v --czek-side-w
@@ -469,7 +586,10 @@ const CHATS_CSS = `
 }
 [data-czek-menu][hidden] { display: none; }
 [data-czek-chats] [data-czek-menu] button { padding: 8px 10px; border-radius: 8px; text-align: left; }
-[data-czek-chats] [data-czek-menu] button:hover { background: var(--surface-base-hover); color: var(--text-strong); }
+[data-czek-chats] [data-czek-menu] button:is(:hover, :focus-visible) { background: var(--surface-base-hover); color: var(--text-strong); }
+[data-czek-chats] :is([data-czek-profile], [data-czek-menu] button):focus-visible {
+  outline: 2px solid var(--text-strong); outline-offset: -2px;
+}
 
 /* pole promptu: preset a model v jedné řadě vedle „+“ (uživatel 10. 12.), řádek pod polem tím odpadne */
 form[data-dock-surface="shell"] + [data-dock-surface="tray"][data-dock-attach="top"] { position: relative; z-index: 12; margin: -40px 52px 8px 44px !important; padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; pointer-events: none; }

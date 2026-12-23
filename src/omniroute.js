@@ -1068,6 +1068,9 @@ class OmniRoute {
       const key = `${prov}/${r.model}`;
       const s = per.get(key) || { n: 0, bad: 0, n429: 0, okMs: [] };
       const status = Number(r.status) || 0;
+      // stav 0 do 30 s = rozpracovaný / zdvojený záznam OmniRoute („No HTTP response observed“),
+      // nesmí sám o sobě srazit zdravý model v pořadí ani započítat selhání
+      if (status === 0 && (Number(r.duration) || 0) < 30000) continue;
       // 499 do 30 s = dotaz zrušil klient: prohraný závod modelů (src/race.js) nebo uživatel zastavil – model za to
       // nemůže. Visení (499 po ≥ 30 s, limit OmniRoute) se počítá dál.
       if (status === 499 && (Number(r.duration) || 0) < 30000) continue;

@@ -152,6 +152,39 @@ function logLine(...parts) {
   } catch {}
 }
 function watchWindow(w, name) {
+  const wc = w.webContents;
+  let bootstrapCheck = null;
+  const cancelBootstrap = () => {
+    if (!bootstrapCheck) return;
+    clearTimeout(bootstrapCheck.timer);
+    bootstrapCheck = null;
+  };
+  if (name === 'opencode') {
+    // Includes same-URL reloads and SPA navigation. Subframes do not own the chat.
+    wc.on('did-start-navigation', (details, _url, _inPlace, isMainFrame) => {
+      if (details?.isMainFrame ?? isMainFrame) cancelBootstrap();
+    });
+    wc.on('destroyed', cancelBootstrap);
+  }
+  const scheduleBootstrap = () => {
+    const active = () => settings.ocAutoRecover !== false && !quitting && ocWin === w && !w.isDestroyed() && !wc.isDestroyed();
+    if (!active() || bootstrapCheck) return;
+    const url = wc.getURL();
+    const check = {};
+    bootstrapCheck = check;
+    const isCurrent = () => active() && bootstrapCheck === check && wc.getURL() === url && !wc.isLoadingMainFrame();
+    check.timer = setTimeout(async () => {
+      try {
+        if (isCurrent() && await ocProbeLen(wc) === 0 && isCurrent()) {
+          await recoverBlank('bootstrap selhal', {
+            isCurrent,
+            confirmBlank: async () => await ocProbeLen(wc) === 0,
+          });
+        }
+      } catch { /* window changed or renderer unavailable */ }
+      finally { if (bootstrapCheck === check) bootstrapCheck = null; }
+    }, 6000);
+  };
   w.webContents.on('render-process-gone', (_e, d) => { logLine(`[${name}] renderer gone`, d); if (name === 'opencode') recoverOpencodeGone(d && d.reason); });
   w.webContents.on('did-fail-load', (_e, code, desc, url) => logLine(`[${name}] did-fail-load`, code, desc, url));
   w.webContents.on('preload-error', (_e, p, err) => logLine(`[${name}] preload-error`, p, err?.stack || String(err)));
@@ -163,7 +196,7 @@ function watchWindow(w, name) {
     else if (fullLog) fullLog.write(name, 'console', `Konzole okna ${name} (${lv}): ${m}`, { level: lv, message: String(m), line: e?.lineNumber, source: e?.sourceId });
     if (name === 'opencode') recoverOpencode(m); // jednorázový reload okna po pádu markdown workeru
     // 27. 11.: po probuzení PC bez sítě „Failed to finish bootstrap instance“ → web zůstal bílý (uživatel: „neloaduje ui“)
-    if (name === 'opencode' && /Failed to finish bootstrap instance/i.test(String(m))) setTimeout(() => recoverBlank('bootstrap selhal').catch(() => {}), 6000);
+    if (name === 'opencode' && /Failed to finish bootstrap instance/i.test(String(m))) scheduleBootstrap();
   });
   w.webContents.on('did-navigate', (_e, url) => { if (fullLog) fullLog.write(name, 'navigate', `Okno ${name} načetlo ${url}`, { url }); });
   w.webContents.on('did-navigate-in-page', (_e, url) => { if (fullLog) fullLog.write(name, 'navigate', `Okno ${name} přešlo na ${url}`, { url }); });
@@ -1126,6 +1159,7 @@ async function recoverBlank(why, opts = {}) {
 }
 
 async function recoverBlankNow(why, opts) {
+  if (opts.isCurrent && !opts.isCurrent()) return { ok: false, why: 'stale' };
   if (settings.ocAutoRecover === false || quitting || !ocWin || ocWin.isDestroyed()) return { ok: false, why: 'off' };
   const now = Date.now();
   const recent = blankFixes.filter((t) => now - t < 10 * 60000);
@@ -1156,6 +1190,15 @@ async function recoverBlankNow(why, opts) {
   const reloadDidntHelp = it32ReloadDidntHelp(ocLastFix, now);
   const reload = !reloadDidntHelp && await ocServerAlive();
   if (quitting || !ocWin || ocWin.isDestroyed() || it61AgentBusy(opencodeActivity())) return { ok: false, why: 'busy' };
+  if (opts.isCurrent && !opts.isCurrent()) return { ok: false, why: 'stale' };
+  if (opts.confirmBlank) {
+    // The composer may have recovered while the server health check was pending.
+    let confirmed = false;
+    try { confirmed = await opts.confirmBlank(); } catch {}
+    if (!confirmed) return { ok: false, why: 'not-confirmed-blank' };
+    if (opts.isCurrent && !opts.isCurrent()) return { ok: false, why: 'stale' };
+    if (quitting || !ocWin || ocWin.isDestroyed() || it61AgentBusy(opencodeActivity())) return { ok: false, why: 'busy' };
+  }
   blankFixes.splice(0, blankFixes.length, ...recent, now);
   if (reload) {
     logLine('[opencode] prázdné okno →', why, frozen ? '→ renderer zmrazený → crash rendereru + root' : '→ znovu načíst stránku');
@@ -1179,7 +1222,7 @@ async function recoverBlankNow(why, opts) {
   }
   logLine('[opencode] prázdné okno →', why, frozen ? '→ renderer zmrazený' : '', reloadDidntHelp ? '→ reload předtím nepomohl → restart serveru' : '→ server OpenCode neodpovídá → restart');
   await ocServer.restart();
-  if (ocWin && !ocWin.isDestroyed()) {
+  if ((!opts.isCurrent || opts.isCurrent()) && ocWin && !ocWin.isDestroyed()) {
     if (frozen) {
       // IT 36: renderer mohl zmrafnout znovu – bez crashe loadURL necommitne; root, ne /server/ URL (IT 35).
       await crashRenderer();
@@ -1210,9 +1253,15 @@ ipcMain.handle('oc:blank', async (e, d) => {
 setInterval(async () => {
   if (!ocHangSince || Date.now() - ocHangSince <= 45000) return;
   ocHangSince = 0;
-  let frozen = false;
-  try { if (ocWin && !ocWin.isDestroyed()) frozen = (await ocProbeLen(ocWin.webContents)) === -2; } catch {}
-  recoverBlank('stránka neodpovídá 45 s', { frozen }).catch(() => {});
+  const win = ocWin;
+  if (settings.ocAutoRecover === false || quitting || !win || win.isDestroyed()) return;
+  const wc = win.webContents;
+  let url, len = -1;
+  const isCurrent = () => settings.ocAutoRecover !== false && !quitting && ocWin === win && !win.isDestroyed() && wc.getURL() === url;
+  try { url = wc.getURL(); len = await ocProbeLen(wc); } catch {}
+  // A positive probe, including the composer sentinel, supersedes the earlier freeze event.
+  if (!isCurrent() || len > 0) return;
+  recoverBlank('renderer unresponsive for 45 s', { frozen: len === -2, isCurrent }).catch(() => {});
 }, 5000);
 // Prázdná stránka z hlavy procesu (IT 30): app-models-restart (2. start bez OmniRoute) ukázal runy, kde stránka
 // OpenCode zůstala bez <body> (navigační závod po ERR_ABORTED) – veškerá dosavadní detekce prázdné stránky běží
@@ -1267,13 +1316,20 @@ setInterval(async () => {
   }
   ocWatchBusySince = 0;
   ocWatchBusy = true;
+  const resetProbeState = () => { ocBlankSince = 0; ocLoadSince = 0; ocNoReplySince = 0; ocHealthySince = 0; ocFrozenStreak = 0; };
   try {
     if (quitting || settings.ocAutoRecover === false || !ocWin || ocWin.isDestroyed()) {
       ocWatchLog('guard', quitting ? 'app končí' : (settings.ocAutoRecover === false ? 'ocAutoRecover=false' : (!ocWin ? 'bez okna' : 'okno zničeno')));
-      ocBlankSince = 0; ocLoadSince = 0; ocNoReplySince = 0; ocHealthySince = 0; ocFrozenStreak = 0;
+      resetProbeState();
       return;
     }
-    if (ocWin.webContents.isLoading()) {
+    const win = ocWin;
+    const wc = win.webContents;
+    const url = wc.getURL();
+    const loading = wc.isLoading();
+    const isCurrent = () => !quitting && settings.ocAutoRecover !== false && ocWin === win && !win.isDestroyed() && wc.getURL() === url && wc.isLoading() === loading;
+    const recoverChecked = (why, opts = {}) => recoverBlank(why, { ...opts, isCurrent });
+    if (loading) {
       ocBlankSince = 0; ocNoReplySince = 0;
       if (!ocLoadSince) ocLoadSince = Date.now();
       const ls = Math.round((Date.now() - ocLoadSince) / 1000);
@@ -1290,7 +1346,8 @@ setInterval(async () => {
       let frozen = false;
       let serverStall = false; // IT 41: probe time out + neodpovídající server → vinný je server, ne renderer
       if (ls >= 45) {
-        const pr = await ocProbeLen(ocWin.webContents);
+        const pr = await ocProbeLen(wc);
+        if (!isCurrent()) { resetProbeState(); return; }
         if (pr === -2) {
           ocFrozenStreak++;
           logLine(`[opencode] hlídač stránky: renderer neodpovídá při načítání (${ocFrozenStreak}× timeout, načítá se už ${ls} s)`);
@@ -1300,6 +1357,7 @@ setInterval(async () => {
           // odpovídá → renderer je fakt zmrazený (IT 36); neodpovídá → restart serveru, renderer chráníme.
           if (it39FrozenConfirmed(ocFrozenStreak)) {
             const srvAlive = await ocServerAlive(3000).catch(() => false);
+            if (!isCurrent()) { resetProbeState(); return; }
             const verdict = it41FrozenVerdict(ocFrozenStreak, srvAlive);
             if (verdict === 'server-stall') serverStall = true;
             else if (verdict === 'frozen') frozen = true;
@@ -1311,7 +1369,7 @@ setInterval(async () => {
         // recoverBlank bez frozen eskaluje na restart serveru (ocServerAlive uvnitř je false).
         ocLoadSince = 0; ocFrozenStreak = 0;
         logLine(`[opencode] hlídač stránky: renderer neodpovídá při načítání (${ls} s), ale server také ne → renderer necháváme na pokoji, obnova přes restart serveru`);
-        recoverBlank(`hlídač stránky: server neodpovídá při načítání ${ls} s`).catch(() => {});
+        recoverChecked(`hlídač stránky: server neodpovídá při načítání ${ls} s`).catch(() => {});
         return;
       }
       if (frozen) {
@@ -1325,14 +1383,14 @@ setInterval(async () => {
         ocLastFrozenAt = Date.now();
         ocLoadSince = 0; ocFrozenStreak = 0;
         logLine(`[opencode] hlídač stránky: renderer zmrazen při načítání (${ls} s) → obnova recreate rendereru`);
-        recoverBlank(`hlídač stránky: zmrazený renderer při načítání ${ls} s`, { frozen: true }).catch(() => {});
+        recoverChecked(`hlídač stránky: zmrazený renderer při načítání ${ls} s`, { frozen: true }).catch(() => {});
         return;
       }
       // IT 32: práh 120 → 90 s (legitimní nabití max ~52 s z app-start-time; i když 90 s reloadne pomalé
       // legitimní nabití, přenačtení na teplem serveru dobehne) a po reloadu, který hang nepřešel, jen 60 s –
       // escalace na restart serveru musí stihnout okno testu (240 s), jinak reload zůstane slepou uličkou.
       const loadLimit = it32ReloadDidntHelp(ocLastFix) ? 60 : 90;
-      if (ls >= loadLimit) { ocLoadSince = 0; ocFrozenStreak = 0; recoverBlank(`hlídač stránky: načítání trvá ${ls} s`).catch(() => {}); }
+      if (ls >= loadLimit) { ocLoadSince = 0; ocFrozenStreak = 0; recoverChecked(`hlídač stránky: načítání trvá ${ls} s`).catch(() => {}); }
       return;
     }
     ocLoadSince = 0; ocFrozenStreak = 0;
@@ -1340,11 +1398,11 @@ setInterval(async () => {
     let err = '';
     try {
       len = await Promise.race([
-        ocWin.webContents.executeJavaScript(OC_TEXT_PROBE_JS).catch((e) => { err = String((e && e.message) || e); return -1; }),
+        wc.executeJavaScript(OC_TEXT_PROBE_JS).catch((e) => { err = String((e && e.message) || e); return -1; }),
         new Promise((r) => setTimeout(() => r(-2), 8000)),
       ]);
     } catch (e) { len = -1; err = String((e && e.message) || e); }
-    if (!ocWin || ocWin.isDestroyed()) return;
+    if (!isCurrent()) { resetProbeState(); return; }
     if (len === -1 || len === -2) {
       // renderer neodpovídá: -2 = timeout 8 s (zamrzlý renderer), -1 = executeJavaScript hodil chybu.
       // 10 s → diagnostický řádek (s chybovou zprávou), 45 s → obnovit (tentýž práh jako ocHangSince výše).
@@ -1354,7 +1412,7 @@ setInterval(async () => {
       if (ns >= 10 && Date.now() - ocDiagAt > 60000) { ocDiagAt = Date.now(); logLine(`[opencode] hlídač stránky: renderer neodpovídá (${len === -2 ? 'timeout 8 s' : 'chyba: ' + (err || '?').slice(0, 100)}) už ${ns} s`); }
       // IT 36: -2 (timeout executeJavaScript) = zmrazené hlavní vlákno → obnova musí renderer znovuvytvořit
       // (crash + root), loadURL/reload v tom stavu necommitne; -1 (chyba IPC) necháváme jako dosud (reload).
-      if (ns >= 45) { ocNoReplySince = 0; recoverBlank(`hlídač stránky: renderer neodpovídá ${ns} s (${len === -2 ? 'timeout' : 'chyba'})`, { frozen: len === -2 }).catch(() => {}); }
+      if (ns >= 45) { ocNoReplySince = 0; recoverChecked(`hlídač stránky: renderer neodpovídá ${ns} s (${len === -2 ? 'timeout' : 'chyba'})`, { frozen: len === -2 }).catch(() => {}); }
       return;
     }
     ocNoReplySince = 0;
@@ -1380,8 +1438,8 @@ setInterval(async () => {
     const secs = Math.round((Date.now() - ocBlankSince) / 1000);
     if (!ocRecoverInflight) {
       ocRecoverInflight = true;
-      recoverBlank(`hlídač stránky: prázdná ${secs} s`)
-        .then((r) => { if (it67RecoverProceeds(r)) ocBlankSince = 0; })
+      recoverChecked(`hlídač stránky: prázdná ${secs} s`)
+        .then((r) => { if (it67RecoverProceeds(r) && isCurrent()) ocBlankSince = 0; })
         .catch(() => {})
         .finally(() => { ocRecoverInflight = false; });
     }
@@ -1392,15 +1450,24 @@ setInterval(async () => {
 app.whenReady().then(() => {
   try {
     powerMonitor.on('resume', () => {
-      logLine('[app] probuzení počítače → za 15 s kontrola okna OpenCode');
+      const win = ocWin;
+      if (settings.ocAutoRecover === false || quitting || !win || win.isDestroyed()) return;
+      logLine('[app] scheduling OpenCode resume check');
       setTimeout(async () => {
-        if (!ocWin || ocWin.isDestroyed()) return;
-        const len = await Promise.race([ocWin.webContents.executeJavaScript(OC_TEXT_PROBE_JS).catch(() => -1), new Promise((r) => setTimeout(() => r(-2), 8000))]);
-        // IT 98: nový probe vrací 1 při viditelném prompt boxu (stránka živá – renderácké empty() ji také
-        // nebere jako prázdnou) → `len < 5` by při probuzení falšně obnovilo stránku s viditelným promptem.
-        // Obnovovat jen když je stránka fakt prázdná (0) nebo renderer neodpovídá (-1/-2); hodnoty 2–4 nový
-        // probe nevrací (práh n>=5 → nebo 0), staré chování pro drobný text tak zachováno (0 → obnoví).
-        if (len === 0 || len === -1 || len === -2) recoverBlank(len === -2 ? 'po probuzení stránka neodpovídá' : 'po probuzení prázdná stránka').catch(() => {});
+        const active = () => settings.ocAutoRecover !== false && !quitting && ocWin === win && !win.isDestroyed();
+        if (!active()) return;
+        const wc = win.webContents;
+        try {
+          const url = wc.getURL();
+          const isCurrent = () => active() && !wc.isDestroyed?.() && wc.getURL() === url;
+          // Let the persistent watchdog handle inconclusive or unresponsive probes.
+          if (await ocProbeLen(wc) === 0 && isCurrent()) {
+            return recoverBlank('resume: blank page', {
+              isCurrent,
+              confirmBlank: async () => await ocProbeLen(wc) === 0,
+            }).catch(() => {});
+          }
+        } catch { /* window changed or renderer unavailable */ }
       }, 15000);
     });
   } catch {}
@@ -1559,6 +1626,12 @@ async function refreshOpencodeModels(manual = false) {
   return true;
 }
 
+const bypassPermissionNotices = () => settings.ocAutoAllow === true || settings.ocFullAuto === true;
+function syncBypassPermissionNotices() {
+  const wc = ocWin?.webContents;
+  if (wc && !wc.isDestroyed()) wc.send('oc:bypass-permission-notices', bypassPermissionNotices());
+}
+
 function setBypass(on) {
   if (!ocWin || ocWin.isDestroyed()) return;
   if (on && (process.env.ZDARMA_HIDDEN || dialog.showMessageBoxSync(ocWin, {
@@ -1569,6 +1642,7 @@ function setBypass(on) {
   const reset = !on && settings.ocFullAuto;
   if (reset) settings.ocFullAuto = false;
   saveSettings();
+  syncBypassPermissionNotices();
   ocWin.setMenu(opencodeMenu());
   if (reset) refreshOpencodeModels(true).catch(e => logLine('[full-auto]', e.message));
 }
@@ -2277,6 +2351,7 @@ ipcMain.on('oc:prefs', (e) => {
   e.returnValue = fromOcOrBridge(e)
     ? {
       classicLayout: true,
+      bypassPermissionNotices: bypassPermissionNotices(),
       videoDock: settings.videoDock !== false,
       lang: I18N.lang,
       locale: I18N.locale(),
@@ -2812,6 +2887,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
     // OpenCode čte konfiguraci jen při startu → zapsat a restartovat jeho server, až nebude nic rozpracované
     setTimeout(() => refreshOpencodeModels().catch((e) => logLine('[full-auto] zápis selhal', e.message)), 0);
   }
+  if ('ocAutoAllow' in p || 'ocFullAuto' in p) syncBypassPermissionNotices();
   if ('router' in p) {
     settings.router = p.router === 'zdarma' ? 'zdarma' : 'omniroute';
     if (settings.router === 'zdarma') stopOmni(); else setTimeout(() => startOmni(), 0);
@@ -3572,7 +3648,7 @@ ipcMain.handle('agent:send', async (_e, { sessionId, newId, text, model, mode, c
   if (running.has(session.id)) return { error: I18N.t('main.agentRunning') };
   if (cwd && !session.messages.length) session.cwd = cwd;
   if (!session.cwd || !fs.existsSync(session.cwd)) return { error: I18N.t('main.noCwd') };
-  if (!session.title && text) session.title = text.trim().replace(/\s+/g, ' ').slice(0, 70);
+  if (!session.title && text) session.title = require('./chatTitle').shortChatTitle(text);
   saveSession(session);
 
   const ctrl = new AbortController();

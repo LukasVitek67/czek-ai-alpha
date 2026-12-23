@@ -19,9 +19,10 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME;
   delete process.env.OPENCODE_CONFIG_DIR;
   const proj = x('proj');
-  // „kontrola“ = skript make-check.js, který vypíše 60 chyb; v příkazu je slovo make → CHECK
+  // Skutečný check script vypíše 60 syntetických diagnostik.
   fs.writeFileSync(path.join(proj, 'Makefile.js'), 'for (let i = 1; i <= 60; i++) console.log("error E" + i);\n');
-  const command = 'node Makefile.js 2>&1 | head -5 # make';
+  fs.writeFileSync(path.join(proj, 'package.json'), JSON.stringify({ private: true, scripts: { check: 'node Makefile.js' } }));
+  const command = 'npm run check --silent 2>&1 | head -5';
 
   const seen = [];
   let n = 0;

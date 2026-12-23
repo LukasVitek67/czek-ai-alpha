@@ -75,6 +75,21 @@ function nativeCatalogIndex(payload, prefixes) {
   return index;
 }
 
+/** Modely, které si uživatel sám vybral (tierlisty, oblíbené): „poskytovatel/model“. */
+const chosenKeys = (settings) => new Set([...Object.values(settings?.tiers || {}).flatMap((t) => t?.models || []), ...(settings?.favorites || [])].map((x) => (typeof x === 'string' ? x : x?.key)).filter(Boolean));
+/**
+ * Použitelné modely poskytovatele, které katalog OmniRoute nezná a které stojí za to: prokázaně dobré v měření
+ * (src/skill-scores.json, src/model-evidence.json) nebo vybrané uživatelem. Všechny brát nejde: 23. 12. se do čela
+ * závodu dostaly pomalé a neměřené modely a šest kroků agenta trvalo 54 s místo 23 s.
+ * Výstup: Gemini umí 65 536 tokenů, jinde opatrně 16 384 (tolik chce OpenCode); jinak by OmniRoute usekával na 8 192.
+ */
+function missingNative(known, ref, provider, models, chosen = new Set()) {
+  const good = (id) => require('./modelSkills').proven(id) || require('./providers').PROVEN.test(id);
+  return models.filter((m) => m.provider === provider && m.usable && m.tools !== false && !known.has(`${ref}/${m.id}`)
+    && (chosen.has(`${provider}/${m.id}`) || good(m.id)))
+    .map((m) => ({ ...m, maxLen: m.maxLen || (provider === 'gemini' ? 65536 : 16384) }));
+}
+
 function catalogSupportsNative(index, prefix, ref) {
   return index.get(prefix)?.has(ref) ?? true;
 }
@@ -684,6 +699,7 @@ class OmniRoute {
       ? await this.api('GET', '/v1/models', undefined, 3500).catch(() => null)
       : null;
     const nativeLive = nativeCatalogIndex(liveCatalog, nativePrefixes);
+    await this.addMissingNative(nativeLive, want, models, settings);
     // id combo (UUID) → název: dynamický katalog pluginu posílá jako model id combo, statický název (závod modelů)
     this.comboIdName = new Map(combosNow.filter((c) => c?.id && c?.name).map((c) => [c.id, c.name]));
     const defs = [...tiers.activeTiers(settings).map((d) => d.id), 'auto'];
@@ -932,10 +948,11 @@ class OmniRoute {
   }
 
   /** Zapíše ověřené free modely k poskytovateli v OmniRoute, aby je jeho vlastní směrování auto/coding i combo viděly. */
-  async syncProviderModels(omniProviderId, provModels) {
+  async syncProviderModels(omniProviderId, provModels, hashKey = omniProviderId) {
     if (!this.dashboard || !Array.isArray(provModels) || !provModels.length) return;
     const sig = provModels.map((m) => m.id).sort().join('\n');
-    if (this.modelHashes.get(omniProviderId) === sig) return;
+    if (this.modelHashes.get(hashKey) === sig) return;
+    const done = new Set();
     // Modely, které OmniRoute už má se stejnými limity, se nepošlou znovu (po restartu je paměť prázdná)
     const have = new Map();
     try {
@@ -946,13 +963,35 @@ class OmniRoute {
       const ctx = m.context || tiers.knownContext(m) || 128000;
       const out = m.maxLen || Math.min(8192, Math.max(1024, Math.floor(ctx / 4)));
       const old = have.get(m.id);
-      if (old && old.inputTokenLimit === ctx && old.outputTokenLimit === out) continue;
+      if (old && old.inputTokenLimit === ctx && old.outputTokenLimit === out) { done.add(m.id); continue; }
       await this.api('POST', '/api/provider-models', {
         provider: omniProviderId, modelId: m.id, modelName: m.name || m.id, isFree: true,
         max_input_tokens: ctx, max_output_tokens: out,
-      }).catch(() => {});
+      }).then(() => done.add(m.id), () => {});
     }
-    this.modelHashes.set(omniProviderId, sig);
+    if (hashKey === omniProviderId || done.size === Math.min(60, provModels.length)) this.modelHashes.set(hashKey, sig); // modely z klíče: nepovedené příště znovu
+    return done;
+  }
+
+  /**
+   * Připojení s importFreeModelsOnly zná jen vlastní krátký seznam OmniRoute (23. 12. změřeno: Gemini 4 modely, Groq 4,
+   * Mistral 3, NVIDIA 1) a ostatní odmítá („not available in the active live catalog“), i když je klíč umí. Modely, které
+   * nám poskytovatel k tomuto klíči opravdu vypsal, se proto zapíšou jako vlastní; OmniRoute je ke svému seznamu přidá.
+   * CZEK_NATIVE_MODELS=0 vypne.
+   */
+  async addMissingNative(nativeLive, want, models, settings = {}) {
+    if (process.env.CZEK_NATIVE_MODELS === '0' || !this.dashboard) return; // bez dashboardu OmniRoute zápis modelů nemá
+    const added = [];
+    for (const w of want.values()) {
+      const known = w.native && nativeLive.get(w.ref);
+      if (!known || w.prov.p.id === 'opencode') continue; // Zen free modely jdou jen přes samotný OpenCode
+      const missing = missingNative(known, w.ref, w.prov.p.id, models, chosenKeys(settings));
+      if (!missing.length) continue;
+      const done = await this.syncProviderModels(w.native, missing, w.native + '+klíč');
+      for (const m of missing) if (!done || done.has(m.id)) known.add(`${w.ref}/${m.id}`);
+      added.push(`${w.prov.p.id} +${done ? done.size : missing.length}`);
+    }
+    if (added.length) this.log(`OmniRoute: modely z klíče, které jeho seznam neznal: ${added.join(', ')}`);
   }
 
   /** Pořadí combo: rychlé v pořadí tierlistu, pomalé za nimi (taky v pořadí tierlistu). */
@@ -1790,4 +1829,4 @@ class OmniRoute {
   }
 }
 
-module.exports = { OmniRoute, find, findPlugin, findNode, setLocal, splitChatUrl, comboName, PREFIX, NATIVE, isTestRow, nativeCatalogIndex, catalogSupportsNative };
+module.exports = { OmniRoute, find, findPlugin, findNode, setLocal, splitChatUrl, comboName, PREFIX, NATIVE, isTestRow, nativeCatalogIndex, catalogSupportsNative, missingNative };

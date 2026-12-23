@@ -7,7 +7,7 @@
 const TEXT = {
   cs: {
     title: 'Nastavení', back: 'Zpět do chatu', loading: 'Načítám…', failed: 'Nepovedlo se: ',
-    localai: 'Lokální AI', general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', webai: 'Web AI', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
+    localai: 'Lokální AI', usage: 'Využití', general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', webai: 'Web AI', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
     open: 'Otevřít', run: 'Spustit', save: 'Uložit', getKey: 'Získat klíč', saved: 'Klíč je uložený – vložením nového ho přepíšeš', paste: 'Vlož klíč', noKeyNeeded: 'Funguje i bez klíče',
     profileName: 'Jméno profilu', profileNameD: 'Zobrazuje se vlevo dole. Prázdné pole = jméno účtu tohoto počítače.',
     language: 'Jazyk', languageD: 'Jazyk czek-ai. Okno se po změně načte znovu.',
@@ -44,7 +44,7 @@ const TEXT = {
   },
   en: {
     title: 'Settings', back: 'Back to chat', loading: 'Loading…', failed: 'Failed: ',
-    localai: 'Local AI', general: 'General', keys: 'Keys and models', agent: 'Agent', webai: 'Web AI', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
+    localai: 'Local AI', usage: 'Usage', general: 'General', keys: 'Keys and models', agent: 'Agent', webai: 'Web AI', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
     open: 'Open', run: 'Run', save: 'Save', getKey: 'Get a key', saved: 'Key saved – paste a new one to replace it', paste: 'Paste key', noKeyNeeded: 'Works without a key',
     profileName: 'Profile name', profileNameD: 'Shown at the bottom left. Leave empty to use this computer account name.',
     language: 'Language', languageD: 'czek-ai language. The window reloads after a change.',
@@ -193,6 +193,43 @@ function page(T) {
       if (a.connected) r.querySelector('b').append(el('span', { 'data-ok': '', title: tx('Signed in', 'Přihlášeno') }));
       return r;
     });
+  }
+
+  // Kolik dnes odešlo a kdo má po limitu (src/usageView.js); obnovuje se, dokud je oddíl otevřený
+  let usage = null, usageTimer = 0;
+  const loadUsage = async () => {
+    clearTimeout(usageTimer); usageTimer = 0;
+    const r = await ask('usage');
+    usage = r && !r.error ? r : { error: (r && r.error) || '?' };
+    if (root && section === 'usage') draw();
+  };
+  function usageRows() {
+    if (!usage) { loadUsage(); return [el('p', { 'data-lead': '' }, T.loading)]; }
+    if (!usageTimer) usageTimer = setTimeout(() => { usageTimer = 0; if (root && section === 'usage') loadUsage(); }, 15000);
+    if (usage.error) return [el('p', { 'data-lead': '' }, T.failed + usage.error)];
+    const lang = state.lang === 'en' ? 'en' : 'cs';
+    const nf = new Intl.NumberFormat(lang), plural = new Intl.PluralRules(lang);
+    const count = (r) => nf.format(r.ok) + ' ' + tx(r.ok === 1 ? 'answer' : 'answers', { one: 'odpověď', few: 'odpovědi' }[plural.select(r.ok)] || 'odpovědí')
+      + (r.calls > r.ok ? tx(` from ${nf.format(r.calls)} attempts`, ` z ${nf.format(r.calls)} pokusů`) : '');
+    const tokens = (n) => (n >= 1e6 ? nf.format(Math.round(n / 1e5) / 10) + tx('M', ' mil.') : n >= 1e3 ? nf.format(Math.round(n / 1e3)) + tx('k', ' tis.') : nf.format(n)) + ' ' + tx('tokens', 'tokenů');
+    const when = (t) => {
+      const d = new Date(t), h = d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+      return d.toDateString() === new Date().toDateString() ? h : d.toLocaleDateString(lang, { day: 'numeric', month: 'numeric' }) + ' ' + h;
+    };
+    const mark = (r) => el('span', { 'data-state': r.state }, r.state === 'limit' ? (r.until ? tx('Limit used up, back ', 'Po limitu, zpět ') + when(r.until) : tx('Limit used up', 'Po limitu'))
+      : r.state === 'ok' ? tx('Working', 'Funguje') : tx('No answer today', 'Dnes neodpověděl'));
+    return [
+      el('p', { 'data-lead': '' }, usage.rows.length
+        ? tx('Today: ', 'Dnes: ') + count(usage) + ', ' + tokens(usage.tokens) + tx('. The other attempts lost the race or were refused.', '. Ostatní pokusy prohrály závod, nebo je služba odmítla.')
+        : tx('Nothing sent today yet.', 'Dnes zatím nic neodešlo.')),
+      ...usage.rows.map((r) => row(r.name, [count(r),
+        r.tokens ? tokens(r.tokens) : '', r.models.join(', ')].filter(Boolean).join(' · '), mark(r))),
+      usage.money.length ? el('h2', {}, tx('Paid credit', 'Placený kredit')) : null,
+      ...usage.money.map((m) => row(m.name, m.of ? tx(`of $${m.of}`, `z ${nf.format(m.of)} $`) : '',
+        el('span', { 'data-state': m.left < 1 ? 'limit' : 'ok' }, tx(`$${m.left.toFixed(2)} left`, `zbývá ${nf.format(Math.round(m.left * 100) / 100)} $`)))),
+      row(tx('Need more?', 'Potřebuješ víc?'), tx('Sign in with a subscription or add a free key. The more sources, the longer the limits last.', 'Přihlas se k předplatnému nebo přidej klíč zdarma. Čím víc zdrojů, tím déle limity vydrží.'),
+        button(tx('Open connections', 'Otevřít připojení'), () => root.querySelector('[data-section="keys"]').click())),
+    ];
   }
 
   function connections() {
@@ -385,8 +422,9 @@ function page(T) {
         }))), menuRow('menu.fullscreen'),
         row(T.ocSettings, T.ocSettingsD, button(T.open, () => { close(); document.querySelector('[data-component="sidebar-rail"] button[data-icon="settings-gear"]')?.click(); }))];
     },
-    localai: localAiRows,
     keys: connections,
+    usage: usageRows,
+    localai: localAiRows,
     models: () => [
       el('p',{'data-lead':''},tx('Choose a model or tier beside the chat box. Manage the choices here.','Model nebo skupinu vybereš u zprávy. Tady upravíš nabídku.')),
       el('div',{},...(state.modelTiers || []).map(t=>el('span',{'data-tier':''},t.name || t.id))),
@@ -462,7 +500,7 @@ function page(T) {
   }
 
   function close() {
-    root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0;
+    root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0;
     clearTimeout(polling); polling = 0;
     document.querySelector('form [contenteditable=true]')?.focus();
   }
@@ -535,6 +573,10 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-keyline] { display: flex; gap: 8px; flex: 0 1 460px; max-width: 100%; justify-content: flex-end; }
 [data-czek-settings] [data-keyline] input { flex: 1; min-width: 135px; }
 [data-czek-settings] [data-account] [data-keyline] { flex: 0 0 auto; flex-wrap: wrap; }
+[data-czek-settings] [data-state] { flex: none; color: var(--text-weak); font-size: 13px; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-state]::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--text-weaker); }
+[data-czek-settings] [data-state="ok"]::before { background: var(--icon-success-base, #5fae6e); }
+[data-czek-settings] [data-state="limit"]::before { background: var(--czek-accent); }
 [data-czek-settings] [data-shortcuts] { display: flex; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; }
 [data-czek-settings] [data-filter] { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 [data-czek-settings] [data-filter] input { flex: 1; min-width: 160px; }

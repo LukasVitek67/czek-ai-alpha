@@ -323,11 +323,21 @@ body [data-component="markdown"] :not(pre) > code {
 }
 
 /* zpráva uživatele: měkká bublina vpravo jako v Claude */
-[data-component="user-message"] [data-slot="user-message-body"] {
+[data-component="user-message"] [data-slot="user-message-text"] {
   background: var(--surface-raised-base) !important;
   border: 0 !important;
-  border-radius: 16px !important;
+  border-radius: 14px !important;
+  padding: 9px 14px !important;
 }
+[data-component="user-message"] [data-slot="user-message-body"] { background: transparent !important; border: 0 !important; }
+
+/* kroky agenta („Shell“, „Prozkoumáno 2 čtení“) jsou poznámka pod čarou, ne nadpis */
+[data-component="tool-part-wrapper"] [data-slot="basic-tool-tool-title"], [data-slot="context-tool-group-label"],
+[data-component="tool-part-wrapper"] [data-component="text-shimmer"], [data-slot="context-tool-group-label"] * {
+  font-weight: 400 !important;
+}
+[data-component="tool-part-wrapper"] [data-slot="basic-tool-tool-title"] { color: var(--text-base) !important; }
+:has(> [data-slot="context-tool-group-label"]), :has(> [data-slot="context-tool-group-label"]) :not([data-slot="text-shimmer-char-shimmer"]) { color: var(--text-weak) !important; font-weight: 400 !important; }
 
 /* prompt = jedna karta: pole + spodní lišta s agentem a modelem (OpenCode má lištu jako „šuplík“ pod formulářem;
    kartou je jejich společný obal, formulář i lišta jsou uvnitř průhledné) */

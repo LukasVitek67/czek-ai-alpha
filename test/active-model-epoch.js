@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../src/ocPreload.js'), 'utf8');
 const start = source.indexOf('function initActive() {');
-const end = source.indexOf('\nfunction initModelPopupBar()', start);
+const end = source.indexOf('\nfunction initNoModelsWatch()', start);
 assert.ok(start >= 0 && end > start);
 
 async function check(rejectOld, duringSwitch = false) {
@@ -36,7 +36,8 @@ async function check(rejectOld, duringSwitch = false) {
   vm.runInNewContext(source.slice(start, end) + '\ninitActive();', {
     document, window: { addEventListener() {} }, el: node, T: (key) => key,
     currentSession: () => sid, activeCadence: () => ({ poll: true, delay: 1 }),
-    setTimeout() {}, ipcRenderer: {
+    setTimeout() {}, PREFS: { lang: 'en' }, ipcRenderer: {
+      on() {},
       invoke(op, session) {
         assert.equal(op, 'oc:active');
         return new Promise((resolve, reject) => calls.push({ session, resolve, reject }));
@@ -64,7 +65,7 @@ async function check(rejectOld, duringSwitch = false) {
     assert.equal(pill, before, 'reuse the pill on the same form');
     assert.equal(pill.title, '', 'do not show prior session title while B is pending');
     assert.equal(contents.text, undefined, 'do not show prior session model while B is pending');
-    assert.equal(toggle.textContent, 'Bypass ON');
+    assert.equal(toggle.textContent, 'Allow everything');
     assert.equal(contents.parts.some((part) => part.textContent === 'oc.fullAuto'), true);
     calls[2].resolve({ ...fresh, last: { ...fresh.last, model: 'new-model' } });
     await flush();

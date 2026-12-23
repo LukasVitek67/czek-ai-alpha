@@ -2952,6 +2952,7 @@ ipcMain.handle('tiers:get', async (_e, force) => {
 // z vlastní proxy czek-ai, přes kterou ale od napojení pluginu OmniRoute nic nejde („Nothing has gone through
 // czek-ai“, 14. 11.).
 let totalsCache = { key: '', at: 0, val: null };
+const { QUOTA_RE } = require('./usageView');
 let omniTodayCache = { at: 0, val: null };
 async function omniToday() {
   if (!omni?.ready) return null;
@@ -2969,6 +2970,8 @@ async function omniToday() {
       const m = per.get(key) || { key, providerName: registry.provider(prov)?.p?.name || prov, calls: 0, ok: 0, errors: 0, tokens: 0, ms: 0, lastError: '' };
       const st = Number(r.status) || 0;
       m.calls++; calls++;
+      const when = Date.parse(r.timestamp) || 0;
+      if (st >= 200 && st < 300) { m.okAt = Math.max(m.okAt || 0, when); } else if (QUOTA_RE.test(String(r.error || ''))) m.quotaAt = Math.max(m.quotaAt || 0, when);
       if (st >= 200 && st < 300) { m.ok++; ok++; } else { m.errors++; errors++; if (!m.lastError) m.lastError = `${st} ${String(r.error || '').slice(0, 140)}`; }
       m.tokens += (Number(r.tokens?.in ?? r.tokensIn ?? r.tokens_in) || 0) + (Number(r.tokens?.out ?? r.tokensOut ?? r.tokens_out) || 0);
       m.ms += Number(r.duration) || 0;
@@ -3055,6 +3058,7 @@ const panel = require('./panelMain').createPanel({
     return { ok: false };
   },
   localAiStatus: localStrata.status,
+  usage: async () => require('./usageView').usageView(await omniToday(), await monitorSnapshot().catch(() => null), (id) => registry.provider(id)?.p?.name || id),
   accounts: require('./ocAccounts').ocAccounts({
     ocUrl: () => ocServer.url, log: logLine,
     openUrl: (u) => (process.env.ZDARMA_HIDDEN ? null : shell.openExternal(u)), // testy: žádná okna

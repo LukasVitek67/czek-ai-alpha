@@ -75,7 +75,7 @@ const state = () => ev(`(() => {
     assert.strictEqual(await ev("!document.body.innerText.includes('Build anything')"),true);
     await shown('[data-czek-bypass]');
     await shown('[data-czek-teacher]');
-    assert.strictEqual(await query("const r=s=>q(s).getBoundingClientRect();return r('[data-czek-teacher]').left>r('[data-czek-bypass]').right && r('[data-czek-bypass]').top<r('form [contenteditable]').top"),true);
+    assert.strictEqual(await query("const r=s=>q(s).getBoundingClientRect();return r('[data-czek-teacher]').left>r('[data-czek-bypass]').right && r('[data-czek-bypass]').top>r('form [contenteditable]').bottom"),true); // oprávnění a pravidla učitele pod kartou promptu
     await click('[data-czek-teacher]');
     await shown('[data-czek-teacher][aria-checked=true]');
     await click('[data-agent=web-design]');
@@ -108,6 +108,8 @@ const state = () => ev(`(() => {
     await click('[data-provider]:not([hidden]) [aria-expanded=false]');
     await shown('[data-provider]:not([hidden]) input[type=password]');
     assert.match(await query("return q('[data-provider]:not([hidden])').innerText"),/own account/);
+    await click('[data-section=usage]');
+    await until(()=>query("return /Nothing sent today|Today:/.test(q('[data-main]').innerText)&&/Need more/.test(q('[data-main]').innerText)"),'usage section');
     await click('[data-section=models]');
     await shown('[data-tier]');
     await click('[data-main] [data-btn]');

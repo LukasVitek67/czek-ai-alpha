@@ -286,6 +286,7 @@ function createPanel(app) {
       if (op === 'checkUpdate') return await app.checkUpdate();
     if (op === 'applyUpdate') return typeof app.applyUpdate === 'function' ? app.applyUpdate() : { ok: false };
       // účty s předplatným (ChatGPT, GitHub Copilot…): přihlašuje OpenCode v prohlížeči uživatele, src/ocAccounts.js
+      if (op === 'usage') return await app.usage();
       if (op === 'accounts') return app.accounts ? await app.accounts.state() : { ready: false, list: [] };
       if (op === 'accountLogin') { await app.accounts.login(String(arg)); return await app.accounts.state(); }
       if (op === 'accountCode') { await app.accounts.submit(String(arg?.id), arg?.code); return await app.accounts.state(); }

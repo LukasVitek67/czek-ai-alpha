@@ -97,7 +97,8 @@ function initActive() {
     kb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); ipcRenderer.invoke('oc:openSettings', 'providers'); });
     row.append(kb);
   };
-  document.addEventListener('focusin', (e) => { if (/model/i.test(e.target?.placeholder || '')) pickerButton(); });
+  // nabídka se otevírá kliknutím na model (nebo zkratkou) a vykreslí se o chvíli později
+  for (const type of ['click', 'keydown']) document.addEventListener(type, () => { setTimeout(pickerButton, 60); setTimeout(pickerButton, 350); }, true);
   let latestRequest = 0;
   let paintedSession;
   const update = async () => {
@@ -1164,6 +1165,9 @@ body>[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45}
 [data-czek-title-lift]{position:fixed!important;top:var(--czek-title-y)!important;left:var(--czek-title-x)!important;width:var(--czek-title-width)!important;max-width:var(--czek-title-width)!important;transform:none!important;z-index:42;padding:0!important;background:none!important;pointer-events:none;-webkit-app-region:no-drag;app-region:no-drag}
 [data-czek-title-lift]>div{height:28px!important;justify-content:flex-start!important}
 [data-czek-title-lift]>div>*{pointer-events:auto}
+[data-czek-title-lift]>div>:first-child{flex:0 1 auto!important;min-width:0}
+/* názvu v liště už konverzace nahoře nedrží místo → první zpráva by se lepila na okraj */
+:has(>[data-czek-title-lift]){padding-top:20px}
 /* hlavní plocha má contain:strict → „fixed“ by zůstalo uvnitř ní a ořízlo se; layout a paint proto vynechat */
 main:has([data-czek-title-lift]){contain:size style!important}
 /* nápověda v poli: OpenCode střídá vykané programátorské příklady („Opravte TODO v kódové základně“) */

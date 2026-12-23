@@ -1368,7 +1368,9 @@ function renderWizard() {
   inp.id = 'wizKey';
   inp.placeholder = t('wiz.paste');
   inp.autocomplete = 'off';
-  const save = el('button', 'btn primary small', t('wiz.saveTest'));
+  const save = el('button', 'btn small', t('wiz.saveTest'));
+  inp.oninput = () => save.classList.toggle('primary', !!inp.value.trim()); // žlutě vždy jen další krok
+
   const res = el('div', 'test' + (wiz.msg ? ' ' + wiz.msg.cls : ''), wiz.msg?.text || '');
   save.onclick = async () => {
     const v = WIZARD.cleanKey(inp.value);

@@ -48,7 +48,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "artifactName": "czek-ai-${version}-portable.${ext}"
     },
     "linux": {

@@ -118,6 +118,8 @@ node test/wizard-links.js                             # odkazy „Otevřít str�
 PLUG=1 WIZ=1 node test/app-splash.js                  # čistý PC bez klíčů: průvodce se otevře během instalace OmniRoute (Windows: 49 s, okno agenta 449 s)
 OFFLINE_MS=25000 OMNI_ROOT=<…/node_modules/omniroute> node test/app-splash.js  # první start bez internetu: česká hláška v úvodním okně, opakování, OpenCode se stáhne po návratu sítě
 OPENCODE_BIN=<opencode> WIZ_REAL=1 node test/app-wizard.js  # CELÁ appka (Linux i Windows): průvodce se otevře sám, falešný klíč → 403, skutečný NVIDIA → funguje, zkouška appky přes záložní proxy, Hotovo → wizardDone
+node test/logo.js                                    # logo a ikony = tvar ze src/logo.js (jinak node tools/make-icon.js), kontrast barev v obou motivech
+node test/oc-stream-leak.js                          # okno OpenCode nezamrzne po pár načteních: dotazy opuštěné stránky se zruší (PRED=1 = staré chování)
 node test/tiers.js && node test/i18n.js
 ```
 

@@ -4,7 +4,7 @@
 from PIL import Image, ImageDraw, ImageFont
 import os
 W, H = 480, 260
-BG, TEXT, MUTED, ACCENT, RULE = '#f8f7f4', '#18181b', '#6e6d68', '#e05a32', '#e2e0d8'
+BG, TEXT, MUTED, ACCENT, RULE = '#ffffff', '#17181a', '#5a6067', '#7a5300', '#d6dade'
 root = os.path.join(os.path.dirname(__file__), '..')
 im = Image.new('RGB', (W, H), BG)
 d = ImageDraw.Draw(im)

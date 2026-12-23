@@ -11,7 +11,7 @@ const CONNECTIONS = [...PROVIDERS, ...chatProviders.PROVIDERS];
 const webaiProviders = require('./webai/providers'); // registry služeb Web AI (src/webai/providers.js)
 const keysync = require('./keysync');
 const sync = require('./sync');
-const { profile } = require('./profile');
+const { profile, accountName } = require('./profile');
 const { backupProject } = require('./projectBackup');
 
 const MENU_KEYS = ['wizard', 'keys', 'models', 'omni', 'reload', 'skills', 'shareStats', 'publicTier', 'bench', 'fullLog', 'monitor', 'design', 'openLogs', 'selfReport', 'caveman', 'bypass', 'presets', 'teacherDefault', 'zen', 'race', 'allSkills', 'about', 'quit', 'classicLayout', 'claudeLook', 'reloadPage', 'zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'devtools'].map((k) => 'menu.' + k);
@@ -32,8 +32,9 @@ function createPanel(app) {
   }
   const originsFile = () => path.join(app.dataDir(), 'sync-origins.json');
 
+  // běží na pozadí; při prvním spuštění OpenCode odpoví i za 40 s
   async function api(p) {
-    const r = await fetch(app.origin() + p, { signal: AbortSignal.timeout(30000) });
+    const r = await fetch(app.origin() + p, { signal: AbortSignal.timeout(120000) });
     if (!r.ok) throw new Error(`OpenCode ${r.status} ${p}`);
     return r.json();
   }
@@ -72,7 +73,8 @@ function createPanel(app) {
         last = { at: Date.now(), error: '', summary: `↓ ${r.pulled} · ↑ ${r.pushed}${r.keys ? ` · klíče +${r.keys}` : ''}${r.failed ? ` · ${r.failed} se nepřeneslo` : ''}` };
         app.log(`[sync] ${last.summary}`);
       } catch (e) {
-        last = { at: Date.now(), error: e.message, summary: '' };
+        const slow = app.I18N.lang === 'en' ? 'OpenCode is not responding yet, try again in a moment.' : 'OpenCode ještě neodpovídá, zkus to za chvíli.';
+        last = { at: Date.now(), error: e.name === 'TimeoutError' ? slow : e.message, summary: '' };
         app.log(`[sync] selhala: ${e.message}`);
       } finally { running = null; }
     })();
@@ -222,11 +224,19 @@ function createPanel(app) {
     } catch { return false; }
   }
 
+  // Nastavení se otevře hned: GitHub, seznam projektů a fotka účtu dostanou WAIT ms, zbytek doběhne na pozadí
+  // (partial = ještě něco chybí, okno se zeptá znovu). Těsně po startu odpovídaly i přes 10 s.
+  const WAIT = 500;
+  let me = null, list = null, loading = null;
+  const load = () => loading || (loading = Promise.all([
+    (async () => { if (ghReady !== true) ghReady = testUrl ? true : offline ? false : await sync.github.ready(); })(),
+    projects().then((l) => { list = l; }),
+    profile(S()).then((p) => { me = p; }),
+  ]).finally(() => { loading = null; }));
+
   async function state() {
-    if (ghReady !== true) ghReady = testUrl ? true : offline ? false : await sync.github.ready();
     // nejdřív všechno, na co se čeká: stav synchronizace se musí číst až úplně nakonec, jinak pozdní odpověď ukáže starý
-    const list = await projects();
-    const me = await profile(S());
+    const partial = await Promise.race([load().then(() => false), new Promise((r) => setTimeout(r, WAIT, true))]);
     const s = S();
     const flmRunning = !s.providers?.freellmapi?.key && await freellmapiAlive();
     const flmGw = typeof app.freellmStatus === 'function'
@@ -234,7 +244,7 @@ function createPanel(app) {
       : { installed: false, running: flmRunning, managed: false, port: 31415 };
     const en = app.I18N.lang === 'en';
     return {
-      profile: me, modelTiers: app.modelTiers?.() || [],
+      partial, profile: { ...(me || { auto: accountName(), picture: '' }), name: s.profileName || accountName(), custom: s.profileName || '' }, modelTiers: app.modelTiers?.() || [],
       lang: app.I18N.lang,
       version: app.version(),
       pendingUpdate: typeof app.pendingUpdate === 'function' ? app.pendingUpdate() : null,
@@ -276,7 +286,7 @@ function createPanel(app) {
         };
       })(),
       sync: { enabled: !!s.sync?.enabled, keys: s.sync?.keys !== false, ready: ghReady, repo: s.sync?.repo || '', device: device(), running: !!running, ...last },
-      projects: { auto: !!s.projectsAuto, list },
+      projects: { auto: !!s.projectsAuto, list: list || [], loading: !list },
     };
   }
 
@@ -370,6 +380,10 @@ function createPanel(app) {
       } else if (op === 'keyUrl') {
         const p = CONNECTIONS.find((x) => x.id === arg);
         if (p?.keyUrl) app.openUrl(p.keyUrl);
+      } else if (op === 'colorScheme') {
+        S().colorScheme = ['dark', 'light'].includes(arg) ? arg : 'system';
+        app.saveSettings();
+        app.nativeTheme.themeSource = S().colorScheme;
       } else if (op === 'lang') {
         S().lang = arg === 'en' ? 'en' : 'cs';
         app.I18N.setLang(S().lang);

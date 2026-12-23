@@ -71,7 +71,8 @@ const state = () => ev(`(() => {
     const shown = selector => until(()=>query('return q('+JSON.stringify(selector)+')?.getBoundingClientRect().height>0'),selector);
     await until(()=>ev("typeof window.__czekOpenSettings==='function'"),'profile ready',60000);
     const origin = await ev('performance.timeOrigin');
-    assert.strictEqual(await ev("document.querySelector('.brand').textContent.trim()"),'Czek AI');
+    assert.strictEqual(await ev("document.querySelector('.brand').textContent.trim()"),'What should get done?');
+    assert.strictEqual(await ev("document.querySelectorAll('[data-czek-presets] .mark path').length"),2);
     assert.strictEqual(await ev("!document.body.innerText.includes('Build anything')"),true);
     await shown('[data-czek-bypass]');
     await shown('[data-czek-teacher]');
@@ -102,7 +103,7 @@ const state = () => ev(`(() => {
     await click('.ws-ready button:last-child');
     await click('.cp-head .ws-link');
     await shown('[data-profile-name]');
-    assert.strictEqual(await query("return q('[data-main] select').value"),'en');
+    assert.strictEqual(await query("return q('[data-main] [data-lang-select]').value"),'en');
     await click('[data-section=keys]');
     await query("const i=q('[data-filter] input');i.value='deepseek';i.dispatchEvent(new Event('input'))");
     await click('[data-provider]:not([hidden]) [aria-expanded=false]');
@@ -124,9 +125,10 @@ const state = () => ev(`(() => {
     console.log('PASS home, studio, teacher, profile, library, draft and document identity');
     await click('.cp-head .ws-link');
     await shown('[data-profile-name]');
-    await query("const i=q('[data-main] select');i.value='cs';i.dispatchEvent(new Event('change'))");
+    await query("const i=q('[data-main] [data-lang-select]');i.value='cs';i.dispatchEvent(new Event('change'))");
     await until(()=>ev("document.querySelector('[data-czek-teacher]')?.innerText.includes('Pravidla učitele')"),'Czech language',60000);
-    assert.strictEqual(await query("return q('.cp-head button').textContent"),'Nastavení');
+    // stránka se po změně jazyka načte znovu; hlavička se kreslí až po přepínači pravidel
+    await until(()=>query("return q('.cp-head button')?.textContent==='Nastavení'").then((v)=>v===true),'Czech header',20000);
     console.log('PASS fresh English → Czech');
 
   } finally {

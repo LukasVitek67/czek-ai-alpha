@@ -190,7 +190,7 @@
 
     // ---- nastavení: kostra
     'set.title': ['Nastavení', 'Settings'],
-    'set.presetTitle': ['Czek AI · Nastavení', 'Czek AI · Settings'],
+    'set.presetTitle': ['Nastavení czek-ai', 'czek-ai settings'],
     'set.back': ['Zpět do chatu', 'Back to chat'],
     'nav.providers': ['Poskytovatelé a klíče', 'Providers and keys'],
     'nav.models': ['Sjednocené modely', 'United models'],
@@ -880,7 +880,7 @@
     'menu.quit': ['Ukončit', 'Quit'],
     'menu.view': ['Zobrazení', 'View'],
     'menu.classicLayout': ['Chaty vlevo (klasické rozvržení)', 'Chats on the left (classic layout)'],
-    'menu.claudeLook': ['Vzhled jako Claude Code', 'Claude Code look'],
+    'menu.claudeLook': ['Vzhled czek-ai', 'czek-ai look'],
     'menu.reloadPage': ['Načíst znovu', 'Reload'],
     'menu.zoomIn': ['Zvětšit', 'Zoom in'],
     'menu.zoomOut': ['Zmenšit', 'Zoom out'],
@@ -1017,7 +1017,7 @@
 
     // ---- průvodce klíči (src/wizard.js)
     'menu.wizard': ['Průvodce klíči…', 'Key setup guide…'],
-    'nav.wizard': ['★ Průvodce klíči', '★ Key setup guide'],
+    'nav.wizard': ['Průvodce klíči', 'Key setup guide'],
     'wiz.title': ['Průvodce klíči: free modely jen pro tebe', 'Key setup guide: free models just for you'],
     'wiz.intro': ['Bez vlastních klíčů czek-ai ve škole skoro nefunguje: služby bez registrace mají limit na IP adresu a tu sdílí celá třída. Každý klíč je zdarma a zabere 1–3 minuty. Doporučujeme aspoň {n}.', 'Without your own keys czek-ai barely works at school: services without sign-up are limited per IP address and the whole class shares one. Every key is free and takes 1–3 minutes. We recommend at least {n}.'],
     'wiz.step': ['Krok {i} z {n}', 'Step {i} of {n}'],

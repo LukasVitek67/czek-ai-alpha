@@ -6,8 +6,8 @@ const assert = require('assert'); const fs = require('fs'); const os = require('
 const { makeReplica, launch, killTree } = require('./app-replica'); const { evaluate } = require('./app-cdp');
 const frame = require('../src/winFrame');
 
-assert.deepEqual(frame.overlayOf('rgb(31, 30, 29)'), { color: '#1f1e1d', symbolColor: '#d6d4cc', height: 40 });
-assert.equal(frame.overlayOf('rgb(250, 249, 245)').symbolColor, '#33322f', 'světlé pozadí → tmavé ikony');
+assert.deepEqual(frame.overlayOf('rgb(31, 30, 29)'), { color: '#1f1e1d', symbolColor: '#c6c8ca', height: 40 });
+assert.equal(frame.overlayOf('rgb(250, 249, 245)').symbolColor, '#36393e', 'světlé pozadí → tmavé ikony');
 for (const bad of ['', null, 'red', 'url(x)', 'javascript:1']) assert.equal(frame.overlayOf(bad), null);
 if (process.platform !== 'win32') { assert.deepEqual(frame.frameOptions('rgb(0,0,0)'), {}); console.log('winFrame OK (jen Windows má okno bez lišty)'); process.exit(0); }
 

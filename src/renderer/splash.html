@@ -5,16 +5,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
   <title>czek-ai</title>
   <style>
+    @font-face { font-family: 'Atkinson Next'; font-weight: 200 800; src: url('fonts/atkinson-next-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2113; }
+    @font-face { font-family: 'Atkinson Next'; font-weight: 200 800; src: url('fonts/atkinson-next-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212; }
     :root {
-      --bg: #f8f7f4; --panel: #ffffff; --text: #18181b; --muted: #6e6d68; --rule: #e2e0d8;
-      --accent: #e05a32; --track: #eae7df; --err: #c93524;
-      --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --bg: #ffffff; --panel: #f3f4f5; --text: #17181a; --muted: #5a6067; --rule: #d6dade;
+      --accent: #9a6a00; --done: #dd9f17; --track: #e2e5e8; --err: #c93524;
+      --font: "Atkinson Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
       --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #141417; --panel: #1c1c21; --text: #ecebe6; --muted: #9a9890; --rule: #2b2b32;
-        --accent: #ff7847; --track: #26262d; --err: #ff8a7a; color-scheme: dark; }
+      :root { --bg: #1e1f21; --panel: #292a2d; --text: #f4f4f2; --muted: #9b9fa4; --rule: #3c3e43;
+        --accent: #f2b632; --done: #f2b632; --track: #34363a; --err: #ff8a7a; color-scheme: dark; }
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 var(--font); overflow: hidden; user-select: none; }
@@ -33,16 +35,15 @@
     li.error .detail { color: var(--err); white-space: normal; max-height: 3.2em; }
     .ic { width: 14px; height: 14px; margin-top: 2px; border-radius: 50%; position: relative; }
     li.wait .ic { border: 1.5px solid var(--rule); }
-    li.run .ic { border: 2px solid var(--track); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+    li.run .ic { border: 2px solid var(--track); border-top-color: var(--done); animation: spin .8s linear infinite; }
     li.bg .ic { border: 2px solid var(--track); border-top-color: var(--muted); animation: spin 1.6s linear infinite; }
     li.bg .detail { white-space: normal; }
-    li.done .ic { background: var(--accent); }
-    li.done .ic::after { content: ""; position: absolute; left: 4.5px; top: 2px; width: 3px; height: 6.5px; border: solid var(--bg); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
+    li.done .ic { border-radius: 0; background: var(--done); clip-path: polygon(35% 78%, 0 43%, 14% 29%, 35% 50%, 86% 0, 100% 14%); margin-top: 3px; }
     li.skip .ic::after { content: ""; position: absolute; left: 3px; top: 6px; width: 8px; height: 1.6px; background: var(--muted); }
     li.error .ic { background: var(--err); }
     li.error .ic::after { content: "!"; position: absolute; inset: 0; color: var(--bg); font: 700 10px/14px var(--font); text-align: center; }
     .bar { grid-column: 2; height: 4px; margin: 6px 0 2px; background: var(--track); border-radius: 2px; overflow: hidden; }
-    .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+    .bar > i { display: block; height: 100%; width: 0; background: var(--done); transition: width .2s; }
     footer { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; border-top: 1px solid var(--rule); padding-top: 10px; }
     #elapsed { font-family: var(--mono); }
     @keyframes spin { to { transform: rotate(360deg); } }

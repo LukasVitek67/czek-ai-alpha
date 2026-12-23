@@ -1,354 +1,420 @@
 'use strict';
-// Vzhled okna OpenCode „jako Claude Code“ (uživatel 10. 12. 2026: „prakticky identické rozložení jako Claude Code …
-// standard, stejné barvy jako Claude Code“). Vkládá se přes webContents.insertCSS (main.js), vypnout jde v menu
-// czek-ai → Vzhled jako Claude Code (settings.ocLook = 'opencode').
+// Vzhled okna OpenCode. Vkládá se přes webContents.insertCSS (main.js), vypnout jde v menu czek-ai → Vzhled czek-ai
+// (settings.ocLook = 'opencode').
+//
+// Směr „tužka“ (uživatel 23. 12. 2026: „překopej vzhled kompletně, ale ne ai slop“): grafit a žlutá české tužky.
+// Do té doby appka kopírovala Claude (krémová a cihlová). Pravidla:
+// - Žlutá (#f2b632) jen tam, kde se něco spustí nebo je zapnuté: Odeslat, přepínač, vybraný preset, běžící chat, fokus.
+//   Na žluté ploše je vždy tmavý text (--czek-on-accent). Na bílé je žlutá jako čára nečitelná → --czek-accent tmavší.
+// - Všechno ostatní jsou neutrální šedé, plochy se liší tónem, ne rámečkem ani stínem. Žádné přechody, sklo ani záře.
+// - Rohy: ovládací prvky 6 px, větší plochy (pole promptu, karty, nabídky) 10 px. Nic mezi tím.
+// - Písmo Atkinson Hyperlegible Next (OFL, src/renderer/fonts): rozliší Il1 a O0, má celou češtinu. Kdo si v nastavení
+//   OpenCode zvolí vlastní písmo, tomu zůstane.
+// - Fajfka = hotovo: je v logu (Č) a u splněných kroků startu, jinde jen když je něco opravdu hotové.
 //
 // Jak: OpenCode 1.19 má téma jako ~450 proměnných na :root v <style id="oc-theme"> (html[data-theme=oc-2]
 // [data-color-scheme=dark|light]). Přepisujeme jen proměnné se selektorem s vyšší specifičností
 // (:root[data-color-scheme=…]), takže se změní všechno, co z nich OpenCode kreslí, bez zásahu do jeho kódu.
-// Barvy: teplé neutrály a „clay“ akcent Claude (tmavé #262624 / #1f1e1d / #30302e, text #faf9f5 / #c2c0b6 / #9c9a92,
-// akcent #d97757, tlačítko #c96442; světlé #faf9f5 / #f5f4ed / #ffffff, text #141413 / #3d3d3a / #73726c).
-// Rozložení: konverzace a pole promptu ve sloupci ~768 px uprostřed, prompt jako jedna zaoblená karta s výběrem agenta
-// a modelu uvnitř, levý panel s relacemi v tónu postranního panelu, jednotné rohy (karty 16 px, prvky 8 px).
-// Žádné přechody, sklo ani barevné záře (pravidla designu uživatele).
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { CHATS_CSS } = require('./ocChats');
 const { SETTINGS_CSS } = require('./ocSettings');
+const logo = require('./logo');
 
 const DARK = `
-  --czek-accent: #d97757;
-  --czek-accent-strong: #c96442;
-  --czek-accent-weak: rgba(217, 119, 87, 0.16);
-  --czek-switch-off: #6b6962;
+  --czek-accent: #f2b632;
+  --czek-accent-strong: #f2b632;
+  --czek-accent-hover: #f7c85c;
+  --czek-on-accent: #1b1c1e;
+  --czek-accent-weak: rgba(242, 182, 50, 0.16);
+  --czek-switch-off: #6a6e74;
+  --czek-ask: #292a2d;
+  --czek-logo: ${logo.dataUrl('#f4f4f2', logo.YELLOW)};
   --text-mix-blend-mode: normal;
-  --background-base: #262624;
-  --background-weak: #2b2a27;
-  --background-strong: #262624;
-  --background-stronger: #262624;
-  --surface-base: #30302e;
-  --base: #30302e;
-  --base2: #30302e;
-  --base3: #30302e;
-  --surface-base-hover: rgba(250, 249, 245, 0.06);
-  --surface-base-active: #3a3a37;
-  --surface-base-interactive-active: rgba(217, 119, 87, 0.16);
-  --surface-inset-base: #1f1e1d;
-  --surface-inset-base-hover: #2b2a27;
-  --surface-inset-strong: rgba(31, 30, 29, 0.6);
-  --surface-inset-strong-hover: rgba(31, 30, 29, 0.6);
-  --surface-raised-base: #30302e;
-  --surface-raised-base-hover: #3a3a37;
-  --surface-raised-base-active: #42413c;
-  --surface-raised-strong: #3a3a37;
-  --surface-raised-strong-hover: #4a4944;
-  --surface-raised-stronger: #4a4944;
-  --surface-raised-stronger-hover: #57554f;
-  --surface-raised-stronger-non-alpha: #2b2a27;
-  --surface-float-base: #30302e;
-  --surface-float-base-hover: #3a3a37;
-  --surface-weak: #30302e;
-  --surface-weaker: #3a3a37;
-  --surface-strong: #57554f;
-  --surface-brand-base: #c96442;
-  --surface-brand-hover: #d97757;
-  --surface-interactive-base: #c96442;
-  --surface-interactive-hover: #d97757;
-  --surface-interactive-weak: rgba(217, 119, 87, 0.14);
-  --surface-interactive-weak-hover: rgba(217, 119, 87, 0.22);
-  --input-base: #30302e;
-  --input-hover: #3a3a37;
-  --input-active: #c96442;
-  --input-selected: #d97757;
-  --input-focus: #d97757;
-  --input-disabled: #2b2a27;
-  --text-base: #c2c0b6;
-  --text-weak: #9c9a92;
-  --text-weaker: #75736b;
-  --text-strong: #faf9f5;
-  --text-stronger: #faf9f5;
-  --text-interactive-base: #e3967c;
-  --text-on-brand-base: #ffffff;
-  --text-on-brand-weak: #ffffff;
-  --text-on-brand-weaker: #ffffff;
-  --text-on-brand-strong: #ffffff;
-  --text-on-interactive-base: #ffffff;
-  --text-on-interactive-weak: #ffffff;
-  --button-primary-base: #faf9f5;
-  --button-secondary-base: #30302e;
-  --button-secondary-hover: #3a3a37;
-  --button-ghost-hover: rgba(250, 249, 245, 0.06);
-  --button-ghost-hover2: rgba(250, 249, 245, 0.1);
-  --border-base: #4a4944;
-  --border-hover: #57554f;
-  --border-active: #65635c;
-  --border-selected: #d97757;
-  --border-disabled: #3a3a37;
-  --border-focus: #d97757;
-  --border-weak-base: #3a3a37;
-  --border-weak-hover: #4a4944;
-  --border-weak-active: #57554f;
-  --border-weak-selected: rgba(217, 119, 87, 0.6);
-  --border-weak-disabled: #30302e;
-  --border-weak-focus: #d97757;
-  --border-weaker-base: #30302e;
-  --border-strong-base: #57554f;
-  --border-strong-hover: #65635c;
-  --border-strong-active: #75736b;
-  --border-strong-selected: rgba(217, 119, 87, 0.7);
-  --border-strong-disabled: #3a3a37;
-  --border-strong-focus: #d97757;
-  --border-interactive-base: #c96442;
-  --border-interactive-hover: #d97757;
-  --border-interactive-active: #d97757;
-  --border-interactive-selected: #d97757;
-  --border-interactive-focus: #d97757;
-  --icon-base: #9c9a92;
-  --icon-hover: #c2c0b6;
-  --icon-active: #faf9f5;
-  --icon-selected: #faf9f5;
-  --icon-focus: #faf9f5;
-  --icon-disabled: #4a4944;
-  --icon-weak-base: #57554f;
-  --icon-strong-base: #faf9f5;
-  --icon-interactive-base: #d97757;
-  --icon-agent-build-base: #d97757;
+  --background-base: #1e1f21;
+  --background-weak: #232427;
+  --background-strong: #1e1f21;
+  --background-stronger: #1e1f21;
+  --surface-base: #292a2d;
+  --base: #292a2d;
+  --base2: #292a2d;
+  --base3: #292a2d;
+  --surface-base-hover: rgba(244, 244, 242, 0.06);
+  --surface-base-active: #34363a;
+  --surface-base-interactive-active: rgba(242, 182, 50, 0.16);
+  --surface-inset-base: #17181a;
+  --surface-inset-base-hover: #232427;
+  --surface-inset-strong: rgba(23, 24, 26, 0.6);
+  --surface-inset-strong-hover: rgba(23, 24, 26, 0.6);
+  --surface-raised-base: #292a2d;
+  --surface-raised-base-hover: #34363a;
+  --surface-raised-base-active: #3c3e43;
+  --surface-raised-strong: #34363a;
+  --surface-raised-strong-hover: #45484d;
+  --surface-raised-stronger: #45484d;
+  --surface-raised-stronger-hover: #54575d;
+  --surface-raised-stronger-non-alpha: #232427;
+  --surface-float-base: #292a2d;
+  --surface-float-base-hover: #34363a;
+  --surface-weak: #292a2d;
+  --surface-weaker: #34363a;
+  --surface-strong: #54575d;
+  --surface-brand-base: #f2b632;
+  --surface-brand-hover: #f7c85c;
+  --surface-interactive-base: #f2b632;
+  --surface-interactive-hover: #f7c85c;
+  --surface-interactive-weak: rgba(242, 182, 50, 0.14);
+  --surface-interactive-weak-hover: rgba(242, 182, 50, 0.22);
+  --input-base: #292a2d;
+  --input-hover: #34363a;
+  --input-active: #f2b632;
+  --input-selected: #f2b632;
+  --input-focus: #f2b632;
+  --input-disabled: #232427;
+  --text-base: #c6c8ca;
+  --text-weak: #9b9fa4;
+  --text-weaker: #7f8389;
+  --text-strong: #f4f4f2;
+  --text-stronger: #f4f4f2;
+  --text-interactive-base: #f5c65a;
+  --text-on-brand-base: #1b1c1e;
+  --text-on-brand-weak: #1b1c1e;
+  --text-on-brand-weaker: #1b1c1e;
+  --text-on-brand-strong: #1b1c1e;
+  --text-on-interactive-base: #1b1c1e;
+  --text-on-interactive-weak: #1b1c1e;
+  --button-primary-base: #f4f4f2;
+  --button-secondary-base: #292a2d;
+  --button-secondary-hover: #34363a;
+  --button-ghost-hover: rgba(244, 244, 242, 0.06);
+  --button-ghost-hover2: rgba(244, 244, 242, 0.1);
+  --border-base: #45484d;
+  --border-hover: #54575d;
+  --border-active: #63676d;
+  --border-selected: #f2b632;
+  --border-disabled: #34363a;
+  --border-focus: #f2b632;
+  --border-weak-base: #34363a;
+  --border-weak-hover: #45484d;
+  --border-weak-active: #54575d;
+  --border-weak-selected: rgba(242, 182, 50, 0.6);
+  --border-weak-disabled: #292a2d;
+  --border-weak-focus: #f2b632;
+  --border-weaker-base: #292a2d;
+  --border-strong-base: #54575d;
+  --border-strong-hover: #63676d;
+  --border-strong-active: #7f8389;
+  --border-strong-selected: rgba(242, 182, 50, 0.7);
+  --border-strong-disabled: #34363a;
+  --border-strong-focus: #f2b632;
+  --border-interactive-base: #f2b632;
+  --border-interactive-hover: #f2b632;
+  --border-interactive-active: #f2b632;
+  --border-interactive-selected: #f2b632;
+  --border-interactive-focus: #f2b632;
+  --icon-base: #9b9fa4;
+  --icon-hover: #c6c8ca;
+  --icon-active: #f4f4f2;
+  --icon-selected: #f4f4f2;
+  --icon-focus: #f4f4f2;
+  --icon-disabled: #45484d;
+  --icon-weak-base: #54575d;
+  --icon-strong-base: #f4f4f2;
+  --icon-interactive-base: #f2b632;
+  --icon-agent-build-base: #f2b632;
   --icon-success-base: #5fae6e;
-  --markdown-heading: #faf9f5;
-  --markdown-text: #e8e6dc;
-  --markdown-link: #e3967c;
-  --markdown-link-text: #e3967c;
-  --markdown-code: #e8a48b;
-  --markdown-block-quote: #9c9a92;
-  --markdown-emph: #e8e6dc;
-  --markdown-strong: #faf9f5;
-  --markdown-horizontal-rule: #3a3a37;
-  --markdown-list-item: #9c9a92;
-  --markdown-list-enumeration: #9c9a92;
-  --markdown-image: #e3967c;
-  --markdown-image-text: #e3967c;
-  --markdown-code-block: #e8e6dc;
-  --v2-background-bg-base: #262624;
-  --v2-background-bg-deep: #1f1e1d;
-  --v2-background-bg-layer-01: #30302e;
-  --v2-background-bg-layer-02: #3a3a37;
-  --v2-background-bg-layer-03: #4a4944;
-  --v2-background-bg-layer-04: #57554f;
-  --v2-background-bg-contrast: #57554f;
-  --v2-background-bg-inverse: #faf9f5;
-  --v2-background-bg-button-neutral: rgba(250, 249, 245, 0.07);
-  --v2-background-bg-accent: #c96442;
-  --v2-text-text-base: #faf9f5;
-  --v2-text-text-muted: #9c9a92;
-  --v2-text-text-faint: #75736b;
-  --v2-text-text-inverse: #1f1e1d;
-  --v2-text-text-contrast: #faf9f5;
-  --v2-text-text-accent: #e3967c;
-  --v2-text-text-accent-hover: #ecad97;
-  --v2-text-text-code-accent: #e3967c;
-  --v2-border-border-muted: rgba(222, 220, 209, 0.1);
-  --v2-border-border-base: rgba(222, 220, 209, 0.15);
-  --v2-border-border-strong: rgba(222, 220, 209, 0.26);
-  --v2-border-border-focus: #d97757;
-  --v2-icon-icon-base: #c2c0b6;
-  --v2-icon-icon-muted: #75736b;
-  --v2-icon-icon-inverse: #1f1e1d;
-  --v2-icon-icon-contrast: #faf9f5;
-  --v2-icon-icon-accent: #d97757;
-  --v2-icon-icon-accent-hover: #e3967c;
-  --v2-overlay-simple-overlay-hover: rgba(250, 249, 245, 0.06);
-  --v2-overlay-simple-overlay-pressed: rgba(250, 249, 245, 0.1);
+  --markdown-heading: #f4f4f2;
+  --markdown-text: #dfe1e3;
+  --markdown-link: #f5c65a;
+  --markdown-link-text: #f5c65a;
+  --markdown-code: #e6e7e7;
+  --markdown-block-quote: #9b9fa4;
+  --markdown-emph: #e6e7e7;
+  --markdown-strong: #f4f4f2;
+  --markdown-horizontal-rule: #34363a;
+  --markdown-list-item: #9b9fa4;
+  --markdown-list-enumeration: #9b9fa4;
+  --markdown-image: #f5c65a;
+  --markdown-image-text: #f5c65a;
+  --markdown-code-block: #e6e7e7;
+  --v2-background-bg-base: #1e1f21;
+  --v2-background-bg-deep: #17181a;
+  --v2-background-bg-layer-01: #292a2d;
+  --v2-background-bg-layer-02: #34363a;
+  --v2-background-bg-layer-03: #45484d;
+  --v2-background-bg-layer-04: #54575d;
+  --v2-background-bg-contrast: #54575d;
+  --v2-background-bg-inverse: #f4f4f2;
+  --v2-background-bg-button-neutral: rgba(244, 244, 242, 0.07);
+  --v2-background-bg-accent: #f2b632;
+  --v2-text-text-base: #f4f4f2;
+  --v2-text-text-muted: #9b9fa4;
+  --v2-text-text-faint: #7f8389;
+  --v2-text-text-inverse: #17181a;
+  --v2-text-text-contrast: #f4f4f2;
+  --v2-text-text-accent: #f5c65a;
+  --v2-text-text-accent-hover: #f8d583;
+  --v2-text-text-code-accent: #f5c65a;
+  --v2-border-border-muted: rgba(214, 218, 224, 0.1);
+  --v2-border-border-base: rgba(214, 218, 224, 0.15);
+  --v2-border-border-strong: rgba(214, 218, 224, 0.26);
+  --v2-border-border-focus: #f2b632;
+  --v2-icon-icon-base: #c6c8ca;
+  --v2-icon-icon-muted: #7f8389;
+  --v2-icon-icon-inverse: #17181a;
+  --v2-icon-icon-contrast: #f4f4f2;
+  --v2-icon-icon-accent: #f2b632;
+  --v2-icon-icon-accent-hover: #f5c65a;
+  --v2-overlay-simple-overlay-hover: rgba(244, 244, 242, 0.06);
+  --v2-overlay-simple-overlay-pressed: rgba(244, 244, 242, 0.1);
 `;
 
 const LIGHT = `
-  --czek-accent: #c96442;
-  --czek-accent-strong: #b4532f;
-  --czek-accent-weak: rgba(201, 100, 66, 0.12);
-  --czek-switch-off: #918f86;
-  --background-base: #faf9f5;
-  --background-weak: #f5f4ed;
-  --background-strong: #faf9f5;
-  --background-stronger: #faf9f5;
+  --czek-accent: #9a6a00;
+  --czek-accent-strong: #f2b632;
+  --czek-accent-hover: #e5a51c;
+  --czek-on-accent: #1b1c1e;
+  --czek-accent-weak: rgba(242, 182, 50, 0.24);
+  --czek-switch-off: #868c93;
+  --czek-ask: #f3f4f5;
+  --czek-mark: #dd9f17;
+  --czek-logo: ${logo.dataUrl('#17181a', '#dd9f17')};
+  --background-base: #ffffff;
+  --background-weak: #f3f4f5;
+  --background-strong: #ffffff;
+  --background-stronger: #ffffff;
   --surface-base: #ffffff;
   --base: #ffffff;
   --base2: #ffffff;
   --base3: #ffffff;
-  --surface-base-hover: rgba(31, 30, 29, 0.05);
-  --surface-base-active: #f0eee6;
-  --surface-base-interactive-active: rgba(201, 100, 66, 0.12);
-  --surface-inset-base: #f0eee6;
-  --surface-inset-base-hover: #e8e6dc;
+  --surface-base-hover: rgba(23, 24, 26, 0.05);
+  --surface-base-active: #e2e5e8;
+  --surface-base-interactive-active: rgba(242, 182, 50, 0.24);
+  --surface-inset-base: #eceef0;
+  --surface-inset-base-hover: #e2e5e8;
   --surface-raised-base: #ffffff;
-  --surface-raised-base-hover: #f5f4ed;
-  --surface-raised-base-active: #f0eee6;
-  --surface-raised-strong: #f0eee6;
-  --surface-raised-strong-hover: #e8e6dc;
-  --surface-raised-stronger: #e8e6dc;
-  --surface-raised-stronger-hover: #dedcd2;
-  --surface-raised-stronger-non-alpha: #f5f4ed;
+  --surface-raised-base-hover: #f3f4f5;
+  --surface-raised-base-active: #eceef0;
+  --surface-raised-strong: #eceef0;
+  --surface-raised-strong-hover: #e2e5e8;
+  --surface-raised-stronger: #e2e5e8;
+  --surface-raised-stronger-hover: #d6dade;
+  --surface-raised-stronger-non-alpha: #f3f4f5;
   --surface-float-base: #ffffff;
-  --surface-float-base-hover: #f5f4ed;
-  --surface-weak: #f0eee6;
-  --surface-weaker: #e8e6dc;
-  --surface-strong: #d1cfc5;
-  --surface-brand-base: #c96442;
-  --surface-brand-hover: #b4532f;
-  --surface-interactive-base: #c96442;
-  --surface-interactive-hover: #b4532f;
-  --surface-interactive-weak: rgba(201, 100, 66, 0.1);
-  --surface-interactive-weak-hover: rgba(201, 100, 66, 0.16);
+  --surface-float-base-hover: #f3f4f5;
+  --surface-weak: #eceef0;
+  --surface-weaker: #e2e5e8;
+  --surface-strong: #c9ced3;
+  --surface-brand-base: #f2b632;
+  --surface-brand-hover: #e5a51c;
+  --surface-interactive-base: #f2b632;
+  --surface-interactive-hover: #e5a51c;
+  --surface-interactive-weak: rgba(242, 182, 50, 0.2);
+  --surface-interactive-weak-hover: rgba(242, 182, 50, 0.32);
   --input-base: #ffffff;
-  --input-hover: #f5f4ed;
-  --input-active: #c96442;
-  --input-selected: #c96442;
-  --input-focus: #c96442;
-  --text-base: #3d3d3a;
-  --text-weak: #73726c;
-  --text-weaker: #9c9a92;
-  --text-strong: #141413;
-  --text-stronger: #141413;
-  --text-interactive-base: #b4532f;
-  --text-on-brand-base: #ffffff;
-  --text-on-interactive-base: #ffffff;
+  --input-hover: #f3f4f5;
+  --input-active: #f2b632;
+  --input-selected: #9a6a00;
+  --input-focus: #9a6a00;
+  --text-base: #36393e;
+  --text-weak: #5a6067;
+  --text-weaker: #787e85;
+  --text-strong: #17181a;
+  --text-stronger: #17181a;
+  --text-interactive-base: #7a5300;
+  --text-on-brand-base: #1b1c1e;
+  --text-on-interactive-base: #1b1c1e;
   --button-secondary-base: #ffffff;
-  --button-secondary-hover: #f5f4ed;
-  --button-ghost-hover: rgba(31, 30, 29, 0.05);
-  --button-ghost-hover2: rgba(31, 30, 29, 0.08);
-  --border-base: #d1cfc5;
-  --border-hover: #c2c0b6;
-  --border-selected: #c96442;
-  --border-focus: #c96442;
-  --border-weak-base: #e8e6dc;
-  --border-weak-hover: #dedcd2;
-  --border-weak-selected: rgba(201, 100, 66, 0.5);
-  --border-weak-focus: #c96442;
-  --border-weaker-base: #f0eee6;
-  --border-strong-base: #c2c0b6;
-  --border-interactive-base: #c96442;
-  --border-interactive-focus: #c96442;
-  --border-interactive-selected: #c96442;
-  --icon-base: #73726c;
-  --icon-hover: #3d3d3a;
-  --icon-active: #141413;
-  --icon-selected: #141413;
-  --icon-strong-base: #141413;
-  --icon-interactive-base: #c96442;
-  --icon-agent-build-base: #c96442;
+  --button-secondary-hover: #f3f4f5;
+  --button-ghost-hover: rgba(23, 24, 26, 0.05);
+  --button-ghost-hover2: rgba(23, 24, 26, 0.08);
+  --border-base: #c9ced3;
+  --border-hover: #b5bbc1;
+  --border-selected: #9a6a00;
+  --border-focus: #9a6a00;
+  --border-weak-base: #e2e5e8;
+  --border-weak-hover: #d6dade;
+  --border-weak-selected: rgba(242, 182, 50, 1);
+  --border-weak-focus: #9a6a00;
+  --border-weaker-base: #eceef0;
+  --border-strong-base: #b5bbc1;
+  --border-interactive-base: #9a6a00;
+  --border-interactive-focus: #9a6a00;
+  --border-interactive-selected: #9a6a00;
+  --icon-base: #5a6067;
+  --icon-hover: #36393e;
+  --icon-active: #17181a;
+  --icon-selected: #17181a;
+  --icon-strong-base: #17181a;
+  --icon-interactive-base: #9a6a00;
+  --icon-agent-build-base: #9a6a00;
   --icon-success-base: #4a8a55;
-  --markdown-heading: #141413;
-  --markdown-text: #141413;
-  --markdown-link: #b4532f;
-  --markdown-link-text: #b4532f;
-  --markdown-code: #b4532f;
-  --markdown-block-quote: #73726c;
-  --markdown-emph: #141413;
-  --markdown-strong: #141413;
-  --markdown-horizontal-rule: #e8e6dc;
-  --markdown-list-item: #73726c;
-  --markdown-list-enumeration: #73726c;
-  --markdown-code-block: #141413;
-  --v2-background-bg-base: #faf9f5;
-  --v2-background-bg-deep: #f5f4ed;
+  --markdown-heading: #17181a;
+  --markdown-text: #17181a;
+  --markdown-link: #7a5300;
+  --markdown-link-text: #7a5300;
+  --markdown-code: #17181a;
+  --markdown-block-quote: #5a6067;
+  --markdown-emph: #17181a;
+  --markdown-strong: #17181a;
+  --markdown-horizontal-rule: #e2e5e8;
+  --markdown-list-item: #5a6067;
+  --markdown-list-enumeration: #5a6067;
+  --markdown-code-block: #17181a;
+  --v2-background-bg-base: #ffffff;
+  --v2-background-bg-deep: #f3f4f5;
   --v2-background-bg-layer-01: #ffffff;
-  --v2-background-bg-layer-02: #f0eee6;
-  --v2-background-bg-layer-03: #e8e6dc;
-  --v2-background-bg-layer-04: #d1cfc5;
-  --v2-background-bg-accent: #c96442;
-  --v2-text-text-base: #141413;
-  --v2-text-text-muted: #73726c;
-  --v2-text-text-faint: #9c9a92;
-  --v2-text-text-accent: #b4532f;
-  --v2-text-text-accent-hover: #9c4527;
-  --v2-text-text-code-accent: #b4532f;
-  --v2-border-border-muted: rgba(31, 30, 29, 0.08);
-  --v2-border-border-base: rgba(31, 30, 29, 0.13);
-  --v2-border-border-strong: rgba(31, 30, 29, 0.22);
-  --v2-border-border-focus: #c96442;
-  --v2-icon-icon-base: #3d3d3a;
-  --v2-icon-icon-muted: #9c9a92;
-  --v2-icon-icon-accent: #c96442;
-  --v2-icon-icon-accent-hover: #b4532f;
+  --v2-background-bg-layer-02: #eceef0;
+  --v2-background-bg-layer-03: #e2e5e8;
+  --v2-background-bg-layer-04: #c9ced3;
+  --v2-background-bg-accent: #f2b632;
+  --v2-text-text-base: #17181a;
+  --v2-text-text-muted: #5a6067;
+  --v2-text-text-faint: #787e85;
+  --v2-text-text-accent: #7a5300;
+  --v2-text-text-accent-hover: #5c3f00;
+  --v2-text-text-code-accent: #7a5300;
+  --v2-border-border-muted: rgba(23, 24, 26, 0.08);
+  --v2-border-border-base: rgba(23, 24, 26, 0.13);
+  --v2-border-border-strong: rgba(23, 24, 26, 0.22);
+  --v2-border-border-focus: #9a6a00;
+  --v2-icon-icon-base: #36393e;
+  --v2-icon-icon-muted: #787e85;
+  --v2-icon-icon-accent: #9a6a00;
+  --v2-icon-icon-accent-hover: #7a5300;
 `;
 
-// Kód: teplá paleta místo tyrkysové. V klasickém rozvržení OpenCode tyhle proměnné znovu nastaví na <body>
+// Kód: klíčová slova žlutě, řetězce zeleně, vlastnosti modře; bez tyrkysové a fialové. V klasickém rozvržení OpenCode tyhle proměnné znovu nastaví na <body>
 // (html[data-theme=oc-2] body:not([data-new-layout])), proto je musíme přepsat i tam.
 const SYNTAX_DARK = `
-  --syntax-comment: #9c9a92;
+  --syntax-comment: #9b9fa4;
   --syntax-string: #a9c48c;
-  --syntax-keyword: #e3967c;
-  --syntax-primitive: #d9a86c;
-  --syntax-constant: #d9a86c;
+  --syntax-keyword: #f2c55c;
+  --syntax-primitive: #e79f86;
+  --syntax-constant: #e79f86;
   --syntax-property: #9dbbd9;
-  --syntax-type: #dcc486;
+  --syntax-type: #d9cba6;
   --syntax-critical: #f29b96;
   --text-diff-add-base: #b5d6a2;
   --text-diff-delete-base: #f0a29a;
 `;
 const SYNTAX_LIGHT = `
-  --syntax-comment: #73726c;
+  --syntax-comment: #5a6067;
   --syntax-string: #4d6b2f;
-  --syntax-keyword: #a8461f;
-  --syntax-primitive: #855600;
-  --syntax-constant: #855600;
+  --syntax-keyword: #7a5300;
+  --syntax-primitive: #a03f22;
+  --syntax-constant: #a03f22;
   --syntax-property: #2f5d87;
-  --syntax-type: #735800;
+  --syntax-type: #5b5230;
   --syntax-critical: #a8321f;
   --text-diff-add-base: #2f6b2a;
   --text-diff-delete-base: #a8321f;
 `;
 
+// Písmo jde do CSS jako data (53 kB): stránka běží na adrese serveru OpenCode a soubory appky nevidí, data: má povolená.
+const font = (file, range) => {
+  let data;
+  try { data = fs.readFileSync(path.join(__dirname, 'renderer', 'fonts', file)).toString('base64'); } catch { return ''; }
+  return `@font-face { font-family: 'Atkinson Next'; font-weight: 200 800; font-display: block; src: url(data:font/woff2;base64,${data}) format('woff2'); unicode-range: ${range}; }\n`;
+};
+const FONTS = font('atkinson-next-latin-ext.woff2', 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2113')
+  + font('atkinson-next-latin.woff2', 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212');
+const SANS = "'Atkinson Next', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
+const MONO = "'Cascadia Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
 // Rozložení. Selektory jen přes stabilní data-component / data-slot / aria z bundlu 1.19.5 (třídy Tailwindu
 // se mění s verzí, proto jen ty, které nesou šířku sloupce).
 const LAYOUT = `
-/* okno: rám a postranní panel v tónu postranního panelu Claude, hlavní plocha o stupeň světlejší */
+/* písmo: OpenCode ho píše do style="" na <html>; vlastní volba uživatele tam začíná jinak, tak se nepřepíše */
+html[style*="--font-family-sans: ui-sans-serif"], html:not([style*="--font-family-sans"]) { --font-family-sans: ${SANS} !important; --font-sans: ${SANS} !important; }
+html[style*="--font-family-mono: ui-monospace"], html:not([style*="--font-family-mono"]) { --font-family-mono: ${MONO} !important; --font-mono: ${MONO} !important; }
+body { font-family: var(--font-family-sans) !important; }
+/* rohy: 6 px ovládání, 10 px plochy */
+:root { --radius-sm: 4px; --radius-md: 6px; --radius-lg: 6px; --radius-xl: 10px; --radius-2xl: 10px; --radius-3xl: 10px; }
+
+/* okno: hlavička patří k tomu, co je pod ní – nad panelem chatů má jeho tón, nad konverzací tón konverzace */
 body, body > div.bg-v2-background-bg-deep { background: var(--v2-background-bg-deep) !important; }
-/* jako Claude: horní lišta, lišta projektů i panel relací v tmavším tónu, konverzace je světlejší plocha se zaobleným rohem */
-body > div > div.bg-background-base, body > div > div.bg-background-base > header,
+body > div > div.bg-background-base { background: var(--background-base) !important; }
+body > div > div.bg-background-base > header { background: linear-gradient(90deg, var(--v2-background-bg-deep) var(--czek-nav-w, 0px), var(--background-base) var(--czek-nav-w, 0px)) !important; }
 nav[data-component="sidebar-nav-desktop"], nav[data-component="sidebar-nav-desktop"] .bg-background-base,
 [data-component="sidebar-rail"] { background: var(--v2-background-bg-deep) !important; }
 nav[data-component="sidebar-nav-desktop"] .border-border-weaker-base { border-color: transparent !important; }
-main.bg-background-base { overflow: hidden; border-color: var(--v2-border-border-muted) !important; }
-/* zaoblení jen vedle panelu relací (OpenCode ho ukazuje od xl = 1280 px); v úzkém okně panel sahá k okraji */
-@media (min-width: 1280px) { main.bg-background-base { border-top-left-radius: 12px; } }
+main.bg-background-base { overflow: hidden; border-color: var(--v2-border-border-muted) !important; border-inline-width: 0 !important; border-radius: 0 !important; }
+main.bg-background-base:has([data-czek-presets]) { border-color: transparent !important; }
 
-/* konverzace a prompt ve sloupci ~768 px (Claude) místo 800–1000 px */
+/* konverzace a prompt ve sloupci 768 px */
 .md\\:max-w-200 { max-width: min(768px, 100%) !important; }
 @media (min-width: 1536px) { .\\32xl\\:max-w-\\[1000px\\] { max-width: min(768px, 100%) !important; } }
 
-/* kód v textu: tichá „pilulka“ v akcentu jako v Claude */
+/* nový chat: nabídka a pole promptu tvoří jeden celek uprostřed okna, ne u spodní hrany */
+div:has(> [data-czek-welcome-panel]) > :first-child { flex: 5 1 0 !important; }
+div:has(> [data-czek-welcome-panel])::after { content: ''; flex: 4 1 0; }
+
+/* kód v textu: neutrální, ať barva zůstane tomu, na co se kliká */
 body [data-component="markdown"] :not(pre) > code {
   color: var(--markdown-code) !important;
-  background: var(--surface-inset-base);
-  border-radius: 5px;
+  background: var(--surface-raised-base);
+  border-radius: 4px;
   padding: 1px 5px;
+  font-weight: 400 !important;
 }
+:root[data-color-scheme="light"] body [data-component="markdown"] :not(pre) > code { background: var(--surface-inset-base); }
 
-/* zpráva uživatele: měkká bublina vpravo jako v Claude */
+/* nadpisy v odpovědi se od textu liší velikostí, ne jen tučností (OpenCode je má všechny 14 px) */
+[data-component="markdown"] :is(h1, h2, h3, h4) { font-weight: 650 !important; color: var(--markdown-heading) !important; text-wrap: balance; }
+[data-component="markdown"] h1 { font-size: 20px !important; line-height: 1.3 !important; }
+[data-component="markdown"] h2 { font-size: 17px !important; line-height: 1.35 !important; }
+[data-component="markdown"] h3 { font-size: 15px !important; line-height: 1.4 !important; }
+[data-component="markdown"] strong { font-weight: 650 !important; }
+
+/* zadání uživatele: plocha přes celý sloupec se silnějším textem. V dlouhém chatu je tak hned vidět, kde začal další úkol */
+[data-component="user-message"] { align-items: stretch !important; max-width: none !important; width: 100% !important; }
+[data-component="user-message"] [data-slot="user-message-body"] { width: 100% !important; max-width: none !important; background: transparent !important; border: 0 !important; }
 [data-component="user-message"] [data-slot="user-message-text"] {
-  background: var(--surface-raised-base) !important;
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: none !important;
+  background: var(--czek-ask) !important;
   border: 0 !important;
-  border-radius: 14px !important;
-  padding: 9px 14px !important;
+  border-radius: 10px !important;
+  padding: 12px 16px !important;
+  color: var(--text-strong) !important;
+  font-weight: 500;
 }
-[data-component="user-message"] [data-slot="user-message-body"] { background: transparent !important; border: 0 !important; }
+[data-component="user-message"] [data-slot="user-message-attachments"] { align-self: flex-start !important; justify-content: flex-start !important; }
+[data-component="user-message"] [data-slot="user-message-copy-wrapper"] { justify-content: flex-start !important; padding-inline-start: 16px; }
 
-/* kroky agenta („Shell“, „Prozkoumáno 2 čtení“) jsou poznámka pod čarou, ne nadpis */
-[data-component="tool-part-wrapper"] [data-slot="basic-tool-tool-title"], [data-slot="context-tool-group-label"],
+/* kroky agenta („Shell“, „Prozkoumáno 2 čtení“) jsou poznámka pod čarou: hustý seznam, ne nadpisy */
+[data-component="tool-part-wrapper"] :is([data-slot="basic-tool-tool-title"], [data-slot="message-part-title-text"]), [data-slot="context-tool-group-label"],
 [data-component="tool-part-wrapper"] [data-component="text-shimmer"], [data-slot="context-tool-group-label"] * {
   font-weight: 400 !important;
 }
-[data-component="tool-part-wrapper"] [data-slot="basic-tool-tool-title"] { color: var(--text-base) !important; }
+[data-component="tool-part-wrapper"] :is([data-slot="basic-tool-tool-title"], [data-slot="message-part-title-text"]) { color: var(--text-base) !important; }
 :has(> [data-slot="context-tool-group-label"]), :has(> [data-slot="context-tool-group-label"]) :not([data-slot="text-shimmer-char-shimmer"]) { color: var(--text-weak) !important; font-weight: 400 !important; }
+
+[data-timeline-row="AssistantPart"]:has([data-czek-activity], [data-component="tool-part-wrapper"], [data-component="context-tool-group-trigger"]) { padding-top: 2px !important; }
+[data-timeline-row="AssistantPart"]:has([data-czek-step]):not(:has([data-czek-activity])) { padding-top: 0 !important; }
+[data-component="context-tool-group-trigger"] * { font-size: 13px !important; }
+
+/* skok na konec: OpenCode ho má průsvitný, text pod ním prosvítal */
+button.group[class*="w-10"] > div.backdrop-blur-\\[0\\.75px\\] { background: var(--surface-raised-base) !important; backdrop-filter: none !important; box-shadow: none !important; border-color: var(--border-base) !important; }
+
+/* „Zdarma“ u modelu je poznámka, ne tlačítko */
+[data-component="tag"] { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--text-weak) !important; font-size: 12px !important; }
+
+/* příkaz je kód */
+[data-slot="shell-submessage-value"] { display: inline !important; font-family: var(--font-family-mono) !important; font-size: 12.5px !important; }
 
 /* prompt = jedna karta: pole + spodní lišta s agentem a modelem (OpenCode má lištu jako „šuplík“ pod formulářem;
    kartou je jejich společný obal, formulář i lišta jsou uvnitř průhledné) */
 [data-component="session-prompt-dock"] div:has(> form) {
   background: var(--surface-raised-base);
-  border: 1px solid var(--v2-border-border-base);
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--border-base);
+  border-radius: 10px;
 }
 [data-component="session-prompt-dock"] { padding-bottom: 6px !important; }
-[data-component="session-prompt-dock"] div:has(> form):focus-within { border-color: var(--v2-border-border-strong); }
+[data-component="session-prompt-dock"] div:has(> form):focus-within { border-color: var(--text-weaker); }
 [data-component="session-prompt-dock"] form {
   background: transparent !important;
   border: 0 !important;
@@ -366,14 +432,16 @@ body [data-component="markdown"] :not(pre) > code {
 }
 [data-component="session-prompt-dock"] form ~ div:not([data-zdarma-active]) > div { padding-top: 2px !important; padding-bottom: 6px !important; }
 [data-component="session-prompt-dock"] form + [data-zdarma-active] { margin: 0 14px 4px !important; position: relative; z-index: 11; }
-/* tlačítko Odeslat v akcentu Claude */
+/* Odeslat: jediná žlutá plocha okna, a jen když je co odeslat */
 [data-component="session-prompt-dock"] form button[type="submit"]:not(:disabled) {
   background: var(--czek-accent-strong) !important;
-  color: #ffffff !important;
-  border-radius: 8px !important;
+  color: var(--czek-on-accent) !important;
+  border-radius: 6px !important;
 }
-[data-component="session-prompt-dock"] form button[type="submit"]:disabled { background: var(--surface-base-active) !important; color: var(--text-weaker) !important; border-radius: 8px !important; }
-[data-component="session-prompt-dock"] form button[type="submit"]:not(:disabled):hover { background: var(--czek-accent) !important; }
+[data-component="session-prompt-dock"] form button[type="submit"]:not(:disabled) * { color: inherit !important; }
+[data-component="session-prompt-dock"] form button[type="submit"]:disabled { background: var(--surface-base-active) !important; color: var(--text-weaker) !important; border-radius: 6px !important; }
+[data-component="session-prompt-dock"] form button[type="submit"]:disabled * { color: var(--text-weak) !important; --icon-base: var(--text-weak); }
+[data-component="session-prompt-dock"] form button[type="submit"]:not(:disabled):hover { background: var(--czek-accent-hover) !important; }
 
 /* součty tokenů czek-ai pod hlavičkou relace: ve sloupci konverzace a tlumeně, ne přes celou šířku */
 [data-zdarma-limits] {
@@ -383,8 +451,7 @@ body [data-component="markdown"] :not(pre) > code {
   margin: 12px auto 20px !important;
   padding: 10px 14px;
   font-size: 12px;
-  border: 1px solid var(--v2-border-border-muted);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--background-weak);
 }
 
@@ -397,6 +464,7 @@ body [data-component="markdown"] :not(pre) > code {
   border: 0 !important;
   border-radius: 6px !important;
   color: var(--text-weak) !important;
+  font-family: inherit !important;
   font-weight: 400 !important;
 }
 [data-czek-fc-btn]:hover, [data-czek-br-btn]:hover { background: var(--surface-base-hover) !important; color: var(--text-strong) !important; }
@@ -405,8 +473,8 @@ body [data-component="markdown"] :not(pre) > code {
 /* název chatu drží levý okraj textu konverzace */
 @media (min-width: 768px) { [data-session-title]:not([data-czek-title-lift]) { padding-inline: 20px !important; } }
 
-/* přepínače v nastavení: OpenCode má tmavý čtvereček na tmavé liště (stav nejde poznat). Jako v Claude: pilulka,
-   bílý puntík, zapnuto = akcent */
+/* přepínače v nastavení: OpenCode má tmavý čtvereček na tmavé liště (stav nejde poznat). Tady pilulka s puntíkem;
+   zapnuto = žlutá s tmavým puntíkem, takže stav poznáš i bez barev (puntík je vpravo) */
 body [data-component="switch"] [data-slot="switch-control"] {
   width: 32px;
   height: 18px;
@@ -423,15 +491,21 @@ body [data-component="switch"] [data-slot="switch-thumb"] {
   transform: translateX(1px);
 }
 body [data-component="switch"][data-checked] [data-slot="switch-control"] { background: var(--czek-accent-strong) !important; }
-body [data-component="switch"][data-checked] [data-slot="switch-thumb"] { background: #ffffff; transform: translateX(15px); }
+body [data-component="switch"][data-checked] [data-slot="switch-thumb"] { background: var(--czek-on-accent); transform: translateX(15px); }
 body [data-component="switch"][data-disabled] { opacity: 0.5; }
+
+/* načítací obrazovky OpenCode mají jeho logo → naše značka */
+svg[viewBox="0 0 234 42"], svg[data-component="logo-splash"], svg[data-component="logo-mark"] { background: var(--czek-logo) center / contain no-repeat; opacity: 1 !important; animation: none !important; }
+svg[viewBox="0 0 234 42"] { height: 56px; background-position: 12px center; }
+svg[viewBox="0 0 234 42"] + button { display: none; }
+:is(svg[viewBox="0 0 234 42"], svg[data-component="logo-splash"], svg[data-component="logo-mark"]) > * { display: none; }
 
 /* výběr textu a fokus v akcentu */
 ::selection { background: var(--czek-accent-weak); }
 :focus-visible { outline-color: var(--czek-accent) !important; }
 `;
 
-const LOOK_CSS = `
+const LOOK_CSS = `${FONTS}
 :root[data-color-scheme="dark"], :root:not([data-color-scheme]) {${DARK}${SYNTAX_DARK}}
 :root[data-color-scheme="light"] {${LIGHT}${SYNTAX_LIGHT}}
 :root[data-color-scheme="dark"] body:not([data-new-layout]), :root:not([data-color-scheme]) body:not([data-new-layout]) {${SYNTAX_DARK}}

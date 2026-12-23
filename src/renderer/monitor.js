@@ -78,7 +78,7 @@ function render(s) {
 
   rows($('components').tBodies[0], s.components, (c) => {
     const tr = el('tr');
-    tr.append(td(tx('mon.c.', c.id)), stateCell(c.state), td(compDetail(c), 'mono'));
+    tr.append(td(tx('mon.c.', c.id)), stateCell(c.state), td(compDetail(c), 'wrap'));
     return tr;
   }, 'mon.noAlerts', 3);
 
@@ -91,7 +91,7 @@ function render(s) {
     const tr = el('tr');
     const remCls = b.remainingUsd != null && b.remainingUsd < 1 ? 'num err' : b.remainingUsd != null ? 'num ok' : 'num';
     const src = b.source === 'billing-api' ? 'billing API' : b.source === 'user-self' ? 'NewAPI' : b.source === 'error-403' ? t('mon.balErr403', { need: fmtUsd(b.neededUsd) }) : (b.error || '–');
-    tr.append(td(b.name || b.id, 'mono'), td(fmtUsd(b.remainingUsd), remCls), td(fmtUsd(b.usedUsd), 'num'), td(fmtUsd(b.limitUsd), 'num'), td(src, b.source === 'error-403' ? 'warn' : 'muted'));
+    tr.append(td(b.name || b.id), td(fmtUsd(b.remainingUsd), remCls), td(fmtUsd(b.usedUsd), 'num'), td(fmtUsd(b.limitUsd), 'num'), td(src, b.source === 'error-403' ? 'warn' : 'muted'));
     return tr;
   }, 'mon.noBalances', 5);
 

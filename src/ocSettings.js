@@ -10,6 +10,7 @@ const TEXT = {
     localai: 'Lokální AI', usage: 'Využití', general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', webai: 'Web AI', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
     open: 'Otevřít', run: 'Spustit', save: 'Uložit', getKey: 'Získat klíč', saved: 'Klíč je uložený – vložením nového ho přepíšeš', paste: 'Vlož klíč', noKeyNeeded: 'Funguje i bez klíče',
     profileName: 'Jméno profilu', profileNameD: 'Zobrazuje se vlevo dole. Prázdné pole = jméno účtu tohoto počítače.',
+    theme: 'Motiv', themeD: 'Platí pro celou appku.', themes: { system: 'Podle Windows', dark: 'Tmavý', light: 'Světlý' },
     language: 'Jazyk', languageD: 'Jazyk czek-ai. Okno se po změně načte znovu.',
     providers: 'API klíče', providersD: 'Klíče zůstávají na tomto počítači (zašifrované), dokud si nezapneš synchronizaci.',
     tools: 'Modely',
@@ -19,7 +20,7 @@ const TEXT = {
     never: 'ještě neproběhla', needGh: 'Chybí přihlášený GitHub CLI. Nainstaluj ho z cli.github.com a v terminálu spusť: gh auth login',
     auto: 'Zálohovat projekty automaticky', autoD: 'Každý projekt dostane vlastní soukromý repozitář. Klíče, .env a podobné soubory se nikdy nenahrají.',
     backup: 'Zálohovat', noProjects: 'Zatím žádné projekty',
-    ocSettings: 'Nastavení OpenCode', ocSettingsD: 'Motiv, písmo, zvuky a klávesové zkratky editoru.',
+    ocSettings: 'Nastavení OpenCode', ocSettingsD: 'Písmo, zvuky a klávesové zkratky editoru.',
     quit: 'Ukončit czek-ai', version: 'Verze',
     webaiLead: 'Czek-ai předá prompt zdarma chatu na webu (cizí služba) a počká na celou odpověď. Silný model na webu je „mozek“, agent v okně je „ruce“.',
     webaiWarn: 'Varování: text promptu se odešle třetí straně (služby níže). Může to být proti jejím podmínkám a účet může být omezen. Přihlášení dělá jen uživatel v panelu Prohlížeč – appka se sama nepřihlašuje, nevydává se za cizí klienty a ochrany jako CAPTCHA neobchází (jen nahlásí stav). Klíče se před odesláním hlídají.',
@@ -47,6 +48,7 @@ const TEXT = {
     localai: 'Local AI', usage: 'Usage', general: 'General', keys: 'Keys and models', agent: 'Agent', webai: 'Web AI', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
     open: 'Open', run: 'Run', save: 'Save', getKey: 'Get a key', saved: 'Key saved – paste a new one to replace it', paste: 'Paste key', noKeyNeeded: 'Works without a key',
     profileName: 'Profile name', profileNameD: 'Shown at the bottom left. Leave empty to use this computer account name.',
+    theme: 'Theme', themeD: 'Applies to the whole app.', themes: { system: 'Same as Windows', dark: 'Dark', light: 'Light' },
     language: 'Language', languageD: 'czek-ai language. The window reloads after a change.',
     providers: 'API keys', providersD: 'Keys stay on this computer (encrypted) unless you turn on sync.',
     tools: 'Models',
@@ -56,7 +58,7 @@ const TEXT = {
     never: 'not yet', needGh: 'GitHub CLI is not signed in. Install it from cli.github.com and run: gh auth login',
     auto: 'Back up projects automatically', autoD: 'Each project gets its own private repository. Keys, .env and similar files are never uploaded.',
     backup: 'Back up', noProjects: 'No projects yet',
-    ocSettings: 'OpenCode settings', ocSettingsD: 'Theme, fonts, sounds and editor shortcuts.',
+    ocSettings: 'OpenCode settings', ocSettingsD: 'Fonts, sounds and editor shortcuts.',
     quit: 'Quit czek-ai', version: 'Version',
     webaiLead: 'czek-ai hands the prompt to a free web chat (a third-party service) and waits for the complete answer. The strong web model is the brain, the agent in the window is the hands.',
     webaiWarn: 'Warning: the prompt text is sent to a third party (the services below). It may be against their terms and the account can be limited. Login is done only by the user in the Browser panel – the app never logs in on its own, never poses as foreign clients, and does not bypass protections like CAPTCHA (it only reports the state). Keys are checked before sending.',
@@ -283,7 +285,7 @@ function page(T) {
 
   function checkUpdateRow() {
     const status = el('p', { role: 'status' });
-    const actionWrap = el('span', { style: 'margin-left:8px' });
+    const actionWrap = el('span', { 'data-update-action': '' });
     const renderAction = (info) => {
       actionWrap.textContent = '';
       if (!info) return;
@@ -408,14 +410,24 @@ function page(T) {
 
   const sections = {
     general: () => {
-      const lang = el('select', { 'aria-label': T.language }, el('option', { value: 'cs' }, 'Čeština'), el('option', { value: 'en' }, 'English'));
+      const lang = el('select', { 'data-lang-select': '', 'aria-label': T.language }, el('option', { value: 'cs' }, 'Čeština'), el('option', { value: 'en' }, 'English'));
       lang.value = state.lang;
       lang.addEventListener('change', () => ask('lang', lang.value));
+      // OpenCode si motiv drží v localStorage a mění ho hned po události storage; hlavní proces přebarví ostatní okna
+      const themeKey = 'opencode-color-scheme';
+      const theme = el('select', { 'aria-label': T.theme, 'data-theme-select': '' }, ...Object.entries(T.themes).map(([v, label]) => el('option', { value: v }, label)));
+      theme.value = localStorage.getItem(themeKey) || 'system';
+      theme.addEventListener('change', () => {
+        localStorage.setItem(themeKey, theme.value);
+        window.dispatchEvent(new StorageEvent('storage', { key: themeKey, newValue: theme.value }));
+        ask('colorScheme', theme.value);
+      });
       const name = el('input', { type: 'text', maxlength: '40', placeholder: state.profile.auto, 'aria-label': T.profileName, 'data-profile-name': '', spellcheck: 'false' });
       name.value = state.profile.custom;
       const saveName = async () => { await act('profileName', name.value); window.dispatchEvent(new Event('czek-profile')); };
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
-      return [checkUpdateRow(), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))), row(T.language, T.languageD, lang),
+      return [checkUpdateRow(), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))),
+        row(T.theme, T.themeD, theme), row(T.language, T.languageD, lang),
         row(tx('Zoom','Zvětšení'), '', el('div', {'data-shortcuts':''}, ...[['zoomOut','−'],['zoomReset','100%'],['zoomIn','+']].map(([key,label])=>{
           const b=button(label,()=>act('menu','menu.'+key));
           b.setAttribute('aria-label',state.menu['menu.'+key]?.label||label);return b;
@@ -463,7 +475,7 @@ function page(T) {
       return [
         row(T.syncOn, T.syncOnD, toggle(T.syncOn, s.enabled, (v) => act('syncSet', { enabled: v }))),
         row(T.syncKeys, T.syncKeysD, toggle(T.syncKeys, s.keys, (v) => act('syncSet', { keys: v }))),
-        s.ready ? null : el('p', { 'data-warn': '' }, T.needGh),
+        s.ready !== false ? null : el('p', { 'data-warn': '' }, T.needGh),
         row(T.repo, s.repo || '—', s.enabled && !s.running ? button(T.syncNow, () => act('syncNow')) : null),
         row(T.last, s.running ? T.syncing : s.error ? T.failed + s.error : (s.at ? new Date(s.at).toLocaleString() + (s.summary ? ' · ' + s.summary : '') : T.never)),
         row(T.device, s.device.name + ' · ' + s.device.id + ' — ' + T.deviceD),
@@ -472,7 +484,7 @@ function page(T) {
     projects: () => [
       row(T.auto, T.autoD, toggle(T.auto, state.projects.auto, (v) => act('projectsAuto', v))),
       ...(state.projects.list.length ? state.projects.list.map((p) => row(p.name, p.dir + (p.status ? ' — ' + p.status : ''), button(T.backup, () => act('projectBackup', p.dir))))
-        : [el('p', { 'data-lead': '' }, T.noProjects)]),
+        : [el('p', { 'data-lead': '' }, state.projects.loading ? T.loading : T.noProjects)]),
     ],
     data: () => [detail(tx('Advanced','Pokročilé'),'','advanced'), detail(tx('Diagnostics','Diagnostika'),'','diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.design', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
     about: () => [menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
@@ -480,15 +492,20 @@ function page(T) {
   };
 
   let polling = 0;
-  function draw() {
-    if (!root) return;
-    if (section === 'sync' && state?.sync.running && !polling) polling = setTimeout(async () => {
+  // synchronizace běží, nebo hlavní proces ještě něco zjišťuje → zeptat se znovu; překreslí se jen stránky, kterých se to týká
+  function poll() {
+    if (polling || !root || !(state?.partial || (section === 'sync' && state?.sync.running))) return;
+    polling = setTimeout(async () => {
       const r = await ask('get');
       polling = 0;
-      if (!root || section !== "sync") return;
+      if (!root) return;
       if (r && !r.error) state = r;
-      draw();
+      if (section === 'sync' || section === 'projects') draw(); else poll();
     }, 1500);
+  }
+  function draw() {
+    if (!root) return;
+    poll();
     const nav = root.querySelector('[data-nav]');
     nav.querySelectorAll('button[data-section]').forEach((b) => b.toggleAttribute('data-active', b.dataset.section === section));
     const main = root.querySelector('[data-main]');
@@ -545,30 +562,32 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 /* nabídka: stejný tón a stejné řádky jako panel chatů */
 [data-czek-settings] [data-nav] { display: flex; flex-direction: column; gap: 1px; flex: 0 0 232px; padding: 12px 10px; overflow-y: auto; border-right: 1px solid var(--v2-border-border-muted); background: var(--v2-background-bg-deep); font-size: 13px; }
 [data-czek-settings] [data-nav] strong { padding: 20px 10px 8px; color: var(--text-strong); font-size: 15px; line-height: 20px; font-weight: 600; }
-[data-czek-settings] [data-nav] button { flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-base); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+[data-czek-settings] [data-nav] button { flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-base); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
 [data-czek-settings] [data-nav] button:hover { background: var(--surface-base-hover); color: var(--text-strong); }
 [data-czek-settings] [data-nav] button[data-active] { background: var(--surface-base-active); color: var(--text-strong); }
 [data-czek-settings] [data-back] { color: var(--text-weak) !important; }
-[data-czek-settings] [data-main] { flex: 1; min-width: 0; margin-top: var(--czek-tools-top, 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong-base) transparent; }
+[data-czek-settings] [data-main] { flex: 1; min-width: 0; margin-top: var(--czek-tools-top, 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--border-strong-base) transparent; }
 [data-czek-settings] [data-column] { max-width: 760px; margin: 0 auto; padding: 8px 32px 64px; }
-[data-czek-settings] h1 { margin: 0 0 12px; color: var(--text-strong); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
+[data-czek-settings] h1 { margin: 0 0 12px; color: var(--text-strong); font-size: 24px; line-height: 30px; font-weight: 650; letter-spacing: -.01em; }
 [data-czek-settings] h2 { margin: 32px 0 4px; color: var(--text-strong); font-size: 15px; line-height: 20px; font-weight: 600; }
-[data-czek-settings] h1 + h2 { margin-top: 8px; }
+[data-czek-settings] h1 + h2 { margin-top: 20px; }
+[data-czek-settings] [data-update-action]:not(:empty) { margin-left: 8px; }
 [data-czek-settings] [data-lead] { max-width: 68ch; margin: 0 0 8px; color: var(--text-weak); font-size: 13px; }
-[data-czek-settings] [data-warn] { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--czek-accent); border-radius: 8px; color: var(--text-strong); }
+[data-czek-settings] [data-warn] { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--czek-accent); border-radius: 6px; color: var(--text-strong); }
 /* řádek = popis vlevo, ovládání vpravo, mezi řádky jen linka */
 [data-czek-settings] [data-row] { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 60px; padding: 12px 0; border-bottom: 1px solid var(--v2-border-border-muted); }
 [data-czek-settings] [data-text] { flex: 1; min-width: 0; }
 [data-czek-settings] [data-text] b { color: var(--text-strong); font-weight: 500; }
 [data-czek-settings] [data-text] p { max-width: 62ch; margin: 2px 0 0; color: var(--text-weak); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
 [data-czek-settings] [data-ok] { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--icon-success-base, #5fae6e); }
-[data-czek-settings] :is([data-btn], select, input) { height: 32px; padding: 0 12px; border: 1px solid var(--v2-border-border-base); border-radius: 8px; background: transparent; color: var(--text-strong); font: inherit; font-size: 13px; }
+[data-czek-settings] :is([data-btn], select, input) { height: 32px; padding: 0 12px; border: 1px solid var(--v2-border-border-base); border-radius: 6px; background: transparent; color: var(--text-strong); font: inherit; font-size: 13px; }
 [data-czek-settings] input { background: var(--surface-base); }
 [data-czek-settings] input::placeholder { color: var(--text-weak); }
 [data-czek-settings] [data-btn] { flex-shrink: 0; cursor: pointer; }
 [data-czek-settings] :is([data-btn], select):hover { background: var(--surface-base-hover); }
 [data-czek-settings] [data-btn]:disabled { opacity: 0.5; cursor: default; }
 [data-czek-settings] [data-btn][aria-pressed="true"] { background: var(--surface-base-active); }
+[data-czek-settings] select:is(select, [data-btn]), [data-czek-settings] select:is(select, [data-btn]):hover { appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23868a91' stroke-width='1.5'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
 [data-czek-settings] select option { background: var(--background-base); }
 [data-czek-settings] [data-keyline] { display: flex; gap: 8px; flex: 0 1 460px; max-width: 100%; justify-content: flex-end; }
 [data-czek-settings] [data-keyline] input { flex: 1; min-width: 135px; }
@@ -582,15 +601,15 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-filter] input { flex: 1; min-width: 160px; }
 [data-czek-settings] [data-provider] { flex-wrap: wrap; row-gap: 10px; }
 [data-czek-settings] [data-provider] [data-keyline] { flex: 1 1 100%; flex-wrap: wrap; }
-[data-czek-settings] [data-steps] { flex: 1 1 100%; margin: 0; padding: 10px 14px 10px 30px; border-radius: 8px; background: var(--surface-inset-base); color: var(--text-base); font-size: 13px; line-height: 1.5; }
+[data-czek-settings] [data-steps] { flex: 1 1 100%; margin: 0; padding: 10px 14px 10px 30px; border-radius: 6px; background: var(--surface-inset-base); color: var(--text-base); font-size: 13px; line-height: 1.5; }
 [data-czek-settings] [data-steps] li { margin: 2px 0; }
 [data-czek-settings] [data-gw-bar] { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-weak); }
 [data-czek-settings] [data-gw-state] { margin-right: auto; }
 [data-czek-settings] [data-tier] { display: inline-block; margin: 0 6px 6px 0; padding: 3px 10px; border: 1px solid var(--v2-border-border-base); border-radius: 6px; color: var(--text-base); font-size: 13px; }
-[data-czek-settings] [data-switch] { position: relative; flex: 0 0 36px; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: var(--czek-switch-off, #6b6962); cursor: pointer; }
+[data-czek-settings] [data-switch] { position: relative; flex: 0 0 36px; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: var(--czek-switch-off, #6a6e74); cursor: pointer; }
 [data-czek-settings] [data-switch] i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
 [data-czek-settings] [data-switch][aria-checked="true"] { background: var(--czek-accent-strong); }
-[data-czek-settings] [data-switch][aria-checked="true"] i { transform: translateX(16px); }
+[data-czek-settings] [data-switch][aria-checked="true"] i { background: var(--czek-on-accent, #1b1c1e); transform: translateX(16px); }
 [data-czek-settings] :is(button, input, select, a):focus-visible { outline: 2px solid var(--czek-accent); outline-offset: 2px; }
 [data-czek-settings] [data-nav] button:focus-visible { outline-offset: -2px; }
 @media (max-width: 850px) { [data-czek-settings] [data-row], [data-czek-settings] [data-keyline] { flex-wrap: wrap; } [data-czek-settings] [data-row] { gap: 10px 16px; } }

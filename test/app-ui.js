@@ -22,7 +22,7 @@ const shots = process.env.UI_SHOTS || path.join(os.tmpdir(), 'zd-ui-shots');
   const desk = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-desk-'));
   fs.writeFileSync(path.join(desk, 'czek-ai-9.9.9.exe'), 'x');
   rep.env.CZEK_DESKTOP_DIR = desk;
-  const child = launch(rep);
+  const child = launch(rep, process.env.APP_EXE || 'none'); // bez APP_EXE zdrojáky, ne stará sestavená appka v dist
   const P = `127.0.0.1:${OC_PORT}`;
   const ev = (js) => cdp.evaluate(rep.cdpPort, P, js);
   const res = {};

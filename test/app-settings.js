@@ -38,6 +38,18 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
     assert.strictEqual(saved().caveman, false, 'caveman uložený jako vypnutý');
     console.log('přepínač se uložil');
 
+    await ev('window.__czekOpenSettings("general")');
+    await until('!!document.querySelector("[data-czek-settings] [data-theme-select]")', 'výběr motivu');
+    const shade = () => ev('getComputedStyle(document.body).backgroundColor.match(/\\d+/g).slice(0, 3).reduce((a, b) => a + Number(b), 0) / 3');
+    for (const [mode, ok] of [['light', (v) => v > 200], ['dark', (v) => v < 60]]) {
+      await ev(`(() => { const s = document.querySelector("[data-theme-select]"); s.value = "${mode}"; s.dispatchEvent(new Event("change")); })()`);
+      let v = -1;
+      for (let i = 0; i < 20 && !(ok(v) && saved().colorScheme === mode); i++) { await wait(200); v = await shade(); }
+      assert.ok(ok(v), `motiv ${mode}: pozadí ${v}`);
+      assert.strictEqual(saved().colorScheme, mode, 'motiv uložený i pro ostatní okna');
+    }
+    console.log('motiv se přepnul hned a uložil');
+
     await ev('window.__czekOpenSettings("keys")');
     await until('!!document.querySelector("[data-czek-settings] [data-provider=groq] input")', 'seznam poskytovatelů');
     assert.ok(await ev('document.querySelector("[data-provider=freellmapi]").textContent.includes("sjednocený API klíč")'), 'FreeLLMAPI má vlastní pole pro klíč a pokyny');

@@ -562,7 +562,7 @@ function withVersion(t) {
   return t.includes('czek-ai') ? t.replace('czek-ai', 'czek-ai ' + APP_VER) : t + ' · czek-ai ' + APP_VER;
 }
 // vlastní okna appky (nastavení, skills, monitor) bez horní lišty; barva tlačítek podle světlého/tmavého režimu
-const appFrameColor = () => (nativeTheme.shouldUseDarkColors ? 'rgb(27, 27, 26)' : 'rgb(247, 246, 243)');
+const appFrameColor = () => (nativeTheme.shouldUseDarkColors ? 'rgb(30, 31, 33)' : 'rgb(255, 255, 255)');
 const appFrame = () => frame.frameOptions(appFrameColor(), frame.STRIP);
 function appFrameWindow(w) {
   if (!frame.on()) return;
@@ -750,7 +750,7 @@ async function openOmniDashboard() {
     width: 1320, height: 880, minWidth: 720, minHeight: 500,
     title: 'OmniRoute · czek-ai',
     show: !process.env.ZDARMA_HIDDEN,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#131313' : '#fafafa',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f21' : '#ffffff',
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
@@ -929,7 +929,7 @@ function createWindow(view = 'settings') {
     width: 1180, height: 840, minWidth: 720, minHeight: 500,
     title: 'czek-ai · Předvolba a klíče pro OpenCode',
     show: !process.env.ZDARMA_HIDDEN,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f21' : '#ffffff',
     ...appFrame(),
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     autoHideMenuBar: true,
@@ -1965,8 +1965,8 @@ async function createOpencodeWindow() {
     width: 1400, height: 920, minWidth: 720, minHeight: 500,
     title: 'czek-ai',
     show: !process.env.ZDARMA_HIDDEN && !withSplash,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#131313' : '#fafafa',
-    ...frame.frameOptions(nativeTheme.shouldUseDarkColors ? 'rgb(31, 30, 29)' : 'rgb(245, 244, 237)'),
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f21' : '#ffffff',
+    ...frame.frameOptions(nativeTheme.shouldUseDarkColors ? 'rgb(23, 24, 26)' : 'rgb(243, 244, 245)'),
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     // Cizí obsah (web OpenCode): sandbox, bez Node; preload nabízí jen výběr složky.
     webPreferences: { partition: OC_PARTITION, preload: path.join(__dirname, 'ocPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
@@ -1974,6 +1974,7 @@ async function createOpencodeWindow() {
   ocWin.setMenu(opencodeMenu());
   watchWindow(ocWin, 'opencode');
   watchRendererCdp(ocWin, 'opencode');
+  require('./ocFetch').dropOnLeave(ocWin.webContents);
   if (process.env.ZDARMA_HIDDEN) { ocWin.setSkipTaskbar(true); ocWin.setPosition(-4000, -4000); ocWin.showInactive(); }
   const external = (u) => { if (/^https?:/.test(u)) shell.openExternal(u); };
   ocWin.webContents.setWindowOpenHandler(({ url: u }) => { if (u.startsWith(ocOrigin())) return { action: 'allow' }; external(u); return { action: 'deny' }; });
@@ -2013,7 +2014,7 @@ async function createOpencodeWindow() {
   ocWin.webContents.on('did-navigate-in-page', () => watchLoop(2000));
   const opened = ocWin;
   opened.on('closed', () => { if (ocWin === opened) ocWin = null; clearInterval(titleTimer); clearTimeout(watchTimer); });
-  // vzhled jako Claude Code (src/ocLook.js) je výchozí; menu Zobrazení → Vzhled jako Claude Code ho vypne
+  // vzhled czek-ai (src/ocLook.js) je výchozí; menu Zobrazení → Vzhled czek-ai ho vypne
   ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? require('./ocSettings').SETTINGS_CSS : LOOK_CSS) + (frame.on() ? frame.OC_FRAME_CSS : '')).catch(() => {}); });
   // se vzhledem Claude není horní lišta okna: její nabídky jsou pod „Profil“ v levém panelu (zkratky platí dál)
   ocWin.webContents.on('dom-ready', () => { ocWin?.setMenuBarVisibility(settings.ocLook === 'opencode'); });
@@ -2104,7 +2105,7 @@ function openSkillsWindow() {
   skillsWin = new BrowserWindow({
     width: 980, height: 820, minWidth: 560, minHeight: 420, title: I18N.t('win.skills'),
     show: !process.env.ZDARMA_HIDDEN, autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f21' : '#ffffff',
     ...appFrame(),
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'skillsPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
@@ -2210,7 +2211,7 @@ function openMonitorWindow() {
   monitorWin = new BrowserWindow({
     width: 1280, height: 900, minWidth: 720, minHeight: 480, title: I18N.t('win.monitor'),
     show: !process.env.ZDARMA_HIDDEN, autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f21' : '#ffffff',
     ...appFrame(),
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'monitorPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
@@ -2264,7 +2265,7 @@ function installOcPatch() {
     cb({ requestHeaders: h });
   });
   ses.protocol.handle('http', async (req) => {
-    const res = await ses.fetch(req, { bypassCustomProtocolHandlers: true });
+    const res = await require('./ocFetch').ocFetch(ses, req);
     // mini přehrávač nad promptem (ocPreload.initVideoDock): rámeček YouTube; plátno (FigCraft v panelu): server plátna
     const csp = res.headers.get('content-security-policy');
     if (csp && req.url.startsWith(ocOrigin()) && !/frame-src/i.test(csp)) {
@@ -2757,7 +2758,7 @@ ipcMain.handle('oc:pickFolder', (e, opts) => {
     const w = new BrowserWindow({
       parent: ocWin, modal: true, width: 620, height: 560, minWidth: 420, minHeight: 360,
       title: opts?.title || I18N.t('picker.title'), show: false, autoHideMenuBar: true,
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f21' : '#ffffff',
       ...appFrame(),
       icon: path.join(__dirname, 'renderer', 'icon.png'),
       webPreferences: { preload: path.join(__dirname, 'pickerPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
@@ -3043,6 +3044,7 @@ function activeInfo(sid) {
 }
 const freellmGateway = require('./freellmGateway');
 const panel = require('./panelMain').createPanel({
+  nativeTheme,
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
   dataDir: () => DATA(), checkUpdate: () => releaseCheck(true),
   pendingUpdate: () => (relPending ? { version: relPending.version, ready: true } : relAvail ? { version: relAvail.version, page: relAvail.page, ready: false } : null),
@@ -3737,7 +3739,7 @@ function showSplash() {
   splash = new BrowserWindow({
     width: 440, height: 380, frame: false, resizable: false, maximizable: false, fullscreenable: false,
     show: false, center: true, title: 'czek-ai', skipTaskbar: hidden,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1b1a' : '#f7f6f3',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f21' : '#ffffff',
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'splashPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -4085,6 +4087,7 @@ app.whenReady().then(async () => {
     logLine('[dev] verze ze zdrojáků', (await devUpdate.git(DEV_DIR, ['rev-parse', '--short', 'HEAD'])).out, DEV_DIR);
   }
   loadSettings();
+  if (settings.colorScheme) nativeTheme.themeSource = settings.colorScheme;
   if (INSTALLED && process.platform === 'win32') {
     try {
       const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'czek-ai.lnk');

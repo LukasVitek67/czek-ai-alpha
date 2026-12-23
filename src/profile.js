@@ -37,4 +37,4 @@ async function profile(settings) {
   return { name: settings.profileName || auto, custom: settings.profileName || '', auto, picture: await picture };
 }
 
-module.exports = { profile };
+module.exports = { profile, accountName };

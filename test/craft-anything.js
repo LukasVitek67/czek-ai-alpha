@@ -16,7 +16,7 @@ const pages = app.match(/const PAGES = \[[^\]]+\];/)[0];
 const show = app.slice(app.indexOf('function showPage('), app.indexOf('function openSettings('));
 const nav = {dataset:{page:'craft'},classList:{toggle(){}}}, card = {dataset:{page:'craft'},hidden:true};
 vm.runInNewContext(pages+'\nlet setPage, diagTimer; '+show+'\n document.querySelectorAll("#setNav button")[0].onclick();',{
-  document:{querySelectorAll:s=>s==='#setNav button'?[nav]:[card]}, $:()=>({}), resetLocalQwenCard(){}, clearInterval(){} });
+  document:{querySelectorAll:s=>s==='#setNav button'?[nav]:[card]}, $:()=>({classList:{toggle(){}}}), resetLocalQwenCard(){}, clearInterval(){} });
 assert.equal(card.hidden, false, 'click opens Craft rather than a fallback page');
 class Field {
   constructor(){this.value='';this.checked=false;this.disabled=false;this.children=[];this.files=[];this.textContent='';}

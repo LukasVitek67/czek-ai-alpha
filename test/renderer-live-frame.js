@@ -937,6 +937,7 @@ const savedChat = (cwd, text) => ({ cwd, messages: [{ role: 'user', content: tex
     assert.ok(first >= 0 && last > first);
     const handlers = {}, saved = [], terminal = deferred();
     vm.runInNewContext(main.slice(first, last), {
+      require: (n) => require(n.startsWith('./') ? '../src/' + n.slice(2) : n),
       ipcMain: { handle: (name, fn) => { handlers[name] = fn; } },
       fs: { existsSync: () => true }, running: new Map(), deletedRuns: new WeakSet(), AbortController,
       saveSession(session) { saved.push(JSON.parse(JSON.stringify(session))); },
@@ -966,6 +967,7 @@ const savedChat = (cwd, text) => ({ cwd, messages: [{ role: 'user', content: tex
     const id = 'fixture104', question = 'Přečti ověřenou hodnotu.';
     const terminal = deferred();
     vm.runInNewContext(main.slice(start, end) + '\n' + main.slice(get, afterGet), {
+      require: (n) => require(n.startsWith('./') ? '../src/' + n.slice(2) : n),
       ipcMain: { handle: (name, fn) => { handlers[name] = fn; } },
       fs: { existsSync: () => true }, running: new Map(), deletedRuns: new WeakSet(), AbortController,
       loadSession: sid => stored.get(sid),
@@ -1013,6 +1015,7 @@ const savedChat = (cwd, text) => ({ cwd, messages: [{ role: 'user', content: tex
       section("ipcMain.handle('agent:send'", "ipcMain.handle('permission:reply'"),
     ].join('\n'), {
       ipcMain: { handle: (name, fn) => { handlers[name] = fn; } },
+      require: (n) => require(n.startsWith('./') ? '../src/' + n.slice(2) : n),
       path: path.posix, SESS_DIR: () => disk, I18N: { t: (key) => key },
       running, deletedRuns, AbortController,
       fs: {

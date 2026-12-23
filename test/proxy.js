@@ -159,7 +159,7 @@ const TOOLS = [{ type: 'function', function: { name: 'get_weather', description:
   r = await post(port, { model: 'c-test', messages: [{ role: 'user', content: 'x' }] });
   assert.equal(r.headers['x-zdarma-model'], 'mock/good', 'po vyčerpání tierlistu záložní tierlist');
   const ml = await new Promise((res2) => http.get({ port, path: '/v1/models' }, (q) => { let t = ''; q.on('data', (c) => (t += c)); q.on('end', () => res2(JSON.parse(t))); }));
-  assert.ok(['max', 'high', 'mid', 'low', 'unfiltered', 'c-test'].every((id) => ml.data.some((m) => m.id === id)), 'tierlisty v /v1/models');
+  assert.ok(['max', 'high', 'low', 'c-test', 'auto-unfiltered'].every((id) => ml.data.some((m) => m.id === id)), 'tierlisty v /v1/models');
   console.log('H ok: tierlisty');
 
   // I: využití limitů

@@ -47,16 +47,17 @@ class Monitor {
       if (!r || !r.timestamp || r.model === 'model-sync' || /connection-test|model-sync/.test(String(r.requestedModel || r.requested_model || ''))) continue;
       if (r.path && !/chat\/completions|\/messages|\/responses/.test(String(r.path))) continue;
       const id = r.id ?? `${r.timestamp}|${r.provider}|${r.model}|${r.status}`;
+      const tk = r.tokens || {};
       const u = r.usage || {};
       this.omniRows.set(id, {
         id, at: Date.parse(r.timestamp), provider: r.provider, model: r.model,
         requested: r.requestedModel || r.requested_model || null,
         status: Number(r.status) || 0, duration: Number(r.duration) || 0,
         error: String(r.error || r.error_summary || '').slice(0, 300),
-        tokensIn: Number(r.tokens_in ?? r.prompt_tokens ?? r.tokensIn ?? u.input_tokens ?? u.prompt_tokens ?? 0) || 0,
-        tokensOut: Number(r.tokens_out ?? r.completion_tokens ?? r.tokensOut ?? u.output_tokens ?? u.completion_tokens ?? 0) || 0,
-        cacheRead: Number(r.cache_read_input_tokens ?? r.cacheRead ?? u.cache_read_input_tokens ?? 0) || 0,
-        cacheWrite: Number(r.cache_creation_input_tokens ?? r.cacheWrite ?? u.cache_creation_input_tokens ?? 0) || 0,
+        tokensIn: Number(tk.in ?? r.tokens_in ?? r.prompt_tokens ?? r.tokensIn ?? u.input_tokens ?? u.prompt_tokens ?? 0) || 0,
+        tokensOut: Number(tk.out ?? r.tokens_out ?? r.completion_tokens ?? r.tokensOut ?? u.output_tokens ?? u.completion_tokens ?? 0) || 0,
+        cacheRead: Number(tk.cacheRead ?? r.cache_read_input_tokens ?? r.cacheRead ?? u.cache_read_input_tokens ?? 0) || 0,
+        cacheWrite: Number(tk.cacheWrite ?? r.cache_creation_input_tokens ?? r.cacheWrite ?? u.cache_creation_input_tokens ?? 0) || 0,
       });
     }
     for (const [id, r] of this.omniRows) if (!(now - r.at <= 120 * MIN)) this.omniRows.delete(id);

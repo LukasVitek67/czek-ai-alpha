@@ -616,6 +616,7 @@ class OmniRoute {
     const conns = (await this.api('GET', '/api/providers')).connections || [];
     this.loadHashes();
     this.nodeToProvider.clear();
+    this.customProviders = new Set([...want.values()].filter((w) => w.prov.p.custom).map((w) => w.prov.p.id));
     for (const n of nodes) {
       if (!String(n.prefix || '').startsWith(PREFIX)) continue;
       if (!prefixes.has(n.prefix)) await this.api('DELETE', `/api/provider-nodes/${encodeURIComponent(n.id)}`).catch((e) => this.log(e.message));
@@ -748,13 +749,19 @@ class OmniRoute {
       });
     };
 
+    const allTierDefs = tiers.tierDefs(settings);
     for (const tid of defs) {
+      const tDef = allTierDefs.find((d) => d.id === tid);
+      const manualKeys = new Set(Array.isArray(tDef?.models) ? tDef.models : []);
       const order = tid === 'auto' ? registry.autoOrder(models) : tiers.order(tid, models, settings, registry);
       const picked = [];
       const seenRef = new Set();
       for (const m of order) {
         const w = want.get(m.provider);
         if (!w || m.tools === false) continue;
+        // Vlastní (často placené) API providery (např. Venus) nedávat do free tier combo (zdarma-*),
+        // pokud je tam uživatel ručně nepřidal – jinak by se tiše pálil placený kredit a probovala se jejich kvóta.
+        if (w.prov.p.custom && !manualKeys.has(`${m.provider}/${m.id}`) && !manualKeys.has(m.key)) continue;
         // OpenCode Zen free modely přes OmniRoute vždy odmítají („Free models work in OpenCode“, 0/28 v živém logu),
         // zatímco přímo v OpenCode (zen-tiers.mjs) fungují na 100 % → do OmniRoute combo patří jen případné placené modely.
         if (m.provider === 'opencode' && /(-free|^big-pickle)$/i.test(String(m.id))) continue;
@@ -768,7 +775,6 @@ class OmniRoute {
       if (!base.length) continue;
       const name = comboName(tid);
       this.combos.set(tid, name);
-      const tDef = tiers.tierDefs(settings).find((d) => d.id === tid);
       const displayName = tDef ? `Tier · ${tDef.name} (${base.length} modelů)` : `Auto (${base.length} modelů)`;
       upsertCombo(name, base, {
         strategy: 'priority',
@@ -1386,9 +1392,10 @@ class OmniRoute {
     // odkud přijít (okno 2 h). Proto i ty, jejichž poslední 429 je starší než LIMIT_REPROBE_MS (hodinové limity se
     // obnovují dřív), nejvýš LIMIT_PROBE_MAX na kolo.
     let limitRetry = 0;
+    const isCustomProv = (p) => !!(this.customProviders && this.customProviders.has(p));
     for (const name of combos) {
       for (const x of this.baseLists.get(name) || []) {
-        if (x.provider === 'opencode' || limitRetry >= LIMIT_PROBE_MAX || refs.has(x.ref) || this.isPaused(x) || sharedFull(x)) continue;
+        if (x.provider === 'opencode' || isCustomProv(x.provider) || limitRetry >= LIMIT_PROBE_MAX || refs.has(x.ref) || this.isPaused(x) || sharedFull(x)) continue;
         const mk = this.matchKey(`${x.provider}/${x.id}`);
         const at = this.limitedAt?.get(mk);
         if (!this.limited?.has(mk) || !at || nowGate - at < LIMIT_REPROBE_MS) continue;
@@ -1398,7 +1405,7 @@ class OmniRoute {
     for (const name of combos) {
       const base = this.baseLists.get(name);
       if (!base?.length) continue;
-      for (const x of this.arrange(base).filter((y) => y.provider !== 'opencode' && !this.isPaused(y)).slice(0, k)) {
+      for (const x of this.arrange(base).filter((y) => y.provider !== 'opencode' && !isCustomProv(y.provider) && !this.isPaused(y)).slice(0, k)) {
         if (refs.has(x.ref) || sharedFull(x)) continue;
         const kk = `${x.provider}/${x.id}`;
         if (freshMs > 0) {

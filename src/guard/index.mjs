@@ -31,7 +31,7 @@ import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 import { originNote } from './origin.mjs';
 import { compactSkillList, dropSkillIntro } from './skilllist.mjs';
-import { trimToolOutputs, trimReasoning } from './trim.mjs';
+import { trimCut, trimToolOutputs, trimReasoning } from './trim.mjs';
 import { toolDescHook } from './tooldesc.mjs';
 import { basePromptTrim } from './baseprompt.mjs';
 import { omission, OMIT_TEXT, lazyEnding, LAZY_TEXT } from './lazy.mjs';
@@ -41,6 +41,7 @@ import { webCheck, webText, MAX_ROUNDS } from './webcheck.mjs';
 import { taskKind, isInternalPrompt, isQuestion } from './task-kind.mjs';
 import { keepRequest } from './keep-request.mjs';
 import { fixArgs } from './args.mjs';
+import { fixEdit } from './edit-fix.mjs';
 import { noSnapshot } from './big-dir.mjs';
 import { asksToStart, START_TEXT, repeatedComplaint, complaintNote } from './user-signals.mjs';
 import { editHints } from './edit-hint.mjs';
@@ -627,10 +628,11 @@ export const CzekGuard = async (ctx, options) => {
       const guardNotes = (sid && guardSent.get(sid)) || [];
       const isInternal = text => isInternalPrompt(text)
         || guardNotes.some(note => text === note.text);
+      const cut = trimCut(output?.messages); // před poznámkami, které se do posledního výstupu přidávají jen pro tento krok
       acceptance(output?.messages, { isInternal });
       const hinted = editHints(output?.messages, { root: ctx?.directory });
       if (hinted) glog('edit-hint', `${sid ? `relace ${sid}` : 'edit-hint'}: přidán tip pro neúspěšný edit (${hinted}×)`, { session: sid || null, count: hinted });
-      const r = trimToolOutputs(output?.messages, undefined, { isInternal }), rs = trimReasoning(output?.messages);
+      const r = trimToolOutputs(output?.messages, undefined, { isInternal, cut }), rs = trimReasoning(output?.messages, { cut });
       r.trimmed += rs.trimmed; r.saved += rs.saved;
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },
@@ -739,7 +741,10 @@ export const CzekGuard = async (ctx, options) => {
       const compilerEdit = opts.autoCheck !== false && /^(edit|write|multiedit)$/.test(input.tool);
       if (compilerEdit) compilerBeforeSeen = true;
       const compilerTurn = compilerEdit ? broken.turn(input.sessionID) : null;
-      const pendingCall = { args: output.args, compilerTurn, widened: null };
+      // text, který model opsal o pár znaků jinak, dosadit podle souboru (jinak edit spadne a krok přijde vniveč)
+      const editFix = input.tool === 'edit' && opts.editFix !== false && process.env.CZEK_EDIT_FIX !== '0' ? fixEdit(output.args, ctx?.directory) : null;
+      if (editFix) glog('edit-fix', `relace ${input.sessionID}: edit ${output.args.filePath} – oldString dosazen podle souboru (${editFix.how}), řádky ${editFix.lines.join('–')}`, { session: input.sessionID, file: output.args.filePath, how: editFix.how });
+      const pendingCall = { args: output.args, compilerTurn, widened: null, editFix: editFix?.note };
       pending.set(pendingKey(input.sessionID, input.callID), pendingCall);
       if (pending.size > 200) pending.delete(pending.keys().next().value);
       if (input.tool === 'bash' && wholeDisk(output.args?.command)) throw new Error(WHOLE_DISK_NOTE);
@@ -869,6 +874,7 @@ export const CzekGuard = async (ctx, options) => {
           if (shaped != null) { if (output.output.length - shaped.length > 2000) glog('shape', `výpis zkrácen o ${output.output.length - shaped.length} znaků`, { session: input.sessionID, from: output.output.length, to: shaped.length }); output.output = shaped; }
         } else if (/^(edit|multiedit)$/.test(input.tool)) output.output += editResult(output.metadata?.diff, file);
       }
+      if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });
       if (note && typeof output.output === 'string') output.output += note;
     },

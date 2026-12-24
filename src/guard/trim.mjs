@@ -2,17 +2,51 @@
 // každý dřívější výstup (soubor, příkaz, stránka) celý, dokud se nezaplní okno; pak všechno nahradí shrnutím a agent
 // čte soubory znovu. Chaty uživatele 8.–10. 12.: 138 zkrácení historie, 2 hodiny z 12,5 h času kroků. Vlastní prune
 // OpenCode běží až po dokončení odpovědi, dlouhé odpovědi o stovkách kroků nepomůže.
-// Tady: nejnovější výstupy do KEEP_CHARS zůstanou celé, starším dlouhým zbude začátek a poznámka. Mění se jen kopie
-// zpráv pro tento dotaz (v historii relace zůstává všechno). Pokyny (task) se nezkracují.
-// ZDARMA_TRIM=0 vypne, ZDARMA_TRIM_CHARS změní rozpočet, ZDARMA_TRIM_SKILL=0 vrátí nezkrácené výstupy skill.
+// Tady: nejnovější výstupy zůstanou celé, starším dlouhým zbude začátek a poznámka. Mění se jen kopie zpráv pro tento
+// dotaz (v historii relace zůstává všechno). Pokyny (task) se nezkracují.
+//
+// Zkracuje se PO DÁVKÁCH: nic, dokud výstupy a úvahy nepřerostou HIGH_CHARS, pak najednou nejstarší tak, aby zbylo
+// LOW_CHARS. Dřív okno 24 000 znaků klouzalo s každým krokem, takže se v každém dotazu změnilo místo uprostřed historie
+// a poskytovatel musel vše za ním zpracovat znovu – v dotazech z 12.–24. 12. 2026 to dělalo 45 % znovu čteného textu.
+// Zásada „začátek dotazu se nemění, jen se přidává“ je z DeepSeek Harness (MIT), Kimi Code (MIT) a Codex (Apache-2.0).
+// Hranice se počítá jen z historie (žádný stav), takže v dalším kroku i po restartu vyjde stejně. Výstupy, které model
+// ještě neviděl (poslední krok), se nezkracují nikdy – dřív z pěti souborů přečtených najednou dostal jen čtyři.
+// ZDARMA_TRIM=0 vypne, CZEK_TRIM_BATCH=0 = staré klouzavé okno, ZDARMA_TRIM_CHARS = klouzavé okno s tímto rozpočtem,
+// ZDARMA_TRIM_SKILL=0 vrátí nezkrácené výstupy skill.
 import { requestIn } from './acceptance.mjs';
 
 const KEEP_CHARS = 24000; // ~8 000 tokenů posledních výstupů (dřív 60k → prompt rostl nad 60k a zabíjel free limity)
+const HIGH_CHARS = 80000, LOW_CHARS = 24000; // dávka: až nad HIGH, pak na LOW (volba podle přehrání skutečných chatů: docs/research/2026-12-24-harnessy)
 const KEEP_LAST = 4; // poslední výstupy vždy celé
+const KEEP_REASONING = 8, REASON_HEAD = 160; // úvahy: kolik posledních zůstane u klouzavého okna, kolik znaků zbude ze starých
 const SHORT = 1000; // kratší výstupy nestojí za zkracování
 const HEAD = 300;
 const TRIMMABLE = new Set(['read', 'bash', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'browser', 'browser_js', 'design', 'look', 'clone_site', 'brainstorm', 'css_inspect', 'css_find', 'css_conditions']);
 const INPUT_KEYS = ['content', 'html', 'newString', 'oldString', 'patchText', 'commands'];
+const signed = (p) => /signature|redacted|encrypted/i.test(JSON.stringify(p.metadata || ''));
+const weight = (p) => {
+  if (p?.type === 'reasoning') return typeof p.text === 'string' && p.text.length > REASON_HEAD * 2 && !signed(p) ? p.text.length : 0;
+  if (p?.type !== 'tool' || p.state?.status !== 'completed' || typeof p.state.output !== 'string' || p.state.time?.compacted) return 0;
+  const inp = p.state.input && typeof p.state.input === 'object' ? p.state.input : {};
+  return p.state.output.length + INPUT_KEYS.reduce((n, k) => n + (typeof inp[k] === 'string' ? inp[k].length : 0), 0);
+};
+
+/** Pořadí první zprávy, která zůstane celá (0 = nic nezkracovat); všechno před ní je „staré“. */
+export function trimCut(messages, high = HIGH_CHARS, low = LOW_CHARS) {
+  if (!Array.isArray(messages)) return 0;
+  const size = [], tools = []; let cut = 0, sum = 0, count = 0;
+  for (let i = 0; i < messages.length; i++) {
+    const parts = Array.isArray(messages[i]?.parts) ? messages[i].parts : [];
+    size[i] = parts.reduce((n, p) => n + weight(p), 0);
+    tools[i] = parts.filter((p) => p?.type === 'tool' && weight(p)).length;
+    sum += size[i]; count += tools[i];
+    if (!size[i] || sum <= high) continue;
+    // krok i ještě model neviděl; poslední výstupy zůstávají, pokud samy nezabírají skoro celou mez
+    while (cut < i && sum > low && (count - tools[cut] >= KEEP_LAST || sum > high * 0.75)) { sum -= size[cut]; count -= tools[cut]; cut++; }
+  }
+  return cut;
+}
+const batching = (budget) => budget === undefined && !Number(process.env.ZDARMA_TRIM_CHARS) && process.env.CZEK_TRIM_BATCH !== '0';
 
 function trimInput(p, budgetActive) {
   if (!budgetActive || !p?.state?.input || typeof p.state.input !== 'object') return 0;
@@ -90,9 +124,12 @@ function terminalExcerpt(out) {
 }
 
 /** Upraví messages ([{ info, parts }]) na místě; vrátí { trimmed, saved }. Objekty částí nemění, nahrazuje kopiemi. */
-export function trimToolOutputs(messages, budget = Number(process.env.ZDARMA_TRIM_CHARS) || KEEP_CHARS, { isInternal = () => false } = {}) {
+export function trimToolOutputs(messages, budget, { isInternal = () => false, cut = null } = {}) {
   const none = { trimmed: 0, saved: 0 };
   if (!Array.isArray(messages) || process.env.ZDARMA_TRIM === '0') return none;
+  const edge = batching(budget) ? cut ?? trimCut(messages) : null; // zprávy před hranicí jsou staré
+  if (edge === 0) return none;
+  budget ??= Number(process.env.ZDARMA_TRIM_CHARS) || KEEP_CHARS;
   const allowance = Math.min(ACTIVE_SKILL_MAX, Math.max(0, Math.floor(budget / 4)));
   const active = allowance && process.env.ZDARMA_TRIM_SKILL !== '0'
     ? requestIn(messages, messages.length, isInternal, { attachmentBoundary: true }) : null;
@@ -121,7 +158,7 @@ export function trimToolOutputs(messages, budget = Number(process.env.ZDARMA_TRI
       // skill patří mezi zkracovatelné od IT 9: nabytou historii skill (až 93 kB) doteď netrimoval, OpenCode
       // proto shrnul celou historii. ZDARMA_TRIM_SKILL=0 vrací staré chování (skill celé).
       const canTrim = TRIMMABLE.has(p.tool) || (p.tool === 'skill' && process.env.ZDARMA_TRIM_SKILL !== '0');
-      if (seen <= KEEP_LAST || used <= budget) continue;
+      if (edge !== null ? i >= edge : seen <= KEEP_LAST || used <= budget) continue;
       let nextState = p.state;
       let changed = false;
       if (out.length > SHORT && canTrim) {
@@ -152,19 +189,21 @@ export function trimToolOutputs(messages, budget = Number(process.env.ZDARMA_TRI
 /**
  * Staré úvahy modelu: OpenCode je posílá zpět celé v každém dalším kroku (log 23. 12.: 24 000 znaků, desetina kontextu),
  * na další práci ale vliv nemají. Posledních KEEP_REASONING zůstane, starším zbude začátek. Prázdné nesmí být (DeepSeek
- * s nástroji pole vyžaduje) a podepsané úvahy (Claude) se nemění. ZDARMA_TRIM_REASONING=0 vypne.
+ * s nástroji pole vyžaduje) a podepsané úvahy (Claude) se nemění. Zkracují se se stejnou dávkou jako výstupy nástrojů.
+ * ZDARMA_TRIM_REASONING=0 vypne.
  */
-const KEEP_REASONING = 8, REASON_HEAD = 160;
-export function trimReasoning(messages) {
+export function trimReasoning(messages, { cut = null } = {}) {
   let trimmed = 0, saved = 0, seen = 0;
   if (!Array.isArray(messages) || process.env.ZDARMA_TRIM === '0' || process.env.ZDARMA_TRIM_REASONING === '0') return { trimmed, saved };
+  const edge = batching() ? cut ?? trimCut(messages) : null;
   for (let i = messages.length - 1; i >= 0; i--) {
     const parts = messages[i]?.parts;
     if (!Array.isArray(parts)) continue;
     for (let k = parts.length - 1; k >= 0; k--) {
       const p = parts[k];
       if (p?.type !== 'reasoning' || typeof p.text !== 'string' || !p.text) continue;
-      if (++seen <= KEEP_REASONING || p.text.length <= REASON_HEAD * 2 || /signature|redacted|encrypted/i.test(JSON.stringify(p.metadata || ''))) continue;
+      seen++;
+      if ((edge !== null ? i >= edge : seen <= KEEP_REASONING) || p.text.length <= REASON_HEAD * 2 || signed(p)) continue;
       const text = p.text.slice(0, REASON_HEAD).replace(/[\uD800-\uDBFF]$/, '') + ' …';
       saved += p.text.length - text.length; trimmed++; parts[k] = { ...p, text };
     }

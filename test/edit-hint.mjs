@@ -75,6 +75,17 @@ try {
   }];
   assert.equal(editHints(msgs3, { root: dir }), 0);
 
+  // 4. Změna už v souboru je → říct to, ne nabízet podobné místo
+  fs.writeFileSync(path.join(dir, 'done.js'), 'a();\nconst port = process.env.PORT || 3000;\nb();\n');
+  const failed = (id) => ({ info: { role: 'assistant' }, parts: [{ type: 'tool', tool: 'edit', callID: id, state: { status: 'error', input: { filePath: 'done.js', oldString: 'const port = 3000;', newString: 'const port = process.env.PORT || 3000;' }, error: 'Could not find oldString in the file.' } }] });
+  const msgs4 = [failed('c4')];
+  assert.equal(editHints(msgs4, { root: dir }), 1);
+  assert.match(msgs4[0].parts[0].state.error, /already in the file \(from line 2\)/); assert.doesNotMatch(msgs4[0].parts[0].state.error, /Closest match/);
+  // 5. v dalším kroku (OpenCode pošle původní text) je tip na stejném místě znak po znaku, i když se soubor mezitím změnil
+  fs.writeFileSync(path.join(dir, 'done.js'), 'jinak\n');
+  const msgs5 = [failed('c4'), { info: { role: 'assistant' }, parts: [{ type: 'text', text: 'dál' }] }];
+  assert.equal(editHints(msgs5, { root: dir }), 0); assert.equal(msgs5[0].parts[0].state.error, msgs4[0].parts[0].state.error);
+
   console.log('edit-hint OK (fuzzy CRLF match, idempotent, multiple-match lines, sensitive/traversal blocked)');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });

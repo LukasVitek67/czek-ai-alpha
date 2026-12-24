@@ -108,8 +108,22 @@ function formatSnippet(fileLines, startIdx, len) {
   return { from: from + 1, to: from + body.length, text: body.join('\n') };
 }
 
+// Tip patří k volání natrvalo: OpenCode ho neuloží, takže bez paměti by v dalším kroku zmizel, model by přišel o řádky,
+// podle kterých má opravovat, a poskytovatel by konec historie počítal znovu.
+const known = new Map(); // callID → tip
+const keep = (id, hint) => { if (!id) return; known.set(id, hint); if (known.size > 500) known.delete(known.keys().next().value); };
+/** Tipy z dřívějších kroků zpátky na stejná místa (poslední zprávu řeší editHints). */
+function restore(messages) {
+  if (!known.size) return;
+  for (const m of messages) for (let j = 0; j < (m?.parts?.length || 0); j++) {
+    const p = m.parts[j], hint = p?.type === 'tool' && p.state?.status === 'error' ? known.get(p.callID) : null, err = String(p?.state?.error || '');
+    if (hint && !err.includes(MARK)) m.parts[j] = { ...p, state: { ...p.state, error: `${err}\n\n${hint}` } };
+  }
+}
+
 export function editHints(messages, { root } = {}) {
   if (!Array.isArray(messages) || !root || process.env.CZEK_EDIT_HINT === '0') return 0;
+  restore(messages);
   // Inspect only the most recent assistant message so older failed edits are not re-annotated.
   const last = messages.at(-1);
   if (!Array.isArray(last?.parts)) return 0;
@@ -139,8 +153,14 @@ export function editHints(messages, { root } = {}) {
         hint = `${MARK} Found at line(s): ${locs.join(', ')}. Include 2–3 unique surrounding lines in oldString (or set replaceAll: true if intended).`;
       }
     } else if (isNotFound) {
+      // změna už v souboru je (opakovaný edit po zkrácení historie) → neopravovat, jít dál; nápad z OpenCode v2 (MIT)
+      const next = typeof input.newString === 'string' ? input.newString.replace(/\r\n/g, '\n') : '', at = next.trim().length >= 12 ? fileLines.join('\n').indexOf(next) : -1;
+      if (at >= 0) {
+        const line = fileLines.join('\n').slice(0, at).split('\n').length;
+        hint = `${MARK} newString is already in the file (from line ${line}) and oldString is not, so this change has been made. Do not repeat it; continue with the next step.`;
+      }
       const oldLines = oldString.replace(/\r\n/g, '\n').split('\n');
-      const match = bestWindow(fileLines, oldLines);
+      const match = hint ? null : bestWindow(fileLines, oldLines);
       if (match) {
         const snap = formatSnippet(fileLines, match.idx, match.len);
         const eolNote = crlf ? ' File uses CRLF line endings.' : '';
@@ -148,6 +168,7 @@ export function editHints(messages, { root } = {}) {
       }
     }
     if (!hint) continue;
+    keep(p.callID, hint);
     last.parts[j] = { ...p, state: { ...p.state, error: `${err}\n\n${hint}` } };
     added++;
   }

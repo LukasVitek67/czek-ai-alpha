@@ -31,6 +31,7 @@ import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 import { originNote } from './origin.mjs';
 import { compactSkillList, dropSkillIntro } from './skilllist.mjs';
+import { SameOutput } from './same-output.mjs';
 import { readManyTool, readOnly, singleReads, STREAK_NOTE } from './readmany.mjs';
 import { trimCut, trimToolOutputs, trimReasoning } from './trim.mjs';
 import { toolDescHook } from './tooldesc.mjs';
@@ -386,6 +387,7 @@ export const CzekGuard = async (ctx, options) => {
   // glob/grep přes rg bez node_modules (search.mjs); search:false vypne
   const tools = opts.search === false ? {} : await searchTools(ctx).catch(() => ({}));
   // read_many: víc čtení a hledání jedním voláním (readmany.mjs); readMany:false nebo CZEK_READ_MANY=0 vypne
+  const sameOut = opts.sameOutput !== false && process.env.CZEK_SAME_OUTPUT !== '0' ? new SameOutput() : null; // same-output.mjs
   const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
   if (many) { const plug = await loadPluginApi().catch(() => null); if (plug?.tool?.schema) tools.read_many = readManyTool(plug, ctx, { grep: tools.grep || null }); }
@@ -640,6 +642,7 @@ export const CzekGuard = async (ctx, options) => {
       if (hinted) glog('edit-hint', `${sid ? `relace ${sid}` : 'edit-hint'}: přidán tip pro neúspěšný edit (${hinted}×)`, { session: sid || null, count: hinted });
       const r = trimToolOutputs(output?.messages, undefined, { isInternal, cut }), rs = trimReasoning(output?.messages, { cut });
       r.trimmed += rs.trimmed; r.saved += rs.saved;
+      if (sameOut && sid) sameOut.see(sid, output?.messages);
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)
@@ -880,6 +883,8 @@ export const CzekGuard = async (ctx, options) => {
           if (shaped != null) { if (output.output.length - shaped.length > 2000) glog('shape', `výpis zkrácen o ${output.output.length - shaped.length} znaků`, { session: input.sessionID, from: output.output.length, to: shaped.length }); output.output = shaped; }
         } else if (/^(edit|multiedit)$/.test(input.tool)) output.output += editResult(output.metadata?.diff, file);
       }
+      const again = sameOut?.check(input.sessionID, input.tool, output.output);
+      if (again) { glog('same-output', `relace ${input.sessionID}: ${input.tool} vrátil totéž, co je v dotazu celé (${output.output.length} znaků) → jen odkaz`, { session: input.sessionID, tool: input.tool, chars: output.output.length }); output.output = again; }
       // třetí (šestá…) zpráva po sobě s jediným čtením → připomenout read_many; zůstane v historii, začátek dotazu se nemění
       const streak = many && tools.read_many && readOnly(input.tool, args) ? (readStreak.get(input.sessionID) || 0) + 1 : 0;
       if (streak && streak % 3 === 0) { note = appendGuardNote(note, STREAK_NOTE(streak)); readStreak.set(input.sessionID, 0); }

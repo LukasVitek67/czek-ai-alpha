@@ -75,7 +75,7 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
     const [, e1, , e2, , e3, e4, t1, t2, t3, t4] = tool;
     for (const e of [e1, e2, e3]) assert.match(e, /oldString|Could not find/i, 'OpenCode edit error: ' + e.slice(0, 160));
     assert.doesNotMatch(e3, /czek-guard/, '3rd failing edit still runs');
-    assert.match(e4, /Blocked by czek-guard: 3 edits of a\.txt have failed/, '4th edit blocked: ' + e4.slice(0, 200));
+    assert.match(e4, /Blocked by czek-guard: 3 edits of .*a\.txt have failed/, '4th edit blocked: ' + e4.slice(0, 200));
     for (const t of [t1, t2, t3]) {
       assert.match(t, /Todo list saved \(2 items: 0 completed, 1 in progress, 1 pending\)/, 'short todowrite output: ' + t.slice(0, 200));
       assert.doesNotMatch(t, /"priority"/, 'no JSON echo');

@@ -3109,6 +3109,32 @@ const panel = require('./panelMain').createPanel({
   },
 });
 ipcMain.handle('oc:panel', (e, op, arg) => (ocWin && !ocWin.isDestroyed() && e.sender === ocWin.webContents ? panel.handle(op, arg) : { error: 'forbidden' }));
+// Co z chatu vzešlo (src/result.js): aplikace, stránka nebo dokument → řádek nad polem promptu. Otevřít jde jen to,
+// co odsud okno dostalo.
+const resultPaths = new Map(); // cesta → druh
+ipcMain.handle('oc:result', async (e, sid, dir) => {
+  if (!fromOcOrBridge(e) || !/^ses_\w+$/.test(String(sid || '')) || !dir || !ocServer.url) return [];
+  try {
+    const r = await fetch(`${ocServer.url.replace(/\/$/, '')}/session/${sid}/message?limit=120&directory=${encodeURIComponent(dir)}`, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) return null;
+    const list = await require('./result').results(await r.json(), dir);
+    for (const x of list) { resultPaths.delete(x.path); resultPaths.set(x.path, x.kind); }
+    while (resultPaths.size > 200) resultPaths.delete(resultPaths.keys().next().value);
+    return list;
+  } catch (err) { logLine('[result]', err.message); return null; } // OpenCode ještě startuje → okno se zeptá znovu
+});
+ipcMain.handle('oc:resultAct', async (e, op, p) => {
+  const kind = fromOcOrBridge(e) ? resultPaths.get(p) : null;
+  if (!kind) return { ok: false };
+  if (op === 'copy') { require('electron').clipboard.writeText(p); return { ok: true }; }
+  if (kind !== 'url' && !fs.existsSync(p)) return { ok: false, gone: true };
+  logLine('[result]', op, p);
+  if (process.env.ZDARMA_HIDDEN) return { ok: true, hidden: true }; // testy: žádná okna
+  if (op === 'folder' && kind !== 'url') { shell.showItemInFolder(p); return { ok: true }; }
+  if (kind === 'url') { await shell.openExternal(p); return { ok: true }; }
+  const err = await shell.openPath(p);
+  return err ? { ok: false, error: err } : { ok: true };
+});
 ipcMain.handle('oc:active', (e, sid) => (fromOcOrBridge(e) ? activeInfo(sid) : null));
 ipcMain.handle('proxy:opencode', async () => {
   try {
@@ -3540,7 +3566,7 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
           }
         }
       } catch {}

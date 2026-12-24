@@ -27,7 +27,7 @@ const isQuestion = text => question.test(plain(text));
 
 // The provider sees recovery prompts as user turns. Their error text, filenames and examples
 // must not select a different domain. Keep these prefixes specific to the guard's own messages.
-const internal = /^(?:czek-ai (?:opened your page in a real browser|saved the page you posted in the chat|stopped a loop|loop, round)|You answered as if|You announced the next step|You left part of the task|Your previous (?:reply (?:was cut off|wrote a tool call)|tool call was rejected by validation)|The (?:previous attempt failed because the model provider|previous model \(a free OpenCode Zen model\)|model stopped responding in the middle|project still does not compile|conversation was compacted|previous request exceeded the provider's size limit))/;
+const internal = /^(?:czek-ai (?:opened your page in a real browser|saved the page you posted in the chat|stopped a loop|loop, round)|You answered as if|You announced the next step|You ended with a question about starting|You left part of the task|Your previous (?:reply (?:was cut off|wrote a tool call)|tool call was rejected by validation)|The (?:previous attempt failed because the model provider|previous model \(a free OpenCode Zen model\)|model stopped responding in the middle|project still does not compile|conversation was compacted|previous request exceeded the provider's size limit))/;
 const isInternalPrompt = text => internal.test(String(text || '').slice(0, 200).trimStart());
 
 /** { id, preset, skill } nebo null. Vyhrává druh zmíněný nejdřív („web pro herní studio“ = web, „hra do prohlížeče“ = hra). */

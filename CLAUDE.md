@@ -64,6 +64,9 @@ node test/guard-savings.mjs                           # staré uvažování pry�
 node test/guard-shape.mjs                             # dlouhý výstup příkazu: ⅓ začátku + ⅔ konce, celý v <tmp>/czek-out; po editu výsledné řádky (CZEK_SHAPE=0 vypne)
 OPENCODE_BIN=<opencode> node test/oc-accounts.js      # přihlášení k předplatnému přes vlastní přihlášení OpenCode (ChatGPT, Copilot, SuperGrok, Poe, GitLab)
 OPENCODE_BIN=<opencode> node test/oc-providers.js     # krátký seznam poskytovatelů v konfiguraci → /provider 1,2 s → 0,4 s (CZEK_LEAN_CATALOG=0 vypne)
+node test/guard-signals.mjs && OPENCODE_BIN=<opencode> node test/oc-signals.js  # zpráva a obrázky přežijí zkrácení historie, „…nebo jedu?“ → práce, „stále to nejde“ → nejdřív najít proč; PART=1|2|3 jen část, PRED=1 = staré chování (CZEK_KEEP_REQUEST=0, CZEK_COMPLAINTS=0 vypnou)
+node test/guard-args.mjs && OPENCODE_BIN=<opencode> node test/oc-args.js  # čísla poslaná jako text a jiné názvy argumentů projdou; velká složka nebo složka cizích repozitářů bez snímků (CZEK_BIGDIR=0 vypne)
+node test/result.js && OPENCODE_BIN=<opencode> node test/app-result.js  # co z chatu vzešlo (src/result.js) → řádek nad polem promptu: Spustit/Otevřít, složka, cesta; CZEK_DCP=0 = testy bez stahování pluginu z npm
 node test/usage-view.js                               # Nastavení → Využití: dnešní odpovědi podle poskytovatele, kdo má po limitu a do kdy, zůstatek kreditu
 node test/race-sticky.js                              # věrnost vítězi: vítěz kroku vede další krok téže konverzace, po výpadku přejde (ZDARMA_RACE_STICKY=0 vypne)
 node test/race-quota.js                               # combo bez volného limitu (cooling down/429/402) → česká hláška s Průvodcem klíči, status zachován

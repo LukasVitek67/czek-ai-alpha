@@ -418,39 +418,8 @@ function applyFullAuto(cfg, on, todo = false) {
   } else if (isOurs) delete cfg.permission;
 }
 
-// Je domovská složka (nebo něco nad ní) git repozitář? Pak je pro OpenCode „projektem“ celý domov
-// a před i po každém kroku agenta dělá snímek (git add + write-tree) přes AppData, Stažené, Videa…
-// Živý záznam 8. 11. 13:20: ~4 s na snímek, 12–13 s mrtvého času na krok při 7–25 s práce modelu.
-function homeInGit(home = os.homedir()) {
-  for (let d = path.resolve(home); ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, '.git'))) return d;
-    if (path.dirname(d) === d) return null;
-  }
-}
-// Složka projektu (např. Documents\claude code), která je sama git repo a obsahuje vnořené .git repozitáře:
-// OpenCode pak při KAŽDÉM kroku volá `git add` přes všechny vnořené repozitáře a selhává s exitCode=128
-// (22. 12. 2026: 703× selhání = 3,17 hod. mrtvého času, ~30,7 s na snímek × 2–3 za krok).
-function hasEmbeddedGitRepos(dir, maxDepth = 2) {
-  if (!dir) return false;
-  let root;
-  try { root = path.resolve(dir); if (!fs.existsSync(path.join(root, '.git'))) return false; } catch { return false; }
-  const walk = (cur, depth) => {
-    if (depth > maxDepth) return false;
-    let entries;
-    try { entries = fs.readdirSync(cur, { withFileTypes: true }); } catch { return false; }
-    for (const ent of entries) {
-      if (!ent.isDirectory() || ent.name === '.git' || ent.name === 'node_modules' || ent.name === 'target' || ent.name === 'dist') continue;
-      const sub = path.join(cur, ent.name);
-      try { if (fs.existsSync(path.join(sub, '.git'))) return true; } catch {}
-      if (depth < maxDepth && walk(sub, depth + 1)) return true;
-    }
-    return false;
-  };
-  return walk(root, 1);
-}
-function dirNeedsNoSnapshot(dir, home = os.homedir()) {
-  return !!(homeInGit(home) || hasEmbeddedGitRepos(dir));
-}
+// Kde snímky složky zdržují a proč: src/guard/big-dir.cjs (stejné pravidlo má i czek-guard, pro každou otevřenou složku)
+const { homeInGit, hasEmbeddedGitRepos, dirNeedsNoSnapshot } = require('./guard/big-dir.cjs');
 // Pokyny pro agenta, které OpenCode přidá do systémového promptu (konfigurace "instructions").
 // Každý bod je z živého záznamu 8. 11.: `npm run tauri dev` v popředí 2× po 124 s utnuté a procesy
 // visely dál; edit „Could not find oldString“; agent v nadřazené složce s 8 projekty; smyčky.
@@ -494,6 +463,7 @@ const AGENT_TIPS = `# Working rules (added by Zdarma)
 - Work inside the project folder; with several projects in the working directory, cd into the one the user means.
 - Don't guess documentation URLs (each wrong guess is a 404 and a wasted step). Exact docs for installed versions are in the project: \`node_modules/<package>/\` (README, \`*.d.ts\` types, JSON schemas), Tauri config \`node_modules/@tauri-apps/cli/config.schema.json\` and \`src-tauri/gen/schemas/\`, Rust crates \`~/.cargo/registry/src/*/<crate>-<version>/\`. Search them with grep; fetch a URL only if the user gave it or a file links to it. Unsure of an API? Read its source there.
 - Never delete user files or reinstall everything to get past an error.
+- When you finish something the user opens or runs (app, page, document), end your reply with its full path.
 - For an app with a window, "it built and the process started" is not "it works". A blank or black window means a JavaScript error at startup. Read it without relaunching: after \`npm run build\`, run \`node <app-debugging skill folder>/scripts/cdp-console.cjs --dist ./dist\` (load the app-debugging skill for the path) — it prints the exception. Fix that error first, then check again until the page has content.
 - Dependencies: add with the package manager (\`cargo add <crate>\`, \`npm install <pkg>\`), never write versions from memory.
 - Frameworks: use the official scaffolder with its no-prompt flags (\`npm create tauri-app@latest app -- --template vanilla --manager npm --yes\`, \`cargo tauri init --ci\`; a prompt would hang the shell) and keep its layout (\`src-tauri/\`). Do not hand-write \`tauri.conf.json\` or icons, and do not create copies in other folders.
@@ -969,7 +939,7 @@ function writeConfig(port, models, o = {}) {
   // pravidla učitele (přepínač po relacích čte guard) – jen s guardem; o.teacher === false = vypnuto
   applyTeacher(cfg, o.guard !== false && o.teacher !== false, o.teacherState);
   applyCommands(cfg, o.commands !== false, { guard: o.guard !== false }); // /ralph, /unlazy, režimy (src/commands.js)
-  applyDcp(cfg, o.dcp !== false);
+  applyDcp(cfg, o.dcp !== false && process.env.CZEK_DCP !== '0'); // '0' = testy bez stahování pluginu z npm (~80 s)
   applyTodo(cfg, o.todo === true);
   // Pokyny pro agenta (soubor vedle konfigurace, cesta v "instructions"); o.agentTips === false = vypnuto
   const tips = AGENT_TIPS_FILE();

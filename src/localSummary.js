@@ -6,7 +6,7 @@
 
 const AGENT_RE = /You are a context summarization agent/;
 // zprávy „od uživatele“, které ve skutečnosti poslal OpenCode nebo czek-guard
-const SYNTHETIC = /^(Continue if you have next steps|The previous attempt failed|Your previous (reply|tool call)|You announced|You answered as if|The model stopped|The project still does not compile|The conversation was compacted|The previous model \(|czek-ai stopped a loop|The previous request exceeded)/;
+const SYNTHETIC = /^(Continue if you have next steps|The previous attempt failed|Your previous (reply|tool call)|You announced|You ended with a question about starting|You answered as if|The model stopped|The project still does not compile|The conversation was compacted|The previous model \(|czek-ai stopped a loop|The previous request exceeded)/;
 const KINDS = 'User|Assistant|Assistant reasoning|Assistant tool call|Tool result|Tool error';
 const SPLIT = new RegExp(`^(?=\\[(?:${KINDS})\\]: )`, 'm');
 const HEAD = new RegExp(`^\\[(${KINDS})\\]: `);

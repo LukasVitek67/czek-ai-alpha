@@ -1,0 +1,36 @@
+// Oprava argumentů nástrojů (src/guard/args.mjs) a velké složky (src/guard/big-dir.cjs).   node test/guard-args.mjs
+import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createRequire } from 'node:module';
+import { fixArgs } from '../src/guard/args.mjs'; import { noSnapshot } from '../src/guard/big-dir.mjs';
+const { hasManyFiles, dirNeedsNoSnapshot } = createRequire(import.meta.url)('../src/guard/big-dir.cjs');
+const fix = (tool, args) => { const n = fixArgs(tool, args).length; return [args, n]; };
+// ze skutečných chatů
+assert.deepStrictEqual(fix('read', { filePath: 'a', limit: '40', offset: '960' }), [{ filePath: 'a', limit: 40, offset: 960 }, 2]);
+assert.deepStrictEqual(fix('bash', { command: 'node x', timeout: '30000' }), [{ command: 'node x', timeout: 30000 }, 1]);
+assert.deepStrictEqual(fix('task', { prompt: 'x', task_id: 'review-1' }), [{ prompt: 'x' }, 1]);
+assert.deepStrictEqual(fix('task', { prompt: 'x', task_id: 'ses_1' }), [{ prompt: 'x', task_id: 'ses_1' }, 0]);
+// jiné názvy, null, ano/ne jako text
+assert.deepStrictEqual(fix('edit', { file_path: 'a', old_string: 'x', new_string: '', replace_all: true }), [{ filePath: 'a', oldString: 'x', newString: '', replaceAll: true }, 4]);
+assert.deepStrictEqual(fix('edit', { filePath: 'a', oldString: 'x', newString: 'y', replaceAll: 'false' })[0].replaceAll, false);
+assert.deepStrictEqual(fix('read', { path: 'a', offset: null, limit: '' })[0], { filePath: 'a' });
+// nic nehádat: chybějící newString zůstane chybou, správné argumenty beze změny, text zůstane textem
+assert.deepStrictEqual(fix('edit', { filePath: 'a', oldString: 'x' }), [{ filePath: 'a', oldString: 'x' }, 0]);
+assert.deepStrictEqual(fix('write', { filePath: 'a', content: '123' }), [{ filePath: 'a', content: '123' }, 0]);
+assert.deepStrictEqual(fix('grep', { pattern: '42', path: 'src' }), [{ pattern: '42', path: 'src' }, 0]);
+assert.deepStrictEqual(fix('read', { filePath: 'a', path: 'b', offset: '10 řádků' }), [{ filePath: 'a', path: 'b', offset: '10 řádků' }, 0]);
+for (const bad of [null, undefined, 'x', []]) assert.deepStrictEqual(fixArgs('read', bad), []);
+
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-big-'));
+try {
+  const proj = path.join(base, 'p'); fs.mkdirSync(path.join(proj, 'node_modules'), { recursive: true });
+  for (let i = 0; i < 30; i++) fs.writeFileSync(path.join(proj, `f${i}`), ''); for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(proj, 'node_modules', `f${i}`), '');
+  assert.strictEqual(hasManyFiles(proj, 20), false, 'bez gitu OpenCode snímky nedělá');
+  fs.mkdirSync(path.join(proj, '.git'));
+  assert.strictEqual(hasManyFiles(proj, 20), true); assert.strictEqual(hasManyFiles(proj, 40), false, 'node_modules se nepočítá');
+  const home = path.join(base, 'home'); fs.mkdirSync(home);
+  assert.strictEqual(dirNeedsNoSnapshot(proj, home), false);
+  let cfg = {}; assert.strictEqual(noSnapshot(cfg, proj), false); assert.deepStrictEqual(cfg, {});
+  fs.mkdirSync(path.join(proj, 'cizi', '.git'), { recursive: true });
+  assert.strictEqual(noSnapshot(cfg, proj), true); assert.deepStrictEqual(cfg, { snapshot: false });
+  cfg = { snapshot: true }; assert.strictEqual(noSnapshot(cfg, proj), false); assert.strictEqual(cfg.snapshot, true, 'volba uživatele platí');
+} finally { fs.rmSync(base, { recursive: true, force: true }); }
+console.log('guard-args OK');

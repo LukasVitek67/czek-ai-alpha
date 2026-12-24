@@ -51,8 +51,8 @@ async function run(race, pluginSrc, port, stallFirst = false) {
       const ch = (d, f) => `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: j.model, choices: [{ index: 0, delta: d, finish_reason: f }] })}\n\n`;
       res.write(ch({ role: 'assistant', content: '' }, null));
       // pomalý model v čele: m/slow sám, i combo (OmniRoute ho zkouší první) mlčí SLOW_MS
-      // stallFirst: rychlý model při prvním kroku začne (uvažování) a pak zmlkne → hlídač proxy krok ukončí chybou
-      if (stallFirst && agent && j.model === 'm/fast' && !stalled++) { setTimeout(() => res.write(ch({ reasoning_content: 'Let me read' }, null)), 150); return; }
+      // stallFirst: rychlý model při prvním kroku začne odpovídat (samotné uvažování závod nevyhraje) a pak zmlkne → hlídač proxy krok ukončí chybou
+      if (stallFirst && agent && j.model === 'm/fast' && !stalled++) { setTimeout(() => res.write(ch({ content: 'Let me read' }, null)), 150); return; }
       const delay = !agent ? 10 : j.model === 'm/slow' || j.model === 'zdarma-max' ? SLOW_MS : j.model === 'm/fast' ? 150 : 3500; // m/mid až po přednostním okně (2,5 s)
       timer = setTimeout(() => {
         done = true;
@@ -134,6 +134,7 @@ async function run(race, pluginSrc, port, stallFirst = false) {
   // zmlklý vítěz: proxy po 1,5 s ukončí krok chybou → OpenCode ho zopakuje (bez zmlklého modelu) a relace doběhne
   const st = await run(true, pluginSrc, 4329, true);
   console.log(`  zmlklý vítěz: ${st.ms} ms, kroky agenta: ${agentModels(st).join(', ')}; chyby zpráv: ${JSON.stringify(st.errors)}`);
+  assert.strictEqual(st.stats.stalls, 1, 'vítěz opravdu zmlkl');
   assert.ok(st.toolOk, 'po zmlknutí vítěze OpenCode krok zopakoval a nástroj provedl');
   assert.strictEqual(st.final.length, 1, 'relace doběhla do konce: ' + JSON.stringify(st.final));
   assert.ok(!agentModels(st).slice(3).includes('m/fast'), 'zmlklý model se v dalších krocích nezkouší');

@@ -407,6 +407,76 @@ function initBrainstormCard() {
   setInterval(tick, 1500);
 }
 
+// ------------------------------------------------------------ Výsledek práce → řádek nad polem promptu (src/result.js)
+// „path?“, „path to the .exe“ – 12× za prosinec. Jméno souboru, složka a tlačítka; nic, když není co otevřít.
+const RES_CSS = `
+[data-czek-result]{display:flex;flex-direction:column;margin:0 2px 6px;font-size:13px;line-height:18px;color:var(--text-weak,#8a8a8a)}
+[data-czek-result] .cr-row{display:flex;align-items:center;gap:4px;min-height:30px}
+[data-czek-result] .cr-file{flex:1 1 auto;min-width:0;display:flex;gap:8px;align-items:baseline;padding:0 6px}
+[data-czek-result] .cr-name{flex:0 1 auto;font-weight:600;color:var(--text-strong,#ededed);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-czek-result] .cr-dir{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-czek-result] button{flex:none;height:28px;padding:0 10px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-base,#a0a0a0);font:inherit;cursor:pointer;white-space:nowrap}
+[data-czek-result] button:hover{background:var(--surface-base-hover,rgba(127,127,127,.12));color:var(--text-strong,#ededed)}
+[data-czek-result] .cr-go{color:var(--text-strong,#ededed);font-weight:600;border-color:var(--border-weak-base,rgba(127,127,127,.3))}
+[data-czek-result] .cr-x{padding:0;width:28px}
+[data-czek-result] button:focus-visible{outline:2px solid var(--czek-accent,#f2b632);outline-offset:1px}
+[data-czek-result]{container-type:inline-size}
+@container (max-width:460px){[data-czek-result] .cr-dir{display:none}}
+`;
+function initResultBar() {
+  const style = el('style'); style.textContent = RES_CSS; document.head.append(style);
+  let sid = null, items = [], bar = null, asked = 0;
+  const hidden = new Set();
+  const boxOf = () => (document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form')?.parentElement || null;
+  const short = (d) => { const base = (currentDir() || '').replace(/[\\/]+$/, ''); const n = (x) => x.replace(/\\/g, '/').toLowerCase(); return base && n(d).startsWith(n(base)) ? d.slice(base.length).replace(/^[\\/]/, '') : d; };
+  const row = (r) => {
+    const line = el('div', 'cr-row'), file = el('div', 'cr-file');
+    file.title = r.path;
+    file.append(el('span', 'cr-name', r.name)); if (r.dir && short(r.dir)) file.append(el('span', 'cr-dir', short(r.dir)));
+    const btn = (cls, text, op) => {
+      const b = el('button', cls, text); b.type = 'button';
+      b.onclick = async () => {
+        let res = null; try { res = await ipcRenderer.invoke('oc:resultAct', op, r.path); } catch {}
+        const say = res?.ok ? (op === 'copy' ? T('oc.resCopied') : '') : res?.gone ? T('oc.resGone') : res?.error || '';
+        if (say) { b.textContent = say; setTimeout(() => { b.textContent = text; }, 1800); }
+      };
+      return b;
+    };
+    line.append(file, btn('cr-go', T(r.kind === 'app' ? 'oc.resRun' : 'oc.resOpen'), 'open'));
+    if (r.kind !== 'url') line.append(btn('cr-folder', T('oc.resFolder'), 'folder'));
+    line.append(btn('cr-copy', T('oc.resCopy'), 'copy'));
+    const x = el('button', 'cr-x', '×'); x.type = 'button'; x.title = T('oc.resHide'); x.setAttribute('aria-label', T('oc.resHide'));
+    x.onclick = () => { hidden.add(r.path); draw(); };
+    line.append(x);
+    return line;
+  };
+  const place = () => { const box = boxOf(); if (bar && box && bar.nextElementSibling !== box) box.before(bar); };
+  const draw = () => {
+    bar?.remove(); bar = null;
+    const show = items.filter((r) => !hidden.has(r.path));
+    if (!show.length) return;
+    bar = el('div'); bar.setAttribute('data-czek-result', ''); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', T('oc.resLabel'));
+    bar.append(...show.map(row));
+    place();
+  };
+  const load = async (tries = 0) => {
+    const id = currentSession(), n = ++asked;
+    let list = null;
+    if (id) { try { list = await ipcRenderer.invoke('oc:result', id, currentDir()); } catch {} }
+    if (n !== asked || id !== currentSession()) return;
+    if (!Array.isArray(list)) { if (id && tries < 8) setTimeout(() => { if (n === asked) load(tries + 1); }, 2500); return; }
+    if (JSON.stringify(list) !== JSON.stringify(items)) { items = list; draw(); }
+  };
+  const tick = () => {
+    if (document.hidden) return;
+    const id = currentSession();
+    if (id !== sid) { sid = id; items = []; draw(); load(); } else place();
+  };
+  ipcRenderer.on('oc:idle', (_e, id) => { if (id === currentSession()) load(); });
+  setInterval(tick, 700);
+  tick();
+}
+
 // ------------------------------------------------------------ Presety chatu (uživatel 26. 11.)
 
 // Nová (rozepsaná) relace: nové rozvržení /new-session, klasické rozvržení (chaty vlevo) /<složka base64>/session bez id.
@@ -1225,10 +1295,10 @@ function syncTitleLane() {
   if (!h || !lane || width < 140 || !title.getBoundingClientRect().height) {
     title.removeAttribute('data-czek-title-lift'); return;
   }
+  title.setAttribute('data-czek-title-lift',''); // nejdřív styl, pak měřit: bez něj má název vlastní odsazení a vyšel by moc vysoko
   root.style.setProperty('--czek-title-y', Math.max(h.top, h.top + (h.height - title.offsetHeight)/2) + 'px');
   root.style.setProperty('--czek-title-x', x + 'px');
   root.style.setProperty('--czek-title-width', width + 'px');
-  title.setAttribute('data-czek-title-lift','');
 }
 function placeHeaderBtns() {
   const at = headerSlotPlace();
@@ -1980,7 +2050,7 @@ function initActivities() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

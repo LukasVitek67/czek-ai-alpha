@@ -60,8 +60,11 @@ node test/oc-launch.js                                # appka/dev server na poza
 node test/omni-pause-persist.js                       # pauzy/odsunutí z kontroly zdraví přežijí restart (zdarma-sync.json)
 node test/race-scarce.js                              # poskytovatelé s malým denním limitem startují v závodě později a po jednom, web AI jen mimo kroky s nástroji (ZDARMA_RACE_SCARCE=0 vypne)
 node test/guard-toolgate.mjs && node test/oc-toolgate.js  # model dostane jen skupiny nástrojů, které chat potřebuje (52 → 15 u opravy v Rustu); CZEK_TOOLGATE=0 vypne
-node test/guard-savings.mjs                           # staré uvažování pryč z historie, hledání po celém disku zastaveno (CZEK_WHOLEDISK=0 vypne)
+node test/guard-savings.mjs                           # staré výstupy a uvažování se krátí po dávkách, ať poskytovatel nemusí počítat začátek znovu (CZEK_TRIM_BATCH=0 = posuvné okno), hledání po celém disku zastaveno (CZEK_WHOLEDISK=0 vypne)
 node test/guard-shape.mjs                             # dlouhý výstup příkazu: ⅓ začátku + ⅔ konce, celý v <tmp>/czek-out; po editu výsledné řádky (CZEK_SHAPE=0 vypne)
+node test/guard-readmany.mjs && node test/guard-edit-fix.mjs && node test/guard-same-output.mjs && node test/edit-hint.mjs  # víc čtení jedním voláním, oprava editu, který nesedí doslova, stejný výstup jen jednou, tip k nepovedenému editu (CZEK_READ_MANY, CZEK_EDIT_FIX, CZEK_SAME_OUTPUT, CZEK_EDIT_HINT=0 vypnou)
+OPENCODE_BIN=<opencode> node test/oc-harness.js       # totéž na skutečném OpenCode s falešným modelem + kolik textu poskytovatel počítá znovu; PRED=1 = staré chování
+node test/bench-real/repo.mjs . opencode/deepseek-v4.1-flash-free <složka>  # skutečný zdarma model opraví úkol v hotovém projektu: kroky, tokeny, skryté testy; TAG, LIMIT_MIN; srovnání = vypínače výše
 OPENCODE_BIN=<opencode> node test/oc-accounts.js      # přihlášení k předplatnému přes vlastní přihlášení OpenCode (ChatGPT, Copilot, SuperGrok, Poe, GitLab)
 OPENCODE_BIN=<opencode> node test/oc-providers.js     # krátký seznam poskytovatelů v konfiguraci → /provider 1,2 s → 0,4 s (CZEK_LEAN_CATALOG=0 vypne)
 node test/guard-signals.mjs && OPENCODE_BIN=<opencode> node test/oc-signals.js  # zpráva a obrázky přežijí zkrácení historie, „…nebo jedu?“ → práce, „stále to nejde“ → nejdřív najít proč; PART=1|2|3 jen část, PRED=1 = staré chování (CZEK_KEEP_REQUEST=0, CZEK_COMPLAINTS=0 vypnou)

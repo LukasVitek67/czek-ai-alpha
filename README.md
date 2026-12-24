@@ -88,3 +88,5 @@ Vylepšovat appku můžeš ty, já i učitel – klidně s pomocí AI asistenta.
 
 MIT (viz [LICENSE](LICENSE)). Skills ve složce `skills/` mají vlastní licence. OpenCode a OmniRoute se stahují z jejich
 oficiálních zdrojů a mají svoje licence.
+
+Převzaté postupy a jejich licence: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

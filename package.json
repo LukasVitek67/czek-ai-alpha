@@ -33,6 +33,7 @@
     "files": [
       "src/**/*",
       "package.json",
+      "THIRD-PARTY-NOTICES.md",
       "node_modules/marked/**/*"
     ],
     "directories": {

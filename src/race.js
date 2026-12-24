@@ -18,6 +18,7 @@ const { hasImages, rewriteImages } = require('./vision');
 const brainstorm = require('./brainstorm');
 const localSummary = require('./localSummary');
 const { toolBlock, parseToolCall } = require('./webai/toolcalls');
+const { carryReasoning, noteRefusal } = require('./reasoning'); // předchozí úvahy modelu, které by OmniRoute cestou smazal
 const { withLessons, effortFor } = require('./lessons'); // ověřená poučení pro silné modely + nižší reasoning_effort
 const skills = require('./modelSkills'); // adaptivní řazení modelů podle typu úkolu
 
@@ -537,7 +538,7 @@ function createRaceProxy(o) {
   };
 
   /** Přeposlání na OmniRoute; u chat dotazu (trace) se odpověď zároveň skládá do úplného záznamu. */
-  const forward = (req, res, body, tr = null, chat = false, backup = false) => {
+  const forward = (req, res, body, tr = null, chat = false, backup = false, bare = false) => {
     // OmniRoute ještě startuje → dotaz na model obslouží záložní proxy. Katalog a ostatní adresy ne: plugin
     // OmniRoute by si z nich přepsal seznam modelů, takhle zůstane u toho z minula.
     const t = o.target() || (chat && o.warm ? o.warm() : null);
@@ -546,6 +547,8 @@ function createRaceProxy(o) {
       finishTrace(tr, { error: 'OmniRoute neběží', upstream: { status: 502 } });
       return;
     }
+    const plain = body;
+    if (chat && body != null && !bare && t === o.target()) { try { const j = JSON.parse(body), messages = carryReasoning(j.messages, j.model); if (messages !== j.messages) body = JSON.stringify({ ...j, messages }); } catch {} }
     const u = new URL(req.url, t);
     const headers = body != null ? upHeaders(req, u.host, { 'content-length': Buffer.byteLength(body), ...(chat || tr ? { 'accept-encoding': 'identity' } : {}) }) : { ...req.headers, host: u.host };
     const activeModel = tr?.fallback || tr?.combo;
@@ -562,6 +565,7 @@ function createRaceProxy(o) {
           if (res.destroyed || res.writableEnded) return;
           const combo = tr?.combo || (() => { try { return JSON.parse(body || '{}').model; } catch { return ''; } })();
           const route = o.resolveTier?.(combo) || combo;
+          if (body !== plain && noteRefusal(JSON.parse(plain).model, r.statusCode, raw)) { log(`${combo} odmítl předchozí úvahy (HTTP ${r.statusCode}) → znovu bez nich`, { model: combo }); return forward(req, res, plain, tr, chat, backup, true); }
           if (!backup && chat && r.statusCode === 429 && /all targets were skipped|model_cooldown/i.test(raw)
             && o.isUnited?.(route) && o.hasCombo?.('zdarma-max')) {
             const next = 'zdarma-max';
@@ -627,7 +631,7 @@ function createRaceProxy(o) {
     const t = o.target();
     const u = new URL(req.url, t);
     const effort = body.reasoning == null ? effortFor(model, body.reasoning_effort) : undefined;
-    const data = Buffer.from(JSON.stringify({ ...body, model, ...(effort ? { reasoning_effort: effort } : {}), ...(cb.skill ? { messages: withLessons(body.messages, model, cb.skill) } : {}) }));
+    const data = Buffer.from(JSON.stringify({ ...body, model, ...(effort ? { reasoning_effort: effort } : {}), messages: carryReasoning(cb.skill ? withLessons(body.messages, model, cb.skill) : body.messages, model) }));
     // identity: stream se tu čte jako text (gzip od OmniRoute by čtení rozbil) a klientovi jde nekomprimovaný
     const headers = upHeaders(req, u.host, { 'content-length': data.length, accept: 'text/event-stream', 'accept-encoding': 'identity' });
     let buf = ''; const events = []; let got = false; let ended = false; let resp = null;
@@ -646,7 +650,7 @@ function createRaceProxy(o) {
     const fail = (why) => { if (r.failed || got) return; r.failed = true; r.why = why; r.tEnd = Date.now(); clearTimeout(timer); try { up.destroy(); } catch {} cb.onFail(r, why); };
     const up = http.request(u, { method: 'POST', headers }, (rs) => {
       resp = rs; r.res = rs; r.status = rs.statusCode;
-      if (rs.statusCode >= 400) { let e = ''; rs.on('data', (c) => { e += c; }); rs.on('end', () => { r.retryAfterMs = [429, 503, 529].includes(rs.statusCode) ? retryAfterMs(rs.headers['retry-after']) : null; r.resetMs = cooldownResetMs(e); fail(`HTTP ${rs.statusCode} ${e.slice(0, 160)}`); }); return; }
+      if (rs.statusCode >= 400) { let e = ''; rs.on('data', (c) => { e += c; }); rs.on('end', () => { r.retryAfterMs = [429, 503, 529].includes(rs.statusCode) ? retryAfterMs(rs.headers['retry-after']) : null; r.resetMs = cooldownResetMs(e); if (noteRefusal(model, rs.statusCode, e)) log(`závod: ${model} odmítl předchozí úvahy (HTTP ${rs.statusCode}) → příště bez nich`, { model }); fail(`HTTP ${rs.statusCode} ${e.slice(0, 160)}`); }); return; }
       rs.setEncoding('utf8');
       rs.on('data', (c) => {
         if (r.failed) return;

@@ -18,7 +18,7 @@ import { requestIn } from './acceptance.mjs';
 const KEEP_CHARS = 24000; // ~8 000 tokenů posledních výstupů (dřív 60k → prompt rostl nad 60k a zabíjel free limity)
 const HIGH_CHARS = 80000, LOW_CHARS = 24000; // dávka: až nad HIGH, pak na LOW (volba podle přehrání skutečných chatů: docs/research/2026-12-24-harnessy)
 const KEEP_LAST = 4; // poslední výstupy vždy celé
-const KEEP_REASONING = 8, REASON_HEAD = 160; // úvahy: kolik posledních zůstane u klouzavého okna, kolik znaků zbude ze starých
+const KEEP_REASONING = 8, REASON_HEAD = 600; // úvahy: kolik posledních zůstane u klouzavého okna, kolik znaků zbude ze starých (84 % úvah je kratších než dvojnásobek a zůstane celých)
 const SHORT = 1000; // kratší výstupy nestojí za zkracování
 const HEAD = 300;
 const TRIMMABLE = new Set(['read', 'read_many', 'bash', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'browser', 'browser_js', 'design', 'look', 'clone_site', 'brainstorm', 'css_inspect', 'css_find', 'css_conditions']);
@@ -187,8 +187,9 @@ export function trimToolOutputs(messages, budget, { isInternal = () => false, cu
 }
 
 /**
- * Staré úvahy modelu: OpenCode je posílá zpět celé v každém dalším kroku (log 23. 12.: 24 000 znaků, desetina kontextu),
- * na další práci ale vliv nemají. Posledních KEEP_REASONING zůstane, starším zbude začátek. Prázdné nesmí být (DeepSeek
+ * Staré dlouhé úvahy modelu: OpenCode je posílá zpět celé v každém dalším kroku (log 23. 12.: 24 000 znaků, desetina
+ * kontextu). Úvahy modelu pomáhají (src/reasoning.js), proto se zkracují jen ty nejdelší ve staré části historie a zbude
+ * z nich 600 znaků (do 24. 12. jen 160). Prázdné nesmí být (DeepSeek
  * s nástroji pole vyžaduje) a podepsané úvahy (Claude) se nemění. Zkracují se se stejnou dávkou jako výstupy nástrojů.
  * ZDARMA_TRIM_REASONING=0 vypne.
  */

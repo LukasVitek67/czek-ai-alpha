@@ -8,11 +8,12 @@ for (const c of ['find / -name "lukasv-tech" -type d 2>/dev/null | head -5', 'fi
 for (const c of ['find . -name "*.rs"', 'find src test -name a', 'find ~ -maxdepth 2 -name x', 'find /c/Users/pepa/Documents/projekt -name a', 'grep -rn "x" src', 'grep "a" ~/.bashrc', 'ls ~', 'find /tmp/opencode -name a', 'rg foo', 'cat a | grep -r b .'])
   assert.equal(wholeDisk(c), false, c);
 process.env.CZEK_WHOLEDISK = '0'; assert.equal(wholeDisk('find / -name a'), false);
-const long = 'x'.repeat(1000), msgs = Array.from({ length: 12 }, (_, i) => ({ parts: [{ type: 'reasoning', text: long, ...(i === 1 ? { metadata: { anthropic: { signature: 'a' } } } : {}) }, { type: 'text', text: long }] }));
-process.env.CZEK_TRIM_BATCH = '0'; const r = trimReasoning(msgs); delete process.env.CZEK_TRIM_BATCH; assert.equal(r.trimmed, 3); assert.equal(msgs[0].parts[0].text.length, 162); assert.equal(msgs[1].parts[0].text.length, 1000, 'podepsané beze změny'); assert.equal(msgs[4].parts[0].text.length, 1000); assert.equal(msgs[0].parts[1].text.length, 1000);
+const long = 'x'.repeat(2000), msgs = Array.from({ length: 12 }, (_, i) => ({ parts: [{ type: 'reasoning', text: long, ...(i === 1 ? { metadata: { anthropic: { signature: 'a' } } } : {}) }, { type: 'text', text: long }] }));
+process.env.CZEK_TRIM_BATCH = '0'; const r = trimReasoning(msgs); delete process.env.CZEK_TRIM_BATCH; assert.equal(r.trimmed, 3); assert.equal(msgs[0].parts[0].text.length, 602); assert.equal(msgs[1].parts[0].text.length, 2000, 'podepsané beze změny'); assert.equal(msgs[4].parts[0].text.length, 2000); assert.equal(msgs[0].parts[1].text.length, 2000);
+const kratka = [{ parts: [{ type: 'reasoning', text: 'x'.repeat(1100) }] }]; assert.equal(trimReasoning(kratka, { cut: 1 }).trimmed, 0, 'běžně dlouhá úvaha zůstane celá i ve staré části');
 
 // Zkracování po dávkách: začátek dotazu se mezi kroky nemění (jinak poskytovatel vše za změnou zpracuje znovu)
-const step = (i, n = 6000) => ({ info: { role: 'assistant' }, parts: [{ type: 'reasoning', text: 'r'.repeat(900) }, { type: 'tool', tool: 'read', state: { status: 'completed', input: { filePath: 'f' + i }, output: `${i}:` + 'x'.repeat(n), time: {} } }] });
+const step = (i, n = 6000) => ({ info: { role: 'assistant' }, parts: [{ type: 'reasoning', text: 'r'.repeat(i % 4 ? 300 : 1900) }, { type: 'tool', tool: 'read', state: { status: 'completed', input: { filePath: 'f' + i }, output: `${i}:` + 'x'.repeat(n), time: {} } }] });
 const user = { info: { role: 'user' }, parts: [{ type: 'text', text: 'úkol' }] }, all = [user, ...Array.from({ length: 60 }, (_, i) => step(i))];
 const send = (n) => { const m = all.slice(0, n).map((x) => ({ info: x.info, parts: [...x.parts] })), cut = trimCut(m); trimToolOutputs(m, undefined, { cut }); trimReasoning(m, { cut }); return m.map((x) => JSON.stringify(x.parts)); };
 let moved = 0, max = 0, prev = send(1);

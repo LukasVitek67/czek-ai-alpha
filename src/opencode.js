@@ -460,6 +460,7 @@ const AGENT_TIPS = `# Working rules (added by Zdarma)
 - For verbose builds or tests, redirect output to a local log with \`> build.log 2>&1\` so the shell still returns the command's status. Inspect the log with \`tail -40 build.log\` in a separate command; every line you print stays in the conversation. Never sleep longer than 60 s in one command.
 - Fix compile/test errors in batches, not one at a time: get the full error list once, fix every error you see (several edit calls in one response), then re-run the check.
 - Copy oldString exactly from what you read; fix all errors of one region in one edit. If an edit fails, read the file again instead of guessing.
+- Facts from the task and its files (dates, versions, paths, numbers) beat what you remember or assume.
 - Work inside the project folder; with several projects in the working directory, cd into the one the user means.
 - Don't guess documentation URLs (each wrong guess is a 404 and a wasted step). Exact docs for installed versions are in the project: \`node_modules/<package>/\` (README, \`*.d.ts\` types, JSON schemas), Tauri config \`node_modules/@tauri-apps/cli/config.schema.json\` and \`src-tauri/gen/schemas/\`, Rust crates \`~/.cargo/registry/src/*/<crate>-<version>/\`. Search them with grep; fetch a URL only if the user gave it or a file links to it. Unsure of an API? Read its source there.
 - Never delete user files or reinstall everything to get past an error.

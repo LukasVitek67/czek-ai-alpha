@@ -42,6 +42,7 @@ const hardCharLimit = (m) => {
   return Infinity;
 };
 const PROMPT_TOO_BIG_RE = /^HTTP 413\b|\[413\]|too large|prompt (?:is )?(?:too long|longer than)|exceeds (?:the )?max(?:imum)? (?:input |prompt |context )?length|context[._ ]length|maximum context/i;
+const WEBAI_MS = 120000; // web AI bez odpovědi (engine svůj limit někdy nedodrží: 19. 12. visel ChatGPT 3× po sobě 5 min)
 const FIRST_OUTPUT_MS = 45000; // stejně jako limit OmniRoute na první odpověď
 const RESERVE = 4; // náhradníků za vypadlé
 const COOL_LIMIT_MS = 90000; // 429 / vyčerpaný limit
@@ -730,7 +731,7 @@ function createRaceProxy(o) {
    * nástroji (kolo 9): prompt = poslední uživatelský text + striktní katalog nástrojů (src/webai/toolcalls.js);
    * odpověď drží-li formát `TOOL: {json}`, převede se na tool_calls delta události (finish_reason tool_calls);
    * špatný formát = „webai tool-format: …" → kandidát zahodit, závod jde jinou cestou (modely/combo), služba
-   * se nepauzuje. Bez FIRST timeru: engine má vlastní timeout (120 s na službu). Selhání hlásí
+   * se nepauzuje. Bez FIRST timeru: engine má vlastní timeout (120 s na službu), WEBAI_MS je pojistka nad ním. Selhání hlásí
    * „webai <status>…" → coolSpec namapuje (login-required/captcha → 30 min, limit → do 00:00 UTC, blocked-secret,
    * tool-format a prompt-too-long → bez pauzy, viz onFail). Zrušení závodu (r.abort) nenechá volání zrušit – fronta služby doběhne, výsledek se zahodí.
    */
@@ -741,9 +742,11 @@ function createRaceProxy(o) {
     const prompt = tools && userText.trim() ? userText + '\n\n' + toolBlock(tools) : userText;
     const r = { model: 'webai/' + serviceId, rank, events: [], res: null, abort: () => {}, started: true, failed: false, tStart: Date.now(), tFirst: null, tEnd: null, status: null, why: null, aborted: false, reasoning: false };
     let ended = false;
-    const fail = (why) => { if (r.failed || ended || r.tFirst) return; r.failed = true; r.why = why; r.tEnd = Date.now(); ended = true; cb.onFail(r, why); };
-    r.abort = () => { if (!r.failed && !ended) { r.aborted = true; r.tEnd = Date.now(); } ended = true; };
+    let cap = null;
+    const fail = (why) => { clearTimeout(cap); if (r.failed || ended || r.tFirst) return; r.failed = true; r.why = why; r.tEnd = Date.now(); ended = true; cb.onFail(r, why); };
+    r.abort = () => { clearTimeout(cap); if (!r.failed && !ended) { r.aborted = true; r.tEnd = Date.now(); } ended = true; };
     r.isEnded = () => ended;
+    cap = setTimeout(() => fail('webai timeout: bez odpovědi'), o.webaiMs ?? WEBAI_MS); cap.unref?.();
     (async () => {
       if (!wb) return fail('webai error: Web AI není dostupné');
       if (!userText.trim()) return fail('webai no-prompt: krok nemá uživatelský text');
@@ -768,7 +771,7 @@ function createRaceProxy(o) {
           r.events.push('data: ' + JSON.stringify({ id, object: 'chat.completion.chunk', created: at, model: r.model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }) + '\n\n');
           r.events.push('data: [DONE]\n\n');
         }
-        r.tFirst = Date.now(); r.tEnd = Date.now(); r.status = 200; ended = true;
+        clearTimeout(cap); r.tFirst = Date.now(); r.tEnd = Date.now(); r.status = 200; ended = true;
         cb.onOutput(r);
       } catch (e) { fail('webai error: ' + (e && e.message ? e.message : String(e))); }
     })();

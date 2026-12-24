@@ -78,6 +78,7 @@ const proxy = createRaceProxy({
   log: () => {},
   graceMs: GRACE,
   firstOutputMs: 1500,
+  webaiMs: 1200,
   stallMs: 800,
 });
 
@@ -298,6 +299,13 @@ async function main() {
   r = await ask(url, textStep());
   ok('prompt-too-long: záloha na combo', r.status === 200 && r.text.includes('od zdarma-max'), r.text.slice(0, 120));
   ok('prompt-too-long: služba není v pauze', !proxy.cool.has('webai/deepseek'), JSON.stringify([...proxy.cool.keys()]));
+
+  // log 19. 12.: modely vypadly, web AI visela a závod čekal, dokud dotaz po 5 min nezrušil OpenCode (3× po sobě)
+  reset();
+  webaiEnabled = true; webaiServices = ['deepseek']; cands = ['v/a', 'v/b'];
+  behave = { 'v/a': { status: 503 }, 'v/b': { status: 503 }, 'zdarma-max': { delay: 30 } }; webaiBehave = { deepseek: { ok: true, text: 'pozdě', status: 'ok', delay: 6000 } };
+  const t0 = Date.now(); r = await ask(url, textStep());
+  ok('visící web AI: závod po stropu převezme combo', r.text.includes('od zdarma-max') && Date.now() - t0 < 4000, (Date.now() - t0) + ' ms ' + r.text.slice(0, 120));
 
   const failed = results.filter((x) => !x.ok);
   console.log(`\n${results.length - failed.length}/${results.length} OK` + (failed.length ? ' – SELHÁNÍ: ' + failed.map((f) => f.name).join(', ') : ''));

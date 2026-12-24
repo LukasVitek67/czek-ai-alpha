@@ -1,7 +1,7 @@
 // Brzda smyček prohlížeče (src/guard/browser.mjs BrowserBudget) + nástroje proti falešnému HTTP serveru czek-ai.
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { BrowserBudget, browserTools } from '../src/guard/browser.mjs';
+import { BrowserBudget, browserTools, chain } from '../src/guard/browser.mjs';
 
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('OK  ', name); };
@@ -68,6 +68,13 @@ assert.match(r, /browser snapshot failed: boom/); ok++; console.log('OK   error 
 await tools.browser.execute({ action: 'snapshot' }, ctx);
 r = await tools.browser.execute({ action: 'snapshot' }, ctx);
 assert.match(r, /Blocked by czek-guard: this exact browser call/); assert.equal(seen.length, 4); ok++; console.log('OK   3rd identical failing call blocked without HTTP');
+// then: víc akcí jedním voláním, zastaví se na první chybě
+const c2 = { sessionID: 'S2', directory: 'C:/proj' }; let from = seen.length;
+r = await tools.browser.execute({ action: 'open', url: 'http://localhost:1', then: JSON.stringify([{ action: 'open', url: 'http://localhost:2' }, { action: 'console', level: 'error' }, { action: 'shot' }]) }, c2);
+assert.deepEqual(seen.slice(from).map((x) => x.a), ['open', 'open', 'console']); assert.ok(!('then' in seen[from].b)); assert.equal(seen[from + 2].b.level, 'error');
+assert.match(r, /^\[1\] open\nOpened/); assert.match(r, /\[3\] console\nbrowser console failed: boom\n\n\[stopped – not run: shot\]/); ok++; console.log('OK   then: several actions in one call, stops at the first failure');
+assert.deepEqual(chain('shot Je text čitelný?; console error'), [{ action: 'shot', question: 'Je text čitelný?' }, { action: 'console', level: 'error' }]); assert.deepEqual(chain([{ action: 'shot' }]), [{ action: 'shot' }]); assert.equal(chain('[{oops').error.slice(0, 4), 'then'); assert.deepEqual(chain(undefined), []);
+r = await tools.browser.execute({ action: 'open', url: 'x', then: 'neznama' }, c2); assert.match(r, /neznama failed: unknown action/); ok++; console.log('OK   then: short form, invalid JSON, unknown action');
 const { tools: none } = browserTools(plug, {}, { browserUrl: () => '' });
 assert.match(await none.browser.execute({ action: 'open', url: 'x' }, ctx), /not available/); ok++; console.log('OK   outside czek-ai → explanation');
 srv.close();

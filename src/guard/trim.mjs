@@ -21,7 +21,7 @@ const KEEP_LAST = 4; // poslední výstupy vždy celé
 const KEEP_REASONING = 8, REASON_HEAD = 160; // úvahy: kolik posledních zůstane u klouzavého okna, kolik znaků zbude ze starých
 const SHORT = 1000; // kratší výstupy nestojí za zkracování
 const HEAD = 300;
-const TRIMMABLE = new Set(['read', 'bash', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'browser', 'browser_js', 'design', 'look', 'clone_site', 'brainstorm', 'css_inspect', 'css_find', 'css_conditions']);
+const TRIMMABLE = new Set(['read', 'read_many', 'bash', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'browser', 'browser_js', 'design', 'look', 'clone_site', 'brainstorm', 'css_inspect', 'css_find', 'css_conditions']);
 const INPUT_KEYS = ['content', 'html', 'newString', 'oldString', 'patchText', 'commands'];
 const signed = (p) => /signature|redacted|encrypted/i.test(JSON.stringify(p.metadata || ''));
 const weight = (p) => {

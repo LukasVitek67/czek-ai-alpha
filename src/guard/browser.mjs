@@ -6,6 +6,7 @@ import { describe } from './look.mjs';
 
 export const SHOT_PROMPT = 'You are the eyes of a developer who cannot see this web page screenshot. Describe precisely what is on it: layout, main sections, visible text, buttons and form fields (with their labels), menus, popups/overlays (cookie banners, modals, captchas, login walls), errors and anything that looks broken. Be concrete, no preamble.';
 
+const ACTIONS = new Set(['open', 'snapshot', 'act', 'shot', 'network', 'console', 'storage', 'eval', 'design', 'cache', 'handoff', 'close', 'reset']);
 const LIMITS = { same: 3, note: 30, stop: 50, blockedSame: 2 };
 const h = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x; };
 
@@ -47,6 +48,13 @@ async function callBrowser(url, action, body, timeoutMs) {
   return j;
 }
 
+/** Další akce v jednom volání: JSON pole, pole objektů, nebo stručně „shot; console error“. Nejvýš 8. */
+export function chain(v) {
+  let a = v;
+  if (typeof a === 'string') { const t = a.trim(); if (!t) return []; try { a = JSON.parse(t); } catch { if (/^[[{]/.test(t)) return { error: 'then is not valid JSON. Use e.g. [{"action":"shot"},{"action":"console","level":"error"}]' }; a = t.split(/[;\n]+/).map((x) => x.trim()).filter(Boolean); } }
+  a = (Array.isArray(a) ? a : a && typeof a === 'object' ? [a] : []).map((x) => { if (x && typeof x === 'object') return x; const [action, ...rest] = String(x).split(/\s+/); return { action, ...(rest.length ? { [{ console: 'level', eval: 'js', shot: 'question', open: 'url', snapshot: 'selector', network: 'filter' }[action] || 'text']: rest.join(' ') } : {}) }; });
+  return a.slice(0, 8);
+}
 function keyOf(tool, args) { const { dir, ...a } = args || {}; return tool + ':' + JSON.stringify(a, Object.keys(a).sort()); }
 
 /** @param {{ browserUrl?: () => string|undefined, visionUrl?: () => string|undefined, budget?: BrowserBudget }} o */
@@ -95,7 +103,8 @@ export function browserTools(plug, ctx, o = {}) {
       '- cache: save everything for offline analysis to .czek/web/<host>/<time>/ (page.html, page.mhtml, page.png, snapshot.md, network.json, console.json, scripts/, original sources from source maps). Then read/grep those files instead of reloading.',
       '- handoff (reason): when the page shows a captcha/bot check, cookie wall or login, ask the user to do it in the panel; waits until they click Done. Never solve captchas or bypass protections yourself, never type the user\'s passwords.',
       '- close, reset (clear cookies/storage of the browser profile).',
-      'Example: {"action":"open","url":"https://example.com"} then {"action":"act","ref":"@e3","do":"click"}.',
+      'Do several things in ONE call with then: a JSON array of further actions run in order (it stops at the first failure). Every separate message costs the user about 30 seconds, so after a change ask for everything at once.',
+      'Examples: {"action":"open","url":"http://localhost:3000","then":"[{\\"action\\":\\"console\\",\\"level\\":\\"error\\"},{\\"action\\":\\"shot\\",\\"question\\":\\"Is any text cut off?\\"}]"}; {"action":"act","ref":"@e3","do":"click"}.',
     ].join('\n'),
     args: {
       action: z.enum(['open', 'snapshot', 'act', 'shot', 'network', 'console', 'storage', 'eval', 'design', 'cache', 'handoff', 'close', 'reset']).describe('What to do.'),
@@ -116,11 +125,23 @@ export function browserTools(plug, ctx, o = {}) {
       type: z.string().optional().describe('network: request type: api (xhr+fetch+websocket), script, document, image…'),
       body: z.string().optional().describe('network: request number (e.g. "#12") to show its request body and response.'),
       level: z.string().optional().describe('console: only this level (error, warning).'),
+      then: z.string().optional().describe('JSON array of further browser actions to run right after this one in the same call, each with the same parameters as here, e.g. [{"action":"act","ref":"@e5","do":"fill","text":"Eva"},{"action":"act","ref":"@e6","do":"click"},{"action":"shot"}].'),
       reason: z.string().optional().describe('handoff: what the user should do in the panel (in the user\'s language).'),
     },
     async execute(args, toolCtx) {
-      const a = args.action;
-      return run('browser', a, args, toolCtx, a === 'handoff' ? 16 * 60e3 : a === 'cache' ? 240e3 : a === 'open' ? 90e3 : a === 'design' ? 90e3 : 60e3);
+      const one = (x) => run('browser', x.action, x, toolCtx, x.action === 'handoff' ? 16 * 60e3 : x.action === 'cache' ? 240e3 : /^(open|design)$/.test(x.action) ? 90e3 : 60e3);
+      const { then, ...first } = args, more = chain(then);
+      if (more.error) return `${await one(first)}\n\n${more.error}`;
+      if (!more.length) return one(first);
+      const out = []; let left = [first, ...more];
+      while (left.length) {
+        const x = left.shift();
+        const text = ACTIONS.has(x.action) ? await one(x) : `browser ${x.action} failed: unknown action`;
+        out.push(`[${out.length + 1}] ${x.action}${x.do ? ' ' + x.do : ''}${x.ref ? ' ' + x.ref : ''}\n${text}`);
+        // chyba, brzda nebo ochrana proti robotům → další akce by běžely na jiné stránce, než model čeká
+        if (/^browser \S+ failed:|^Blocked by czek-guard|\nBLOCKED: |not available \(this OpenCode/.test(text) && left.length) { out.push(`[stopped – not run: ${left.map((y) => y.action).join(', ')}]`); break; }
+      }
+      return out.join('\n\n');
     },
   });
 

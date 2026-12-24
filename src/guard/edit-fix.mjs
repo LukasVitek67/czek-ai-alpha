@@ -61,7 +61,13 @@ export function repairEdit(content, oldString, newString, replaceAll = false) {
   const lineAt = (i) => text.slice(0, i).split('\n').length;
   const done = (real, neu, how, at) => (real === neu ? null : { oldString: back(real), newString: back(neu), how, lines: [lineAt(at), lineAt(at) + real.replace(/\n$/, '').split('\n').length - 1], real });
   const bare = noNum(old);
-  if (bare && bare.trim() && (replaceAll ? text.includes(bare) : count(text, bare) === 1)) return done(bare, noNum(next) ?? next, 'line numbers copied from the read output', text.indexOf(bare));
+  if (bare && bare.trim()) {
+    const why = 'line numbers copied from the read output', neu = noNum(next) ?? next;
+    if (replaceAll ? text.includes(bare) : count(text, bare) === 1) return done(bare, neu, why, text.indexOf(bare));
+    if (text.includes(bare)) return null; // víc míst → rozhodne model
+    const more = repairEdit(content, bare, neu, replaceAll); // bez čísel se může lišit ještě něco dalšího
+    return more ? { ...more, how: `${why}; ${more.how}` } : null;
+  }
   const flat = plain(text), po = plain(old);
   if (flat !== text || po !== old) { // typografické znaky v souboru, obyčejné u modelu (nebo naopak)
     if (count(flat, po) === 1) { const i = flat.indexOf(po), real = text.slice(i, i + po.length); const m = carry(real.split('\n'), old.split('\n'), next.split('\n')); return done(real, m.join('\n'), 'quotes or dashes differed', i); }

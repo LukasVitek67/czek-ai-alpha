@@ -31,6 +31,7 @@ import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 import { originNote } from './origin.mjs';
 import { compactSkillList, dropSkillIntro } from './skilllist.mjs';
+import { readManyTool, readOnly, singleReads, STREAK_NOTE } from './readmany.mjs';
 import { trimCut, trimToolOutputs, trimReasoning } from './trim.mjs';
 import { toolDescHook } from './tooldesc.mjs';
 import { basePromptTrim } from './baseprompt.mjs';
@@ -384,6 +385,10 @@ export const CzekGuard = async (ctx, options) => {
   const effort = opts.reasoningEffort ?? 'medium';
   // glob/grep přes rg bez node_modules (search.mjs); search:false vypne
   const tools = opts.search === false ? {} : await searchTools(ctx).catch(() => ({}));
+  // read_many: víc čtení a hledání jedním voláním (readmany.mjs); readMany:false nebo CZEK_READ_MANY=0 vypne
+  const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení
+  const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
+  if (many) { const plug = await loadPluginApi().catch(() => null); if (plug?.tool?.schema) tools.read_many = readManyTool(plug, ctx, { grep: tools.grep || null }); }
   if (opts.css !== false && ctx.directory) {
     const plug = await loadPluginApi().catch(() => null);
     if (plug?.tool?.schema) {
@@ -621,6 +626,7 @@ export const CzekGuard = async (ctx, options) => {
     // Claude 5.5+: neupravovat dřívější zprávy (validace preserved thinking -> HTTP 400 na Opus 5.6).
     'experimental.chat.messages.transform': async (input, output) => {
       const sid = messageSessionID(input, output?.messages);
+      if (many && sid) { readStreak.set(sid, singleReads(output?.messages)); if (readStreak.size > 200) readStreak.delete(readStreak.keys().next().value); }
       const back = await putRequestBack(output?.messages).catch((e) => { glog('keep-request-error', `zadání po zkrácení se nepovedlo vrátit: ${e?.message || e}`, { session: sid }); return null; });
       if (back) glog('keep-request', `relace ${back.sessionID}: po zkrácení historie vrácena poslední zpráva uživatele (${back.chars} znaků, příloh ${back.files})`, { session: back.sessionID, chars: back.chars, files: back.files });
       const msgModel = output?.messages?.findLast?.((m) => m?.info?.modelID)?.info?.modelID;
@@ -874,6 +880,9 @@ export const CzekGuard = async (ctx, options) => {
           if (shaped != null) { if (output.output.length - shaped.length > 2000) glog('shape', `výpis zkrácen o ${output.output.length - shaped.length} znaků`, { session: input.sessionID, from: output.output.length, to: shaped.length }); output.output = shaped; }
         } else if (/^(edit|multiedit)$/.test(input.tool)) output.output += editResult(output.metadata?.diff, file);
       }
+      // třetí (šestá…) zpráva po sobě s jediným čtením → připomenout read_many; zůstane v historii, začátek dotazu se nemění
+      const streak = many && tools.read_many && readOnly(input.tool, args) ? (readStreak.get(input.sessionID) || 0) + 1 : 0;
+      if (streak && streak % 3 === 0) { note = appendGuardNote(note, STREAK_NOTE(streak)); readStreak.set(input.sessionID, 0); }
       if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });
       if (note && typeof output.output === 'string') output.output += note;

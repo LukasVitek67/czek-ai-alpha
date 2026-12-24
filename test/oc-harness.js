@@ -1,0 +1,54 @@
+// Skutečný OpenCode + falešný model: read_many (víc čtení jedním voláním), oprava editu, který nesedí doslova, připomínka po třech
+// jednotlivých čteních a stálý začátek dotazu (dřívější zprávy se mezi kroky nemění, jen přibývají).
+// OPENCODE_BIN=<opencode> node test/oc-harness.js   PRED=1 = staré chování (CZEK_READ_MANY=0, CZEK_EDIT_FIX=0, CZEK_TRIM_BATCH=0), jen vypíše čísla
+'use strict';
+const assert = require('assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
+const { spawn, execFileSync } = require('child_process');
+const { findOpencode, serveEnv } = require('../src/opencodeServer');
+require('./opencode-bin').requireOpencode();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), PRED = process.env.PRED === '1';
+(async () => {
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-och-')));
+  const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
+  const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache') });
+  delete env.OPENCODE_CONFIG_DIR; process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME; process.env.XDG_DATA_HOME = env.XDG_DATA_HOME; delete process.env.OPENCODE_CONFIG_DIR;
+  env.CZEK_GUARD_LOG = path.join(base, 'guard.jsonl'); if (PRED) Object.assign(env, { CZEK_READ_MANY: '0', CZEK_EDIT_FIX: '0', CZEK_TRIM_BATCH: '0' });
+  const dir = x('projekt'), w = (f, s) => fs.writeFileSync(path.join(dir, f), s);
+  w('a.js', "'use strict';\nfunction pozdrav(jmeno) {\n  return 'Dobrý den, ' + jmeno + '!';\n}\nmodule.exports = { pozdrav };\n"); w('b.js', Array.from({ length: 200 }, (_, i) => `const b${i} = ${i};`).join('\n'));
+  for (let i = 0; i < 24; i++) w(`velky${i}.txt`, Array.from({ length: 120 }, (_, k) => `soubor ${i} řádek ${k} ${'x'.repeat(50)}`).join('\n'));
+  // 1: read_many; 2: edit s čísly řádků a oblými uvozovkami; 3–5: jednotlivá čtení → připomínka; pak 24 velkých souborů po jednom
+  const steps = [['read_many', { files: ['a.js', 'b.js:10-12'], searches: ['pozdrav'] }], ['edit', { filePath: 'a.js', oldString: '2: function pozdrav(jmeno) {\n3:   return ‘Dobrý den, ’ + jmeno + ‘!’;', newString: "2: function pozdrav(jmeno) {\n3:   return 'Ahoj, ' + jmeno + '!';" }], ...Array.from({ length: 24 }, (_, i) => ['read', { filePath: `velky${i}.txt` }])];
+  const asks = []; let n = 0;
+  const up = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+    if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[]}'); return; }
+    const j = JSON.parse(b), ch = (d, f) => `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: j.model, choices: [{ index: 0, delta: d, finish_reason: f }] })}\n\n`;
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    if (!(j.tools || []).length) { res.end(ch({ role: 'assistant', content: 'Title' }, null) + ch({}, 'stop') + 'data: [DONE]\n\n'); return; }
+    asks.push(j); const s = steps[j.messages.filter((m) => m.role === 'tool').length];
+    if (!s) { res.end(ch({ role: 'assistant', content: 'Hotovo.' }, null) + ch({}, 'stop') + 'data: [DONE]\n\n'); return; }
+    res.end(ch({ role: 'assistant', tool_calls: [{ index: 0, id: 'c' + ++n, type: 'function', function: { name: s[0], arguments: JSON.stringify(s[1]) } }] }, null) + ch({}, 'tool_calls') + 'data: [DONE]\n\n');
+  }); });
+  await new Promise((r) => up.listen(0, '127.0.0.1', r));
+  require('../src/opencode').writeConfig(up.address().port, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false });
+  env.PWD = dir; const port = 4800 + Math.floor(Math.random() * 90);
+  const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: dir, env, windowsHide: true, stdio: 'ignore' });
+  const u = `http://127.0.0.1:${port}`, post = async (p, body) => (await fetch(`${u}${p}?directory=${encodeURIComponent(dir)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+  try {
+    for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await sleep(500); }
+    const s = await post('/session', {}); await post(`/session/${s.id}/message`, { model: { providerID: 'zdarma', modelID: 'max' }, parts: [{ type: 'text', text: 'V a.js změň pozdrav na Ahoj a projdi soubory velky*.txt.' }] });
+    const text = (m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content || '')), last = asks.at(-1), tools = last.messages.filter((m) => m.role === 'tool').map(text);
+    // kolik dotazů změnilo něco, co už poskytovatel jednou zpracoval (kromě poslední zprávy předchozího dotazu, kam guard dává poznámku ke kroku)
+    let changed = 0, chars = 0; for (let i = 1; i < asks.length; i++) { const a = asks[i - 1].messages.map((m) => JSON.stringify(m)), b = asks[i].messages.map((m) => JSON.stringify(m)); const k = a.slice(0, -1).findIndex((v, q) => v !== b[q]); if (k >= 0) changed++; chars += b.slice(k < 0 ? a.length - 1 : k).join('').length; }
+    const file = fs.readFileSync(path.join(dir, 'a.js'), 'utf8');
+    console.log(`  kroků ${asks.length}, dřívější text se změnil v ${changed} dotazech, nově zpracovaných znaků na krok ${Math.round(chars / (asks.length - 1))}`); console.log('  edit:', text(asks[2]?.messages.at(-1) || {}).replace(/\s+/g, ' ').slice(0, 260));
+    if (PRED) return console.log('  (staré chování) a.js změněn:', file.includes('Ahoj'));
+    assert.ok(last.tools.some((t) => t.function.name === 'read_many'), 'model má read_many'); assert.match(tools[0], /=== a\.js \(5 lines, whole file\) ===[\s\S]*=== b\.js \(lines 10-12 of 200\) ===\n10: const b9 = 9;[\s\S]*=== search "pozdrav" ===/);
+    assert.equal(file, "'use strict';\nfunction pozdrav(jmeno) {\n  return 'Ahoj, ' + jmeno + '!';\n}\nmodule.exports = { pozdrav };\n"); assert.match(tools[1], /Edit applied successfully/);
+    const notes = tools.map((t, i) => (/messages in a row with a single read/.test(t) ? i : -1)).filter((i) => i >= 0); assert.ok(notes.length >= 1, 'připomínka read_many'); const first = asks.findIndex((q) => /messages in a row with a single read/.test(text(q.messages.at(-1)))); assert.equal(first, 5, 'po třetím jednotlivém čtení');
+    assert.ok(changed <= 4, `dřívější text se změnil ${changed}×`);
+    console.log('oc-harness OK');
+  } finally {
+    if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { child.kill('SIGKILL'); } catch {} }
+    up.close(); setTimeout(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} }, 1500);
+  }
+})().catch((e) => { console.error(e); process.exitCode = 1; });

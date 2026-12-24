@@ -91,7 +91,7 @@ export function basePromptTrim(text) {
   t = replaceSection(t, 'Proactiveness', 'Following conventions', '');
   t = replaceSection(t, 'Following conventions', 'Code style', '');
   t = replaceSection(t, 'Doing tasks', 'Tool usage policy', COMPACT_DOING);
-  t = replaceSection(t, 'Tool usage policy', 'Code References', COMPACT_TOOLUSE);
+  t = replaceSection(t, 'Tool usage policy', 'Code References', process.env.CZEK_READ_MANY === '0' ? COMPACT_TOOLUSE : COMPACT_TOOLUSE.replace('- Batch', '- Need two or more files, ranges or searches? One read_many call, not one read per message.\n- Batch'));
   t = dropExample(t, '<example>\nuser: Where are errors from the client handled?');
   return t.trimEnd() + suffix;
 }

@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), PRED = process.env.
   const stary = '<title>Moje práce</title>\n'.repeat(30); w('stary.html', stary);
   for (let i = 0; i < 24; i++) w(`velky${i}.txt`, Array.from({ length: 120 }, (_, k) => `soubor ${i} řádek ${k} ${'x'.repeat(50)}`).join('\n'));
   // 1: read_many; 2: edit s čísly řádků a oblými uvozovkami; 3–5: jednotlivá čtení → připomínka; pak 24 velkých souborů po jednom a poslední ještě 2×
-  const steps = [['read_many', { files: ['a.js', 'b.js:10-12'], searches: ['pozdrav'] }], ['edit', { filePath: 'a.js', oldString: '2: function pozdrav(jmeno) {\n3:   return ‘Dobrý den, ’ + jmeno + ‘!’;', newString: "2: function pozdrav(jmeno) {\n3:   return 'Ahoj, ' + jmeno + '!';" }], ...Array.from({ length: 24 }, (_, i) => ['read', { filePath: `velky${i}.txt` }]), ['read', { filePath: 'velky23.txt' }], ['read', { filePath: 'velky23.txt' }], ['write', { filePath: 'stary.html', content: 'nové' }], ['write', { filePath: 'stary.html', content: 'nové' }]];
+  const steps = [['read_many', { files: ['a.js', 'b.js:10-12'], searches: ['pozdrav'] }], ['edit', { filePath: 'a.js', oldString: '2: function pozdrav(jmeno) {\n3:   return ‘Dobrý den, ’ + jmeno + ‘!’;', newString: "2: function pozdrav(jmeno) {\n3:   return 'Ahoj, ' + jmeno + '!';" }], ...Array.from({ length: 24 }, (_, i) => ['read', { filePath: `velky${i}.txt` }]), ['read', { filePath: 'velky23.txt' }], ['read', { filePath: 'velky23.txt' }], ['write', { filePath: 'stary.html', content: 'nové' }], ['write', { filePath: 'stary.html', content: 'nové' }], ['write', { filePath: 'dalsi.txt', content: 'x' }]];
   const asks = []; let n = 0;
   const up = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
     if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[]}'); return; }
@@ -48,6 +48,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), PRED = process.env.
     const notes = tools.map((t, i) => (/messages in a row with a single read/.test(t) ? i : -1)).filter((i) => i >= 0); assert.ok(notes.length >= 1, 'připomínka read_many'); const first = asks.findIndex((q) => /messages in a row with a single read/.test(text(q.messages.at(-1)))); assert.equal(first, 5, 'po třetím jednotlivém čtení');
     assert.match(tools[26], /^Unchanged: .*"read velky23\.txt"/, 'stejný výstup podruhé jen odkaz'); assert.match(tools[27], /soubor 23 řádek 100/, 'potřetí celý');
     assert.match(tools[28], /stary\.html already exists .* characters[\s\S]*Moje práce/, 'neotevřený soubor se napoprvé nepřepíše'); const kopie = /saved as (\S+stary\.html)/.exec(tools[29]); assert.equal(fs.readFileSync(path.join(dir, kopie[1]), 'utf8'), stary); assert.equal(fs.readFileSync(path.join(dir, 'stary.html'), 'utf8'), 'nové');
+    assert.match(tools[30], /2 messages in a row with a single edit/, 'úpravy po jedné → připomínka'); assert.ok(!/single edit/.test(tools[1]), 'u první úpravy nic');
     assert.ok(changed <= 4, `dřívější text se změnil ${changed}×`);
     console.log('oc-harness OK');
   } finally {

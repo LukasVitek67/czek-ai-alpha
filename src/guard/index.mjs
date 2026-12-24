@@ -33,7 +33,7 @@ import { originNote } from './origin.mjs';
 import { compactSkillList, dropSkillIntro } from './skilllist.mjs';
 import { BlindWrites } from './blind-write.mjs';
 import { SameOutput } from './same-output.mjs';
-import { readManyTool, readOnly, singleReads, STREAK_NOTE } from './readmany.mjs';
+import { readManyTool, readOnly, singleReads, isEdit, STREAK_NOTE, EDIT_STREAK_NOTE } from './readmany.mjs';
 import { trimCut, trimToolOutputs, trimReasoning } from './trim.mjs';
 import { toolDescHook } from './tooldesc.mjs';
 import { basePromptTrim } from './baseprompt.mjs';
@@ -390,7 +390,8 @@ export const CzekGuard = async (ctx, options) => {
   // read_many: víc čtení a hledání jedním voláním (readmany.mjs); readMany:false nebo CZEK_READ_MANY=0 vypne
   const sameOut = opts.sameOutput !== false && process.env.CZEK_SAME_OUTPUT !== '0' ? new SameOutput() : null; // same-output.mjs
   const blind = opts.blindWrite !== false && process.env.CZEK_BLIND_WRITE !== '0' ? new BlindWrites() : null; // blind-write.mjs
-  const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení
+  const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení (záporně: jediná úprava)
+  const stepCalls = new Map(); // relace → kolik nástrojů už zavolala tahle zpráva
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
   if (many) { const plug = await loadPluginApi().catch(() => null); if (plug?.tool?.schema) tools.read_many = readManyTool(plug, ctx, { grep: tools.grep || null }); }
   if (opts.css !== false && ctx.directory) {
@@ -630,7 +631,8 @@ export const CzekGuard = async (ctx, options) => {
     // Claude 5.5+: neupravovat dřívější zprávy (validace preserved thinking -> HTTP 400 na Opus 5.6).
     'experimental.chat.messages.transform': async (input, output) => {
       const sid = messageSessionID(input, output?.messages);
-      if (many && sid) { readStreak.set(sid, singleReads(output?.messages)); if (readStreak.size > 200) readStreak.delete(readStreak.keys().next().value); }
+      if (many && sid) { stepCalls.delete(sid); readStreak.set(sid, singleReads(output?.messages) || -singleReads(output?.messages, isEdit)); // úpravy se záporným znaménkem
+        if (readStreak.size > 200) readStreak.delete(readStreak.keys().next().value); }
       const back = await putRequestBack(output?.messages).catch((e) => { glog('keep-request-error', `zadání po zkrácení se nepovedlo vrátit: ${e?.message || e}`, { session: sid }); return null; });
       if (back) glog('keep-request', `relace ${back.sessionID}: po zkrácení historie vrácena poslední zpráva uživatele (${back.chars} znaků, příloh ${back.files})`, { session: back.sessionID, chars: back.chars, files: back.files });
       const msgModel = output?.messages?.findLast?.((m) => m?.info?.modelID)?.info?.modelID;
@@ -738,6 +740,7 @@ export const CzekGuard = async (ctx, options) => {
     'tool.definition': async (input, output) => toolDescHook(input, output),
     'tool.execute.before': async (input, output) => {
       const fixed = fixArgs(input.tool, output?.args);
+      if (many) { stepCalls.set(input.sessionID, (stepCalls.get(input.sessionID) || 0) + 1); if (stepCalls.size > 200) stepCalls.delete(stepCalls.keys().next().value); }
       if (fixed.length) glog('args', `relace ${input.sessionID}: ${input.tool} – opravené argumenty: ${fixed.join(', ')}`, { session: input.sessionID, tool: input.tool, fixed });
       if (lastModel.get(input.sessionID)?.providerID === 'czek-local' && ['task', 'web_ai'].includes(input.tool)) {
         throw new Error('This tool uses another AI model. Continue with the selected local model and the available tools.');
@@ -895,8 +898,11 @@ export const CzekGuard = async (ctx, options) => {
       const again = sameOut?.check(input.sessionID, input.tool, output.output);
       if (again) { glog('same-output', `relace ${input.sessionID}: ${input.tool} vrátil totéž, co je v dotazu celé (${output.output.length} znaků) → jen odkaz`, { session: input.sessionID, tool: input.tool, chars: output.output.length }); output.output = again; }
       // třetí (šestá…) zpráva po sobě s jediným čtením → připomenout read_many; zůstane v historii, začátek dotazu se nemění
-      const streak = many && tools.read_many && readOnly(input.tool, args) ? (readStreak.get(input.sessionID) || 0) + 1 : 0;
+      const before3 = stepCalls.get(input.sessionID) > 1 ? 0 : readStreak.get(input.sessionID) || 0, streak = many && tools.read_many && readOnly(input.tool, args) ? Math.max(0, before3) + 1 : 0;
       if (streak && streak % 3 === 0) { note = appendGuardNote(note, STREAK_NOTE(streak)); readStreak.set(input.sessionID, 0); }
+      // druhá, pátá… zpráva po sobě s jedinou povedenou úpravou → připomenout, že jich jde poslat víc najednou
+      const edits = many && isEdit(input.tool) ? Math.max(0, -before3) + 1 : 0;
+      if (edits % 3 === 2) { note = appendGuardNote(note, EDIT_STREAK_NOTE(edits)); readStreak.set(input.sessionID, 0); }
       if (before?.backup) note = appendGuardNote(note, `The previous version was saved as ${before.backup}. Tell the user that the old file was replaced and where the copy is.`);
       if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });

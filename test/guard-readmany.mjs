@@ -1,7 +1,7 @@
 // read_many: víc souborů, částí a hledání jedním voláním; meze výstupu, soubory mimo projekt a tajemství, řada jednotlivých čtení.   node test/guard-readmany.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { readMany, readManyTool, target, shares, singleReads, readOnly } from '../src/guard/readmany.mjs';
+import { readMany, readManyTool, target, shares, singleReads, readOnly, isEdit } from '../src/guard/readmany.mjs';
 import { searchTools, loadPluginApi } from '../src/guard/search.mjs';
 const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-many-'))), w = (f, s) => { const p = path.join(root, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
 try {
@@ -18,6 +18,7 @@ try {
   const s = await searchTools({ directory: root }), plug = await loadPluginApi(), tool = readManyTool(plug, { directory: root }, { grep: s.grep });
   if (s.grep) { const q = await tool.execute({ files: ['src/a.js'], searches: ['createUser', 'nikde_neni'] }, { directory: root }); assert.match(q, /=== search "createUser" ===\nFound 1 matches\n\nlib[\\/]deep[\\/]c\.js:\n\s+Line 1: export/); assert.match(q, /=== search "nikde_neni" ===\nNo files found/); }
   const m = (...t) => ({ info: { role: 'assistant' }, parts: t.map(([tool, input]) => ({ type: 'tool', tool, state: { input } })) }), u = { info: { role: 'user' }, parts: [] };
+  assert.equal(singleReads([u, m(['read', {}]), m(['edit', {}]), m(['write', {}])], isEdit), 2); assert.equal(singleReads([u, m(['edit', {}], ['edit', {}])], isEdit), 0);
   assert.equal(singleReads([u, m(['read', {}]), m(['bash', { command: 'sed -n 1,5p a' }]), m(['grep', {}])]), 3); assert.equal(singleReads([m(['read', {}]), u, m(['read', {}])]), 1); assert.equal(singleReads([m(['read', {}], ['read', {}])]), 0); assert.equal(singleReads([m(['read', {}]), m(['bash', { command: 'npm test' }])]), 0);
   assert.ok(readOnly('bash', { command: 'cd "a b" && cat x' }) && !readOnly('bash', { command: 'cat > x <<E' }) && !readOnly('edit', {}));
   console.log('guard-readmany OK');

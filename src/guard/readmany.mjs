@@ -108,14 +108,17 @@ export function readManyTool(plug, ctx, { grep = null } = {}) {
 /** Kolik posledních kroků po sobě bylo jediné čtení nebo hledání (podle zpráv, které jdou modelu). */
 const READ_CMD = /^\s*(?:cd\s+(?:"[^"]+"|'[^']+'|\S+)\s*(?:&&|;)\s*)?(?:cat|sed\s+-n|head|tail|grep|rg|ls|find)\b[^>]*$/;
 export const readOnly = (tool, input) => /^(read|grep|glob|list)$/.test(tool) || (tool === 'bash' && READ_CMD.test(String(input?.command || '')));
-export function singleReads(messages) {
+/** Totéž pro úpravy: skutečné chaty za 21 dní měly 107 kroků s jedinou úpravou hned po jiné jediné úpravě, 87× v témže souboru. */
+export const isEdit = (tool) => /^(edit|write|multiedit|apply_patch)$/.test(tool);
+export function singleReads(messages, is = readOnly) {
   let n = 0;
   for (let i = (messages?.length || 0) - 1; i >= 0; i--) {
     if (messages[i]?.info?.role !== 'assistant') break;
     const t = (messages[i].parts || []).filter((p) => p?.type === 'tool');
-    if (t.length !== 1 || !readOnly(t[0].tool, t[0].state?.input)) break;
+    if (t.length !== 1 || !is(t[0].tool, t[0].state?.input) || (is === isEdit && t[0].state?.status === 'error')) break; // oprava nepovedené úpravy není šance ušetřit krok
     n++;
   }
   return n;
 }
 export const STREAK_NOTE = (n) => `czek-guard: ${n} messages in a row with a single read or search. If you already know other files, line ranges or names you need, get them all now with one read_many call ({"files":["a.js","b.js:100-180"],"searches":["name"]}).`;
+export const EDIT_STREAK_NOTE = (n) => `czek-guard: ${n} messages in a row with a single edit. If you already know the next changes, send them all in one message as separate edit/write calls, also several for one file. Each message costs a whole round trip.`;

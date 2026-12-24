@@ -62,8 +62,8 @@ const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); 
 /**
  * Poznámka pro model k takové zprávě. claim = konec jeho předchozí odpovědi, earlier = dřívější zprávy uživatele o tomtéž.
  */
-export function complaintNote({ claim = '', earlier = [], look = false, browser = false } = {}) {
-  const see = [look && '`look` for a desktop window', browser && '`browser` for a page'].filter(Boolean).join(', ') || 'run it and read its output';
+export function complaintNote({ claim = '', earlier = [], look = false, browser = false, app = '' } = {}) {
+  const see = app ? `\`browser\` open app="${app}", then do there what they did, with real clicks, dragging and typing; a preview in a normal browser or synthetic events can pass although the app is broken` : [look && '`look` for a desktop window', browser && '`browser` for a page'].filter(Boolean).join(', ') || 'run it and read its output';
   const said = earlier.slice(-3).map((x) => `- "${clip(x, 220)}"`).join('\n');
   return [
     'czek-ai: the user says that the previous attempt did not fix this, so your picture of the cause is wrong somewhere.',

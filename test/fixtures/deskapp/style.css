@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; font: 15px/1.5 "Segoe UI", sans-serif; background: #fbfaf7; color: #1d1c1a; }
+
+/* horní lišta = záhlaví okna, za prázdné místo se okno táhne */
+.titulek { display: flex; align-items: stretch; height: 40px; background: #e9e6df; -webkit-app-region: drag; user-select: none; }
+.zalozky, .titulek button { -webkit-app-region: no-drag; }
+
+.lista { display: flex; }
+.zalozka { display: flex; align-items: center; width: 140px; padding: 0 12px; border-right: 1px solid #d3cfc5; cursor: default; }
+.zalozka.aktivni { background: #fbfaf7; font-weight: 600; }
+.zalozka.tazena { opacity: .6; }
+
+.titulek button { border: 0; background: none; width: 40px; font-size: 17px; }
+.titulek button:hover { background: #dcd8ce; }
+.ovladani { margin-left: auto; display: flex; }
+
+#text { flex: 1; border: 0; padding: 20px 24px; background: none; color: inherit; font: inherit; resize: none; outline: none; }

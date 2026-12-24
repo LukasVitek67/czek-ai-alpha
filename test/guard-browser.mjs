@@ -75,7 +75,18 @@ assert.deepEqual(seen.slice(from).map((x) => x.a), ['open', 'open', 'console']);
 assert.match(r, /^\[1\] open\nOpened/); assert.match(r, /\[3\] console\nbrowser console failed: boom\n\n\[stopped – not run: shot\]/); ok++; console.log('OK   then: several actions in one call, stops at the first failure');
 assert.deepEqual(chain('shot Je text čitelný?; console error'), [{ action: 'shot', question: 'Je text čitelný?' }, { action: 'console', level: 'error' }]); assert.deepEqual(chain([{ action: 'shot' }]), [{ action: 'shot' }]); assert.equal(chain('[{oops').error.slice(0, 4), 'then'); assert.deepEqual(chain(undefined), []);
 r = await tools.browser.execute({ action: 'open', url: 'x', then: 'neznama' }, c2); assert.match(r, /neznama failed: unknown action/); ok++; console.log('OK   then: short form, invalid JSON, unknown action');
+// desktopová appka: cesta a cíl tažení dojdou do czek-ai, opakované otevření po změně brzda nepočítá, .exe se před buildem uvolní
+{ const bt = browserTools(plug, { directory: '/proj' }, { browserUrl: () => url }); const c3 = { sessionID: 'S3', directory: 'C:/proj' }; from = seen.length;
+  for (let i = 0; i < 4; i++) assert.match(await bt.tools.browser.execute({ action: 'open', app: 'gui' }, c3), /^Opened/);
+  assert.equal(seen.length - from, 4); assert.equal(seen[from].b.app, 'gui'); assert.equal(await bt.releaseApp('S3'), false); // vývojová verze nic nezamyká
+  await bt.tools.browser.execute({ action: 'open', app: 'C:/x/a.exe' }, c3); from = seen.length; await bt.releaseApp('S3'); assert.equal(seen[from].a, 'app_release'); assert.equal(await bt.releaseApp('S3'), false); assert.equal(seen.length, from + 1);
+  ok++; console.log('OK   desktop app: open app=, repeated open allowed, .exe released before a build'); }
 const { tools: none } = browserTools(plug, {}, { browserUrl: () => '' });
 assert.match(await none.browser.execute({ action: 'open', url: 'x' }, ctx), /not available/); ok++; console.log('OK   outside czek-ai → explanation');
 srv.close();
+{ const s2 = http.createServer((q, w) => { w.end(JSON.stringify({ error: 'connect ECONNREFUSED 127.0.0.1:3000' })); }); await new Promise((d) => s2.listen(0, '127.0.0.1', d)); const adr = `http://127.0.0.1:${s2.address().port}`, bt = browserTools(plug, {}, { browserUrl: () => adr, retryMs: 50 });
+  assert.match(await bt.tools.browser.execute({ action: 'open', url: 'http://localhost:3000' }, { sessionID: 'R1' }), /failed: connect ECONNREFUSED 127\.0\.0\.1:3000/); // neběží stránka
+  await new Promise((d) => { s2.close(d); s2.closeAllConnections?.(); }); assert.match(await bt.tools.browser.execute({ action: 'open', url: 'x' }, { sessionID: 'R2' }), /czek-ai's browser is not running right now.*not caused by your page/); // neběží czek-ai
+  setTimeout(() => http.createServer((q, w) => w.end('{"text":"Opened x"}')).listen(Number(new URL(adr).port), '127.0.0.1').unref(), 60); const b2 = browserTools(plug, {}, { browserUrl: () => adr, retryMs: 500 }); assert.match(await b2.tools.browser.execute({ action: 'open', url: 'x' }, { sessionID: 'R3' }), /^Opened x/); // mezitím naběhl
+  ok++; console.log('OK   czek-ai not reachable → one retry, then a plain explanation'); }
 console.log(`\n${ok} OK`);

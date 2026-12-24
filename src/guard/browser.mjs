@@ -42,7 +42,8 @@ export class BrowserBudget {
 }
 
 async function callBrowser(url, action, body, timeoutMs) {
-  const r = await fetch(`${url}/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
+  const r = await fetch(`${url}/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) })
+    .catch((e) => { throw Object.assign(new Error(e.message), { refused: REFUSED.test(`${e.message} ${e.code} ${e.cause?.code}`) }); }); // jen spojení s czek-ai, ne stránka, která neběží
   const j = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
   if (j.error) throw new Error(j.error);
   return j;
@@ -57,21 +58,25 @@ export function chain(v) {
 }
 function keyOf(tool, args) { const { dir, ...a } = args || {}; return tool + ':' + JSON.stringify(a, Object.keys(a).sort()); }
 
+const REFUSED = /ECONNREFUSED|ConnectionRefused|Unable to connect/i;
 /** @param {{ browserUrl?: () => string|undefined, visionUrl?: () => string|undefined, budget?: BrowserBudget }} o */
 export function browserTools(plug, ctx, o = {}) {
   const z = plug.tool.schema;
   const budget = o.budget || new BrowserBudget();
+  const apps = new Map(); // relace → desktopová appka otevřená v prohlížeči
   const run = async (tool, action, args, toolCtx, timeoutMs) => {
     const url = (o.browserUrl || (() => process.env.CZEK_BROWSER_URL))();
     if (!url) return 'The czek-ai browser is not available (this OpenCode is not running inside czek-ai). Use webfetch or agent-browser instead.';
     const sid = toolCtx?.sessionID || 'x';
     const dir = toolCtx?.directory || ctx?.directory || process.cwd();
     const key = keyOf(tool, args);
-    const pre = budget.before(sid, key);
+    const pre = budget.before(sid, action === 'open' && args.app ? key + Date.now() : key); // appku po každé změně otevřít znovu je v pořádku
     if (pre.block) return pre.block;
     let text;
     try {
-      const r = await callBrowser(url, action, { ...args, dir }, timeoutMs);
+      // odmítnuté spojení = nic se neprovedlo, za chvíli jde zkusit znovu (czek-ai se zrovna restartuje)
+      const r = await callBrowser(url, action, { ...args, dir }, timeoutMs).catch(async (e) => { if (!e.refused) throw e; await new Promise((res) => setTimeout(res, o.retryMs ?? 1500)); return callBrowser(url, action, { ...args, dir }, timeoutMs); });
+      if (action === 'open') { if (args.app) apps.set(sid, String(args.app)); else apps.delete(sid); } else if (action === 'close') apps.delete(sid);
       text = r.text || 'ok';
       if (action === 'shot' && r.png) {
         const q = String(args.question || '').trim();
@@ -82,20 +87,22 @@ export function browserTools(plug, ctx, o = {}) {
         } else if (!q) text += '\n(add question="…" to get a description from a vision model, or open the PNG with the read tool if your model reads images)';
       }
     } catch (e) {
-      text = `${tool} ${action} failed: ${e.message}`;
+      text = e.refused ? `${tool} ${action} failed: czek-ai's browser is not running right now (connection refused). This is not caused by your page or app, and repeating the call will not help. Finish without it: check with bash, or the look tool for a window you start yourself, and tell the user plainly what you could not try.` : `${tool} ${action} failed: ${e.message}`;
       if (/timed out|aborted/i.test(e.message)) text += '\nThe page may be hung or paused in the debugger: browser_js resume, or browser close and open again.';
     }
-    const note = budget.after(sid, key, text);
+    const note = budget.after(sid, action === 'open' && args.app ? key + Date.now() : key, text);
     return note ? `${text}\n${note}` : text;
   };
 
   const browser = plug.tool({
     description: [
       'A real web browser (Chromium) inside czek-ai – the user sees it in a panel next to the chat. Use it whenever you need to SEE or UNDERSTAND a live web page or web app (yours on localhost too): what is rendered after JavaScript runs, which elements are interactive, what the page requests from its API, why something does not work. Do not guess from raw HTML. Load the web-reverse skill for the full method.',
+      'It also drives the window of a DESKTOP APP built with Tauri/WebView2 or Electron (open app=…): real clicks, typing and dragging inside the running app, its console and screenshots. Test features of such an app there, not in a browser preview or with synthetic events: window drag regions, native drag and drop and Tauri commands behave differently.',
       'Actions:',
       '- open url (wait: load|idle|selector|js, mobile): load a page → status, anti-bot check, frameworks, API calls, first interactive elements with refs (@e12).',
+      '- open app="<project folder or .exe>": start the desktop app with its own temporary data and connect to its window; all other actions then work in it until open url or close. The project folder runs the development version (Tauri: look changes appear by themselves, no release build needed).',
       '- snapshot (selector, page): visible interactive elements with refs, headings, forms; "state: … UNCHANGED" means nothing changed since you last looked.',
-      '- act ref=@e12 do=click|dblclick|hover|fill|type|press|select|scroll (text, key): real mouse/keyboard input → what changed on the page, new requests, console errors. press without ref: key=Enter|Tab|Escape|ArrowDown…; scroll without ref: text=down|up.',
+      '- act ref=@e12 do=click|dblclick|hover|fill|type|press|select|scroll|drag (text, key, to): real mouse/keyboard input → what changed on the page, new requests, console errors. press without ref: key=Enter|Tab|Escape|ArrowDown…; scroll without ref: text=down|up. drag: to=@e15 drops on that element, or text="120,0" moves by pixels.',
       '- shot (full, ref, question): screenshot PNG into .czek/web/<host>/shots/; with question a vision model describes it.',
       '- network (filter, type: api|script|document|…, body=<#n>): request log; body=#n shows the request body and the JSON shape of the response.',
       '- console (level: error|warning), storage (cookies, localStorage, sessionStorage, IndexedDB), eval js="<expression>" (runs in the page, 5 s limit).',
@@ -109,6 +116,7 @@ export function browserTools(plug, ctx, o = {}) {
     args: {
       action: z.enum(['open', 'snapshot', 'act', 'shot', 'network', 'console', 'storage', 'eval', 'design', 'cache', 'handoff', 'close', 'reset']).describe('What to do.'),
       url: z.string().optional().describe('open: the http(s) URL.'),
+      app: z.string().optional().describe('open: instead of url, the desktop app: Tauri or Electron project folder ("." = this project) or the full path of its .exe.'),
       wait: z.enum(['load', 'idle', 'selector', 'js']).optional().describe('open: when the page counts as loaded (idle = no network for 0.6 s).'),
       selector: z.string().optional().describe('open wait=selector: CSS selector to wait for; snapshot: only inside this element.'),
       js: z.string().optional().describe('eval: JavaScript expression (await allowed); open wait=js: condition to wait for.'),
@@ -116,8 +124,9 @@ export function browserTools(plug, ctx, o = {}) {
       width: z.number().optional().describe('design: viewport width to measure at (default 1440, or 390 on a mobile page).'),
       page: z.number().optional().describe('snapshot: page of the element list (60 per page).'),
       ref: z.string().optional().describe('act/shot: element ref from open/snapshot, e.g. "@e12".'),
-      do: z.enum(['click', 'dblclick', 'hover', 'fill', 'type', 'press', 'select', 'scroll']).optional().describe('act: what to do with the element.'),
-      text: z.string().optional().describe('act fill/type: text to enter; select: option value or label; scroll: up|down.'),
+      do: z.enum(['click', 'dblclick', 'hover', 'fill', 'type', 'press', 'select', 'scroll', 'drag']).optional().describe('act: what to do with the element.'),
+      text: z.string().optional().describe('act fill/type: text to enter; select: option value or label; scroll: up|down; drag: "dx,dy" in pixels when there is no target element.'),
+      to: z.string().optional().describe('act drag: ref of the element to drop on, e.g. "@e15".'),
       key: z.string().optional().describe('act press: key name (Enter, Tab, Escape, ArrowDown…); fill/type: key to press after typing.'),
       full: z.boolean().optional().describe('shot: the whole page instead of the viewport.'),
       question: z.string().optional().describe('shot: what a vision model should look for / answer about the screenshot.'),
@@ -129,7 +138,7 @@ export function browserTools(plug, ctx, o = {}) {
       reason: z.string().optional().describe('handoff: what the user should do in the panel (in the user\'s language).'),
     },
     async execute(args, toolCtx) {
-      const one = (x) => run('browser', x.action, x, toolCtx, x.action === 'handoff' ? 16 * 60e3 : x.action === 'cache' ? 240e3 : /^(open|design)$/.test(x.action) ? 90e3 : 60e3);
+      const one = (x) => run('browser', x.action, x, toolCtx, x.action === 'handoff' ? 16 * 60e3 : x.action === 'cache' ? 240e3 : x.action === 'open' && x.app ? 330e3 : /^(open|design)$/.test(x.action) ? 90e3 : 150e3);
       const { then, ...first } = args, more = chain(then);
       if (more.error) return `${await one(first)}\n\n${more.error}`;
       if (!more.length) return one(first);
@@ -179,5 +188,11 @@ export function browserTools(plug, ctx, o = {}) {
     },
   });
 
-  return { tools: { browser, browser_js: browserJs }, budget };
+  return {
+    tools: { browser, browser_js: browserJs }, budget,
+    /** Desktopová appka otevřená v prohlížeči v této relaci (cesta, jak ji zadal model), nebo ''. */
+    appOpen: (sid) => apps.get(sid) || '',
+    /** Běží v prohlížeči .exe z této relace? Před buildem se zavře, jinak by držel soubor zamčený. */
+    async releaseApp(sid) { const url = (o.browserUrl || (() => process.env.CZEK_BROWSER_URL))(); if (!url || !/\.exe$/i.test(apps.get(sid) || '')) return false; apps.delete(sid); try { await callBrowser(url, 'app_release', {}, 5000); return true; } catch { return false; } },
+  };
 }

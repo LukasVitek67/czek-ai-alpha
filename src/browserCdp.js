@@ -37,7 +37,7 @@ const SNAP_JS = `(function (rootSel) {
     if (cs.cursor === 'pointer' && !(e.parentElement && getComputedStyle(e.parentElement).cursor === 'pointer')) set.add(e);
   }
   var list = Array.from(set).sort(function (a, b) { return a === b ? 0 : (a.compareDocumentPosition(b) & 2 ? 1 : -1); });
-  var vh = innerHeight, vw = innerWidth, out = [];
+  var vh = innerHeight, vw = innerWidth, out = [], fresh = [], sigs = W.__czekSigs || (W.__czekSigs = new Map());
   var txt = function (s, n) { s = String(s || '').replace(/\\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; };
   var IMPL = { A: 'link', BUTTON: 'button', SELECT: 'combobox', TEXTAREA: 'textbox', SUMMARY: 'button', DETAILS: 'group', VIDEO: 'video', AUDIO: 'audio', IFRAME: 'iframe' };
   for (var j = 0; j < list.length; j++) {
@@ -46,7 +46,7 @@ const SNAP_JS = `(function (rootSel) {
     var off = r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw;
     if (/^H[123]$/.test(tag)) { out.push({ h: tag[1], t: txt(el.innerText, 90), off: off }); continue; }
     if (tag === 'FORM') { out.push({ form: (el.id ? '#' + el.id : '') + ' ' + (el.getAttribute('method') || 'get').toLowerCase() + ' ' + txt(el.getAttribute('action') || '', 80), off: off }); continue; }
-    var ref = rev.get(el); if (!ref) { ref = 'e' + (W.__czekNext = (W.__czekNext || 0) + 1); rev.set(el, ref); refs.set(ref, new WeakRef(el)); }
+    var ref = rev.get(el);
     var role = el.getAttribute('role') || IMPL[tag] || (tag === 'INPUT' ? ({ checkbox: 'checkbox', radio: 'radio', submit: 'button', button: 'button', range: 'slider', search: 'searchbox' }[el.type] || 'textbox') : (st.cursor === 'pointer' ? 'clickable-' + tag.toLowerCase() : tag.toLowerCase()));
     var lab = el.getAttribute('aria-label') || '';
     if (!lab && el.getAttribute('aria-labelledby')) { var lb = document.getElementById(el.getAttribute('aria-labelledby')); if (lb) lab = lb.innerText; }
@@ -61,12 +61,24 @@ const SNAP_JS = `(function (rootSel) {
     if (tag === 'IFRAME') x.push('src=' + txt(el.src, 70));
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') x.push('disabled');
     if (el.checked || el.getAttribute('aria-checked') === 'true') x.push('checked');
+    if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true' || (el.getAttribute('aria-current') || 'false') !== 'false') x.push('selected');
     if (el.getAttribute('aria-expanded')) x.push('expanded=' + el.getAttribute('aria-expanded'));
     if (el.required) x.push('required');
     if (el.hasAttribute('onclick')) x.push('onclick');
-    out.push({ ref: ref, role: role, name: txt(lab, 60), box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], x: x.join(' '), off: off });
+    var item = { ref: ref, role: role, name: txt(lab, 60), box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], x: x.join(' '), off: off, c: typeof el.className === 'string' ? txt(el.className, 200) : '' };
+    out.push(item); var sig = item.name ? [role, item.name, tag === 'A' ? el.getAttribute('href') : ''].join('|') : '';
+    if (ref) sigs.set(ref, sig); else fresh.push({ el: el, item: item, sig: sig });
   }
-  return { url: location.href, title: document.title, items: out, scrollH: document.documentElement.scrollHeight, vh: vh, vw: vw };
+  // Stránka překreslila stejný prvek (React, replaceChildren) → číslo mu zůstane, ale jen když je se svým jménem jediný:
+  // u řádků se stejným tlačítkem by staré číslo mohlo ukázat na jiný řádek.
+  var had = new Map(), now = new Map();
+  if (fresh.length) sigs.forEach(function (s, k) { if (!s) return; var o = refs.get(k) && refs.get(k).deref(), g = had.get(s) || { live: 0, dead: [] }; if (o && o.isConnected) g.live++; else g.dead.push(k); had.set(s, g); });
+  fresh.forEach(function (f) { now.set(f.sig, (now.get(f.sig) || 0) + 1); });
+  fresh.forEach(function (f) {
+    var g = f.sig && had.get(f.sig), k = g && !g.live && g.dead.length === 1 && now.get(f.sig) === 1 ? g.dead[0] : 'e' + (W.__czekNext = (W.__czekNext || 0) + 1);
+    f.item.ref = k; rev.set(f.el, k); refs.set(k, new WeakRef(f.el)); sigs.set(k, f.sig);
+  });
+  return { url: location.href, title: document.title, items: out, sx: scrollX, sy: scrollY, scrollH: document.documentElement.scrollHeight, vh: vh, vw: vw };
 })`;
 
 // Pro akci: prvek z refu → střed na obrazovce, co ho případně zakrývá (cookie lišta, modal).
@@ -78,6 +90,16 @@ const LOCATE_JS = `(function (ref) {
   var hit = document.elementFromPoint(x, y), cover = '';
   if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) cover = hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') + (typeof hit.className === 'string' && hit.className ? '.' + hit.className.trim().split(/\\s+/).slice(0, 2).join('.') : '') + ' "' + String(hit.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 50) + '"';
   return { x: x, y: y, w: r.width, h: r.height, tag: el.tagName, type: el.type || '', ce: el.isContentEditable, cover: cover };
+})`;
+
+// Bez posunu stránky: střed prvku a jestli na něm myš neovládá okno (Electron -webkit-app-region, Tauri drag region).
+const RECT_JS = `(function (ref) {
+  var w = window.__czekRefs && window.__czekRefs.get(ref), el = w && w.deref();
+  if (!el || !el.isConnected) return { err: 'stale' };
+  var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y) || el, zone = '';
+  if (hit.hasAttribute && hit.hasAttribute('data-tauri-drag-region') && window.__TAURI_INTERNALS__) zone = 'tauri';
+  else for (var e = hit; e && e.nodeType === 1; e = e.parentElement) { var v = getComputedStyle(e).webkitAppRegion || getComputedStyle(e).getPropertyValue('-webkit-app-region'); if (v === 'drag') { zone = 'electron'; break; } if (v === 'no-drag') break; }
+  return { x: x, y: y, w: r.width, h: r.height, zone: zone };
 })`;
 
 // Hlavní svět: frameworky a kořeny stavu (jen čtení).
@@ -232,6 +254,8 @@ class BrowserSession {
       const r = this.netById.get(p.requestId); if (r?.frames && r.frames.length < 30) r.frames.push((m.endsWith('Sent') ? '→ ' : '← ') + clip(p.response?.payloadData, 300));
     } else if (m === 'Page.frameNavigated' && !p.frame.parentId) {
       this.mainFrame = p.frame.id; this.world = null;
+    } else if (m === 'Input.dragIntercepted') {
+      this.dragData = p.data;
     } else if (m === 'Debugger.scriptParsed') {
       if (!p.url && !p.hasSourceURL && p.length < 200) return; // drobné eval kousky
       this.scripts.set(p.scriptId, { id: p.scriptId, url: p.url, len: p.length, module: p.isModule, map: p.sourceMapURL || '', embed: p.embedderName || '', n: this.scripts.size + 1 });
@@ -307,6 +331,23 @@ class BrowserSession {
     return { ...r, lines, hash: h };
   }
 
+  /** Co model viděl naposledy: řádky a u čísel prvků místo na stránce a třídy (pro popis změn po akci). */
+  remember(s) { this.lastItems = s.lines || []; this.lastSeen = new Map((s.items || []).filter((i) => i.ref).map((i) => [i.ref, { x: i.box[0] + (s.sx || 0), y: i.box[1] + (s.sy || 0), c: i.c || '' }])); }
+
+  /** Tytéž prvky, které se posunuly nebo změnily třídu: přehozené záložky a zvýraznění by jinak vypadaly jako „nic se nestalo“. */
+  shifted(s) {
+    const cls = [], moved = [];
+    for (const i of s.items) {
+      const o = i.ref && this.lastSeen?.get(i.ref); if (!o) continue;
+      const was = new Set(o.c.split(' ').filter(Boolean)), is = new Set((i.c || '').split(' ').filter(Boolean));
+      const d = [...[...is].filter((k) => !was.has(k)).map((k) => '+' + k), ...[...was].filter((k) => !is.has(k)).map((k) => '−' + k)];
+      const x = i.box[0] + (s.sx || 0), y = i.box[1] + (s.sy || 0), name = `~ @${i.ref} ${i.role} ${JSON.stringify(clip(i.name, 40))}`;
+      if (d.length) cls.push(`${name} class ${clip(d.slice(0, 5).join(' '), 90)}`);
+      if (Math.abs(x - o.x) > 3 || Math.abs(y - o.y) > 3) moved.push(`${name} moved ${o.x},${o.y} → ${x},${y}`);
+    }
+    return [...cls.slice(0, 6), ...(moved.length > 8 ? [`~ ${moved.length} elements moved (layout shift)`] : moved)];
+  }
+
   stateLine(h) {
     const same = h === this.lastHash; this.lastHash = h;
     return `state: ${h}${same ? ' (UNCHANGED since your last observation: repeating the same step will give the same result)' : ' (changed)'}`;
@@ -338,16 +379,29 @@ class BrowserSession {
     else if (how === 'js' && js) await this.poll(`!!(${js})`, 15000, true);
     else await this.settle(4000, 400);
     const loadMs = Date.now() - t0;
+    this.setDir(dir, this.wc.getURL());
+    return this.overview((s) => `Opened ${shortUrl(this.wc.getURL())} – HTTP ${this.docResp?.status ?? '?'}, "${clip(s.title, 80)}", ${loadMs} ms${navErr ? ` (${navErr})` : ''}.`);
+  }
+
+  /** Okno desktopové appky (src/browserApp.js): stránka už běží, jen ji popsat. */
+  async openApp({ dir, name, head }) {
+    this.app = true;
+    this.setDir(dir, 'http://app-' + safe(name, 40));
+    await this.poll('document.readyState === "complete" && document.body && document.body.childElementCount > 0', 15000);
+    await this.settle(4000, 500);
+    this.net = this.net.slice(-200); this.lastHash = '';
+    return this.overview((s) => head.replace(/window "[^"]*"/, () => `window "${clip(s.title, 80)}"`));
+  }
+
+  async overview(headOf) {
     const finalUrl = this.wc.getURL();
-    this.setDir(dir, finalUrl);
     const s = await this.snap().catch((e) => ({ err: e.message, lines: [], items: [], hash: '------', title: this.wc.getTitle() }));
-    this.lastItems = s.lines;
+    this.remember(s);
     const prot = await this.protection();
     const fw = await this.main(FRAMEWORK_JS).catch(() => ({ f: [], st: [] }));
     const scripts = this.net.filter((r) => r.type === 'Script').length;
     const api = this.net.filter((r) => /XHR|Fetch/.test(r.type));
-    const head = `Opened ${shortUrl(finalUrl)} – HTTP ${this.docResp?.status ?? '?'}, "${clip(s.title, 80)}", ${loadMs} ms${navErr ? ` (${navErr})` : ''}.`;
-    const lines = [head, this.stateLine(s.hash)];
+    const lines = [headOf(s), this.stateLine(s.hash)];
     if (prot.blocked) lines.push(`BLOCKED: ${prot.blocked} (anti-bot vendor: ${prot.vendors.join(', ') || 'unknown'}). Do not try to solve or bypass it.`);
     else if (prot.vendors.length) lines.push(`anti-bot present (passive, page loaded fine): ${prot.vendors.join(', ')}`);
     if (prot.login) lines.push('login form on the page (never type the user\'s real credentials; ask the user to log in via handoff)');
@@ -385,7 +439,7 @@ class BrowserSession {
 
   async snapshot({ selector, page = 1 }) {
     const s = await this.snap(selector);
-    this.lastItems = s.lines;
+    this.remember(s);
     const p = Math.max(1, Number(page) || 1); const from = (p - 1) * PAGE;
     const refs = s.items.filter((i) => i.ref).length;
     const lines = [`${shortUrl(s.url)} "${clip(s.title, 80)}" – ${refs} interactive elements${selector ? ` inside ${selector}` : ''}, page ${p}/${Math.max(1, Math.ceil(s.lines.length / PAGE))}, viewport ${s.vw}x${s.vh}, page height ${s.scrollH}.`, this.stateLine(s.hash)];
@@ -396,50 +450,76 @@ class BrowserSession {
     return { text: lines.join('\n') };
   }
 
-  async act({ ref, do: what = 'click', text = '', key = '' }) {
+  async act({ ref, do: what = 'click', text = '', key = '', to = '' }) {
     if (this.paused) return { text: 'The page is PAUSED in the debugger. Use browser_js paused / step / resume first.' };
     const r0 = String(ref || '').replace(/^@/, '');
-    const before = this.lastItems.length ? this.lastItems : (await this.snap().catch(() => ({ lines: [] }))).lines;
+    if (!this.lastItems.length) this.remember(await this.snap().catch(() => ({ lines: [], items: [] })));
+    const before = this.lastItems;
     const n0 = this.seq; const url0 = this.wc.getURL(); const h0 = this.lastHash;
     let loc = null;
     if (r0) {
       loc = await this.iso(`${LOCATE_JS}(${JSON.stringify(r0)})`);
+      if (!loc || loc.err) { await this.snap().catch(() => {}); loc = await this.iso(`${LOCATE_JS}(${JSON.stringify(r0)})`); } // stránka mezitím stejný prvek překreslila
       if (!loc || loc.err) return { text: `@${r0} is stale or unknown (the page changed or navigated). Take a fresh browser snapshot and use the new refs.` };
       await wait(jitter(60, 160));
     } else if (!['press', 'scroll'].includes(what)) throw new Error('ref is required for ' + what);
     const notes = [];
-    if (loc?.cover && ['click', 'dblclick', 'fill', 'type', 'hover'].includes(what)) notes.push(`note: the element is covered by ${loc.cover} (cookie banner/modal?) – the click lands on that; close it first`);
+    if (what === 'drag') {
+      const t0 = String(to || '').replace(/^@/, ''); const off = /^\s*(-?\d+)\s*[,; ]\s*(-?\d+)\s*$/.exec(String(text));
+      if (!t0 && !off) throw new Error('drag needs to=@eN (drop on that element) or text="dx,dy" (pixels)');
+      const rect = (k) => this.iso(`${RECT_JS}(${JSON.stringify(k)})`);
+      if (t0 && (await rect(t0)).err) await this.snap().catch(() => {}); // i cíl mohla stránka mezitím překreslit
+      const a = await rect(r0); const b = t0 ? await rect(t0) : { x: a.x + Number(off[1]), y: a.y + Number(off[2]) };
+      if (b.err) return { text: `@${t0} is stale or unknown (the page changed or navigated). Take a fresh browser snapshot and use the new refs.` };
+      loc = { ...loc, ...a, to: b };
+    }
+    // místo, kde myš uživatele táhne okno: vstup přes DevTools by prošel, skutečný klik ne
+    if (this.app && loc && ['click', 'dblclick', 'drag', 'fill', 'type'].includes(what)) {
+      const zone = loc.zone ?? (await this.iso(`${RECT_JS}(${JSON.stringify(r0)})`))?.zone;
+      if (zone === 'electron') return { text: `${what} @${r0} NOT done: this spot is inside -webkit-app-region: drag, so for the user the mouse moves the window and the element never gets the click. Give the element (or its container) -webkit-app-region: no-drag, then try again.` };
+      if (zone === 'tauri') return { text: `${what} @${r0} NOT done: the element under the mouse has data-tauri-drag-region, so pressing the mouse there moves the whole window instead. Remove the attribute from this element (keep it only on the empty part of the title bar), then try again.` };
+    }
+    if (loc?.cover && ['click', 'dblclick', 'drag', 'fill', 'type', 'hover'].includes(what)) notes.push(`note: the element is covered by ${loc.cover} (cookie banner/modal?) – the click lands on that; close it first`);
     const paused = new Promise((res) => this.pauseWaiters.push(res));
     const run = this.input(what, loc, r0, text, key);
     const res = await Promise.race([run.then(() => 'done'), paused.then(() => 'paused'), wait(15000).then(() => 'timeout')]);
     if (res === 'paused' || this.paused) return { text: `${what} @${r0} → the page PAUSED on a breakpoint.\n` + (await this.pausedText()) };
+    if (what === 'drag') notes.push(this.dragData ? 'drag used HTML5 drag and drop (dragstart/dragover/drop).' + (this.html5DragNote?.() || '') : 'drag used plain mouse/pointer events (mousedown, mousemove, mouseup).');
     const st = await this.settle(3500, 400);
     if (st === 'paused') return { text: `${what} @${r0} → the page PAUSED on a breakpoint.\n` + (await this.pausedText()) };
     const s = await this.snap().catch(() => null);
     const url1 = this.wc.getURL();
     const lines = [`${what}${r0 ? ' @' + r0 : ''}${key ? ' ' + key : ''} done${url1 !== url0 ? ` → navigated to ${shortUrl(url1)}` : ''}.`];
+    const shift = s && url1 === url0 && what !== 'scroll' ? this.shifted(s) : [];
     if (s) {
-      lines.push(this.stateLine(s.hash));
+      if (shift.length && s.hash === this.lastHash) lines.push(`state: ${s.hash} (same elements, see below)`); else lines.push(this.stateLine(s.hash));
       const b = new Set(before.map((l) => l.replace(/ \[[\d,-]+\]( offscreen)?$/, ''))); const a = new Set(s.lines.map((l) => l.replace(/ \[[\d,-]+\]( offscreen)?$/, '')));
       const add = s.lines.filter((l) => !b.has(l.replace(/ \[[\d,-]+\]( offscreen)?$/, ''))); const del = [...b].filter((l) => !a.has(l));
-      if (add.length || del.length) { lines.push(`page changes: +${add.length} −${del.length}`); lines.push(...add.slice(0, 15).map((l) => '+ ' + l)); lines.push(...del.slice(0, 8).map((l) => '− ' + l)); }
+      if (add.length || del.length) { lines.push(`page changes: +${add.length} −${del.length}`); lines.push(...add.slice(0, 15).map((l) => '+ ' + l)); lines.push(...del.slice(0, 8).map((l) => '− ' + l), ...shift); }
+      else if (shift.length) lines.push('page changes:', ...shift);
       else lines.push('page changes: none visible');
-      this.lastItems = s.lines;
+      this.remember(s);
     }
     const newNet = this.net.filter((r) => r.n > n0 && r.type !== 'Image' && r.type !== 'Font' && r.type !== 'Stylesheet');
     if (newNet.length) { lines.push(`new requests (${newNet.length}):`); lines.push(...newNet.slice(0, 10).map((r) => this.netLine(r, url1))); }
     const errs = this.consoleLog.filter((c) => c.n > n0 && (c.level === 'error' || c.level === 'warning'));
     if (errs.length) { lines.push('console:'); lines.push(...errs.slice(0, 6).map((c) => `${c.level}: ${clip(c.text, 200)}`)); }
     lines.push(...notes);
-    if (s && s.hash === h0 && !newNet.length && url1 === url0) lines.push('next: nothing happened – inspect it: browser_js listeners ref=@' + r0 + ' | browser shot | try another element');
+    if (s && s.hash === h0 && !shift.length && !newNet.length && url1 === url0) lines.push('next: nothing happened – inspect it: browser_js listeners ref=@' + r0 + ' | browser shot | try another element');
     return { text: lines.join('\n') };
   }
+
+  /**
+   * Pohyb myši. Ve skrytém okně ho Chromium odloží, dokud nepřijde další událost, a potvrdí až po 1–5 s (klik pak trval 4 s,
+   * tažení 15 s). Na potvrzení se proto čeká nejvýš chvilku: další pohyb nebo stisk ten předchozí hned doručí, pořadí zůstane.
+   */
+  move(x, y, extra = {}) { return Promise.race([this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, ...extra }).catch(() => {}), wait(20)]); }
 
   async mouseTo(x, y) {
     const steps = 4; const { x: x0, y: y0 } = this.mouse;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps; const e = t * t * (3 - 2 * t);
-      await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x - x0) * e + (i < steps ? jitter(-3, 3) : 0), y: y0 + (y - y0) * e + (i < steps ? jitter(-3, 3) : 0) });
+      await this.move(x0 + (x - x0) * e + (i < steps ? jitter(-3, 3) : 0), y0 + (y - y0) * e + (i < steps ? jitter(-3, 3) : 0));
       await wait(jitter(8, 25));
     }
     this.mouse = { x, y };
@@ -454,6 +534,32 @@ class BrowserSession {
     }
   }
 
+  /** Skutečné tažení: stisk, pohyb, puštění. HTML5 drag se zachytí, jinak by Chromium začalo tažení Windows skutečným kurzorem. */
+  async drag(a, b) {
+    this.dragData = null;
+    await this.mouseTo(a.x, a.y);
+    await this.send('Input.setInterceptDrags', { enabled: true }).catch(() => {});
+    try {
+      const M = (type, x, y, extra) => this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, ...extra });
+      // zachycené tažení HTML5: zpráva o něm může přijít až po pár pohybech, první událost musí být vždy dragEnter
+      let inside = false;
+      const D = async (x, y, last) => {
+        for (const type of [...(inside ? [] : ['dragEnter']), 'dragOver', ...(last ? ['drop'] : [])]) await this.send('Input.dispatchDragEvent', { type, x, y, data: this.dragData });
+        inside = true;
+      };
+      await M('mousePressed', a.x, a.y, { clickCount: 1 }); await wait(120);
+      for (let i = 1; i <= 14; i++) {
+        const x = a.x + (b.x - a.x) * i / 14, y = a.y + (b.y - a.y) * i / 14;
+        if (this.dragData) await D(x, y); else await this.move(x, y, { button: 'left', buttons: 1 });
+        await wait(25);
+      }
+      await wait(150);
+      if (this.dragData) await D(b.x, b.y, true);
+      await M('mouseReleased', b.x, b.y, { clickCount: 1 });
+      this.mouse = { x: b.x, y: b.y };
+    } finally { await this.send('Input.setInterceptDrags', { enabled: false }).catch(() => {}); }
+  }
+
   async key(k) {
     const K = { Enter: [13, '\r'], Tab: [9, ''], Escape: [27, ''], Backspace: [8, ''], Delete: [46, ''], ArrowUp: [38, ''], ArrowDown: [40, ''], ArrowLeft: [37, ''], ArrowRight: [39, ''], PageDown: [34, ''], PageUp: [33, ''], Home: [36, ''], End: [35, ''], Space: [32, ' '] };
     const [code, txt] = K[k] || [0, k.length === 1 ? k : ''];
@@ -466,7 +572,8 @@ class BrowserSession {
     switch (what) {
       case 'click': return this.click(loc.x, loc.y, 1);
       case 'dblclick': return this.click(loc.x, loc.y, 2);
-      case 'hover': return this.mouseTo(loc.x, loc.y);
+      case 'hover': await this.mouseTo(loc.x, loc.y); return this.move(loc.x, loc.y); // druhý pohyb na místě doručí ten první
+      case 'drag': return this.drag(loc, loc.to);
       case 'fill': case 'type': {
         await this.click(loc.x, loc.y, 1);
         if (what === 'fill') await this.iso(`(function(r){var e=window.__czekRefs.get(r).deref(); if(e.isContentEditable){document.getSelection().selectAllChildren(e);} else if(e.select) e.select();})(${JSON.stringify(ref)})`);
@@ -481,8 +588,12 @@ class BrowserSession {
       case 'scroll': {
         if (loc) return undefined; // LOCATE_JS už prvek posunul doprostřed
         const dy = /up/i.test(text) ? -700 : 700;
-        await this.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: this.mouse.x || 400, y: this.mouse.y || 300, deltaX: 0, deltaY: dy });
-        return wait(400);
+        const at = { x: this.mouse.x || 400, y: this.mouse.y || 300 }; let moved = false;
+        // i kolečko se ve skrytém okně doručí až s další událostí; bez toho by zpráva po akci hlásila stránku před posunem
+        await this.iso('window.__czekScr = 0; if (!window.__czekScrOn) { window.__czekScrOn = 1; addEventListener("scroll", function () { window.__czekScr++; }, true); }').catch(() => {});
+        const wheel = this.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX: 0, deltaY: dy }).catch(() => {});
+        for (let i = 0; i < 12 && !moved; i++) { await Promise.race([wheel, wait(60)]); await this.move(at.x, at.y); await wait(40); moved = !!(await this.iso('window.__czekScr').catch(() => 1)); }
+        return wait(300);
       }
       default: throw new Error('unknown act: ' + what);
     }
@@ -564,15 +675,21 @@ class BrowserSession {
     return { text: lines.join('\n') };
   }
 
-  async evaluate({ js }) {
-    if (this.paused) return this.jsEval({ js });
-    const v = await this.main(`(async () => { const __r = await (async () => (${js}))(); try { return typeof __r === 'string' ? __r : JSON.stringify(__r, (k, x) => typeof x === 'function' ? 'ƒ ' + String(x).slice(0, 80) : x instanceof Element ? '<' + x.tagName.toLowerCase() + '>' : x); } catch (e) { return String(__r); } })()`, 5000)
+  async evaluate({ js: src }) {
+    if (this.paused) return this.jsEval({ js: src });
+    const js = String(src ?? '').trim().replace(/[;\s]+$/, ''); const n0 = this.seq; // „výraz;“ by v závorkách spadl na Unexpected token ';'
+    const stmts = (body) => this.main(`(async () => { ${body}\n })().then(r => typeof r === 'string' ? r : JSON.stringify(r))`, 5000);
+    const v = await this.main(`(async () => { const __r = await (async () => (${js}\n))(); try { return typeof __r === 'string' ? __r : JSON.stringify(__r, (k, x) => typeof x === 'function' ? 'ƒ ' + String(x).slice(0, 80) : x instanceof Element ? '<' + x.tagName.toLowerCase() + '>' : x); } catch (e) { return String(__r); } })()`, 5000)
       .catch(async (e) => {
         if (/timed out|Execution was terminated|Internal error/.test(e.message)) { await this.send('Runtime.terminateExecution').catch(() => {}); throw new Error('evaluation timed out after 5 s (infinite loop?) and was terminated'); }
-        if (/SyntaxError/.test(e.message) && /\b(const|let|var|return|if|for)\b/.test(js)) return this.main(`(async () => { ${js} })().then(r => typeof r === 'string' ? r : JSON.stringify(r))`, 5000);
-        throw e;
+        if (!/SyntaxError/.test(e.message)) throw e;
+        // víc příkazů: hodnota posledního výrazu jako v konzoli, jinak jen provést (chyba syntaxe se pozná dřív, než se cokoli spustí)
+        const cut = Math.max(js.lastIndexOf(';'), js.lastIndexOf('\n')), tail = js.slice(cut + 1).trim();
+        if (cut > 0 && tail && !(js[cut] === '\n' && /^[-+*\/.,?:&|=<>%(\[`]/.test(tail)) && !/^(?:return|const|let|var|if|for|while|do|try|switch|throw|function|class|async function|[})\]])/.test(tail)) { try { return await stmts(`${js.slice(0, cut + 1)} return (${tail})`); } catch (e2) { if (!/SyntaxError/.test(e2.message)) throw e2; } }
+        return stmts(js);
       });
-    return { text: `result: ${clip(v ?? 'undefined', 4000)}` };
+    await wait(20); const said = this.consoleLog.filter((c) => c.n > n0).slice(0, 30);
+    return { text: `result: ${clip(v ?? 'undefined', 4000)}${said.length ? '\nconsole:\n' + clip(said.map((c) => `${c.level}: ${c.text}`).join('\n'), 3000) : ''}` };
   }
 
   // ------------------------------------------------ design: změřený vzhled jako podklad pro FigCraft
@@ -604,7 +721,7 @@ class BrowserSession {
         const f = this.out(`${name}.json`); fs.writeFileSync(f, JSON.stringify(d, null, 1)); files.push(this.rel(f));
         try { const s = await this.shot({ full: true }); const p = this.out(`${name}.png`); fs.renameSync(s.png, p); files.push(this.rel(p)); } catch {}
       }
-    } finally { this.emu = prev; await this.restoreEmu(); }
+    } finally { this.emu = prev; await this.restoreEmu(); if (!prev) await this.poll(`innerWidth !== ${w}`, 1500); }
     return { text: DESIGN.summary(d, files) };
   }
 

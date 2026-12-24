@@ -19,6 +19,11 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Test Shop<
 <div style="cursor:pointer" onclick="this.textContent='clicked'">Fake div button</div>
 <script>window.__NEXT_DATA__={buildId:"abc",props:{pageProps:{items:[1,2]}}};</script>
 <script src="/app.js"></script></body></html>`;
+// záložky, které se po každém kliknutí vykreslí znovu (jako React bez klíčů), a řádky se stejně pojmenovanými tlačítky
+const DRAW = `<!doctype html><html><head><meta charset="utf-8"><title>Draw</title><style>button{width:90px;height:30px}</style></head><body>
+<div id="t"></div><div id="r"></div><button id="mark" class="a">Mark</button><button id="noop">Noop</button><i draggable="true" role="button" id="dnd">Karta</i><div style="height:3000px"></div>
+<script>var o=["Alfa","Beta","Gama"],k=["jedna","dva","tri"];function draw(){t.replaceChildren.apply(t,o.map(function(n){var b=document.createElement("button");b.textContent=n;b.onclick=function(){o=o.filter(function(x){return x!==n}).concat(n);draw()};return b}));
+r.replaceChildren.apply(r,k.map(function(n){var b=document.createElement("button");b.textContent="Smazat";b.dataset.k=n;b.onclick=function(){k=k.filter(function(x){return x!==n});draw()};return b}))}draw();mark.onclick=function(){mark.className="a b"};var u=[];["dragstart","dragenter","drop"].forEach(function(t){addEventListener(t,function(e){if(u[u.length-1]!==t)u.push(t)})});addEventListener("dragover",function(e){e.preventDefault()})</script></body></html>`;
 const CF = '<!doctype html><html><head><title>Just a moment...</title></head><body><div id="challenge-form">Checking your browser</div></body></html>';
 
 const server = http.createServer((req, res) => {
@@ -27,6 +32,7 @@ const server = http.createServer((req, res) => {
   if (u === '/app.js') { res.writeHead(200, { 'content-type': 'application/javascript' }); return res.end(APP_JS); }
   if (u === '/app.js.map') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(MAP); }
   if (u === '/api/cart') { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, got: JSON.parse(b || '{}'), items: [{ id: 7, name: 'Hrnek', price: 3 }], total: 3 })); }); return; }
+  if (u === '/draw') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(DRAW); }
   if (u === '/cf') { res.writeHead(403, { 'content-type': 'text/html', server: 'cloudflare', 'cf-ray': '123-PRG' }); return res.end(CF); }
   res.writeHead(404); res.end('nope');
 });
@@ -137,6 +143,32 @@ app.whenReady().then(async () => {
     ok('design width=390', /viewport 390×/.test(r.text), r.text.split('\n')[0]);
     r = await call('design', { mobile: true });
     ok('design mobile:true = phone (390, 980 bez meta viewport)', /viewport (390|980)×/.test(r.text), r.text.split('\n')[0]);
+
+    r = await call('open', { url: base + '/draw' });
+    const first = r.text, at0 = (n) => new RegExp('@(e\\d+) [\\w-]+ "' + n + '"').exec(first)?.[1];
+    const at = (n) => new RegExp('@(e\\d+) button "' + n + '"').exec(r.text)?.[1]; const alfa = at('Alfa'), gama = at('Gama'), mark = at('Mark'), noop = at('Noop'), smaz = [...r.text.matchAll(/@(e\d+) button "Smazat"/g)].map((m) => m[1]);
+    r = await call('act', { ref: alfa, do: 'click' });
+    ok('redraw: element keeps its number, new order reported', new RegExp('~ @' + alfa + ' button "Alfa" moved').test(r.text) && !/none visible|nothing happened/.test(r.text) && !/[+−] @e\d+ button "Alfa"/.test(r.text), r.text);
+    r = await call('act', { ref: gama, do: 'click' });
+    ok('redraw: number from the first look still works', /^click @e\d+ done/.test(r.text) && r.text.includes('@' + gama + ' button "Gama" moved'), r.text);
+    ok('redraw: same-named buttons get new numbers (never another row)', smaz.length === 3 && /stale or unknown/.test((await call('act', { ref: smaz[0], do: 'click' })).text) && /"jedna,dva,tri"|jedna,dva,tri/.test((await call('eval', { js: 'k.join()' })).text), smaz.join());
+    const ev = async (js) => (await call('eval', { js })).text;
+    const evs = [await ev('o.length;'), await ev('const a = o.slice(); a.length'), await ev('o.forEach((x) => console.log("prvek " + x));'), await ev('for (const x of o) { window.posl = x }'), await ev('foo bar'), await ev('o.length // kolik'), await ev('const s = 5\n+ 2')];
+    ok('eval: trailing semicolon, several statements, console output, real syntax error', evs[0] === 'result: 3' && evs[1] === 'result: 3' && /console:\n\w+: prvek [\s\S]*prvek/.test(evs[2]) && /^result: undefined$/.test(evs[3]) && /SyntaxError/.test(evs[4]) && evs[5] === 'result: 3' && evs[6] === 'result: undefined', JSON.stringify(evs));
+    r = await call('act', { ref: mark, do: 'click' });
+    ok('class change reported', /~ @e\d+ button "Mark" class \+b/.test(r.text) && !/nothing happened|UNCHANGED/.test(r.text), r.text);
+    await call('eval', { js: 'draw()' }); r = await call('act', { ref: noop, do: 'drag', to: '@' + gama });
+    ok('redraw: drop target found again', /^drag @e\d+/.test(r.text) && !/stale/.test(r.text), r.text);
+    r = await call('act', { ref: noop, do: 'click' });
+    ok('click without effect → nothing happened', /none visible/.test(r.text) && /nothing happened/.test(r.text), r.text);
+
+    // skryté okno, které nic nekreslí: pohyb myši Chromium potvrdí až po 1–5 s, čekat na to se nesmí (klik trval 4 s)
+    await new Promise((res) => setTimeout(res, 1500)); let t0 = Date.now(); await call('act', { ref: noop, do: 'hover' }); await call('act', { ref: mark, do: 'click' }); t0 = Date.now() - t0;
+    ok('idle hidden page: hover + click under 3.5 s', t0 < 3500, t0 + ' ms');
+    r = await call('act', { ref: at0('Karta'), do: 'drag', to: '@' + mark });
+    ok('HTML5 drag: dragstart, dragenter, drop in order', /HTML5/.test(r.text) && /dragstart,dragenter,drop/.test(await ev('u.join()')), r.text + ' ' + await ev('u.join()'));
+    r = await call('act', { do: 'scroll', text: 'down' });
+    ok('scroll: page already moved when the result comes', /result: [1-9]/.test(await ev('Math.round(scrollY)')), r.text);
 
     r = await call('open', { url: base + '/cf' });
     ok('cloudflare challenge detected', /BLOCKED: cloudflare-challenge/.test(r.text) && /HTTP 403/.test(r.text) && /handoff/.test(r.text), r.text);

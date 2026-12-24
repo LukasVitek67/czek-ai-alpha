@@ -1,0 +1,8 @@
+{
+  "name": "czek-zkusebni-poznamky",
+  "version": "1.0.0",
+  "description": "Poznámky v záložkách",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "*" }
+}

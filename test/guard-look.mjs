@@ -11,10 +11,10 @@ import { spawn } from 'node:child_process';
 import { capture, lookTool, LOOK_PROMPT } from '../src/guard/look.mjs';
 
 if (process.platform !== 'win32') { console.log('guard-look SKIP (jen Windows)'); process.exit(0); }
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-look-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-look-Šimon Novák-')); // česká jména v cestě i v titulku okna
 const ps1 = path.join(dir, 'win.ps1');
-const TITLE = 'CzekLookTest' + process.pid;
-fs.writeFileSync(ps1, `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+const TITLE = 'Příliš žluťoučké poznámky ' + process.pid;
+fs.writeFileSync(ps1, `\ufeffAdd-Type -AssemblyName System.Windows.Forms, System.Drawing
 $f = New-Object System.Windows.Forms.Form
 $f.Text = '${TITLE}'; $f.ShowInTaskbar = $false; $f.StartPosition = 'Manual'
 $f.Location = New-Object System.Drawing.Point(-3000, -3000); $f.Size = New-Object System.Drawing.Size(520, 320)
@@ -50,7 +50,7 @@ try {
   // nástroj tak, jak ho volá OpenCode (falešné API pluginu: tool(def) → def, schema → řetězec s optional/describe)
   const s = () => { const o = { optional: () => o, describe: () => o }; return o; };
   const plug = { tool: Object.assign((def) => def, { schema: { string: s } }) };
-  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-look-proj-'));
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-look-proj-učeň-'));
   const t = lookTool(plug, { directory: proj }, { lastApp: (id) => (id === 'ses1' ? TITLE : null), visionUrl: () => visionUrl });
   assert.match(t.description, /Never tell the user a GUI works without having looked/);
   let out = await t.execute({ question: 'Is the red panel visible?' }, { sessionID: 'ses1', directory: proj });

@@ -83,5 +83,7 @@ public static class CzekLook {
   }
 }
 '@
-try { [Console]::Out.WriteLine([CzekLook]::Capture($Target, $ProcId, $Out)) }
-catch { [Console]::Out.WriteLine('{"error":' + (ConvertTo-Json ([string]$_.Exception.Message)) + '}') }
+try { $json = [CzekLook]::Capture($Target, $ProcId, $Out) }
+catch { $json = '{"error":' + (ConvertTo-Json ([string]$_.Exception.Message)) + '}' }
+# UTF-8 rovnou do proudu: [Console]::Out píše v kódování konzole (852) a rozbilo by české titulky i cestu ke snímku
+$bytes = [Text.Encoding]::UTF8.GetBytes($json + "`n"); $std = [Console]::OpenStandardOutput(); $std.Write($bytes, 0, $bytes.Length); $std.Flush()

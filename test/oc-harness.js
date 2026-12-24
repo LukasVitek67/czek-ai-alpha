@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), PRED = process.env.
   // 1: read_many; 2: edit s čísly řádků a oblými uvozovkami; 3–5: jednotlivá čtení → připomínka; pak 24 velkých souborů po jednom a poslední ještě 2×
   const steps = [['read_many', { files: ['a.js', 'b.js:10-12'], searches: ['pozdrav'] }], ['edit', { filePath: 'a.js', oldString: '2: function pozdrav(jmeno) {\n3:   return ‘Dobrý den, ’ + jmeno + ‘!’;', newString: "2: function pozdrav(jmeno) {\n3:   return 'Ahoj, ' + jmeno + '!';" }], ...Array.from({ length: 24 }, (_, i) => ['read', { filePath: `velky${i}.txt` }]), ['read', { filePath: 'velky23.txt' }], ['read', { filePath: 'velky23.txt' }], ['write', { filePath: 'stary.html', content: 'nové' }], ['write', { filePath: 'stary.html', content: 'nové' }], ['write', { filePath: 'dalsi.txt', content: 'x' }]];
   const asks = []; let n = 0;
-  const up = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+  const up = http.createServer((req, res) => { let b = ''; req.setEncoding('utf8'); req.on('data', (c) => { b += c; }); req.on('end', () => {
     if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[]}'); return; }
     const j = JSON.parse(b), ch = (d, f) => `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: j.model, choices: [{ index: 0, delta: d, finish_reason: f }] })}\n\n`;
     res.writeHead(200, { 'content-type': 'text/event-stream' });

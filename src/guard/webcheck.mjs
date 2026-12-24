@@ -8,6 +8,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openBrowser, findBrowser } from './cdp.mjs';
+import { desktopRoot } from './desktop.mjs';
 
 export const MAX_ROUNDS = 3;
 const SKIP = /^(node_modules|\.git|\.czek|\.claude|\.opencode|dist|build|target|vendor|\.next|\.venv|__pycache__)$/i;
@@ -312,7 +313,8 @@ export function unusedPhotos(dir) {
 }
 export async function webCheck(dir, since, { userText = '', timeoutMs = 75000 } = {}) {
   if (!findBrowser()) return null;
-  const files = changedWebFiles(dir, since);
+  // stránky appek Tauri/Electron v běžném prohlížeči hlásí chyby, které v appce nejsou → ty se zkoušejí v jejím okně (desktop.mjs)
+  const files = changedWebFiles(dir, since).filter((f) => !desktopRoot(f));
   const builds = builtPages(dir, files, since);
   const pages = [...builds, ...pagesOf(dir, files)].slice(0, 3);
   if (!pages.length) return null;

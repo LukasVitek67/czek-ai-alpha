@@ -28,10 +28,10 @@ const LAYOUT_MIGRATION_RE = new RegExp(`(${ID}\\.classified&&!${ID}\\.migrationA
 const ALERT_OBSERVER_RE = /(\bnotification\.question\.title["\x27]\),.{0,220}?;if\(([\w$]+)\.details\.type===["\x27]permission\.asked["\x27]&&)([\w$]+\.autoResponds\(\2\.details\.properties,[\w$]+\))(\)return;)/g;
 
 /** @returns {{code: string, patched: number, layout: number, alerts: number}} */
-function patchBundle(code) {
+function patchBundle(code, { picker = true } = {}) {
   let patched = 0;
   let layout = 0;
-  let out = code.replace(PICKER_RE, (_all, fn, ctx, opts) => {
+  let out = !picker ? code : code.replace(PICKER_RE, (_all, fn, ctx, opts) => {
     patched++;
     return `if(window.__ZDARMA__||${fn}(${ctx}.platform,${opts}.server)==="native"&&${ctx}.platform==="desktop"){(window.__ZDARMA__?window.__ZDARMA__.pickFolder:${ctx}.openDirectoryPickerDialog)(`;
   });

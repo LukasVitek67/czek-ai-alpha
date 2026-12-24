@@ -12,6 +12,7 @@ const http = require('http');
 const net = require('net');
 const crypto = require('crypto');
 const fs = require('fs');
+const { patchBundle, isMainBundle } = require('./ocPatch');
 
 const BRIDGE_SENDER = Object.freeze({ czekBridge: true });
 
@@ -55,7 +56,7 @@ function createBridge(o) {
   const tokenOk = (t) => { const a = Buffer.from(String(t || '')); const b = Buffer.from(o.token); return a.length === b.length && crypto.timingSafeEqual(a, b); };
   const hostOk = (req, port) => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(String(req.headers.host || '')) && (!port || String(req.headers.host).endsWith(':' + port));
   const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
-  const readBody = (req, max = 2_000_000) => new Promise((resolve, reject) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > max) { reject(new Error('too big')); req.destroy(); } }); req.on('end', () => resolve(b)); req.on('error', reject); });
+  const readBody = (req, max = 2_000_000) => new Promise((resolve, reject) => { let b = ''; req.setEncoding('utf8'); req.on('data', (c) => { b += c; if (b.length > max) { reject(new Error('too big')); req.destroy(); } }); req.on('end', () => resolve(b)); req.on('error', reject); });
   const fakeEvent = () => ({ sender: BRIDGE_SENDER, returnValue: undefined, reply() {} });
 
   async function czek(req, res, url) {
@@ -110,18 +111,27 @@ function createBridge(o) {
     const target = new URL(req.url, base);
     const wantsHtml = /text\/html/.test(String(req.headers.accept || ''));
     const headers = { ...req.headers, host: target.host };
-    if (wantsHtml) headers['accept-encoding'] = 'identity';
+    // stejná úprava rozhraní jako v okně appky: bez ní OpenCode vynutí rozvržení s taby a úvodní obrazovka czek-ai se neukáže
+    // (výběr složky zůstává původní, dialog appky by se otevřel mimo VS Code)
+    const bundle = isMainBundle(target.pathname);
+    if (wantsHtml || bundle) headers['accept-encoding'] = 'identity';
+    if (bundle) { delete headers['if-none-match']; delete headers['if-modified-since']; }
     delete headers.origin; delete headers.referer; // OpenCode za proxy (jiný port) – stejné chování jako přímo
     const up = http.request({ hostname: target.hostname, port: target.port, path: target.pathname + target.search, method: req.method, headers }, (ur) => {
       const h = { ...ur.headers };
       delete h['x-frame-options'];
       if (h['content-security-policy']) h['content-security-policy'] = String(h['content-security-policy']).replace(/frame-ancestors[^;]*;?/i, '');
       const html = /text\/html/.test(String(h['content-type'] || '')) && !h['content-encoding'];
-      if (!html) { res.writeHead(ur.statusCode, h); ur.pipe(res); return; }
+      const js = bundle && ur.statusCode === 200 && !h['content-encoding'];
+      if (!html && !js) { res.writeHead(ur.statusCode, h); ur.pipe(res); return; }
       const chunks = [];
       ur.on('data', (c) => chunks.push(c));
       ur.on('end', () => {
         let body = Buffer.concat(chunks).toString('utf8');
+        if (js) {
+          delete h['content-length']; delete h.etag; delete h['last-modified']; h['cache-control'] = 'no-store';
+          res.writeHead(200, h); return res.end(patchBundle(body, { picker: false }).code);
+        }
         const tag = `<script src="/__czek/web.js?t=${o.token}"></script>`;
         body = /<head[^>]*>/i.test(body) ? body.replace(/<head[^>]*>/i, (m) => m + tag) : tag + body;
         delete h['content-length'];

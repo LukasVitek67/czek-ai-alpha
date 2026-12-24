@@ -85,6 +85,10 @@ node test/omni-pause-live.js                          # skutečný OmniRoute (do
 APP_EXE=none OVH_PAUSE_MODEL=nemotron3-nano-30b node test/app-monitor.js  # + v celé appce: 429 od OVH → okno Monitor ukáže pauzu OmniRoute do 1. 1.
 node test/app-monitor.js                              # CELÁ appka: skutečný dotaz, okno Monitor (součásti, modely, volání), detail volání s dotazem a odpovědí, logs/calls bez klíčů, monitor-now.json (APP_EXE=none = ze zdrojáků)
 node test/vision.js                                   # obrázek od uživatele → soubor v projektu (.czek/obrazky) + popis od modelu s viděním; proxy: modely bez obrázků; /czek/vision
+node test/browser-app.js                              # nástroj browser v okně desktopové appky (open app=…, src/browserApp.js): skutečný klik, tažení, psaní, konzole, snímek, pád při startu, úklid; TAURI_EXE=<kopie .exe> = i okno WebView2
+node test/guard-desktop.mjs && OPENCODE_BIN=<opencode> node test/oc-desktop.js  # projekty Tauri/Electron: přetahování HTML5, které v Tauri nefunguje, ladicí port v appce, dlouhá sestavení, neprohlédnuté okno, look neumí klikat; PRED=1 = staré chování (CZEK_DESKTOP=0 vypne)
+node test/guard-widekill.mjs                          # `taskkill /IM node.exe|electron.exe|chrome.exe` a podobně by ukončilo i programy uživatele → neprovede se, pokud si o to neřekl (CZEK_WIDEKILL=0 vypne)
+node test/bench-real/desk.mjs . <model> <složka>      # skutečný model opraví chybu viditelnou jen v okně appky (test/fixtures/deskapp), posoudí skutečný klik a tažení; model nvidia:<id> + CZEK_TEST_KEYS, první argument = jiná kopie czek-ai pro srovnání
 node test/guard-look.mjs                              # nástroj look: snímek okna (i mimo obrazovku) přes PrintWindow, popis přes /czek/vision, bez titulků cizích oken
 node test/oc-vision.js                                # skutečné OpenCode + plugin: tier combo přijme obrázek (dřív „Cannot read image“), model dostane cestu + popis; agent má look
 APP_EXE=none node test/app-vision.js                  # CELÁ appka, skuteční modelové: obrázek s nápisem → model s viděním → tier Max odpoví, co na něm je

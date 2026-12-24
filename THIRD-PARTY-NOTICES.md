@@ -10,6 +10,7 @@ u každé části je napsáno, co je jinak. Autoři těchto projektů za czek-ai
 | `src/guard/shape.mjs`, `src/guard/args.mjs` | [Oppi](https://github.com/huggingface/oppi) | Apache-2.0 | celý výstup se uloží do souboru; názvy argumentů podle skutečných chatů |
 | `src/guard/same-output.mjs` | [Qwen Code](https://github.com/QwenLM/qwen-code) (`tools/read-file.ts`) | Apache-2.0 | všechny čtecí nástroje, ne jen soubory; podruhé vyžádaný text přijde celý |
 | `src/guard/readmany.mjs` | [agy-fast](https://github.com/INK-Q/agy-fast), © 2026 agy-fast contributors; [fx](https://github.com/vercel-labs/fx), © 2025 Vercel, Inc. | MIT; Apache-2.0 | soubory, části souborů i hledání v jednom volání, společný strop výstupu |
+| `src/guard/blind-write.mjs` | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [deer-flow](https://github.com/bytedance/deer-flow) | MIT | jen myšlenka „nejdřív číst, pak zapisovat“: zastaví jednou, podruhé pustí a původní soubor uloží |
 | `src/guard/edit-hint.mjs`, `then` v `src/guard/browser.mjs` | [OpenCode](https://github.com/anomalyco/opencode), [browse](https://github.com/anomalyco/browse), © 2025 opencode | MIT | jen myšlenka: „změna už v souboru je“, víc akcí jedním voláním |
 
 Apache License 2.0: <https://www.apache.org/licenses/LICENSE-2.0>

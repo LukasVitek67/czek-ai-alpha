@@ -31,6 +31,7 @@ import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 import { originNote } from './origin.mjs';
 import { compactSkillList, dropSkillIntro } from './skilllist.mjs';
+import { BlindWrites } from './blind-write.mjs';
 import { SameOutput } from './same-output.mjs';
 import { readManyTool, readOnly, singleReads, STREAK_NOTE } from './readmany.mjs';
 import { trimCut, trimToolOutputs, trimReasoning } from './trim.mjs';
@@ -388,6 +389,7 @@ export const CzekGuard = async (ctx, options) => {
   const tools = opts.search === false ? {} : await searchTools(ctx).catch(() => ({}));
   // read_many: víc čtení a hledání jedním voláním (readmany.mjs); readMany:false nebo CZEK_READ_MANY=0 vypne
   const sameOut = opts.sameOutput !== false && process.env.CZEK_SAME_OUTPUT !== '0' ? new SameOutput() : null; // same-output.mjs
+  const blind = opts.blindWrite !== false && process.env.CZEK_BLIND_WRITE !== '0' ? new BlindWrites() : null; // blind-write.mjs
   const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
   if (many) { const plug = await loadPluginApi().catch(() => null); if (plug?.tool?.schema) tools.read_many = readManyTool(plug, ctx, { grep: tools.grep || null }); }
@@ -643,6 +645,7 @@ export const CzekGuard = async (ctx, options) => {
       const r = trimToolOutputs(output?.messages, undefined, { isInternal, cut }), rs = trimReasoning(output?.messages, { cut });
       r.trimmed += rs.trimmed; r.saved += rs.saved;
       if (sameOut && sid) sameOut.see(sid, output?.messages);
+      if (blind && sid) blind.see(sid, output?.messages);
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
     },
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)
@@ -775,6 +778,12 @@ export const CzekGuard = async (ctx, options) => {
         if (verdict) breakLoop(input.sessionID, verdict, input.tool, output.args);
         throw new Error(msg);
       }
+      // cizí soubor, který model v chatu neviděl → jednou zastavit, podruhé pustit a původní uložit stranou
+      if (blind && input.tool === 'write') {
+        const b = blind.check(input.sessionID, output.args, ctx?.directory);
+        if (b?.block) { glog('blind-write', `relace ${input.sessionID}: zápis přes neotevřený soubor ${output.args.filePath} zastaven`, { session: input.sessionID, file: output.args.filePath }); throw new Error(b.block); }
+        if (b?.backup) { pendingCall.backup = b.backup; glog('blind-write', `relace ${input.sessionID}: ${output.args.filePath} přepsán na druhý pokus, původní je v ${b.backup}`, { session: input.sessionID, file: output.args.filePath, backup: b.backup }); }
+      }
       // zástupný komentář místo kódu by skutečný kód smazal → odmítnout (lazy.mjs); potřetí pustit, kdyby ho tam model chtěl
       if (opts.lazy !== false) {
         const line = omission(input.tool, output.args, ctx?.directory);
@@ -888,6 +897,7 @@ export const CzekGuard = async (ctx, options) => {
       // třetí (šestá…) zpráva po sobě s jediným čtením → připomenout read_many; zůstane v historii, začátek dotazu se nemění
       const streak = many && tools.read_many && readOnly(input.tool, args) ? (readStreak.get(input.sessionID) || 0) + 1 : 0;
       if (streak && streak % 3 === 0) { note = appendGuardNote(note, STREAK_NOTE(streak)); readStreak.set(input.sessionID, 0); }
+      if (before?.backup) note = appendGuardNote(note, `The previous version was saved as ${before.backup}. Tell the user that the old file was replaced and where the copy is.`);
       if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });
       if (note && typeof output.output === 'string') output.output += note;

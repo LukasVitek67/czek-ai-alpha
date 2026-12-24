@@ -1,5 +1,6 @@
 // Skutečný OpenCode + falešný model: číslo poslané jako text a jiný název klíče projdou (dřív „SchemaError(Expected
-// number…)“); složka plná cizích repozitářů běží bez snímků, malý projekt vedle ní je má dál.
+// number…)“); složka plná cizích repozitářů běží bez snímků, malý projekt vedle ní je má dál
+// a má je i projekt s 8 200 soubory v commitu (0.15.135 mu je zbytečně vypínala).
 // OPENCODE_BIN=<opencode> node test/oc-args.js   PRED=1 = srovnání bez toho
 'use strict';
 const assert = require('assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
@@ -16,6 +17,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const git = (d, ...a) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: d, windowsHide: true, encoding: 'utf8' }); assert.strictEqual(r.status, 0, r.stderr); };
   const make = (k, nested) => { const d = x(k); fs.writeFileSync(path.join(d, 'a.txt'), Array.from({ length: 50 }, (_, i) => `${k} radek ${i + 1}`).join('\n')); git(d, 'init', '-q'); git(d, 'add', '.'); git(d, 'commit', '-qm', k); if (nested) { const n = path.join(d, 'cizi'); fs.mkdirSync(n); fs.writeFileSync(path.join(n, 'b'), '1'); git(n, 'init', '-q'); git(n, 'add', '.'); git(n, 'commit', '-qm', 'n'); } return d; };
   const small = make('maly'), big = make('velky', true);
+  const saved = x('ulozeny'); fs.writeFileSync(path.join(saved, 'a.txt'), Array.from({ length: 50 }, (_, i) => `ulozeny radek ${i + 1}`).join('\n'));
+  for (let i = 0; i < 8200; i++) { const d = path.join(saved, 'd' + (i % 100)); if (i < 100) fs.mkdirSync(d); fs.writeFileSync(path.join(d, `f${i}`), 'x' + i); }
+  git(saved, 'init', '-q'); git(saved, '-c', 'core.bigFileThreshold=1', '-c', 'core.autocrlf=false', 'add', '.'); git(saved, 'commit', '-qm', 'u');
   const seen = []; let n = 0;
   const up = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
     if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[]}'); return; }
@@ -37,7 +41,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await sleep(500); }
     const snaps = {};
-    for (const dir of [small, big]) {
+    for (const dir of [small, big, saved]) {
       const s = await post(dir, '/session', {});
       await post(dir, `/session/${s.id}/message`, { model: { providerID: 'zdarma', modelID: 'max' }, parts: [{ type: 'text', text: 'přečti a.txt a ulož nový soubor' }] });
       const ms = await (await fetch(`${u}/session/${s.id}/message?directory=${encodeURIComponent(dir)}`)).json();
@@ -47,6 +51,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log('  výsledky nástrojů:', seen[0].map((t) => t.replace(/\s+/g, ' ').slice(0, 90)), '| snímky u kroků:', snaps);
     for (const r of seen) { assert.match(r[0], /radek 10/); assert.ok(!/radek 14/.test(r[0]) && !/SchemaError|invalid arguments/.test(r.join())); assert.match(r[1], /ahoj/); }
     assert.ok(snaps.maly > 0, 'malý projekt má snímky (vrácení změn)');
+    assert.ok(snaps.ulozeny > 0, 'velký projekt v commitu má snímky');
     if (process.env.PRED !== '1') assert.strictEqual(snaps.velky, 0, 'složka s cizími repozitáři bez snímků');
     console.log('oc-args OK');
   } finally {

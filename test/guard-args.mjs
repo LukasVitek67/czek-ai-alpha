@@ -1,5 +1,5 @@
 // Oprava argumentů nástrojů (src/guard/args.mjs) a velké složky (src/guard/big-dir.cjs).   node test/guard-args.mjs
-import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createRequire } from 'node:module';
+import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createRequire } from 'node:module'; import { spawnSync } from 'node:child_process';
 import { fixArgs } from '../src/guard/args.mjs'; import { noSnapshot } from '../src/guard/big-dir.mjs';
 const { hasManyFiles, dirNeedsNoSnapshot } = createRequire(import.meta.url)('../src/guard/big-dir.cjs');
 const fix = (tool, args) => { const n = fixArgs(tool, args).length; return [args, n]; };
@@ -24,8 +24,16 @@ try {
   const proj = path.join(base, 'p'); fs.mkdirSync(path.join(proj, 'node_modules'), { recursive: true });
   for (let i = 0; i < 30; i++) fs.writeFileSync(path.join(proj, `f${i}`), ''); for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(proj, 'node_modules', `f${i}`), '');
   assert.strictEqual(hasManyFiles(proj, 20), false, 'bez gitu OpenCode snímky nedělá');
-  fs.mkdirSync(path.join(proj, '.git'));
-  assert.strictEqual(hasManyFiles(proj, 20), true); assert.strictEqual(hasManyFiles(proj, 40), false, 'node_modules se nepočítá');
+  const git = (...a) => assert.strictEqual(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: proj, windowsHide: true }).status, 0, a.join(' '));
+  git('init', '-q'); fs.writeFileSync(path.join(proj, '.gitignore'), 'node_modules\nstazene\n');
+  assert.strictEqual(hasManyFiles(proj, 20), true, 'nic není v commitu'); assert.strictEqual(hasManyFiles(proj, 40), false, 'node_modules se nepočítá');
+  // uložené a ignorované soubory první snímek nezdrží → snímky (vrácení změn) zůstanou
+  git('add', '.'); git('commit', '-qm', 'x'); assert.strictEqual(hasManyFiles(proj, 20), false, 'soubory v commitu');
+  assert.strictEqual(hasManyFiles(proj, 20, -1), false, 'ani když se projití nestihne');
+  fs.mkdirSync(path.join(proj, 'stazene')); for (let i = 0; i < 30; i++) fs.writeFileSync(path.join(proj, 'stazene', `s${i}`), '');
+  assert.strictEqual(hasManyFiles(proj, 20), false, 'ignorovaná složka');
+  fs.mkdirSync(path.join(proj, 'nove')); for (let i = 0; i < 25; i++) fs.writeFileSync(path.join(proj, 'nove', `n${i}`), '');
+  assert.strictEqual(hasManyFiles(proj, 20), true, 'hodně neuložených'); fs.rmSync(path.join(proj, 'nove'), { recursive: true });
   const home = path.join(base, 'home'); fs.mkdirSync(home);
   assert.strictEqual(dirNeedsNoSnapshot(proj, home), false);
   let cfg = {}; assert.strictEqual(noSnapshot(cfg, proj), false); assert.deepStrictEqual(cfg, {});

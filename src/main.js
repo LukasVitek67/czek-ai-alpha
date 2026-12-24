@@ -3414,9 +3414,17 @@ ipcMain.handle('wizard:smoke', async () => {
       via = 'proxy';
     }
     const r = await fetch(url, { method: 'POST', headers, signal: AbortSignal.timeout(90000),
-      body: JSON.stringify({ model, stream: false, max_tokens: 64, messages: [{ role: 'user', content: I18N.t('main.testPrompt') }] }) });
+      // Přes OmniRoute jako krok agenta (proud + nástroj), jinak dotaz neprojde závodem. 64 tokenů nestačilo: přemýšlivý model
+      // je spotřeboval na úvahu a průvodce hlásil „nefunguje“ (24. 12. 2026: gpt-oss-120b prázdno při 64, „Ano“ při 1024).
+      body: JSON.stringify({ model, stream: via === 'omniroute', max_tokens: 2048, messages: [{ role: 'user', content: I18N.t('main.testPrompt') }],
+        ...(via === 'omniroute' ? { reasoning_effort: 'low', tools: [{ type: 'function', function: { name: 'noop', description: 'Unused. Do not call it, answer with text.', parameters: { type: 'object', properties: {} } } }] } : {}) }) });
     const raw = await r.text();
     let j = null; try { j = JSON.parse(raw); } catch {}
+    if (!j && /^data:/m.test(raw)) { // proud → jedna odpověď
+      let content = '';
+      for (const line of raw.split('\n')) { if (!line.startsWith('data:')) continue; try { const c = JSON.parse(line.slice(5)); j = { model: c.model || j?.model, error: c.error || j?.error }; const d = c.choices?.[0]?.delta?.content; if (typeof d === 'string') content += d; } catch {} }
+      if (j) j.choices = [{ message: { content } }];
+    }
     if (!r.ok) return { ok: false, via, status: r.status, error: String(j?.error?.message || raw).slice(0, 400) };
     const content = j?.choices?.[0]?.message?.content;
     const reply = typeof content === 'string' ? content.trim() : '';

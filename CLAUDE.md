@@ -109,7 +109,7 @@ node test/installer-tools.js    # skutečná instalace Node/Git/OmniRoute do do�
 node test/keysync.js      # klíče v private/keys.json (i průchod šifrovaným nastavením appky)
 node test/oc-agent-config.js
 # Bez globálního OpenCode: npm i --prefix <tmp> opencode-ai@1.19.5 a OPENCODE_BIN=<tmp>/node_modules/opencode-windows-x64/bin/opencode.exe
-OPENCODE_BIN=<opencode> ZDARMA_OMNIROUTE_ROOT=<omniroute> node test/app-omni-start.js  # CELÁ appka: start s OmniRoute až po kontrolu zdraví (>0 modelů, 0 chyb z main.js) + „Vyzkoušet, že appka funguje“ z průvodce přes OmniRoute + závod
+OPENCODE_BIN=<opencode> ZDARMA_OMNIROUTE_ROOT=<omniroute> node test/app-omni-start.js  # CELÁ appka: start s OmniRoute až po kontrolu zdraví (>0 modelů, 0 chyb z main.js) + „Vyzkoušet, že appka funguje“ z průvodce přes OmniRoute + závod; CZEK_TEST_KEYS=<keys.json> = klíče odjinud než z private/
 node test/omni-probe-pause.js && node test/omni-probe-slowpass.js  # pauzy z kontroly zdraví vydrží, pomalé modely na konec (mock)
 node test/omni-probe-400.js    # kontrola zdraví: 400 na drobný dotaz (max_tokens 1) → druhý pokus, pauza až po trvalém 400, tělo chyby v logu
 node test/evidence.js                                 # ověřené modely z měření (src/evidence.js, src/model-evidence.json): vypršení 45 dní, pořadí, chyby protokolu se nepočítají

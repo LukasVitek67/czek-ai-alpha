@@ -28,7 +28,10 @@ async function run(via, body, status = 200) {
       calls++;
       assert.equal(url, 'http://fixture.invalid' + (omniRoute ? '/v1' : '') + '/chat/completions');
       assert.equal(opts.method, 'POST');
-      assert.equal(JSON.parse(opts.body).stream, false);
+      const sent = JSON.parse(opts.body);
+      assert.equal(sent.stream, omniRoute); // přes OmniRoute jako krok agenta: závodí jen proud s nástroji
+      assert.equal(!!sent.tools?.length, omniRoute);
+      assert.ok(sent.max_tokens >= 1024, 'přemýšlivý model potřebuje místo na úvahu i odpověď');
       return { status, ok: status >= 200 && status < 300, text: async () => body, headers: { get: () => null } };
     },
   });
@@ -38,6 +41,7 @@ async function run(via, body, status = 200) {
   return result;
 }
 
+const sse = (...deltas) => [...deltas.map((delta) => 'data: ' + JSON.stringify({ model: 'test-model', choices: [{ delta }] })), 'data: [DONE]', ''].join('\n\n');
 const message = (fields) => JSON.stringify({ model: 'test-model', choices: [{ message: fields }] });
 
 (async () => {
@@ -50,6 +54,8 @@ const message = (fields) => JSON.stringify({ model: 'test-model', choices: [{ me
       ['error envelope', '{"error":{"message":"internal fixture body"}}', 200],
       ['blank content', message({ content: ' \n\t' }), 200],
       ['invalid content type', message({ content: { unexpected: true } }), 200],
+      ['streamed reasoning only', sse({ role: 'assistant' }, { reasoning_content: 'not a visible answer' }), 200],
+      ['streamed error', 'data: {"error":{"message":"internal fixture body"}}\n\n', 200],
       ['tool-only', message({ tool_calls: [{ id: 'call-1' }] }), 200],
     ]) {
       const result = await run(via, body, status);
@@ -62,6 +68,8 @@ const message = (fields) => JSON.stringify({ model: 'test-model', choices: [{ me
     assert.equal(good.ok, true);
     assert.equal(good.model, 'test-model');
     assert.equal(good.reply, 'Ahoj');
+    const streamed = await run(via, sse({ role: 'assistant' }, { reasoning_content: 'do not expose' }, { content: ' Aho' }, { content: 'j ' }));
+    assert.deepEqual([streamed.ok, streamed.model, streamed.reply], [true, 'test-model', 'Ahoj']);
     const error = await run(via, '{"error":{"message":"fixture unavailable"}}', 503);
     assert.equal(error.ok, false);
     assert.equal(error.status, 503);
@@ -69,5 +77,5 @@ const message = (fields) => JSON.stringify({ model: 'test-model', choices: [{ me
   }
   assert.ok(I18N._dict['wiz.smokeNoReply']?.every((text) => typeof text === 'string' && text.length));
   assert.equal(I18N._dict['wiz.smokeNoReply'].length, 2);
-  console.log('wizard smoke OK (20 mocked responses across proxy and OmniRoute)');
+  console.log('wizard smoke OK (26 mocked responses across proxy and OmniRoute)');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

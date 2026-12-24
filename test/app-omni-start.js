@@ -7,7 +7,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const cdp = require('./app-cdp');
 const CDP = Number(process.env.OMNISTART_CDP_PORT) || 9355;
 
@@ -17,7 +17,7 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-omnistart-'));
 const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
 const ud = x('userdata');
 let keys = {};
-try { keys = require('../private/keys.json').providers || {}; } catch {}
+try { keys = require(process.env.CZEK_TEST_KEYS ? path.resolve(process.env.CZEK_TEST_KEYS) : '../private/keys.json').providers || {}; } catch {}
 // klíče jen pro start (bez nich nejsou tierlisty a kontrola zdraví nemá co kontrolovat); nikde se nevypisují
 const providers = Object.fromEntries(Object.entries(keys).map(([id, k]) => [id, { enabled: true, key: k }]));
 fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'omniroute', lang: 'cs', providers, wizardDone: true }));
@@ -84,9 +84,12 @@ delete env.OPENCODE_CONFIG_DIR;
     }
     console.log('app-omni-start OK');
   } finally {
-    try { if (process.platform === 'win32') child.kill(); else process.kill(-child.pid, 'SIGTERM'); } catch {}
+    try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); // celý strom: osiřelý potomek jinak drží port CDP
+       else process.kill(-child.pid, 'SIGTERM'); } catch {}
     await wait(3000);
     try { if (process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL'); } catch {}
+    // v dočasném profilu jsou skutečné klíče → nesmí v Tempu zůstat
+    try { fs.rmSync(path.join(ud, 'settings.json'), { force: true }); fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); } catch (e) { console.error('úklid:', e.message); }
   }
   process.exit(0);
 })().catch((e) => { console.error('app-omni-start FAILED:', e.message); process.exit(1); });

@@ -550,6 +550,7 @@ function page(T) {
   }
 
   window.__czekOpenSettings = open;
+  window.__czekSettingsPage = () => (root ? section : null);
 }
 
 function settingsScript(lang) {

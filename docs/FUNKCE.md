@@ -1,23 +1,23 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 14:49.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 15:26.
 
-**196 funkcí:** ok 25, omezeně 3, zčásti 51, chyba 7, nelze 37, neověřeno 73. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**196 funkcí:** ok 74, omezeně 6, zčásti 58, chyba 7, nelze 37, neověřeno 14. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| A1 | Instalátor setup.exe a přenosná verze | neověřeno | naživo zatím ne |  |
+| A1 | Instalátor setup.exe a přenosná verze | ok | 0.15.139 sestavena, obsah bez klíčů, okno i monitor ze sestavené exe, SHA-256 na GitHubu sedí | 2026-12-25 14:52 |
 | A2 | Úvodní okno a stažení OpenCode při prvním startu | zčásti | 1/2 testů; nespuštěno: app-splash | 2026-12-25 14:45 |
-| A3 | Instalace Gitu, Node.js a OmniRoute na pozadí | zčásti | 1/2 testů; nespuštěno: installer-tools | 2026-12-25 14:45 |
+| A3 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-25 15:16 |
 | A4 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-25 14:45 |
-| A5 | Najití a oprava OpenCode, čistý profil | zčásti | 2/4 testů; nespuštěno: oc-config-repair, oc-lean | 2026-12-25 14:44 |
-| A6 | Server OpenCode: spuštění, vlastnictví, ukončení | zčásti | 1/4 testů; nespuštěno: oc-blob-start, oc-asks-busy, oc-restart-port | 2026-12-25 14:45 |
+| A5 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2026-12-25 15:17 |
+| A6 | Server OpenCode: spuštění, vlastnictví, ukončení | ok | 6/6 testů | 2026-12-25 15:24 |
 | A7 | Rychlý start okna bez čekání na modely | zčásti | 1/3 testů; nespuštěno: app-fast-start, app-start-time | 2026-12-25 14:38 |
 | A8 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů | 2026-12-25 14:45 |
 | A9 | Přechod na novější exe z plochy | ok | 1/1 testů | 2026-12-25 14:44 |
-| A10 | Sama nabídne a stáhne novou verzi z GitHubu | zčásti | 1/2 testů; nespuštěno: app-update-notify | 2026-12-25 14:45 |
+| A10 | Sama nabídne a stáhne novou verzi z GitHubu | zčásti | 1/2 testů; nespuštěno: app-update-notify; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-25 14:52 |
 | A11 | Dev verze, která se aktualizuje z repozitáře | zčásti | 1/2 testů; nespuštěno: app-dev-update | 2026-12-25 14:38 |
 | A12 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2026-12-25 14:45 |
 | A13 | O aplikaci, ukončení, otevření složky s daty | neověřeno | naživo zatím ne |  |
@@ -28,7 +28,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | B1 | Okno bez horní lišty Windows, tlačítka okna | neověřeno | 0/1 testů; nespuštěno: app-frame |  |
 | B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | zčásti | 1/3 testů; nespuštěno: app-ui, app-sidebar | 2026-12-25 14:45 |
-| B3 | Chaty vlevo: složky, hledání, řazení, stav práce | zčásti | 1/3 testů; nespuštěno: app-sidebar, oc-chats-busy | 2026-12-25 14:45 |
+| B3 | Chaty vlevo: složky, hledání, řazení, stav práce | zčásti | 2/3 testů; nespuštěno: app-sidebar | 2026-12-25 15:16 |
 | B4 | Názvy chatů | ok | 1/1 testů | 2026-12-25 14:45 |
 | B5 | Jméno a fotka profilu | neověřeno | 0/1 testů; nespuštěno: app-sidebar |  |
 | B6 | Výběr složky projektu (připnuté, nedávné, zapomenout) | ok | 3/3 testů | 2026-12-25 14:45 |
@@ -36,18 +36,18 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | zčásti | 1/2 testů; nespuštěno: app-result | 2026-12-25 14:45 |
 | B9 | Automatické zprávy agentovi jako jeden řádek | neověřeno | 0/2 testů; nespuštěno: app-ui, app-result |  |
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | zčásti | 1/2 testů; nespuštěno: app-ui | 2026-12-25 14:45 |
-| B11 | Upozornění, že je hotovo nebo se agent ptá | zčásti | 1/2 testů; nespuštěno: oc-bypass-notifications | 2026-12-25 14:45 |
+| B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-25 15:16 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-25 14:45 |
 | B13 | Vlastní výběr modelu a agenta u zprávy | zčásti | 1/4 testů; nespuštěno: app-models, app-models-restart, app-replica | 2026-12-25 14:44 |
 | B14 | Otázky a povolení od agenta | zčásti | 1/2 testů; nespuštěno: app-asks | 2026-12-25 14:45 |
 | B15 | Přehrávač videa vedle chatu | neověřeno | 0/2 testů; nespuštěno: app-ui, app-sidebar |  |
 | B16 | Terminál v okně | neověřeno | 0/1 testů; nespuštěno: app-ui |  |
-| B17 | Prázdné okno se samo obnoví | zčásti | 2/4 testů; nespuštěno: app-blank, oc-recover | 2026-12-25 14:45 |
-| B18 | Hlídání, že chat má modely | zčásti | 1/3 testů; nespuštěno: oc-watch, oc-watch-log | 2026-12-25 14:45 |
-| B19 | Úpravy webového rozhraní OpenCode a proudy událostí | zčásti | 2/4 testů; nespuštěno: oc-stream-leak, oc-event-framing | 2026-12-25 14:45 |
-| B20 | Čeština a angličtina | zčásti | 1/2 testů; nespuštěno: oc-visible | 2026-12-25 14:45 |
+| B17 | Prázdné okno se samo obnoví | zčásti | 3/4 testů; nespuštěno: app-blank | 2026-12-25 15:16 |
+| B18 | Hlídání, že chat má modely | ok | 3/3 testů | 2026-12-25 15:17 |
+| B19 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2026-12-25 15:17 |
+| B20 | Čeština a angličtina | ok | 2/2 testů | 2026-12-25 15:17 |
 | B21 | Nabídka appky, zvětšení, celá obrazovka | neověřeno | 0/1 testů; nespuštěno: app-wizard-menu |  |
-| B22 | Vrácení a obnovení změn | zčásti | 1/3 testů; nespuštěno: oc-snapshot, oc-snapshots | 2026-12-25 14:46 |
+| B22 | Vrácení a obnovení změn | ok | 3/3 testů | 2026-12-25 15:19 |
 | B23 | Webové studio: zadání webu a šablony | chyba | 2/5 testů; neprošlo: html-render, html-festival; nespuštěno: app-studio | 2026-12-25 14:44 |
 | B24 | Starší okno se seznamem relací a vlastním agentem | zčásti | 6/9 testů; nespuštěno: run, cdp-console, app-cdp | 2026-12-25 14:46 |
 
@@ -55,14 +55,14 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | neověřeno | 0/2 testů; nespuštěno: app-settings, app-klik |  |
+| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | neověřeno | 0/3 testů; nespuštěno: app-settings, app-klik, app-okna |  |
 | C2 | Průvodce klíči | zčásti | 5/7 testů; nespuštěno: app-wizard, app-wizard-menu | 2026-12-25 14:46 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-25 14:46 |
 | C4 | Přehled využití (dnes, po limitu) | zčásti | 2/3 testů; nespuštěno: app-settings | 2026-12-25 14:46 |
 | C5 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-25 14:46 |
 | C6 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-25 14:46 |
 | C7 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-25 14:46 |
-| C8 | Povolit vše bez ptaní | zčásti | 1/3 testů; nespuštěno: oc-autoallow, oc-bypass-transport | 2026-12-25 14:46 |
+| C8 | Povolit vše bez ptaní | ok | 3/3 testů | 2026-12-25 15:17 |
 
 ## D. Klíče, synchronizace a zálohy
 
@@ -70,7 +70,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | D1 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2026-12-25 14:46 |
 | D2 | Stejné klíče na víc počítačích přes kód | zčásti | 1/2 testů; nespuštěno: app-vault | 2026-12-25 14:46 |
-| D3 | Synchronizace chatů přes soukromý GitHub | zčásti | 1/2 testů; nespuštěno: oc-sync | 2026-12-25 14:44 |
+| D3 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2026-12-25 15:17 |
 | D4 | Záloha projektů do soukromých repozitářů | ok | 1/1 testů | 2026-12-25 14:44 |
 
 ## E. Poskytovatelé API (každý zvlášť)
@@ -134,11 +134,11 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| F1 | ChatGPT (openai) | neověřeno | 0/1 testů; nespuštěno: oc-accounts; naživo zatím ne |  |
-| F2 | GitHub Copilot (github-copilot) | neověřeno | 0/1 testů; nespuštěno: oc-accounts; naživo zatím ne |  |
-| F3 | SuperGrok (xai) | neověřeno | 0/1 testů; nespuštěno: oc-accounts; naživo zatím ne |  |
-| F4 | Poe (poe) | neověřeno | 0/1 testů; nespuštěno: oc-accounts; naživo zatím ne |  |
-| F5 | GitLab Duo (gitlab) | neověřeno | 0/1 testů; nespuštěno: oc-accounts; naživo zatím ne |  |
+| F1 | ChatGPT (openai) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
+| F2 | GitHub Copilot (github-copilot) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
+| F3 | SuperGrok (xai) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
+| F4 | Poe (poe) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
+| F5 | GitLab Duo (gitlab) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
 | F6 | Puter (czek-puter) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
 | F7 | Free-LLM Router (czek-free-llm-router) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
 
@@ -146,12 +146,12 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| G1 | ChatGPT na webu | zčásti | 2/2 testů; naživo zatím ne | 2026-12-25 14:47 |
-| G2 | DeepSeek na webu | zčásti | 2/2 testů; naživo zatím ne | 2026-12-25 14:47 |
-| G3 | Kimi na webu | zčásti | 2/2 testů; naživo zatím ne | 2026-12-25 14:47 |
-| G4 | Fronta, přihlášení a vyzkoušení služeb | zčásti | 2/3 testů; nespuštěno: app-webai | 2026-12-25 14:47 |
-| G5 | Nástroj web_ai pro agenta a web AI v závodě modelů | zčásti | 2/3 testů; nespuštěno: oc-webai | 2026-12-25 14:47 |
-| G6 | Brainstorm: silný model poradí slabšímu | zčásti | 1/3 testů; nespuštěno: oc-brainstorm, app-brainstorm | 2026-12-25 14:47 |
+| G1 | ChatGPT na webu | omezeně | 2/2 testů; chybějící přihlášení pozná za 1 s (dřív 127 s čekání); odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
+| G2 | DeepSeek na webu | omezeně | 2/2 testů; přihlašovací stránku pozná za 4 s; odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
+| G3 | Kimi na webu | omezeně | 2/2 testů; chybějící přihlášení pozná za 8 s (dřív 131 s čekání); odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
+| G4 | Fronta, přihlášení a vyzkoušení služeb | zčásti | 2/3 testů; nespuštěno: app-webai | 2026-12-25 15:24 |
+| G5 | Nástroj web_ai pro agenta a web AI v závodě modelů | ok | 3/3 testů | 2026-12-25 15:18 |
+| G6 | Brainstorm: silný model poradí slabšímu | zčásti | 2/3 testů; nespuštěno: app-brainstorm | 2026-12-25 15:19 |
 
 ## H. Modely: tiery, závod a směrování
 
@@ -163,22 +163,22 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H4 | Tier Fast (low) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
 | H5 | Tier Reserve (unlimited) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
 | H6 | Tier Unfiltered (unfiltered) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
-| H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | zčásti | 15/17 testů; nespuštěno: bench-race, oc-race | 2026-12-25 14:48 |
-| H8 | Věrnost vítězi, záchrana kroku a náhradníci | zčásti | 4/6 testů; nespuštěno: race-mute, race-working | 2026-12-25 14:49 |
-| H9 | Paměť vyřazených modelů, limity a kredit | zčásti | 1/8 testů | 2026-12-25 14:44 |
-| H10 | OmniRoute: start, připojení klíčů, pořadí modelů | zčásti | 2/10 testů | 2026-12-25 14:44 |
-| H11 | Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu) | chyba | 4/19 testů; neprošlo: omni-probe-gate-safety | 2026-12-25 14:44 |
-| H12 | Proud odpovědi a chyby z OmniRoute | neověřeno | 0/3 testů; nespuštěno: omni-stream, omni-stream-error, omni-reasoning-live |  |
-| H13 | Pořadí modelů podle druhu práce | neověřeno | 0/1 testů; nespuštěno: model-skills |  |
-| H14 | Ověřené modely z měření | zčásti | 1/2 testů; nespuštěno: evidence | 2026-12-25 14:44 |
-| H15 | Záložní proxy bez OmniRoute | neověřeno | 0/5 testů; nespuštěno: proxy, proxy-skip, proxy-finish, proxy-effort, oc-fallback |  |
-| H16 | Free modely OpenCode Zen | neověřeno | 0/2 testů; nespuštěno: oc-zen, zen-canvas |  |
-| H17 | Víc úprav jedním voláním (edit_many) | neověřeno | 0/1 testů; nespuštěno: edit-many |  |
-| H18 | Celá historie pro Gemini | neověřeno | 0/1 testů; nespuštěno: gemini-history |  |
-| H19 | Předchozí úvahy a míra přemýšlení | neověřeno | 0/2 testů; nespuštěno: reasoning-back, oc-reasoning |  |
-| H20 | Poučení z chyb pro silné modely | neověřeno | 0/1 testů; nespuštěno: model-skills |  |
-| H21 | Shrnutí dlouhého chatu bez modelu | neověřeno | 0/4 testů; nespuštěno: local-summary, bench-context, oc-auto-context, oc-overflow |  |
-| H22 | Vidění: obrázek popíše model, který ho umí | zčásti | 1/4 testů; nespuštěno: vision, oc-vision, app-vision | 2026-12-25 14:44 |
+| H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | zčásti | 16/17 testů; nespuštěno: bench-race | 2026-12-25 15:21 |
+| H8 | Věrnost vítězi, záchrana kroku a náhradníci | ok | 6/6 testů | 2026-12-25 14:49 |
+| H9 | Paměť vyřazených modelů, limity a kredit | ok | 8/8 testů | 2026-12-25 14:50 |
+| H10 | OmniRoute: start, připojení klíčů, pořadí modelů | zčásti | 8/10 testů; nespuštěno: app-omni-start, repair-live-combos | 2026-12-25 14:50 |
+| H11 | Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu) | chyba | 17/19 testů; neprošlo: omni-probe-gate-safety, omni-probe-restart | 2026-12-25 15:00 |
+| H12 | Proud odpovědi a chyby z OmniRoute | ok | 3/3 testů | 2026-12-25 15:03 |
+| H13 | Pořadí modelů podle druhu práce | ok | 1/1 testů | 2026-12-25 15:03 |
+| H14 | Ověřené modely z měření | ok | 2/2 testů | 2026-12-25 15:03 |
+| H15 | Záložní proxy bez OmniRoute | ok | 5/5 testů | 2026-12-25 15:19 |
+| H16 | Free modely OpenCode Zen | ok | 2/2 testů | 2026-12-25 15:19 |
+| H17 | Víc úprav jedním voláním (edit_many) | ok | 1/1 testů | 2026-12-25 15:03 |
+| H18 | Celá historie pro Gemini | ok | 1/1 testů | 2026-12-25 15:03 |
+| H19 | Předchozí úvahy a míra přemýšlení | ok | 2/2 testů | 2026-12-25 15:20 |
+| H20 | Poučení z chyb pro silné modely | ok | 1/1 testů | 2026-12-25 15:03 |
+| H21 | Shrnutí dlouhého chatu bez modelu | zčásti | 3/4 testů; nespuštěno: bench-context | 2026-12-25 15:21 |
+| H22 | Vidění: obrázek popíše model, který ho umí | zčásti | 3/4 testů; nespuštěno: app-vision | 2026-12-25 15:21 |
 | H23 | Strata: místní model s nástroji | ok | 2/2 testů | 2026-12-25 14:44 |
 | H24 | Místní Qwen: ověření hardwaru a zkouška | zčásti | 1/2 testů; nespuštěno: grade-local-qwen | 2026-12-25 14:44 |
 
@@ -186,65 +186,65 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| I1 | Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai | neověřeno | 0/6 testů |  |
-| I2 | glob a grep: rychlé hledání | neověřeno | 0/3 testů; nespuštěno: guard-search, oc-search, oc-search-e2e |  |
-| I3 | read_many: víc souborů najednou | neověřeno | 0/1 testů; nespuštěno: guard-readmany |  |
-| I4 | bash: servery a appky na pozadí | neověřeno | 0/2 testů; nespuštěno: guard-launch, oc-launch |  |
-| I5 | look: agent vidí okno appky | neověřeno | 0/1 testů; nespuštěno: guard-look |  |
-| I6 | photos: volné fotky | neověřeno | 0/1 testů; nespuštěno: guard-photos |  |
-| I7 | site_start: základ webu | neověřeno | 0/2 testů; nespuštěno: guard-site, guard-shape |  |
-| I8 | game_start: základ hry | neověřeno | 0/1 testů; nespuštěno: guard-game |  |
-| I9 | clone_site: kopie cizího webu | neověřeno | 0/2 testů; nespuštěno: guard-clonesite, oc-clonesite |  |
+| I1 | Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai | ok | 6/6 testů | 2026-12-25 15:23 |
+| I2 | glob a grep: rychlé hledání | ok | 3/3 testů | 2026-12-25 15:24 |
+| I3 | read_many: víc souborů najednou | ok | 1/1 testů | 2026-12-25 15:03 |
+| I4 | bash: servery a appky na pozadí | ok | 2/2 testů | 2026-12-25 15:25 |
+| I5 | look: agent vidí okno appky | ok | 1/1 testů | 2026-12-25 15:04 |
+| I6 | photos: volné fotky | ok | 1/1 testů | 2026-12-25 15:04 |
+| I7 | site_start: základ webu | ok | 2/2 testů | 2026-12-25 15:04 |
+| I8 | game_start: základ hry | ok | 1/1 testů | 2026-12-25 15:04 |
+| I9 | clone_site: kopie cizího webu | ok | 2/2 testů | 2026-12-25 15:24 |
 | I10 | css_find, css_inspect, css_conditions | ok | 1/1 testů | 2026-12-25 14:38 |
-| I11 | browser: prohlížeč agenta | chyba | 0/6 testů; neprošlo: browser-core; nespuštěno: browser-queue, browser-google, guard-browser, oc-browser, app-browser | 2026-12-25 14:38 |
-| I12 | browser_js: čtení a ladění kódu stránky | chyba | 0/2 testů; neprošlo: browser-core; nespuštěno: oc-browser | 2026-12-25 14:38 |
-| I13 | browser app: okna desktopových appek | zčásti | 1/3 testů; nespuštěno: guard-desktop, oc-desktop | 2026-12-25 14:38 |
-| I14 | design: plátno FigCraft | zčásti | 1/6 testů; nespuštěno: figcraft, design-html, design-screenshot, oc-design, app-design | 2026-12-25 14:38 |
-| I15 | MCP servery přes mcp_search a mcp_execute | zčásti | 1/2 testů; nespuštěno: oc-codemode | 2026-12-25 14:38 |
-| I16 | Framer: přihlášení a stavba podle šablony | neověřeno | 0/2 testů; nespuštěno: framer-mcp, oc-framer |  |
-| I17 | agent-browser (příkazová řádka) | neověřeno | 0/1 testů; nespuštěno: agent-browser |  |
-| I18 | REA: zpětná analýza programů | neověřeno | 0/1 testů; nespuštěno: rea |  |
+| I11 | browser: prohlížeč agenta | chyba | 3/6 testů; neprošlo: browser-core, browser-google; nespuštěno: app-browser | 2026-12-25 15:25 |
+| I12 | browser_js: čtení a ladění kódu stránky | chyba | 1/2 testů; neprošlo: browser-core | 2026-12-25 15:25 |
+| I13 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-25 15:25 |
+| I14 | design: plátno FigCraft | zčásti | 5/6 testů; nespuštěno: app-design | 2026-12-25 15:25 |
+| I15 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2026-12-25 15:26 |
+| I16 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-25 15:26 |
+| I17 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2026-12-25 15:06 |
+| I18 | REA: zpětná analýza programů | ok | 1/1 testů | 2026-12-25 15:06 |
 
 ## J. Kontroly a pojistky agenta
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| J1 | Hotový web se sám otevře a proklikne | neověřeno | 0/3 testů; nespuštěno: guard-webcheck, oc-webcheck, guard-fixes |  |
-| J2 | Kontrola po úpravě: překlad a chyby hned | neověřeno | 0/2 testů; nespuštěno: guard-autocheck, oc-autocheck |  |
-| J3 | Na konci porovnání se zadáním a s testy | neověřeno | 0/7 testů |  |
-| J4 | Smyčky: opakování téhož se zastaví | neověřeno | 0/9 testů |  |
-| J5 | Nedokončená odpověď: agent pokračuje | neověřeno | 0/4 testů; nespuštěno: guard-continuation, oc-length, oc-promised, guard-savings |  |
-| J6 | Zástupný kód místo práce | neověřeno | 0/1 testů; nespuštěno: guard-lazy |  |
-| J7 | Stránka vypsaná do chatu se uloží | neověřeno | 0/1 testů; nespuštěno: guard-rescue |  |
-| J8 | Oprava špatných parametrů a nepovedených úprav | neověřeno | 0/5 testů; nespuštěno: guard-args, guard-edit-fix, edit-hint, guard-toolval, oc-toolval |  |
-| J9 | Zápis naslepo přes cizí soubor | neověřeno | 0/1 testů; nespuštěno: guard-blind-write |  |
-| J10 | Ochrana před velkým mazáním | neověřeno | 0/1 testů; nespuštěno: guard-widedelete |  |
-| J11 | Ochrana před ukončením všech programů | neověřeno | 0/1 testů; nespuštěno: guard-widekill |  |
-| J12 | Zbytečná otázka „mám začít?“ | neověřeno | 0/1 testů; nespuštěno: guard-ask |  |
-| J13 | Přání, které má platit celý chat, a stížnosti | neověřeno | 0/2 testů; nespuštěno: guard-signals, oc-signals |  |
-| J14 | Zkrácení dlouhých výstupů a menší dotaz | neověřeno | 0/7 testů |  |
-| J15 | Správný rok v patičce webu | neověřeno | 0/1 testů; nespuštěno: guard-footyear |  |
+| J1 | Hotový web se sám otevře a proklikne | ok | 3/3 testů | 2026-12-25 15:26 |
+| J2 | Kontrola po úpravě: překlad a chyby hned | zčásti | 1/2 testů; nespuštěno: oc-autocheck | 2026-12-25 15:08 |
+| J3 | Na konci porovnání se zadáním a s testy | zčásti | 4/7 testů; nespuštěno: oc-review, acceptance-live, oc-acceptance | 2026-12-25 15:08 |
+| J4 | Smyčky: opakování téhož se zastaví | zčásti | 3/9 testů | 2026-12-25 15:08 |
+| J5 | Nedokončená odpověď: agent pokračuje | zčásti | 2/4 testů; nespuštěno: oc-length, oc-promised | 2026-12-25 15:08 |
+| J6 | Zástupný kód místo práce | ok | 1/1 testů | 2026-12-25 15:08 |
+| J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2026-12-25 15:08 |
+| J8 | Oprava špatných parametrů a nepovedených úprav | zčásti | 4/5 testů; nespuštěno: oc-toolval | 2026-12-25 15:08 |
+| J9 | Zápis naslepo přes cizí soubor | ok | 1/1 testů | 2026-12-25 15:08 |
+| J10 | Ochrana před velkým mazáním | ok | 1/1 testů | 2026-12-25 15:08 |
+| J11 | Ochrana před ukončením všech programů | ok | 1/1 testů | 2026-12-25 15:08 |
+| J12 | Zbytečná otázka „mám začít?“ | ok | 1/1 testů | 2026-12-25 15:08 |
+| J13 | Přání, které má platit celý chat, a stížnosti | zčásti | 1/2 testů; nespuštěno: oc-signals | 2026-12-25 15:08 |
+| J14 | Zkrácení dlouhých výstupů a menší dotaz | zčásti | 4/7 testů; nespuštěno: oc-toolgate, oc-system, oc-agent-tips | 2026-12-25 15:08 |
+| J15 | Správný rok v patičce webu | ok | 1/1 testů | 2026-12-25 15:08 |
 | J16 | Vzájemná kontrola druhým agentem | neověřeno | 0/1 testů; nespuštěno: oc-reviewer |  |
 
 ## K. Postupy, dovednosti a příkazy
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| K1 | Postup Web design (web-design) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K2 | Postup Návrh na plátně (ui-design) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K3 | Postup Webová aplikace (web-app) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K4 | Postup Backend a API (backend) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K5 | Postup Oprava chyby (bugfix) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K6 | Postup Hra a 3D (game-3d) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K7 | Postup Školní projekt (school) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K8 | Postup Úklid a zrychlení (refactor) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K9 | Postup Zpětná analýza (architecture) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
-| K10 | Postup Podle zadání (general) | neověřeno | 0/3 testů; nespuštěno: presets, guard-presets, oc-preset; naživo zatím ne |  |
+| K1 | Postup Web design (web-design) | zčásti | 2/3 testů; nespuštěno: oc-preset; 11/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K2 | Postup Návrh na plátně (ui-design) | zčásti | 2/3 testů; nespuštěno: oc-preset; 8/9 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K3 | Postup Webová aplikace (web-app) | zčásti | 2/3 testů; nespuštěno: oc-preset; 12/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K4 | Postup Backend a API (backend) | zčásti | 2/3 testů; nespuštěno: oc-preset; 6/6 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K5 | Postup Oprava chyby (bugfix) | zčásti | 2/3 testů; nespuštěno: oc-preset; 5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K6 | Postup Hra a 3D (game-3d) | zčásti | 2/3 testů; nespuštěno: oc-preset; 7/7 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K7 | Postup Školní projekt (school) | zčásti | 2/3 testů; nespuštěno: oc-preset; 4/4 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K8 | Postup Úklid a zrychlení (refactor) | zčásti | 2/3 testů; nespuštěno: oc-preset; 5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K9 | Postup Zpětná analýza (architecture) | zčásti | 2/3 testů; nespuštěno: oc-preset; 3/3 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:09 |
+| K10 | Postup Podle zadání (general) | zčásti | 2/3 testů; nespuštěno: oc-preset; bez pevného plánu, postup se vybírá podle zprávy (auto-workflow) | 2026-12-25 15:09 |
 | K11 | Výběr postupu v okně, vlastní postup | neověřeno | 0/1 testů; nespuštěno: app-presets |  |
-| K12 | Postup podle zprávy se zvolí sám | neověřeno | 0/1 testů; nespuštěno: auto-workflow |  |
+| K12 | Postup podle zprávy se zvolí sám | ok | 1/1 testů | 2026-12-25 15:09 |
 | K13 | Pravidla učitele | neověřeno | 0/1 testů; nespuštěno: oc-teacher |  |
-| K14 | Dovednosti přibalené k appce (skills) | zčásti | 3/4 testů; nespuštěno: skills-renderer | 2026-12-25 14:44 |
-| K15 | Dovednosti stahované na pozadí | neověřeno | 0/1 testů; nespuštěno: remote-skills |  |
+| K14 | Dovednosti přibalené k appce (skills) | ok | 4/4 testů | 2026-12-25 15:09 |
+| K15 | Dovednosti stahované na pozadí | ok | 1/1 testů | 2026-12-25 15:09 |
 | K16 | Stručný styl (caveman) a pracovní postup (czek-method) | neověřeno | 0/2 testů; nespuštěno: oc-caveman, oc-method |  |
 | K17 | /ralph, /ralph-stop: pracuj do hotova | neověřeno | 0/1 testů; nespuštěno: oc-ralph |  |
 | K18 | /unlazy a další příkazy | neověřeno | 0/1 testů; nespuštěno: oc-ralph |  |
@@ -253,14 +253,14 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| L1 | Monitor: součásti, modely, volání, upozornění | neověřeno | 0/5 testů; nespuštěno: monitor, monitor-detail, monitor-pause-reasons, monitor-slow-demote, app-monitor |  |
-| L2 | Úplný záznam volání a log | neověřeno | 0/6 testů |  |
-| L3 | Diagnostika a zpráva o výkonu | neověřeno | 0/3 testů; nespuštěno: diagnostics, self-report, capture-opencode |  |
-| L4 | Veřejný žebříček modelů a sdílení statistik | neověřeno | 0/1 testů; nespuštěno: public-tier |  |
+| L1 | Monitor: součásti, modely, volání, upozornění | zčásti | 4/5 testů; nespuštěno: app-monitor | 2026-12-25 15:09 |
+| L2 | Úplný záznam volání a log | zčásti | 4/6 testů; nespuštěno: app-fulllog, oc-busy-root | 2026-12-25 15:09 |
+| L3 | Diagnostika a zpráva o výkonu | zčásti | 2/3 testů; nespuštěno: capture-opencode | 2026-12-25 15:09 |
+| L4 | Veřejný žebříček modelů a sdílení statistik | ok | 1/1 testů | 2026-12-25 15:09 |
 
 ## M. Propojení s dalšími programy
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| M1 | Rozšíření pro VS Code a webový most | neověřeno | 0/2 testů; nespuštěno: vscode-ext, app-vscode-bridge |  |
-| M2 | Měření agenta a celé testy najednou | chyba | 0/10 testů; neprošlo: html-render; naživo zatím ne | 2026-12-25 14:38 |
+| M1 | Rozšíření pro VS Code a webový most | zčásti | 1/2 testů; nespuštěno: app-vscode-bridge | 2026-12-25 15:09 |
+| M2 | Měření agenta a celé testy najednou | chyba | 1/10 testů; neprošlo: html-render; naživo zatím ne | 2026-12-25 15:09 |

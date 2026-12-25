@@ -1,5 +1,23 @@
 {
  "testy": {
+  "acceptance": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "acceptance-artifacts": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "acceptance-discovery": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
   "active-model-epoch": {
    "ok": true,
    "s": 0,
@@ -28,6 +46,18 @@
    "ok": true,
    "s": 1,
    "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "auto-workflow": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
+  "baseprompt": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
    "verze": "0.15.139"
   },
   "billing": {
@@ -72,6 +102,18 @@
    "kdy": "2026-12-25 15:04",
    "verze": "0.15.139"
   },
+  "call-log": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
+  "call-log-bytes": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "chat-activity-ui": {
    "ok": true,
    "s": 1,
@@ -96,6 +138,12 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "claude55": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
   "cleanup": {
    "ok": true,
    "s": 3,
@@ -118,6 +166,12 @@
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "context-trim": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
    "verze": "0.15.139"
   },
   "craft-anything": {
@@ -156,10 +210,28 @@
    "kdy": "2026-12-25 14:38",
    "verze": "0.15.139"
   },
+  "diagnostics": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "done-notice": {
    "ok": true,
    "s": 2,
    "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "doomloop": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "edit-hint": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
    "verze": "0.15.139"
   },
   "edit-many": {
@@ -228,6 +300,12 @@
    "kdy": "2026-12-25 14:46",
    "verze": "0.15.139"
   },
+  "fulllog": {
+   "ok": true,
+   "s": 5,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "gemini-history": {
    "ok": true,
    "s": 1,
@@ -238,6 +316,36 @@
    "ok": true,
    "s": 1,
    "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "guard": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-args": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-ask": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-autocheck": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-blind-write": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
    "verze": "0.15.139"
   },
   "guard-browser": {
@@ -252,10 +360,34 @@
    "kdy": "2026-12-25 15:04",
    "verze": "0.15.139"
   },
+  "guard-continuation": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
   "guard-desktop": {
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "guard-edit-fix": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-fixes": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-footyear": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
    "verze": "0.15.139"
   },
   "guard-game": {
@@ -270,6 +402,12 @@
    "kdy": "2026-12-25 15:03",
    "verze": "0.15.139"
   },
+  "guard-lazy": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
   "guard-look": {
    "ok": true,
    "s": 20,
@@ -282,16 +420,46 @@
    "kdy": "2026-12-25 15:04",
    "verze": "0.15.139"
   },
+  "guard-presets": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "guard-readmany": {
    "ok": true,
    "s": 1,
    "kdy": "2026-12-25 15:03",
    "verze": "0.15.139"
   },
+  "guard-rescue": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-review": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
   "guard-rg": {
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "guard-same-output": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-savings": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
    "verze": "0.15.139"
   },
   "guard-search": {
@@ -306,6 +474,12 @@
    "kdy": "2026-12-25 15:04",
    "verze": "0.15.139"
   },
+  "guard-signals": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
   "guard-site": {
    "ok": true,
    "s": 6,
@@ -316,6 +490,36 @@
    "ok": true,
    "s": 9,
    "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "guard-toolgate": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-toolval": {
+   "ok": true,
+   "s": 13,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-webcheck": {
+   "ok": true,
+   "s": 130,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-widedelete": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:08",
+   "verze": "0.15.139"
+  },
+  "guard-widekill": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:08",
    "verze": "0.15.139"
   },
   "horde": {
@@ -346,6 +550,12 @@
    "ok": true,
    "s": 11,
    "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "installer-tools": {
+   "ok": true,
+   "s": 823,
+   "kdy": "2026-12-25 15:16",
    "verze": "0.15.139"
   },
   "key-vault": {
@@ -396,6 +606,12 @@
    "kdy": "2026-12-25 15:03",
    "verze": "0.15.139"
   },
+  "log-format": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "logo": {
    "ok": true,
    "s": 0,
@@ -414,16 +630,298 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "monitor": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
+  "monitor-detail": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
+  "monitor-pause-reasons": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
+  "monitor-slow-demote": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
+  "oc-accounts": {
+   "ok": true,
+   "s": 7,
+   "kdy": "2026-12-25 15:18",
+   "verze": "0.15.139"
+  },
+  "oc-agent-config": {
+   "ok": true,
+   "s": 38,
+   "kdy": "2026-12-25 15:23",
+   "verze": "0.15.139"
+  },
+  "oc-args": {
+   "ok": true,
+   "s": 69,
+   "kdy": "2026-12-25 15:22",
+   "verze": "0.15.139"
+  },
+  "oc-asks-busy": {
+   "ok": true,
+   "s": 15,
+   "kdy": "2026-12-25 15:16",
+   "verze": "0.15.139"
+  },
+  "oc-auto-context": {
+   "ok": true,
+   "s": 51,
+   "kdy": "2026-12-25 15:21",
+   "verze": "0.15.139"
+  },
+  "oc-autoallow": {
+   "ok": true,
+   "s": 14,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-blob-start": {
+   "ok": true,
+   "s": 5,
+   "kdy": "2026-12-25 15:16",
+   "verze": "0.15.139"
+  },
+  "oc-brainstorm": {
+   "ok": true,
+   "s": 29,
+   "kdy": "2026-12-25 15:19",
+   "verze": "0.15.139"
+  },
+  "oc-browser": {
+   "ok": true,
+   "s": 26,
+   "kdy": "2026-12-25 15:25",
+   "verze": "0.15.139"
+  },
+  "oc-bypass-notifications": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:16",
+   "verze": "0.15.139"
+  },
+  "oc-bypass-transport": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-chats-busy": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:16",
+   "verze": "0.15.139"
+  },
+  "oc-clonesite": {
+   "ok": true,
+   "s": 32,
+   "kdy": "2026-12-25 15:24",
+   "verze": "0.15.139"
+  },
+  "oc-codemode": {
+   "ok": true,
+   "s": 52,
+   "kdy": "2026-12-25 15:26",
+   "verze": "0.15.139"
+  },
+  "oc-config-repair": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:16",
+   "verze": "0.15.139"
+  },
+  "oc-design": {
+   "ok": true,
+   "s": 26,
+   "kdy": "2026-12-25 15:25",
+   "verze": "0.15.139"
+  },
+  "oc-desktop": {
+   "ok": true,
+   "s": 35,
+   "kdy": "2026-12-25 15:25",
+   "verze": "0.15.139"
+  },
+  "oc-event-framing": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-fallback": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:19",
+   "verze": "0.15.139"
+  },
+  "oc-fetch-hold": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:24",
+   "verze": "0.15.139"
+  },
+  "oc-framer": {
+   "ok": true,
+   "s": 15,
+   "kdy": "2026-12-25 15:26",
+   "verze": "0.15.139"
+  },
+  "oc-harness": {
+   "ok": true,
+   "s": 32,
+   "kdy": "2026-12-25 15:22",
+   "verze": "0.15.139"
+  },
+  "oc-launch": {
+   "ok": true,
+   "s": 64,
+   "kdy": "2026-12-25 15:25",
+   "verze": "0.15.139"
+  },
+  "oc-lean": {
+   "ok": true,
+   "s": 61,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-overflow": {
+   "ok": true,
+   "s": 24,
+   "kdy": "2026-12-25 15:21",
+   "verze": "0.15.139"
+  },
   "oc-poison": {
    "ok": true,
    "s": 45,
    "kdy": "2026-12-25 15:02",
    "verze": "0.15.139"
   },
+  "oc-providers": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:22",
+   "verze": "0.15.139"
+  },
+  "oc-race": {
+   "ok": true,
+   "s": 115,
+   "kdy": "2026-12-25 15:21",
+   "verze": "0.15.139"
+  },
+  "oc-reasoning": {
+   "ok": true,
+   "s": 56,
+   "kdy": "2026-12-25 15:20",
+   "verze": "0.15.139"
+  },
+  "oc-recover": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:16",
+   "verze": "0.15.139"
+  },
   "oc-restart-port": {
    "ok": true,
    "s": 20,
    "kdy": "2026-12-25 15:02",
+   "verze": "0.15.139"
+  },
+  "oc-search": {
+   "ok": true,
+   "s": 46,
+   "kdy": "2026-12-25 15:24",
+   "verze": "0.15.139"
+  },
+  "oc-search-e2e": {
+   "ok": true,
+   "s": 32,
+   "kdy": "2026-12-25 15:24",
+   "verze": "0.15.139"
+  },
+  "oc-shim": {
+   "ok": true,
+   "s": 59,
+   "kdy": "2026-12-25 15:23",
+   "verze": "0.15.139"
+  },
+  "oc-snapshot": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-snapshots": {
+   "ok": true,
+   "s": 114,
+   "kdy": "2026-12-25 15:19",
+   "verze": "0.15.139"
+  },
+  "oc-stream-leak": {
+   "ok": true,
+   "s": 8,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-sync": {
+   "ok": true,
+   "s": 25,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-visible": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-vision": {
+   "ok": true,
+   "s": 28,
+   "kdy": "2026-12-25 15:21",
+   "verze": "0.15.139"
+  },
+  "oc-watch": {
+   "ok": true,
+   "s": 31,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-watch-log": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-webai": {
+   "ok": true,
+   "s": 31,
+   "kdy": "2026-12-25 15:18",
+   "verze": "0.15.139"
+  },
+  "oc-webcheck": {
+   "ok": true,
+   "s": 40,
+   "kdy": "2026-12-25 15:26",
+   "verze": "0.15.139"
+  },
+  "oc-zen": {
+   "ok": true,
+   "s": 47,
+   "kdy": "2026-12-25 15:19",
    "verze": "0.15.139"
   },
   "ocpatch": {
@@ -672,10 +1170,22 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "presets": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "project-backup": {
    "ok": true,
    "s": 10,
    "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "providers-live": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 15:09",
    "verze": "0.15.139"
   },
   "providers-new": {
@@ -706,6 +1216,12 @@
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
+  "public-tier": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
    "verze": "0.15.139"
   },
   "race": {
@@ -912,6 +1428,12 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "remote-skills": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "rename-retry": {
    "ok": true,
    "s": 1,
@@ -936,6 +1458,12 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "self-report": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "site-studio": {
    "ok": true,
    "s": 1,
@@ -952,6 +1480,12 @@
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "skills-renderer": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
    "verze": "0.15.139"
   },
   "strata-core-tests": {
@@ -1032,6 +1566,12 @@
    "kdy": "2026-12-25 14:44",
    "verze": "0.15.139"
   },
+  "vscode-ext": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:09",
+   "verze": "0.15.139"
+  },
   "webai-control": {
    "ok": true,
    "s": 1,
@@ -1046,8 +1586,8 @@
   },
   "webai-engine": {
    "ok": true,
-   "s": 41,
-   "kdy": "2026-12-25 14:44",
+   "s": 42,
+   "kdy": "2026-12-25 15:24",
    "verze": "0.15.139"
   },
   "webai-prompt": {
@@ -1476,6 +2016,24 @@
    "stav": "ok",
    "pozn": "11/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
    "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "webai:chatgpt": {
+   "stav": "omezeně",
+   "pozn": "chybějící přihlášení pozná za 1 s (dřív 127 s čekání); odpověď vyžaduje účet uživatele",
+   "kdy": "2026-12-25 15:22",
+   "verze": "0.15.139"
+  },
+  "webai:deepseek": {
+   "stav": "omezeně",
+   "pozn": "přihlašovací stránku pozná za 4 s; odpověď vyžaduje účet uživatele",
+   "kdy": "2026-12-25 15:22",
+   "verze": "0.15.139"
+  },
+  "webai:kimi": {
+   "stav": "omezeně",
+   "pozn": "chybějící přihlášení pozná za 8 s (dřív 131 s čekání); odpověď vyžaduje účet uživatele",
+   "kdy": "2026-12-25 15:22",
    "verze": "0.15.139"
   }
  }

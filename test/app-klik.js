@@ -24,7 +24,8 @@ const SKIP = /^(Ukončit|Quit|Bypass|Nástroje pro vývojáře|Developer tools|V
 const CONTROLS = `(()=>{const m=document.querySelector('[data-czek-settings] [data-main]');if(!m)return null;const vis=e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1};const rowOf=e=>{let p=e;for(let i=0;i<5&&p&&p!==m;i++){p=p.parentElement;const t=p&&p.querySelector&&[...p.children].find(c=>!c.contains(e)&&c.innerText);if(t)return t.innerText.split('\\n')[0].slice(0,60)}return ''};
   return [...m.querySelectorAll('button,[role=switch],select')].filter(vis).map((e,i)=>({kind:e.getAttribute('role')==='switch'?'switch':e.localName,label:(e.getAttribute('aria-label')||e.innerText||'').trim().replace(/\\s+/g,' ').slice(0,60),row:rowOf(e),on:e.getAttribute('aria-checked'),off:e.disabled}))})()`;
 const NTH = (i) => `[...document.querySelector('[data-czek-settings] [data-main]').querySelectorAll('button,[role=switch],select')].filter(e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1})[${i}]`;
-const open = async (id) => { await until('!!window.__czekOpenSettings', 'okno', 60000); await ev(`window.__czekOpenSettings(${JSON.stringify(id)})`); await until(`(()=>{const m=document.querySelector('[data-czek-settings] [data-main]');return !!m&&m.innerText.length>20&&!!m.querySelector('h1')})()`, 'stránka ' + id); await ev('(()=>{if(!window.__errs){window.__errs=[];addEventListener("error",e=>__errs.push(e.message));addEventListener("unhandledrejection",e=>__errs.push("promise: "+(e.reason?.message||e.reason)))}})()'); };
+const open = async (id, left = 3) => { try { return await openOnce(id); } catch (e) { if (!left || !/navigated|closed|no page|context/i.test(e.message)) throw e; await wait(1200); return open(id, left - 1); } }; // stránka se zrovna načítá
+const openOnce = async (id) => { await until('!!window.__czekOpenSettings', 'okno', 60000); await ev(`window.__czekOpenSettings(${JSON.stringify(id)})`); await until(`(()=>{const m=document.querySelector('[data-czek-settings] [data-main]');return !!m&&m.innerText.length>20&&!!m.querySelector('h1')})()`, 'stránka ' + id); await ev('(()=>{if(!window.__errs){window.__errs=[];addEventListener("error",e=>__errs.push(e.message));addEventListener("unhandledrejection",e=>__errs.push("promise: "+(e.reason?.message||e.reason)))}})()'); };
 
 (async () => {
   const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore' });
@@ -55,8 +56,11 @@ const open = async (id) => { await until('!!window.__czekOpenSettings', 'okno', 
           } else if (c.kind === 'select') {
             const r = await ev(`(async()=>{const s=${NTH(i)},v0=s.value,o=[...s.options].map(x=>x.value);if(s.matches('[data-lang-select]'))return 'ok';for(const v of [...o,v0]){const e=${NTH(i)};if(!e)return 'zmizel po '+v;e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,350))}return 'ok'})()`).catch((e) => e.message); if (r !== 'ok') note(`${name}: ${r}`);
           } else {
+            const again = /Obnovit seznam modelů|Refresh model list/i.test(c.label + c.row), reload = again || /Načíst znovu|Reload/i.test(c.label + c.row); if (reload) await ev('window.__pred = 1');
             await ev(`${NTH(i)}.click()`).catch((e) => note(`${name}: ${e.message}`)); await wait(900);
-            if (/Obnovit seznam modelů|Refresh model list|Načíst znovu|Reload/i.test(c.label + c.row)) { for (const t = Date.now(); Date.now() - t < 25000 && await ev('!!document.querySelector("[data-czek-settings]")').catch(() => false);) await wait(300); await wait(1500); }
+            if (reload) { for (const t = Date.now(); Date.now() - t < 25000 && await ev('window.__pred === 1').catch(() => true);) await wait(300);
+              // restart serveru při otevřeném nastavení: po načtení je otevřené na stejné stránce
+              if (again) await until(`window.__pred !== 1 && window.__czekSettingsPage?.() === ${JSON.stringify(id)}`, 'nastavení po obnovení modelů', 20000).catch((e) => note(`${name}: ${e.message}`)); else await wait(1500); }
             if (!(await ev(`!!document.querySelector('[data-czek-settings]')`).catch(() => false))) { await wait(1500); await open(id); }
           }
           const e2 = await ev('window.__errs||[]').catch(() => []); if (e2.length > errs) note(`${name}: chyba na stránce ${e2.slice(errs).join(' | ').slice(0, 160)}`);

@@ -30,6 +30,7 @@ async function ocFetch(ses, req) {
       res = await ses.fetch(req, { bypassCustomProtocolHandlers: true, signal: AbortSignal.any([stop.signal, req.signal]) });
     } catch (e) {
       end();
+      if (held && !stop.signal.aborted && !req.signal.aborted) { await held; continue; } // stránka se načítá během restartu serveru → počkat, ne prázdné okno
       if (!stop.signal.aborted) throw e;
       if (leaving) continue;
       return Response.error();

@@ -13,7 +13,7 @@ export const OBLASTI = [
     ['Instalace Gitu, Node.js a OmniRoute na pozadí', 'installer.js', 'installer-tools rename-retry'],
     ['Nástroj ripgrep pro hledání v projektu', 'guard/search.mjs', 'ripgrep-install guard-rg'],
     ['Najití a oprava OpenCode, čistý profil', 'opencode.js', 'opencode-bin oc-config-repair oc-lean electron-args'],
-    ['Server OpenCode: spuštění, vlastnictví, ukončení', 'opencodeServer.js', 'opencode-server-ownership oc-blob-start oc-asks-busy oc-restart-port oc-poison', 'opencode:open'],
+    ['Server OpenCode: spuštění, vlastnictví, ukončení', 'opencodeServer.js', 'opencode-server-ownership oc-blob-start oc-asks-busy oc-restart-port oc-poison oc-fetch-hold', 'opencode:open'],
     ['Rychlý start okna bez čekání na modely', 'main.js', 'app-fast-start app-start-time first-byte'],
     ['Složka pro třídu (instalace bez internetu)', 'installer.js', 'class-cache'],
     ['Přechod na novější exe z plochy', 'upgrade.js', 'upgrade', 'app:upgrade'],

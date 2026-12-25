@@ -329,7 +329,7 @@ Adresa okna OpenCode: `ocServer.url` = `http://127.0.0.1:<port>/`. Pracovní slo
 | `CZEK_ROUTE_URL`, `CZEK_VISION_URL` | po poslechu závodní proxy | `src/main.js:634` «process.env.CZEK_ROUTE_URL» |
 | `CZEK_BRAINSTORM_URL`, `CZEK_REA_URL`, `CZEK_BROWSER_URL` | totéž a příslušné nastavení není `false` | `src/main.js:636` «process.env.CZEK_BRAINSTORM_URL» |
 | `CZEK_WEBAIL_URL` | totéž a `settings.webai.enabled` | `src/main.js:639` «process.env.CZEK_WEBAIL_URL» |
-| `CZEK_ORIGINS_FILE`, `CZEK_DEVICE_ID`, `CZEK_DEVICE_NAME` | `panel.env(process.env)` v `startRace` | `src/panelMain.js:458` «env.CZEK_ORIGINS_FILE» |
+| `CZEK_ORIGINS_FILE`, `CZEK_DEVICE_ID`, `CZEK_DEVICE_NAME` | `panel.env(process.env)` v `startRace` | `src/panelMain.js:464` «env.CZEK_ORIGINS_FILE» |
 | `CZEK_DESIGN_URL` | po startu serveru plátna | `src/designMain.js:557` «process.env.CZEK_DESIGN_URL» |
 | `CZEK_GUARD_LOG` | úplný log zapnutý (`logs/guard.jsonl`) | `src/main.js:1863` «process.env.CZEK_GUARD_LOG» |
 | `CZEK_STRATA_LOCAL_KEY` | místní poskytovatel Strata, v `syncOpencodeConfig` | `src/main.js:1560` «process.env[STRATA_KEY_ENV]» |
@@ -408,7 +408,7 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | dev fetch při startu | 6000 | ms | limit git fetch | `src/devUpdate.js:101` «fetchMs = 6000» |
 | stáří index.lock | 5 | min | mazání zámků | `src/cleanup.js:72` «minAgeMs = 5 * 60e3» |
 | stáří rozbalené kopie | 10 | min | mazání kopií | `src/cleanup.js:34` «minAgeMs = 10 * 60e3» |
-| pojistka ocFetch | 20000 | ms | uvolnění pozdržených dotazů | `src/ocFetch.js:62` «timer = setTimeout(end, 20000, false);» |
+| pojistka ocFetch | 20000 | ms | uvolnění pozdržených dotazů | `src/ocFetch.js:63` «timer = setTimeout(end, 20000, false);» |
 | zmrazení: počet timeoutů | 3 | pokusy | po sobě jdoucí | `src/blankRecovery.js:38` «const FROZEN_STREAK_MAX = 3;» |
 | zmrazení: odstup obnov | 3 | min | ochrana proti smyčce | `src/blankRecovery.js:39` «const FROZEN_RETRY_MS = 3 * 60000;» |
 | zdravá stránka | 60000 | ms | reset eskalace | `src/blankRecovery.js:19` «const HEALTHY_RESET_MS = 60000;» |

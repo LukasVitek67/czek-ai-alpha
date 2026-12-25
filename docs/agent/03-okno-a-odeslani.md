@@ -87,14 +87,14 @@ Nenajde-li se vzor výběru složky, zapíše se `console.warn` s textem `[openc
 - Ne-GET jde rovnou `ses.fetch(req, { bypassCustomProtocolHandlers: true })` `src/ocFetch.js:19` «if (req.method !== 'GET') return ses.fetch(»: nemění se, neeviduje se, neruší se.
 - `own` = `Accept` obsahuje `text/html` nebo cesta začíná `/assets/` `src/ocFetch.js:21` «const own = /text\/html/i.test(». Takový GET se nezdržuje ani neruší při odchodu.
 - Ostatní GET: ve smyčce se nejdřív počká na slib `leaving`; vrátí-li `true`, odpověď je `Response.error()` `src/ocFetch.js:24` «if (!own && leaving && await leaving) return Response.error(». Jinak dostane `AbortController`, zapíše se do množiny `live` a pošle se se signálem spojeným se signálem požadavku `src/ocFetch.js:30` «signal: AbortSignal.any([stop.signal, req.signal])».
-- Chyba, kterou nezpůsobil vlastní `abort`, se propaguje. Vlastní zrušení během odchodu → nové kolo smyčky (`continue`), jinak `Response.error()` `src/ocFetch.js:34` «if (leaving) continue;».
-- Odpověď s tělem se přebalí do `ReadableStream`; konec, chyba i `cancel` odstraní záznam z `live` `src/ocFetch.js:47` «cancel() { end(); stop.abort(); },».
+- Chyba, kterou nezpůsobil vlastní `abort`, se propaguje. Vlastní zrušení během odchodu → nové kolo smyčky (`continue`), jinak `Response.error()` `src/ocFetch.js:35` «if (leaving) continue;».
+- Odpověď s tělem se přebalí do `ReadableStream`; konec, chyba i `cancel` odstraní záznam z `live` `src/ocFetch.js:48` «cancel() { end(); stop.abort(); },».
 
-`dropOnLeave(webContents)` `src/ocFetch.js:54` «function dropOnLeave(webContents) {»:
+`dropOnLeave(webContents)` `src/ocFetch.js:55` «function dropOnLeave(webContents) {»:
 
-- `did-start-navigation` hlavního rámce, ne v rámci téhož dokumentu: vytvoří `leaving` (pokud není), nastaví pojistku 20000 ms s výsledkem `false` `src/ocFetch.js:62` «timer = setTimeout(end, 20000, false);» a zruší všechny `live`.
-- `did-navigate` → `true` `src/ocFetch.js:65` «webContents.on('did-navigate', () => end(true));»; `did-stop-loading` → `false` `src/ocFetch.js:66` «webContents.on('did-stop-loading', () => end(false));».
-- `render-process-gone`, `destroyed` → zrušit vše a `true` `src/ocFetch.js:67` «for (const ev of ['render-process-gone', 'destroyed'])».
+- `did-start-navigation` hlavního rámce, ne v rámci téhož dokumentu: vytvoří `leaving` (pokud není), nastaví pojistku 20000 ms s výsledkem `false` `src/ocFetch.js:63` «timer = setTimeout(end, 20000, false);» a zruší všechny `live`.
+- `did-navigate` → `true` `src/ocFetch.js:66` «webContents.on('did-navigate', () => end(true));»; `did-stop-loading` → `false` `src/ocFetch.js:67` «webContents.on('did-stop-loading', () => end(false));».
+- `render-process-gone`, `destroyed` → zrušit vše a `true` `src/ocFetch.js:68` «for (const ev of ['render-process-gone', 'destroyed'])».
 
 ## 3. Preload a skripty ve stránce
 
@@ -426,7 +426,7 @@ Stavový řádek (`busy`, `guard`, `nabíhá`, `neodezva`, `zdravá`, `prázdná
 | okno | 1400 × 920, min 720 × 500 | px | rozměry | `src/main.js:2042` «width: 1400, height: 920,» |
 | port serveru | 4096 | — | výchozí | `src/main.js:2019` «const url = await ocServer.start(» |
 | `RACE_PORT` | 20139 | — | proxy závodu | `src/main.js:404` «const RACE_PORT =» |
-| pojistka odchodu | 20000 | ms | `dropOnLeave` | `src/ocFetch.js:62` «timer = setTimeout(end, 20000, false);» |
+| pojistka odchodu | 20000 | ms | `dropOnLeave` | `src/ocFetch.js:63` «timer = setTimeout(end, 20000, false);» |
 | předehřátí složky | 20000 | ms | limit | `src/main.js:2031` «fetch(`http://127.0.0.1:${ocServer.port}/session/status» |
 | detekce protokolu | 5000 | ms | limit sondy | `oc:packages/app/src/utils/server-protocol.ts:16` «signal: AbortSignal.timeout(5_000),» |
 | čekání na worktree | 300000 | ms | OpenCode | `oc:packages/app/src/components/prompt-input/submit.ts:594` «const timeoutMs = 5 * 60 * 1000» |

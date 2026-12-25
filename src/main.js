@@ -1651,7 +1651,7 @@ async function refreshOpencodeModels(manual = false, { fresh = true, now = false
 
 // Restart znovu načte celé okno, a tím zavře i nastavení. Dřív to udělalo každé přepnutí zvlášť (25. 12. 2026); teď se změny
 // nasbírají a okno se obnoví jednou, až uživatel nastavení zavře.
-let panelOpen = false, heldRestart = false;
+let panelOpen = false, heldRestart = false, reopenPanel = null;
 function setPanelOpen(on) {
   panelOpen = on;
   if (on || !heldRestart) return;
@@ -1681,6 +1681,7 @@ function restartWhenIdle(ms = Number(process.env.CZEK_RESTART_POLL_MS) || 4000) 
 async function restartOpencode() {
   const w = ocWin;
   const old = w && !w.isDestroyed() ? new URL(w.webContents.getURL()) : null;
+  heldRestart = false; // tenhle restart použije i dřívější změny
   const up = ocServer.restart();
   require('./ocFetch').hold(up);
   await up;
@@ -1689,6 +1690,8 @@ async function restartOpencode() {
     next.pathname = old.pathname;
     next.search = old.search;
     next.hash = old.hash;
+    // restart při otevřeném nastavení (Obnovit seznam modelů): po načtení ho otevřít na stejné stránce
+    if (panelOpen) reopenPanel = await w.webContents.executeJavaScript('window.__czekSettingsPage?.() || null').catch(() => null);
     await w.loadURL(next.href);
   }
 }
@@ -2052,6 +2055,7 @@ async function createOpencodeWindow() {
   watchWindow(ocWin, 'opencode');
   watchRendererCdp(ocWin, 'opencode');
   require('./ocFetch').dropOnLeave(ocWin.webContents);
+  ocWin.webContents.on('did-navigate', () => { if (panelOpen) setPanelOpen(false); }); // nová stránka nastavení nemá: bez tohohle by se změny odkládaly napořád
   require('./ocFetch').whenBroken(async () => {
     const port = ocServer.port; if (!port || quitting || await require('./opencodeServer').serverStatus(port) !== 499) return;
     logLine('[opencode] server vrací na všechno 499 (zapamatoval si přerušené načtení nastavení) → výměna'); await restartOpencode().catch((e) => logLine('[opencode] výměna serveru selhala', e.message));
@@ -2104,7 +2108,7 @@ async function createOpencodeWindow() {
   // bez horní lišty okna není ani řádek nabídek: s původním vzhledem OpenCode je pod tlačítkem Menu v hlavičce
   ocWin.webContents.on('dom-ready', () => { if (frame.on() && ocWin) ocWin.__czekStatus = ''; if (frame.on()) ocWin?.webContents.send('oc:frame-on', { menu: settings.ocLook === 'opencode' }); });
   // nastavení přes celé okno (src/ocSettings.js, hlavní proces src/panelMain.js)
-  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.executeJavaScript(settingsScript(I18N.lang)).catch((e) => logLine(`[vzhled] nastavení: ${e.message}`)); });
+  ocWin.webContents.on('dom-ready', () => { const page = reopenPanel; reopenPanel = null; ocWin?.webContents.executeJavaScript(settingsScript(I18N.lang) + (page ? `window.__czekOpenSettings(${JSON.stringify(page)});` : '')).catch((e) => logLine(`[vzhled] nastavení: ${e.message}`)); });
   // levý panel s chaty ze všech složek a šířka pravého panelu (src/ocChats.js), součást stejného vzhledu
   ocWin.webContents.on('dom-ready', () => { if (settings.ocLook !== 'opencode') ocWin?.webContents.executeJavaScript(chatsScript(I18N.lang)).catch((e) => logLine(`[vzhled] panel chatů: ${e.message}`)); });
   // Při úplně prvním spuštění OpenCode jednorázově přepne nové instalace na nové rozvržení (a přepíše

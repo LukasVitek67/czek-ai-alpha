@@ -158,9 +158,9 @@
   },
   "app-settings": {
    "ok": true,
-   "s": 23,
-   "kdy": "2026-12-25 19:14",
-   "verze": "0.15.139"
+   "s": 31,
+   "kdy": "2026-12-25 21:36",
+   "verze": "0.15.140"
   },
   "app-sidebar": {
    "ok": true,
@@ -302,9 +302,9 @@
   },
   "chat-activity-ui": {
    "ok": true,
-   "s": 3,
-   "kdy": "2026-12-25 19:42",
-   "verze": "0.15.139"
+   "s": 2,
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
   },
   "chat-providers": {
    "ok": true,
@@ -372,6 +372,18 @@
    "kdy": "2026-12-25 19:50",
    "verze": "0.15.139"
   },
+  "css-max-course": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
+  },
+  "css-reconstruction": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
+  },
   "design-fix": {
    "ok": true,
    "s": 0,
@@ -414,6 +426,12 @@
    "kdy": "2026-12-25 19:52",
    "verze": "0.15.139"
   },
+  "dot-header-controls.test": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
+  },
   "edit-hint": {
    "ok": true,
    "s": 0,
@@ -443,6 +461,24 @@
    "s": 1,
    "kdy": "2026-12-25 19:51",
    "verze": "0.15.139"
+  },
+  "figcraft-draft-text": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
+  },
+  "figcraft-panel-ready": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
+  },
+  "figcraft-sync-project": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
   },
   "first-byte": {
    "ok": true,
@@ -531,8 +567,8 @@
   "guard-blind-write": {
    "ok": true,
    "s": 0,
-   "kdy": "2026-12-25 19:52",
-   "verze": "0.15.139"
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
   },
   "guard-browser": {
    "ok": true,
@@ -591,8 +627,8 @@
   "guard-lazy": {
    "ok": true,
    "s": 0,
-   "kdy": "2026-12-25 19:52",
-   "verze": "0.15.139"
+   "kdy": "2026-12-25 21:34",
+   "verze": "0.15.140"
   },
   "guard-look": {
    "ok": true,
@@ -883,9 +919,9 @@
    "verze": "0.15.140"
   },
   "oc-auto-context": {
-   "ok": false,
-   "s": 67,
-   "kdy": "2026-12-25 21:22",
+   "ok": true,
+   "s": 30,
+   "kdy": "2026-12-25 21:35",
    "verze": "0.15.140"
   },
   "oc-autoallow": {
@@ -906,6 +942,12 @@
    "kdy": "2026-12-25 21:18",
    "verze": "0.15.140"
   },
+  "oc-bootstrap-recovery": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
+   "verze": "0.15.140"
+  },
   "oc-brainstorm": {
    "ok": true,
    "s": 10,
@@ -916,6 +958,12 @@
    "ok": true,
    "s": 10,
    "kdy": "2026-12-25 21:24",
+   "verze": "0.15.140"
+  },
+  "oc-browser-address": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
    "verze": "0.15.140"
   },
   "oc-busy-projects": {
@@ -954,10 +1002,28 @@
    "kdy": "2026-12-25 21:29",
    "verze": "0.15.140"
   },
+  "oc-chat-actions-layout": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
+   "verze": "0.15.140"
+  },
+  "oc-chat-status-scope": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
+   "verze": "0.15.140"
+  },
   "oc-chats-busy": {
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 21:19",
+   "verze": "0.15.140"
+  },
+  "oc-chats-refresh": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
    "verze": "0.15.140"
   },
   "oc-clonesite": {
@@ -1044,22 +1110,34 @@
    "kdy": "2026-12-25 21:26",
    "verze": "0.15.140"
   },
+  "oc-hang-recovery": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
+   "verze": "0.15.140"
+  },
   "oc-harness": {
    "ok": true,
    "s": 11,
    "kdy": "2026-12-25 21:22",
    "verze": "0.15.140"
   },
+  "oc-header-chromium": {
+   "ok": true,
+   "s": 26,
+   "kdy": "2026-12-25 21:35",
+   "verze": "0.15.140"
+  },
   "oc-launch": {
-   "ok": false,
-   "s": 14,
-   "kdy": "2026-12-25 21:24",
+   "ok": true,
+   "s": 49,
+   "kdy": "2026-12-25 21:35",
    "verze": "0.15.140"
   },
   "oc-lean": {
    "ok": true,
-   "s": 21,
-   "kdy": "2026-12-25 21:18",
+   "s": 22,
+   "kdy": "2026-12-25 21:35",
    "verze": "0.15.140"
   },
   "oc-length": {
@@ -1086,6 +1164,12 @@
    "kdy": "2026-12-25 21:22",
    "verze": "0.15.140"
   },
+  "oc-page-watch": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
+   "verze": "0.15.140"
+  },
   "oc-poison": {
    "ok": true,
    "s": 16,
@@ -1096,6 +1180,12 @@
    "ok": true,
    "s": 13,
    "kdy": "2026-12-25 21:29",
+   "verze": "0.15.140"
+  },
+  "oc-profile-menu": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
    "verze": "0.15.140"
   },
   "oc-promised": {
@@ -1138,6 +1228,12 @@
    "ok": true,
    "s": 13,
    "kdy": "2026-12-25 21:18",
+   "verze": "0.15.140"
+  },
+  "oc-resume-recovery": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 21:35",
    "verze": "0.15.140"
   },
   "oc-review": {

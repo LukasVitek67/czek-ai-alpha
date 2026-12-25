@@ -465,7 +465,7 @@ Nabízí-li některý server zdroje, přibudou nástroje `list_mcp_resources`, `
 
 Úpravy nástrojů `write`, `edit` a `apply_patch` snímky nevolají; snímek zachytí změny až zpracovatel relace.
 
-czek-ai snímky vypíná, když je domovská složka (nebo něco nad ní) git repozitář, když projekt obsahuje vnořené repozitáře (do hloubky 2), nebo když má víc než 8000 neuložených souborů (`src/guard/big-dir.cjs:13` «const MAX_FILES = 8000;»). Dělá to zápisem `snapshot: false` do konfigurace (`src/opencode.js:980` «applySnapshot(cfg, o.snapshotOff») a hookem `config` v czek-guard pro každou otevřenou složku (`src/guard/index.mjs:514` «config: async (cfg) => { try { if (noSnapshot»).
+czek-ai snímky vypíná, když je domovská složka (nebo něco nad ní) git repozitář, když projekt obsahuje vnořené repozitáře (do hloubky 2), nebo když má víc než 8000 neuložených souborů (`src/guard/big-dir.cjs:13` «const MAX_FILES = 8000;»). Dělá to zápisem `snapshot: false` do konfigurace (`src/opencode.js:981` «applySnapshot(cfg, o.snapshotOff») a hookem `config` v czek-guard pro každou otevřenou složku (`src/guard/index.mjs:514` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot»).
 
 ## 21. Formátování po úpravě (`format/`)
 
@@ -524,11 +524,11 @@ Zapíná se `applyFullAuto(cfg, !!o.fullAuto, o.todo === true)` (`src/opencode.j
 ### 23.2 Seznam úkolů a nástroje vypnuté v konfiguraci
 
 - `todowrite`: `applyTodo` nastaví `tools.todowrite = false`, pokud není `o.todo === true` (`src/opencode.js:634` «function applyTodo(cfg, on)», `src/opencode.js:636` «else t.todowrite = false;»). Klíč `tools` se převede na oprávnění `deny` (kapitola 2.3), takže se nástroj do požadavku na model neposílá.
-- `omniroute_sync_models: false` (`src/opencode.js:941` «omniroute_sync_models: false»). Nástroj z pluginu OmniRoute se tím vypne.
+- `omniroute_sync_models: false` (`src/opencode.js:942` «omniroute_sync_models: false»). Nástroj z pluginu OmniRoute se tím vypne.
 
 ### 23.3 Kontroloví subagenti
 
-`reviewerAgents` (`src/opencode.js:646` «function reviewerAgents(strong, alt)») vytvoří `reviewer` a `reviewer-alt` s režimem `subagent`, `steps: 12` a oprávněními `edit: deny`, `write: deny`, `bash: allow` (`src/opencode.js:649` «const permission = { edit: 'deny', write: 'deny'»). Prompt začíná `You are a strict, independent code reviewer.` a výsledek má být `PASS`, nebo `FAIL` s číslovaným seznamem. Zapíná se, pokud `o.reviewer !== false` (`src/opencode.js:940` «applyReviewers(cfg, o.reviewer !== false»); modely: výchozí a `opencode-omniroute/zdarma-high`.
+`reviewerAgents` (`src/opencode.js:646` «function reviewerAgents(strong, alt)») vytvoří `reviewer` a `reviewer-alt` s režimem `subagent`, `steps: 12` a oprávněními `edit: deny`, `write: deny`, `bash: allow` (`src/opencode.js:649` «const permission = { edit: 'deny', write: 'deny'»). Prompt začíná `You are a strict, independent code reviewer.` a výsledek má být `PASS`, nebo `FAIL` s číslovaným seznamem. Zapíná se, pokud `o.reviewer !== false` (`src/opencode.js:941` «applyReviewers(cfg, o.reviewer !== false»); modely: výchozí a `opencode-omniroute/zdarma-high`.
 
 ### 23.4 Hooky czek-guard
 

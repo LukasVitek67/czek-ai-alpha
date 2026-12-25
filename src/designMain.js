@@ -407,10 +407,18 @@ function initDesign(o) {
     const draft = action === 'draft' ? draftSteps(body.layout) : null;
     await ensurePanel();
     const autosave = async () => { try { const f = await saveActive(); return `\n(saved to ${rel(p, f)})`; } catch (e) { return `\n(autosave failed: ${e.message})`; } };
+    // Prázdný dokument, který FigCraft otevře sám, se použije: dřív vedle návrhu zůstávala prázdná karta „Untitled“.
+    const freshDoc = async () => {
+      try {
+        const docs = await exec('doc.list'), doc = docs.length === 1 && docs[0].name === 'Untitled' && !docs[0].dirty ? await call('document.inspect', { depth: 2, outline: true }) : null;
+        if (doc?.pages?.length === 1 && !doc.pages[0].children?.length && !doc.pages[0].childCount) return null;
+      } catch { /* raději nový dokument */ }
+      return exec('file.new');
+    };
     switch (action) {
       case 'draft': {
         const name = safeName(body.name || 'Website concept').slice(0, 70);
-        await exec('file.new');
+        await freshDoc();
         const result = await exec('command.batch', { commands: draft, label: name });
         const file = await saveActive(path.join('design', `${name}-${randomUUID().slice(0, 8)}.figcraft`));
         const previews = await boardPreviews(p, draftFrames(draft, result));
@@ -530,7 +538,7 @@ function initDesign(o) {
       case 'new': {
         if (body.template) { const t = await exec('template.list'); if (Array.isArray(t) && !t.some((x) => x.id === String(body.template))) throw new Error(`unknown template "${body.template}". Templates: ${t.map((x) => x.id).join(', ')}; or leave template out for an empty document`); }
         names.clear();
-        const r = body.template ? await exec('file.newFromTemplate', { template: String(body.template), ...(body.name ? { name: String(body.name) } : {}) }) : await exec('file.new');
+        const r = body.template ? await exec('file.newFromTemplate', { template: String(body.template), ...(body.name ? { name: String(body.name) } : {}) }) : await freshDoc();
         // file.new jméno nebere → prázdný dokument s name uložit rovnou jako design/<name>.figcraft (dřív vždy Untitled)
         if (!body.template && body.name) {
           try { const f = await saveActive(path.join('design', safeName(String(body.name)) + '.figcraft')); return { text: out(r === undefined || r === null ? 'ok' : r) + `\n(saved to ${rel(p, f)})` }; } catch {}

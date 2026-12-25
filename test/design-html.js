@@ -18,6 +18,8 @@ app.whenReady().then(async () => {
     await w.webContents.executeJavaScript(`document.getElementById('f').src=${JSON.stringify(d.url())}`);
     const call = async (a, b = {}) => (await d.api(a, { dir: proj, ...b })).text, fails = (a, b, re) => assert.rejects(call(a, b), (e) => { assert(re.test(e.message), `${a}: ${e.message}`); return true; });
     await call('new', { name: 'zkouska' });
+    const docs = async () => JSON.parse(await call('status')).openDocuments; assert.strictEqual((await docs()).length, 1, 'první návrh použije prázdný dokument, žádná karta Untitled navíc');
+    await call('batch', { commands: [{ command: 'node.create', type: 'FRAME', name: 'Něco', width: 100, height: 100 }] }); await call('new', { name: 'druhy' }); assert.strictEqual((await docs()).length, 2, 'dokument, kde už něco je, se nepřepíše');
     // chyba FigCraftu musí dojít celá (dřív undefined → „ok“)
     await fails('run', { command: 'node.create', params: { type: 'frame', props: { nesmysl: 1 } } }, /nesmysl/);
     await fails('raw', { method: 'document.deleteLayersByIds', params: {} }, /edit\.delete/);

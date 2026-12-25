@@ -52,7 +52,7 @@ OpenCode volá hook před dekódováním argumentů schématem (`oc:packages/ope
 1. `fixArgs(input.tool, output.args)` (kapitola 6.1).
 2. Při `many`: `stepCalls[sid] += 1`. Byly-li opravy, log `args`.
 3. Poslední model relace má `providerID === 'czek-local'` a nástroj je `task` nebo `web_ai`: výjimka `This tool uses another AI model. Continue with the selected local model and the available tools.` (`src/guard/index.mjs:786` «throw new Error('This tool uses another AI model.»).
-4. Plátno: `canvasDue[sid]` existuje, `reminded` je nepravda, nástroj je `write`, `edit`, `apply_patch` nebo `site_start`, a buď jde o `site_start`, nebo `filePath || file_path || patchText` odpovídá `/\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i`. Nastaví `reminded = true` (jen jednou) a vyhodí (`src/guard/index.mjs:794` «throw new Error('Before coding, use design draft», 383 znaků): `Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.`
+4. Plátno: `canvasDue[sid]` existuje, `reminded` je nepravda, nástroj je `write`, `edit`, `apply_patch` nebo `site_start`, a buď jde o `site_start`, nebo `filePath || file_path || patchText` odpovídá `/\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i`. Nastaví `reminded = true` (jen jednou) a vyhodí (`src/guard/index.mjs:794` «throw new Error('czek-ai: Before coding, use design draft», 383 znaků): `Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.`
 5. Pro `edit`, `write`, `multiedit` při `opts.autoCheck !== false`: `compilerBeforeSeen = true` a `compilerTurn = broken.turn(sid)` (`src/guard/index.mjs:798` «const compilerTurn = compilerEdit ? broken.turn»).
 6. Pro `edit`: `fixEdit(output.args, ctx.directory)` (kapitola 6.3); při úspěchu log `edit-fix`. Úplně nakonec háčku: `replaceAll: true` a v `newString` je `$$`, `$&`, `` $` `` nebo `$'` → tato `$` se zdvojí, protože OpenCode zapisuje přes JS `replaceAll` a vyložil by je jako náhradní vzory (`oc:packages/opencode/src/tool/edit.ts:715`). Po provedení se do historie zprávy vrátí původní text modelu.
 7. `pending.set(…, {args, compilerTurn, widened: null, editFix: editFix?.note})`.
@@ -411,9 +411,9 @@ NOTE: look only takes a picture. Nothing was clicked, typed or opened, so this s
 
 ### 6.11 launch.mjs: appka a dev server na pozadí
 
-`backgroundize(command, {session, cwd, waitS})` (`src/guard/launch.mjs:198` «export function backgroundize(command, o = {}) {») vrací `{command, log, note}` nebo `null`. Vypnutí: `opts.background === false` (vypne i `releaseLocks`).
+`backgroundize(command, {session, cwd, waitS})` (`src/guard/launch.mjs:209` «export function backgroundize(command, o = {}) {») vrací `{command, log, note}` nebo `null`. Vypnutí: `opts.background === false` (vypne i `releaseLocks`). Složky `czek-run` a `czek-out` povolí v `external_directory` hook `config` (`allowOwnDirs`, `src/guard/launch.mjs:157` «export function allowOwnDirs(cfg, tmp = os.tmpdir()) {»); textové pravidlo uživatele (`permission` nebo `external_directory` jako řetězec) zůstane beze změny.
 
-**Je příkaz dlouho běžící** `isLongRunning` (`src/guard/launch.mjs:183` «export function isLongRunning(command) {»):
+**Je příkaz dlouho běžící** `isLongRunning` (`src/guard/launch.mjs:194` «export function isLongRunning(command) {»):
 1. Prázdný nebo obsahuje `czek-run/` → ne.
 2. `findLaunch` najde `.exe` → ano.
 3. Žádný výraz z `LONG` neodpovídá → ne. `LONG`:
@@ -432,7 +432,7 @@ NOTE: look only takes a picture. Nothing was clicked, typed or opened, so this s
 
 **Přepis.** `sess` = prvních 10 hex znaků SHA-1 relace (`'x'` bez relace), `key` = totéž z `cwd + '|' + BODY` bez přesměrování výstupu a se zredukovanými mezerami (`npm run dev` a `npm run dev > dev.log` je tentýž server). `DIR` = `<os.tmpdir()>/czek-run`; `LOG` = `DIR/sess-key-YYYY-MM-DDTHH-MM-SS.log`; `PID` = `DIR/sess-key.pid`. `BODY`: když je nalezena appka a příkaz neodpovídá `LONG`, `launchBody` (příkaz uříznutý na konci části s appkou, bez neuzavřených `(` a koncového `&`); jinak celý příkaz bez koncového `&`. `cargoRun` = `BODY` odpovídá `cargo run`; `exe` = ne `cargoRun`, appka nalezena a `BODY` neodpovídá `LONG`. Čekání `waitS`: `cargo run` 25 s, appka 6 s, ostatní 15 s. `READY` (`grep -qiE`, u appky se nepoužije): pro `cargo run` `'Running `'`, jinak `'ready|listening|localhost:|127\.0\.0\.1:|Local:|started server|compiled'`.
 
-Výsledný skript (řádky spojené `\n`; v uvozovkách `'…'` jsou cesty, `src/guard/launch.mjs:222` «const lines = [»):
+Výsledný skript (řádky spojené `\n`; v uvozovkách `'…'` jsou cesty, `src/guard/launch.mjs:233` «const lines = [»):
 ```
 <ukončení nahrazených>
 ( BODY
@@ -450,7 +450,7 @@ echo "--- posledních 60 řádků výstupu:"; tail -n 60 'LOG' 2>/dev/null
 2. příkaz sestavuje nebo spouští appku (`APP_BUILD`, `npm run build` desktopového projektu, další spuštění appky) → jen appky stejného projektu (stejná, nadřazená nebo podřízená složka; neznámá složka = raději ukončit);
 3. jinak nic: `mv poznamky.md docs/` běžící dev server nechá být.
 
-`killPids` (`src/guard/launch.mjs:173` «const killPids = (files) =>») je funkce `czek_kill` (`src/guard/launch.mjs:159` «const KILL_FN = [») a smyčka přes tyto soubory:
+`killPids` (`src/guard/launch.mjs:184` «const killPids = (files) =>») je funkce `czek_kill` (`src/guard/launch.mjs:170` «const KILL_FN = [») a smyčka přes tyto soubory:
 ```
 czek_kill() {
   local p="${1%%:*}" w0="${1##*:}" all chg c w
@@ -465,14 +465,14 @@ czek_kill() {
 for f in 'PID1' 'PID2' …; do [ -f "$f" ] && czek_kill "$(cat "$f")"; rm -f "$f"; done
 ```
 
-**Poznámka k výstupu** (`bg.note`, `src/guard/launch.mjs:233` «const note = `czek-guard ran this long-running»):
+**Poznámka k výstupu** (`bg.note`, `src/guard/launch.mjs:244` «const note = `czek-guard ran this long-running»):
 ```
 czek-guard ran this long-running command in the background so the bash tool does not hang until its timeout (OpenCode on Windows waits for background processes, and a timeout kills the app). It keeps running; its full output is in LOG (check with: tail -n 80 "LOG"). Running the same command in the same folder again replaces it; a desktop app is also stopped before its project is rebuilt or relaunched and before .exe/.dll or build output files are copied, moved or deleted, so they are never locked. Other dev servers keep running. Do not run it again just to see output.
 ```
 
-**Před buildem** `releaseLocks` (`src/guard/launch.mjs:238` «export function releaseLocks(command, o = {}) {»): příkaz není prázdný, neobsahuje `czek-run/` a `lockHolders` vrátí aspoň jeden existující PID soubor → vrátí `killPids` + `\n` + příkaz.
+**Před buildem** `releaseLocks` (`src/guard/launch.mjs:249` «export function releaseLocks(command, o = {}) {»): příkaz není prázdný, neobsahuje `czek-run/` a `lockHolders` vrátí aspoň jeden existující PID soubor → vrátí `killPids` + `\n` + příkaz.
 
-**Úklid** `pruneLogs` (`src/guard/launch.mjs:246` «export function pruneLogs() {»): při startu pluginu smaže v `DIR` soubory starší než 2 × 86400e3 ms.
+**Úklid** `pruneLogs` (`src/guard/launch.mjs:257` «export function pruneLogs() {»): při startu pluginu smaže v `DIR` soubory starší než 2 × 86400e3 ms.
 
 ### 6.12 search.mjs: glob a grep přes ripgrep
 
@@ -556,7 +556,7 @@ Jinak: `czek-guard ran \`L\` after this edit (CHECKNOTE). N errors remain:\n` (u
 
 ### 6.14 big-dir.mjs a big-dir.cjs: vypnutí snímků složky
 
-Vstup: `noSnapshot(cfg, dir)` z `config` hooku (`src/guard/index.mjs:514` «config: async (cfg) => { try { if (noSnapshot(cfg,»). Pokud je `cfg.snapshot` již nastaven (volba uživatele) nebo `CZEK_BIGDIR=0`, nic. Jinak `dirNeedsNoSnapshot(dir)`; pokud ano, `cfg.snapshot = false` (`src/guard/big-dir.mjs:5-10` «export function noSnapshot(cfg, dir) {»). Snímky jsou funkce OpenCode, která před a po každém kroku volá git nad složkou.
+Vstup: `noSnapshot(cfg, dir)` z `config` hooku (`src/guard/index.mjs:514` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg,»). Pokud je `cfg.snapshot` již nastaven (volba uživatele) nebo `CZEK_BIGDIR=0`, nic. Jinak `dirNeedsNoSnapshot(dir)`; pokud ano, `cfg.snapshot = false` (`src/guard/big-dir.mjs:5-10` «export function noSnapshot(cfg, dir) {»). Snímky jsou funkce OpenCode, která před a po každém kroku volá git nad složkou.
 
 Podmínky `dirNeedsNoSnapshot(dir, home)` (`src/guard/big-dir.cjs:69-71` «function dirNeedsNoSnapshot(dir, home = os.homedir»), platí logické NEBO:
 1. `homeInGit` (`src/guard/big-dir.cjs:18-23` «function homeInGit(home = os.homedir()) {»): domovská složka nebo kterýkoli její nadřazený adresář obsahuje `.git`.
@@ -640,12 +640,12 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | cache složek | 30000 / 300 | ms / položky | `desktopRoot` | `src/guard/desktop.mjs:22` «hit.at < 30000» |
 | hloubka hledání kořene | 9 | úrovně | `desktopRoot` | `src/guard/desktop.mjs:24` «for (let i = 0; i < 9 && !r; i++)» |
 | `desk.told` | 500 | položky | vymaže se celé | `src/guard/index.mjs:949` «if (desk.told.size > 500) desk.told.clear();» |
-| `WAIT` appka | 6 | s | čekání na spuštění `.exe` | `src/guard/launch.mjs:220` «const waitS = o.waitS ?? (cargoRun ? 25 : exe ? 6 : 15);» |
-| `WAIT` cargo run | 25 | s | čekání na log `Running` | `src/guard/launch.mjs:220` «cargoRun ? 25» |
-| `WAIT` ostatní | 15 | s | čekání na READY | `src/guard/launch.mjs:220` «exe ? 6 : 15» |
-| sleep po READY | 4 / 1 | s | cargo / ostatní | `src/guard/launch.mjs:229` «sleep ${cargoRun ? 4 : 1}» |
-| `tail` | 60 | řádky | konec logu v odpovědi | `src/guard/launch.mjs:231` «echo "--- posledních 60 řádků výstupu:"» |
-| stáří logů | 2 × 86400e3 | ms (2 dny) | smazání v `<tmp>/czek-run` | `src/guard/launch.mjs:251` «> 2 * 86400e3» |
+| `WAIT` appka | 6 | s | čekání na spuštění `.exe` | `src/guard/launch.mjs:231` «const waitS = o.waitS ?? (cargoRun ? 25 : exe ? 6 : 15);» |
+| `WAIT` cargo run | 25 | s | čekání na log `Running` | `src/guard/launch.mjs:231` «cargoRun ? 25» |
+| `WAIT` ostatní | 15 | s | čekání na READY | `src/guard/launch.mjs:231` «exe ? 6 : 15» |
+| sleep po READY | 4 / 1 | s | cargo / ostatní | `src/guard/launch.mjs:240` «sleep ${cargoRun ? 4 : 1}» |
+| `tail` | 60 | řádky | konec logu v odpovědi | `src/guard/launch.mjs:242` «echo "--- posledních 60 řádků výstupu:"» |
+| stáří logů | 2 × 86400e3 | ms (2 dny) | smazání v `<tmp>/czek-run` | `src/guard/launch.mjs:262` «> 2 * 86400e3» |
 | `LIMIT` (search) | 100 | výsledky | nejvýš výsledků glob a grep | `src/guard/search.mjs:15` «const LIMIT = 100;» |
 | `TIME_BUDGET_MS` | 15000 | ms | strop běžného hledání | `src/guard/search.mjs:16` «const TIME_BUDGET_MS = 15000;» |
 | `HUGE_BUDGET_MS` | 8000 | ms | strop velkého kořene | `src/guard/search.mjs:17` «const HUGE_BUDGET_MS = 8000;» |

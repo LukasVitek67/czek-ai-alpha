@@ -18,25 +18,25 @@ Appka má tři stavy směrování. Který nastane, rozhodne `syncOpencodeConfig`
 
 | Stav | Kdy | Kam jde OpenCode | Kotva |
 |---|---|---|---|
-| A. OmniRoute připraven | `omni.ready` a existuje `apiKey` | plugin OmniRoute → závodní proxy `raceUrl` → OmniRoute | `src/main.js:1590` «omniUrl: process.env.ZDARMA_TEST_PLUGIN_URL» |
-| B. Zahřívání přes klíč | `!omni.ready` a `omniWarming` a `settings.router !== 'zdarma'` | jako A, závod ale ohřívá přes záložní proxy | `src/main.js:1579` «const warmKey = !omni?.ready && omniWarming» |
-| C. Bez OmniRoute | ostatní (klíč nebo OmniRoute chybí) | provider `zdarma` → `http://127.0.0.1:<port>/v1` → `src/proxy.js` | `src/main.js:1613` «const r = opencode.writeConfig(proxy.port || settings.proxyP» |
+| A. OmniRoute připraven | `omni.ready` a existuje `apiKey` | plugin OmniRoute → závodní proxy `raceUrl` → OmniRoute | `src/main.js:1607` «omniUrl: process.env.ZDARMA_TEST_PLUGIN_URL» |
+| B. Zahřívání přes klíč | `!omni.ready` a `omniWarming` a `settings.router !== 'zdarma'` | jako A, závod ale ohřívá přes záložní proxy | `src/main.js:1596` «const warmKey = !omni?.ready && omniWarming» |
+| C. Bez OmniRoute | ostatní (klíč nebo OmniRoute chybí) | provider `zdarma` → `http://127.0.0.1:<port>/v1` → `src/proxy.js` | `src/main.js:1630` «const r = opencode.writeConfig(proxy.port || settings.proxyP» |
 
-Ve stavu C je `src/proxy.js` jediný uzel mezi OpenCode a poskytovateli. Stav B nastane jen s uloženým klíčem OmniRoute ze souboru `<data>/omniroute/zdarma-opencode.key` (`src/main.js:654` «'zdarma-opencode.key'»). Rychlý start se zapne, když `settings.fastStart !== false`, existuje klíč, `findOmni()`, mezipaměť katalogu pluginu a adresa závodu se rovná `settings.warmUrl`, a proxy běží nebo je port obsazený (`src/main.js:661` «if (settings.fastStart !== false && key && findOmni()», `src/main.js:663` «if (st.running || proxy.portBusy) {»).
+Ve stavu C je `src/proxy.js` jediný uzel mezi OpenCode a poskytovateli. Stav B nastane jen s uloženým klíčem OmniRoute ze souboru `<data>/omniroute/zdarma-opencode.key` (`src/main.js:654` «'zdarma-opencode.key'»). Rychlý start se zapne, když `settings.fastStart !== false`, existuje klíč, `findOmni()`, mezipaměť katalogu pluginu a adresa závodu se rovná `settings.warmUrl`, a proxy běží nebo je port obsazený (`src/main.js:678` «if (settings.fastStart !== false && key && findOmni()», `src/main.js:680` «if (st.running || proxy.portBusy) {»).
 
-Ve stavu A dostává `proxy.js` požadavek jen od klienta, který má jeho adresu z dřívějška. Vlastní dotazy appky (mimo agenta) jdou na `raceUrl`, když je `omni.ready && raceUrl`, jinak na záložní proxy, kterou si v případě potřeby samy spustí (`src/main.js:2639` «else if (omni?.ready && raceUrl) {», `src/main.js:2645` «if (!proxy.server) await startProxy({ fallbackPort: true });»). Předaný objekt `omni` se čte živě (`src/main.js:1023` «omni: () => (omni?.ready ? omni : null),»).
+Ve stavu A dostává `proxy.js` požadavek jen od klienta, který má jeho adresu z dřívějška. Vlastní dotazy appky (mimo agenta) jdou na `raceUrl`, když je `omni.ready && raceUrl`, jinak na záložní proxy, kterou si v případě potřeby samy spustí (`src/main.js:2657` «else if (omni?.ready && raceUrl) {», `src/main.js:2663` «if (!proxy.server) await startProxy({ fallbackPort: true });»). Předaný objekt `omni` se čte živě (`src/main.js:1040` «omni: () => (omni?.ready ? omni : null),»).
 
 Závodní proxy (`createRaceProxy`, port `RACE_PORT`) je nad touto cestou. Její `warm` vrací adresu `proxy.js`, pokud běží zahřívání OmniRoute (`src/main.js:603` «warm: () => (omniWarming && proxy.port ?»). Tím se záložní proxy stává cílem závodu během startu.
 
 Start proxy (`startProxy`, `src/main.js:1004–1059`):
 
-1. `settings.proxy === false` → proxy se nespustí (`src/main.js:1018` «if (settings.proxy === false) return proxyStatus();»).
-2. Port = `Number(settings.proxyPort) || DEFAULTS.proxyPort`; výchozí `4545` (`src/main.js:262` «proxyPort: 4545,»; `src/main.js:1019` «const port = Number(settings.proxyPort) || DEFAULTS.proxyPor»).
+1. `settings.proxy === false` → proxy se nespustí (`src/main.js:1035` «if (settings.proxy === false) return proxyStatus();»).
+2. Port = `Number(settings.proxyPort) || DEFAULTS.proxyPort`; výchozí `4545` (`src/main.js:262` «proxyPort: 4545,»; `src/main.js:1036` «const port = Number(settings.proxyPort) || DEFAULTS.proxyPor»).
 3. `createProxy(...)`, pak `listen(server, port)`; naslouchá jen na `127.0.0.1` (`src/proxy.js:870` «server.listen(port, '127.0.0.1');»).
-0. `startProxy` nejdřív zastaví běžící proxy a vynuluje `proxy.error`, `portBusy`, `note` (`src/main.js:1014` «await stopProxy();»).
-4. Při `EADDRINUSE` a `fallbackPort`: zdraví `GET /health` na obsazeném portu; pokud je to `zdarma-proxy` se stejnou verzí, proxy se „půjčí“ (nespustí se nová); jinak se naslouchá na portu `0` (`src/main.js:1055` «const same = h?.name === 'zdarma-proxy' && h.version === VER», `src/main.js:1058` «proxy.port = await listen(server, 0);»).
+0. `startProxy` nejdřív zastaví běžící proxy a vynuluje `proxy.error`, `portBusy`, `note` (`src/main.js:1031` «await stopProxy();»).
+4. Při `EADDRINUSE` a `fallbackPort`: zdraví `GET /health` na obsazeném portu; pokud je to `zdarma-proxy` se stejnou verzí, proxy se „půjčí“ (nespustí se nová); jinak se naslouchá na portu `0` (`src/main.js:1072` «const same = h?.name === 'zdarma-proxy' && h.version === VER», `src/main.js:1075` «proxy.port = await listen(server, 0);»).
 
-Pokud proxy nenaběhla a OmniRoute není připraven, start appky hlásí chybu (`src/main.js:2016` «if (!st.running && !proxy.portBusy) throw new Error(`Proxy s»).
+Pokud proxy nenaběhla a OmniRoute není připraven, start appky hlásí chybu (`src/main.js:2034` «if (!st.running && !proxy.portBusy) throw new Error(`Proxy s»).
 
 ---
 
@@ -237,7 +237,7 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 
 ### 3.1 Registr modelů (`ModelRegistry` v `src/agent.js`)
 
-Instance v appce dostává `cacheFile = <data>/provider-models.json` (`src/main.js:919` «const registry = new ModelRegistry(»).
+Instance v appce dostává `cacheFile = <data>/provider-models.json` (`src/main.js:936` «const registry = new ModelRegistry(»).
 
 1. `providers()` = `PROVIDERS` + vlastní z `settings.customProviders` s `id` a `baseUrl`. Klíč = `settings.providers[id].key`, jinak klíč vlastního poskytovatele, jinak proměnná prostředí `<ID velkými>_API_KEY`; `enabled = cfg.enabled !== false` (`src/agent.js:42` «const envKey = process.env[`${p.id.toUpperCase()}_API_KEY`]»).
 2. `list(force)`: bez `force` vrací mezipaměť mladší 10 minut a sdílí rozběhnuté stahování `this.listing` (`src/agent.js:71` «Date.now() - this.cacheAt < 10 * 60 * 1000»). `invalidate()` mezipaměť zahodí.
@@ -257,14 +257,14 @@ Stav registru jen v paměti procesu: `cooldown` (klíč → `{until, reason}`, p
 
 - Klíče jsou v `settings.providers[id].key` a `settings.customProviders[].key`. Na disku je `enc:` + base64 z Electron `safeStorage`; bez dostupného šifrování se klíč uloží čitelně a jednou se zapíše varování do logu (`src/main.js:317` «if (safeStorage.isEncryptionAvailable()) return 'enc:'»). `loadSettings` doplňuje klíče i ze starší datové složky `Zdarma` (`src/main.js:357` «const s = { ...DEFAULTS, ...(oldRaw || {}), ...raw };»).
 - Každý `saveSettings()` naplánuje synchronizaci OmniRoute, zapíše soubor klíčů (`writeKeysFile`) a naplánuje synchronizaci trezoru (`src/main.js:389` «writeKeysFile();», `src/main.js:390` «scheduleVaultSync();»).
-- Při startu: `syncKeysFile()`, pak `runVaultSync('start')` (je-li kód), pak `importOpencodeKeys()` (`src/main.js:4354` «syncKeysFile(); // klíče z private/keys.json»).
-- `importOpencodeKeys`: z `auth.json` OpenCode (`XDG_DATA_HOME` nebo `~/.local/share`, složka `opencode`) převezme záznamy `type === 'api'` pro `zai`, `groq`, `mistral`, `openrouter`, `cerebras`, `google` (→ `gemini`), `nvidia`, `huggingface`, jen kde appka klíč nemá; `zai-coding-plan` se přeskakuje (`src/main.js:3297` «const OC_PROVIDER_MAP = {»). Poskytovatelé OpenCode, jejichž klíč appka má, se předávají zápisu konfigurace jako `routed`, pokud `settings.ocDirectProviders !== true`.
-- Cesta k souboru klíčů: `CZEK_KEYS_FILE` → `settings.keysFile` → s `ZDARMA_USER_DATA` žádná → jednou za běh `findRepoFile()` (`src/main.js:3435` «if (process.env.CZEK_KEYS_FILE) return»). Příkazová řádka `--keys-file=…` nastaví `settings.keysFile`.
+- Při startu: `syncKeysFile()`, pak `runVaultSync('start')` (je-li kód), pak `importOpencodeKeys()` (`src/main.js:4376` «syncKeysFile(); // klíče z private/keys.json»).
+- `importOpencodeKeys`: z `auth.json` OpenCode (`XDG_DATA_HOME` nebo `~/.local/share`, složka `opencode`) převezme záznamy `type === 'api'` pro `zai`, `groq`, `mistral`, `openrouter`, `cerebras`, `google` (→ `gemini`), `nvidia`, `huggingface`, jen kde appka klíč nemá; `zai-coding-plan` se přeskakuje (`src/main.js:3316` «const OC_PROVIDER_MAP = {»). Poskytovatelé OpenCode, jejichž klíč appka má, se předávají zápisu konfigurace jako `routed`, pokud `settings.ocDirectProviders !== true`.
+- Cesta k souboru klíčů: `CZEK_KEYS_FILE` → `settings.keysFile` → s `ZDARMA_USER_DATA` žádná → jednou za běh `findRepoFile()` (`src/main.js:3454` «if (process.env.CZEK_KEYS_FILE) return»). Příkazová řádka `--keys-file=…` nastaví `settings.keysFile`.
 - `toExport` bere jen neprázdné klíče; vlastní poskytovatele s `key` nebo `baseUrl`; tvar `{format: 'czek-ai-keys', version: 1, providers: {id: klíč}, customProviders}` (`src/keysync.js:17` «const customProviders = (settings.customProviders || [])»).
 - `mergeObject` doplňuje jen chybějící (hodnota se ořízne `trim`); vlastní poskytovatel se shoduje podle `id` nebo `baseUrl` a doplní se celý, nebo jen jeho klíč (`src/keysync.js:54` «if (p.key) continue;»).
 - `write` zapisuje jen při změně proti souboru (bez `updatedAt`), přes `.tmp` a `rename`, čitelně s odsazením 2 (`src/keysync.js:29` «function write(file, settings) {»).
 - `findRepoFile(roots)` hledá do hloubky 3 v `Desktop`, `OneDrive/Desktop`, `Documents`, `OneDrive/Documents`, domovské složce, `source/repos`, `code`; bere jen složku s `package.json` `name: "czek-ai"`, `.git` a existujícím `private/keys.json`; přeskakuje tečkované, `node_modules`, `AppData`, `dist`, `Windows`, `Program Files*` (`src/keysync.js:83` «if (isRepo(d) && fs.existsSync(»). Soubor se sám nezakládá.
-- Kontrola klíčů přes OmniRoute (`runKeyHealth`) běží 2 minuty po startu a pak každých 30 minut; bez připraveného OmniRoute nedělá nic (`src/main.js:3336` «setInterval(() => runKeyHealth(true), 30 * 60e3);»).
+- Kontrola klíčů přes OmniRoute (`runKeyHealth`) běží 2 minuty po startu a pak každých 30 minut; bez připraveného OmniRoute nedělá nic (`src/main.js:3355` «setInterval(() => runKeyHealth(true), 30 * 60e3);»).
 
 ### 3.3 Trezor klíčů (`src/keyVault.js`)
 
@@ -274,7 +274,7 @@ Stav registru jen v paměti procesu: `cooldown` (klíč → `{until, reason}`, p
 - `seal`: AES-256-GCM, IV 12 B; base64 z JSON `{v: 1, iv, tag, ct}` (hodnoty base64). `open` odmítne jiné `v` chybou `unknown format`.
 - Server: `POST {URL}/rest/v1/rpc/<jméno>` s hlavičkami `apikey` a `content-type`, strop 15 000 ms; `vault_put {p_id, p_token, p_blob}`, `vault_get {p_id}`, `vault_delete {p_id, p_token}` (`src/keyVault.js:57` «/rest/v1/rpc/${name}»). Chyba: `forbidden`, `rate limit`, `no server` (zpráva + status odpovídá `/Could not find the function|PGRST202|404/`), jinak prvních 200 znaků.
 - `push` šifruje `toExport` + `at`. `pull` vrací `{found, imported, rev, count}`. `sync`: stáhne, doplní, a když se `providers` a `customProviders` (porovnání `JSON.stringify`) liší od vzdálených a lokálně něco je, nahraje (`src/keyVault.js:94` «if (!same && (Object.keys(mine.providers).length»).
-- V `main.js`: synchronizace po změně klíčů s prodlevou 2500 ms; s `ZDARMA_USER_DATA` jen s `CZEK_VAULT_URL` (`src/main.js:3352` «vaultTimer = setTimeout(() => runVaultSync('změna klíčů')»). Připojení (`vault:join`) stáhne a hned nahraje sjednocení; odpojení s `wipe` smaže schránku na serveru.
+- V `main.js`: synchronizace po změně klíčů s prodlevou 2500 ms; s `ZDARMA_USER_DATA` jen s `CZEK_VAULT_URL` (`src/main.js:3371` «vaultTimer = setTimeout(() => runVaultSync('změna klíčů')»). Připojení (`vault:join`) stáhne a hned nahraje sjednocení; odpojení s `wipe` smaže schránku na serveru.
 - Bez serveru `toFile`/`fromFile`, formát `{format: 'czek-ai-key-vault', v: 1, blob}`; cizí formát vyhodí `not a czek-ai key file`.
 
 ### 3.4 Chat poskytovatelé s vlastním klíčem (`src/chatProviders.js`)
@@ -537,9 +537,9 @@ Stav C (OmniRoute není připraven):
 4. `chatInner` (oddíl 4.4): `viaOmni` se nespustí (`eng` je `null`), `candidates` z registru, smyčka pokusů, chlazení, textový režim, cap učení.
 5. Odpověď OpenCode. Nic se neposílá na OmniRoute.
 
-Zápis do konfigurace předem odstraní z `enabled_providers` identifikátory `czek-local`, `czek-puter` a `czek-free-llm-router` (`src/opencode.js:875` «const generated = new Set([localId,»).
+Zápis do konfigurace předem odstraní z `enabled_providers` identifikátory `czek-local`, `czek-puter` a `czek-free-llm-router` (`src/opencode.js:876` «const generated = new Set([localId,»).
 
-Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závodní proxy posílá dotazy na `proxy.js`, dokud OmniRoute nenaběhne (`src/main.js:603` «warm: () => (omniWarming && proxy.port ?»). Po naběhnutí se konfigurace přepíše jen tehdy, když se změnil klíč (`src/main.js:672` «if (now && now !== key) await refreshOpencodeModels();»).
+Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závodní proxy posílá dotazy na `proxy.js`, dokud OmniRoute nenaběhne (`src/main.js:603` «warm: () => (omniWarming && proxy.port ?»). Po naběhnutí se konfigurace přepíše jen tehdy, když se změnil klíč (`src/main.js:689` «if (now && now !== key) await refreshOpencodeModels();»).
 
 ---
 
@@ -557,7 +557,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 - `isRunning`: `GET /v1/models` s limitem 450 ms, stav 200 nebo 401 znamená běží (`src/freellmGateway.js:30–36`).
 - `start`: pokud běží, nic (`src/freellmGateway.js:53`). Jinak `spawn` bez okna (`src/freellmGateway.js:61–67`), čeká se nejvýš `waitMs` = 8000 ms (`src/freellmGateway.js:85`), kontrola každých 350 ms (`src/freellmGateway.js:90`).
 - `stop` ukončí jen proces, který spustila appka (`src/freellmGateway.js:95–101`).
-- Při startu appky se spouští po 800 ms (`src/main.js:4317` «setTimeout(() => freellmGateway.start»).
+- Při startu appky se spouští po 800 ms (`src/main.js:4339` «setTimeout(() => freellmGateway.start»).
 - Vlastní požadavky na FreeLLMAPI jdou jako běžný poskytovatel `freellmapi` přes registr (`src/providers.js:789–810`).
 
 ### 6.3 Strata (`src/localStrata.js`, poskytovatel `czek-local`)
@@ -574,7 +574,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 - `stop`: bez portu nic; `launch --status` (30 s), bez `running` nic; `launch --stop` (45 s); pokud model stále odpovídá, `Strata is still running.`.
 - `modelAt`: port 1024–65535, klíč `/^[a-f0-9]{64}$/`, `GET /v1/models` s `Bearer`, 2000 ms, `data[0].id` o 1–160 znacích.
 - `operation(op)`: `status`, `install`, `plan`, `start`, `stop`; současná druhá operace → `A Strata operation is already in progress.`; neznámá → `Unknown Strata operation.`.
-- `provider()` vrátí blok jen s instalací, `options`, `id`, platným klíčem a portem: `name: 'Local AI'`, `baseURL http://127.0.0.1:<port>/v1`, `apiKey {env:CZEK_STRATA_LOCAL_KEY}`, `timeout` 15 min, model `Qwen 3.6|4 35B · Strata`, `tool_call: true`, `attachment` a obraz podle `vision`, `limit.output = min(8192, floor(context/4))` (`src/localStrata.js:211` «limit: { context: value.options.context, output»). Proměnnou s klíčem nastavuje `syncOpencodeConfig`; blok jde do OpenCode přímo, ne přes proxy (`src/main.js:1565` «const localProvider = local?.config;»).
+- `provider()` vrátí blok jen s instalací, `options`, `id`, platným klíčem a portem: `name: 'Local AI'`, `baseURL http://127.0.0.1:<port>/v1`, `apiKey {env:CZEK_STRATA_LOCAL_KEY}`, `timeout` 15 min, model `Qwen 3.6|4 35B · Strata`, `tool_call: true`, `attachment` a obraz podle `vision`, `limit.output = min(8192, floor(context/4))` (`src/localStrata.js:211` «limit: { context: value.options.context, output»). Proměnnou s klíčem nastavuje `syncOpencodeConfig`; blok jde do OpenCode přímo, ne přes proxy (`src/main.js:1582` «const localProvider = local?.config;»).
 
 ### 6.4 Lokální Qwen v nastavení (`src/localQwen.js`, `src/localQwenPresets.js`)
 
@@ -646,7 +646,7 @@ Tvar: `## Objective`, `## Important Details`, `## Work State` (`### Completed`, 
 
 ### 6.7 Záznamy a diagnostika (`src/diagnostics.js`)
 
-- `traceWriter(dir)` připisuje JSONL do `requests.jsonl`; nad 8 MiB se soubor přejmenuje na `.1`; chyby zápisu polyká (`src/diagnostics.js:12` «function traceWriter(dir) {»). Proxy záznam se sem píše a zároveň do živého záznamu (`src/main.js:1025` «(traceWrite ||= diag.traceWriter(DIAG_DIR()))(rec);»).
+- `traceWriter(dir)` připisuje JSONL do `requests.jsonl`; nad 8 MiB se soubor přejmenuje na `.1`; chyby zápisu polyká (`src/diagnostics.js:12` «function traceWriter(dir) {»). Proxy záznam se sem píše a zároveň do živého záznamu (`src/main.js:1042` «(traceWrite ||= diag.traceWriter(DIAG_DIR()))(rec);»).
 - `readTrace(dir, 300)` čte nejvýš poslední 2 MiB. `modelStats` počítá za 24 h po modelech požadavky, úspěchy, medián ms, tokeny, nástroje, špatné a opravené argumenty, chyby (80 znaků) a tierlisty.
 - `tailFile(file, 120, 256 KiB)`, `jsonlWriter(file, maxBytes)` (přidá `t`, rotace na `.1`), `readJsonl(file, 100, 4 MiB)`, `cut(s, n)` → `…(+zbytek)`, `sizeOf` rekurzivně.
 - `omniErrors(file, 60)`: z posledních 2000 řádků (1 MiB) logu jen `level >= 40` (≥ 50 `error`, jinak `warn`), bez `/checkpoint|Evict(ing|ed) idle limiter/i`; zpráva 300 znaků.
@@ -677,17 +677,17 @@ Rozdělení podle skutečného volání v kódu. „Proxy“ = `src/proxy.js`; �
 | `src/proxy.js` | záložní proxy, výběr, volání, chyby | ano (stav C a cíl závodu při zahřívání) | `src/main.js:19` «const { createProxy, listen } = require('./proxy');» |
 | `src/llm.js` | `streamChat`, `ProviderError`, klasifikace | ano (`proxy.js:7`) | `src/proxy.js:7` «const { streamChat, ProviderError, addToolCallDeltas, finish» |
 | `src/horde.js` | AI Horde (seznam i chat) | ano, jen pro `kind: 'horde'` | `src/proxy.js:303` «if (isHorde) {» |
-| `src/chatProviders.js` | Puter a Free-LLM Router v chatu | ne přes proxy: přímo z OpenCode | `src/main.js:1566` «const connectedProviders = chatProviders.configure(settings)» |
-| `src/localStrata.js` | lokální Strata, provider `czek-local` | ne přes proxy: přímo z OpenCode | `src/opencode.js:874` «const localId = require('./localStrata').PROVIDER;» |
-| `src/freellmGateway.js` | spuštění binárky FreeLLMAPI | jen spuštění; požadavky jdou přes registr | `src/main.js:3185` «const freellmGateway = require('./freellmGateway');» |
-| `src/localQwen.js` | lokální Qwen v nastavení | ne (IPC z okna nastavení) | `src/main.js:2977` «return await require('./localQwen').askLocalQwen(runtime, mo» |
+| `src/chatProviders.js` | Puter a Free-LLM Router v chatu | ne přes proxy: přímo z OpenCode | `src/main.js:1583` «const connectedProviders = chatProviders.configure(settings)» |
+| `src/localStrata.js` | lokální Strata, provider `czek-local` | ne přes proxy: přímo z OpenCode | `src/opencode.js:875` «const localId = require('./localStrata').PROVIDER;» |
+| `src/freellmGateway.js` | spuštění binárky FreeLLMAPI | jen spuštění; požadavky jdou přes registr | `src/main.js:3204` «const freellmGateway = require('./freellmGateway');» |
+| `src/localQwen.js` | lokální Qwen v nastavení | ne (IPC z okna nastavení) | `src/main.js:2995` «return await require('./localQwen').askLocalQwen(runtime, mo» |
 | `src/localQwenPresets.js` | předvolby portů a ID modelů | ne (jen `localQwen.js`) | `src/localQwen.js:4` «const { forRuntime, requestTimeoutMs } = require('./localQwe» |
 | `src/localSummary.js` | shrnutí historie bez modelu | ano na cestě přes závodní proxy (odpovídá místo modelu) | `src/race.js:19` «const localSummary = require('./localSummary');» |
-| `src/keyVault.js` | sdílení klíčů přes trezor | ne (nastavení a synchronizace) | `src/main.js:3342` «const keyVault = require('./keyVault');» |
-| `src/keysync.js` | soubor klíčů v soukromém repu, doplnění při startu | ne (nastavení a start) | `src/main.js:3338` «const keysync = require('./keysync');» |
+| `src/keyVault.js` | sdílení klíčů přes trezor | ne (nastavení a synchronizace) | `src/main.js:3361` «const keyVault = require('./keyVault');» |
+| `src/keysync.js` | soubor klíčů v soukromém repu, doplnění při startu | ne (nastavení a start) | `src/main.js:3357` «const keysync = require('./keysync');» |
 | `src/diagnostics.js` | zápis trasy a diagnostika | ne (nevstupuje do rozhodnutí; jen `main.js` předává zápisy) | `src/main.js:93` «const diag = require('./diagnostics');» |
 | `src/wizard.js` | průvodce klíči, počet klíčů | ne (UI; `keyed` pro hlášku závodu) | `src/main.js:610` «keyedCount: () => WIZARD.keyed(settings),» |
-| `src/rea.js` | příkaz `rea` v PATH a instalace | ne (jiná cesta, `/czek/rea`) | `src/main.js:3981` «if (settings.rea !== false) try { require('./rea').applyEnv(» |
+| `src/rea.js` | příkaz `rea` v PATH a instalace | ne (jiná cesta, `/czek/rea`) | `src/main.js:4003` «if (settings.rea !== false) try { require('./rea').applyEnv(» |
 | `src/guard/webai.mjs` | nástroj `web_ai` v guardu | ne přes proxy; jen když je `CZEK_WEBAIL_URL` | `src/guard/index.mjs:492` «if (opts.webai !== false && (process.env.CZEK_WEBAIL_URL ||» |
 
 Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/proxy.js` ani z přímé cesty modelu): `localQwen.js`, `localQwenPresets.js` (jen nastavení), `wizard.js` (UI), `diagnostics.js` (jen zápis), `keyVault.js`, `keysync.js` (jen synchronizace a start). Ostatní jsou v cestě jinou větví, jak je uvedeno.
@@ -798,7 +798,7 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | hloubka hledání repozitáře | 3 | úrovně | `findRepoFile` | `src/keysync.js:93` «const f = walk(r, 3);» |
 | port závodní proxy | 20 139 | port | výchozí, `CZEK_RACE_PORT` | `src/main.js:406` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 2013» |
 | výchozí port proxy | 4 545 | port | `proxyPort` | `src/main.js:262` «proxyPort: 4545,» |
-| odklad startu FreeLLMAPI | 800 | ms | `setTimeout` | `src/main.js:4317` «setTimeout(() => freellmGateway.start» |
+| odklad startu FreeLLMAPI | 800 | ms | `setTimeout` | `src/main.js:4339` «setTimeout(() => freellmGateway.start» |
 | mezipaměť registru | 600 000 | ms | platnost `list()` | `src/agent.js:71` «10 * 60 * 1000» |
 | `waitMs` registru | 2 500 | ms | čekání na poskytovatele se starým seznamem | `src/agent.js:28` «ZDARMA_LIST_WAIT_MS ?? opts.waitMs ?? 2500» |
 | pauza `rate` | 60 000 | ms | `cooldownFor` | `src/agent.js:458` «case 'rate': base = 60_000;» |
@@ -809,8 +809,8 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | pauza `timeout` | 900 000 | ms | `cooldownFor` | `src/agent.js:464` «case 'timeout': base = 15 * 60_000;» |
 | pauza ostatní | 300 000 | ms | `cooldownFor` | `src/agent.js:465` «default: base = 5 * 60_000;» |
 | strop `Retry-After` | 86 400 | s | horní mez z hlavičky | `src/agent.js:468` «24 * 3600) * 1000» |
-| prodleva synchronizace trezoru | 2 500 | ms | po změně klíčů | `src/main.js:3352` «runVaultSync('změna klíčů')» |
-| kontrola klíčů | 2, pak každých 30 | min | `runKeyHealth` | `src/main.js:3335` «runKeyHealth(true), 2 * 60e3» |
+| prodleva synchronizace trezoru | 2 500 | ms | po změně klíčů | `src/main.js:3371` «runVaultSync('změna klíčů')» |
+| kontrola klíčů | 2, pak každých 30 | min | `runKeyHealth` | `src/main.js:3354` «runKeyHealth(true), 2 * 60e3» |
 | timeout stažení Strata | 900 000 | ms | `download` | `src/releaseUpdate.js:115` «AbortSignal.timeout(15 * 60000)» |
 | `chunkTimeout` provideru `zdarma` | 600 000 | ms | konfigurace OpenCode | `src/opencode.js:310` «chunkTimeout: 600000,» |
 
@@ -820,8 +820,8 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 
 | proměnná nebo nastavení | efekt | kotva |
 |---|---|---|
-| `settings.proxy === false` | proxy se nespustí | `src/main.js:1018` «if (settings.proxy === false) return proxyStatus();» |
-| `settings.proxyPort` | port proxy (výchozí 4545) | `src/main.js:1019` «const port = Number(settings.proxyPort) || DEFAULTS.proxyPor» |
+| `settings.proxy === false` | proxy se nespustí | `src/main.js:1035` «if (settings.proxy === false) return proxyStatus();» |
+| `settings.proxyPort` | port proxy (výchozí 4545) | `src/main.js:1036` «const port = Number(settings.proxyPort) || DEFAULTS.proxyPor» |
 | `settings.fallback === false` | bez přepadu na další model; první kandidát (mimo `auto` a `auto-unfiltered`) jde i přes chlazení | `src/proxy.js:693` «settings.fallback === false)) && p && p.enabled) break;» |
 | `settings.reasoningEffort` | `'off'` nebo nepravda = bez přidání `reasoning_effort` | `src/proxy.js:626` «if (effort && effort !== 'off' && tools && DEEP_TIERS.has(re» |
 | `ZDARMA_SELF_WAIT_MS` | čekání na uvolnění modelu (20 s) | `src/proxy.js:16` «const SELF_WAIT_MS = Number(process.env.ZDARMA_SELF_WAIT_MS)» |
@@ -846,14 +846,14 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `ZDARMA_SUMMARY=model` | shrnutí historie dělá model | `src/race.js:607` «process.env.ZDARMA_SUMMARY !== 'model'» |
 | `CZEK_LESSONS=0` | bez poučení a bez snížené úrovně přemýšlení | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |
 | `CZEK_EVIDENCE_FILE` | jiný soubor měření pro `PROVEN` | `src/evidence.js:233` «process.env.CZEK_EVIDENCE_FILE» |
-| `CZEK_KEYS_FILE`, `--keys-file=` | cesta k souboru klíčů | `src/main.js:3435` «process.env.CZEK_KEYS_FILE» |
-| `ZDARMA_USER_DATA` | testovací profil: nehledá soubor klíčů, trezor jen s `CZEK_VAULT_URL` | `src/main.js:3348` «const vaultAllowed = () =>» |
-| `ZDARMA_SKIP_NET` | stav FreeLLMAPI bez dotazu na síť | `src/main.js:3210` «offline: !!process.env.ZDARMA_SKIP_NET» |
-| `XDG_DATA_HOME` | složka dat OpenCode (`auth.json`, `opencode.db`) | `src/main.js:3303` «process.env.XDG_DATA_HOME» |
-| `ZDARMA_TEST_PLUGIN_URL` | testy: adresa pro plugin | `src/main.js:1590` «process.env.ZDARMA_TEST_PLUGIN_URL» |
-| `ZDARMA_TEST_MODEL_URL` | testy: adresa vlastních dotazů appky | `src/main.js:2638` «process.env.ZDARMA_TEST_MODEL_URL» |
-| `settings.ocDirectProviders === true` | neskrývat v OpenCode poskytovatele, které má appka | `src/main.js:1597` «routed: settings.ocDirectProviders === true» |
-| `settings.fastStart === false` | bez rychlého startu | `src/main.js:661` «settings.fastStart !== false» |
+| `CZEK_KEYS_FILE`, `--keys-file=` | cesta k souboru klíčů | `src/main.js:3454` «process.env.CZEK_KEYS_FILE» |
+| `ZDARMA_USER_DATA` | testovací profil: nehledá soubor klíčů, trezor jen s `CZEK_VAULT_URL` | `src/main.js:3367` «const vaultAllowed = () =>» |
+| `ZDARMA_SKIP_NET` | stav FreeLLMAPI bez dotazu na síť | `src/main.js:3229` «offline: !!process.env.ZDARMA_SKIP_NET» |
+| `XDG_DATA_HOME` | složka dat OpenCode (`auth.json`, `opencode.db`) | `src/main.js:3322` «process.env.XDG_DATA_HOME» |
+| `ZDARMA_TEST_PLUGIN_URL` | testy: adresa pro plugin | `src/main.js:1607` «process.env.ZDARMA_TEST_PLUGIN_URL» |
+| `ZDARMA_TEST_MODEL_URL` | testy: adresa vlastních dotazů appky | `src/main.js:2656` «process.env.ZDARMA_TEST_MODEL_URL» |
+| `settings.ocDirectProviders === true` | neskrývat v OpenCode poskytovatele, které má appka | `src/main.js:1614` «routed: settings.ocDirectProviders === true» |
+| `settings.fastStart === false` | bez rychlého startu | `src/main.js:678` «settings.fastStart !== false» |
 | `settings.rea === false` | bez příkazu `rea` | `src/main.js:639` «if (settings.rea !== false)» |
 
 ## Zkouška vloženého klíče

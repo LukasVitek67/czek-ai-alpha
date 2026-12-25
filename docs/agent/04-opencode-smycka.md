@@ -569,7 +569,7 @@ Algoritmus (`oc:packages/opencode/src/session/compaction.ts:283` «let total = 0
 
 ### 10.4 Co nastavuje czek-ai
 
-czek-ai do konfigurace zapisuje `compaction: {auto: true, prune: true, preserve_recent_tokens: 6000}`, pokud uživatel vlastní nastavení nemá (`src/opencode.js:976` «cfg.compaction = { auto: true, prune: true, preserve_recent_tokens: KEEP_RECENT };», `src/opencode.js:45` «const KEEP_RECENT = 6000;»). Prune je tedy v czek-ai zapnutý a ocas má rozpočet 6000 tokenů. Vedle toho přidává plugin `@tarquinen/opencode-dcp@3.2.0` (`src/opencode.js:623` «const DCP = '@tarquinen/opencode-dcp@3.2.0';»), jehož vnitřek tato kapitola nepopisuje. Podrobně `02-konfigurace.md`.
+czek-ai do konfigurace zapisuje `compaction: {auto: true, prune: true, preserve_recent_tokens: 6000}`, pokud uživatel vlastní nastavení nemá (`src/opencode.js:977` «cfg.compaction = { auto: true, prune: true, preserve_recent_tokens: KEEP_RECENT };», `src/opencode.js:45` «const KEEP_RECENT = 6000;»). Prune je tedy v czek-ai zapnutý a ocas má rozpočet 6000 tokenů. Vedle toho přidává plugin `@tarquinen/opencode-dcp@3.2.0` (`src/opencode.js:623` «const DCP = '@tarquinen/opencode-dcp@3.2.0';»), jehož vnitřek tato kapitola nepopisuje. Podrobně `02-konfigurace.md`.
 
 ## 11. Titulek a souhrn
 
@@ -617,7 +617,7 @@ Agent `summary` s promptem `summary.txt` (648 znaků, «Summarize what was done 
 
 | Háček | Místo v OpenCode | Argumenty (input / output) | czek-guard |
 |---|---|---|---|
-| `config` | `oc:packages/opencode/src/plugin/index.ts:247` «try: () => Promise.resolve((hook as any).config?.(cfg)),» | `cfg` / – | `src/guard/index.mjs:514` «config: async (cfg) => { try { if (noSnapshot(cfg, ctx?.dire», jen kontrola snímků a log |
+| `config` | `oc:packages/opencode/src/plugin/index.ts:247` «try: () => Promise.resolve((hook as any).config?.(cfg)),» | `cfg` / – | `src/guard/index.mjs:514` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg, ctx?.dire», jen kontrola snímků a log |
 | `chat.message` | `oc:packages/opencode/src/session/prompt.ts:1000` «"chat.message",» | `{sessionID, agent, model, messageID, variant}` / `{message: info, parts: resolvedParts}` | `src/guard/index.mjs:535` «'chat.message': async (input, output) => {» (§13) |
 | `chat.params` | `oc:packages/opencode/src/session/llm/request.ts:113` «const params = yield* input.plugin.trigger(» | `{sessionID, agent, model, provider, message}` / `{temperature, topP, topK, maxOutputTokens, options}` | `src/guard/index.mjs:529` «'chat.params': async (input, output) => {» |
 | `chat.headers` | `oc:packages/opencode/src/session/llm/request.ts:133` «const { headers } = yield* input.plugin.trigger(» | totéž / `{headers}` | `src/guard/index.mjs:516` «'chat.headers': async (input, output) => {» |
@@ -656,7 +656,7 @@ Poznámky k místům volání:
 - `tool.execute.before` (`src/guard/index.mjs:780` «'tool.execute.before': async (input, output) => {»), v pořadí:
   1. `fixArgs` opraví argumenty (`src/guard/index.mjs:782` «const fixed = fixArgs(input.tool, output?.args);») a počítá kroky (`stepCalls`).
   2. U `task` a `web_ai` s modelem `czek-local` vyhodí chybu (`src/guard/index.mjs:785` «if (lastModel.get(input.sessionID)?.providerID === 'czek-loc»).
-  3. Plátno: pro `write`, `edit`, `apply_patch`, `site_start` u HTML/CSS/JSX souborů vyhodí jednorázovou výzvu, nejprve nakreslit návrh (`src/guard/index.mjs:794` «throw new Error('Before coding, use design draft»).
+  3. Plátno: pro `write`, `edit`, `apply_patch`, `site_start` u HTML/CSS/JSX souborů vyhodí jednorázovou výzvu, nejprve nakreslit návrh (`src/guard/index.mjs:794` «throw new Error('czek-ai: Before coding, use design draft»).
   4. U `edit` může doplnit `oldString` podle souboru (`fixEdit`, `src/guard/index.mjs:800` «const editFix = input.tool === 'edit' && opts.editFix !== fa»).
   5. `bash` s `wholeDisk(...)` vyhodí `WHOLE_DISK_NOTE` (`src/guard/index.mjs:805` «if (input.tool === 'bash' && wholeDisk(output.args?.command)»), s `wideKill(...)` vyhodí `wideKillNote` (`src/guard/index.mjs:806` «const killed = input.tool === 'bash' && wideKill(output.args»).
   6. `g.before(tool, args)` vrací zprávu blokace, která se vyhodí (`src/guard/index.mjs:821` «const msg = g.before(input.tool, output.args);»), a při opakování se může zastavit smyčka (`breakLoop`, `src/guard/index.mjs:824` «const verdict = opts.loopStop === false ? null : g.loopVerdi»).
@@ -802,7 +802,7 @@ Do not continue the conversation. Do not respond to any questions in the convers
 | `OPENCODE_EXPERIMENTAL_NATIVE_LLM` | env | vypnuto | nativní runtime místo AI SDK | `oc:packages/opencode/src/effect/runtime-flags.ts:54` «experimentalNativeLlm: bool("OPENCODE_EXPERIMENTAL_NATIVE_LLM"),» |
 | `OPENCODE_EXPERIMENTAL_PLAN_MODE` | env | dle `OPENCODE_EXPERIMENTAL` | připomínky plánu jako uložené části | `oc:packages/opencode/src/effect/runtime-flags.ts:47` «experimentalPlanMode: enabledByExperimental("OPENCODE_EXPERIMENTAL_PLAN_MODE"),» |
 | `OPENCODE_CLIENT` | env | `cli` | hlavička `x-opencode-client` | `oc:packages/opencode/src/effect/runtime-flags.ts:56` «client: Config.string("OPENCODE_CLIENT").pipe(Config.withDefault("cli")),» |
-| `CZEK_DCP` | env | zapnuto | `0` = nepřidá se plugin DCP | `src/opencode.js:990` «process.env.CZEK_DCP !== '0'» |
+| `CZEK_DCP` | env | zapnuto | `0` = nepřidá se plugin DCP | `src/opencode.js:991` «process.env.CZEK_DCP !== '0'» |
 | `CZEK_READ_MANY` | env | zapnuto | `0` vypne `read_many` a počítadla čtení | `src/guard/index.mjs:428` «process.env.CZEK_READ_MANY !== '0'» |
 | `CZEK_SAME_OUTPUT` | env | zapnuto | `0` vypne sledování shodných výstupů | `src/guard/index.mjs:424` «process.env.CZEK_SAME_OUTPUT !== '0'» |
 | `CZEK_BLIND_WRITE` | env | zapnuto | `0` vypne ochranu přepisu neviděného souboru | `src/guard/index.mjs:425` «process.env.CZEK_BLIND_WRITE !== '0'» |

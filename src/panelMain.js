@@ -36,7 +36,7 @@ function createPanel(app) {
 
   // běží na pozadí; při prvním spuštění OpenCode odpoví i za 40 s
   async function api(p) {
-    const r = await fetch(app.origin() + p, { signal: AbortSignal.timeout(120000) });
+    const r = await require('./ocGet').ocGet(app.origin() + p, 120000);
     if (!r.ok) throw new Error(`OpenCode ${r.status} ${p}`);
     return r.json();
   }
@@ -437,7 +437,7 @@ function createPanel(app) {
         app.saveSettings();
         app.webaiChanged?.(w);
         message = w.enabled
-          ? tx('Web AI is on. The agent gets the web_ai tool after the chat window restarts. Your prompts go to the web services, see the warning above.', 'Web AI je zapnuté. Agent dostane nástroj web_ai po restartu okna chatu. Zadání jde na web služby, viz varování výše.')
+          ? tx('Web AI is on. The agent gets the web_ai tool when you close the settings. Your prompts go to the web services, see the warning above.', 'Web AI je zapnuté. Agent dostane nástroj web_ai, až nastavení zavřeš. Zadání jde na web služby, viz varování výše.')
           : tx('Web AI is off, nothing is sent out.', 'Web AI je vypnuté, nic neodchází ven.');
       } else if (op === 'webaiLogin') {
         // Web AI (fáze 4): tlačítko Přihlásit – stránku služby otevře panel Prohlížeč (stejný trvalý profil jako

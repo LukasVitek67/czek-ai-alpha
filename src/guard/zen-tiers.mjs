@@ -36,7 +36,8 @@ export function zenTierRouter(client, enabled, aliases = {}) {
       }
       if (Date.now() >= expires) {
         try {
-          const result = await client?.config?.providers({ signal: AbortSignal.timeout(1500) });
+          // bez zrušení: zrušený první dotaz by složku nechal bez modelů (src/ocGet.js)
+          const result = await Promise.race([client?.config?.providers(), new Promise((_, no) => { setTimeout(no, 1500, new Error('timeout')).unref?.(); })]);
           catalog = result?.data?.providers?.find((p) => p.id === 'opencode')?.models;
           expires = Date.now() + (catalog ? 60000 : 10000);
         } catch { return null; }

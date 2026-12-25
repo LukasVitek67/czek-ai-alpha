@@ -14,6 +14,7 @@ const { ModelRegistry, Agent } = require('./agent');
 const { PROVIDERS, scoreModel, chatUrlOf } = require('./providers');
 const { streamChat } = require('./llm');
 const { keyKind, keyVerdict } = require('./keyTest');
+const { ocGet } = require('./ocGet');
 const horde = require('./horde');
 const { createProxy, listen } = require('./proxy');
 const opencode = require('./opencode');
@@ -1164,7 +1165,7 @@ async function crashRenderer() { // IT 36: recreate zmrazeného rendereru – cr
 }
 async function ocServerAlive(ms = 15000) { // pomalý start projektu (velká složka) odpovídá i 6 s – restart by jen uškodil
   if (!ocServer.url) return false;
-  try { const r = await fetch(ocServer.url.replace(/\/$/, '') + '/path', { signal: AbortSignal.timeout(ms) }); return r.ok; } catch { return false; }
+  try { const r = await ocGet(ocServer.url.replace(/\/$/, '') + '/path', ms); return r.ok; } catch { return false; }
 }
 function opencodeActivity() {
   return {
@@ -2032,7 +2033,7 @@ async function createOpencodeWindow() {
     const winRoot = /^[A-Za-z]:[\\/]?$/;
     if (dir && dir !== '/' && !winRoot.test(dir) && folderTrust.ready(dir)) {
       logLine(`[boot] pre-warm bootstrapu ${dir}`);
-      fetch(`http://127.0.0.1:${ocServer.port}/session/status?directory=${encodeURIComponent(dir)}`, { signal: AbortSignal.timeout(20000) }).catch(() => {});
+      ocGet(`http://127.0.0.1:${ocServer.port}/session/status?directory=${encodeURIComponent(dir)}`, 120000).catch(() => {});
     }
   }
   splashSet('server', 'done');
@@ -2057,8 +2058,12 @@ async function createOpencodeWindow() {
   watchRendererCdp(ocWin, 'opencode');
   require('./ocFetch').dropOnLeave(ocWin.webContents);
   ocWin.webContents.on('did-navigate', () => { if (panelOpen) setPanelOpen(false); }); // nová stránka nastavení nemá: bez tohohle by se změny odkládaly napořád
-  require('./ocFetch').whenBroken(async () => {
-    const port = ocServer.port; if (!port || quitting || await require('./opencodeServer').serverStatus(port) !== 499) return;
+  require('./ocFetch').whenBroken(async (url) => {
+    const port = ocServer.port; if (!port || quitting) return;
+    if (await require('./opencodeServer').serverStatus(port) !== 499) { // server je v pořádku, rozbitá je jen složka
+      const dir = new URL(url).searchParams.get('directory'), part = new URL(url).pathname; if (!dir) return;
+      const r = await require('./ocWatch').repair(ocServer.url.replace(/\/$/, ''), dir, () => !quitting && ocServer.port === port); logLine(`[opencode] ${part} vrací 499 (zapamatované přerušení) v ${dir} → ${r ? 'složka znovu načtena' : 'složku se nepodařilo obnovit'}`); return;
+    }
     logLine('[opencode] server vrací na všechno 499 (zapamatoval si přerušené načtení nastavení) → výměna'); await restartOpencode().catch((e) => logLine('[opencode] výměna serveru selhala', e.message));
   });
   if (process.env.ZDARMA_HIDDEN) { ocWin.setSkipTaskbar(true); ocWin.setPosition(-4000, -4000); ocWin.showInactive(); }
@@ -2169,7 +2174,7 @@ function warmDir(href) {
   if (Date.now() - (warmDirs.get(key) || 0) < 55 * 60e3) return;
   warmDirs.set(key, Date.now());
   const t0 = Date.now(), q = `directory=${encodeURIComponent(dir)}`;
-  const get = (p) => fetch(`http://127.0.0.1:${ocServer.port}${p}${q}`, { signal: AbortSignal.timeout(120000) }).then((r) => r.arrayBuffer());
+  const get = (p) => ocGet(`http://127.0.0.1:${ocServer.port}${p}${q}`, 120000);
   // nejdřív seznam modelů: čeká na něj okno a po startu si OpenCode i OmniRoute berou procesor navzájem
   setTimeout(() => get('/config/providers?').then(() => get('/skill?')).then(() => get('/file?path=.&'))
     .then(() => logLine(`[boot] složka připravená na první zprávu za ${Date.now() - t0} ms`), () => warmDirs.delete(key)), 400);
@@ -2412,7 +2417,7 @@ const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { retu
 async function ocProjects() {
   if (!ocServer.url) return [];
   try {
-    const list = await (await fetch(ocServer.url + 'project', { signal: AbortSignal.timeout(2000) })).json();
+    const list = await (await ocGet(ocServer.url + 'project', 2000)).json();
     return (Array.isArray(list) ? list : []).sort((a, b) => (b.time?.updated || 0) - (a.time?.updated || 0)).map((p) => p.worktree).filter(Boolean);
   } catch { return []; }
 }
@@ -3227,12 +3232,14 @@ const panel = require('./panelMain').createPanel({
     return ctl.showPanel();
   },
   webaiChanged: (w) => {
+    const had = !!process.env.CZEK_WEBAIL_URL;
     if (w?.enabled && raceUrl) process.env.CZEK_WEBAIL_URL = raceUrl + '/czek/webai';
     else if (!w?.enabled) delete process.env.CZEK_WEBAIL_URL;
-    logLine('[webai] ' + (w?.enabled ? 'zapnuto v Nastavení' : 'vypnuto v Nastavení') + (w?.enabled ? ' – nástroj web_ai v okně OpenCode po jeho restartu; trasa /czek/webai běží ihned' : ' – žádný provoz ven'));
+    logLine('[webai] ' + (w?.enabled ? 'zapnuto v Nastavení' : 'vypnuto v Nastavení') + (w?.enabled ? ' – nástroj web_ai dostane agent po zavření nastavení; trasa /czek/webai běží ihned' : ' – žádný provoz ven'));
+    if (had !== !!process.env.CZEK_WEBAIL_URL) refreshOpencodeModels(true, { fresh: false }).catch((e) => logLine('[webai] restart okna selhal', e.message)); // server si adresu bere při startu
   },
   langChanged: () => {
-    if (ocWin && !ocWin.isDestroyed()) { ocWin.setMenu(opencodeMenu()); ocWin.webContents.reload(); }
+    if (ocWin && !ocWin.isDestroyed()) { ocWin.setMenu(opencodeMenu()); if (panelOpen) reopenPanel = 'general'; ocWin.webContents.reload(); } // nastavení zůstane otevřené, už v novém jazyce
     setTimeout(() => refreshOpencodeModels().catch(() => {}), 0);
   },
 });
@@ -3243,7 +3250,7 @@ const resultPaths = new Map(); // cesta → druh
 ipcMain.handle('oc:result', async (e, sid, dir) => {
   if (!fromOcOrBridge(e) || !/^ses_\w+$/.test(String(sid || '')) || !dir || !ocServer.url) return { list: [], tests: null };
   try {
-    const r = await fetch(`${ocServer.url.replace(/\/$/, '')}/session/${sid}/message?limit=120&directory=${encodeURIComponent(dir)}`, { signal: AbortSignal.timeout(20000) });
+    const r = await ocGet(`${ocServer.url.replace(/\/$/, '')}/session/${sid}/message?limit=120&directory=${encodeURIComponent(dir)}`, 20000);
     if (!r.ok) return null;
     const msgs = await r.json(), list = await require('./result').results(msgs, dir), tests = await require('./result').testState(msgs).catch(() => null);
     for (const x of list) { resultPaths.delete(x.path); resultPaths.set(x.path, x.kind); }
@@ -3677,7 +3684,7 @@ const { DoneNotice } = require('./doneNotice');
 const notices = new Set(); // bez odkazu by oznámení uklidil garbage collector i s obsluhou kliknutí
 const doneNotice = new DoneNotice({
   away: () => !!ocWin && !ocWin.isDestroyed() && !ocWin.isFocused(),
-  info: async (id, dir) => { const s = await (await fetch(`${ocServer.url}session/${id}${dir ? '?directory=' + encodeURIComponent(dir) : ''}`, { signal: AbortSignal.timeout(4000) })).json(); return { title: s.title, child: !!s.parentID }; },
+  info: async (id, dir) => { const s = await (await ocGet(`${ocServer.url}session/${id}${dir ? '?directory=' + encodeURIComponent(dir) : ''}`, 4000)).json(); return { title: s.title, child: !!s.parentID }; },
   show: async ({ kind, session: id, directory, title }) => {
     logLine('[upozornění]', kind, id);
     // přepínače upozornění zůstávají v nastavení OpenCode
@@ -3749,7 +3756,7 @@ function startOcEvents() {
         let rebuilt = null;
         try {
           const dirQ = '?directory=' + encodeURIComponent(ocCwd());
-          const gj = async (p) => (await fetch(base.replace(/\/?$/, '/') + p + dirQ, { signal: AbortSignal.timeout(4000) })).json();
+          const gj = async (p) => (await ocGet(base.replace(/\/?$/, '/') + p + dirQ, 4000)).json();
           rebuilt = it68RebuildPendingAsks(await gj('question'), await gj('permission'));
         } catch {}
         if (rebuilt) {

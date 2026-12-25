@@ -14,7 +14,7 @@ function replyFor(ev) {
 function autoAllow(base, ev, log = () => {}) {
   const r = replyFor(ev);
   if (!r) return null;
-  return fetch(String(base).replace(/\/?$/, '/') + r.path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r.body), signal: AbortSignal.timeout(10000) })
+  return require('./ocGet').ocGet(String(base).replace(/\/?$/, '/') + r.path, 10000, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r.body) })
     .then((res) => { log('[povolit vše]', res.ok ? 'povoleno' : 'HTTP ' + res.status, String(r.pr.permission || r.pr.type || ''), JSON.stringify(r.pr.patterns || r.pr.pattern || '').slice(0, 120)); return res.ok; })
     .catch((e) => { log('[povolit vše] selhalo:', e.message); return false; });
 }

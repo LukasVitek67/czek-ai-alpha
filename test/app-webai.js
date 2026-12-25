@@ -141,12 +141,19 @@ const masterSwitch = '[...document.querySelectorAll("[data-czek-settings] [role=
     await ev(`${masterSwitch}.click()`);
     await until(`${masterSwitch}.getAttribute("aria-checked") === "false"`, 'hlavní přepínač vypnutý');
     assert.strictEqual(saved().webai?.enabled, false, 'webai.enabled uložen jako false');
-    assert.match(await ev('document.querySelector("[data-czek-settings] [data-warn][role=status]").textContent'), /vypnuto/, 'panel potvrdil vypnutí');
+    assert.match(await ev('document.querySelector("[data-czek-settings] [data-warn][role=status]").textContent'), /vypnut[oé]/, 'panel potvrdil vypnutí');
     console.log('vypnutí se uložilo – výchozí stav obnoven');
 
     await cdp.shot(CDP, OC, path.join(base, 'nastaveni-webai.png')).catch(() => {});
     await ev('document.querySelector("[data-czek-settings] [data-back]").click()');
     assert.ok(await ev('!document.querySelector("[data-czek-settings]")'), 'nastavení zavřené');
+    // 8) zapnout a zavřít nastavení → agent má nástroj web_ai sám, bez ručního restartu; vypnout a zavřít → zase ne
+    const tool = async (want, why) => { for (let i = 0; i < 90; i++) { const l = await fetch(`http://${OC}/experimental/tool/ids`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => null); if (Array.isArray(l) && l.length && l.includes('web_ai') === want) return; await wait(700); } throw new Error('nedočkal jsem se: ' + why); };
+    for (const want of [true, false]) {
+      await until('!!window.__czekOpenSettings', 'okno', 90); await ev('window.__czekOpenSettings("webai")'); await until(`!!${masterSwitch}`, 'hlavní přepínač');
+      if ((await ev(`${masterSwitch}.getAttribute("aria-checked")`)) !== String(want)) await ev(`${masterSwitch}.click()`); await until(`${masterSwitch}.getAttribute("aria-checked") === "${want}"`, 'přepnuto');
+      await ev('document.querySelector("[data-czek-settings] [data-back]").click()'); await tool(want, want ? 'nástroj web_ai u agenta po zavření nastavení' : 'web_ai pryč po vypnutí'); console.log(want ? 'agent má web_ai hned po zavření nastavení' : 'po vypnutí ho nemá');
+    }
     console.log('app-webai OK');
   } finally {
     clearTimeout(deadline);

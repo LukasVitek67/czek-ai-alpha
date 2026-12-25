@@ -29,7 +29,7 @@ function framerMcp(o) {
   const q = (dir) => (dir ? `?directory=${encodeURIComponent(dir)}` : '');
   const api = async (method, p, dir, body, ms = 20000) => {
     const base = o.ocUrl(); if (!base) throw new Error('OpenCode neběží');
-    const r = await fetch(base.replace(/\/$/, '') + p + q(dir), { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(ms) });
+    const r = await require('./ocGet').ocGet(base.replace(/\/$/, '') + p + q(dir), ms, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
     const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
     if (!r.ok) throw new Error(`${method} ${p}: HTTP ${r.status} ${t.slice(0, 200)}`);
     return j;

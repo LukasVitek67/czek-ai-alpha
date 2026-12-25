@@ -19,8 +19,8 @@ function ocAccounts(o) {
   const last = new Map(); // id → poslední chyba
   const api = async (method, p, body, ms = 15000, signal) => {
     const base = o.ocUrl(); if (!base) throw new Error('OpenCode neběží');
-    const signals = [AbortSignal.timeout(ms), ...(signal ? [signal] : [])];
-    const r = await fetch(base.replace(/\/$/, '') + p, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.any(signals) });
+    // zrušit jde jen čekání na přihlášení (signal); obyčejný dotaz se nechá doběhnout
+    const r = await (signal ? (u, o2) => fetch(u, { ...o2, signal: AbortSignal.any([AbortSignal.timeout(ms), signal]) }) : (u, o2) => require('./ocGet').ocGet(u, ms, o2))(base.replace(/\/$/, '') + p, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
     const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
     if (!r.ok) throw new Error((j?.data?.message || j?.message || j?.name || `HTTP ${r.status}`).slice(0, 200));
     return j;

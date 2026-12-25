@@ -597,7 +597,7 @@ Timer se zruší zprávou uživatele (`chat.message`) a `resumeCount` se vynuluj
 - `select` vrací null také bez zapnutých tierů, mimo poskytovatele `zdarma`/`opencode-omniroute`, pro tier mimo `opts.zenTiers` (po aliasu a odříznutí `zdarma-`) a když je ve zprávě část `type: 'file'`.
 - Lokální router: `CZEK_ROUTE_URL` ve tvaru `http://127.0.0.1:<port>/czek/free-route/`; probe `fetch(route + tier)` s
   časovým limitem 350 ms (`src/guard/zen-tiers.mjs:31`); odpověď 204 → vrátí null (ponechat model).
-- Katalog: `client.config.providers` s limitem 1500 ms; cache 60 s při úspěchu, 10 s při chybě (`src/guard/zen-tiers.mjs:41` «expires = Date.now() + (catalog ? 60000 : 10000);»).
+- Katalog: `client.config.providers` s limitem 1500 ms; cache 60 s při úspěchu, 10 s při chybě (`src/guard/zen-tiers.mjs:42` «expires = Date.now() + (catalog ? 60000 : 10000);»).
 - Výběr: první kandidát v pořadí `all(candidates[tier], extra)` (extra = všechny `*-free` v katalogu, seřazené), který není
   v chlazení (`cooling`) a splní `freeWithTools` a kontext.
 - Chlazení: `failed` = 2 min (`src/guard/zen-tiers.mjs:48`); `slow(model, ms)` jen pro `ms >= 180000`, chlazení 3 min

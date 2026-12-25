@@ -10,11 +10,11 @@ Sousední kapitoly: `01-start.md` (start appky a spuštění proxy), `02-konfigu
 
 ## 1. Start a naslouchání
 
-- `startRace()` (`src/main.js:578`) skončí hned, když už má `raceUrl`. Jinak vytvoří proxy přes `raceProxy ||= createRaceProxy({...})` (`src/main.js:586` «raceProxy ||= createRaceProxy({») a zavolá `raceProxy.listen(RACE_PORT)` (`src/main.js:627`). Po naslouchání nastaví proměnné pro proces OpenCode: `CZEK_ROUTE_URL` (`…/czek/free-route/`), `CZEK_VISION_URL`, `CZEK_BRAINSTORM_URL`, `CZEK_REA_URL`, `CZEK_BROWSER_URL` (jen když není funkce vypnutá) a `CZEK_WEBAIL_URL` (jen při `settings.webai.enabled`). Když `listen` selže, `raceUrl` je `null`.
+- `startRace()` (`src/main.js:578`) skončí hned, když už má `raceUrl`. Jinak vytvoří proxy přes `raceProxy ||= createRaceProxy({...})` (`src/main.js:587` «raceProxy ||= createRaceProxy({») a zavolá `raceProxy.listen(RACE_PORT)` (`src/main.js:627`). Po naslouchání nastaví proměnné pro proces OpenCode: `CZEK_ROUTE_URL` (`…/czek/free-route/`), `CZEK_VISION_URL`, `CZEK_BRAINSTORM_URL`, `CZEK_REA_URL`, `CZEK_BROWSER_URL` (jen když není funkce vypnutá) a `CZEK_WEBAIL_URL` (jen při `settings.webai.enabled`). Když `listen` selže, `raceUrl` je `null`.
 - Port: `const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139;` (`src/main.js:399`). Proměnná slouží jen testům.
 - `listen(port = 0)` (`src/race.js:1448`) naslouchá na `127.0.0.1`. Pokud je port obsazený (`EADDRINUSE`), zkusí náhodný volný port (`src/race.js:1451`). Výsledná adresa je `http://127.0.0.1:<port>`.
 - `close()` (`src/race.js:1457`) před zavřením zapíše rozepsanou paměť TTFT.
-- Proxy se vytváří jen jednou. Funkce `n`, `qualityFirst`, `webai`, `keyedCount`, `target`, `warm`, `keysSig` se volají při požadavcích, takže změna nastavení platí bez restartu. Objekty `brainstorm`, `rea` a `browser` se vyhodnotí jen při vytvoření (`src/main.js:613` «brainstorm: settings.brainstorm === false ? null»).
+- Proxy se vytváří jen jednou. Funkce `n`, `qualityFirst`, `webai`, `keyedCount`, `target`, `warm`, `keysSig` se volají při požadavcích, takže změna nastavení platí bez restartu. Objekty `brainstorm`, `rea` a `browser` se vyhodnotí jen při vytvoření (`src/main.js:614` «brainstorm: settings.brainstorm === false ? null»).
 
 ## 2. Rozcestí požadavků (handler serveru)
 
@@ -42,7 +42,7 @@ Vykonává se v `req.on('end')` (`src/race.js:1290`), v tomto pořadí:
 6. Určení parametrů:
    - `tools` = `body.tools` je neprázdné pole a `tool_choice !== 'none'` (`src/race.js:1319`).
    - `tier = o.resolveTier(body.model) || body.model` (`src/race.js:1324`): `omni.comboIdName` mapuje id combo na název tieru.
-   - `united = o.isUnited(tier)` (`src/race.js:1325`). V `main.js` je to `comboMeta.get(name).description === 'zdarma-united'` (`src/main.js:605` «isUnited: (name) => omni?.comboMeta»).
+   - `united = o.isUnited(tier)` (`src/race.js:1325`). V `main.js` je to `comboMeta.get(name).description === 'zdarma-united'` (`src/main.js:606` «isUnited: (name) => omni?.comboMeta»).
    - `wbCtl`: jen když `body.stream && n >= 2 && !united && o.webai` (`src/race.js:1327`).
    - `webaiIds`: u kroku s nástroji se Web AI nepoužije, pokud není `ZDARMA_RACE_WEBAI_TOOLS=1` (`src/race.js:1331`). Jinak `wbCtl.raceServices()`.
    - `canRace = body && body.stream && n >= 2 && (tools || united || webaiIds.length)` (`src/race.js:1333`).
@@ -51,7 +51,7 @@ Vykonává se v `req.on('end')` (`src/race.js:1290`), v tomto pořadí:
 9. `routedTier = canRace && (o.resolveTier(body.model) || body.model)`; `qualityFirst = canRace && tools && !united && /^zdarma-(max|high)$/.test(routedTier) && o.qualityFirst()` (`src/race.js:1345`). `o.qualityFirst()` = `settings.raceQualityFirst !== false` (`src/main.js:602`), tedy výchozí zapnuto.
 10. `taskSkill = canRace && !united ? skills.skill(body.messages) : null` (`src/race.js:1347`). Obor úkolu z `src/modelSkills.js`.
 11. `smallFor(m)` (`src/race.js:1349`) = model, který sám na úlohách agenta vždycky selhal (`PROVEN.failed`, `src/evidence.js:226` «failed: (id) =>»; 25. 12. 2026 codestral-2508 a flint-v1.1), nebo `isSmall(m)` a zároveň ne změřeně dobrý v oboru. `bandOf(m)` (`src/race.js:1350`) = pásmo v oboru (0 bez oboru).
-12. Kandidáti: `cand = canRace ? o.candidates(body.model, n + RESERVE, n, inputTokens, taskSkill) || [] : []` (`src/race.js:1351`), `RESERVE = 4`. `k = cand.racers`, pokud je celé číslo, jinak `cand.length` (`src/race.js:1353`). `o.candidates` je `omni.raceCandidates`, výjimka dá `[]` (`src/main.js:603` «candidates: (model, total, racers, tokens, skill)»). Její pravidla jsou v oddílu 3.1.
+12. Kandidáti: `cand = canRace ? o.candidates(body.model, n + RESERVE, n, inputTokens, taskSkill) || [] : []` (`src/race.js:1351`), `RESERVE = 4`. `k = cand.racers`, pokud je celé číslo, jinak `cand.length` (`src/race.js:1353`). `o.candidates` je `omni.raceCandidates`, výjimka dá `[]` (`src/main.js:604` «candidates: (model, total, racers, tokens, skill)»). Její pravidla jsou v oddílu 3.1.
 13. Kandidát je použitelný (`usable`, `src/race.js:1354`), pokud:
    - není v pauze (`cooling`),
    - není `tools && isNoTools(m)` (model odmítl nástroje),
@@ -319,9 +319,9 @@ U každého modelu se pamatuje posledních 20 startů: jak dlouho čekal a jestl
 
 ## 9. Paměť závodu na disku a kontrola klíčů
 
-- Soubor `race-memo.json` v `DATA()` (`src/main.js:619` «memoFile: path.join(DATA(), 'race-memo.json')»). Zapisuje se s odkladem 500 ms (`src/race.js:832`). Obsah: `{ at, models: { <model>: { until, why, n? } }, classes?, noTools?, tooBig?, keys? }` (`src/race.js:823`). Z `models` se ukládají jen záznamy s `until > now` nebo `n > 0`. `lag`, `noToolsClass`, `sticky` a `avoid` jsou jen v paměti.
+- Soubor `race-memo.json` v `DATA()` (`src/main.js:620` «memoFile: path.join(DATA(), 'race-memo.json')»). Zapisuje se s odkladem 500 ms (`src/race.js:832`). Obsah: `{ at, models: { <model>: { until, why, n? } }, classes?, noTools?, tooBig?, keys? }` (`src/race.js:823`). Z `models` se ukládají jen záznamy s `until > now` nebo `n > 0`. `lag`, `noToolsClass`, `sticky` a `avoid` jsou jen v paměti.
 - Načtení při vytvoření proxy (`src/race.js:834`–`859`), jen když `DEADMEM`: `keys`; třídy a `noTools` jen s `until > now`; `tooBig` jen když `at` chybí nebo je mladší než 24 h; model se zahodí, pokud jeho pauza vypršela před víc než 48 h.
-- `keysSig`: otisk klíčů z `main.js` (SHA-256 z JSON seznamu `providers` (id, klíč, zapnuto) a `customProviders` (id, klíč, baseUrl), prvních 16 znaků hex, `src/main.js:621` «keysSig: () =>»). `checkKeys()` (`src/race.js:868`) běží u každého chat dotazu, ne při startu. První hodnota se jen zapamatuje; při pozdější změně se vymažou `cool`, `coolClass`, `lag`, `tooBig`, `noTools`, `noToolsClass` (`src/race.js:874`), log `závod: klíče se změnily → vyřazené modely se zkusí znovu`.
+- `keysSig`: otisk klíčů z `main.js` (SHA-256 z JSON seznamu `providers` (id, klíč, zapnuto) a `customProviders` (id, klíč, baseUrl), prvních 16 znaků hex, `src/main.js:622` «keysSig: () =>»). `checkKeys()` (`src/race.js:868`) běží u každého chat dotazu, ne při startu. První hodnota se jen zapamatuje; při pozdější změně se vymažou `cool`, `coolClass`, `lag`, `tooBig`, `noTools`, `noToolsClass` (`src/race.js:874`), log `závod: klíče se změnily → vyřazené modely se zkusí znovu`.
 - Vítěz vynuluje paměť modelu: `cool.delete` a `saveMemo` v `commit` (`src/race.js:971`–`972`).
 - `ZDARMA_RACE_DEADMEM=0` vypne počítání `n`, čtení i zápis `race-memo.json`; pauzy v paměti platí dál.
 - `isNoTools(m)` je pravda, když má model platný záznam v `noTools` (24 h), nebo jeho poskytovatel (část před prvním `/` bez `z-`, malými písmeny) záznam v `noToolsClass` (30 min); prošlé záznamy se při dotazu smažou (`src/race.js:443`). `cooling(m)` je pravda při platné pauze modelu nebo jeho třídy (`src/race.js:794`).
@@ -330,7 +330,7 @@ Soubor `race-ttft.json` (`src/main.js:620`): `{ at, ttft: { <model>: [ms, …] }
 
 ## 10. Přímé přeposlání (`forward`) a chybové hlášky
 
-`forward(req, res, body, tr, chat, backup, bare)` (`src/race.js:541`) přepošle požadavek na `t = o.target() || (chat && o.warm ? o.warm() : null)` (`src/race.js:544`). Bez cíle `502` s tělem `{"error":{"message":"OmniRoute neběží"}}` (`src/race.js:546`). `o.warm` je záložní proxy `src/proxy.js` během rychlého startu (`src/main.js:602` «warm: () => (omniWarming && proxy.port»), viz `15-poskytovatele-a-zaloha.md`. `o.target()` je adresa OmniRoute, jen když je `ready`.
+`forward(req, res, body, tr, chat, backup, bare)` (`src/race.js:541`) přepošle požadavek na `t = o.target() || (chat && o.warm ? o.warm() : null)` (`src/race.js:544`). Bez cíle `502` s tělem `{"error":{"message":"OmniRoute neběží"}}` (`src/race.js:546`). `o.warm` je záložní proxy `src/proxy.js` během rychlého startu (`src/main.js:603` «warm: () => (omniWarming && proxy.port»), viz `15-poskytovatele-a-zaloha.md`. `o.target()` je adresa OmniRoute, jen když je `ready`.
 
 Postup:
 
@@ -412,11 +412,11 @@ Před závodem (`src/race.js:1310`) se obrázky ve zprávách (`type` `image_url
 4. Prompt pro vidění `USER_IMAGE_PROMPT` (`src/vision.js:15`), doslova: `A software developer who cannot see this image needs it described precisely. Say what it shows; for a picture or character: subject, pose, style, line work, main colors (hex if you can); for a screenshot of an app: every visible panel, list, button and text, and every problem (overlapping elements, cut-off or unreadable text, tiny or empty lists, error messages). Copy any visible text exactly. Be concrete and complete, no preamble.`
 5. Hlášení OpenCode `ERROR: Cannot read "<soubor>" (this model does not support image input). Inform the user.` (`src/vision.js:13`) se ze zprávy odstraní, jen když: zpráva je `user`, má právě jeden obrázek, ten se uložil nebo má popis, právě jedna textová část je celá tímto hlášením a případné `filename` obrázku souhlasí se jménem v hlášení (`src/vision.js:100`–`108`).
 
-Vidění pro `look`, `/czek/vision` i obrázky uživatele dělá `visionDescribe` (`src/main.js:431` «async function visionDescribe»): modely OmniRoute s obrazovým vstupem seřazené podle `VISION_PREF`, nejvýš 5 pokusů, `max_tokens: 2000`, limit 30 s na pokus; po chybné odpovědi pauza modelu 10 min, po výjimce 5 min.
+Vidění pro `look`, `/czek/vision` i obrázky uživatele dělá `visionDescribe` (`src/main.js:432` «async function visionDescribe»): modely OmniRoute s obrazovým vstupem seřazené podle `VISION_PREF`, nejvýš 5 pokusů, `max_tokens: 2000`, limit 30 s na pokus; po chybné odpovědi pauza modelu 10 min, po výjimce 5 min.
 
 ## 14. Záznam volání (`src/callLog.js`)
 
-`onCall(rec)` (`src/main.js:611` «onCall: (rec) =>») volá `chatModels.record(rec)` a `callLog.record(rec)`. Záznam vzniká jen s `o.onCall` a JSON tělem a uzavírá ho jednou `finishTrace` (`src/race.js:525`), i při chybě nebo zrušení. `newTrace` (`src/race.js:516`): `id` = `Date.now()` v base36 + `-` + pořadí v base36, `t`, `path`, `kind` (`agent` s nástroji, jinak `bez nástrojů`), `combo`, `params` (tělo bez `messages` a `tools`), `headers` bez `authorization`, `cookie`, `x-api-key`, `api-key`, `messages`, `tools`. Při uzavření přibývá `totalMs` a podle cesty `race` `{n, pool, tried, winner, rank, fallback?, stalled?, doomLoop?}`, `runners` `[{model, rank, startMs, ttftMs, endMs, status, why, aborted, won, partial?}]` (`partial` u poražených: text a uvažování do 1500 znaků, jména nástrojů), `response`, `ttftMs`, `upstream`, `error`.
+`onCall(rec)` (`src/main.js:612` «onCall: (rec) =>») volá `chatModels.record(rec)` a `callLog.record(rec)`. Záznam vzniká jen s `o.onCall` a JSON tělem a uzavírá ho jednou `finishTrace` (`src/race.js:525`), i při chybě nebo zrušení. `newTrace` (`src/race.js:516`): `id` = `Date.now()` v base36 + `-` + pořadí v base36, `t`, `path`, `kind` (`agent` s nástroji, jinak `bez nástrojů`), `combo`, `params` (tělo bez `messages` a `tools`), `headers` bez `authorization`, `cookie`, `x-api-key`, `api-key`, `messages`, `tools`. Při uzavření přibývá `totalMs` a podle cesty `race` `{n, pool, tried, winner, rank, fallback?, stalled?, doomLoop?}`, `runners` `[{model, rank, startMs, ttftMs, endMs, status, why, aborted, won, partial?}]` (`partial` u poražených: text a uvažování do 1500 znaků, jména nástrojů), `response`, `ttftMs`, `upstream`, `error`.
 
 - Soubory v `logs/calls/`: `YYYY-MM-DD.jsonl` (řádek = volání, zprávy jen jako otisky `msgs`), `YYYY-MM-DD.msgs.jsonl` (`{ h, m }`, každá zpráva jednou za den), `YYYY-MM-DD.tools.jsonl` (`{ h, tools }`, definice nástrojů jednou za den). Otisk je sha1 zkrácený na 16 znaků (`src/callLog.js:16`).
 - Limit dne: `maxDayBytes` = 2 GB (`src/callLog.js:62`). Nad limit se zapisují jen metadata a text odpovědi se ořeže na 500 znaků (`src/callLog.js:145`, `src/callLog.js:157`).
@@ -520,8 +520,8 @@ Stav v paměti proxy: `stats` (`src/race.js:521` «const stats = { races: 0»), 
 | minimum otázky brainstorm | 10 | znaky | kratší dá 400 | `src/race.js:1412` «if (q.length < 10)» |
 | částečná odpověď poraženého | 1500 | znaky | text a uvažování v záznamu | `src/race.js:1084` «part.text.slice(0, 1500)» |
 | MAX_TOOLS / DESC_MAX / RESP_MAX | 24 / 160 / 4000 | ks / znaky / znaky | katalog a odpověď Web AI | `src/webai/toolcalls.js:13` «const MAX_TOOLS = 24;» |
-| port závodu | 20139 | port | výchozí port proxy | `src/main.js:405` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT)» |
-| raceN | 2 až 4, výchozí 2 nebo 3 | závodníci | počet závodníků | `src/main.js:408` «const raceN = () => (settings.race === false ? 0 :» |
+| port závodu | 20139 | port | výchozí port proxy | `src/main.js:406` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT)» |
+| raceN | 2 až 4, výchozí 2 nebo 3 | závodníci | počet závodníků | `src/main.js:409` «const raceN = () => (settings.race === false ? 0 :» |
 | CLASS_OR_FREE | `openrouter:free` | - | název třídy účtového limitu | `src/race.js:122` «const CLASS_OR_FREE = 'openrouter:free';» |
 
 Regulární výrazy jsou doslova v oddílech 6, 8, 10 a 11.
@@ -530,7 +530,7 @@ Regulární výrazy jsou doslova v oddílech 6, 8, 10 a 11.
 
 | Proměnná | Výchozí | Efekt | Kotva |
 |---|---|---|---|
-| CZEK_RACE_PORT | 20139 | port závodní proxy (jen testy) | `src/main.js:405` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT)» |
+| CZEK_RACE_PORT | 20139 | port závodní proxy (jen testy) | `src/main.js:406` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT)» |
 | CZEK_GEMINI_HISTORY | zapnuto | `0` = Gemini nedostane poznámky o voláních, která OmniRoute z historie vynechá | `src/geminiHistory.js:30` «process.env.CZEK_GEMINI_HISTORY === '0'» |
 | CZEK_REASONING_BACK | zapnuto | `0` vypne vracení úvah modelu | `src/reasoning.js:12` «const off = () => process.env.CZEK_REASONING_BACK» |
 | CZEK_LESSONS | zapnuto | `0` vypne poučení v systémové zprávě a změnu `reasoning_effort` | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |

@@ -51,7 +51,7 @@ const findChrome = () => {
     assert.ok(html.includes(`/__czek/web.js?t=${T}`), 'HTML OpenCode s vloženým skriptem czek-ai');
     if (process.env.SHOWLOG) { const r = await fetch(`${B}/`, { headers: { accept: 'text/html' } }); console.log('CSP hlavička:', r.headers.get('content-security-policy')); console.log('meta/script:', (html.match(/<meta[^>]*(Content-Security|http-equiv)[^>]*>|<script[^>]*>/gi) || []).slice(0, 6).join(' | ')); }
     const prefs = await (await fetch(`${B}/__czek/ipcsync/oc:prefs?t=${T}`)).json();
-    assert.ok(prefs.ok && prefs.value.presets?.length >= 8 && prefs.value.teacher === true, 'oc:prefs přes most (presety, pravidla učitele)');
+    assert.ok(prefs.ok && prefs.value.presets?.length >= 8 && prefs.value.teacher === require('../src/opencode').teacherAvailable(), 'oc:prefs přes most (presety, pravidla učitele)');
     // modely pro vestavěný chat VS Code
     const models = await (await fetch(`${B}/__czek/v1/models`, { headers: { authorization: `Bearer ${T}` } })).json();
     assert.deepStrictEqual(models.data.map((m) => m.id), ['max', 'high', 'low']);

@@ -5,8 +5,11 @@
 // - dotazy, na které OpenCode ještě neodpověděl (první otevření velké složky trvá i 20 s),
 // - odpovědi, které stránka nestihla dočíst,
 // - opakované dotazy: stará stránka žije, dokud nepřijde nová, a na zrušený dotaz se hned zeptá znovu.
-// Proto se při odchodu čtecí dotazy zruší a do příchodu nové stránky se další pozdrží. Odesílací dotazy (POST…)
+// Proto se při odchodu na čtecí dotazy přestane čekat a do příchodu nové stránky se další pozdrží. Odesílací dotazy (POST…)
 // doběhnou, zpráva se nesmí ztratit. Test: test/oc-stream-leak.js.
+// Zrušit se ale smí jen proud událostí. Dotaz na data, na který server ještě neodpověděl, musí doběhnout: OpenCode si jinak
+// zapamatuje přerušení a složka zůstane bez modelů, agentů nebo nástrojů (src/ocGet.js, test/oc-cancel.js). Data proto jdou
+// přes fetch z Node.js, který nemá strop 6 spojení na adresu, takže opuštěný dotaz nové stránce nepřekáží.
 const live = new Set();
 let leaving = null; // během odchodu: slib → true = stará stránka je pryč, false = nikam se nešlo
 let held = null; // během restartu serveru: stará stránka se ho nesmí ptát, zrušený první dotaz by mu pokazil nastavení (serverStatus)
@@ -15,10 +18,23 @@ let onBroken = null, brokenAt = 0; // server vrací 499 na všechno → main.js 
 const hold = (p) => { const mine = Promise.resolve(p).catch(() => {}).then(() => { if (held === mine) held = null; }); held = mine; };
 const whenBroken = (fn) => { onBroken = fn; };
 
+/** Dotaz na data: když se stránka přestane ptát, vyhodí chybu, ale na serveru doběhne. */
+function finish(req, signal) {
+  const headers = new Headers(req.headers); headers.set('accept-encoding', 'identity');
+  const run = fetch(req.url, { headers, redirect: 'manual' });
+  return new Promise((ok, no) => {
+    const left = () => { no(signal.reason || new Error('zrušeno')); run.then((r) => r.body?.cancel(), () => {}).catch(() => {}); };
+    if (signal.aborted) return left();
+    signal.addEventListener('abort', left, { once: true });
+    run.then((r) => { signal.removeEventListener('abort', left); ok(r); }, (e) => { signal.removeEventListener('abort', left); no(e); });
+  });
+}
+
 async function ocFetch(ses, req) {
   if (req.method !== 'GET') return ses.fetch(req, { bypassCustomProtocolHandlers: true });
   // stránka sama a její soubory patří i té nové → nikdy nerušit ani nezdržovat
-  const own = /text\/html/i.test(req.headers.get('accept') || '') || new URL(req.url).pathname.startsWith('/assets/');
+  const accept = req.headers.get('accept') || '', at = new URL(req.url).pathname, own = /text\/html/i.test(accept) || at.startsWith('/assets/');
+  const data = !own && !/text\/event-stream/i.test(accept) && !/\/event$/.test(at);
   for (;;) {
     if (!own && held) await held;
     if (!own && leaving && await leaving) return Response.error();
@@ -27,7 +43,8 @@ async function ocFetch(ses, req) {
     if (!own) live.add(stop);
     let res;
     try {
-      res = await ses.fetch(req, { bypassCustomProtocolHandlers: true, signal: AbortSignal.any([stop.signal, req.signal]) });
+      const signal = AbortSignal.any([stop.signal, req.signal]);
+      res = await (data ? finish(req, signal) : ses.fetch(req, { bypassCustomProtocolHandlers: true, signal }));
     } catch (e) {
       end();
       if (held && !stop.signal.aborted && !req.signal.aborted) { await held; continue; } // stránka se načítá během restartu serveru → počkat, ne prázdné okno
@@ -35,7 +52,7 @@ async function ocFetch(ses, req) {
       if (leaving) continue;
       return Response.error();
     }
-    if (res.status === 499 && !stop.signal.aborted && onBroken && Date.now() - brokenAt > 20000) { brokenAt = Date.now(); onBroken(); }
+    if (res.status === 499 && !stop.signal.aborted && onBroken && Date.now() - brokenAt > 20000) { brokenAt = Date.now(); onBroken(req.url); }
     if (!res.body) { end(); return res; }
     const reader = res.body.getReader();
     const body = new ReadableStream({

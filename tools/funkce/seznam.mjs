@@ -21,7 +21,7 @@ export const OBLASTI = [
     ['Sama nabídne a stáhne novou verzi z GitHubu', 'releaseUpdate.js', 'release-update app-update-notify', 'app:update'],
     ['Dev verze, která se aktualizuje z repozitáře', 'devUpdate.js', 'dev-update app-dev-update'],
     ['Úklid starých rozbalených kopií, zámků a profilů prohlížeče', 'cleanup.js', 'cleanup cleanup-locks-and-race422'],
-    ['O aplikaci, ukončení, otevření složky s daty', 'main.js', '', 'app:about app:openData win:close', 'okno'],
+    ['O aplikaci, ukončení, otevření složky s daty', 'main.js', 'app-klik app-okna', 'app:about app:openData win:close'],
   ]],
   ['B', 'Okno a chat', [
     ['Okno bez horní lišty Windows, tlačítka okna', 'winFrame.js', 'app-frame', 'oc:frame-color'],

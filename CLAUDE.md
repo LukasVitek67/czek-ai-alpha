@@ -30,6 +30,12 @@ Jak agent přesně funguje, od Enteru po konec: `docs/agent/00-prehled.md` a 16 
 ```bash
 npm run dist:desktop      # build portable exe + na plochu jako czek-ai.exe
 npm run dist:setup        # instalátor bez práv správce dist/czek-ai-<verze>-setup.exe (start 2 s místo ~24 s); test: docs/research/2026-11-23-win2-install/setup-test.ps1
+node tools/funkce.mjs     # seznam všech funkcí a stav jejich zkoušek → docs/FUNKCE.md; selže, když nový soubor, volání okna nebo test nepatří k žádné funkci
+node tools/funkce/spust.mjs <oblast A–M | test… | --chybi | --neproslo>  # spustí testy se vším, co potřebují, a výsledek zapíše (OPENCODE_BIN, ZDARMA_OMNIROUTE_ROOT, FIGCRAFT_WEB, CZEK_TEST_KEYS); app-* ze zdrojáků = APP_EXE=none
+CZEK_TEST_KEYS=<keys.json> node tools/funkce/poskytovatele.mjs [id,…]  # každý poskytovatel naživo: adresa, odkaz na klíč, seznam modelů, jedna krátká odpověď
+OPENCODE_BIN=<opencode> node test/app-klik.js && node test/app-okna.js  # CELÁ appka: zmáčkne všechno v nastavení a ostatních oknech, česky i anglicky; ven nic neotevře
+node test/key-test.js     # výsledek zkoušky klíče lidsky; všichni poskytovatelé proti podvrženým odpovědím, klíč jen na adresy své služby
+OPENCODE_BIN=<opencode> node test/oc-poison.js && node test/oc-restart-port.js && node test/oc-fetch-hold.js  # server, který vrací na všechno 499, se vymění; souběžné restarty jeden po druhém na stejném portu; stránka během restartu počká
 node test/guard.mjs       # jádro hlídače smyček
 node test/oc-guard.js     # hlídač na skutečném OpenCode s falešným modelem
 node test/oc-guard-fail.js  # nepovedené edity + todowrite smyčka na skutečném OpenCode

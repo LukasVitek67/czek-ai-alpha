@@ -73,9 +73,9 @@
    "verze": "0.15.139"
   },
   "app-design": {
-   "ok": false,
-   "s": 0,
-   "kdy": "2026-12-25 15:59",
+   "ok": true,
+   "s": 36,
+   "kdy": "2026-12-25 18:29",
    "verze": "0.15.139"
   },
   "app-dev-update": {
@@ -145,9 +145,9 @@
    "verze": "0.15.139"
   },
   "app-presets": {
-   "ok": false,
-   "s": 0,
-   "kdy": "2026-12-25 15:59",
+   "ok": true,
+   "s": 98,
+   "kdy": "2026-12-25 18:28",
    "verze": "0.15.139"
   },
   "app-result": {
@@ -1976,6 +1976,24 @@
    "kdy": "2026-12-25 14:52",
    "verze": "0.15.139"
   },
+  "M2": {
+   "stav": "ok",
+   "pozn": "25. 12.: 7 webů skutečnými modely, vzhled 123 ze 126 bodů",
+   "kdy": "2026-12-25 18:29",
+   "verze": "0.15.139"
+  },
+  "chat:czek-free-llm-router": {
+   "stav": "nelze",
+   "pozn": "na tomto počítači neběží; připojení ověřené proti falešné službě",
+   "kdy": "2026-12-25 18:29",
+   "verze": "0.15.139"
+  },
+  "chat:czek-puter": {
+   "stav": "nelze",
+   "pozn": "bez účtu Puter; připojení ověřené proti falešné službě",
+   "kdy": "2026-12-25 18:29",
+   "verze": "0.15.139"
+  },
   "poskytovatel:agnes": {
    "stav": "nelze",
    "pozn": "bez klíče neověřeno, služba odpovídá (401)",
@@ -2364,6 +2382,36 @@
    "stav": "omezeně",
    "pozn": "chybějící přihlášení pozná za 8 s (dřív 131 s čekání); odpověď vyžaduje účet uživatele",
    "kdy": "2026-12-25 15:22",
+   "verze": "0.15.139"
+  },
+  "účet:github-copilot": {
+   "stav": "nelze",
+   "pozn": "přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu",
+   "kdy": "2026-12-25 18:29",
+   "verze": "0.15.139"
+  },
+  "účet:gitlab": {
+   "stav": "nelze",
+   "pozn": "přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu",
+   "kdy": "2026-12-25 18:29",
+   "verze": "0.15.139"
+  },
+  "účet:openai": {
+   "stav": "nelze",
+   "pozn": "přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu",
+   "kdy": "2026-12-25 18:29",
+   "verze": "0.15.139"
+  },
+  "účet:poe": {
+   "stav": "nelze",
+   "pozn": "přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu",
+   "kdy": "2026-12-25 18:29",
+   "verze": "0.15.139"
+  },
+  "účet:xai": {
+   "stav": "nelze",
+   "pozn": "přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu",
+   "kdy": "2026-12-25 18:29",
    "verze": "0.15.139"
   }
  }

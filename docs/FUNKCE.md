@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 18:27.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 18:29.
 
-**197 funkcí:** ok 126, omezeně 8, zčásti 14, chyba 9, nelze 39, neověřeno 1. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**197 funkcí:** ok 130, omezeně 8, zčásti 6, chyba 7, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -20,7 +20,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A10 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-25 18:27 |
 | A11 | Dev verze, která se aktualizuje z repozitáře | ok | 2/2 testů | 2026-12-25 16:08 |
 | A12 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2026-12-25 14:45 |
-| A13 | O aplikaci, ukončení, otevření složky s daty | neověřeno | naživo zatím ne |  |
+| A13 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-25 16:14 |
 
 ## B. Okno a chat
 
@@ -135,13 +135,13 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| F1 | ChatGPT (openai) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
-| F2 | GitHub Copilot (github-copilot) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
-| F3 | SuperGrok (xai) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
-| F4 | Poe (poe) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
-| F5 | GitLab Duo (gitlab) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 15:18 |
-| F6 | Puter (czek-puter) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
-| F7 | Free-LLM Router (czek-free-llm-router) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
+| F1 | ChatGPT (openai) | nelze | 1/1 testů; přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu | 2026-12-25 18:29 |
+| F2 | GitHub Copilot (github-copilot) | nelze | 1/1 testů; přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu | 2026-12-25 18:29 |
+| F3 | SuperGrok (xai) | nelze | 1/1 testů; přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu | 2026-12-25 18:29 |
+| F4 | Poe (poe) | nelze | 1/1 testů; přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu | 2026-12-25 18:29 |
+| F5 | GitLab Duo (gitlab) | nelze | 1/1 testů; přihlášení ověřené na skutečném OpenCode až po stránku služby; bez předplatného nejde poslat zprávu | 2026-12-25 18:29 |
+| F6 | Puter (czek-puter) | nelze | 1/1 testů; bez účtu Puter; připojení ověřené proti falešné službě | 2026-12-25 18:29 |
+| F7 | Free-LLM Router (czek-free-llm-router) | nelze | 1/1 testů; na tomto počítači neběží; připojení ověřené proti falešné službě | 2026-12-25 18:29 |
 
 ## G. Web AI (chat na webu místo API)
 
@@ -200,7 +200,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I11 | browser: prohlížeč agenta | chyba | 5/6 testů; neprošlo: app-browser | 2026-12-25 15:59 |
 | I12 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2026-12-25 15:29 |
 | I13 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-25 15:25 |
-| I14 | design: plátno FigCraft | chyba | 5/6 testů; neprošlo: app-design | 2026-12-25 15:59 |
+| I14 | design: plátno FigCraft | ok | 6/6 testů | 2026-12-25 18:29 |
 | I15 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2026-12-25 15:26 |
 | I16 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-25 15:26 |
 | I17 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2026-12-25 15:06 |
@@ -241,9 +241,9 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | K8 | Postup Úklid a zrychlení (refactor) | ok | 3/3 testů; 5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:35 |
 | K9 | Postup Zpětná analýza (architecture) | ok | 3/3 testů; 3/3 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 15:35 |
 | K10 | Postup Podle zadání (general) | ok | 3/3 testů; bez pevného plánu, postup se vybírá podle zprávy (auto-workflow) | 2026-12-25 15:35 |
-| K11 | Výběr postupu v okně, vlastní postup | chyba | 0/1 testů; neprošlo: app-presets | 2026-12-25 15:59 |
+| K11 | Výběr postupu v okně, vlastní postup | ok | 1/1 testů | 2026-12-25 18:28 |
 | K12 | Postup podle zprávy se zvolí sám | ok | 1/1 testů | 2026-12-25 15:09 |
-| K13 | Pravidla učitele (jen soukromá verze, veřejná je skrývá) | chyba | 0/2 testů; neprošlo: oc-teacher, app-presets | 2026-12-25 15:59 |
+| K13 | Pravidla učitele (jen soukromá verze, veřejná je skrývá) | chyba | 1/2 testů; neprošlo: oc-teacher | 2026-12-25 18:28 |
 | K14 | Dovednosti přibalené k appce (skills) | ok | 4/4 testů | 2026-12-25 15:09 |
 | K15 | Dovednosti stahované na pozadí | ok | 1/1 testů | 2026-12-25 15:09 |
 | K16 | Stručný styl (caveman) a pracovní postup (czek-method) | ok | 2/2 testů | 2026-12-25 15:36 |
@@ -264,4 +264,4 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
 | M1 | Rozšíření pro VS Code a webový most | ok | 2/2 testů | 2026-12-25 16:03 |
-| M2 | Měření agenta a celé testy najednou | zčásti | 2/2 testů; naživo zatím ne | 2026-12-25 15:28 |
+| M2 | Měření agenta a celé testy najednou | ok | 2/2 testů; 25. 12.: 7 webů skutečnými modely, vzhled 123 ze 126 bodů | 2026-12-25 18:29 |

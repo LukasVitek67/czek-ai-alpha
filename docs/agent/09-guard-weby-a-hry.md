@@ -38,15 +38,15 @@ Registrované nástroje `design`, `site_start`, `photos`, `clone_site`, `css_ins
 
 ### 2.1 Kdy se spustí
 
-1. Při zprávě s textem, který není vlastní výzva guardu ani interní prompt a nezačíná prefixem smyčky (`src/guard/index.mjs:600` «!said.startsWith(LOOP_PREFIX)»), se uloží záznam `webTurn` relace: `at` = `Date.now() − 1500` ms, `text` = text zprávy, `rounds` = 0, `last` = '', `running` = false (`src/guard/index.mjs:603` «at: previous?.at ?? Date.now() - 1500»). U pokračování („pokračuj“) se `at` a `text` převezmou z předchozího záznamu, počty se ale vynulují (`src/guard/index.mjs:601` «const previous = continuing ?»). Vlastní výzva guardu je text shodný s některým z `guardSent` mladším 10 minut nebo začínající jeho prvními 80 znaky (`src/guard/index.mjs:536` «const fromGuard = !!said &&»), takže zpráva kontroly webu záznam nepřepíše.
-2. Mapa má nejvýš 200 záznamů; při přetečení se smaže nejstarší (`src/guard/index.mjs:604` «if (webTurn.size > 200)»).
-3. Kontrola se spustí při události `session.status` = `idle`, ve větvi `la?.finish === 'stop'` bez čekajícího zkrácení kontextu (`src/guard/index.mjs:1081` «la?.finish === 'stop' && !overflowIdle»), a jen když zároveň (`src/guard/index.mjs:1106` «!ralph.has(id) && !la.summary»):
+1. Při zprávě s textem, který není vlastní výzva guardu ani interní prompt a nezačíná prefixem smyčky (`src/guard/index.mjs:602` «!said.startsWith(LOOP_PREFIX)»), se uloží záznam `webTurn` relace: `at` = `Date.now() − 1500` ms, `text` = text zprávy, `rounds` = 0, `last` = '', `running` = false (`src/guard/index.mjs:605` «at: previous?.at ?? Date.now() - 1500»). U pokračování („pokračuj“) se `at` a `text` převezmou z předchozího záznamu, počty se ale vynulují (`src/guard/index.mjs:603` «const previous = continuing ?»). Vlastní výzva guardu je text shodný s některým z `guardSent` mladším 10 minut nebo začínající jeho prvními 80 znaky (`src/guard/index.mjs:538` «const fromGuard = !!said &&»), takže zpráva kontroly webu záznam nepřepíše.
+2. Mapa má nejvýš 200 záznamů; při přetečení se smaže nejstarší (`src/guard/index.mjs:606` «if (webTurn.size > 200)»).
+3. Kontrola se spustí při události `session.status` = `idle`, ve větvi `la?.finish === 'stop'` bez čekajícího zkrácení kontextu (`src/guard/index.mjs:1083` «la?.finish === 'stop' && !overflowIdle»), a jen když zároveň (`src/guard/index.mjs:1108` «!ralph.has(id) && !la.summary»):
    - neběží smyčka `/ralph`,
    - poslední zpráva není shrnutí historie (`!la.summary`) ani od agenta `plan`,
    - v tomto kole nepřibyla žádná automatická výzva (`continued.get(id)` má stejnou délku jako před větvemi),
    - text odpovědi nekončí na `?`,
-   - není čekající upozornění desktopové appky (`desk.turn.due`, jen když existuje `desk` a nástroj `browser`); pokud je, pošle se ono a kontrola webu se neprovede (`src/guard/index.mjs:1111` «else finishWeb(id, la);»).
-4. `finishWeb` končí bez kontroly, když: `opts.webCheck === false`, záznam chybí, kontrola už běží (`running`), `rounds >= MAX_ROUNDS`, chybí `ctx.directory` (`src/guard/index.mjs:127` «w.rounds >= MAX_ROUNDS»), nebo je relace podagent (`src/guard/index.mjs:131` «if (info?.data?.parentID) return;»). Adresář kontroly je adresář relace, jinak `ctx.directory`.
+   - není čekající upozornění desktopové appky (`desk.turn.due`, jen když existuje `desk` a nástroj `browser`); pokud je, pošle se ono a kontrola webu se neprovede (`src/guard/index.mjs:1113` «else finishWeb(id, la);»).
+4. `finishWeb` končí bez kontroly, když: `opts.webCheck === false`, záznam chybí, kontrola už běží (`running`), `rounds >= MAX_ROUNDS`, chybí `ctx.directory` (`src/guard/index.mjs:129` «w.rounds >= MAX_ROUNDS»), nebo je relace podagent (`src/guard/index.mjs:133` «if (info?.data?.parentID) return;»). Adresář kontroly je adresář relace, jinak `ctx.directory`.
 
 ### 2.2 Výběr souborů a stránek
 
@@ -86,10 +86,10 @@ Kontrola běží v jednom skrytém prohlížeči přes CDP (`src/guard/cdp.mjs`)
 
 1. `webCheck` po kontrole všech stránek vrátí `{pages: [{file, problems}], took}`. Celková kontrola má limit `timeoutMs = 75000` ms (`src/guard/webcheck.mjs:314`). Mezi stránkami se nová stránka nespustí, když už uplynula polovina limitu (`src/guard/webcheck.mjs:325` «if (Date.now() - t0 > timeoutMs / 2) break;»).
 2. Překročení limitu: kontrola skončí a vrátí chyby, které do té doby našla; nedokončené stránky mají `incomplete: true` (`src/guard/webcheck.mjs:324` «const out = pages.map((f) => ({ file:») a text pro model končí větou, že kontrola nestihla doběhnout a není úplná.
-Vrací `{ ms: 0, pages, took }`; po kontrole se prohlížeč vždy zavře. Když mezitím přišla zpráva uživatele (`webTurn` relace je jiný objekt), výsledek se zahodí (`src/guard/index.mjs:133` «webTurn.get(id) !== w»). Každý výsledek se loguje jako `webcheck`.
+Vrací `{ ms: 0, pages, took }`; po kontrole se prohlížeč vždy zavře. Když mezitím přišla zpráva uživatele (`webTurn` relace je jiný objekt), výsledek se zahodí (`src/guard/index.mjs:135` «webTurn.get(id) !== w»). Každý výsledek se loguje jako `webcheck`.
 3. Když nejsou problémy, zavolá se jen `oneFile` (vložení základu hry do jednoho souboru, 2.7) a konec.
-4. Když je signatura problémů (`JSON.stringify` stránek s problémy) stejná jako v předchozím kole (`w.last`), zavolá se `oneFile`, zaloguje `webcheck-stop` a výzva se nepošle (`src/guard/index.mjs:139` «if (sig === w.last)»).
-5. Jinak `w.rounds++` a odeslání zprávy relaci přes `promptAsync` se stejným modelem a agentem jako poslední kolo (`src/guard/index.mjs:138`). Text se před odesláním uloží do `guardSent` relace (ponechají se nejvýš 4 předchozí mladší 10 minut a přidá se nový, `src/guard/index.mjs:294` «guardSent.set(id, [...(guardSent.get(id) || []).filter((g) => now - g.at < 600000)»). Odeslání se při chybě `ECONNRESET|socket connection was closed|ECONNREFUSED|EPIPE` opakuje nejvýš 3× po 250, 500 a 750 ms (`src/guard/index.mjs:105` «const sendPrompt = async (o)»); jiná chyba se zaloguje jako `webcheck-error`.
+4. Když je signatura problémů (`JSON.stringify` stránek s problémy) stejná jako v předchozím kole (`w.last`), zavolá se `oneFile`, zaloguje `webcheck-stop` a výzva se nepošle (`src/guard/index.mjs:141` «if (sig === w.last)»).
+5. Jinak `w.rounds++` a odeslání zprávy relaci přes `promptAsync` se stejným modelem a agentem jako poslední kolo (`src/guard/index.mjs:138`). Text se před odesláním uloží do `guardSent` relace (ponechají se nejvýš 4 předchozí mladší 10 minut a přidá se nový, `src/guard/index.mjs:296` «guardSent.set(id, [...(guardSent.get(id) || []).filter((g) => now - g.at < 600000)»). Odeslání se při chybě `ECONNRESET|socket connection was closed|ECONNREFUSED|EPIPE` opakuje nejvýš 3× po 250, 500 a 750 ms (`src/guard/index.mjs:107` «const sendPrompt = async (o)»); jiná chyba se zaloguje jako `webcheck-error`.
 6. `MAX_ROUNDS = 3` (`src/guard/webcheck.mjs:13` «export const MAX_ROUNDS = 3;»). Třetí (poslední) výzva už obsahuje větu o poslední kontrole (2.5), protože `webText` dostává `rounds` po zvýšení.
 
 ### 2.5 Texty pro model
@@ -481,7 +481,7 @@ Chyba: `clone_site failed: ${e}. Try agent-browser to open the page and read its
 
 ### 3.5 `css_inspect`, `css_find`, `css_conditions`
 
-Nástroje se registrují, když `opts.css !== false` a je `ctx.directory` (`src/guard/index.mjs:428` «if (opts.css !== false && ctx.directory)»). Parametry: `file` string, `page` number a u `css_find` `property` string; všechny bez popisu. Chyby se vyhazují jako výjimky nástroje.
+Nástroje se registrují, když `opts.css !== false` a je `ctx.directory` (`src/guard/index.mjs:430` «if (opts.css !== false && ctx.directory)»). Parametry: `file` string, `page` number a u `css_find` `property` string; všechny bez popisu. Chyby se vyhazují jako výjimky nástroje.
 
 Společné (`src/guard/css-tool.mjs:6`, `inspectCss`; konce řádků se předem sjednotí na `\n`, komentáře se v mapě nahradí `/**/`, `\x` se přebírá doslova):
 1. Cesta musí končit `.css`, být relativní a uvnitř projektu (`CSS must be inside the project`). Chyby: `Use a project-relative .css path`, `page must be a positive integer`, `CSS source must be a file`.
@@ -496,7 +496,7 @@ Nástroje:
 
 ### 3.6 `design` (plátno FigCraft)
 
-Schéma (`src/guard/design.mjs:59`): `action` enum `status|html|draft|commands|run|batch|inspect|screenshot|new|open|save|raw` (povinný); volitelné `html`, `widths`, `command`, `params`, `commands`, `desktop`, `mobile`, `layout`, `label`, `filter`, `id`, `ids`, `depth`, `fields`, `outline`, `scale`, `question`, `template`, `name`, `path`, `method`. Popis (`src/guard/design.mjs:44` «'Design on the czek-ai canvas: FigCraft», 2278 znaků) začíná `Design on the czek-ai canvas: FigCraft, a full Figma-like editor` a končí `Load the czek-design skill for the conventions (coordinates, auto layout, components, colours) before designing.` Nástroj se registruje, když `opts.design !== false` a je `CZEK_DESIGN_URL` nebo `opts.designUrl` (`src/guard/index.mjs:454` «if (opts.design !== false &&»). `params`, `commands`, `layout`, `ids`, `fields` se parsují z JSON (chyba `<jméno> is not valid JSON: …`); tělo požadavku nese i `dir` = adresář relace. Odpověď bez textu = `ok`. Volání: `POST <url>/<action>`; odpověď s `error` se vyhodí, nečitelná = `HTTP <stav>`.
+Schéma (`src/guard/design.mjs:59`): `action` enum `status|html|draft|commands|run|batch|inspect|screenshot|new|open|save|raw` (povinný); volitelné `html`, `widths`, `command`, `params`, `commands`, `desktop`, `mobile`, `layout`, `label`, `filter`, `id`, `ids`, `depth`, `fields`, `outline`, `scale`, `question`, `template`, `name`, `path`, `method`. Popis (`src/guard/design.mjs:44` «'Design on the czek-ai canvas: FigCraft», 2278 znaků) začíná `Design on the czek-ai canvas: FigCraft, a full Figma-like editor` a končí `Load the czek-design skill for the conventions (coordinates, auto layout, components, colours) before designing.` Nástroj se registruje, když `opts.design !== false` a je `CZEK_DESIGN_URL` nebo `opts.designUrl` (`src/guard/index.mjs:456` «if (opts.design !== false &&»). `params`, `commands`, `layout`, `ids`, `fields` se parsují z JSON (chyba `<jméno> is not valid JSON: …`); tělo požadavku nese i `dir` = adresář relace. Odpověď bez textu = `ok`. Volání: `POST <url>/<action>`; odpověď s `error` se vyhodí, nečitelná = `HTTP <stav>`.
 
 Schéma desky (`src/guard/design.mjs:41` «const board = z.object(»): `{height: number, background: string, layers: [{name?, x, y, width, height, color, text?, size?, font?}]}`; `widths` je pole čísel, `scale` a `depth` čísla, `outline` boolean, `id` číslo nebo string, ostatní parametry jsou stringy.
 
@@ -525,7 +525,7 @@ Ověření kreslení `htmlBoardsReady` (`design.mjs:17`): výstup musí končit 
 
 #### 3.6.1 Vynucení návrhu na plátně před kódem (`canvasDue`)
 
-1. Při nové (ne pokračovací) zprávě uživatele se záznam relace smaže a znovu vytvoří `{reminded: false}` (nejvýš 200), když: nástroj `design` existuje; text neodpovídá „bez plátna“; není to otázka; agent je výchozí (žádný nebo `build`) nebo preset `web-design`/`ui-design`; a zároveň (web a tvorba) nebo (zmínka o plátně a (tvorba nebo preset `web-design`)) (`src/guard/index.mjs:568` «if (tools.design && !skipsCanvas && !isQuestion(said)»). „Web“ = druh úkolu `web`, nebo bez druhu slovo `framer`.
+1. Při nové (ne pokračovací) zprávě uživatele se záznam relace smaže a znovu vytvoří `{reminded: false}` (nejvýš 200), když: nástroj `design` existuje; text neodpovídá „bez plátna“; není to otázka; agent je výchozí (žádný nebo `build`) nebo preset `web-design`/`ui-design`; a zároveň (web a tvorba) nebo (zmínka o plátně a (tvorba nebo preset `web-design`)) (`src/guard/index.mjs:570` «if (tools.design && !skipsCanvas && !isQuestion(said)»). „Web“ = druh úkolu `web`, nebo bez druhu slovo `framer`.
 
 ```js
           const creation = /\b(?:build|create|redesign|design|generate|make|develop|from scratch|ud[eě]lej|postav|vytvo[řr]|navrhni|od nuly|p[řr]ed[ěe]lej|vygeneruj)(?![\p{L}\p{N}_])/iu.test(said);
@@ -533,15 +533,15 @@ Ověření kreslení `htmlBoardsReady` (`design.mjs:17`): výstup musí končit 
           const skipsCanvas = /bez (?:pl[aá]tna|figcraftu?|n[aá]vrhu)|nepou[zž][ií]vej (?:figcraft|pl[aá]tno)|(?:no|skip|without|avoid|don.t use|do not use) (?:the )?(?:canvas|figcraft|design)|code only|jen k[oó]d/i.test(said);
 ```
 
-2. Dokud záznam existuje, přidává se do systémového promptu (`src/guard/index.mjs:740` «For this website or canvas request»): `For this website or canvas request, use design draft with desktop and mobile boards (or design with action html to convert complete HTML+CSS into editable Desktop 1440 and Phone 390 layers) before implementation. Use the actual headings, visual hierarchy and primary action. If continuing an existing design, make the changes with design batch. Use the saved previews and implement the chosen composition in the requested stack.`
-3. První `site_start`, nebo `write|edit|apply_patch` souboru `.html|.htm|.css|.scss|.tsx|.jsx|.vue|.svelte|.astro` (z `filePath`, `file_path` nebo `patchText`) se jednou zablokuje výjimkou (`src/guard/index.mjs:792` «Before coding, use design draft»): `Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.`
-4. Po nástroji `design` (`src/guard/index.mjs:893` «if (input.tool === 'design' && canvasDue.has»): záznam se smaže, když výstup obsahuje `canvas is not available|the canvas did not start|FigCraft could not be downloaded|the czek-ai OpenCode window is not open`, nebo když výstup nezačíná `design `, neobsahuje `autosave failed` a jde o `draft` s výstupem `Draft saved to …`, `html` s vykreslenými deskami pro všechny šířky (`htmlBoardsReady`), `run` příkazu `node.create|set|update`, nebo `batch` s takovým krokem. `status` záznam nechá a připojí `Web Design: status is read-only. Next use design draft (or design with action html) for a blank desktop and mobile concept, or design batch in the matching existing file.`
+2. Dokud záznam existuje, přidává se do systémového promptu (`src/guard/index.mjs:742` «For this website or canvas request»): `For this website or canvas request, use design draft with desktop and mobile boards (or design with action html to convert complete HTML+CSS into editable Desktop 1440 and Phone 390 layers) before implementation. Use the actual headings, visual hierarchy and primary action. If continuing an existing design, make the changes with design batch. Use the saved previews and implement the chosen composition in the requested stack.`
+3. První `site_start`, nebo `write|edit|apply_patch` souboru `.html|.htm|.css|.scss|.tsx|.jsx|.vue|.svelte|.astro` (z `filePath`, `file_path` nebo `patchText`) se jednou zablokuje výjimkou (`src/guard/index.mjs:794` «Before coding, use design draft»): `Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.`
+4. Po nástroji `design` (`src/guard/index.mjs:895` «if (input.tool === 'design' && canvasDue.has»): záznam se smaže, když výstup obsahuje `canvas is not available|the canvas did not start|FigCraft could not be downloaded|the czek-ai OpenCode window is not open`, nebo když výstup nezačíná `design `, neobsahuje `autosave failed` a jde o `draft` s výstupem `Draft saved to …`, `html` s vykreslenými deskami pro všechny šířky (`htmlBoardsReady`), `run` příkazu `node.create|set|update`, nebo `batch` s takovým krokem. `status` záznam nechá a připojí `Web Design: status is read-only. Next use design draft (or design with action html) for a blank desktop and mobile concept, or design batch in the matching existing file.`
 
 ### 3.7 Automatické kontroly po editu
 
 #### 3.7.1 `render-check` (HTML po editu)
 
-Spustí se po `edit|write|multiedit` s cestou souboru, jen když `opts.autoCheck !== false` (`src/guard/index.mjs:889` «opts.autoCheck !== false &&»), `opts.browser !== false` a přípona je `.html|.htm|.xhtml` (`src/guard/index.mjs:928` «opts.browser !== false &&»). URL = `opts.browserUrl` nebo `CZEK_BROWSER_URL`. Blok se přidá jen k textovému `output.output`; soubor musí po `realpath` ležet v adresáři projektu. Jakákoli chyba = prázdný text.
+Spustí se po `edit|write|multiedit` s cestou souboru, jen když `opts.autoCheck !== false` (`src/guard/index.mjs:891` «opts.autoCheck !== false &&»), `opts.browser !== false` a přípona je `.html|.htm|.xhtml` (`src/guard/index.mjs:930` «opts.browser !== false &&»). URL = `opts.browserUrl` nebo `CZEK_BROWSER_URL`. Blok se přidá jen k textovému `output.output`; soubor musí po `realpath` ležet v adresáři projektu. Jakákoli chyba = prázdný text.
 1. `inspectPage` (`src/guard/render-check.mjs:5`) vrátí prázdný text, když: `CZEK_RENDER_CHECK=0`, chybí URL, není to `http://127.0.0.1/czek/browser` bez přihlášení, dotaz nebo fragmentu (`render-check.mjs:9`), soubor je větší než 350000 B (`render-check.mjs:15`), nebo nemá `<!doctype html|html|body` a zároveň `</body>` nebo `</html>` (`render-check.mjs:17`).
 2. Odešle HTML na `…/czek/browser/render_check` s timeoutem 7500 ms (`render-check.mjs:18`), `redirect: 'error'`.
 3. Pokud odpověď obsahuje `issues`, vrátí se blok:
@@ -586,7 +586,7 @@ U rozsahu (`2019–2024`) se posuzuje koncový rok: `© 2019–2024` se v roce 2
 
 #### 3.7.3 `acceptance` (kontrola přijetí)
 
-Volá se v hooku `experimental.chat.messages.transform`, tedy před každým dotazem na model (`src/guard/index.mjs:682` «acceptance(output?.messages, { isInternal });»). U modelů Claude 5.5+ se hook vrací dřív a kontrola neběží (`src/guard/index.mjs:677` «if (isClaude55Plus(msgModel»). Upravuje jen kopii zpráv pro model (nic neukládá), pokaždé se počítá znovu. `isInternal` = interní prompt nebo text shodný s některým v `guardSent`. Vypnutí `CZEK_REVIEW=0` (`src/guard/acceptance.mjs:151`).
+Volá se v hooku `experimental.chat.messages.transform`, tedy před každým dotazem na model (`src/guard/index.mjs:684` «acceptance(output?.messages, { isInternal });»). U modelů Claude 5.5+ se hook vrací dřív a kontrola neběží (`src/guard/index.mjs:679` «if (isClaude55Plus(msgModel»). Upravuje jen kopii zpráv pro model (nic neukládá), pokaždé se počítá znovu. `isInternal` = interní prompt nebo text shodný s některým v `guardSent`. Vypnutí `CZEK_REVIEW=0` (`src/guard/acceptance.mjs:151`).
 
 **Zadání:** poslední zpráva role `user` s neprázdným nesyntetickým textem, který není interní ani pokračování. Pokračování (`src/guard/acceptance.mjs:120` «export function isContinuation»):
 
@@ -723,8 +723,8 @@ Když zadání obsahuje `localhost` nebo `server`, kontrola webu jen nepřidá h
 | čekání na scroll (skryté texty) | 15000 | ms | | `src/guard/webcheck.mjs:221` «15000).catch(() => [])» |
 | krok scrollu | 500 | px | | `src/guard/webcheck.mjs:221` «y+=500){scrollTo(0,y);» |
 | rozsah souborů změn | 4000 položek, hloubka 4 | | | `src/guard/webcheck.mjs:18` «export function changedWebFiles» |
-| okno před zprávou uživatele | 1500 | ms | `at` = čas zprávy − 1500 | `src/guard/index.mjs:603` «at: previous?.at ?? Date.now() - 1500» |
-| záznamy kontroly webu | 200 | ks | | `src/guard/index.mjs:604` «if (webTurn.size > 200)» |
+| okno před zprávou uživatele | 1500 | ms | `at` = čas zprávy − 1500 | `src/guard/index.mjs:605` «at: previous?.at ?? Date.now() - 1500» |
+| záznamy kontroly webu | 200 | ks | | `src/guard/index.mjs:606` «if (webTurn.size > 200)» |
 | odložení po konci hry (prohra) | 700 | ms | | `src/guard/gamebase.js:149` «kind === 'lose' ? 700 : 300» |
 | odložení po konci hry (výhra) | 300 | ms | | `src/guard/gamebase.js:149` «kind === 'lose' ? 700 : 300» |
 | srdce blízko | 7 | jednotek | `n < 7` | `src/guard/gamebase.js:214` «const n = view === 'side' || !o.enemySound» |
@@ -816,7 +816,7 @@ Když zadání obsahuje `localhost` nebo `server`, kontrola webu jen nepřidá h
 | načtení stránky (kontrola) | 12000 | ms | | `src/guard/cdp.mjs:86` «async goto(url, ms = 12000)» |
 | vyhodnocení skriptu | 8000 | ms | | `src/guard/cdp.mjs:87` «async eval(js, ms = 8000)» |
 | limit popisu obrázku | 180000 | ms | | `src/guard/look.mjs:34` «timeoutMs = 180000» |
-| opakování odeslání výzvy | 3 × 250·n | ms | | `src/guard/index.mjs:105` «if (go > 2 ||» |
+| opakování odeslání výzvy | 3 × 250·n | ms | | `src/guard/index.mjs:107` «if (go > 2 ||» |
 | `MARK` acceptance | `[Czek AI / acceptance review]` | | | `src/guard/acceptance.mjs:109` «const mark = '[Czek AI / acceptance review]';» |
 
 ## 6. Co z kódu této části nevyplývá

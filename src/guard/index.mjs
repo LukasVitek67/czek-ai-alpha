@@ -28,6 +28,8 @@ import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
 import { reviewDue, reviewText, specFiles } from './review.mjs';
+import { isAction, isRisky } from './ask.mjs';
+import { isCode, testRun } from './testrun.mjs';
 import { shapeShell, editResult } from './shape.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock, outputRules } from './presets.mjs';
@@ -275,7 +277,7 @@ export const CzekGuard = async (ctx, options) => {
   // Slíbil, ale nic neudělal: uživatel zadal úkol („udělej mi web“), model napsal „jasně, tady to máš“ / „hotovo“
   // (nebo kód jen do chatu) a skončil bez jediného nástroje → v projektu nic nevzniklo. Hlášení 25. 11. (kamarád
   // uživatele: po odmítnuté první zprávě druhá „udělej web“ → „jasně“ a konec). Jednou za zadání uživatele.
-  const ACTION_ASK = /(?:^|[^\p{L}])(?:ud[eě]lej|vytvo[rř]|napi[sš]|naprogramuj|nak[oó]duj|postav|p[rř]idej|oprav|uprav|p[rř]ed[eě]lej|vygeneruj|nainstaluj|spus[tť]|dod[eě]lej|make|create|build|write|add|fix|implement|generate|code|refactor|install)(?![\p{L}])/iu;
+  // co je úkol, pozná ask.mjs (isAction)
   const PROMISE = /tady (to )?(m[aá][sš]|je)|hotovo|jasn[eě]|vytvo[rř](il|ím|im)|ud[eě]l(al|ám|am)|p[rř]ipravil|nap[ií][sš](u|e)|here('s| is| you go)|i('ll| will) (now )?(create|build|make|write|add|fix)|let me|sure|done|i('ve| have) (created|built|made|written|added|fixed)|```/i;
   const REFUSE = /neud[eě]l[aá]m|nem[uů][zž]u|nemohu|nepom[uů][zž]u|can'?t help|cannot|won'?t|i'?m (not able|unable)|unable to/i;
   const PROMISED_TEXT = 'You answered as if the task was done (or showed code in the chat), but you did not call any tool, so nothing was created or changed in the project. Do the task now with your tools: write/edit the files and run what is needed. If you truly need something from the user first, ask one concrete question.';
@@ -286,7 +288,7 @@ export const CzekGuard = async (ctx, options) => {
   const askOf = new Map(); // sessionID → { action: zadání uživatele je úkol, tool: v tomto kole proběhl nástroj, wrote: něco už změnil, plan, sent }
   // IT 17 (nález IT 16 / běh 0715): zprávy, které guard sám odeslal (autoContinue). OpenCode je zpracuje
   // jako nové zprávy a chat.message na ně jinak přepíše askOf — TEXT continuationů obsahuje „Make the
-  // call again…“ → ACTION_ASK=true a odpověď modelu „Hotovo…“ po nich spustila falešnou větev promised
+  // call again…“ → isAction=true a odpověď modelu „Hotovo…“ po nich spustila falešnou větev promised
   // (3. request providera). Tyto zprávy proto askOf nenastavují (prefixový regex níže zůstává fallback).
   const guardSent = new Map(); // sessionID → [{ text, at }]
   const remember = (id, text) => { // jediné místo zápisu, ať meze platí pro všechny výzvy guardu
@@ -334,8 +336,8 @@ export const CzekGuard = async (ctx, options) => {
     let info = null; try { const s = await ctx?.client?.session?.get({ path: { id } }); info = s?.data ?? s; } catch {}
     if (!request || info?.parentID || askOf.get(id) !== ask || ask.reviewed) return false; // mezitím přišla nová zpráva
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const files = specFiles(request, info?.directory || ctx?.directory), text = reviewText({ request, files, see });
-    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
+    const files = specFiles(request, info?.directory || ctx?.directory), text = reviewText({ request, files, see, test: ask.test });
+    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
     setTimeout(() => { sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], model: { providerID: la.providerID, modelID: la.modelID }, ...(la.agent ? { agent: la.agent } : {}) } }).catch((e) => glog('continue-error', `kontrola relace ${id} selhala: ${e?.message || e}`, { session: id })); }, 300);
     return true;
@@ -584,9 +586,9 @@ export const CzekGuard = async (ctx, options) => {
           }
         }
         if (said && !ownText) {
-          const action = continuing ? !!askOf.get(input.sessionID)?.action : ACTION_ASK.test(said) || repeatedComplaint(said); // „stále to nejde“ je taky úkol
+          const action = continuing ? !!askOf.get(input.sessionID)?.action : isAction(said) || repeatedComplaint(said); // „stále to nejde“ je taky úkol
           const plan = continuing ? !!askOf.get(input.sessionID)?.plan : WANTS_PLAN.test(said);
-          askOf.set(input.sessionID, { action, tool: false, wrote: false, plan, sent: false });
+          askOf.set(input.sessionID, { action, tool: false, wrote: false, plan, sent: false, risky: isRisky(said) });
         }
         // uložená skrytá část zprávy: model ji má i v dalších krocích a po restartu, uživatel ji v chatu nevidí
         if (fresh && opts.complaints !== false && process.env.CZEK_COMPLAINTS !== '0' && output?.message?.id && output.parts?.length && repeatedComplaint(said)) {
@@ -1095,7 +1097,7 @@ export const CzekGuard = async (ctx, options) => {
             // úkol od uživatele, celé kolo bez nástroje, odpověď „hotovo/tady to máš“ nebo kód v chatu (ne otázka, ne odmítnutí)
             else if (text != null && ask?.action && !ask.tool && !ask.sent && la.agent !== 'plan' && PROMISE.test(text) && !REFUSE.test(text) && !/\?\s*$/.test(text.trim())) { ask.sent = true; autoContinue(id, la, 'promised'); }
             // dostal úkol, nic nezměnil a ptá se, jestli smí začít („Máš k tomu poznámku, nebo jedu?“) → jednou za zadání: ano
-            else if (text != null && ask?.action && !ask.wrote && !ask.plan && !ask.startSent && !la.summary && la.agent !== 'plan' && opts.asksToStart !== false && asksToStart(text)) { ask.startSent = true; autoContinue(id, la, 'start'); }
+            else if (text != null && ask?.action && !ask.wrote && !ask.plan && !ask.risky && !ask.startSent && !la.summary && la.agent !== 'plan' && opts.asksToStart !== false && asksToStart(text)) { ask.startSent = true; autoContinue(id, la, 'start'); }
             // po práci s nástroji oznámil další krok („Let me run…“) a skončil → pokračovat (stačí strop 2× za 10 min)
             else if (text != null && ask?.tool && la.agent !== 'plan' && announcesNext(text)) autoContinue(id, la, 'announced');
             // kus práce přehodil na uživatele („pro stručnost…“, „you can add the remaining pages“) → jednou za zadání dodělat
@@ -1168,7 +1170,7 @@ export const CzekGuard = async (ctx, options) => {
       if (p?.sessionID && p.messageID && (p.type === 'text' || p.type === 'reasoning' || p.type === 'tool')) {
         let rec = partsOf.get(p.sessionID);
         if (!rec || rec.messageID !== p.messageID) { rec = { messageID: p.messageID, texts: new Map(), tool: false }; partsOf.set(p.sessionID, rec); }
-        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); } } } }
+        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (isCode(p.state.input?.filePath)) a.test = null; } else if (p.tool === 'bash') { const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) a.test = t; } } } }
         else if (typeof p.text === 'string') rec.texts.set(p.id, p.text.slice(p.type === 'text' ? -300000 : -4000));
         if (partsOf.size > 200) partsOf.delete(partsOf.keys().next().value);
       }

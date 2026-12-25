@@ -304,7 +304,7 @@ Vstup: relace a složka. Výstup: nejvýš 2 řádky s aplikací, stránkou, dok
 - `oc:idle` pro aktuální relaci → `load()` `src/ocPreload.js:547` «ipcRenderer.on('oc:idle'».
 - Řádek: jméno, složka (relativně k projektu; skrytá pod 460 px), tlačítko `oc.resRun` (druh `app`) nebo `oc.resOpen`, `oc.resFolder` (ne u `url`), `oc.resCopy`, `×` (skryje cestu do konce stránky). Odpověď tlačítka (`oc.resCopied`, `oc.resGone`, chyba) se na něm ukáže na 1800 ms.
 
-- Nad řádky je výsledek testů `oc.testsOkN` / `oc.testsFail` s příkazem, když agent po poslední změně kódu testy pustil. Bere se jen ze skutečného výstupu (`testState`) `src/result.js:146` «async function testState(messages) {»; změna souboru po testech ho zruší, dokumentace ne.
+- Nad řádky je výsledek testů `oc.testsOkN` / `oc.testsFail` s příkazem, když agent po poslední změně kódu testy pustil. Bere se jen ze skutečného výstupu (`testState`) `src/result.js:141` «async function testState(messages) {»; změna souboru po testech ho zruší, dokumentace ne.
 
 ### 10.2 Hlavní proces
 

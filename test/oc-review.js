@@ -50,5 +50,10 @@ const W = (f) => ['write', { filePath: f, content: f + '\n' }];
   const small = await scenario('malá úprava', 'oprav překlep v a.txt', (n) => (n === 1 ? [W('a.txt')] : 'Opraveno.'), { waitMs: 3500 }); assert.strictEqual(small.reviews, 0, 'malá úprava bez kontroly');
   const ask = await scenario('končí otázkou', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Jakou chceš barvu?'), { waitMs: 3500 }); assert.strictEqual(ask.reviews, 0, 'na otázku odpoví uživatel');
   const off = await scenario('vypnuto', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Hotovo.'), { waitMs: 3500, env: { CZEK_FINISH_REVIEW: '0' } }); assert.strictEqual(off.reviews, 0, 'vypínač');
+  // „Dokonči…“ je taky úkol; testy neprošly a model tvrdí opak (codestral 25. 12.) → zpráva to řekne rovnou, model opraví a testy projdou
+  const T = (bad) => ['write', { filePath: 't.js', content: `console.log('# tests 15\\n# pass ${bad ? 9 : 15}\\n# fail ${bad ? 6 : 0}'); process.exit(${bad ? 1 : 0});\n` }], P = ['write', { filePath: 'package.json', content: '{"name":"x","version":"1.0.0","scripts":{"test":"node t.js"}}' }], run = ['bash', { command: 'npm test' }];
+  const liar = (n, t) => (t.startsWith('czek-ai: before you finish') ? (liar.fixed ? 'Opraveno, 15 z 15.' : ((liar.fixed = true), [T(false), run])) : n === 1 ? [P, T(true), run] : 'Projekt byl dokončen a všechny testy prošly.');
+  const f = await scenario('neprošlé testy', 'Dokonči tenhle projekt podle README.md, ať projdou všechny testy (npm test).', liar, { waitMs: 9000 });
+  assert.strictEqual(f.reviews, 1); assert.match(f.prompt, /It is not finished: your last run of `npm test` FAILED \(6 failing\)/); assert.strictEqual(f.result?.writes, 1);
   console.log('oc-review OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

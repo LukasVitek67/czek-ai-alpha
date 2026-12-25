@@ -688,7 +688,7 @@ Rozdělení podle skutečného volání v kódu. „Proxy“ = `src/proxy.js`; �
 | `src/diagnostics.js` | zápis trasy a diagnostika | ne (nevstupuje do rozhodnutí; jen `main.js` předává zápisy) | `src/main.js:91` «const diag = require('./diagnostics');» |
 | `src/wizard.js` | průvodce klíči, počet klíčů | ne (UI; `keyed` pro hlášku závodu) | `src/main.js:601` «keyedCount: () => WIZARD.keyed(settings),» |
 | `src/rea.js` | příkaz `rea` v PATH a instalace | ne (jiná cesta, `/czek/rea`) | `src/main.js:3928` «if (settings.rea !== false) try { require('./rea').applyEnv(» |
-| `src/guard/webai.mjs` | nástroj `web_ai` v guardu | ne přes proxy; jen když je `CZEK_WEBAIL_URL` | `src/guard/index.mjs:490` «if (opts.webai !== false && (process.env.CZEK_WEBAIL_URL ||» |
+| `src/guard/webai.mjs` | nástroj `web_ai` v guardu | ne přes proxy; jen když je `CZEK_WEBAIL_URL` | `src/guard/index.mjs:492` «if (opts.webai !== false && (process.env.CZEK_WEBAIL_URL ||» |
 
 Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/proxy.js` ani z přímé cesty modelu): `localQwen.js`, `localQwenPresets.js` (jen nastavení), `wizard.js` (UI), `diagnostics.js` (jen zápis), `keyVault.js`, `keysync.js` (jen synchronizace a start). Ostatní jsou v cestě jinou větví, jak je uvedeno.
 

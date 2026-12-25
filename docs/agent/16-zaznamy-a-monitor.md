@@ -395,7 +395,7 @@ Kinds podle volání `glog` v `src/guard/index.mjs` (podmínky popisují kapitol
 | `retry-abort`, `retry-abort-error` | zastavení opakování / zastavení relace selhalo |
 | `continue`, `continue-skip`, `continue-error` | automatické pokračování (`why` určuje důvod) |
 | `loop-stop` | opakované volání i po zablokování |
-| `ralph-start`, `ralph-round`, `ralph-cancel`, `ralph-done`, `ralph-ask`, `ralph-max`, `ralph-skip` | smyčka `/ralph`; poslední čtyři píše `src/guard/index.mjs:301` «const end = (kind, msg) => { ralph.delete(id); glog(kind» |
+| `ralph-start`, `ralph-round`, `ralph-cancel`, `ralph-done`, `ralph-ask`, `ralph-max`, `ralph-skip` | smyčka `/ralph`; poslední čtyři píše `src/guard/index.mjs:303` «const end = (kind, msg) => { ralph.delete(id); glog(kind» |
 | `rate-limit`, `overflow` | dočasný limit poskytovatele / přetečení kontextu |
 | `compact`, `compact-skip`, `compact-error`, `compaction-guard` | zkrácení kontextu |
 | `keep-request`, `keep-request-error` | vrácení zadání po zkrácení |
@@ -411,7 +411,7 @@ Kinds podle volání `glog` v `src/guard/index.mjs` (podmínky popisují kapitol
 | `desktop-<druh>`, `desktop-build` | upozornění k desktopové appce |
 | `foot-year` | zastaralý rok v patičce |
 | `webcheck`, `webcheck-stop`, `webcheck-error`, `game-inline` | kontrola hotového webu |
-| `tool-fail` | `src/guard/index.mjs:1199` «glog('tool-fail',»; `args`, `error` |
+| `tool-fail` | `src/guard/index.mjs:1201` «glog('tool-fail',»; `args`, `error` |
 
 Monitor čte z `guard.jsonl` jen kinds z `GUARD_KINDS` (4.5); úplný log (`fullLog.follow`) čte všechny.
 

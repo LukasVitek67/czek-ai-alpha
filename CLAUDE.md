@@ -97,6 +97,7 @@ node test/browser-app.js                              # nástroj browser v okně
 node test/guard-desktop.mjs && OPENCODE_BIN=<opencode> node test/oc-desktop.js  # projekty Tauri/Electron: přetahování HTML5, které v Tauri nefunguje, ladicí port v appce, dlouhá sestavení, neprohlédnuté okno, look neumí klikat; PRED=1 = staré chování (CZEK_DESKTOP=0 vypne)
 node test/guard-widekill.mjs                          # `taskkill /IM node.exe|electron.exe|chrome.exe` a podobně by ukončilo i programy uživatele → neprovede se, pokud si o to neřekl (CZEK_WIDEKILL=0 vypne)
 node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:\\` a podobně se neprovede; mazání v projektu a dočasných složkách ano (CZEK_WIDEDELETE=0 vypne)
+node test/guard-ask.mjs                               # co je úkol a co otázka (src/guard/ask.mjs) a výsledek testů z výstupu (testrun.mjs): s neprošlými testy agent neskončí
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
 node test/folder-trust.js && OPENCODE_BIN=<opencode> node test/app-folder-trust.js  # CELÁ appka: složka s vlastními pluginy, MCP nebo programy se bez souhlasu neotevře a nic nespustí (src/folderTrust.js)
 node test/race-mute.js && node test/race-effort.js    # závod: mlčící modely ven, hotová odpověď nečeká na mlčící, v Max/Code vede ten, kdo úkol nejspíš dokončí dřív (kroky z měření × rychlost)

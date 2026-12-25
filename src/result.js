@@ -134,26 +134,19 @@ async function results(messages, dir, { live = alive } = {}) {
   return [];
 }
 
-// Testy, sestavení a typová kontrola; příkaz může být uvnitř delšího („cd app && npm test 2>&1 | tail“).
-const TEST_CMD = /(?:^|[;&|(]\s*)((?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:run\s+)?(?:test|e2e)(?:[:-][\w-]+)?|(?:npx\s+)?(?:vitest|jest|playwright test)|node\s+--test|(?:(?:python3?|py)\s+-m\s+|uv run )?(?:pytest|unittest)|cargo\s+test|go\s+test|dotnet\s+test|mvn\s+test|gradlew?(?:\.bat)?\s+test)(?=\s|$)/i;
-const NOT_CODE = /\.(?:md|txt|log|csv)$/i;
-const passedCount = (out) => { const n = [...String(out).replace(/\x1b\[[0-9;]*m/g, '').matchAll(/(?:^|\s)(?:[#ℹ]\s*pass\s+(\d+)|(\d+) (?:passed|passing)|Ran (\d+) tests?)/gm)].map((m) => Number(m[1] || m[2] || m[3])); return n.length ? Math.max(...n) : 0; };
-
 /**
  * Jak dopadly testy po poslední změně kódu v posledním zadání: { state: 'ok' | 'fail', what, n } nebo null (nic
  * neměnil, nebo testy po změně nepustil). Jen ze skutečných výstupů příkazů, ne z toho, co agent tvrdí.
  */
 async function testState(messages) {
-  const { runSummary } = await import('./guard/acceptance.mjs');
+  const { testRun, isCode } = await import('./guard/testrun.mjs');
   const list = messages || [], from = list.findLastIndex(real); let wrote = false, last = null;
   for (const m of list.slice(from + 1)) for (const p of (m?.info?.role === 'assistant' && m.parts) || []) {
     if (p.type !== 'tool' || p.state?.status !== 'completed') continue;
     const inp = p.state.input || {};
-    if (WRITE.has(p.tool)) { if (!NOT_CODE.test(String(inp.filePath || inp.path || ''))) { wrote = true; last = null; } continue; }
-    const what = p.tool === 'bash' && TEST_CMD.exec(String(inp.command || ''))?.[1]; if (!what) continue;
-    const out = String(p.state.output || ''), sum = runSummary(what, out), exit = p.state.metadata?.exit;
-    if (sum.failed || (typeof exit === 'number' && exit !== 0)) last = { state: 'fail', what, n: 0 };
-    else last = sum.passed ? { state: 'ok', what, n: passedCount(out) } : null;
+    if (WRITE.has(p.tool)) { if (isCode(inp.filePath || inp.path)) { wrote = true; last = null; } continue; }
+    if (p.tool !== 'bash') continue;
+    const t = testRun(inp.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) last = t && { state: t.state, what: t.what, n: t.n };
   }
   return wrote ? last : null;
 }

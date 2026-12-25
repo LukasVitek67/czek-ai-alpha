@@ -438,16 +438,17 @@ function createPanel(app) {
           message = tx('Web AI is off. Turn on the main switch above first. Nothing was sent.', 'Web AI je vypnuté. Nejdřív zapni hlavní přepínač nahoře. Nic se neposlalo.');
         } else {
           const id = String(arg?.service || '');
+          const name = (webaiProviders.list().find((p) => p.id === id)?.title || id).split(' (')[0];
           const r = await ctl.call('ask', { service: id, prompt: 'odpověz slovem ok' });
           message = r.ok
-            ? tx(`${id} works: it answered in ${((r.ms || 0) / 1000).toFixed(1)} s.`, `${id} funguje: odpověď přišla za ${((r.ms || 0) / 1000).toFixed(1)} s.`)
+            ? tx(`${name} works: it answered in ${((r.ms || 0) / 1000).toFixed(1)} s.`, `${name} funguje: odpověď přišla za ${((r.ms || 0) / 1000).toFixed(1)} s.`)
             : ({
-              'login-required': tx(`${id}: you are not signed in. Press Sign in, sign in on the page, then try again.`, `${id}: nejsi přihlášený. Zmáčkni Přihlásit, přihlas se na stránce a zkus to znovu.`),
-              captcha: tx(`${id}: the page wants to check that you are human. Open it with Sign in and confirm it there.`, `${id}: stránka si chce ověřit, že jsi člověk. Otevři ji tlačítkem Přihlásit a potvrď to tam.`),
-              limit: tx(`${id}: the free limit is used up for now.`, `${id}: limit zdarma je teď vyčerpaný.`),
-              'stale-selectors': tx(`${id}: the page has changed and the app cannot find where to write.`, `${id}: stránka se změnila a appka na ní nenašla pole pro zprávu.`),
-              timeout: tx(`${id}: no answer arrived in time.`, `${id}: odpověď nepřišla včas.`),
-            }[r.status] || tx(`${id} did not answer (${r.status}): `, `${id} neodpověděl (${r.status}): `) + (r.text || ''));
+              'login-required': tx(`${name}: you are not signed in. Press Log in, sign in on the page, then try again.`, `${name}: chybí přihlášení. Zmáčkni Přihlásit, přihlas se na stránce a zkus to znovu.`),
+              captcha: tx(`${name}: the page wants to check that you are human. Open it with Log in and confirm it there.`, `${name}: stránka si chce ověřit, že jsi člověk. Otevři ji tlačítkem Přihlásit a potvrď to tam.`),
+              limit: tx(`${name}: the free limit is used up for now.`, `${name}: limit zdarma je teď vyčerpaný.`),
+              'stale-selectors': tx(`${name}: the page has changed and the app cannot find where to write.`, `${name}: stránka se změnila a appka na ní nenašla pole pro zprávu.`),
+              timeout: tx(`${name}: no answer arrived in time.`, `${name}: odpověď nepřišla včas.`),
+            }[r.status] || tx(`${name} did not answer (${r.status}): `, `${name} neodpověděl (${r.status}): `) + (r.text || ''));
         }
       } else if (op !== 'get') return { error: 'neznámý požadavek' };
       const st = await state();

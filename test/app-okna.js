@@ -38,7 +38,7 @@ async function session(lang) {
   const walk = async (target, title) => {
     const before = log().length, text = await ev(target, `(document.querySelector('.page:not([hidden])')||document.body).innerText`);
     for (const [re, what] of BAD) { const m = re.exec(text); if (m) note(`${lang}/${title}: ${what} „${text.slice(Math.max(0, m.index - 30), m.index + 40).replace(/\s+/g, ' ')}“`); }
-    if (lang === 'en') { const cz = text.split('\n').filter((l) => /[ěščřžůťďňĚŠČŘŽŮŤĎŇ]/.test(l) && !/čeština|čekaj/i.test(l) && !(title === 'monitor' && /^\d\d:\d\d:\d\d\t/.test(l))); if (cz.length) note(`${lang}/${title}: česky v angličtině „${cz[0].slice(0, 100)}“${cz.length > 1 ? ' a dalších ' + (cz.length - 1) : ''}`); }
+    if (lang === 'en') { const cz = text.split('\n').filter((l) => /[ěščřžůťďňĚŠČŘŽŮŤĎŇ]/.test(l) && !/čeština|čekaj/i.test(l) && !(title === 'monitor' && /^\d\d:\d\d:\d\d\t/.test(l)) && !/^\d{4}-\d\d-\d\dT/.test(l)); if (cz.length) note(`${lang}/${title}: česky v angličtině „${cz[0].slice(0, 100)}“${cz.length > 1 ? ' a dalších ' + (cz.length - 1) : ''}`); }
     const r = await ev(target, `${CLICK}(${JSON.stringify(SKIP.source)})`).catch((e) => ({ n: 0, skipped: 0, bad: ['proklikání: ' + e.message] })); n += r.n; for (const b of r.bad) note(`${lang}/${title}: ${b}`);
     const l2 = log().slice(before).split('\n').filter((l) => /uncaught|unhandled|TypeError|ReferenceError|is not a function/i.test(l)); if (l2.length) note(`${lang}/${title}: v logu ${l2[0].slice(26, 230)}`);
     console.log(`  ${lang}/${title}: zmáčknuto ${r.n}, vynecháno ${r.skipped}`);

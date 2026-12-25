@@ -39,6 +39,7 @@ async function init() {
   I18N.setLang(S.settings.lang);
   I18N.apply();
   window.api.vault('get').then((st) => renderVault(st)).catch(() => {}); // až po nastavení jazyka, jinak zůstane česky
+  window.api.keysFile().then(showKeysFile).catch(() => {});
   S.cwd = S.settings.lastCwd || '';
   $('#modeSel').value = S.settings.mode || 'ask';
   renderCwd();
@@ -1242,7 +1243,6 @@ function showKeysFile(st) {
   if (st.error) txt += ' ' + st.error;
   $('#kfState').textContent = txt.trim();
 }
-window.api.keysFile().then(showKeysFile).catch(() => {});
 // klíče na více zařízeních (src/keyVault.js): jeden kód, šifrováno v appce
 function renderVault(st, msg) {
   const box = $('#vaultBox');

@@ -517,6 +517,7 @@ function page(T) {
   }
 
   function close() {
+    if (root) ask('settingsOpen', false);
     root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0;
     clearTimeout(polling); polling = 0;
     document.querySelector('form [contenteditable=true]')?.focus();
@@ -538,6 +539,7 @@ function page(T) {
       // OpenCode při psaní mimo pole přeskakuje do promptu – klávesy z nastavení se ven nepouští
       root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
       document.body.append(root);
+      ask('settingsOpen', true);
       root.tabIndex = -1;
       root.focus();
     }

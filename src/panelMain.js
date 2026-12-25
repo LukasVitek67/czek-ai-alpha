@@ -290,6 +290,7 @@ function createPanel(app) {
     };
   }
 
+  const tx = (en, cs) => (app.I18N.lang === 'en' ? en : cs);
   async function handle(op, arg) {
     try {
       let message = '';
@@ -319,11 +320,16 @@ function createPanel(app) {
       if (op === 'profileName') {
         S().profileName = String(arg || '').trim().slice(0, 40);
         app.saveSettings();
+      } else if (op === 'settingsOpen') {
+        app.panelOpen?.(arg === true);
+        return {};
       } else if (op === 'menu') {
         const item = menuItems()[arg];
         if (!item) return { error: 'neznámá volba' };
         const w = app.win();
         item.click(undefined, w, w.webContents);
+        for (let i = 0; i < 8 && !app.restartHeld?.(); i++) await new Promise((r) => setTimeout(r, 60));
+        if (app.restartHeld?.()) message = tx('The change applies when you close the settings.', 'Změna začne platit, až nastavení zavřeš.');
       } else if (op === 'key') {
         const p = CONNECTIONS.find((x) => x.id === arg?.id);
         const key = app.cleanKey(String(arg?.key || ''));
@@ -413,29 +419,29 @@ function createPanel(app) {
         app.saveSettings();
         app.webaiChanged?.(w);
         message = w.enabled
-          ? 'Web AI zapnuto: trasa /czek/webai běží ihned, nástroj web_ai se v okně OpenCode objeví po jeho restartu. Prompty jdou na web služby – viz varování výše.'
-          : 'Web AI vypnuto – žádný provoz ven.';
+          ? tx('Web AI is on. The agent gets the web_ai tool after the chat window restarts. Your prompts go to the web services, see the warning above.', 'Web AI je zapnuté. Agent dostane nástroj web_ai po restartu okna chatu. Zadání jde na web služby, viz varování výše.')
+          : tx('Web AI is off, nothing is sent out.', 'Web AI je vypnuté, nic neodchází ven.');
       } else if (op === 'webaiLogin') {
         // Web AI (fáze 4): tlačítko Přihlásit – stránku služby otevře panel Prohlížeč (stejný trvalý profil jako
         // vestavěný prohlížeč Web AI), přihlášení dělá jen uživatel; appka se sama nepřihlašuje (tvrdé pravidlo).
         const a = webaiProviders.get(String(arg?.service || ''));
-        if (!a) return { error: 'neznámá služba' };
+        if (!a) return { error: tx('Unknown service.', 'Neznámá služba.') };
         const shown = await app.webaiLogin(a.url);
         message = shown
-          ? 'Panel Prohlížeč je otevřený na ' + a.url + ' – přihlas se ručně (appka se sama nepřihlašuje). Po přihlášení můžeš službu otestovat tlačítkem Vyzkoušet.'
-          : 'Stránka služby ' + a.url + ' se načte v prohlížeči appky; panel se v okně neotevře (okno je skryté). Přihlášení dělá jen uživatel.';
+          ? tx(`The Browser panel is open at ${a.url}. Sign in there yourself, then press Try.`, `Panel Prohlížeč je otevřený na ${a.url}. Přihlas se tam a pak zmáčkni Vyzkoušet.`)
+          : tx(`${a.url} is loading in the app's browser. Sign in there yourself.`, `Stránka ${a.url} se načítá v prohlížeči appky. Přihlásit se musíš ty.`);
       } else if (op === 'webaiTry') {
         // Web AI (fáze 4): tlačítko Vyzkoušet – malý testovací dotaz přes frontu služby (kontrola tajemství,
         // stavy enginu, success-rate pro Monitor). Bez zapnutého Web AI žádný provoz ven.
         const ctl = app.webai?.();
         if (!ctl) {
-          message = 'Web AI není zapnuto – nejdřív zapni hlavní přepínač výše (výchozí stav je VYPNUTO). Žádný dotaz se neposlal.';
+          message = tx('Web AI is off. Turn on the main switch above first. Nothing was sent.', 'Web AI je vypnuté. Nejdřív zapni hlavní přepínač nahoře. Nic se neposlalo.');
         } else {
           const id = String(arg?.service || '');
           const r = await ctl.call('ask', { service: id, prompt: 'odpověz slovem ok' });
           message = r.ok
-            ? 'Zkouška služby ' + id + ' proběhla: odpověď ' + String(r.text || '').length + ' znaků za ' + ((r.ms || 0) / 1000).toFixed(1) + ' s (stav: ' + r.status + ').'
-            : 'Zkouška služby ' + id + ' selhala (' + r.status + '): ' + r.text;
+            ? tx(`${id} works: it answered in ${((r.ms || 0) / 1000).toFixed(1)} s.`, `${id} funguje: odpověď přišla za ${((r.ms || 0) / 1000).toFixed(1)} s.`)
+            : tx(`${id} did not answer (${r.status}): `, `${id} neodpověděl (${r.status}): `) + r.text;
         }
       } else if (op !== 'get') return { error: 'neznámý požadavek' };
       const st = await state();

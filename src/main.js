@@ -119,6 +119,13 @@ if (process.env.ZDARMA_HIDDEN) {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  // Skrytá appka (testy) nesmí nic otevřít na obrazovce ani přepsat schránku: jen zapíše, co by udělala. Dialog se tváří jako zrušený.
+  const would = (what, ret) => (...a) => { const x = a.find((v) => typeof v === 'string') ?? a.map((v) => v?.title || v?.message).find(Boolean) ?? ''; logLine('[test] místo ' + what + ':', x); return ret; };
+  for (const k of ['openExternal', 'openPath']) shell[k] = would(k, Promise.resolve(''));
+  shell.showItemInFolder = would('showItemInFolder');
+  for (const k of ['showOpenDialog', 'showSaveDialog']) dialog[k] = would(k, Promise.resolve({ canceled: true, filePaths: [] }));
+  dialog.showMessageBox = would('showMessageBox', Promise.resolve({ response: 0 })); dialog.showErrorBox = would('showErrorBox');
+  const clip = require('electron').clipboard; let held = ''; clip.writeText = (t) => { held = String(t); logLine('[test] místo schránky:', `${held.length} znaků`); }; clip.readText = () => held;
 }
 
 const DATA = () => app.getPath('userData');
@@ -1630,16 +1637,27 @@ const ocCwd = () => {
 
 // A background registry refresh must never navigate away from an active document.
 // fresh: false = změnilo se jen nastavení, ne modely → uložený seznam modelů zůstane (jinak další start čeká až 30 s na nový).
-async function refreshOpencodeModels(manual = false, { fresh = true } = {}) {
+// now: true = uživatel si o obnovu řekl tlačítkem, nečeká se na zavření nastavení
+async function refreshOpencodeModels(manual = false, { fresh = true, now = false } = {}) {
   if (fresh) registry.invalidate();
   await syncOpencodeConfig({ fresh });
   if (!manual || !ocServer.child) return false;
+  if (panelOpen && !now) { if (!heldRestart) logLine('[opencode] nastavení je otevřené → restart až po jeho zavření'); heldRestart = true; return false; }
   if (await ocWorking()) { restartWhenIdle(); return false; }
   clearTimeout(restartTimer); restartTimer = null;
   await restartOpencode();
   return true;
 }
 
+// Restart znovu načte celé okno, a tím zavře i nastavení. Dřív to udělalo každé přepnutí zvlášť (25. 12. 2026); teď se změny
+// nasbírají a okno se obnoví jednou, až uživatel nastavení zavře.
+let panelOpen = false, heldRestart = false;
+function setPanelOpen(on) {
+  panelOpen = on;
+  if (on || !heldRestart) return;
+  heldRestart = false;
+  (async () => { if (!ocServer.child || quitting) return; if (await ocWorking()) restartWhenIdle(); else await restartOpencode(); })().catch((e) => logLine('[opencode] restart po zavření nastavení selhal', e.message));
+}
 const ocWorking = async () => it61AgentBusy(opencodeActivity()) || await ocServer.busy().catch(() => true);
 // Změna nastavení uprostřed práce agenta (nebo když server neodpoví do 3 s) se dřív zahodila a okno hlásilo „Modely
 // nejsou dostupné“ (app-presets 25. 12.: uložený preset se do výběru nedostal). Teď se použije, až agent dopracuje.
@@ -1707,7 +1725,7 @@ function opencodeMenu() {
         { label: I18N.t('menu.keys'), accelerator: 'Ctrl+,', click: () => openProfileSection('keys') },
         { label: I18N.t('menu.models'), accelerator: 'Ctrl+Shift+M', click: () => openProfileSection('models') },
         { label: I18N.t('menu.omni'), accelerator: 'Ctrl+Shift+O', click: () => openOmniDashboard() },
-        { label: I18N.t('menu.reload'), click: () => refreshOpencodeModels(true).catch((e) => dialog.showErrorBox('czek-ai', e.message)) },
+        { label: I18N.t('menu.reload'), click: () => refreshOpencodeModels(true, { now: true }).catch((e) => dialog.showErrorBox('czek-ai', e.message)) },
         { label: I18N.t('menu.skills'), accelerator: 'Ctrl+Shift+K', click: () => openSkillsWindow() },
         { type: 'separator' },
         {
@@ -2068,6 +2086,7 @@ async function createOpencodeWindow() {
     }, delay);
   };
   watchLoop(5000);
+  ocWin.webContents.on('did-navigate', () => setPanelOpen(false)); // nová stránka = nastavení už otevřené není
   ocWin.webContents.on('did-navigate-in-page', (_e, url) => { watchLoop(2000); const d = pageDir(url); if (d) folderTrust.retry(d); warmDir(url); });
   ocWin.on('focus', () => { if (ocWin && !ocWin.isDestroyed()) warmDir(ocWin.webContents.getURL()); });
   const opened = ocWin;
@@ -3143,7 +3162,7 @@ const freellmGateway = require('./freellmGateway');
 const panel = require('./panelMain').createPanel({
   nativeTheme,
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
-  dataDir: () => DATA(), checkUpdate: () => releaseCheck(true),
+  dataDir: () => DATA(), checkUpdate: () => releaseCheck(true), panelOpen: setPanelOpen, restartHeld: () => heldRestart,
   pendingUpdate: () => (relPending ? { version: relPending.version, ready: true } : relAvail ? { version: relAvail.version, page: relAvail.page, ready: false } : null),
   applyUpdate: () => {
     if (INSTALLED) {
@@ -3167,7 +3186,7 @@ const panel = require('./panelMain').createPanel({
   freellmStart: () => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }),
   freellmStop: () => freellmGateway.stop((m) => logLine(m)),
   async refreshChatProviders() {
-    const ok = await refreshOpencodeModels(true);
+    const ok = await refreshOpencodeModels(true, { now: true });
     return ok || !ocServer.child;
   },
   async localAiAction(op, input) {
@@ -3177,7 +3196,7 @@ const panel = require('./panelMain').createPanel({
     const before = op === 'start' ? await localStrata.provider() : null;
     const result = await localStrata.operation(op, input);
     if (op === 'start' && JSON.stringify(before) !== JSON.stringify(await localStrata.provider())) {
-      const updated = await refreshOpencodeModels(true);
+      const updated = await refreshOpencodeModels(true, { now: true });
       return { ...result, restartRequired: !updated && !!ocServer.child };
     }
     return result;

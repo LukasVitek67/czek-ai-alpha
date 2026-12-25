@@ -13,8 +13,8 @@ export const CHARACTERS = {
 ` },
   poster: { opening: 'open-type', css: `
 /* character: poster */
-:root { --radius: 0px; } .top { border-bottom: 3px solid var(--ink); } h2 { font-size: clamp(2.5rem, 6vw, 5rem); line-height: 1; }
-.open-type { background: var(--accent); color: var(--on-accent); padding-bottom: clamp(2.5rem, 5vw, 5rem); } .open-type .lead { color: inherit; } .open-type .button { background: var(--on-accent); color: var(--accent); border-color: var(--on-accent); } .open-type .button.quiet { background: transparent; color: var(--on-accent); }
+:root { --radius: 0px; } .top { border-bottom: 3px solid var(--ink); } h2 { font-size: clamp(2.1rem, 4.4vw, 3.75rem); line-height: 1; }
+.open-type { background: var(--accent); color: var(--on-accent); padding-bottom: clamp(2.5rem, 5vw, 5rem); } .open-type .lead { color: inherit; } .open-type .button { background: var(--on-accent); color: var(--accent); border-color: var(--on-accent); } .open-type .button:is(.quiet, .outline, .secondary, .ghost), .open-type .actions .button + .button:not(.primary) { background: transparent; color: var(--on-accent); }
 .strong { background: var(--accent); color: var(--on-accent); } .strong .button { background: var(--on-accent); color: var(--accent); border-color: var(--on-accent); }
 .rows li { border-top: 2px solid var(--ink); font-size: 1.2rem; } .strong .rows li { border-color: currentColor; } .side { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); } .side > h2 { grid-column: 2; grid-row: 1; text-align: right; }
 ` },
@@ -46,7 +46,7 @@ img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .lead { font-size: 1.25rem; line-height: 1.5; color: var(--muted); }
-.small { font-size: .9375rem; color: var(--muted); }
+small { font-size: .9375rem; } .small { font-size: .9375rem; color: var(--muted); }
 
 /* top bar */
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding: 1rem var(--edge); border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 5; }
@@ -56,9 +56,9 @@ a { color: inherit; text-underline-offset: .2em; }
 .top nav a:not(.button):hover { border-color: var(--accent); }
 
 /* buttons */
-.button { display: inline-block; padding: .8rem 1.5rem; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font: 600 1rem/1.2 var(--font-body); text-decoration: none; cursor: pointer; transition: filter .15s, background .15s; }
+.button { display: inline-block; padding: .8rem 1.5rem; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font: 600 1.0625rem/1.2 var(--font-body); text-decoration: none; cursor: pointer; transition: filter .15s, background .15s; }
 .button:hover { filter: brightness(1.12); } .button:active { filter: brightness(.92); } .button[disabled] { opacity: .5; cursor: default; }
-.button:is(.quiet, .outline, .secondary, .ghost) { background: transparent; color: var(--accent); }
+.button:is(.quiet, .outline, .secondary, .ghost), .actions .button + .button:not(.primary) { background: transparent; color: var(--accent); }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
 
 /* openings: pick one */
@@ -69,15 +69,15 @@ a { color: inherit; text-underline-offset: .2em; }
 .open-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .open-photo > div { position: relative; z-index: 1; background: var(--bg); padding: clamp(1.75rem, 4vw, 3.5rem) var(--edge); max-width: 46rem; border-radius: 0 var(--radius) 0 0; }
 .open-type { padding: var(--space) var(--edge) var(--gap); }
-.open-type h1 { font-size: clamp(3.25rem, 11vw, 9.5rem); max-width: 12ch; }
+.open-type h1 { font-size: clamp(3.25rem, min(11vw, 15svh), 9.5rem); max-width: 14ch; }
 .open-type + img, .wide { width: 100%; max-height: 38rem; object-fit: cover; }
-h1 + p { margin-top: 1.25rem; }
+h1 + p { margin-top: 1.25rem; } * + h1 { margin-top: .3em; }
 
 /* sections: change the kind from one to the next */
 section { padding: var(--space) var(--edge); }
 .open-split, .open-photo { padding: 0; } .tint { background: var(--surface); } .tint + .tint:not(.tint + .tint + .tint) { background: var(--bg); }
 :is(body, main):not(:has(.tint, .strong)) > section:nth-of-type(3n):not(.photos, [class*=open-]) { background: var(--surface); }
-.strong { background: var(--ink); color: var(--bg); } .strong .small, .strong .lead, .strong small { color: inherit; opacity: .8; } .strong .button { background: var(--bg); color: var(--ink); border-color: var(--bg); } .strong .button:is(.quiet, .outline, .secondary, .ghost) { background: transparent; color: inherit; border-color: currentColor; }
+.strong { background: var(--ink); color: var(--bg); } .strong .small, .strong .lead, .strong small { color: inherit; opacity: .8; } .strong .button { background: var(--bg); color: var(--ink); border-color: var(--bg); } .strong .button:is(.quiet, .outline, .secondary, .ghost), .strong .actions .button + .button:not(.primary) { background: transparent; color: inherit; border-color: currentColor; }
 .side { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--gap); }
 .half { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
 .half > img, .half > figure img { width: 100%; height: 100%; max-height: 44rem; object-fit: cover; border-radius: var(--radius); }
@@ -88,7 +88,7 @@ section { padding: var(--space) var(--edge); }
 .photos > :not(img, figure) { grid-column: 1 / -1; padding-inline: var(--edge); } .photos > :is(figure, div:has(> img)) { margin: 0; padding: 0; grid-column: span 6; } .photos > :is(figure, div) img { grid-column: auto; } .photos > div > img + * { margin-top: .75rem; } .photos figcaption { padding: .6rem 0 0; font-size: .9375rem; color: var(--muted); }
 
 
-.side > .map, .side > iframe { grid-column: 1 / -1; } section .photos { padding-inline: 0; }
+.side > .map, .side > iframe { grid-column: 1 / -1; } .photos:has(> figure, > div > img) { padding-inline: var(--edge); } section .photos.photos { padding-inline: 0; }
 /* lists: prices, hours, programme, contact */
 .rows, .rows ul, .columns ul { list-style: none; margin: 0; padding: 0; }
 .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1.5rem; padding: .9rem 0; border-top: 1px solid var(--line); }
@@ -119,13 +119,13 @@ ${CHARACTERS[character].css}
 export const guide = (css, character = 'split') => `How to use ${css} (write index.html now, in one write call):
 - \`<link rel="stylesheet" href="${css}">\`, \`<html lang>\` of the user's language, viewport meta.
 - \`<header class="top"><a class="name" href="#">Name</a><nav><a href="#x">…</a></nav></header>\`
-- Opening: this stylesheet is made for \`${CHARACTERS[character].opening}\`; use another one only when the photo does not suit it. The three are: \`<div class="open-split"><div><h1>…</h1><p class="lead">…</p><div class="actions"><a class="button" href="#…">…</a></div></div><img …></div>\`; or \`open-photo\` (same content, img first: text on a panel over a full-width photo); or \`open-type\` (huge text, then a photo below as its next sibling).
+- Opening: this stylesheet is made for \`${CHARACTERS[character].opening}\`; use another one only when the photo does not suit it. The three are: \`<div class="open-split"><div><h1>…</h1><p class="lead">…</p><div class="actions"><a class="button" href="#…">…</a></div></div><img …></div>\` (a second button there gets an outline by itself); or \`open-photo\` (same content, img first: text on a panel over a full-width photo); or \`open-type\` (huge text, then a photo below as its next sibling).
 - \`<section id>\` for every part the user named, 5-8 in total. Change the arrangement each time: \`<section class="side"><h2>…</h2><div>…</div></section>\` (heading left, content right), \`<section class="half tint">\` with a photo and text (add \`flip\` to swap), \`<section class="strong half">\`, \`<section class="photos">\` with 2-4 images only.
 - Prices, hours, contact: \`<ul class="rows"><li><b>Item</b><span>65 Kč</span><small>one specific line about it</small></li></ul>\`; long price lists \`class="rows columns"\`, grouped under \`<h3>\`.
 - Map, when an address matters: \`<iframe class="map" title="…" src="https://www.openstreetmap.org/export/embed.html?bbox=<lon-0.004>,<lat-0.002>,<lon+0.004>,<lat+0.002>&layer=mapnik&marker=<lat>,<lon>"></iframe>\` with the real coordinates, beside the contact rows in a \`half\` section.
 - Form: \`<form><label>Name <input name required></label>… <label class="full">…</label><button class="button">…</button></form>\`, in a \`<script>\`: on submit preventDefault and \`form.outerHTML = '<p class="done">…</p>'\` repeating what was sent (use textContent for user input).
 - These are stock photos, not pictures of this business: never caption them as its own work, room or staff (a "our work" section gets neutral captions such as the material or technique), and tell the user at the end which photos to replace with their own.
-- Use every photo you got: one in the opening, the others in \`half\` or \`photos\` sections between the lists.
+- Use every photo you got, each of them once: one in the opening, the others in \`half\` or \`photos\` sections between the lists.
 - Content decides whether it looks real: 10-16 items in a menu or price list grouped by kind, each with a specific detail; a short story with names, years and streets; opening hours for each day; address, phone, e-mail. Write it all, in the user's language, 150-300 lines of HTML.
 - For work samples or team photos that are stock, write a short visible note in that section (Czech: "Ilustrační foto").
 - Want something the base lacks? Add it at the end of ${css} using its variables.`;

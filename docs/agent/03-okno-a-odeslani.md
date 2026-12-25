@@ -132,7 +132,7 @@ Tyto posluchače odeslání neupravují, jen si ho poznamenají:
   - `reference`: „Design a website inspired by my reference.“ / „Navrhni web podle mé předlohy.“ `src/ocPreload.js:844` «reference:tx('Design a website inspired»
 - Vložení: kurzor na konec, před neprázdný obsah `' · '`, `document.execCommand('insertText')`; při neúspěchu přímé připojení a událost `input` `src/ocPreload.js:853` «if(!document.execCommand('insertText',false,prefix+text)){». Zprávu neodesílá.
 - Tlačítka Framer v panelu prohlížeče: `toAgent` vyvolá `czek:preset web-design` a po 400 ms vloží text `src/ocPreload.js:1659` «const toAgent = (text, isCurrent».
-- Vložení z VS Code (`vscode:insert {text, dir}`): jen do stránky se stejnou složkou; před neprázdný obsah `\n\n`; bez pole se zkouší každých 300 ms nejvýš 60000 ms `src/ocPreload.js:1854` «waiting = { d, timer: setInterval(».
+- Vložení z VS Code (`vscode:insert {text, dir}`): jen do stránky se stejnou složkou; před neprázdný obsah `\n\n`; bez pole se zkouší každých 300 ms nejvýš 60000 ms `src/ocPreload.js:1866` «waiting = { put, timer: setInterval(».
 
 ## 4. Od Enteru k HTTP požadavku (kód OpenCode)
 

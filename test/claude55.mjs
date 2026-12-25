@@ -67,6 +67,13 @@ assert.ok(res.text.includes('Keep code clean and typed.'), 'normal rule kept');
 assert.ok(res.text.includes('Preserve existing comments.'), 'normal rule kept');
 assert.ok(res.removed.includes('caveman-block'));
 
+// 2b) Celý systém je jeden řetězec a caveman poslední z instrukcí: co následuje, musí zůstat.
+for (const rest of ['Instructions from: C:/x/AGENTS.md\nbe nice', '<mcp_instructions>\n  <server name="a">\n  </server>\n</mcp_instructions>', 'Skills provide specialized instructions and workflows for specific tasks.\n<available_skills>\n</available_skills>']) {
+  const r = stripLegacyForClaude55(`env\nInstructions from: C:/c/czek-caveman.md\n# Caveman mode: ON by default in czek-ai\n\nFragments fine.\n\n## Rules\nx\n\n${rest}`);
+  assert.ok(!r.text.includes('Fragments fine'), 'caveman body removed');
+  assert.ok(r.text.includes(rest.split('\n')[0]), 'kept: ' + rest.split('\n')[0]);
+}
+
 // 3) Profile contains official Anthropic guidance.
 assert.match(CLAUDE_55_PROFILE, /Run the tests for what you changed, once/);
 assert.match(CLAUDE_55_PROFILE, /Do not blindly defer to other agents/);

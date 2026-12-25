@@ -1,7 +1,7 @@
 // Spouštění appky / dev serveru z nástroje bash na skutečném OpenCode s czek-guard (Windows, Git Bash).
 // Bez guardu (změřeno 19. 11.): `cd X && npm run dev > log &` visí do limitu 120 s a OpenCode pak celý strom zabije.
-// S guardem: nástroj vrátí do pár sekund, appka běží dál, výstup je v logu; před kopírováním (cp) guard appku
-// spuštěnou v téže relaci ukončí, aby .exe nebyl zamčený.
+// S guardem: nástroj vrátí do pár sekund, appka běží dál, výstup je v logu; dev server běží i při kopírování
+// jiných souborů; před kopírováním .exe guard appku spuštěnou v téže relaci ukončí, aby nebyla zamčená.
 'use strict';
 const assert = require('assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
@@ -18,7 +18,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   env.CZEK_GUARD_LOG = path.join(base, 'guard.jsonl');
   const proj = x('proj');
   // „dev server“: běží 60 s, každou sekundu tep do souboru
-  fs.writeFileSync(path.join(proj, 'app.js'), "const fs=require('fs');let n=0;console.log('DEV SERVER READY on http://localhost:5173');setInterval(()=>{fs.writeFileSync('beat.txt',String(++n));if(n>=60)process.exit(0);},1000);");
+  fs.writeFileSync(path.join(proj, 'app.js'), "const fs=require('fs');let n=0;console.log('DEV SERVER READY on http://localhost:5173');setInterval(()=>{fs.writeFileSync('beat.txt',String(++n));if(n>=150)process.exit(0);},1000);");
   fs.writeFileSync(path.join(proj, 'package.json'), JSON.stringify({ name: 'demo', scripts: { dev: 'node app.js' } }));
   const projSh = proj.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase());
   // appka .exe (kopie node.exe jako FurryBee.exe + skript s tepem) spuštěná přesně jako živě 20. 11.: `& sleep 3; ps aux | grep`
@@ -27,7 +27,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const CMDS = [`cd "${projSh}" && npm run dev > dev.log 2>&1 &`, `cd "${projSh}" && cp app.js app-copy.js`, `cd "${projSh}" && npm run build`,
     `cd "${projSh}" && ./FurryBee.exe furry.js 2>&1 &
 sleep 3
-ps aux | grep -i furrybee`, `cd "${projSh}" && cp furry.js furry-copy.js`];
+ps aux | grep -i furrybee`, `cd "${projSh}" && cp FurryBee.exe FurryBee-copy.exe`];
   fs.writeFileSync(path.join(proj, 'package.json'), JSON.stringify({ name: 'demo', scripts: { dev: 'node app.js', build: 'node -e "console.log(1)"' } }));
   let step = 0;
   const up = http.createServer((req, res) => {
@@ -81,21 +81,21 @@ ps aux | grep -i furrybee`, `cd "${projSh}" && cp furry.js furry-copy.js`];
     // tam dřív nefungoval vůbec – ps bez PPID – a tep proto procházel jen náhodou).
     const out4 = String(t4.state.output || t4.state.metadata?.output || '');
     assert.ok(alive2 || /běží na pozadí/.test(out4), 'the app keeps running after the tool returned: ' + out4.slice(0, 200));
-    assert.strictEqual(c2, c1, 'app stopped before the next cp');
-    assert.ok(t5.state.status === 'completed' && fs.existsSync(path.join(proj, 'furry-copy.js')), 'copy ran normally (not in the background)');
+    assert.strictEqual(c2, c1, 'app stopped before its .exe is copied');
+    assert.ok(t5.state.status === 'completed' && fs.existsSync(path.join(proj, 'FurryBee-copy.exe')), 'copy ran normally (not in the background)');
     assert.ok(!/czek-guard ran this long-running command/.test(t5.state.output), 'cp is not a launch');
     console.log(`  1) ${CMDS[0]}\n     nástroj ${d1.toFixed(1)} s, appka běžela po návratu: ${aliveAfterLaunch}; výstup: ${String(t1.state.output).replace(/\s+/g, ' ').slice(0, 160)}`);
-    console.log(`  2) ${CMDS[1]} → po kopírování tep ${b1}→${b2} (appka ukončená: ${b2 === b1})`);
+    console.log(`  2) ${CMDS[1]} → po kopírování tep ${b1}→${b2} (server běží dál: ${b2 > b1})`);
     assert.ok(d1 < 25, 'launch returns quickly instead of waiting for the 120 s timeout: ' + d1);
     assert.ok(aliveAfterLaunch || /běží na pozadí/.test(String(t1.state.output || '')), 'the dev server keeps running after the tool returned'); // viz krok 4: další krok (cp) ho správně ukončí dřív, než hlídač uvidí tep
     assert.ok(/DEV SERVER READY|běží na pozadí/.test(t1.state.output), 'tool output shows the background status / log tail');
     assert.ok(/czek-guard ran this long-running command in the background/.test(t1.state.output), 'note for the model');
-    assert.strictEqual(b2, b1, 'app started in this session is stopped before cp (no locked .exe)');
+    assert.ok(b2 > b1, 'copying an unrelated file and a web build leave the dev server running');
     assert.ok(fs.existsSync(path.join(proj, 'app-copy.js')), 'the copy itself ran');
     const log = fs.readFileSync(env.CZEK_GUARD_LOG, 'utf8');
     assert.ok(/"kind":"background"/.test(log) && /"kind":"release"/.test(log), 'guard log: background + release');
     assert.ok(/"kind":"timeout"/.test(log), 'build dostal delší limit nástroje bash (10 min místo 120 s)');
-    console.log(`oc-launch OK (dev server na pozadí za ${d1.toFixed(1)} s místo 120 s, běží dál; před cp ukončen; FurryBee.exe s ps | grep za ${d4.toFixed(1)} s místo visení; celý dotaz ${(wall / 1000).toFixed(1)} s)`);
+    console.log(`oc-launch OK (dev server na pozadí za ${d1.toFixed(1)} s místo 120 s, běží dál; cp ho nechá běžet; FurryBee.exe s ps | grep za ${d4.toFixed(1)} s místo visení; celý dotaz ${(wall / 1000).toFixed(1)} s)`);
   } finally {
     if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { child.kill('SIGKILL'); } catch {} }
     up.close();

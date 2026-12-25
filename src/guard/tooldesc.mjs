@@ -133,5 +133,12 @@ export function toolDescHook(input, output) {
     const osLine = output.description.match(/Be aware: OS: [^\n]+/);
     if (osLine) text += `\n\n${osLine[0]}`;
   }
+  // glob/grep z czek-guard (search.mjs) začínají stejnou větou jako vestavěné – jejich vlastní pokyny nezahazovat
+  if (input.toolID === 'grep' || input.toolID === 'glob') {
+    for (const re of [/^- Filter files by pattern with the include parameter[^\n]*ONLY[^\n]*/m, /^- Dependency and build folders[^\n]*/m]) {
+      const line = output.description.match(re);
+      if (line) text += `\n${line[0]}`;
+    }
+  }
   output.description = text;
 }

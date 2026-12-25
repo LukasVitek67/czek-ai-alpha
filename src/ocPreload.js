@@ -659,21 +659,23 @@ function initPresetPicker() {
       const listbox = t.getAttribute('aria-haspopup') === 'listbox';
       // hned po startu OpenCode menu agentů ještě nemá agenty presetů (načítá konfiguraci) → zavřít a zkusit znovu
       // (živý test 10. 12.: první klik na Web design po startu 2× nezabral, relace běžela s build)
+      // Výběr se může i ztratit: okno po restartu OpenCode ještě načítá a volbu přepíše nebo stisk nezachytí
+      // (app-presets 25. 12.: vlastní preset hned po uložení zůstal na build) → ověřit a vybrat znovu.
       let it = null;
-      for (let attempt = 0; attempt < 15 && !it; attempt++) { // až ~30 s: OpenCode po startu znovu načte konfiguraci
-        if (attempt) { await wait(2000); t = trigger() || t; }
+      for (let attempt = 0; attempt < 15 && current() !== agent; attempt++) { // až ~30 s: OpenCode po startu znovu načte konfiguraci
+        if (attempt) { await wait(it ? 500 : 2000); t = trigger() || t; if (current() === agent) break; }
         t.dispatchEvent(new PointerEvent('pointerdown', ptr)); if (!listbox) t.click();
         let items = [];
         for (let i = 0; i < 25 && !items.length; i++) { await wait(40); items = [...document.querySelectorAll(listbox ? '[role="option"]' : '[role="menuitemradio"]')]; }
         it = items.find((x) => x.textContent.trim().toLowerCase() === agent) || null;
-        if (!it) { items[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80); }
+        if (!it) { items[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80); continue; }
+        it.dispatchEvent(new PointerEvent('pointermove', ptr));
+        it.dispatchEvent(new PointerEvent('pointerenter', { ...ptr, bubbles: false }));
+        await wait(30);
+        press(it);
+        for (let i = 0; i < 40 && current() !== agent; i++) await wait(25);
+        if (current() !== agent && it.isConnected) { it.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80); }
       }
-      if (!it) { fail(); return; }
-      it.dispatchEvent(new PointerEvent('pointermove', ptr));
-      it.dispatchEvent(new PointerEvent('pointerenter', { ...ptr, bubbles: false }));
-      await wait(30);
-      press(it);
-      for (let i = 0; i < 20 && current() !== agent; i++) await wait(25);
       if (current() === agent) failUntil = 0; else fail();
     } finally {
       busy = false; host?.removeAttribute('aria-busy'); update(); focusPrompt();

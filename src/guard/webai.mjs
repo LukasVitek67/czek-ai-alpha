@@ -19,7 +19,7 @@ export class WebAiBudget {
   before(id, key) {
     const x = this.st(id);
     if (x.stopped || x.n >= this.l.stop) { x.stopped = true; return { block: `Blocked by czek-guard: ${x.n} web_ai calls since the user's last message. Stop asking the web chat, work with the answers you already have.` }; }
-    if (x.hist.includes(key)) return { block: 'Blocked by czek-guard: this exact web_ai prompt was already sent. The answer does not change on a resend – it only burns the service daily limit. Answer from the result you already have, or rephrase the prompt (different question, more context).' };
+    if (x.hist.filter((k) => k === key).length >= this.l.same - 1) return { block: 'Blocked by czek-guard: this exact web_ai prompt was already sent. The answer does not change on a resend – it only burns the service daily limit. Answer from the result you already have, or rephrase the prompt (different question, more context).' };
     return {};
   }
   /** po volání: poznámku k výsledku (nebo '') */

@@ -73,7 +73,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.ok(autoDesign, 'plain website request enables FigCraft in the regular agent');
     console.log('popis nástroje:', seenTool.function.description.split('\n')[0]);
     assert.match(seenTool.function.description, /FigCraft/);
-    assert.deepStrictEqual(seenTool.function.parameters.properties.action.enum, ['status', 'draft', 'commands', 'run', 'batch', 'inspect', 'screenshot', 'new', 'open', 'save', 'raw']);
+    assert.deepStrictEqual(seenTool.function.parameters.properties.action.enum, ['status', 'html', 'draft', 'commands', 'run', 'batch', 'inspect', 'screenshot', 'new', 'open', 'save', 'raw']);
     assert.deepStrictEqual(apiCalls.map((c) => c.action), ['run', 'batch', 'draft', 'draft'], 'všechny akce prošly na server plátna');
     assert.strictEqual(apiCalls[0].body.command, 'node.create');
     assert.deepStrictEqual(apiCalls[0].body.params, { type: 'frame', name: 'Home – phone', x: 0, y: 0, width: 390, height: 844 }, 'params jako objekt');

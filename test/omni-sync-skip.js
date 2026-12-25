@@ -254,6 +254,41 @@ function engine(st, dataDir = 'x') {
   assert.ok(!groqOnly.some((c) => eDead.combos.has(c.name)), 'nejsou ani v seznamu combo appky');
   assert.ok(deadStore.some((c) => c.description === 'zdarma-tier'), 'tierlisty zůstávají');
 
+  // 11) za běhu se změní jen kontext modelů (pořadí stejné) → combo se přepíše; ruční kontext tierlistu se propíše
+  const ctxStore = [];
+  const cx = fakeOmni(ctxStore);
+  const eC = engine(cx);
+  const withCtx = (n) => models.map((m) => ({ ...m, context: n }));
+  await eC.sync({ registry, models: withCtx(40000), settings });
+  const tierName = ctxStore.find((c) => c.description === 'zdarma-tier' && c.context_length === 40000)?.name;
+  assert.ok(tierName, 'tier combo má kontext modelů');
+  await eC.sync({ registry, models: withCtx(64000), settings });
+  assert.equal(ctxStore.find((c) => c.name === tierName).context_length, 64000, 'změna kontextu se zapíše i v téže instanci');
+  const tierId = [...eC.combos].find(([, n]) => n === tierName)[0];
+  await eC.sync({ registry, models: withCtx(64000), settings: { tiers: { [tierId]: { context: 50000 } } } });
+  assert.equal(ctxStore.find((c) => c.name === tierName).context_length, 50000, 'ruční kontext tierlistu');
+
+  // 12) zápis modelu k poskytovateli jednou selže → při další synchronizaci se zkusí znovu
+  const eM = engine(fakeOmni([]));
+  let fail = true;
+  const posted = [];
+  eM.api = async (method, p, body) => { if (method === 'GET') return { models: [] }; if (fail) throw new Error('500'); posted.push(body.modelId); return {}; };
+  await eM.syncProviderModels('node-x', models.slice(0, 2));
+  fail = false;
+  await eM.syncProviderModels('node-x', models.slice(0, 2));
+  assert.equal(posted.length, 2, 'nepovedené modely se zapíšou napodruhé');
+
+  // 13) nová instance OmniRoute dostane už stažené odsunutí z veřejného tierlistu při první synchronizaci
+  const { PublicTier } = require('../src/publicTier');
+  const bad = models[0].key;
+  const pt = new PublicTier({ dataDir: () => os.tmpdir() + '/zd-neexistuje', version: '0', settings: () => ({}), saveSettings: () => {}, getOmni: () => null,
+    fetch: async () => ({ ok: true, json: async () => ({ models: [{ model: bad, installs: 9, ok: 0, fail: 90, last_ok: null }] }) }) });
+  delete process.env.ZDARMA_HIDDEN; delete process.env.ZDARMA_NO_PUBLIC_TIER;
+  await pt.pull();
+  const eP = engine(fakeOmni([]));
+  await eP.sync({ registry, models, settings });
+  assert.ok(eP.crowd?.has(bad), 'odsunutí platí hned po startu instance');
+
   audit.pass = true;
   audit.nums = {
     imported: first.imported, fallbackPosts: firstB.posts, maxInflight: firstB.maxInflight, rebalanceChanged: r3.changed,

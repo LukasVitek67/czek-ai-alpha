@@ -42,7 +42,7 @@ export class BrowserBudget {
 }
 
 async function callBrowser(url, action, body, timeoutMs) {
-  const r = await fetch(`${url}/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) })
+  const r = await fetch(`${url}/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, deadline: Date.now() + timeoutMs }), signal: AbortSignal.timeout(timeoutMs) })
     .catch((e) => { throw Object.assign(new Error(e.message), { refused: REFUSED.test(`${e.message} ${e.code} ${e.cause?.code}`) }); }); // jen spojení s czek-ai, ne stránka, která neběží
   const j = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
   if (j.error) throw new Error(j.error);
@@ -64,19 +64,20 @@ export function browserTools(plug, ctx, o = {}) {
   const z = plug.tool.schema;
   const budget = o.budget || new BrowserBudget();
   const apps = new Map(); // relace → desktopová appka otevřená v prohlížeči
-  const run = async (tool, action, args, toolCtx, timeoutMs) => {
+  const run = async (tool, action, args, toolCtx, timeoutMs, out = {}) => {
     const url = (o.browserUrl || (() => process.env.CZEK_BROWSER_URL))();
     if (!url) return 'The czek-ai browser is not available (this OpenCode is not running inside czek-ai). Use webfetch or agent-browser instead.';
     const sid = toolCtx?.sessionID || 'x';
     const dir = toolCtx?.directory || ctx?.directory || process.cwd();
     const key = keyOf(tool, args);
-    const pre = budget.before(sid, action === 'open' && args.app ? key + Date.now() : key); // appku po každé změně otevřít znovu je v pořádku
+    const pre = budget.before(sid, key);
     if (pre.block) return pre.block;
     let text;
     try {
       // odmítnuté spojení = nic se neprovedlo, za chvíli jde zkusit znovu (czek-ai se zrovna restartuje)
       const r = await callBrowser(url, action, { ...args, dir }, timeoutMs).catch(async (e) => { if (!e.refused) throw e; await new Promise((res) => setTimeout(res, o.retryMs ?? 1500)); return callBrowser(url, action, { ...args, dir }, timeoutMs); });
-      if (action === 'open') { if (args.app) apps.set(sid, String(args.app)); else apps.delete(sid); } else if (action === 'close') apps.delete(sid);
+      out.failed = !!r.failed;
+      if (action === 'open') { if (args.app && !r.failed) apps.set(sid, String(args.app)); else if (!r.kept) apps.delete(sid); } else if (action === 'close') apps.delete(sid);
       text = r.text || 'ok';
       if (action === 'shot' && r.png) {
         const q = String(args.question || '').trim();
@@ -90,7 +91,8 @@ export function browserTools(plug, ctx, o = {}) {
       text = e.refused ? `${tool} ${action} failed: czek-ai's browser is not running right now (connection refused). This is not caused by your page or app, and repeating the call will not help. Finish without it: check with bash, or the look tool for a window you start yourself, and tell the user plainly what you could not try.` : `${tool} ${action} failed: ${e.message}`;
       if (/timed out|aborted/i.test(e.message)) text += '\nThe page may be hung or paused in the debugger: browser_js resume, or browser close and open again.';
     }
-    const note = budget.after(sid, action === 'open' && args.app ? key + Date.now() : key, text);
+    // appku po každé změně otevřít znovu je v pořádku; do smyčky se počítá jen otevření, které selhalo
+    const note = budget.after(sid, action === 'open' && args.app && !/^browser open failed:/.test(text) ? key + Date.now() : key, text);
     return note ? `${text}\n${note}` : text;
   };
 
@@ -138,17 +140,17 @@ export function browserTools(plug, ctx, o = {}) {
       reason: z.string().optional().describe('handoff: what the user should do in the panel (in the user\'s language).'),
     },
     async execute(args, toolCtx) {
-      const one = (x) => run('browser', x.action, x, toolCtx, x.action === 'handoff' ? 16 * 60e3 : x.action === 'cache' ? 240e3 : x.action === 'open' && x.app ? 330e3 : /^(open|design)$/.test(x.action) ? 90e3 : 150e3);
+      const one = (x, out) => run('browser', x.action, x, toolCtx, x.action === 'handoff' ? 16 * 60e3 : x.action === 'cache' ? 240e3 : x.action === 'open' && x.app ? 330e3 : /^(open|design)$/.test(x.action) ? 90e3 : 150e3, out);
       const { then, ...first } = args, more = chain(then);
       if (more.error) return `${await one(first)}\n\n${more.error}`;
       if (!more.length) return one(first);
       const out = []; let left = [first, ...more];
       while (left.length) {
-        const x = left.shift();
-        const text = ACTIONS.has(x.action) ? await one(x) : `browser ${x.action} failed: unknown action`;
+        const x = left.shift(), res = {};
+        const text = ACTIONS.has(x.action) ? await one(x, res) : `browser ${x.action} failed: unknown action`;
         out.push(`[${out.length + 1}] ${x.action}${x.do ? ' ' + x.do : ''}${x.ref ? ' ' + x.ref : ''}\n${text}`);
         // chyba, brzda nebo ochrana proti robotům → další akce by běžely na jiné stránce, než model čeká
-        if (/^browser \S+ failed:|^Blocked by czek-guard|\nBLOCKED: |not available \(this OpenCode/.test(text) && left.length) { out.push(`[stopped – not run: ${left.map((y) => y.action).join(', ')}]`); break; }
+        if ((res.failed || /^browser \S+ failed:|^Blocked by czek-guard|\nBLOCKED: |not available \(this OpenCode/.test(text)) && left.length) { out.push(`[stopped – not run: ${left.map((y) => y.action).join(', ')}]`); break; }
       }
       return out.join('\n\n');
     },

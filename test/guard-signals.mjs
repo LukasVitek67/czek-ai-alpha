@@ -68,6 +68,7 @@ const noted = lastRequest([user('u1', 'hra stále nefunguje', [{ type: 'text', s
 assert.strictEqual(noted.text, 'hra stále nefunguje'); m = step(); putBack(m, 2, noted); assert.match(m[2].parts[0].text, /previous attempt did not fix this/);
 // dlouhé zadání se zkrátí uprostřed; historie nedostupná → nic se nerozbije a zkusí se příště
 m = step(); putBack(m, 2, { id: 'u9', text: 'A' + 'x'.repeat(20000) + 'Z', files: [], nudge: '' }); assert.ok(m[2].parts[0].text.length < 6700 && /A/.test(m[2].parts[0].text) && /xZ$/.test(m[2].parts[0].text));
+assert.ok(!/word for word/.test(m[2].parts[0].text) && /middle left out/.test(m[2].parts[0].text), 'oříznuté zadání se nevydává za doslovné');
 const off = keepRequest(async () => null, {}); m = step(); assert.strictEqual(await off(m), null); assert.strictEqual(m[2].parts[0].text, CONT);
 // místní shrnutí vrácené zadání nepovažuje za novou zprávu a skrytou poznámku ke stížnosti nezapíše
 const sum = localSummary.summarize([{ role: 'system', content: '' }, { role: 'user', content: `Here is the conversation so far:\n\n<conversation>\n[User]: hra stále nefunguje\n\n<system-reminder>\n${note}\n</system-reminder>\n\n[Assistant]: Let me run it.\n\n[User]: Continue if you have next steps: the earlier conversation was shortened\n</conversation>` }]);

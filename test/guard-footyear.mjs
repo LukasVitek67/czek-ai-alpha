@@ -12,6 +12,7 @@ assert.deepStrictEqual(staleYears('&copy; 2024 Firma', Y), [2024]);
 assert.deepStrictEqual(staleYears('Copyright 2023', Y), [2023]);
 assert.deepStrictEqual(staleYears('© 2026 Zrno & pára', Y), [], 'aktuální rok je v pořádku');
 assert.deepStrictEqual(staleYears('© 2019–2026 Firma', Y), [], 'rozsah končící aktuálním rokem je v pořádku');
+assert.deepStrictEqual(staleYears('<footer>© 2019–2024 Firma</footer>', Y), [2024], 'rozsah končící starým rokem se hlásí');
 assert.deepStrictEqual(staleYears('<p>Založeno 2019, pražíme od 2020.</p>', Y), [], 'roky mimo copyright nevadí');
 
 const ab = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'docs', 'research', '2026-12-05-design-skills', 'ab');

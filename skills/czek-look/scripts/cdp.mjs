@@ -7,12 +7,12 @@ import { spawn, spawnSync } from 'node:child_process';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Nainstalovaný Chrome, Edge nebo Chromium; CZEK_BROWSER má přednost. */
+/** Nainstalovaný Chrome, Edge nebo Chromium (pro všechny nástroje včetně clone_site); nastavená cesta má přednost. */
 export function findBrowser(env = process.env) {
-  const win = [env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].filter(Boolean)
-    .flatMap((d) => [path.join(d, 'Google/Chrome/Application/chrome.exe'), path.join(d, 'Microsoft/Edge/Application/msedge.exe')]);
-  const nix = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', '/usr/bin/microsoft-edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
-  return [env.CZEK_BROWSER, ...win, ...nix].find((f) => f && fs.existsSync(f)) || null;
+  const dirs = process.platform === 'win32' ? [env.PROGRAMFILES || env.ProgramFiles || 'C:\\Program Files', env['PROGRAMFILES(X86)'] || env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', env.LOCALAPPDATA].filter(Boolean) : [];
+  const win = ['Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe'].flatMap((exe) => dirs.map((d) => path.join(d, exe)));
+  const nix = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', '/usr/bin/microsoft-edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
+  return [env.CZEK_BROWSER, env.CZEK_CLONE_BROWSER, env.AGENT_BROWSER_EXECUTABLE_PATH, ...win, ...nix].find((f) => f && fs.existsSync(f)) || null;
 }
 
 export async function openBrowser({ bin = findBrowser(), width = 1280, height = 800, timeoutMs = 15000 } = {}) {

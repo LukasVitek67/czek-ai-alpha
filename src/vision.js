@@ -2,7 +2,7 @@
 // OpenCode ho modelu nahradil větou „ERROR: Cannot read image.png (this model does not support image input)“ – tier
 // Max (Nemotron 3 Ultra) obrázky nečte, obrázek tak nikdo neviděl. Teď: combo hlásí obrázky (plugin, src/opencode.js),
 // proxy závodu (src/race.js) každý obrázek ve zprávách uloží jako soubor do projektu (.czek/obrazky/) a nahradí
-// textem: cesta k souboru + popis od modelu s viděním (main.js visionDescribe přes OmniRoute). Popis se drží podle
+// textem: cesta k souboru + popis od modelu s viděním (main.js visionDescribe přes OmniRoute). Popis (i neúspěch, na 5 min) se drží podle
 // otisku obrázku (každý krok posílá celou historii znovu) – v paměti i jako .txt vedle souboru.
 'use strict';
 const fs = require('fs');
@@ -15,6 +15,7 @@ const IMAGE_UNSUPPORTED = /^ERROR: Cannot read "([^"\r\n\u2028\u2029]+)" \(this 
 const USER_IMAGE_PROMPT = 'A software developer who cannot see this image needs it described precisely. Say what it shows; for a picture or character: subject, pose, style, line work, main colors (hex if you can); for a screenshot of an app: every visible panel, list, button and text, and every problem (overlapping elements, cut-off or unreadable text, tiny or empty lists, error messages). Copy any visible text exactly. Be concrete and complete, no preamble.';
 
 const inflight = new Map(); // otisk → rozpracovaný popis
+const RETRY_MS = 5 * 60000; // po neúspěšném popisu; jinak by každý krok agenta čekal na vidění znovu
 const isImagePart = (p) => p && typeof p === 'object' && (p.type === 'image_url' || p.type === 'input_image' || p.type === 'image');
 const urlOf = (p) => (typeof p.image_url === 'string' ? p.image_url : p.image_url?.url) || p.url || p.image || '';
 
@@ -45,7 +46,7 @@ function decodeDataUrl(url) {
 /**
  * Nahradí obrázky ve zprávách textem (soubor + popis). Mění body.messages na místě, vrací počet nahrazených.
  * @param {object} body tělo chat/completions
- * @param {{describe: (dataUrls: string[], prompt: string) => Promise<{text: string, model: string}>, fallbackDir: () => string, cache?: Map, log?: Function}} o
+ * @param {{describe: (dataUrls: string[], prompt: string) => Promise<{text: string, model: string}>, fallbackDir: () => string, cache?: Map, retryMs?: number, log?: Function}} o
  */
 async function rewriteImages(body, o) {
   const msgs = body?.messages;
@@ -77,6 +78,7 @@ async function rewriteImages(body, o) {
       }
       const descFile = file ? file + '.txt' : null;
       let d = cache.get(h);
+      if (d?.until <= Date.now()) d = undefined;
       if (!d) { try { if (descFile && fs.existsSync(descFile)) { const j = JSON.parse(fs.readFileSync(descFile, 'utf8')); if (j.text) d = { desc: j.text, model: j.model }; } } catch {} }
       if (!d) {
         // souběžné dotazy se stejným obrázkem (titulek relace + krok agenta) → jedno volání vidění
@@ -85,7 +87,8 @@ async function rewriteImages(body, o) {
         d = await pr;
         o.log?.(`obrázek ${h}: ${d.desc ? 'popsán modelem ' + d.model : 'bez popisu (' + d.why + ')'}${file ? ', soubor ' + file : ''}`, { hash: h, file, model: d.model, error: d.why });
       }
-      if (d.desc) { cache.set(h, d); if (cache.size > 500) cache.delete(cache.keys().next().value); }
+      if (!d.desc && !d.until) d.until = Date.now() + (o.retryMs ?? RETRY_MS);
+      { cache.set(h, d); if (cache.size > 500) cache.delete(cache.keys().next().value); }
       if (d.desc && descFile && !fs.existsSync(descFile)) { try { fs.writeFileSync(descFile, JSON.stringify({ text: d.desc, model: d.model })); } catch {} }
       const where = file ? `saved as "${file}"${dec ? ` (${dec.buf.length} bytes, ${dec.ext})` : ''}` : (dec ? 'could not be saved' : `at ${url.slice(0, 200)}`);
       const text = d.desc

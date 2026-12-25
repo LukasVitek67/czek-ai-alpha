@@ -8,8 +8,9 @@
 // `(app) > log 2>&1 < /dev/null &` 0,2 s a appka běží dál.
 //
 // Guard proto takový příkaz přepíše: celý na pozadí s výstupem do logu, chvíli počká (u `cargo run` na spuštění
-// binárky), vrátí konec logu a appka běží dál. Předchozí spuštění téže relace se před dalším spuštěním nebo buildem
-// ukončí (běžící .exe by jinak zamklo soubor: „Access is denied (os error 5)“).
+// binárky), vrátí konec logu a appka běží dál. Stejný příkaz ve stejné složce nahradí předchozí; appka se navíc
+// ukončí před dalším spuštěním/buildem svého projektu a před kopírováním .exe (běžící .exe by jinak zamklo soubor:
+// „Access is denied (os error 5)“). Dev servery nic nezamykají – backend a frontend smí běžet zároveň.
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -90,8 +91,64 @@ function launchBody(c, launch) {
   for (const i of open.reverse()) b = b.slice(0, i) + b.slice(i + 1);
   return b.replace(/\s*&\s*$/, '').trim();
 }
-// buildy/kopírování, před kterými se ukončí appky spuštěné v téže relaci (jinak zamčený .exe)
-const RELEASES_LOCK = /\b(?:cargo\s+(?:build|run|tauri)|tauri\s+build|npm\s+run\s+(?:build|tauri)|cp\s|copy\s|Copy-Item|robocopy|mv\s)\b/;
+// Co zamyká soubory: appka (.exe, cargo run, tauri, electron) – vedle jejího PID se zapíše .app se složkami projektu
+const APP_RUN = /\bcargo\s+(?:\+\S+\s+)?run\b|\btauri(?:\s+|:)dev\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?tauri\b|\bnpx\s+(?:--yes\s+|-y\s+)?electron\b|\belectron\s+\./;
+const APP_BUILD = /\bcargo\s+(?:\+\S+\s+)?(?:build|run|tauri)\b|\btauri(?:\s+|:)(?:build|dev)\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?tauri\b/;
+const NPM_SCRIPT = /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(dev|start|serve|preview|watch|build)\b/;
+// kopírování/přesun/mazání se týká zámku jen u .exe/.dll a výstupních složek sestavení
+const FILE_OP = /(?:^|[\s"'&])(?:cp|mv|rm|rmdir|copy|move|del|erase|robocopy|xcopy|Copy-Item|Move-Item|Remove-Item)\s/i;
+const LOCKABLE = /\.(?:exe|dll)\b|(?:^|[\s"'=\\/])(?:target|dist|build|out|release|win-unpacked)(?=$|[\s"'\\/*])/i;
+
+const norm = (p) => {
+  let s = String(p).replace(/^["']|["']$/g, '').replace(/\\ /g, ' ').replace(/\\/g, '/');
+  if (process.platform === 'win32') s = s.replace(/^\/([a-z])(?=\/|$)/i, '$1:'); // /c/x z Git Bash
+  return s.replace(/(?<=.)\/+$/, '');
+};
+const absolute = (p) => /^(?:[a-z]:)?\//i.test(p);
+/** Složka, ve které příkaz běží (cwd + cd uvnitř); null = nevíme. */
+function workDir(command, cwd) {
+  if (/--(?:manifest-path|prefix)\b/.test(command)) return null;
+  let d = cwd ? norm(cwd) : null;
+  for (const { text } of splitCommands(command)) {
+    const m = /^(?:cd|pushd|Set-Location)\s+(?:\/d\s+)?("[^"]*"|'[^']*'|(?:\\ |\S)+)/i.exec(text);
+    if (!m) continue;
+    const t = norm(m[1]);
+    d = /[$%`]|^~|^-$/.test(t) ? null : absolute(t) ? path.posix.normalize(t) : d && path.posix.join(d, t);
+  }
+  return d;
+}
+/** Spouští npm skript desktopovou appku (tauri/electron)? null = package.json nejde přečíst. */
+function desktopScript(command, dir) {
+  const m = NPM_SCRIPT.exec(command);
+  if (!m) return false;
+  if (!dir) return null;
+  try { return /\b(?:tauri|electron)/.test(JSON.parse(fs.readFileSync(dir + '/package.json', 'utf8')).scripts?.[m[1]] || ''); } catch { return null; }
+}
+const isApp = (command, dir) => !!findLaunch(command) || APP_RUN.test(command) || desktopScript(command, dir) === true;
+function appDirs(command, dir) {
+  const exe = norm(findLaunch(command)?.exe || '');
+  const exeDir = !exe.includes('/') ? null : absolute(exe) ? path.posix.dirname(exe) : dir && path.posix.join(dir, path.posix.dirname(exe));
+  return [dir, exeDir].filter(Boolean);
+}
+const inside = (a, b) => a === b || a.startsWith(b + '/');
+const sameProject = (at, dirs) => !at || !dirs.length || dirs.some((d) => inside(d.toLowerCase(), at.toLowerCase()) || inside(at.toLowerCase(), d.toLowerCase()));
+
+/** PID soubory appek této relace, jejichž soubory příkaz potřebuje. Neznámá složka = raději ukončit. */
+function lockHolders(command, cwd, sess) {
+  const anyApp = splitCommands(command).some(({ text }) => FILE_OP.test(text) && LOCKABLE.test(text));
+  const at = workDir(command, cwd);
+  const npmBuild = NPM_SCRIPT.exec(command)?.[1] === 'build' && desktopScript(command, at) !== false;
+  if (!anyApp && !npmBuild && !APP_BUILD.test(command) && !isApp(command, at)) return [];
+  const dir = DIR();
+  let metas = [];
+  try { metas = fs.readdirSync(dir).filter((f) => f.startsWith(sess + '-') && f.endsWith('.app')); } catch {}
+  return metas.filter((f) => {
+    if (anyApp) return true;
+    let dirs = [];
+    try { dirs = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch {}
+    return sameProject(at, dirs);
+  }).map((f) => sh(path.join(dir, f.replace(/\.app$/, '.pid'))));
+}
 
 const DIR = () => path.join(os.tmpdir(), 'czek-run');
 // Ukončení spuštěného příkazu: Git Bash spouští programy tak, že ve stromu procesů Windows NEJSOU potomky podshellu
@@ -113,7 +170,7 @@ const KILL_FN = [
   '  for c in $all; do kill -9 "$c" 2>/dev/null; done',
   '}',
 ].join('\n');
-const killAll = (dir, sess) => `${KILL_FN}\nfor f in ${q(sh(dir))}/${sess}-*.pid; do [ -f "$f" ] && czek_kill "$(cat "$f")"; rm -f "$f"; done`;
+const killPids = (files) => `${KILL_FN}\nfor f in ${[...new Set(files)].map(q).join(' ')}; do [ -f "$f" ] && czek_kill "$(cat "$f")"; rm -f "$f"; done`;
 const sh = (p) => p.replace(/\\/g, '/');
 const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 const short = (s) => createHash('sha1').update(String(s)).digest('hex').slice(0, 10);
@@ -143,13 +200,17 @@ export function backgroundize(command, o = {}) {
   const dir = DIR();
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}
   const sess = short(o.session || 'x');
-  const key = short((o.cwd || '') + '|' + String(command).replace(/\s+/g, ' ').trim());
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const log = sh(path.join(dir, `${sess}-${key}-${stamp}.log`));
-  const pidf = sh(path.join(dir, `${sess}-${key}.pid`));
   const launch = findLaunch(command);
   // koncový & už nechceme, na pozadí jde celý příkaz; u appky jen do jejího spuštění
   const body = launch && !LONG.some((re) => re.test(command)) ? launchBody(String(command), launch) : String(command).replace(/\s*&\s*$/, '').trim();
+  // klíč bez přesměrování: „npm run dev“ a „npm run dev > dev.log“ je tentýž server
+  const key = short((o.cwd || '') + '|' + body.replace(/\s*\d?>>?&?\s*("[^"]*"|'[^']*'|[^\s;&|]+)/g, '').replace(/\s+/g, ' ').trim());
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const log = sh(path.join(dir, `${sess}-${key}-${stamp}.log`));
+  const pidf = sh(path.join(dir, `${sess}-${key}.pid`));
+  const stop = [pidf, ...lockHolders(String(command), o.cwd, sess)];
+  const at = workDir(String(command), o.cwd);
+  if (isApp(body, at)) { try { fs.writeFileSync(path.join(dir, `${sess}-${key}.app`), JSON.stringify(appDirs(body, at))); } catch {} }
   const cargoRun = /\bcargo\s+(?:\+\S+\s+)?run\b/.test(body);
   const exe = !cargoRun && !!launch && !LONG.some((re) => re.test(body));
   // limit nástroje bash je 120 s – čekání musí skončit hodně dřív. cargo run: smyčka se ukončí hned, jak log ukáže
@@ -159,7 +220,7 @@ export function backgroundize(command, o = {}) {
   const waitS = o.waitS ?? (cargoRun ? 25 : exe ? 6 : 15);
   const ready = cargoRun ? "'Running `'" : "'ready|listening|localhost:|127\\.0\\.0\\.1:|Local:|started server|compiled'";
   const lines = [
-    killAll(dir, sess),
+    killPids(stop),
     `( ${body}`,
     `) > ${q(log)} 2>&1 < /dev/null &`,
     `czek_pid=$!`,
@@ -169,20 +230,16 @@ export function backgroundize(command, o = {}) {
     `if kill -0 $czek_pid 2>/dev/null; then echo "[czek-guard] běží na pozadí (zůstane spuštěné) – výstup: ${log}"; else wait $czek_pid; czek_rc=$?; rm -f ${q(pidf)}; echo "[czek-guard] skončilo s kódem $czek_rc"; fi`,
     `echo "--- posledních 60 řádků výstupu:"; tail -n 60 ${q(log)} 2>/dev/null`,
   ];
-  const note = `czek-guard ran this long-running command in the background so the bash tool does not hang until its timeout (OpenCode on Windows waits for background processes, and a timeout kills the app). It keeps running; its full output is in ${log} (check with: tail -n 80 "${log}"). Any app started this way in this session is stopped automatically before the next launch, cargo build or copy, so the .exe is never locked. Do not run it again just to see output.`;
+  const note = `czek-guard ran this long-running command in the background so the bash tool does not hang until its timeout (OpenCode on Windows waits for background processes, and a timeout kills the app). It keeps running; its full output is in ${log} (check with: tail -n 80 "${log}"). Running the same command in the same folder again replaces it; a desktop app is also stopped before its project is rebuilt or relaunched and before .exe/.dll or build output files are copied, moved or deleted, so they are never locked. Other dev servers keep running. Do not run it again just to see output.`;
   return { command: lines.join('\n'), log, note };
 }
 
-/** Před buildem/kopírováním ukončit appky spuštěné guardem v téže relaci (jinak zamčený .exe). Vrací příkaz nebo null. */
+/** Potřebuje-li příkaz soubor zamčený appkou spuštěnou guardem v téže relaci, ukončí ji před ním. Vrací příkaz nebo null. */
 export function releaseLocks(command, o = {}) {
   const c = String(command || '');
-  if (!RELEASES_LOCK.test(c) || /czek-run\//.test(c)) return null;
-  const dir = DIR();
-  const sess = short(o.session || 'x');
-  let has = false;
-  try { has = fs.readdirSync(dir).some((f) => f.startsWith(sess + '-') && f.endsWith('.pid')); } catch {}
-  if (!has) return null;
-  return `${killAll(dir, sess)}\n${c}`;
+  if (!c.trim() || /czek-run\//.test(c)) return null;
+  const pids = lockHolders(c, o.cwd, short(o.session || 'x')).filter((f) => fs.existsSync(f));
+  return pids.length ? `${killPids(pids)}\n${c}` : null;
 }
 
 /** Staré logy (> 2 dny) pryč. */

@@ -17,6 +17,10 @@ const crypto = require('crypto');
 const DEFAULT_URL = 'https://czek-ai-tierlist.vercel.app';
 const isCombo = (m) => /^zdarma-|^auto\//.test(String(m || ''));
 
+// Poslední stažené odsunutí: nová instance OmniRoute si ho vezme při synchronizaci (null = zatím nestaženo).
+let latestCrowd = null;
+const latest = () => latestCrowd;
+
 /** Pravidlo „dav jen shazuje“: které modely z veřejného souhrnu odsunout. */
 function demoted(rows, o = {}) {
   const minInstalls = o.minInstalls ?? 5;
@@ -135,8 +139,10 @@ class PublicTier {
   /** Odeslat souhrn čekajících řádků. Vrací počet modelů, nebo 0. */
   async flush(timeoutMs = 10000) {
     if (!this.sharing() || !this.pending.size) return 0;
-    const ids = [...this.pending.keys()];
     const rows = summarize([...this.pending.values()]).slice(0, 150);
+    // odebrat jen řádky modelů, které se opravdu posílají; zbytek počká na příští odeslání
+    const models = new Set(rows.map((r) => r.model));
+    const ids = [...this.pending].filter(([, v]) => models.has(v.key)).map(([id]) => id);
     const f = this.o.fetch || fetch;
     try {
       const r = await f(`${this.url()}/api/report`, {
@@ -182,6 +188,7 @@ class PublicTier {
     const next = demoted(rows);
     const changed = next.size !== this.crowd.size || [...next].some((k) => !this.crowd.has(k));
     this.crowd = next;
+    latestCrowd = next;
     const omni = this.o.getOmni();
     if (omni) omni.crowd = new Set([...next].map((k) => { try { return omni.matchKey ? omni.matchKey(k) || k : k; } catch { return k; } }));
     if (changed) this.o.log?.('[tierlist] odsunuté podle veřejných dat:', [...next].join(', ') || 'žádné', `(z ${rows.length} modelů)`);
@@ -189,4 +196,4 @@ class PublicTier {
   }
 }
 
-module.exports = { PublicTier, demoted, summarize, outcome, keyOf, DEFAULT_URL };
+module.exports = { PublicTier, latest, demoted, summarize, outcome, keyOf, DEFAULT_URL };

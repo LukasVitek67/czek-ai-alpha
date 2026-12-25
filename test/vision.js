@@ -47,6 +47,11 @@ const PNG = 'data:image/png;base64,' + Buffer.from('89504e470d0a1a0a0000000d4948
   await rewriteImages(body4, { describe: async () => { throw new Error('žádný model s viděním neodpověděl'); }, fallbackDir: () => os.tmpdir(), cache: new Map() });
   assert.match(body4.messages[1].content[0].text, /could not be obtained \(žádný model s viděním neodpověděl\)/);
   assert.match(body4.messages[1].content[0].text, /saved as "/);
+  // 4b) neúspěch se pamatuje (každý krok posílá celou historii), po čase se zkusí znovu
+  let fails = 0; const failing = async () => { fails++; throw new Error('nic'); };
+  const c4 = new Map(); const step4 = (retryMs) => rewriteImages({ messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: PNG.replace('AAAA', 'AAAC') } }] }] }, { describe: failing, fallbackDir: () => fs.mkdtempSync(path.join(os.tmpdir(), 'zd-vision-neg-')), cache: c4, retryMs });
+  await step4(); await step4(); assert.strictEqual(fails, 1, 'neúspěch z mezipaměti');
+  c4.clear(); await step4(0); await step4(0); assert.strictEqual(fails, 3, 'po vypršení znovu');
   // 5) bez pracovní složky → záložní složka
   const fb = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-vision-fb-'));
   const body5 = { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: PNG } }] }] };

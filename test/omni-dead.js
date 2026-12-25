@@ -134,6 +134,17 @@ assert.ok(dBare.deadProviders.has('huggingface'), 'huggingface 402 se počítá 
   await o3.speedStats(now);
   assert.strictEqual(o3.speedDiag.skipped['openai-compatible-chat-zz'], 1);
   assert.strictEqual(o3.speedDiag.skipped['n-nv'], 3, 'řádky z callHist bez mapy se počítají také');
+  // 403 „token quota is not enough“ z historie volání: text chyby se neukládá, výjimka přesto platí (jeden velký dotaz
+  // nesmí vyřadit poskytovatele); obyčejná 403 dál ano
+  const o4 = new OmniRoute({ dataDir: '.' });
+  o4.nodeToProvider = new Map([['n-nv', 'nvidia'], ['n-kilo', 'kilo']]);
+  o4.api = async () => [
+    { id: 'q1', timestamp: iso(60e3), provider: 'n-nv', model: 'opus', status: 403, duration: 300, error: { message: 'token quota is not enough, token remain quota: $0.65' } },
+    { id: 'q2', timestamp: iso(50e3), provider: 'n-kilo', model: 'x', status: 403, duration: 300, error: 'forbidden' },
+  ];
+  await o4.speedStats(now);
+  assert.deepStrictEqual([...o4.deadProviders], ['kilo']);
+  assert.ok(!JSON.stringify([...o4.callHist.values()]).includes('quota is not'), 'text chyby se v paměti nedrží');
   audit.pass = true;
   console.log('omni-dead OK');
 })().catch((e) => { audit.error = String((e && e.message) || e); console.error(e); process.exitCode = 1; });

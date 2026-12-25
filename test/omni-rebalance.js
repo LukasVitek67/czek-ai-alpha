@@ -59,8 +59,8 @@ const row = (provider, model, status, duration, sAgo, extra = {}) => ({ timestam
 
 (async () => {
   logs = [
-    // DeepSeek: 2× bez odpovědi (status 0 + 504) z 2 → pomalý
-    row(NV, 'deepseek-ai/deepseek-v4.1-flash', 0, 0, 60),
+    // DeepSeek: 2 selhání z 2 (503 hned + 504 po 110 s) → pomalý; stav 0 do 30 s se nepočítá, dvě visení by ho z combo vyřadila
+    row(NV, 'deepseek-ai/deepseek-v4.1-flash', 503, 900, 60),
     row(NV, 'deepseek-ai/deepseek-v4.1-flash', 504, 110000, 60),
     // GLM Flash: úspěchy, ale medián ~100 s → pomalý
     row(NV, 'z-ai/glm-5.3-flash', 200, 101900, 300),

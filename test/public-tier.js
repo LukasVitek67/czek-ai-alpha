@@ -79,6 +79,13 @@ const { PublicTier, demoted, summarize, outcome, keyOf } = require('../src/publi
     assert.strictEqual(await pt.flush(), 0, 'menu switch off → nothing sent');
     settings.shareStats = undefined;
 
+    // 6b) víc než 150 modelů: co se nevešlo, zůstane čekat a odejde příště
+    const many = mk();
+    many.ingest(Array.from({ length: 160 }, (_, i) => ({ id: 'm' + i, timestamp: '2026-11-23T11:00:00Z', provider: 'p', model: 'm' + i, status: 200, duration: 100 })));
+    assert.strictEqual(await many.flush(), 150);
+    assert.strictEqual(await many.flush(), 10, 'rows over the limit are sent next time, not dropped');
+    assert.strictEqual(calls.at(-1).body.rows.length, 10);
+
     // 7) stažení souhrnu → odsunuté modely do OmniRoute.crowd + cache pro start bez sítě
     const crowd = await pt.pull();
     assert.deepStrictEqual([...crowd], ['p/dead']);

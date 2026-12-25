@@ -11,23 +11,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { findBrowser } from './cdp.mjs'; // stejný prohlížeč jako kontrola webu a fotky
+export { findBrowser };
 
 const MAX_ASSET = 6 * 1024 * 1024;
 const MAX_TOTAL = 60 * 1024 * 1024;
 const MAX_SHOT_H = 14000;
-
-export function findBrowser(env = process.env) {
-  if (env.CZEK_CLONE_BROWSER && fs.existsSync(env.CZEK_CLONE_BROWSER)) return env.CZEK_CLONE_BROWSER;
-  if (env.AGENT_BROWSER_EXECUTABLE_PATH && fs.existsSync(env.AGENT_BROWSER_EXECUTABLE_PATH)) return env.AGENT_BROWSER_EXECUTABLE_PATH;
-  const pf = env.ProgramFiles || 'C:\\Program Files'; const pf86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
-  const c = process.platform === 'win32'
-    ? [path.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'), path.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'), path.join(env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
-      path.join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'), path.join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe')]
-    : process.platform === 'darwin'
-      ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']
-      : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', '/usr/bin/microsoft-edge'];
-  return c.find((p) => { try { return p && fs.statSync(p).isFile(); } catch { return false; } }) || null;
-}
 
 // ---- CDP přes WebSocket (globální WebSocket: Node ≥ 22 i Bun)
 function cdpClient(wsUrl) {

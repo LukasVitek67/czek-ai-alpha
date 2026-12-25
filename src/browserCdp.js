@@ -81,6 +81,13 @@ const SNAP_JS = `(function (rootSel) {
   return { url: location.href, title: document.title, items: out, sx: scrollX, sy: scrollY, scrollH: document.documentElement.scrollHeight, vh: vh, vw: vw };
 })`;
 
+// Ovládá myš na tomto místě okno (Electron -webkit-app-region, Tauri drag region)?
+const ZONE_JS = `function zoneAt(hit) {
+  if (hit.hasAttribute && hit.hasAttribute('data-tauri-drag-region') && window.__TAURI_INTERNALS__) return 'tauri';
+  for (var e = hit; e && e.nodeType === 1; e = e.parentElement) { var v = getComputedStyle(e).webkitAppRegion || getComputedStyle(e).getPropertyValue('-webkit-app-region'); if (v === 'drag') return 'electron'; if (v === 'no-drag') break; }
+  return '';
+}`;
+
 // Pro akci: prvek z refu → střed na obrazovce, co ho případně zakrývá (cookie lišta, modal).
 const LOCATE_JS = `(function (ref) {
   var w = window.__czekRefs && window.__czekRefs.get(ref), el = w && w.deref();
@@ -89,17 +96,15 @@ const LOCATE_JS = `(function (ref) {
   var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   var hit = document.elementFromPoint(x, y), cover = '';
   if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) cover = hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') + (typeof hit.className === 'string' && hit.className ? '.' + hit.className.trim().split(/\\s+/).slice(0, 2).join('.') : '') + ' "' + String(hit.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 50) + '"';
-  return { x: x, y: y, w: r.width, h: r.height, tag: el.tagName, type: el.type || '', ce: el.isContentEditable, cover: cover };
+  return { x: x, y: y, w: r.width, h: r.height, tag: el.tagName, type: el.type || '', ce: el.isContentEditable, cover: cover, zone: (${ZONE_JS})(hit || el) };
 })`;
 
-// Bez posunu stránky: střed prvku a jestli na něm myš neovládá okno (Electron -webkit-app-region, Tauri drag region).
+// Bez posunu stránky (tažení): střed prvku a zóna okna.
 const RECT_JS = `(function (ref) {
   var w = window.__czekRefs && window.__czekRefs.get(ref), el = w && w.deref();
   if (!el || !el.isConnected) return { err: 'stale' };
-  var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y) || el, zone = '';
-  if (hit.hasAttribute && hit.hasAttribute('data-tauri-drag-region') && window.__TAURI_INTERNALS__) zone = 'tauri';
-  else for (var e = hit; e && e.nodeType === 1; e = e.parentElement) { var v = getComputedStyle(e).webkitAppRegion || getComputedStyle(e).getPropertyValue('-webkit-app-region'); if (v === 'drag') { zone = 'electron'; break; } if (v === 'no-drag') break; }
-  return { x: x, y: y, w: r.width, h: r.height, zone: zone };
+  var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y) || el;
+  return { x: x, y: y, w: r.width, h: r.height, zone: (${ZONE_JS})(hit) };
 })`;
 
 // Hlavní svět: frameworky a kořeny stavu (jen čtení).
@@ -361,7 +366,9 @@ class BrowserSession {
   // ------------------------------------------------ akce: browser
   async open({ url, wait: how = 'load', selector, js, mobile, dir }) {
     if (!/^(https?:\/\/|about:blank$)/i.test(String(url || ''))) {
-      if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(String(url || ''))) url = 'https://' + url;
+      // místní dev server (localhost, loopback nebo adresa s portem) běží po http, veřejná doména po https
+      if (/^((localhost|127\.0\.0\.1|\[::1\])(:\d+)?|[\w-]+(\.[\w-]+)*:\d+)([\/?#]|$)/i.test(String(url || ''))) url = 'http://' + url;
+      else if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(String(url || ''))) url = 'https://' + url;
       else throw new Error('only http(s) URLs (file:, chrome: and others are blocked)');
     }
     this.setDir(dir, url);
@@ -374,13 +381,14 @@ class BrowserSession {
     const t0 = Date.now(); let navErr = '';
     try { await Promise.race([this.wc.loadURL(url), wait(45000).then(() => { throw new Error('page load timed out after 45 s (continuing with what loaded)'); })]); }
     catch (e) { navErr = /ERR_ABORTED/.test(e.message) ? '' : e.message; }
+    let missed = '';
     if (how === 'idle') await this.settle(12000, 600);
-    else if (how === 'selector' && selector) await this.poll(`!!document.querySelector(${JSON.stringify(selector)})`, 15000);
-    else if (how === 'js' && js) await this.poll(`!!(${js})`, 15000, true);
+    else if (how === 'selector' && selector) { if (!await this.poll(`!!document.querySelector(${JSON.stringify(selector)})`, 15000)) missed = `selector ${selector}`; }
+    else if (how === 'js' && js) { if (!await this.poll(`!!(${js})`, 15000, true)) missed = `js ${clip(js, 120)}`; }
     else await this.settle(4000, 400);
     const loadMs = Date.now() - t0;
     this.setDir(dir, this.wc.getURL());
-    return this.overview((s) => `Opened ${shortUrl(this.wc.getURL())} – HTTP ${this.docResp?.status ?? '?'}, "${clip(s.title, 80)}", ${loadMs} ms${navErr ? ` (${navErr})` : ''}.`);
+    return this.overview((s) => `Opened ${shortUrl(this.wc.getURL())} – HTTP ${this.docResp?.status ?? '?'}, "${clip(s.title, 80)}", ${loadMs} ms${navErr ? ` (${navErr})` : ''}.${missed ? ` WARNING: the awaited ${missed} did NOT appear within 15 s.` : ''}`);
   }
 
   /** Okno desktopové appky (src/browserApp.js): stránka už běží, jen ji popsat. */
@@ -451,7 +459,7 @@ class BrowserSession {
   }
 
   async act({ ref, do: what = 'click', text = '', key = '', to = '' }) {
-    if (this.paused) return { text: 'The page is PAUSED in the debugger. Use browser_js paused / step / resume first.' };
+    if (this.paused) return { failed: true, text: 'The page is PAUSED in the debugger. Use browser_js paused / step / resume first.' };
     const r0 = String(ref || '').replace(/^@/, '');
     if (!this.lastItems.length) this.remember(await this.snap().catch(() => ({ lines: [], items: [] })));
     const before = this.lastItems;
@@ -460,7 +468,7 @@ class BrowserSession {
     if (r0) {
       loc = await this.iso(`${LOCATE_JS}(${JSON.stringify(r0)})`);
       if (!loc || loc.err) { await this.snap().catch(() => {}); loc = await this.iso(`${LOCATE_JS}(${JSON.stringify(r0)})`); } // stránka mezitím stejný prvek překreslila
-      if (!loc || loc.err) return { text: `@${r0} is stale or unknown (the page changed or navigated). Take a fresh browser snapshot and use the new refs.` };
+      if (!loc || loc.err) return { failed: true, text: `@${r0} is stale or unknown (the page changed or navigated). Take a fresh browser snapshot and use the new refs.` };
       await wait(jitter(60, 160));
     } else if (!['press', 'scroll'].includes(what)) throw new Error('ref is required for ' + what);
     const notes = [];
@@ -470,23 +478,23 @@ class BrowserSession {
       const rect = (k) => this.iso(`${RECT_JS}(${JSON.stringify(k)})`);
       if (t0 && (await rect(t0)).err) await this.snap().catch(() => {}); // i cíl mohla stránka mezitím překreslit
       const a = await rect(r0); const b = t0 ? await rect(t0) : { x: a.x + Number(off[1]), y: a.y + Number(off[2]) };
-      if (b.err) return { text: `@${t0} is stale or unknown (the page changed or navigated). Take a fresh browser snapshot and use the new refs.` };
+      if (b.err) return { failed: true, text: `@${t0} is stale or unknown (the page changed or navigated). Take a fresh browser snapshot and use the new refs.` };
       loc = { ...loc, ...a, to: b };
     }
     // místo, kde myš uživatele táhne okno: vstup přes DevTools by prošel, skutečný klik ne
     if (this.app && loc && ['click', 'dblclick', 'drag', 'fill', 'type'].includes(what)) {
-      const zone = loc.zone ?? (await this.iso(`${RECT_JS}(${JSON.stringify(r0)})`))?.zone;
-      if (zone === 'electron') return { text: `${what} @${r0} NOT done: this spot is inside -webkit-app-region: drag, so for the user the mouse moves the window and the element never gets the click. Give the element (or its container) -webkit-app-region: no-drag, then try again.` };
-      if (zone === 'tauri') return { text: `${what} @${r0} NOT done: the element under the mouse has data-tauri-drag-region, so pressing the mouse there moves the whole window instead. Remove the attribute from this element (keep it only on the empty part of the title bar), then try again.` };
+      const zone = loc.zone;
+      if (zone === 'electron') return { failed: true, text: `${what} @${r0} NOT done: this spot is inside -webkit-app-region: drag, so for the user the mouse moves the window and the element never gets the click. Give the element (or its container) -webkit-app-region: no-drag, then try again.` };
+      if (zone === 'tauri') return { failed: true, text: `${what} @${r0} NOT done: the element under the mouse has data-tauri-drag-region, so pressing the mouse there moves the whole window instead. Remove the attribute from this element (keep it only on the empty part of the title bar), then try again.` };
     }
     if (loc?.cover && ['click', 'dblclick', 'drag', 'fill', 'type', 'hover'].includes(what)) notes.push(`note: the element is covered by ${loc.cover} (cookie banner/modal?) – the click lands on that; close it first`);
     const paused = new Promise((res) => this.pauseWaiters.push(res));
     const run = this.input(what, loc, r0, text, key);
     const res = await Promise.race([run.then(() => 'done'), paused.then(() => 'paused'), wait(15000).then(() => 'timeout')]);
-    if (res === 'paused' || this.paused) return { text: `${what} @${r0} → the page PAUSED on a breakpoint.\n` + (await this.pausedText()) };
+    if (res === 'paused' || this.paused) return { failed: true, text: `${what} @${r0} → the page PAUSED on a breakpoint.\n` + (await this.pausedText()) };
     if (what === 'drag') notes.push(this.dragData ? 'drag used HTML5 drag and drop (dragstart/dragover/drop).' + (this.html5DragNote?.() || '') : 'drag used plain mouse/pointer events (mousedown, mousemove, mouseup).');
     const st = await this.settle(3500, 400);
-    if (st === 'paused') return { text: `${what} @${r0} → the page PAUSED on a breakpoint.\n` + (await this.pausedText()) };
+    if (st === 'paused') return { failed: true, text: `${what} @${r0} → the page PAUSED on a breakpoint.\n` + (await this.pausedText()) };
     const s = await this.snap().catch(() => null);
     const url1 = this.wc.getURL();
     const lines = [`${what}${r0 ? ' @' + r0 : ''}${key ? ' ' + key : ''} done${url1 !== url0 ? ` → navigated to ${shortUrl(url1)}` : ''}.`];

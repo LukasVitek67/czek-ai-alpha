@@ -4,7 +4,7 @@
 // Generování přes Pollinations zkoušeno: rozmazané a s vodoznakem → nepoužito.
 import fs from 'node:fs';
 import path from 'node:path';
-import { searchIndex } from './photoindex.mjs';
+import { searchIndex, fits } from './photoindex.mjs';
 import { openBrowser, findBrowser } from './cdp.mjs';
 
 const COMMONS = 'https://commons.wikimedia.org/w/api.php', OPENVERSE = 'https://api.openverse.org/v1/images/';
@@ -12,7 +12,6 @@ const COMMONS = 'https://commons.wikimedia.org/w/api.php', OPENVERSE = 'https://
 const UA = { 'user-agent': 'czek-ai-photo-bot/1.0 (https://github.com/LukasVitek67/czek-ai-alpha)' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const both = (signal, ms) => AbortSignal.any([AbortSignal.timeout(ms), ...(signal ? [signal] : [])]);
-const fits = { wide: (k) => k > 1.2, tall: (k) => k < 0.85, square: (k) => k > 0.8 && k < 1.25 };
 
 // Wikimedia Commons: bez klíče, jen díla bez omezení. Když řekne počkat (retry-after, obvykle 5–10 s), počkáme.
 async function commons(query, signal) {

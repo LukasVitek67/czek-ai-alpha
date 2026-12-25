@@ -12,6 +12,9 @@ const LOOSE = new Set('shop store studio room office table interior exterior bac
 const stem = (w) => w === 'woods' ? 'forest' : w.length > 4 && w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.length > 4 && /(sh|ch|x|ss)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w;
 export const words = (s) => [...new Set(String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z]{2,}/g) || [])].filter((w) => !STOP.has(w)).map(stem);
 
+/** Tvary fotek (poměr šířka/výška) – stejné pro místní rejstřík i hledání na síti (photos.mjs). */
+export const fits = { wide: (k) => k > 1.2, tall: (k) => k < 0.85, square: (k) => k > 0.8 && k < 1.25 };
+
 let db = null;
 function load() {
   if (db) return db;
@@ -39,7 +42,7 @@ export function searchIndex(query, shape, max = 24) {
     for (const [i, v] of here) { score.set(i, (score.get(i) || 0) + v); hit.set(i, (hit.get(i) || 0) + (own?.has(i) ? 1 : 0.7)); } // příbuzné slovo není celá shoda
   }
   const about = new Set(), core = asked.filter((w) => !LOOSE.has(w)); for (const w of core.length ? core : asked) for (const s of [w, ...words(SAME[w] || '')]) for (const i of post.get(s)?.keys() || []) about.add(i);
-  const fit = { wide: (k) => k > 1.2, tall: (k) => k < 0.85, square: (k) => k > 0.6 && k < 1.6 }[shape] || (() => true);
+  const fit = fits[shape] || (() => true);
   return [...score].filter(([i]) => about.has(i)).map(([i, s]) => { const [t, w, h, tags] = list[i]; return [i, s * (0.35 + 0.65 * hit.get(i) / asked.length) * (fit(w / h) ? 1 : 0.45) * (/\b(men|women|man|woman|portrait|girl|boy|people)\b/i.test(t + ' ' + tags) && !/\b(man|woman|men|women|people|team|portrait|couple|bride|girl|boy|child|kid)/i.test(query) ? 0.7 : 1) * (0.92 + Math.random() * 0.16)]; }) // skoro stejně dobré fotky se střídají, ať nemají všechny kavárny tutéž
     .sort((a, b) => b[1] - a[1]).slice(0, max).map(([i]) => { const [title, width, height, tags] = list[i]; return { url: commonsUrl(title, width), title: [title.replace(/\s*\(Unsplash.*|\.\w+$/g, ''), ...tags.split('|').slice(0, 4)].filter(Boolean).join(', '), width, height, local: true, foreign_landing_url: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(title.replace(/ /g, '_')), license: 'cc0' }; });
 }

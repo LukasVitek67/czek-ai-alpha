@@ -16,7 +16,7 @@ const { OpencodeServer, findOpencode, isOpencodeAt, serveEnv } = require('../src
 require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) – viz test/opencode-bin.js
 
 (async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-busyroot-'));
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-busyroot-'))); // %TEMP% může být krátká cesta (JMENO~1)
   const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache') });
   delete env.OPENCODE_CONFIG_DIR;
@@ -46,7 +46,7 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
     const busy = await srv.busy();
     await new Promise((r) => setTimeout(r, 3000)); // ať server stihne nalogovat vytvoření instancí
     const clean = out.replace(/\u001b\[[0-9;]*m/g, '');
-    const created = [...clean.matchAll(/creating instance" directory=(\S*)/g)].map((m) => m[1]);
+    const created = [...clean.matchAll(/creating instance" directory=(\S*)/g)].map((m) => m[1].replace(/^"|"$/g, '').replace(/\\\\/g, '\\')); // na Windows cesta v uvozovkách se zdvojenými lomítky
     assert.ok(!created.includes('/'), `busy() nesmí vytvořit instanci s kořenovým directory='/' (vytvořeno: ${JSON.stringify(created)})`);
     assert.strictEqual(busy, false, 'busy() musí vrátit false, když neběží žádný agent');
     assert.ok(created.includes(proj), `busy() pořád musí prozkoumat výchozí (cwd) instanci (vytvořeno: ${JSON.stringify(created)})`);

@@ -38,7 +38,8 @@ export function stripLegacyForClaude55(text) {
 
   // Strip the full always-on Caveman mode instruction block (czek-caveman.md).
   if (/#\s*Caveman mode:\s*ON by default in czek-ai/i.test(out)) {
-    const next = out.replace(/#\s*Caveman mode:\s*ON by default in czek-ai[\s\S]*?(?=\n#\s+(?!#)|$)/i, '').trim();
+    // OpenCode posílá celý systém jako jeden řetězec → blok končí i před dalšími pokyny, MCP a seznamem skills
+    const next = out.replace(/#\s*Caveman mode:\s*ON by default in czek-ai[\s\S]*?(?=\n#\s+(?!#)|\nInstructions from: |\n<mcp_instructions>|\nSkills provide specialized instructions|$)/i, '').trim();
     if (next !== out.trim()) { out = next; removed.push('caveman-block'); }
   }
 

@@ -30,7 +30,9 @@ function assemble(objs) {
     if (!ch) continue;
     const d = ch.delta || ch.message || {};
     if (typeof d.content === 'string') out.text += d.content;
-    for (const k of ['reasoning_content', 'reasoning']) if (typeof d[k] === 'string') out.reasoning += d[k];
+    // OpenRouter a Kilo posílají v jednom kuse obě pole se stejným textem → brát jen jedno
+    const think = d.reasoning_content || d.reasoning;
+    if (typeof think === 'string') out.reasoning += think;
     for (const t of Array.isArray(d.tool_calls) ? d.tool_calls : []) {
       const i = t.index ?? tc.size;
       const cur = tc.get(i) || { id: '', name: '', arguments: '' };

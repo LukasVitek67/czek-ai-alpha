@@ -15,6 +15,14 @@ assert.equal(await pick('max',[{type:'file'}]),null);
 assert.equal(await pick('unlimited'),null);
 r.failed(ds); assert.equal((await pick('high')).modelID,'future-free');
 r.failed('future-free');assert.equal(await pick('auto'),null);
+{ // slow() platí i s krátkým limitem watchdogu a chyba po něm pauzu nezkrátí
+ const z=zenTierRouter({config:{providers:async()=>({data:{providers:[{id:'opencode',models}]}})}},['high']);
+ const get=async()=>(await z.select({providerID:'opencode-omniroute',modelID:'zdarma-high'},[])).modelID;
+ const real=Date.now;
+ z.slow(ds,1000); assert.equal(await get(),'future-free');
+ z.failed(ds); Date.now=()=>real()+150000;
+ try { assert.equal(await get(),'future-free'); } finally { Date.now=real; }
+}
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'canvas-test-'));
 const presetsFile=path.join(dir,'presets.json');
 fs.writeFileSync(presetsFile,JSON.stringify({agents:{'web-design':{id:'web-design',name:'Web design',skills:[],plan:'Design a site.'}}}));

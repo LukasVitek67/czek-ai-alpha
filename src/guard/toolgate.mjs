@@ -11,25 +11,39 @@ export const GROUPS = {
   framer: { tools: [...FRAMER, 'list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource'], re: /\bframer|\bmcp\b/ },
   webai: { tools: ['web_ai'], re: /web.?ai|chat ?gpt|\bkimi\b|zeptej se (?:ai|jine|jineho)|ask (?:another|chatgpt)/ },
   game: { tools: ['game_start'], re: /\bhr[uayoe]\b|\bhr(?:ou|ach)\b|\bhrick|\bgames?\b|bludist|tetris|plosinovk|pexes|strileck|platformer/ },
+  js: { tools: ['browser_js'], re: /prohlizec|browser|konzol|console|devtools|breakpoint/, with: 'web' }, // ladění stránky v prohlížeči agenta (samotný browser má každý chat)
   web: { tools: ['design', 'site_start', 'photos', 'clone_site', 'css_inspect', 'css_find', 'css_conditions'], re: /\bweb|strank|\bhtml|\bcss\b|\bsite\b|landing|page\b|portfoli|e-?shop|\bui\b|\bux\b|vzhled|design|hezc|hezk|krasn|\bbarv|\bfont|layout|rozlozen|tailwind|\breact|svelte|\bvue\b|\bnext\.?js|frontend|figcraft|figma|platn|canvas|mockup|wireframe|obrazov|okn[aoue]|tlacit|animac|\bfot(?:k|o)|obrazk|\blogo|plakat|banner|klon|naklonuj|https?:\/\// },
 };
 // obory, kde se bez zmínky o vzhledu web nedělá; u ostatních (i nejasných) zůstává skupina web zapnutá
 const NO_WEB = new Set(['bugfix', 'reverse', 'cad', 'organic', 'writing', 'refactor', 'backend']);
+// Nejasné zadání („udělej issue 42“): rozhodne složka. Projekt bez jediné stránky, stylu nebo komponenty nástroje na weby
+// nepotřebuje (24. 12. 2026: 8 nástrojů, 13 000 znaků v každém kroku navíc u příkazového programu v Node). Nová nebo skoro
+// prázdná složka je nechá – web v ní teprve může vzniknout. Nestihne-li se projít, bere se, že web obsahovat může.
+const WEB_FILE = /\.(?:html?|css|s[ac]ss|less|jsx|tsx|vue|svelte|astro|figcraft)$/i, SKIP_DIR = /^(?:\.git|node_modules|target|dist|build|out|vendor|\.venv|venv|__pycache__)$/;
+export function webFolder(dir, ms = 120) {
+  const todo = [dir], end = Date.now() + ms; let files = 0;
+  while (todo.length) {
+    let list; try { list = fs.readdirSync(todo.shift(), { withFileTypes: true }); } catch { continue; }
+    for (const e of list) { if (e.isDirectory()) { if (!SKIP_DIR.test(e.name)) todo.push(path.join(e.parentPath || e.path, e.name)); } else { files++; if (WEB_FILE.test(e.name)) return true; } }
+    if (Date.now() > end) return true;
+  }
+  return files < 4;
+}
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** Skupiny pro zprávu. have = co už chat má (null = nový nebo neznámý chat), kind = druh úkolu z taskKind. */
-export function groupsFor(text, { have = null, kind = null, presetId = null, fresh = true } = {}) {
+/** Skupiny pro zprávu. have = co už chat má (null = nový nebo neznámý chat), kind = druh úkolu z taskKind, dir = složka projektu. */
+export function groupsFor(text, { have = null, kind = null, presetId = null, fresh = true, dir = null } = {}) {
   const on = new Set(have || []), t = plain(text);
   for (const [g, d] of Object.entries(GROUPS)) if (d.re.test(t)) on.add(g);
   if (kind === 'game' || presetId === 'game-3d') on.add('game');
   if (['web-design', 'ui-design', 'web-app'].includes(presetId)) on.add('web');
-  if (!have && !(fresh && NO_WEB.has(kind))) on.add('web');
+  if (!have && !on.has('web') && !(fresh && NO_WEB.has(kind)) && (kind || !dir || webFolder(dir))) on.add('web');
   return on;
 }
 /** { nástroj: false } pro všechno, co chat nepotřebuje; s dřívějším nastavením zprávy se nebije. */
 export function toolsOff(on, prev) {
   const out = { ...(prev || {}) };
-  for (const [g, d] of Object.entries(GROUPS)) if (!on.has(g)) for (const n of d.tools) if (out[n] !== true) out[n] = false;
+  for (const [g, d] of Object.entries(GROUPS)) if (!on.has(g) && !on.has(d.with)) for (const n of d.tools) if (out[n] !== true) out[n] = false;
   return out;
 }
 

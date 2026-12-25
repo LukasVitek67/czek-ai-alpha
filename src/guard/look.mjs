@@ -30,7 +30,8 @@ export function capture({ target = '', pid = 0, out }, timeoutMs = 30000) {
 }
 
 /** PNG → popis od modelu s viděním přes czek-ai. */
-export async function describe(url, file, prompt, timeoutMs = 120000) {
+// czek-ai zkouší až 5 modelů po 30 s + seznam modelů 15 s (main.js visionDescribe) → čekat déle než on
+export async function describe(url, file, prompt, timeoutMs = 180000) {
   const img = 'data:image/png;base64,' + fs.readFileSync(file).toString('base64');
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: [img], prompt }), signal: AbortSignal.timeout(timeoutMs) });
   const j = await r.json().catch(() => ({}));

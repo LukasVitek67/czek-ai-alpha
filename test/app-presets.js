@@ -270,6 +270,21 @@ const state = () => ev(`(() => {
     assert.strictEqual(s2.agent, 'my-slohovka', 'nativní agent OpenCode = vlastní preset');
     const pj = JSON.parse(fs.readFileSync(path.join(env.XDG_CONFIG_HOME, 'opencode', 'plugins', 'czek-guard', 'presets.json'), 'utf8'));
     assert.ok(pj.agents['my-slohovka']?.plan.includes('## Plan'), 'guard má plán vlastního presetu');
+    // Změna uprostřed práce agenta: nezahodí se, restart s ní proběhne, až agent skončí (dřív se preset do výběru nedostal)
+    const cfg = JSON.parse(fs.readFileSync(path.join(env.XDG_CONFIG_HOME, 'opencode', 'opencode.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const busyUrl = Object.values(cfg.provider || {}).map((q) => q?.options?.baseURL).find((u) => /127\.0\.0\.1|localhost/.test(String(u)));
+    await fetch(busyUrl + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'zdarma-low', messages: [{ role: 'user', content: 'x' }] }), signal: AbortSignal.timeout(20000) }).catch(() => {});
+    await ev(`document.querySelector('[data-czek-presets] .cp-add').click()`);
+    for (let i = 0; i < 20 && !await ev(`!!document.querySelector('dialog[data-czek-cpe]')?.open`); i++) await wait(250);
+    await ev(`(() => { const d = document.querySelector('dialog[data-czek-cpe]'); const [name, tag] = d.querySelectorAll('input[type=text]'); name.value = 'Referát'; tag.value = 'Referáty';
+      d.querySelector('textarea').value = ${JSON.stringify(PLAN)}; d.querySelector('button.ce-primary').click(); return 1; })()`);
+    let s3 = null;
+    for (let i = 0; i < 60; i++) { await wait(1000); s3 = await state(); if (s3?.options?.includes('my-referat')) break; }
+    const later = readLog().split('\n').filter((l) => /nové nastavení|novým nastavením/.test(l)).map((l) => l.slice(11, 19) + l.slice(24));
+    console.log('změna při práci:', JSON.stringify(later));
+    assert.ok(s3?.options?.includes('my-referat'), 'preset uložený při práci agenta se po jejím konci objeví ve výběru');
+    assert.ok(later.length >= 2, 'restart počkal na konec práce');
+    for (let i = 0; i < 60 && !(await state())?.agent; i++) await wait(500);
     // odeslání rozepsaného chatu s kombinací → po vzniku relace patří kombinace jí (preset-extras.json sessions)
     assert.deepStrictEqual((await combo()).extra, ['backend'], 'kombinace přežila obnovení OpenCode');
     await ev(`document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]').focus()`);

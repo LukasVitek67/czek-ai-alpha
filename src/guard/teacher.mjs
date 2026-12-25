@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const TEACHER_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'teacher.json');
-const PENDING_MS = 15 * 60e3;
+export const PENDING_MS = 15 * 60e3; // jak dlouho platí přepnutí v rozepsaném chatu
 
 let cache = { file: '', mtime: -1, data: null };
 /** Stav z teacher.json (přečte znovu jen po změně souboru). Chybí/vadný → null (funkce vypnutá). */

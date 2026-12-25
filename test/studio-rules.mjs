@@ -16,4 +16,5 @@ try {
     assert.match(output.system.join(' '),/Keep this project instruction/);
   }
   console.log('PASS public teacher rules and session isolation');
+  assert.equal((await import('../src/guard/teacher.mjs')).PENDING_MS, 15*60e3); // index.mjs bere mez odsud
 } finally { fs.rmSync(dir,{recursive:true,force:true}); }

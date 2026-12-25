@@ -1,6 +1,9 @@
 // Jádro spouštění na pozadí (src/guard/launch.mjs): které příkazy jsou dlouho běžící (appka, dev server) a co z nich guard
 // udělá. Příkazy jsou skutečné z relace uživatele 15.–17. 11. (musicbee clone).
 import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { isLongRunning, backgroundize, releaseLocks } from '../src/guard/launch.mjs';
 
 const LONG = [
@@ -60,6 +63,9 @@ SHORT.push(
   'cargo run -- --help',
   'cargo run --release -- -q "test" | head -n 20',
 );
+// PID a záznamy appek jen do vlastní dočasné složky
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-launch-test-'));
+process.env.TEMP = process.env.TMP = process.env.TMPDIR = tmp;
 for (const c of LONG) assert.ok(isLongRunning(c), 'má být na pozadí: ' + c);
 for (const c of SHORT) assert.ok(!isLongRunning(c), 'nemá být na pozadí: ' + c);
 // appka na pozadí jen do svého spuštění: modelova kontrola `& sleep 3; ps aux | grep` / `jobs` / `cat log` pryč
@@ -82,4 +88,34 @@ assert.strictEqual(backgroundize(r.command, { session: 'ses_test' }), null, 'už
 assert.strictEqual(backgroundize('cargo build --release', { session: 'ses_test' }), null);
 // bez spuštěných appek se build nemění
 assert.strictEqual(releaseLocks('cargo build --release', { session: 'ses_nic' }), null);
+// co se před kterým příkazem ukončí: jen appka, jejíž zamčený soubor příkaz potřebuje
+const proj = path.join(tmp, 'proj').replace(/\\/g, '/'), other = path.join(tmp, 'jinde').replace(/\\/g, '/');
+for (const d of [proj, other]) fs.mkdirSync(d, { recursive: true });
+const pidOf = (cmd) => /czek_pid\)" > '(.+\.pid)'|winpid 2>\/dev\/null\)" > '(.+\.pid)'/.exec(cmd).slice(1).find(Boolean);
+const stops = (cmd) => /\nfor f in (.*?); do \[/.exec(cmd)?.[1] || '';
+const start = (command, session, cwd) => { const r = backgroundize(command, { session, cwd }); fs.writeFileSync(pidOf(r.command), '1:1'); return { pid: pidOf(r.command), stops: stops(r.command) }; };
+const app = start('./target/release/app.exe', 'ses_lock', proj);
+const rel = (command, cwd = proj) => releaseLocks(command, { session: 'ses_lock', cwd });
+for (const c of ['cp notes.txt notes.bak', 'mv README.md docs/', 'rm -f dev.log', 'npm run lint', 'cp -r src/assets public/']) assert.strictEqual(rel(c), null, 'appka smí běžet dál: ' + c);
+assert.strictEqual(rel('cargo build --release', other), null, 'build jiného projektu appku nechá');
+assert.strictEqual(rel(`cd "${other}" && cargo build`), null, 'build jiného projektu přes cd');
+for (const c of ['cargo build --release', 'cp target/release/app.exe /c/x/Desktop/', 'rm -rf dist', 'mv build/out.bin x && rm lib.dll', 'powershell -Command "Copy-Item .\\app.exe C:\\x"']) assert.ok(rel(c)?.includes(app.pid), 'před příkazem appku ukončit: ' + c);
+assert.ok(rel(`cd "${proj}/src-tauri" && cargo build`, other)?.includes(app.pid), 'build podsložky projektu appky');
+assert.ok(releaseLocks('cargo build --release', { session: 'ses_lock' })?.includes(app.pid), 'neznámá složka → raději ukončit');
+fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"build":"vite build"}}');
+assert.strictEqual(rel('npm run build'), null, 'webový build .exe nepotřebuje');
+fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"build":"tauri build","dev":"tauri dev"}}');
+assert.ok(rel('npm run build')?.includes(app.pid), 'npm skript s tauri appku ukončí');
+fs.unlinkSync(path.join(proj, 'package.json'));
+// backend a frontend vedle sebe; stejný příkaz ve stejné složce nahradí předchozí
+const back = start('npm run dev', 'ses_dev', proj), front = start('npm run dev', 'ses_dev', other);
+assert.ok(!front.stops.includes(back.pid), 'jiná složka → první server běží dál: ' + front.stops);
+assert.ok(!start('npm start', 'ses_dev', proj).stops.includes(back.pid), 'jiný příkaz → server běží dál');
+assert.ok(start('npm run dev > dev.log 2>&1 &', 'ses_dev', proj).stops.includes(back.pid), 'stejný příkaz ve stejné složce nahradí předchozí');
+const run = start('cargo run', 'ses_dev', proj);
+assert.ok(!run.stops.includes(back.pid) && !run.stops.includes(front.pid), 'spuštění appky dev servery nechá');
+assert.ok(!start('npm run preview', 'ses_dev', proj).stops.includes(run.pid), 'dev server appku nechá');
+assert.ok(start('cargo run --release', 'ses_dev', proj).stops.includes(run.pid), 'další spuštění appky téhož projektu ukončí předchozí');
+for (const d of [path.join(tmp, 'czek-run'), proj, other]) { for (const n of fs.readdirSync(d)) fs.unlinkSync(path.join(d, n)); fs.rmdirSync(d); }
+fs.rmdirSync(tmp);
 console.log(`guard-launch OK (${LONG.length} dlouho běžících, ${SHORT.length} krátkých příkazů rozpoznáno správně)`);

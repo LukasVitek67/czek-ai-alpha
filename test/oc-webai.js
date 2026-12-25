@@ -63,7 +63,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(2000);
     const post = async (p, body) => (await fetch(u + p + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
     const s = await post('/session', {});
-    await post(`/session/${s.id}/message`, { model: { providerID: 'opencode-omniroute', modelID: 'zdarma-max' }, parts: [{ type: 'text', text: 'spočítej 2+2' }] });
+    await post(`/session/${s.id}/message`, { model: { providerID: 'opencode-omniroute', modelID: 'zdarma-max' }, parts: [{ type: 'text', text: 'zeptej se ChatGPT: spočítej 2+2' }] });
     assert.ok(toolNames.includes('web_ai'), 'nástroj web_ai registrován: ' + toolNames.join(','));
     assert.ok((toolDesc.web_ai || '').length > 0 && toolDesc.web_ai.length <= 700, 'popis ≤ 700 znaků, je ' + (toolDesc.web_ai || '').length);
     assert.equal(calls.length, 1, 'stejný prompt 2× → jen 1 request na server, bylo jich ' + calls.length);

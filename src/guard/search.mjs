@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { SECRET_FILE, SECRET_NOTE } from './readmany.mjs';
 
 // Běžné hledání v projektu: jen jistě závislostní/generované složky (dist/build/out tu nejsou – můžou nést
 // skutečné soubory projektu). U velkého kořene se přidá HUGE_EXTRA (cache a build složky napříč diskem).
@@ -16,7 +17,7 @@ const TIME_BUDGET_MS = 15000; // strop pro běžné hledání
 const HUGE_BUDGET_MS = 8000; // kratší strop pro velké kořeny (disk, domovská složka, cache)
 const HUGE_NOTE = '\n\n(Searched a very large root; dependency/cache folders were skipped and the search was time-limited. Narrow the path to your project for complete results.)';
 const TIME_NOTE = '\n\n(Search time limit reached; results are partial. Narrow the path or pattern.)';
-const NOTE = '- Dependency and build folders (node_modules, target, .venv, __pycache__, .next, ...) are skipped unless the pattern or path names them.';
+const NOTE = '- Dependency and build folders (node_modules, target, .venv, __pycache__, .next, ...) are skipped unless the glob, include or path names them.';
 
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
@@ -59,7 +60,8 @@ export function isHugeRoot(dir) {
   return d.split(/[\\/]+/).some((s) => cacheSegs.includes(s.toLowerCase()));
 }
 
-// vynechá složku, pokud ji uživatel zmínil v patternu, include nebo cestě (explicitní hledání funguje)
+// vynechá složku, pokud ji uživatel zmínil v globu, include nebo cestě (explicitní hledání funguje); hledaný obsah
+// nerozhoduje – grep „event.target“ nesmí zapnout prohledávání target/
 // u velkého kořene vynechá vždy všechno (zmínku uživatele ignoruje)
 export function exclusions(dir, ...texts) {
   if (isHugeRoot(dir)) return [...EXCLUDE, ...HUGE_EXTRA].map((n) => `--glob=!**/${n}/**`);
@@ -73,6 +75,9 @@ function noteFor(dir, timedOut) {
   if (isHugeRoot(dir)) return HUGE_NOTE;
   return timedOut ? TIME_NOTE : '';
 }
+
+// chybný vzor nebo glob: rg končí 2 a píše na stderr (nečitelné soubory potlačuje --no-messages)
+const rgError = (what, err) => new Error(`Invalid ${what} – ripgrep: ${err.trim().replace(/^rg: /, '').slice(0, 600)}\nPatterns are ripgrep (Rust) regular expressions and globs: escape special characters with a backslash to search for them literally (e.g. "foo\\(" or "[{]").`);
 
 // spustí rg a streamuje řádky; onLine vrací false → zastavit a ubít proces; po budgetMs ho ubije (timedOut)
 function runRg(rg, args, cwd, abort, onLine, budgetMs = TIME_BUDGET_MS) {
@@ -194,7 +199,7 @@ export async function searchTools(ctx) {
     async execute(args, toolCtx) {
       const dir = path.resolve(baseOf(toolCtx), cleanOpt(args.path) || '.');
       if (!isDir(dir)) throw new Error(`glob path must be a directory: ${dir}`);
-      const rgArgs = ['--no-config', '--files', `--glob=${args.pattern}`, '--glob=!**/.git/**', ...exclusions(dir, args.pattern), '.'];
+      const rgArgs = ['--no-config', '--files', '--no-messages', `--glob=${args.pattern}`, '--glob=!**/.git/**', ...exclusions(dir, args.pattern), '.'];
       const out = [];
       let more = false;
       const res = await runRg(rg, rgArgs, dir, toolCtx?.abort, (line) => {
@@ -203,6 +208,7 @@ export async function searchTools(ctx) {
         return true;
       }, isHugeRoot(dir) ? HUGE_BUDGET_MS : TIME_BUDGET_MS);
       const note = noteFor(dir, res.timedOut);
+      if (!out.length && res.code === 2 && res.err.trim()) throw rgError('glob pattern', res.err);
       if (!out.length) return `No files found${note}`;
       let s = out.join('\n');
       if (more) s += `\n\n(Results are truncated: showing first ${LIMIT} results. Consider using a more specific path or pattern.)`;
@@ -234,8 +240,10 @@ export async function searchTools(ctx) {
       let cwd = p;
       let target = '.';
       if (isFile(p)) { cwd = path.dirname(p); target = path.basename(p); }
+      if (target !== '.' && SECRET_FILE.test(target)) return `${target}: ${SECRET_NOTE}`;
+      const secrets = new Set();
       const rgArgs = ['--no-config', '--json', '--hidden', '--no-messages', ...(include ? [`--glob=${include}`] : []),
-        '--glob=!**/.git/**', ...exclusions(cwd, args.pattern, include), '--', args.pattern, target];
+        '--glob=!**/.git/**', ...exclusions(cwd, include), '--', args.pattern, target];
       const files = new Map(); // soubor → řádky výsledků (v pořadí prvního výskytu)
       let count = 0;
       let more = false;
@@ -245,6 +253,8 @@ export async function searchTools(ctx) {
         if (ev.type !== 'match') return true;
         if (count >= LIMIT) { more = true; return false; }
         const d = ev.data;
+        const base = path.basename(d.path.text);
+        if (SECRET_FILE.test(base)) { secrets.add(base); return true; } // obsah .env se k modelu nesmí dostat
         const file = path.resolve(cwd, d.path.text);
         let text = (d.lines.text ?? '').replace(/\r?\n$/, '');
         if (text.length > 2000) text = text.slice(0, 2000) + '...';
@@ -253,9 +263,10 @@ export async function searchTools(ctx) {
         count++;
         return true;
       }, isHugeRoot(cwd) ? HUGE_BUDGET_MS : TIME_BUDGET_MS);
-      const note = noteFor(cwd, res.timedOut);
+      const note = (secrets.size ? `\n\n(${[...secrets].join(', ')}: ${SECRET_NOTE})` : '') + noteFor(cwd, res.timedOut);
       if (!count) {
-        // 1 = nic nenalezeno, 2 = částečná chyba (např. nečitelný soubor)
+        // 1 = nic nenalezeno, 2 bez hlášky = částečná chyba (např. nečitelný soubor)
+        if (res.code === 2 && res.err.trim()) throw rgError('search pattern or include', res.err);
         if (!res.stopped && res.code !== 0 && res.code !== 1 && res.code !== 2) throw new Error(`ripgrep failed with code ${res.code}`);
         return `No files found${note}`;
       }

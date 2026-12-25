@@ -25,6 +25,9 @@ const ch = (d, f = null, extra = {}) => ({ choices: [{ index: 0, delta: d, finis
   assert.strictEqual(a.usage.completion_tokens, 42);
   a = assemble([{ choices: [{ message: { role: 'assistant', content: 'Titulek' }, finish_reason: 'stop' }] }]);
   assert.strictEqual(a.text, 'Titulek'); // odpověď bez streamu
+  // obě pole úvahy v jednom kuse (OpenRouter, Kilo) se nesmí sečíst
+  a = assemble([ch({ reasoning_content: 'The ', reasoning: 'The ' }), ch({ reasoning: 'user' })]);
+  assert.strictEqual(a.reasoning, 'The user');
 
   // 2) záznam: zprávy jednou (otisky), čtení zpět, maskování, souhrn
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-calllog-'));

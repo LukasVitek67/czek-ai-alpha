@@ -224,3 +224,32 @@ const separateWindows = '# fail\n' + 'x'.repeat(32768) + '\n' + 'y'.repeat(70000
 const separateReview = result(ask(), shell('npm test', 0, separateWindows));
 assert.match(separateReview, /incomplete output/);
 assert.doesNotMatch(separateReview, /failed without/, 'never join disjoint log samples into one artificial failure');
+
+// Poznámka zůstává, kde vznikla: dotaz kroku N je doslovnou předponou dotazu kroku N+1.
+{
+ const sid='ses_prefix', history=[{info:{role:'user',sessionID:sid},parts:[{type:'text',text:'Implement it'}]}];
+ let n=0;
+ const add=(name,input,exit,output='ok')=>history.push({info:{role:'assistant',sessionID:sid},parts:[{type:'tool',tool:name,callID:'call'+(++n),state:{status:'completed',input,metadata:{exit},output}}]});
+ let prev=[], notes=[];
+ const step=()=>{ const m=structuredClone(history); acceptance(m); const now=m.map(x=>JSON.stringify(x));
+  assert.deepEqual(now.slice(0,prev.length),prev,'předpona se nemění, krok '+n); prev=now;
+  notes=m.flatMap((x,i)=>x.parts[0].state?.output?.includes('acceptance review')?[i]:[]); };
+ add('bash',{command:'npm test'},1); step(); assert.deepEqual(notes,[1]);
+ for(let i=0;i<7;i++){ add('read',{filePath:'a.js'}); step(); }
+ assert.deepEqual(notes,[1],'stejný text se znovu nepřipojuje');
+ add('read',{filePath:'a.js'}); step(); assert.deepEqual(notes,[1,9],'po 8 výsledcích připomenout');
+ add('edit',{filePath:'a.js'}); step(); assert.deepEqual(notes,[1,9,10],'jiný stav hned');
+ console.log('append-only review notes: ok');
+}
+
+// Opakované callID (call_0 v každém kroku): poznámka se nesmí objevit u starších výstupů.
+{
+ const sid='ses_dupid', msg=(id,tool,input,exit)=>({info:{role:'assistant',sessionID:sid},parts:[{id,type:'tool',tool,callID:'call_0',state:{status:'completed',input,metadata:{exit},output:'ok'}}]});
+ const history=[{info:{role:'user',sessionID:sid},parts:[{type:'text',text:'Implement it'}]},msg('prt1','read',{filePath:'a.js'})];
+ const first=structuredClone(history); acceptance(first);
+ history.push(msg('prt2','bash',{command:'npm test'},1));
+ for(const step of [1,2]){ const m=structuredClone(history); acceptance(m);
+  assert.equal(m[1].parts[0].state.output,'ok','starší výstup se stejným callID beze změny, krok '+step);
+  assert.match(m[2].parts[0].state.output,/acceptance review/); }
+ console.log('duplicate callID notes: ok');
+}

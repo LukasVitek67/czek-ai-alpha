@@ -51,7 +51,8 @@ export function putBack(messages, i, req) {
   const part = m.parts.find((p) => p?.type === 'text' && p.synthetic && CONTINUE.test(p.text || ''));
   if (!part) return false;
   part.text = [
-    'Continue if you have next steps: the earlier conversation was shortened to the summary above, and the user\'s latest message is repeated here word for word so that nothing is lost.'
+    'Continue if you have next steps: the earlier conversation was shortened to the summary above, and the user\'s latest message is repeated here '
+      + (req.text.length > MAX_TEXT ? 'with its middle left out because it is very long (only the beginning and the end, marked by …).' : 'word for word so that nothing is lost.')
       + (req.files.length ? ` The ${req.files.length === 1 ? 'image' : `${req.files.length} files`} they attached to it ${req.files.length === 1 ? 'is' : 'are'} attached here again.` : ''),
     'Carry on with it now. The summary says what is already done, so do not start over; ask the user only if something essential is missing.',
     `The user's latest message:\n${clip(req.text, MAX_TEXT) || '(only the attached files)'}`,

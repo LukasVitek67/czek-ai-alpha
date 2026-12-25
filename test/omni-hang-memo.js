@@ -76,6 +76,20 @@ const dead = async (o, rows, now) => { o.api = async () => rows; await o.speedSt
     const healed = mk();
     assert.strictEqual(await dead(healed, [row(t4 + 3600e3, 200, 4000)], t4 + 2 * H), false);
     assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'zdarma-sync.json'), 'utf8')).hangs[KEY], undefined, 'success clears the memo');
+    // 402 (bez kreditu) platí 3 dny i po restartu, kdy řádek z API i z paměti dávno vypadl
+    const t9 = t0 + 30 * 24 * H;
+    const noCredit = { id: 'c1', timestamp: new Date(t9).toISOString(), provider: 'zai', model: 'glm', status: 402, duration: 300, path: '/chat/completions' };
+    const gone = async (rows, at, o = mk()) => { o.api = async () => rows; await o.speedStats(at); return o.deadProviders.has('zai'); };
+    assert.strictEqual(await gone([noCredit], t9 + 60e3), true);
+    assert.strictEqual(await gone([], t9 + 30 * H), true, '402 survives restart');
+    assert.strictEqual(await gone([], t9 + 73 * H), false, '402 expires after 72 h');
+    assert.strictEqual(await gone([noCredit], t9 + 60e3), true);
+    const renewed = mk(); renewed.keyChangedAt.set('zai', t9 + H);
+    assert.strictEqual(await gone([], t9 + 2 * H, renewed), false, 'new key clears the remembered 402');
+    assert.strictEqual(await gone([], t9 + 3 * H), false, 'and stays cleared after restart');
+    assert.strictEqual(await gone([noCredit], t9 + 60e3), true);
+    assert.strictEqual(await gone([{ ...noCredit, id: 'c2', timestamp: new Date(t9 + H).toISOString(), status: 200 }], t9 + 2 * H), false, 'success clears it');
+    assert.strictEqual(await gone([], t9 + 3 * H), false);
     audit.pass = true;
     console.log('omni-hang-memo OK');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }

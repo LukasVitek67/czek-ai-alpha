@@ -1,6 +1,10 @@
 // Brzda smyček prohlížeče (src/guard/browser.mjs BrowserBudget) + nástroje proti falešnému HTTP serveru czek-ai.
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe } from '../src/guard/look.mjs';
 import { BrowserBudget, browserTools, chain } from '../src/guard/browser.mjs';
 
 let ok = 0;
@@ -89,4 +93,25 @@ srv.close();
   await new Promise((d) => { s2.close(d); s2.closeAllConnections?.(); }); assert.match(await bt.tools.browser.execute({ action: 'open', url: 'x' }, { sessionID: 'R2' }), /czek-ai's browser is not running right now.*not caused by your page/); // neběží czek-ai
   setTimeout(() => http.createServer((q, w) => w.end('{"text":"Opened x"}')).listen(Number(new URL(adr).port), '127.0.0.1').unref(), 60); const b2 = browserTools(plug, {}, { browserUrl: () => adr, retryMs: 500 }); assert.match(await b2.tools.browser.execute({ action: 'open', url: 'x' }, { sessionID: 'R3' }), /^Opened x/); // mezitím naběhl
   ok++; console.log('OK   czek-ai not reachable → one retry, then a plain explanation'); }
+// neúspěch ohlášený czek-ai ({ failed }): appka se nepovažuje za otevřenou, řetěz then se zastaví, opakované selhání se počítá
+{ const got = []; const s3 = http.createServer((q, w) => { let body = ''; q.on('data', (c) => { body += c; }); q.on('end', () => { const a = q.url.split('/').pop(), b = JSON.parse(body); got.push({ a, b });
+    w.end(JSON.stringify(b.app === 'typo' ? { failed: true, kept: true, text: 'browser open failed: no such folder' } : b.app === 'slow' ? { failed: true, text: 'slow is still compiling' } : b.app === 'bad' ? { failed: true, text: 'browser open failed: bad: exit 1' } : a === 'act' ? { failed: true, text: '@e1 is stale or unknown' } : { text: 'ok ' + a })); }); });
+  await new Promise((d) => s3.listen(0, '127.0.0.1', d)); const bt = browserTools(plug, {}, { browserUrl: () => `http://127.0.0.1:${s3.address().port}` });
+  let out = await bt.tools.browser.execute({ action: 'open', app: 'slow', then: '[{"action":"snapshot"}]' }, { sessionID: 'F1' });
+  assert.equal(bt.appOpen('F1'), '', 'still compiling: appka není otevřená'); assert.match(out, /stopped – not run: snapshot/);
+  out = await bt.tools.browser.execute({ action: 'act', ref: '@e1', then: '[{"action":"shot"}]' }, { sessionID: 'F2' });
+  assert.match(out, /stopped – not run: shot/); assert.ok(!got.some((x) => x.a === 'shot'), 'po neprovedeném kliku nic dalšího');
+  assert.ok(got[0].b.deadline > Date.now() + 60e3, 'czek-ai ví, do kdy volající čeká');
+  await bt.tools.browser.execute({ action: 'open', app: 'C:/x/a.exe' }, { sessionID: 'F4' });
+  await bt.tools.browser.execute({ action: 'open', app: 'typo' }, { sessionID: 'F4' });
+  assert.equal(bt.appOpen('F4'), 'C:/x/a.exe', 'špatná cesta nic nezavřela → běžící .exe jde dál uvolnit před buildem');
+  const from3 = got.length;
+  for (let i = 0; i < 2; i++) await bt.tools.browser.execute({ action: 'open', app: 'bad' }, { sessionID: 'F3' });
+  assert.match(await bt.tools.browser.execute({ action: 'open', app: 'bad' }, { sessionID: 'F3' }), /Blocked by czek-guard: this exact browser call/); assert.equal(got.length - from3, 2);
+  s3.close(); ok++; console.log('OK   failed result: app not open, chain stops, repeated failing open blocked'); }
+// popis obrázku: čeká déle než czek-ai (5 modelů × 30 s + seznam modelů 15 s)
+{ const real = AbortSignal.timeout.bind(AbortSignal); let waited = 0; AbortSignal.timeout = (ms) => { waited = ms; return real(1000); };
+  const f = path.join(os.tmpdir(), `zd-describe-${process.pid}.png`); fs.writeFileSync(f, 'x');
+  try { await describe('http://127.0.0.1:1/', f, 'p').catch(() => {}); } finally { AbortSignal.timeout = real; fs.unlinkSync(f); }
+  assert.ok(waited > 5 * 30e3 + 15e3, 'describe čeká ' + waited + ' ms'); ok++; console.log('OK   vision description outlasts czek-ai retries'); }
 console.log(`\n${ok} OK`);

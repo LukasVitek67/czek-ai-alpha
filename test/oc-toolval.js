@@ -65,7 +65,7 @@ const REPLY = process.env.TOOLVAL_REPLY || 'Soubor a.txt obsahuje hello.';
   const guardLogPath = path.join(base, 'guard.log');
   env.CZEK_GUARD_LOG = guardLogPath;
 
-  const port = 4313 + Math.floor(Math.random() * 200);
+  const port = 4322 + Math.floor(Math.random() * 200);
   // Bez OPENCODE_BIN (nebo opencode v PATH) findOpencode() vrací null → spawn(null) shoze TypeError
   // a fake provider server (up) zůstane otevřený → test visí do vnějšího timoutu. Radši částečně
   // a s jasnou zprávou (měřeno IT 3: dřív rc=124 po 120 s se zprávou „file argument… null“).

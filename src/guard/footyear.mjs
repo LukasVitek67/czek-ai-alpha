@@ -4,16 +4,15 @@
 import fs from 'node:fs';
 
 const HTML = /\.html?$/i;
-// © 2025 / &copy; 2025 / (c) 2025 / Copyright 2025 – jen samostatný rok, ne rozsah „2019–2026“ (ten je v pořádku)
+// © 2025 / &copy; 2025 / (c) 2025 / Copyright 2025; u rozsahu „2019–2026“ se posuzuje koncový rok
 const COPY = /(?:©|&copy;|&#169;|\(c\)|copyright)\s*(?:\d{4}\s*[–—-]\s*)?(\d{4})(?!\s*[–—-]\s*\d)/gi;
 
-/** Roky v copyrightu, které nejsou aktuální (bez rozsahů končících aktuálním rokem). */
+/** Roky v copyrightu (u rozsahu koncové), které nejsou aktuální. */
 export function staleYears(text, year = new Date().getFullYear()) {
   const out = new Set();
   for (const m of String(text || '').matchAll(COPY)) {
     const y = Number(m[1]);
-    const ranged = /[–—-]\s*$/.test(m[0].slice(0, m[0].length - m[1].length));
-    if (!ranged && y >= 1990 && y !== year) out.add(y);
+    if (y >= 1990 && y !== year) out.add(y);
   }
   return [...out];
 }

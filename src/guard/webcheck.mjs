@@ -136,8 +136,7 @@ async function tryControl(page, c) {
 }
 
 /** Zkontroluje jednu stránku. Vrací seznam konkrétních selhání (anglicky, pro model). */
-export async function checkPage(browser, file, { direct = true, built = false } = {}) {
-  const problems = [];
+export async function checkPage(browser, file, { direct = true, built = false, problems = [] } = {}) {
   let srv = null, url = pathToFileURL(file).href;
   let page;
   const open = async () => { await page.goto(url); await page.wait(900); };
@@ -321,9 +320,15 @@ export async function webCheck(dir, since, { userText = '', timeoutMs = 75000 } 
   const t0 = Date.now(), direct = !/localhost|server/i.test(userText);
   const browser = await openBrowser();
   let timer;
-  const work = (async () => { const out = []; for (const f of pages) { if (Date.now() - t0 > timeoutMs / 2) break; out.push({ file: path.relative(dir, f).replace(/\\/g, '/') || f, problems: await checkPage(browser, f, { direct, built: builds.includes(f) }) }); } return out; })();
-  try { return { ms: 0, pages: await Promise.race([work, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('web check timeout')), timeoutMs); })]), get took() { return Date.now() - t0; } }; } finally { clearTimeout(timer); work.catch(() => {}); await browser.close(); }
+  // chyby se sbírají průběžně, ať je vypršení času nezahodí; nedokončená stránka dostane incomplete
+  const out = pages.map((f) => ({ file: path.relative(dir, f).replace(/\\/g, '/') || f, problems: [], incomplete: true }));
+  const work = (async () => { for (const [i, f] of pages.entries()) { if (Date.now() - t0 > timeoutMs / 2) break; await checkPage(browser, f, { direct, built: builds.includes(f), problems: out[i].problems }); delete out[i].incomplete; } })();
+  try {
+    await Promise.race([work, new Promise((ok) => { timer = setTimeout(ok, timeoutMs); })]);
+    const found = out.map((p) => ({ ...p, problems: uniq(p.problems).slice(0, 8) }));
+    return { ms: 0, pages: found, get took() { return Date.now() - t0; } };
+  } finally { clearTimeout(timer); work.catch(() => {}); await browser.close(); }
 }
 
 export const WEB_PREFIX = 'czek-ai opened your page in a real browser';
-export const webText = (pages, round) => `${WEB_PREFIX} and clicked through it. These things do not work:\n${pages.filter((p) => p.problems.length).map((p) => `${p.file}\n${p.problems.map((x) => `- ${x}`).join('\n')}`).join('\n')}\n\nFix the causes in the files, then finish with a short message in the user's language. The page is checked again when you finish.${round >= MAX_ROUNDS ? ' This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.' : ''}`;
+export const webText = (pages, round) => `${WEB_PREFIX} and clicked through it. These things do not work:\n${pages.filter((p) => p.problems.length).map((p) => `${p.file}\n${p.problems.map((x) => `- ${x}`).join('\n')}`).join('\n')}${pages.some((p) => p.incomplete) ? '\n(The check ran out of time and is not complete: there may be more problems.)' : ''}\n\nFix the causes in the files, then finish with a short message in the user's language. The page is checked again when you finish.${round >= MAX_ROUNDS ? ' This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.' : ''}`;

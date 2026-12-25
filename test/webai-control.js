@@ -86,6 +86,9 @@ async function main() {
   ok('paralelní služby: max ≥ 2 souběh', maxActive >= 2, 'maxActive=' + maxActive);
 
   // --- 9) brzda smyček web_ai: stejný prompt 2× → blok; poznámka od N.; stop od M.; userTurn reset
+  const s3 = new WebAiBudget({ same: 3 });
+  s3.after('s0', 'k0');
+  ok('brzda: mez opakování jde nastavit (same)', !s3.before('s0', 'k0').block);
   const b = new WebAiBudget({ note: 3, stop: 5 });
   const k = 'hash-abc';
   ok('brzda: 1. volání prošlo', !b.before('s1', k).block);

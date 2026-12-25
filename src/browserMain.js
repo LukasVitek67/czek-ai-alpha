@@ -201,12 +201,12 @@ function initBrowser(o) {
   async function doHandoff(body) {
     const reason = String(body.reason || 'Please finish the step on the page (verification, cookie consent or login), then click “Done, continue”.').slice(0, 300);
     const s = await ensure();
-    if (!showPanel()) return { text: 'Handoff is not possible: no visible czek-ai window (hidden/test mode). Report the blocker to the user instead.' };
+    if (!showPanel()) return { failed: true, text: 'Handoff is not possible: no visible czek-ai window (hidden/test mode). Report the blocker to the user instead.' };
     if (handoff) handoff.done('replaced');
     const outcome = await new Promise((res) => { const t = setTimeout(() => res('timeout'), HANDOFF_MS); handoff = { reason, done: (x) => { clearTimeout(t); res(x); } }; pushState(); });
     handoff = null; pushState();
-    if (outcome === 'timeout') return { text: 'The user did not finish within 15 minutes. Stop using the browser for this site and report the blocker.' };
-    if (outcome !== 'done') return { text: `Handoff ended (${outcome}).` };
+    if (outcome === 'timeout') return { failed: true, text: 'The user did not finish within 15 minutes. Stop using the browser for this site and report the blocker.' };
+    if (outcome !== 'done') return { failed: true, text: `Handoff ended (${outcome}).` };
     const prot = await s.protection();
     const snap = await s.snapshot({}).catch((e) => ({ text: 'snapshot failed: ' + e.message }));
     return { text: `The user says the step is done. Now on ${s.wc.getURL()}${prot.blocked ? ` – STILL BLOCKED (${prot.blocked}); report it` : ''}.\n${snap.text}` };
@@ -241,7 +241,8 @@ function initBrowser(o) {
 
   async function openApp(body) {
     const spec = resolveApp(body.app, body.dir);
-    if (spec.error) return { text: 'browser open failed: ' + spec.error };
+    // kept: nic se nezavřelo, dřív otevřená appka běží dál (plugin ji musí před buildem umět uvolnit)
+    if (spec.error) return { failed: true, kept: true, text: 'browser open failed: ' + spec.error };
     const key = spec.kind + ':' + (spec.kind === 'exe' ? spec.file : spec.cwd).toLowerCase();
     const again = desk && desk.key === key && !desk.run.exit;
     // znovu spustit i tutéž appku: mezitím mohl vzniknout nový build. Jen `tauri dev` se obnovuje sám; url = přepnout okno.
@@ -251,9 +252,9 @@ function initBrowser(o) {
       const p = await run.port();
       if (p.failed) {
         const out = run.tail();
-        if (p.failed === 'still compiling') return { text: `${spec.name} is still compiling after ${Math.round((Date.now() - t0) / 1000)} s (the first development build takes a few minutes, later ones seconds). It keeps going: call the same browser open again.\noutput:\n${out}` };
+        if (p.failed === 'still compiling') return { failed: true, text: `${spec.name} is still compiling after ${Math.round((Date.now() - t0) / 1000)} s (the first development build takes a few minutes, later ones seconds). It keeps going: call the same browser open again.\noutput:\n${out}` };
         closeApp();
-        return { text: `browser open failed: ${spec.name}: ${p.failed}.${out ? `\noutput:\n${out}` : ''}` };
+        return { failed: true, text: `browser open failed: ${spec.name}: ${p.failed}.${out ? `\noutput:\n${out}` : ''}` };
       }
       desk.port = p;
     }
@@ -294,12 +295,17 @@ function initBrowser(o) {
   function call(action, body = {}) {
     if (action === 'render_check') return require('./htmlAudit').audit(body.html);
     const run = async () => {
+      // volající mezitím vypršel (fronta stála, např. na handoffu): klik nebo psaní se nesmí provést dodatečně.
+      // app_release se provede i pozdě, jinak by .exe zůstal běžet a držel soubor.
+      if (body.deadline && Date.now() > body.deadline && action !== 'app_release') return { failed: true, text: `${action} not run: the browser was busy and the caller stopped waiting.` };
       bump();
       if (action === 'app_release') { if (desk?.run.spec.kind === 'exe') closeApp(); return { text: '' }; } // před buildem: běžící .exe by zamklo soubor
       if (action === 'open' && body.app != null) return openApp(body);
       if (action === 'open' && body.url) closeApp();
       if (desk && action === 'close') return { text: `Desktop app ${closeApp()} closed.` };
-      if (appGone && !desk && BR[action] && action !== 'open') { const n = appGone; appGone = ''; return { text: `The desktop app ${n} was closed after 10 minutes without use. Open it again with browser open app=….` }; }
+      if (appGone && !desk && BR[action] && action !== 'open') { const n = appGone; appGone = ''; return { failed: true, text: `The desktop app ${n} was closed after 10 minutes without use. Open it again with browser open app=….` }; }
+      // appka se ještě sestavuje nebo okno neotevřela: akce nesmí spadnout na webovou stránku pod ní
+      if (desk && !desk.sess && BR[action] && action !== 'open') return { failed: true, text: `${action} NOT done: the desktop app ${desk.run.spec.name} has no open window yet (still compiling?). Call the same browser open app=… again.` };
       if (desk?.sess && BR[action]) { touchApp(); const { s, note } = await appSession(); const r = await BR[action](s, body); return note ? { ...r, text: note + r.text } : r; }
       if (action === 'close') { destroy(); return { text: 'Browser closed (cookies and logins stay in its profile; browser reset clears them).' }; }
       if (action === 'reset') { destroy(); await ses().clearStorageData(); await ses().clearCache(); return { text: 'Browser reset: cookies, storage and cache cleared.' }; }
@@ -309,7 +315,7 @@ function initBrowser(o) {
       if (!fn) throw new Error('unknown action ' + action);
       const s = await ensure();
       if (body.dir && !s.dir && action !== 'open') s.setDir(body.dir, s.wc.getURL());
-      if (!['open'].includes(action) && /^about:blank/.test(s.wc.getURL()) && !['resume', 'paused'].includes(action)) return { text: 'No page is open. Start with browser open url="https://…".' };
+      if (!['open'].includes(action) && /^about:blank/.test(s.wc.getURL()) && !['resume', 'paused'].includes(action)) return { failed: true, text: 'No page is open. Start with browser open url="https://…".' };
       return fn(s, body);
     };
     const p = queue.then(run, run);

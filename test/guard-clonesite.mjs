@@ -8,6 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { cloneSite, summarize, rewriteUrls, findBrowser } from '../src/guard/clonesite.mjs';
+import { findBrowser as findWeb } from '../src/guard/cdp.mjs';
+
+// jeden prohlížeč pro všechny nástroje: nastavená cesta platí pro clone_site i pro kontrolu webu a fotky
+for (const key of ['CZEK_BROWSER', 'CZEK_CLONE_BROWSER', 'AGENT_BROWSER_EXECUTABLE_PATH']) for (const find of [findBrowser, findWeb]) assert.strictEqual(find({ [key]: process.execPath }), process.execPath, key);
 
 if (!findBrowser()) { console.log('guard-clonesite SKIP (Chrome/Edge není nainstalovaný)'); process.exit(0); }
 

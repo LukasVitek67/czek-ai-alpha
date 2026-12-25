@@ -7,6 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const TOTAL = 42000, LINE = 1500, MAX_FILES = 20, MAX_SEARCH = 8, NODE_BIG = 5e6; // OpenCode uřízne výstup nad 51 200 bajtů
+// soubory s tajemstvím: stejné pravidlo platí pro read_many i grep (search.mjs)
+export const SECRET_FILE = /^\.env(?!\.(?:example|sample|template)$)/i;
+export const SECRET_NOTE = 'secrets file – use the read tool, the user decides';
 const list = (v) => {
   if (typeof v === 'string') { const t = v.trim(); if (t.startsWith('[')) { try { return list(JSON.parse(t)); } catch {} } return t ? t.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : []; }
   return Array.isArray(v) ? v.filter((x) => x != null && x !== '') : v && typeof v === 'object' ? [v] : [];
@@ -32,7 +35,7 @@ function load(t, root) {
   const abs = path.resolve(root, t.file), name = show(abs, root);
   if (!t.file) return { name: '(empty path)', err: 'no path given' };
   if (!inside(abs, root)) return { name, err: 'outside the project – use the read tool for it' };
-  if (/^\.env(?!\.(?:example|sample|template)$)/i.test(path.basename(abs))) return { name, err: 'secrets file – use the read tool, the user decides' };
+  if (SECRET_FILE.test(path.basename(abs))) return { name, err: SECRET_NOTE };
   let st; try { st = fs.statSync(abs); if (!inside(fs.realpathSync.native(abs), fs.realpathSync.native(root))) return { name, err: 'link outside the project – use the read tool for it' }; } catch { return { name, err: `not found${near(abs, root)}` }; }
   if (st.isDirectory()) { const e = fs.readdirSync(abs, { withFileTypes: true }).filter((x) => x.name !== '.git'); return { name: name + '/', dir: true, total: e.length, from: 1, lines: e.sort((a, b) => b.isDirectory() - a.isDirectory() || a.name.localeCompare(b.name)).slice(0, 200).map((x) => (x.isDirectory() ? x.name + '/' : x.name)) }; }
   if (st.size > NODE_BIG) return { name, err: `${Math.round(st.size / 1e6)} MB – use searches or read with offset/limit` };

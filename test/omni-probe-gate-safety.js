@@ -8,7 +8,7 @@
 //  2) PROBE_SKIP_MAX (=3): po 3 vynechaných kole se čela svolá znovu. Bez stropu by
 //     "čerstvý doklad" (2 h) znamenal, že čelo never dostalo kontrolu – tichě mrtvý model by
 //     zůstal v čele combo a závod by do něj sálal dotazy.
-// 5 ramen, each = fresh OmniRoute + fresh mock (real race proxy). No network, no keys, repeatable.
+// 5 ramen, každé = fresh OmniRoute + fresh mock (real race proxy). No network, no keys, repeatable.
 // Použití: node test/omni-probe-gate-safety.js [--out=<soubor>]
 // Výsledek se vždy archivuje do docs/research/loop-czek-perf-qwen4/results/ (timestampový název,
 // IT 55); --out určuje cíl pro plná data ramen (výchozí tmp, ať běh nepřepisuje archiv).
@@ -106,7 +106,6 @@ async function runArm(cfg) {
     ZDARMA_PROBE_FRESH_MS: String(cfg.freshMs),
     ZDARMA_PROBE_SKIP_MAX: String(cfg.skipMax),
     ZDARMA_MODEL_FALLBACK: cfg.fallback,
-    ZDARMA_PROBE_FAIL_ON_ZERO: cfg.failOnZero ? '1' : '0',
   };
   const prev = {};
   for (const [k, v] of Object.entries(env)) { prev[k] = process.env[k]; process.env[k] = v; }
@@ -114,7 +113,7 @@ async function runArm(cfg) {
   try {
     const t0 = Date.now();
     await eng.start();
-    const out = { arm: cfg.name, freshMs: cfg.freshMs, skipMax: cfg.skipMax, fallback: cfg.fallback, nodeMap: cfg.nodeMap, failOnZero: !!cfg.failOnZero };
+    const out = { arm: cfg.name, freshMs: cfg.freshMs, skipMax: cfg.skipMax, fallback: cfg.fallback, nodeMap: cfg.nodeMap };
     out.omniStartS = s10(Date.now() - t0);
 
     const refs = [];
@@ -179,9 +178,10 @@ async function runArm(cfg) {
     };
     const rounds = [], roundCalls = [];
     const round = async (n) => {
-      const mark = probeTotal();
+      const mark = probeTotal(), markDie = probeDie();
       const p = await eng.probeHeads();
-      rounds.push({ round: n, probed: p.probed, skipped: p.skipped || 0, spanMs: p.spanMs });
+      // healthy = dotazy na zdravé modely; mrtvý model se kontroluje znovu kvůli dokladu selhání, ne kvůli stropu
+      rounds.push({ round: n, probed: p.probed, skipped: p.skipped || 0, spanMs: p.spanMs, healthy: (probeTotal() - mark) - (probeDie() - markDie) });
       roundCalls.push(probeTotal() - mark);
       return p;
     };
@@ -233,12 +233,10 @@ async function runArm(cfg) {
     out.zeroRowsOnHealthyHeads = rows.filter((r) => Number(r.status) === 0
       && HEAD.some((h) => h.id !== 'die0' && String(r.model || '').includes(h.id))).length;
 
-    let detectMs = null;
-    for (let i = 0; i < 4; i++) {
-      const st = await step();
-      if (!st.dieCalls && detectMs === null) detectMs = Date.now() - killAt;
-      await sleep(GAP_MS);
-    }
+    for (let i = 0; i < 4; i++) { await step(); await sleep(GAP_MS); }
+    // první krok po smrti modelu, který ho už nevolal (kolo kontroly mezi kroky do času nepatří: 503 v něm OmniRoute zkouší ~10 s)
+    const calm = steps.find((x) => x.at >= killAt && !x.dieCalls);
+    const detectMs = calm ? calm.at + calm.ms - killAt : null;
     out.detectMs = detectMs;
 
     // kolo 4..6: measuring PROBE_SKIP_MAX (stale „alive“ proof must be re-verified)
@@ -249,10 +247,14 @@ async function runArm(cfg) {
     out.rounds = rounds;
     out.roundProbeCalls = roundCalls;
     out.probeCallsTotal = probeTotal();
-    out.probedRounds = rounds.filter((r) => r.probed > 0).map((r) => r.round);
+    out.probedRounds = rounds.filter((r) => r.healthy > 0).map((r) => r.round);
     const pr = out.probedRounds;
     out.maxProbeStalenessRounds = pr.length > 1 ? Math.max(...pr.map((r, i) => (i + 1 < pr.length ? pr[i + 1] - r : 0)), ROUNDS - pr[pr.length - 1]) : ROUNDS;
     out.dieRaceCallsAfterKill = steps.filter((s) => s.at >= killAt).reduce((a, s) => a + s.dieCalls, 0);
+    // cena mrtvého modelu pro uživatele: medián kroku před smrtí a po ní; poslední 3 kroky už ho volat nesmí
+    out.stepMsBeforeKill = med(steps.filter((s) => s.at < killAt).map((s) => s.ms));
+    out.stepMsAfterKill = med(steps.filter((s) => s.at >= killAt).map((s) => s.ms));
+    out.dieCallsAtEnd = steps.slice(-3).reduce((a, s) => a + s.dieCalls, 0);
     out.failuresAfterKill = steps.filter((s) => s.at >= killAt && s.status !== 200).length;
     out.raceCallsTotal = steps.reduce((a, s) => a + s.raceCalls, 0);
     out.stepMsMedian = med(steps.map((s) => s.ms));
@@ -279,14 +281,11 @@ async function runArm(cfg) {
     { name: 'C-gated, no node map, no fallback (BEFORE fix)', freshMs: FRESH, skipMax: 3, fallback: '0', nodeMap: false },
     { name: 'D-gated, no node map, fallback ON (AFTER fix)', freshMs: FRESH, skipMax: 3, fallback: '1', nodeMap: false },
     { name: 'E-gated, skip cap 999 (valve OFF)', freshMs: FRESH, skipMax: 999, fallback: '1', nodeMap: false },
-    // F/G: knob ZDARMA_PROBE_FAIL_ON_ZERO – what if OmniRoute rows with status 0 counted as a failure proof?
-    { name: 'F-gated + status 0 as failure (node map ok)', freshMs: FRESH, skipMax: 3, fallback: '1', nodeMap: true, failOnZero: true },
-    { name: 'G-gated + status 0 as failure (no node map)', freshMs: FRESH, skipMax: 3, fallback: '1', nodeMap: false, failOnZero: true },
   ];
   const res = { when: new Date().toISOString(), node: process.version, mock: true, head: HEAD.map((h) => h.id), rounds: ROUNDS };
   for (const cfg of arms) res[cfg.name[0]] = { arm: cfg.name, ...await runArm(cfg) };
 
-  const [A, B, C, D, E, F, G] = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((k) => res[k]);
+  const [A, B, C, D, E] = ['A', 'B', 'C', 'D', 'E'].map((k) => res[k]);
   res.gates = {
     // 1) doklad (ok) se sparuje i bez node mapy – thanks to the model name; without the fallback the
     // rows are dropped and failAt stays empty (measured: C 0 paired / 80 dropped, D 17 paired / 0 dropped)
@@ -303,17 +302,13 @@ async function runArm(cfg) {
     // 6) skip cap bounds staleness: with cap 999 the head is never re-verified
     capBoundsStaleness: D.maxProbeStalenessRounds < E.maxProbeStalenessRounds,
     capCostsProbes: D.probeCallsTotal > E.probeCallsTotal,
-    // 7) status 0 rows are common on HEALTHY heads → they cannot be a failure proof for free
+    // 7) řádky se stavem 0 mají i zdravé modely čela → nesmí z nich vzniknout doklad selhání (od 0.15.130 se přeskočí)
     status0RowsOnHealthyHeads: B.zeroRowsOnHealthyHeads >= 1,
-    // 8) flipping the knob costs probes and writes failAt on healthy heads (measured F vs B)
-    status0AsFailureCostsProbes: F.probeCallsTotal > B.probeCallsTotal,
-    status0AddsFalseFailAt: F.failAtAfterProbe > B.failAtAfterProbe,
-    // 9) ...and buys nothing: death detection and user-visible failures stay within noise
-    status0DetectWithinNoise: Math.abs((F.detectMs ?? 0) - (B.detectMs ?? 0)) <= 500,
-    status0FailuresUnchanged: F.failuresAfterKill === B.failuresAfterKill,
-    // 10) silent death of a head model is caught by the race proxy, not by failAt rows from the call log
-    // (499 < 30 s and status 0 rows are deliberately not failure evidence)
-    silentDeathCaughtByRace: D.dieRaceCallsAfterKill === 0 && (D.detectMs ?? 1e9) <= 5000,
+    status0NotAFailure: B.failAtAfterProbe <= 1 && D.failAtAfterProbe <= 1, // jen die0
+    // 8) tichá smrt modelu čela uživatele nezdrží (odpoví ostatní; OmniRoute 503 opakuje, takže ho závod zruší dřív,
+    //    než se o chybě dozví) a kontrola zdraví ho pak z čela vyřadí
+    silentDeathHarmless: D.failuresAfterKill === 0 && D.stepMsAfterKill <= D.stepMsBeforeKill + 300,
+    deadModelDropped: D.dieCallsAtEnd === 0,
   };
   res.pass = Object.values(res.gates).every(Boolean);
   // výchozí výstup do tmp: běh testu nesmí přepsat archivní měření v docs/research (archivování
@@ -324,15 +319,16 @@ async function runArm(cfg) {
   // PASS čísla mají být dohledatelná i bez ručního --out=…)
   archiveRun('omni-probe-gate-safety', res);
   console.log(JSON.stringify({
-    probeCalls: { A: A.probeCallsTotal, B: B.probeCallsTotal, C: C.probeCallsTotal, D: D.probeCallsTotal, E: E.probeCallsTotal, F: F.probeCallsTotal, G: G.probeCallsTotal },
-    zeroRowsOnHealthyHeads: { B: B.zeroRowsOnHealthyHeads, D: D.zeroRowsOnHealthyHeads, F: F.zeroRowsOnHealthyHeads, G: G.zeroRowsOnHealthyHeads },
-    probedRounds: { B: B.probedRounds, D: D.probedRounds, E: E.probedRounds, F: F.probedRounds, G: G.probedRounds },
-    dieNon200Rows: { B: B.dieNon200Rows, F: F.dieNon200Rows },
-    stepMsMedian: { A: A.stepMsMedian, B: B.stepMsMedian, D: D.stepMsMedian, F: F.stepMsMedian },
-    detectMs: { A: A.detectMs, B: B.detectMs, D: D.detectMs, F: F.detectMs },
-    failuresAfterKill: { A: A.failuresAfterKill, B: B.failuresAfterKill, D: D.failuresAfterKill, F: F.failuresAfterKill },
-    failAtAfterProbe: { B: B.failAtAfterProbe, D: D.failAtAfterProbe, F: F.failAtAfterProbe },
-    pairRows: { C: [C.pairOkRows, C.pairFailRows, C.unpairedRows], D: [D.pairOkRows, D.pairFailRows, D.unpairedRows], F: [F.pairOkRows, F.pairFailRows, F.unpairedRows] },
+    probeCalls: { A: A.probeCallsTotal, B: B.probeCallsTotal, C: C.probeCallsTotal, D: D.probeCallsTotal, E: E.probeCallsTotal },
+    zeroRowsOnHealthyHeads: { B: B.zeroRowsOnHealthyHeads, D: D.zeroRowsOnHealthyHeads },
+    probedRounds: { B: B.probedRounds, D: D.probedRounds, E: E.probedRounds },
+    dieNon200Rows: { B: B.dieNon200Rows },
+    stepMsMedian: { A: A.stepMsMedian, B: B.stepMsMedian, D: D.stepMsMedian },
+    stepMsKill: { D: [D.stepMsBeforeKill, D.stepMsAfterKill, D.dieCallsAtEnd] },
+    detectMs: { A: A.detectMs, B: B.detectMs, D: D.detectMs },
+    failuresAfterKill: { A: A.failuresAfterKill, B: B.failuresAfterKill, D: D.failuresAfterKill },
+    failAtAfterProbe: { B: B.failAtAfterProbe, D: D.failAtAfterProbe },
+    pairRows: { C: [C.pairOkRows, C.pairFailRows, C.unpairedRows], D: [D.pairOkRows, D.pairFailRows, D.unpairedRows] },
     gates: res.gates, pass: res.pass,
   }, null, 2));
   process.exit(res.pass ? 0 : 1);

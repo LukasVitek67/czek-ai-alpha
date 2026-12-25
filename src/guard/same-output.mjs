@@ -24,7 +24,7 @@ export class SameOutput {
     if (!s || typeof output !== 'string' || output.length < this.min || !TOOLS.test(tool)) return null;
     let from = s.whole.get(output);
     // hlídač mohl k dřívějšímu výstupu přidat poznámku na konec
-    if (!from) for (const [o, l] of s.whole) if (o.length > output.length && o.length < output.length + 4000 && o.startsWith(output) && /^\s*<system-reminder>/.test(o.slice(output.length))) { from = l; break; }
+    if (!from) for (const [o, l] of s.whole) if (o.length > output.length && o.length < output.length + 4000 && o.startsWith(output) && /^\s*(?:<system-reminder>|\[Czek AI \/ acceptance review\])/.test(o.slice(output.length))) { from = l; break; }
     if (!from) return null;
     const key = tool + output.length + output.slice(0, 200) + output.slice(-200);
     if (s.told.has(key)) { s.told.delete(key); return null; }

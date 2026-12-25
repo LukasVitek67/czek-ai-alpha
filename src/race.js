@@ -115,6 +115,13 @@ const COOL_OMNI_MAX_MS = 10 * 60000;
 const coolSpec = (why, resetMs) => {
   const w = String(why || '');
   if (resetMs) return { ms: Math.min(COOL_OMNI_MAX_MS, Math.max(COOL_OMNI_MIN_MS, resetMs)), why: 'pauza OmniRoute (reset_seconds)' };
+  // Web AI (použití 3, kolo 8): stav služby z enginu (src/webai/engine.js) → pauza. login-required/captcha = je
+  // potřeba člověk (přihlášení v panelu, CAPTCHA) → 30 min (služba se nepozastavuje navždy, neobchází se ji);
+  // limit = „zkus to zítra" → do 00:00 UTC (denní limit služby = pauza do obnovení, ne obcházení). blocked-secret
+  // není vina služby (prompt obsahoval tajemství) → onFail v závodě pro ni pauzu nastavovat nebude.
+  // Před ostatními pravidly: za stavem je připojený text služby („rate limit“, „quota“…), ten nesmí rozhodnout.
+  if (/^webai (login-required|captcha)/.test(w)) return { ms: 30 * 60000, why: 'web AI potřebuje člověka (přihlášení/CAPTCHA)' };
+  if (/^webai limit/.test(w)) return { ms: Math.max(60000, nextUtcMidnight() - Date.now()), why: 'limit služby web AI (do resetu)' };
   if (isGone(w)) return { ms: COOL_GONE_MS, why: 'model zmizel z katalogu' };
   // 402 / došlé kredity → 3 dny ven z závodu (kredit se sám neobnoví; stejné okno jako CREDIT_WINDOW_MS v omniroute.js,
   // který podle toho věcně vyřazuje poskytovatele z combo). Dřív generických 60 s. IT 92.
@@ -133,12 +140,6 @@ const coolSpec = (why, resetMs) => {
   // TASK C16 (IT 22): stream skončil, ale obsah ani volání nástroje nikdy nepřišla – jen uvažování → pauza
   // jako u chyby; DEADMEM čítač selhání se aplikuje (trvalé chování modelu ven na hodiny, výhra ho vynuluje)
   if (/jen uvažování/.test(w)) return { ms: COOL_ERROR_MS, why: 'odpověď jen z uvažování' };
-  // Web AI (použití 3, kolo 8): stav služby z enginu (src/webai/engine.js) → pauza. login-required/captcha = je
-  // potřeba člověk (přihlášení v panelu, CAPTCHA) → 30 min (služba se nepozastavuje navždy, neobchází se ji);
-  // limit = „zkus to zítra" → do 00:00 UTC (denní limit služby = pauza do obnovení, ne obcházení). blocked-secret
-  // není vina služby (prompt obsahoval tajemství) → onFail v závodě pro ni pauzu nastavovat nebude.
-  if (/^webai (login-required|captcha)/.test(w)) return { ms: 30 * 60000, why: 'web AI potřebuje člověka (přihlášení/CAPTCHA)' };
-  if (/^webai limit/.test(w)) return { ms: Math.max(60000, nextUtcMidnight() - Date.now()), why: 'limit služby web AI (do resetu)' };
   return { ms: COOL_ERROR_MS, why: 'chyba' };
 };
 
@@ -199,6 +200,14 @@ const WAVE2_N_DEFAULT = 6;
 const STICKY_MS = 30 * 60000; // konverzace bez kroku déle → zapomenout
 const STICKY_MAX = 300;
 const AVOID_MS = 60 * 60000; // zaseknutý vítěz konverzace jde na tak dlouho na konec pořadí
+// Záchranář hned: vyhrál-li model spuštěný až eskalací, zatímco ostatní mlčeli, další krok téže konverzace ho
+// spustí už s ostatními čekajícími (po HEDGE), ne až po ESCALATE (skutečný běh: kroky 9–11 s místo 4–5 s).
+// Pořadí a přednost silnějších se nemění. Platí STICKY_MS / STICKY_MAX. ZDARMA_RACE_RESCUE=0 vypne.
+// Model s malým denním limitem (isScarce) počká RESCUE_SCARCE_MS, ať se nečerpá v krocích, které vedoucí stihne sám.
+// Zapomene se až po RESCUE_KEEP krocích, které vedoucí zvládl bez něj: přetížený model odpoví jednou včas a pak zase mlčí
+// (běh 25. 12. 2026: 5 kroků po sobě se střídavě čekalo 6 s, protože jediný dobrý krok paměť smazal).
+const RESCUE_SCARCE_MS = 3000;
+const RESCUE_KEEP = 3;
 /** Model se točí na místě: poslední 2 kroky vrátily stejný výsledek nástroje a ten je chyba/blok, nebo i volání bylo
  *  stejné (název + argumenty). Samotné stejné „ok“ z různých volání (design batch) je postup, ne zaseknutí. */
 const TOOL_ERR_RE = /\b(fail(ed|s)?|error|invalid|not valid|required|blocked|not found|cannot|unknown)\b/i;
@@ -510,6 +519,8 @@ function createRaceProxy(o) {
   const STICKY = o.sticky ?? process.env.ZDARMA_RACE_STICKY !== '0';
   const sticky = new Map(); // klíč konverzace → { model, at }
   const avoid = new Map(); // klíč konverzace → { model, until }: zaseknutý vítěz jde na konec
+  const RESCUE = process.env.ZDARMA_RACE_RESCUE !== '0';
+  const rescue = new Map(); // klíč konverzace → { model, at }: záchranář z minulého kroku
   // Právě běžící dotazy na modely (monitor): id → { id, t, combo, kind, runners: [{ model, rank, state }], winner }
   const active = new Map();
   let seq = 0;
@@ -636,15 +647,17 @@ function createRaceProxy(o) {
     const headers = upHeaders(req, u.host, { 'content-length': data.length, accept: 'text/event-stream', 'accept-encoding': 'identity' });
     let buf = ''; const events = []; let got = false; let ended = false; let resp = null;
     const r = { model, rank, events, res: null, abort: () => {}, started: false, failed: false, tStart: Date.now(), tFirst: null, tEnd: null, status: null, why: null, aborted: false, reasoning: false };
-    let timer = setTimeout(() => { if (!got) { fail('bez odpovědi do ' + FIRST / 1000 + ' s'); } }, FIRST);
+    // runner s nástrojem jako textem se nekommituje ani po dlouhém streamu → po limitu vypadne s tím důvodem
+    const lateWhy = (why) => (r.toolText ? 'odpověď: volání nástroje jako text' : why);
+    let timer = setTimeout(() => { if (!got) { fail(lateWhy('bez odpovědi do ' + FIRST / 1000 + ' s')); } }, FIRST);
     const reasonDeadline = r.tStart + MAX_REASONING;
     // TASK C16: delta uvažování drží runnera živého, ale jen do tvrdého stropu MAX_REASONING (žádné nekonečné „myšlení“)
     const armFirst = () => {
       const left = reasonDeadline - Date.now();
-      if (left <= 0) { fail('uvažování přes limit ' + Math.round(MAX_REASONING / 1000) + ' s'); return; }
+      if (left <= 0) { fail(lateWhy('uvažování přes limit ' + Math.round(MAX_REASONING / 1000) + ' s')); return; }
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (!got) fail(r.reasoning ? 'uvažování přes limit ' + Math.round(MAX_REASONING / 1000) + ' s' : 'bez odpovědi do ' + FIRST / 1000 + ' s');
+        if (!got) fail(lateWhy(r.reasoning ? 'uvažování přes limit ' + Math.round(MAX_REASONING / 1000) + ' s' : 'bez odpovědi do ' + FIRST / 1000 + ' s'));
       }, Math.min(FIRST, left));
     };
     const fail = (why) => { if (r.failed || got) return; r.failed = true; r.why = why; r.tEnd = Date.now(); clearTimeout(timer); try { up.destroy(); } catch {} cb.onFail(r, why); };
@@ -878,19 +891,27 @@ function createRaceProxy(o) {
     saveMemo();
   };
 
-  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, qualityFirst = false, bandOf = () => 0, smallFor = isSmall, taskSkill = null) => {
+  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, preferHead = false, bandOf = () => 0, smallFor = isSmall, taskSkill = null) => {
     const t0 = tr ? tr.t : Date.now();
     const runners = [];
     const reserve = pool.slice(n);
     const tried = pool.slice(0, n);
-    let committed = null; let graceTimer = null; let finished = false;
+    let committed = null; let graceTimer = null; let graceAt = 0; let finished = false;
     const emitted = new Set();
-    const saveScarce = qualityFirst && pool.slice(1, n).some(isScarce);
+    // preferHead = kvalitní režim NEBO návrat modelu z čela po pauze limitu: čelo dostane náskok a přednost
+    const saveScarce = preferHead && pool.slice(1, n).some(isScarce);
     let pending = []; let hedgeTimer = null; // odstupňovaný start: [model, pořadí] čekající na HEDGE
     let escTimer = null; let escalated = 0;
     const size = JSON.stringify(body.messages || []).length + JSON.stringify(body.tools || []).length;
     // webai/<služba> nejde přes OmniRoute (je to web chat v okně appky) → jiný runner, stejná smlouva
-    const launch = (m, i) => { runners.push(String(m).startsWith('webai/') ? webaiRunner(req, body, m.slice(6), i, cb) : runner(req, body, m, i, cb)); setRunner(tr, m, i, 'čeká'); stats.calls++; };
+    let rescuer = null; // model ze záchranářů, který v tomhle kroku startuje s ostatními čekajícími
+    let rescueNext = null; let rescueTimer = null; // vzácný záchranář [model, pořadí] čekající na RESCUE_SCARCE_MS
+    const launchRescuer = () => {
+      if (!rescueNext || committed || finished || emitted.size) return false; // odpovídá-li někdo, zůstane jako náhrada
+      clearTimeout(rescueTimer); const next = rescueNext; rescueNext = null;
+      stats.hedged++; launch(...next); return true;
+    };
+    const launch = (m, i) => { runners.push(String(m).startsWith('webai/') ? webaiRunner(req, body, m.slice(6), i, cb) : runner(req, body, m, i, cb)); setRunner(tr, m, i, 'čeká'); stats.calls++; const x = runners[runners.length - 1]; x.rescue = m === rescuer; return x; };
     const hasLiveApi = () => runners.some((x) => !x.failed && !String(x.model).startsWith('webai/')) || pending.some(([m]) => !String(m).startsWith('webai/'));
     const escalate = () => {
       escTimer = null;
@@ -898,20 +919,22 @@ function createRaceProxy(o) {
       // Nespouštět těžký Web AI prohlížeč, dokud ještě běží živý API model (Web AI nastoupí hned, jakmile selže poslední API model).
       if (!pending.length && String(reserve[0] || '').startsWith('webai/') && hasLiveApi()) return;
       if (saveScarce && pending.length) { // odložený závodník se vzácným limitem: teď, a jen jeden
-        const [m, i] = pending.shift(); stats.hedged++; launch(m, i);
+        const [m, i] = pending.shift(); stats.hedged++; launch(m, i).esc = true;
         escTimer = setTimeout(escalate, ESCALATE); return;
       }
       launchPending();
       const m = reserve.shift(); tried.push(m); escalated++;
       stats.escalated = (stats.escalated || 0) + 1;
       log(`závod: ${Math.round((Date.now() - t0) / 1000)} s bez odpovědi → přidávám ${m}`, { model: m });
-      launch(m, pool.indexOf(m));
+      launch(m, pool.indexOf(m)).esc = true;
       escTimer = setTimeout(escalate, ESCALATE);
     };
     const launchPending = () => {
       clearTimeout(hedgeTimer); hedgeTimer = null;
-      const p = saveScarce ? pending.filter(([m]) => !isScarce(m)) : pending;
-      pending = saveScarce ? pending.filter(([m]) => isScarce(m)) : [];
+      // když už někdo odpovídá, záchranář není potřeba
+      const held = ([m]) => saveScarce && isScarce(m);
+      const p = pending.filter((x) => !held(x) && !(emitted.size && x[0] === rescuer));
+      pending = pending.filter(held);
       if (p.length && !committed && !finished) { stats.hedged++; p.forEach(([m, i]) => launch(m, i)); }
       return p.length;
     };
@@ -947,7 +970,7 @@ function createRaceProxy(o) {
       }
       stats.fallbacks++;
       log(`závod: všech ${tried.length} modelů selhalo → dotaz na celé combo ${body.model}`, { combo: body.model, tried });
-      committed = { fallback: true }; clearTimeout(graceTimer); clearTimeout(escTimer);
+      committed = { fallback: true }; clearTimeout(graceTimer); clearTimeout(escTimer); clearTimeout(rescueTimer);
       if (tr) { tr.race = raceInfo(null, { fallback: true }); tr.runners = runnersInfo(null); }
       forward(req, res, JSON.stringify(body), tr, true);
     };
@@ -967,9 +990,19 @@ function createRaceProxy(o) {
     };
     const commit = (w) => {
       if (committed || finished) return;
-      committed = w; clearTimeout(graceTimer); clearTimeout(hedgeTimer); clearTimeout(escTimer); pending = [];
+      committed = w; clearTimeout(graceTimer); clearTimeout(hedgeTimer); clearTimeout(escTimer); clearTimeout(rescueTimer); pending = []; rescueNext = null;
       if (DEADMEM && cool.has(w.model)) saveMemo(); // výhra maže čítač selhání modelu (i v paměti na disku)
       cool.delete(w.model); lag.delete(w.model);
+      if (RESCUE && conv) {
+        // pozdě spuštěný (eskalace i náhrada za vypadlého), odpověděl první a někdo dřív spuštěný pořád mlčí
+        const first = !runners.some((x) => x !== w && x.tFirst && x.tFirst < w.tFirst);
+        const late = (w.esc || w.tStart - t0 > hedge + 500) && runners.some((x) => x !== w && x.tStart < w.tStart && !x.tFirst && !x.failed);
+        const known = rescue.get(conv);
+        if ((late || w.rescue) && first && !w.model.startsWith('webai/')) {
+          rescue.delete(conv); rescue.set(conv, { model: w.model, at: Date.now(), alone: 0 });
+          if (rescue.size > STICKY_MAX) rescue.delete(rescue.keys().next().value);
+        } else if (known && !w.rescue && ++known.alone >= RESCUE_KEEP) rescue.delete(conv); // vedoucí už zase stíhá sám
+      }
       if (hasTools(body)) { noTools.delete(w.model); noToolsClass.delete(provKey(w.model)); }
       // A4: při zapnutém řazení se TTFT zapisuje v onOutput pro každého, kdo odpověděl (ne jen vítěz) – odtud
       // nepisovat, aby se nevěřilo dvakrát. Kill switch (ZDARMA_RACE_TTFT=0) = přesně staré chování: TTFT vítěze
@@ -981,6 +1014,8 @@ function createRaceProxy(o) {
       }
       for (const r of runners) {
         if (r === w || r.rank > w.rank || r.failed || emitted.has(r)) continue;
+        // po vypršení pauzy limitu dostal šanci v čele a nestihl to → dál ho neprotěžovat (recovered)
+        const c = cool.get(r.model); if (c?.quota && c.until <= Date.now()) delete c.quota;
         const l = lag.get(r.model) || { n: 0, until: 0 };
         l.n++;
         if (l.n >= LAG_AFTER) { l.n = 0; l.until = Date.now() + LAG_MS; log(`závod: ${r.model} ${LAG_AFTER}× za sebou nezačal včas → ${LAG_MS / 60000} min mezi náhradníky`, { model: r.model }); }
@@ -1062,12 +1097,16 @@ function createRaceProxy(o) {
         const holdSmall = strongOnly(body) && smallFor(b.model) && waiting.some((x) => !smallFor(x.model));
         const holdSkill = waiting.some((x) => bandOf(x.model) < bandOf(b.model));
         const ahead = waiting.some((x) => x.rank < b.rank);
-        if (!holdSmall && !holdSkill && (!ahead || (!qualityFirst && measured))) return commit(b);
-        const wait = holdSmall ? GRACE_SMALL : holdSkill ? GRACE_SKILL : qualityFirst ? Math.min(GRACE, 1500) : GRACE;
-        if (!graceTimer) graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2) commit(b2); else decide(); }, wait);
+        if (!holdSmall && !holdSkill && (!ahead || (!preferHead && measured))) return commit(b);
+        const wait = holdSmall ? GRACE_SMALL : holdSkill ? GRACE_SKILL : preferHead ? Math.min(GRACE, 1500) : GRACE;
+        // kratší čekání (ozval se silný model po malém) zkrátí i už běžící časovač; delší ho neprodlužuje
+        if (!graceTimer || Date.now() + wait < graceAt) {
+          clearTimeout(graceTimer); graceAt = Date.now() + wait;
+          graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2) commit(b2); else decide(); }, wait);
+        }
         return;
       }
-      if (!waiting.length) { if (pending.length) launchPending(); else fallback(); }
+      if (!waiting.length && !launchRescuer()) { if (pending.length) launchPending(); else fallback(); }
     };
     const cb = {
       skill: taskSkill,
@@ -1142,7 +1181,7 @@ function createRaceProxy(o) {
           }
         }
         // vedoucí vypadl dřív, než přišel čas na další závodníky → startují hned (nečekat na HEDGE)
-        let replaced = false;
+        let replaced = launchRescuer(); // záchranář z minula je nejlepší náhrada
         if (!committed && !finished && !emitted.size && pending.length) {
           const got = launchPending();
           if (saveScarce) { if (!got && pending.length) { const [m, i] = pending.shift(); stats.hedged++; launch(m, i); } replaced = true; } // náhrada už běží, další dotaz netřeba
@@ -1156,16 +1195,27 @@ function createRaceProxy(o) {
       },
       onBroken: (r) => { cool.set(r.model, { until: Date.now() + COOL_ERROR_MS, why: 'přerušil odpověď' }); log(`závod: ${r.model} přerušil odpověď`, { model: r.model }); decide(); },
     };
-    const hedge = n >= 2 ? (qualityFirst ? Math.min(1500, Math.max(0, o.qualityHeadStartMs ?? 1500)) : hedgeFor(pool[0])) : 0;
+    const hedge = n >= 2 ? (preferHead ? Math.min(1500, Math.max(0, o.qualityHeadStartMs ?? 1500)) : hedgeFor(pool[0])) : 0;
+    const rs = RESCUE && conv ? rescue.get(conv) : null;
+    if (rs && Date.now() - rs.at > STICKY_MS) rescue.delete(conv);
+    else if (rs && pool.indexOf(rs.model) > 0 && !cooling(rs.model) && avoid.get(conv)?.model !== rs.model) rescuer = rs.model;
+    // záchranář z náhradníků se přidá k čekajícím závodníkům (pořadí v poolu, a tím přednost silnějších, zůstává)
+    const extra = [];
+    if (rescuer && reserve.includes(rescuer)) {
+      reserve.splice(reserve.indexOf(rescuer), 1); tried.push(rescuer);
+      extra.push([rescuer, pool.indexOf(rescuer)]);
+    }
+    let start = [...pool.slice(0, n).map((m, i) => [m, i]), ...extra];
+    if (rescuer && isScarce(rescuer)) { rescueNext = start.find(([m]) => m === rescuer); start = start.filter((x) => x !== rescueNext); rescueTimer = setTimeout(launchRescuer, o.rescueScarceMs ?? RESCUE_SCARCE_MS); }
     if (hedge > 0) {
-      launch(pool[0], 0);
-      pending = pool.slice(1, n).map((m, j) => [m, j + 1]);
+      launch(...start[0]);
+      pending = start.slice(1);
       hedgeTimer = setTimeout(launchPending, hedge);
-    } else pool.slice(0, n).forEach((m, i) => launch(m, i));
+    } else start.forEach(([m, i]) => launch(m, i));
     // vzácní čekají na typický čas vedoucího; bez historie jako dřív první eskalace
     if (ESCALATE > 0) escTimer = setTimeout(escalate, saveScarce ? Math.max(ESCALATE, hedgeFor(pool[0])) : ESCALATE);
     res.on('close', () => {
-      clearTimeout(hedgeTimer); clearTimeout(escTimer); pending = [];
+      clearTimeout(hedgeTimer); clearTimeout(escTimer); clearTimeout(rescueTimer); pending = []; rescueNext = null;
       if (finished || committed?.fallback) return;
       for (const r of runners) r.abort();
       finished = true;

@@ -1,6 +1,6 @@
 // Kontrola hotového webu (src/guard/webcheck.mjs) ve skutečném skrytém Chromu/Edge: co nahlásit a co ne + kola přes plugin.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { webCheck, changedWebFiles, pagesOf, WEB_PREFIX, MAX_ROUNDS } from '../src/guard/webcheck.mjs'; import { findBrowser } from '../src/guard/cdp.mjs'; import { CzekGuard } from '../src/guard/index.mjs';
+import { webCheck, changedWebFiles, pagesOf, webText, WEB_PREFIX, MAX_ROUNDS } from '../src/guard/webcheck.mjs'; import { findBrowser } from '../src/guard/cdp.mjs'; import { CzekGuard } from '../src/guard/index.mjs';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-wc-')); let n = 0;
 const site = (files) => { const d = path.join(root, 's' + n++); for (const [f, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); } return d; };
 const H = '<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>t</title>';
@@ -25,6 +25,11 @@ try {
   assert.doesNotMatch(result.pages[0].problems.join('\n'), /375 px wide phone|Opened directly from disk|app.js HTTP/);
   fs.utimesSync(path.join(framework, 'dist/index.html'), new Date(5000), new Date(5000));
   assert.equal(await webCheck(framework, Date.now() - 15000), null);
+  // vypršení času uprostřed klikání: dosud zjištěné chyby se nezahodí
+  const slow = site({ 'index.html': H + '<h1>P</h1><button onclick="const t=Date.now();while(Date.now()-t<30000){}">Klik</button><script>nic.foo()</script>' });
+  const part = await webCheck(slow, 0, { timeoutMs: 6000 });
+  assert.match(part.pages[0].problems.join('\n'), /nic is not defined/); assert.equal(part.pages[0].incomplete, true);
+  assert.match(webText(part.pages, 1), /ran out of time and is not complete/);
   const good = site({ 'index.html': H + '<nav><a href="#b">B</a></nav><main><h2 id="b">Nadpis</h2><button id="x">Klik</button><button id="c">=</button><div id="d"><button>Delegované</button></div><form onsubmit="event.preventDefault();this.append(\'Děkujeme\')"><input required type="email"><input type="date"><button>Odeslat</button></form><button disabled>Vypnuté</button></main><script>x.onclick=()=>x.textContent="ok";c.addEventListener("click",()=>{});d.addEventListener("click",()=>{})</script>' });
   const bad = site({ 'index.html': '<!doctype html><meta charset="utf-8"><title>t</title><a href="#nic">x</a><div style="position:fixed;inset:0;top:200px"></div><div style="height:250px"></div><button onclick="x()">Vstoupit</button><p>Ruční příprava, měnící se龘 chuť</p><b style="background:#ddd0cc;color:#fff">Rezervovat</b><script src="chybi.js"></script><script>nic.foo()</script>' });
   const mod = { 'index.html': H + '<h1>M</h1><button id="s">Start</button><button>Nic</button><script type="module" src="./a.js"></script>', 'a.js': 'document.getElementById("s").onclick=()=>document.body.append("hra")' };

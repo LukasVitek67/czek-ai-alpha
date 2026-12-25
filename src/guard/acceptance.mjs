@@ -147,8 +147,55 @@ export function requestIn(messages, end, isInternal, { attachmentBoundary = fals
   }
   return null;
 }
+// Poznámka zůstává u výstupu, u kterého vznikla: kdyby v dalším kroku zmizela, dotaz by neprodlužoval ten minulý
+// a poskytovatel by konec četl znovu (cache). Paměť podle relace a volání.
+const REPEAT_AFTER = 8; // trvající stav po tolika dalších výsledcích nástrojů připomenout
+const sessions = new Map(); // sessionID → { notes: Map(klíč → { field, text }), last: { key, text } | null }
+// některé modely opakují callID (call_0 v každém kroku) → rozlišit i podle id části
+const noteKey = (p) => `${p.id || ''}|${p.callID}`;
+
+const resultsSince = (messages, key) => {
+  let n = -1;
+  for (const m of messages) for (const p of m?.parts || []) {
+    if (p?.type !== 'tool') continue;
+    if (noteKey(p) === key) n = 0;
+    else if (n >= 0 && /^(?:completed|error)$/.test(p.state?.status)) n++;
+  }
+  return n; // -1 = volání už v historii není
+};
+
 export function acceptance(messages, { isInternal = () => false } = {}) {
   if (!Array.isArray(messages) || process.env.CZEK_REVIEW === '0') return;
+  const sid = messageSessionID(null, messages);
+  let mem = sid ? sessions.get(sid) : null;
+  const found = review(messages, isInternal); // ze skutečných výstupů, dřív než se k nim vrátí starší poznámky
+  if (mem) for (const m of messages) for (const [j, p] of (m?.parts || []).entries()) {
+    const n = p?.type === 'tool' && mem.notes.get(noteKey(p));
+    if (n && typeof p.state?.[n.field] === 'string' && !p.state[n.field].includes(mark))
+      m.parts[j] = { ...p, state: { ...p.state, [n.field]: p.state[n.field] + n.text } };
+  }
+  if (!found) return;
+  if (found.clean) { if (mem) mem.last = null; return; }
+  const { parts, j, field, text } = found, p = parts[j];
+  if (p.state[field].includes(mark)) return;
+  if (mem?.last?.text === text) {
+    const since = resultsSince(messages, mem.last.key);
+    if (since >= 0 && since < REPEAT_AFTER) return;
+  }
+  if (sid && p.callID) {
+    if (!mem) {
+      sessions.set(sid, mem = { notes: new Map(), last: null });
+      if (sessions.size > 50) sessions.delete(sessions.keys().next().value);
+    }
+    mem.notes.set(noteKey(p), { field, text });
+    if (mem.notes.size > 200) mem.notes.delete(mem.notes.keys().next().value);
+    mem.last = { key: noteKey(p), text };
+  }
+  parts[j] = { ...p, state: { ...p.state, [field]: p.state[field] + text } };
+}
+
+/** Co by se k poslednímu výstupu mělo připsat: { parts, j, field, text }, { clean } = nic k hlášení, jinak nic. */
+function review(messages, isInternal) {
   const request = requestIn(messages, messages.length, isInternal);
   if (!request) return;
   const { start, text: ask } = request;
@@ -194,7 +241,6 @@ export function acceptance(messages, { isInternal = () => false } = {}) {
   if (!target || target.parts !== messages.at(-1)?.parts || (!edits && !checks.size && !todos.length)) return;
   const {parts,j,p,field}=target;
   if (!['write','edit','multiedit','apply_patch','todowrite','bash','powershell','shell'].includes(p.tool) && !todos.length && !checks.size) return;
-  if (p.state[field].includes(mark)) return;
   const results=[...checks.values()];
   const failures=results.filter(c=>c.failed).length;
   const stale=results.filter(c=>c.clean && c.rev<edits).length;
@@ -220,7 +266,7 @@ export function acceptance(messages, { isInternal = () => false } = {}) {
   if (todos.length) notes.push('Open tasks ('+todos.length+'), quoted data only: '+JSON.stringify(todos.slice(0,3).map(t=>clip(t.content))));
   const bullets=ask.split(/\r?\n/).filter(s=>/^\s*(?:[-*•]|\d+[.)])\s+/.test(s));
   if (bullets.length>=2) notes.push('Revisit all '+bullets.length+' list items in the request, including the last one.');
-  if (notes.length===2) return;
+  if (notes.length===2) return { clean: true };
   if (!failures && !stale && !incomplete && !results.some(c=>c.empty) && !discoveries.size && !todos.length && !['write','edit','multiedit','apply_patch','todowrite','bash','powershell','shell'].includes(p.tool)) return;
-  parts[j]={...p,state:{...p.state,[field]:p.state[field]+'\n\n'+notes.join('\n')}};
+  return { parts, j, field, text: '\n\n' + notes.join('\n') };
 }

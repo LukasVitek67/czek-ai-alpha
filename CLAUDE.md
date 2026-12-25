@@ -102,6 +102,7 @@ node test/folder-trust.js && OPENCODE_BIN=<opencode> node test/app-folder-trust.
 node test/race-mute.js && node test/race-effort.js    # závod: mlčící modely ven, hotová odpověď nečeká na mlčící, v Max/Code vede ten, kdo úkol nejspíš dokončí dřív (kroky z měření × rychlost)
 node test/race-working.js && node test/race-spare.js   # závod: na vedoucího, který píše velký soubor, se počká (ZDARMA_RACE_WORKING=0 vypne); zbude-li jen mlčící model, zkusí se krátce odložené
 node test/doomloop.mjs                                # smyčky v odpovědi: krátké opakování i dlouhý blok (src/race.js repeatedBlock)
+node test/gemini-history.js                           # historie pro model: rozepsané úpravy zpět do jednoho edit_many, u Gemini poznámky k voláním bez podpisu (src/geminiHistory.js; CZEK_GEMINI_HISTORY=0 vypne)
 node test/edit-many.js                                # edit_many: proxy nabídne modelu víc úprav jedním voláním a rozepíše je na edit/write (src/editMany.js; CZEK_EDIT_MANY=0 vypne)
 node test/done-notice.js                              # upozornění na konec práce až když agent sám nepokračuje (src/doneNotice.js)
 BENCH_FIXTURE=repo|feature|bugfix node test/bench-real/repo.mjs . <model> <výstup>  # jeden model na stejné úloze; výsledky z …/results načte tools/model-evidence.js ingest

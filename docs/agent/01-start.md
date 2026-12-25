@@ -231,7 +231,7 @@ Abort: `will-quit` volá `omniInstall.abort?.abort()` (`src/main.js:4100`). Cont
 
 ## 6. Závodní proxy (`startRace`, `src/main.js:578-639`)
 
-- Port `RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139` (`src/main.js:399`). `startRace` je idempotentní (`raceUrl`). Když je port obsazený, proxy poslouchá na libovolném volném (`src/race.js:1646` «if (port && e.code === 'EADDRINUSE')»); pak se adresa liší od `settings.warmUrl` a rychlý start se nepoužije. Volá ji `startOmniOrWarm` (jen když projdou předchozí podmínky) a `startOmni` po startu OmniRoute. Na čisté instalaci tedy vzniká až po instalaci OmniRoute; při `router = 'zdarma'` nebo selhání OmniRoute nevznikne a proměnné `CZEK_*_URL` z ní nejsou nastavené.
+- Port `RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139` (`src/main.js:399`). `startRace` je idempotentní (`raceUrl`). Když je port obsazený, proxy poslouchá na libovolném volném (`src/race.js:1647` «if (port && e.code === 'EADDRINUSE')»); pak se adresa liší od `settings.warmUrl` a rychlý start se nepoužije. Volá ji `startOmniOrWarm` (jen když projdou předchozí podmínky) a `startOmni` po startu OmniRoute. Na čisté instalaci tedy vzniká až po instalaci OmniRoute; při `router = 'zdarma'` nebo selhání OmniRoute nevznikne a proměnné `CZEK_*_URL` z ní nejsou nastavené.
 - `createRaceProxy({...})` (`src/main.js:580-625`) dostává callbacky. Klíčové:
   - `gatewayReady(tier)`: true, když combo tieru existuje, OmniRoute je `ready` a alespoň jeden kandidát z `omni.raceCandidates(name, 8, max(2, raceN()), 0)` má poskytovatele s klíčem nebo lokální model (`provId !== 'opencode'`, `enabled`, `key` nebo `p.local` nebo `freellmapi`).
   - `target`: `omni.url` pokud je `ready`, jinak `null`.

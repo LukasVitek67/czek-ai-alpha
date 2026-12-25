@@ -545,7 +545,7 @@ Délka pauzy (první platná řádka):
 
 Hodnota 5 min pro stav 0 v `PROBE_PAUSE_MS` se použije jen ve druhém kole.
 
-- `GONE_RE`: `not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))` (příznak `i`, `src/race.js:66` «const GONE_RE =»).
+- `GONE_RE`: `not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))` (příznak `i`, `src/race.js:67` «const GONE_RE =»).
 - Eskalace 429/529 (ne u `gone`, ne u denní kvóty): řada pokračuje, když od poslední uplynulo nejvýš 24 h a mezitím nebyl úspěch (`okAt`); 1. = 20 min, 2. = 2 h, 3. a další = 12 h; do `overloadMemo` se uloží `{n, last}` (`src/omniroute.js:1565` «nOver = alive ? m.n + 1 : 1;»). Vypnutí: `ZDARMA_PROBE_429_ESCALATE=0`.
 - Příznak `upstream`: 429/529, ne denní kvóta a tělo odpovídá `rate.?limited upstream|upstream_provider`.
 - Existující pauza, která končí stejně nebo později, se nemění (`src/omniroute.js:1536`). Záznam: `{until, status, ref, since, gone?, over?, upstream?}`.
@@ -752,8 +752,8 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | usage uložení | 2 000 | ms | prodleva zápisu usage.json | `src/usage.js:77` «this.saveTimer = setTimeout(() => this.flush(), 2000);» |
 | billing QUOTA_UNIT | 500 000 | jednotek = 1 USD | přepočet kvóty NewAPI | `src/billing.js:5` «const QUOTA_UNIT = 500000;» |
 | modelStatus | 100 | relací | strop paměti posledních odpovědí | `src/modelStatus.js:9` «if (completed.size > 100)» |
-| FREE_QUOTA_RE | /free-models-per-day/i | regulár | denní free kvóta účtu (ne přetížení modelu) | `src/race.js:77` «const FREE_QUOTA_RE = /free-models-per-day/i;» |
-| GONE_RE | viz zdroj | regulár | model už není v katalogu poskytovatele | `src/race.js:66` «const GONE_RE = /not available in the active live catalog» |
+| FREE_QUOTA_RE | /free-models-per-day/i | regulár | denní free kvóta účtu (ne přetížení modelu) | `src/race.js:78` «const FREE_QUOTA_RE = /free-models-per-day/i;» |
+| GONE_RE | viz zdroj | regulár | model už není v katalogu poskytovatele | `src/race.js:67` «const GONE_RE = /not available in the active live catalog» |
 | UPSTREAM_LIMIT_RE | /rate.?limited upstream\|upstream_provider/i | regulár | limit sdíleného poolu poskytovatele (jen příznak) | `src/omniroute.js:290` «const UPSTREAM_LIMIT_RE» |
 | SIGN_IN_RE | /sign in to use this model\|log ?in to use this model/i | regulár | model vyžaduje přihlášení | `src/omniroute.js:276` «const SIGN_IN_RE» |
 | probe 400 retry regulár | viz oddíl 8 | regulár | „model není v katalogu“ (bez druhého pokusu) | `src/omniroute.js:1704` «not available in the active live catalog» |

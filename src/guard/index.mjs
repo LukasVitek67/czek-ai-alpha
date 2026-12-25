@@ -26,6 +26,8 @@ import { codeModeTools } from './codemode.mjs';
 import { toolGate } from './toolgate.mjs';
 import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
+import { wideDelete, wideDeleteNote } from './widedelete.mjs';
+import { reviewDue, reviewText, specFiles } from './review.mjs';
 import { shapeShell, editResult } from './shape.mjs';
 import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock, outputRules } from './presets.mjs';
@@ -323,6 +325,20 @@ export const CzekGuard = async (ctx, options) => {
   const extrasFile = opts.extrasFile; // jen pro testy (jinak preset-extras.json vedle pluginu)
   const extrasAdopted = new Map(); // sessionID → přidané presety z rozepsaného chatu (pending)
   const extrasSeen = new Map(); // sessionID → naposledy zalogovaná kombinace
+  // Kontrola proti zadání (review.mjs): jednou na zadání, ne u podagenta (jeho výsledek posoudí nadřízená relace)
+  const REVIEW = opts.review !== false && process.env.CZEK_REVIEW !== '0';
+  const finishReview = async (id, la, ask, see) => {
+    if (!la?.providerID || !la.modelID) return false;
+    const request = webTurn.get(id)?.text || userSaid.get(id) || '';
+    let info = null; try { const s = await ctx?.client?.session?.get({ path: { id } }); info = s?.data ?? s; } catch {}
+    if (!request || info?.parentID || askOf.get(id) !== ask || ask.reviewed) return false; // mezitím přišla nová zpráva
+    ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
+    const files = specFiles(request, info?.directory || ctx?.directory), text = reviewText({ request, files, see });
+    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
+    remember(id, text);
+    setTimeout(() => { sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], model: { providerID: la.providerID, modelID: la.modelID }, ...(la.agent ? { agent: la.agent } : {}) } }).catch((e) => glog('continue-error', `kontrola relace ${id} selhala: ${e?.message || e}`, { session: id })); }, 300);
+    return true;
+  };
   const autoContinue = (id, la, why = 'length') => {
     if (!la.providerID || !la.modelID) return;
     const now = Date.now();
@@ -786,6 +802,8 @@ export const CzekGuard = async (ctx, options) => {
       if (input.tool === 'bash' && wholeDisk(output.args?.command)) throw new Error(WHOLE_DISK_NOTE);
       const killed = input.tool === 'bash' && wideKill(output.args?.command, userSaid.get(input.sessionID));
       if (killed) { glog('widekill', `relace ${input.sessionID}: neprovedeno, ukončilo by každý ${killed}: ${output.args.command.slice(0, 200)}`, { session: input.sessionID, command: output.args.command }); throw new Error(wideKillNote(killed)); }
+      const wiped = input.tool === 'bash' && wideDelete(output.args?.command, { dir: output.args?.workdir || ctx.directory, said: userSaid.get(input.sessionID) });
+      if (wiped) { glog('widedelete', `relace ${input.sessionID}: neprovedeno, smazalo by ${wiped}: ${output.args.command.slice(0, 200)}`, { session: input.sessionID, command: output.args.command }); throw new Error(wideDeleteNote(wiped)); }
       const g = guardOf(input.sessionID, opts, ctx.directory);
       const cmdBefore = output.args?.command;
       if (g.widen(input.tool, output.args)) {
@@ -1087,7 +1105,10 @@ export const CzekGuard = async (ctx, options) => {
             if (!ralph.has(id) && !la.summary && la.agent !== 'plan' && continued.get(id) === contBefore && !/\?\s*$/.test(rec && rec.messageID === la.id ? [...rec.texts.values()].join(' ').trim() : '')) {
               // okno desktopové appky změněné a neprohlédnuté → jednou za zprávu uživatele výzva; jinak vyzkoušet stránku
               const see = desk && tools.browser ? desk.turn.due(id, ctx?.directory) : '';
-              if (see) autoContinue(id, { ...la, deskText: see }, 'desktop'); else finishWeb(id, la);
+              if (ask?.reviewed) glog('review-result', `relace ${id}: po kontrole proti zadání ${(ask.writes?.size || 0) - ask.reviewed.writes} úprav`, { session: id, writes: (ask.writes?.size || 0) - ask.reviewed.writes, calls: (ask.calls?.size || 0) - ask.reviewed.calls });
+              const review = text != null && REVIEW && reviewDue(ask);
+              if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) autoContinue(id, { ...la, deskText: see }, 'desktop'); else finishWeb(id, la); } });
+              else if (see) autoContinue(id, { ...la, deskText: see }, 'desktop'); else finishWeb(id, la);
             }
           }
           // Falešné přetečení (IT 12): kompresi guard podstoupil, ale syntetickou zprávu „media attachments“
@@ -1146,7 +1167,7 @@ export const CzekGuard = async (ctx, options) => {
       if (p?.sessionID && p.messageID && (p.type === 'text' || p.type === 'reasoning' || p.type === 'tool')) {
         let rec = partsOf.get(p.sessionID);
         if (!rec || rec.messageID !== p.messageID) { rec = { messageID: p.messageID, texts: new Map(), tool: false }; partsOf.set(p.sessionID, rec); }
-        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed' && WRITES.test(p.tool)) a.wrote = true; } }
+        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); } } } }
         else if (typeof p.text === 'string') rec.texts.set(p.id, p.text.slice(p.type === 'text' ? -300000 : -4000));
         if (partsOf.size > 200) partsOf.delete(partsOf.keys().next().value);
       }

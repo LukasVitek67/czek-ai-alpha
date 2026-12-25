@@ -7,6 +7,7 @@
 //   OPENCODE_BIN=<cesta k opencode> node test/app-wizard.js   (Linux i Windows; ZDARMA_SKIP_NET=1 bez sítě)
 'use strict';
 const assert = require('assert');
+const N = require('../src/wizard').STEPS.length; // počet kroků průvodce = poskytovatelé s klíčem
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -61,11 +62,11 @@ const ev = (js) => cdp.evaluate(CDP, 'index.html', js);
     }
     console.log('krok 1:', JSON.stringify(st));
     assert.ok(st, 'wizard page visible');
-    assert.match(st.step, /Krok 1 z 7/);
+    assert.match(st.step, new RegExp(`Krok 1 z ${N}`));
     assert.match(st.step, /NVIDIA/);
     assert.strictEqual(st.how, 3, 'three how-to steps');
-    assert.strictEqual(st.dots, 7, 'seven providers in the guide');
-    assert.match(st.progress, /0 z 7/);
+    assert.strictEqual(st.dots, N, 'one dot per provider in the guide');
+    assert.match(st.progress, new RegExp(`0 z ${N}`));
     assert.ok(st.open, 'button that opens the sign-up page');
     res.opened = true;
 
@@ -83,7 +84,7 @@ const ev = (js) => cdp.evaluate(CDP, 'index.html', js);
     assert.match(after.text, /zkouška selhala/);
     assert.ok(after.saved, 'key shown as saved');
     assert.strictEqual(after.next, 'Další', 'skip button becomes Next once a key is saved');
-    assert.match(after.progress, /1 z 7/);
+    assert.match(after.progress, new RegExp(`1 z ${N}`));
     const saved = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
     assert.ok(saved.providers.nvidia?.key, 'key stored in settings.json');
     // šifruje safeStorage (Windows DPAPI); na Linuxu s --password-store=basic appka ukládá bez šifrování (stávající chování)
@@ -98,7 +99,7 @@ const ev = (js) => cdp.evaluate(CDP, 'index.html', js);
     const link = await ev(`(() => { const r = document.querySelector('#wizCard .test'); return { cls: r.className, text: r.textContent, progress: document.querySelector('#wizProgress').textContent }; })()`);
     console.log('odkaz:', JSON.stringify(link));
     assert.match(link.text, /odkaz, ne klíč/, 'a pasted link is refused');
-    assert.match(link.progress, /1 z 7/, 'nothing saved for a link');
+    assert.match(link.progress, new RegExp(`1 z ${N}`), 'nothing saved for a link');
     const FAKE_OR = 'sk-' + 'or-v1-' + 'y'.repeat(40);
     await paste(`Bearer ${FAKE_OR}`);
     let moved = null;
@@ -110,7 +111,7 @@ const ev = (js) => cdp.evaluate(CDP, 'index.html', js);
     console.log('klíč jiné služby:', JSON.stringify(moved));
     assert.ok(moved, 'misplaced key result shown');
     assert.match(moved.text, /klíč pro OpenRouter/, 'tells the student where the key went');
-    assert.match(moved.progress, /2 z 7/, 'counted under OpenRouter');
+    assert.match(moved.progress, new RegExp(`2 z ${N}`), 'counted under OpenRouter');
     assert.ok(moved.orDot, 'OpenRouter step ticked');
     res.misplacedKey = true;
 
@@ -132,7 +133,7 @@ const ev = (js) => cdp.evaluate(CDP, 'index.html', js);
     }
 
     // 3) přeskočit až na konec → Hotovo
-    for (let i = 0; i < 7; i++) { await ev(`document.querySelector('#wizNext').click(); 1`); await wait(150); }
+    for (let i = 0; i < N; i++) { await ev(`document.querySelector('#wizNext')?.click(); 1`); await wait(150); }
     const done = await ev(`(() => { const c = document.querySelector('#wizCard'); return { text: c.textContent, fin: !!document.querySelector('#wizFinish') }; })()`);
     console.log('konec:', done.text.slice(0, 160));
     assert.ok(done.fin, 'finish button');

@@ -162,7 +162,17 @@ function launch(rep, exe = process.env.APP_EXE || path.join(root, 'dist', 'win-u
   return child;
 }
 
-module.exports = { makeReplica, launch, freePort, killTree };
+/** Počká, až složka v OpenCode zná model tieru: okno se otevře dřív, než naběhne OmniRoute, a dotaz by skončil „Model not found“. */
+async function waitForModel(url, query, id = 'zdarma-max', seconds = 180) {
+  for (let i = 0; i < seconds; i++) {
+    const t = await fetch(url + '/config/providers' + query, { signal: AbortSignal.timeout(10000) }).then((r) => r.text()).catch(() => '');
+    if (t.includes(`"${id}"`)) return true;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
+}
+
+module.exports = { makeReplica, launch, freePort, killTree, waitForModel };
 
 if (require.main === module) {
   const rep = makeReplica();

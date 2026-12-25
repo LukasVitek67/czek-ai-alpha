@@ -8,7 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { makeReplica, launch, freePort, killTree } = require('./app-replica');
+const { makeReplica, launch, freePort, killTree, waitForModel } = require('./app-replica');
 const cdp = require('./app-cdp');
 const { KEY_RES } = require('../src/fullLog');
 const I18N = require('../src/i18n');
@@ -33,7 +33,8 @@ const re = (k) => new RegExp(T(k).split(/\{\w+\}/).map((p) => p.replace(/[.*+?^$
     let ok = false;
     for (let i = 0; i < 300 && !ok; i++) { ok = !!(await cdp.page(rep.cdpPort, OC).catch(() => null)); if (!ok) await wait(1000); }
     assert.ok(ok, 'OpenCode window did not appear');
-    await wait(8000);
+    await waitForModel(u, q); // okno je dřív než OmniRoute
+    await wait(3000);
     const prompt = 'Reply with exactly the text MONITOR-TEST-OK and nothing else. Do not use any tools.';
     const s = await (await fetch(u + '/session' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
     const r = await fetch(u + `/session/${s.id}/message` + q, { method: 'POST', headers: { 'content-type': 'application/json' },

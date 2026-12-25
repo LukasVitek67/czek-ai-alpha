@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { makeReplica, launch, freePort, killTree } = require('./app-replica');
+const { makeReplica, launch, freePort, killTree, waitForModel } = require('./app-replica');
 const cdp = require('./app-cdp');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -31,7 +31,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     let ok = false;
     for (let i = 0; i < 300 && !ok; i++) { ok = !!(await cdp.page(rep.cdpPort, `127.0.0.1:${OC_PORT}`).catch(() => null)); if (!ok) await wait(1000); }
     assert.ok(ok, 'OpenCode window did not appear');
-    await wait(8000);
+    await waitForModel(u, q); await wait(3000); // okno je dřív než OmniRoute
     const s = await (await fetch(u + '/session' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
     const t0 = Date.now();
     const r = await fetch(u + `/session/${s.id}/message` + q, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(300000),

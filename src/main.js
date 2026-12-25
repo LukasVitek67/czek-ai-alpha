@@ -1681,7 +1681,9 @@ function restartWhenIdle(ms = Number(process.env.CZEK_RESTART_POLL_MS) || 4000) 
 async function restartOpencode() {
   const w = ocWin;
   const old = w && !w.isDestroyed() ? new URL(w.webContents.getURL()) : null;
-  await ocServer.restart();
+  const up = ocServer.restart();
+  require('./ocFetch').hold(up);
+  await up;
   if (old && w === ocWin && !w.isDestroyed()) {
     const next = new URL(ocServer.url);
     next.pathname = old.pathname;
@@ -2050,6 +2052,10 @@ async function createOpencodeWindow() {
   watchWindow(ocWin, 'opencode');
   watchRendererCdp(ocWin, 'opencode');
   require('./ocFetch').dropOnLeave(ocWin.webContents);
+  require('./ocFetch').whenBroken(async () => {
+    const port = ocServer.port; if (!port || quitting || await require('./opencodeServer').serverStatus(port) !== 499) return;
+    logLine('[opencode] server vrací na všechno 499 (zapamatoval si přerušené načtení nastavení) → výměna'); await restartOpencode().catch((e) => logLine('[opencode] výměna serveru selhala', e.message));
+  });
   if (process.env.ZDARMA_HIDDEN) { ocWin.setSkipTaskbar(true); ocWin.setPosition(-4000, -4000); ocWin.showInactive(); }
   const external = (u) => { if (/^https?:/.test(u)) shell.openExternal(u); };
   ocWin.webContents.setWindowOpenHandler(({ url: u }) => { if (u.startsWith(ocOrigin())) return { action: 'allow' }; external(u); return { action: 'deny' }; });

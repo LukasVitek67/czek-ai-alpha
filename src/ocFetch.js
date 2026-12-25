@@ -9,12 +9,18 @@
 // doběhnou, zpráva se nesmí ztratit. Test: test/oc-stream-leak.js.
 const live = new Set();
 let leaving = null; // během odchodu: slib → true = stará stránka je pryč, false = nikam se nešlo
+let held = null; // během restartu serveru: stará stránka se ho nesmí ptát, zrušený první dotaz by mu pokazil nastavení (serverStatus)
+let onBroken = null, brokenAt = 0; // server vrací 499 na všechno → main.js ho vymění
+/** Do konce slibu `p` se dotazy stránky na data pozdrží. */
+const hold = (p) => { const mine = Promise.resolve(p).catch(() => {}).then(() => { if (held === mine) held = null; }); held = mine; };
+const whenBroken = (fn) => { onBroken = fn; };
 
 async function ocFetch(ses, req) {
   if (req.method !== 'GET') return ses.fetch(req, { bypassCustomProtocolHandlers: true });
   // stránka sama a její soubory patří i té nové → nikdy nerušit ani nezdržovat
   const own = /text\/html/i.test(req.headers.get('accept') || '') || new URL(req.url).pathname.startsWith('/assets/');
   for (;;) {
+    if (!own && held) await held;
     if (!own && leaving && await leaving) return Response.error();
     const stop = new AbortController();
     const end = () => live.delete(stop);
@@ -28,6 +34,7 @@ async function ocFetch(ses, req) {
       if (leaving) continue;
       return Response.error();
     }
+    if (res.status === 499 && !stop.signal.aborted && onBroken && Date.now() - brokenAt > 20000) { brokenAt = Date.now(); onBroken(); }
     if (!res.body) { end(); return res; }
     const reader = res.body.getReader();
     const body = new ReadableStream({
@@ -60,4 +67,4 @@ function dropOnLeave(webContents) {
   for (const ev of ['render-process-gone', 'destroyed']) webContents.on(ev, () => { drop(); end(true); });
 }
 
-module.exports = { ocFetch, dropOnLeave };
+module.exports = { ocFetch, dropOnLeave, hold, whenBroken };

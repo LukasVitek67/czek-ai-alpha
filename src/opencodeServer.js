@@ -63,8 +63,19 @@ async function isOpencodeAt(port) {
   } catch { return false; }
 }
 
+/**
+ * Odpovídá server i na dotazy, nejen na úvodní stránku? OpenCode načte globální nastavení jednou, při prvním dotazu, a výsledek si
+ * pamatuje do konce. Když ten dotaz někdo zruší (stránka se zrovna načítá znovu), zapamatuje si „přerušeno“ a na všechno už vrací 499:
+ * prázdné okno, žádné modely (25. 12. 2026, test/oc-poison.js). Tenhle dotaz se proto neruší, jen se přestane čekat.
+ * @returns {Promise<number>} stav HTTP, 0 = nedostupný, -1 = ještě neodpověděl
+ */
+const serverStatus = (port, ms = 20000) => Promise.race([
+  fetch(`http://127.0.0.1:${port}/global/config`).then(async (r) => { await r.arrayBuffer(); return r.status; }, () => 0),
+  new Promise((r) => { setTimeout(r, ms, -1).unref?.(); }),
+]);
 const canBind = (port) => new Promise((ok) => { const s = net.createServer(); s.once('error', () => ok(false)); s.listen(port, '127.0.0.1', () => s.close(() => ok(true))); });
 
+class Poisoned extends Error {}
 class OpencodeServer {
   constructor() { this.child = null; this.port = null; this.log = []; this.home = null; this.lastRestart = null; this.nextRestart = null; }
 
@@ -74,7 +85,8 @@ class OpencodeServer {
   async busy() {
     if (!this.port) return false;
     const base = `http://127.0.0.1:${this.port}`;
-    const get = async (p) => (await fetch(base + p, { signal: AbortSignal.timeout(3000) })).json();
+    // bez rušení: zrušený dotaz může serveru pokazit nastavení (serverStatus); 499 = server nefunguje, ne že agent pracuje
+    const get = async (p) => { const r = await Promise.race([fetch(base + p), new Promise((_, no) => { setTimeout(no, 3000, new Error('timeout')).unref?.(); })]); if (r.status === 499) throw new Poisoned(); return r.json(); };
     try {
       const projects = await get('/project');
       // IT 43: kořenový worktree ('/' a kořeny disků Windows) z dotazu vynecháme – GET
@@ -91,7 +103,7 @@ class OpencodeServer {
         if (Object.values(st || {}).some((s) => s && s.type && s.type !== 'idle')) return true;
       }
       return false;
-    } catch { return true; } // radši počkat, než shodit rozdělanou práci
+    } catch (e) { return !(e instanceof Poisoned); } // radši počkat, než shodit rozdělanou práci
   }
 
   /** Spustí server (nebo vrátí běžící). Vyhodí chybu s pochopitelnou zprávou. */
@@ -101,7 +113,7 @@ class OpencodeServer {
     const bin = findOpencode();
     if (!bin) throw new Error('OpenCode není nainstalovaný. Nainstaluj ho příkazem: npm i -g opencode-ai');
     let port = preferredPort;
-    if (await isOpencodeAt(port)) { this.port = port; return this.url; } // už běží (třeba z dřívějška)
+    if (await isOpencodeAt(port) && await serverStatus(port) !== 499) { this.port = port; return this.url; } // už běží (třeba z dřívějška)
     if (!(await canBind(port))) port = await freePort();
     this.log = [];
     const child = spawn(bin, ['serve', '--port', String(port), '--hostname', '127.0.0.1', ...(this.extraArgs || [])], {
@@ -113,10 +125,13 @@ class OpencodeServer {
     child.on('exit', () => { if (this.child === child) { this.child = null; this.port = null; } });
     this.child = child;
     this.port = port;
-    for (let i = 0; i < 120; i++) { // až 60 s (první start si stahuje balíčky poskytovatelů)
-      if (await isOpencodeAt(port)) { this.home = port; return this.url; }
+    for (const t0 = Date.now(); Date.now() - t0 < 60000;) { // až 60 s (první start si stahuje balíčky poskytovatelů)
+      if (await isOpencodeAt(port)) {
+        if (await serverStatus(port) === 499 && attempt < 4) { this.stop(); await new Promise((r) => setTimeout(r, 500)); return this.start(port, cwd, attempt + 1); }
+        this.home = port; return this.url;
+      }
       if (!this.child) break;
-      await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, Date.now() - t0 < 10000 ? 100 : 500)); // náš dotaz má být první
     }
     const tail = this.log.join('').slice(-600);
     this.stop();
@@ -155,4 +170,4 @@ class OpencodeServer {
   }
 }
 
-module.exports = { OpencodeServer, findOpencode, isOpencodeAt, findGitBash, serveEnv, setLocalDir, setLocalGitDir };
+module.exports = { OpencodeServer, serverStatus, findOpencode, isOpencodeAt, findGitBash, serveEnv, setLocalDir, setLocalGitDir };

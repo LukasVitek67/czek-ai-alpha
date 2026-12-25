@@ -2105,6 +2105,10 @@ function initActivities() {
       const node = stem.firstChild;
       if (node?.nodeType === 3 && node.data.trim() === 'číst') node.data = node.data.replace('číst', 'čtení');
     }
+    for (const name of document.querySelectorAll('[data-session-title] *')) {
+      const node = name.childNodes.length === 1 && name.firstChild;
+      if (node?.nodeType === 3 && node.data.trim() === 'New session') node.data = 'Nový chat'; // nový chat, než dostane jméno
+    }
   };
   const sync = () => {
     if (PREFS.lang === 'cs') fixCount();

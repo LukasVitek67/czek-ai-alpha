@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.140, 2026-12-25 23:41.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.140, 2026-12-25 23:57.
 
 **199 funkcí:** ok 144, omezeně 9, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -10,7 +10,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | A1 | Instalátor setup.exe a přenosná verze | ok | 0.15.139 sestavena, obsah bez klíčů, okno i monitor ze sestavené exe, SHA-256 na GitHubu sedí | 2026-12-25 14:52 |
 | A2 | Úvodní okno a stažení OpenCode při prvním startu | ok | 2/2 testů | 2026-12-25 22:08 |
-| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2026-12-25 23:34 |
+| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2026-12-25 23:52 |
 | A4 | „Začít hned“: psát ještě během instalace a prvního startu OmniRoute | ok | 1/1 testů | 2026-12-25 23:35 |
 | A5 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-25 21:37 |
 | A6 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-25 21:37 |
@@ -28,26 +28,26 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 3/3 testů | 2026-12-25 21:46 |
-| B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | ok | 3/3 testů | 2026-12-25 21:54 |
-| B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 6/6 testů | 2026-12-25 21:46 |
+| B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 3/3 testů | 2026-12-25 23:54 |
+| B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | ok | 3/3 testů | 2026-12-25 23:57 |
+| B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 6/6 testů | 2026-12-25 23:52 |
 | B4 | Názvy chatů | ok | 1/1 testů | 2026-12-25 21:37 |
-| B5 | Jméno a fotka profilu | ok | 2/2 testů | 2026-12-25 21:46 |
+| B5 | Jméno a fotka profilu | ok | 2/2 testů | 2026-12-25 23:52 |
 | B6 | Výběr složky projektu (připnuté, nedávné, zapomenout) | ok | 3/3 testů | 2026-12-25 21:37 |
 | B7 | Dotaz, jestli věříš cizí složce | ok | 2/2 testů | 2026-12-25 21:56 |
 | B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | ok | 2/2 testů | 2026-12-25 21:54 |
-| B9 | Automatické zprávy agentovi jako jeden řádek | ok | 2/2 testů | 2026-12-25 21:54 |
-| B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-25 21:54 |
+| B9 | Automatické zprávy agentovi jako jeden řádek | ok | 2/2 testů | 2026-12-25 23:57 |
+| B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-25 23:57 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-25 21:37 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-25 21:37 |
-| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-25 23:39 |
+| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-25 23:51 |
 | B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-25 21:37 |
-| B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 21:54 |
-| B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 21:54 |
+| B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 23:57 |
+| B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 23:57 |
 | B17 | Prázdné okno se samo obnoví | ok | 8/8 testů | 2026-12-25 21:38 |
 | B18 | Hlídání, že chat má modely | ok | 4/4 testů | 2026-12-25 23:32 |
 | B19 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2026-12-25 21:38 |
-| B20 | Čeština a angličtina | ok | 2/2 testů | 2026-12-25 21:38 |
+| B20 | Čeština a angličtina | ok | 2/2 testů | 2026-12-25 23:51 |
 | B21 | Nabídka appky, zvětšení, celá obrazovka | ok | 1/1 testů | 2026-12-25 21:47 |
 | B22 | Vrácení a obnovení změn | ok | 3/3 testů | 2026-12-25 21:38 |
 | B23 | Webové studio: zadání webu a šablony | ok | 4/4 testů | 2026-12-25 23:10 |
@@ -57,10 +57,10 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-25 21:45 |
+| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-25 23:54 |
 | C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-25 21:47 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-25 21:38 |
-| C4 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-25 21:38 |
+| C4 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-25 23:54 |
 | C5 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-25 21:38 |
 | C6 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-25 21:38 |
 | C7 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-25 21:38 |
@@ -70,7 +70,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2026-12-25 21:47 |
+| D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2026-12-25 23:54 |
 | D2 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2026-12-25 21:38 |
 | D3 | Stejné klíče na víc počítačích přes kód | ok | 2/2 testů | 2026-12-25 21:38 |
 | D4 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2026-12-25 21:38 |
@@ -243,9 +243,9 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | K8 | Postup Úklid a zrychlení (refactor) | ok | 3/3 testů; 5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 21:52 |
 | K9 | Postup Zpětná analýza (architecture) | ok | 3/3 testů; 3/3 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2026-12-25 21:52 |
 | K10 | Postup Podle zadání (general) | ok | 3/3 testů; bez pevného plánu, postup se vybírá podle zprávy (auto-workflow) | 2026-12-25 21:52 |
-| K11 | Výběr postupu v okně, vlastní postup | ok | 1/1 testů | 2026-12-25 21:49 |
+| K11 | Výběr postupu v okně, vlastní postup | ok | 1/1 testů | 2026-12-25 23:55 |
 | K12 | Postup podle zprávy se zvolí sám | ok | 1/1 testů | 2026-12-25 21:52 |
-| K13 | Pravidla učitele (jen soukromá verze, veřejná je skrývá) | ok | 2/2 testů | 2026-12-25 21:49 |
+| K13 | Pravidla učitele (jen soukromá verze, veřejná je skrývá) | ok | 2/2 testů | 2026-12-25 23:55 |
 | K14 | Dovednosti přibalené k appce (skills) | ok | 4/4 testů | 2026-12-25 23:10 |
 | K15 | Dovednosti stahované na pozadí | ok | 1/1 testů | 2026-12-25 21:52 |
 | K16 | Stručný styl (caveman) a pracovní postup (czek-method) | ok | 2/2 testů | 2026-12-25 21:29 |

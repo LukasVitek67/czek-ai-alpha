@@ -69,7 +69,9 @@ function page(T) {
       const sessions = r.ok ? await r.json() : null;
       if (!isCurrent()) return;
       if (Array.isArray(sessions)) {
-        chats = sessions.filter((s) => !s.parentID && !(s.time && s.time.archived)).sort((a, b) => b.time.updated - a.time.updated);
+        chats = sessions.filter((s) => !s.parentID && !(s.time && s.time.archived)).sort((a, b) => b.time.updated - a.time.updated)
+          // než chat dostane jméno, jmenuje se v OpenCode „New session - 2026-12-25T22:42:09.123Z“
+          .map((s) => (/^New session - \d{4}-\d\d-\d\dT/.test(s.title) ? { ...s, title: T.newChat } : s));
         known = true;
         try { localStorage.setItem(CACHE, JSON.stringify(chats.slice(0, 80).map(({ id, title, directory, time }) => ({ id, title, directory, time })))); } catch {}
       }

@@ -23,3 +23,7 @@ site/.vercel/
 private/
 keys*.json
 site/.env.local
+# výstupy testů a měření (tests je píšou při každém běhu)
+docs/research/loop-czek-*/results/
+docs/research/2026-11-26-presets/
+docs/research/2026-11-27-preset-combo/

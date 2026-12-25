@@ -52,6 +52,10 @@ const COOL_LIMIT_MS = 90000; // 429 / vyčerpaný limit
 // dotazů, vždy do půl sekundy, a mezi nimi sám dokončil celou úlohu. Pauza proto neroste na hodiny, nejvýš na 10 minut.
 const BUSY_RE = /provider returned error|rate.?limited upstream|temporarily (?:rate|unavailable|overloaded)/i;
 const COOL_BUSY_MAX_MS = 10 * 60000;
+// Gemini zdarma: „You exceeded your current quota“ je nejčastěji limit 250 000 tokenů za minutu, který se sám uvolní.
+// Opravdový denní limit pozná až opakované odmítnutí a pauza pak roste jako jinde. 503 „high demand“ trvá pár vteřin.
+const COOL_MINUTE_MS = 45000; const MINUTE_RE = /exceeded your current quota/i;
+const COOL_DEMAND_MS = 20000; const DEMAND_RE = /^HTTP 503\b.*(?:high demand|try again later|temporarily)/is;
 const COOL_ERROR_MS = 60000; // 5xx, chyba streamu
 const COOL_HANG_MS = 180000; // nezačal odpovídat do FIRST_OUTPUT_MS
 const COOL_TOO_LARGE_MS = 10 * 60000; // 413 – kontext relace pro model moc velký (jen roste; Groq gpt-oss 20. 11. pokaždé)
@@ -117,7 +121,7 @@ const COOL_OMNI_MAX_MS = 10 * 60000;
 
 // Proč vypadl + jak dlouhá pauza, na jednom místě (jeden zdroj pravdy): do monitoru putuje krátký český text
 // důvodu (jako u důvodů pauz v OmniRoute.syncCooldowns). IT 89.
-const coolSpec = (why, resetMs) => {
+const coolSpec = (why, resetMs, model = '') => {
   const w = String(why || '');
   if (resetMs) return { ms: Math.min(COOL_OMNI_MAX_MS, Math.max(COOL_OMNI_MIN_MS, resetMs)), why: 'pauza OmniRoute (reset_seconds)' };
   // Web AI (použití 3, kolo 8): stav služby z enginu (src/webai/engine.js) → pauza. login-required/captcha = je
@@ -136,6 +140,8 @@ const coolSpec = (why, resetMs) => {
   if (ZEN_ONLY_RE.test(w)) return { ms: COOL_ZEN_OMNI_MS, why: 'Zen free funguje jen přímo v OpenCode' };
   if (SIGNUP_WALL_RE.test(w)) return { ms: COOL_SIGNUP_MS, why: 'limit anonymního účtu (vyžaduje přihlášení)' };
   if (NO_TOOLS_RE.test(w)) return { ms: COOL_ERROR_MS, why: 'model nepodporuje nástroje' };
+  if (/^gemini\//i.test(model) && /^HTTP 429/.test(w) && MINUTE_RE.test(w)) return { ms: COOL_MINUTE_MS, why: 'limit za minutu' };
+  if (DEMAND_RE.test(w)) return { ms: COOL_DEMAND_MS, why: 'chvilkový nápor' };
   if (/^HTTP 429|^HTTP 529|rate.?limit|limit exceeded|daily limit|cooling down|cooldown|quota/i.test(w)) return { ms: COOL_LIMIT_MS, why: 'limit poskytovatele' };
   if (/^bez odpovědi/.test(w)) return { ms: COOL_HANG_MS, why: 'nezačal odpovídat' };
   if (/^uvažování přes limit/.test(w)) return { ms: COOL_HANG_MS, why: 'uvažování přes limit' };
@@ -207,7 +213,7 @@ const HEDGE_MAX_MS = 6000;
 // ještě za svých 3–7 s. Zkrácení tahu na 4 s start náhradníka posune dřív o 3 s (druhý tah o 6 s). Rychlí
 // vítězové obou běhů odpovídali pod 3,8 s → na rychlých krocích se neodešle žádný dotaz navíc.
 const ESCALATE_MS = 4000;
-const ESCALATE_MAX = 3;
+const ESCALATE_MAX = 3; const SPARE_MAX = 3; const SPARE_MS = 3 * 60000; const SPARE_AGAIN_MS = 8000; // odložené modely, když zbyl jen mlčící: nejvýš 3, s pauzou do 3 min, téhož znovu po 8 s
 // Druhá vlna závodu (TASK 10. 12., A2): když všech n + náhradníků selže, combo zkouší modely po jednom – u
 // uživatele medián 98 s na takový krok (až 45 s na model; 36 pádů na combo = 31 % času modelů). Místo toho se
 // najednou nechá závodit WAVE2_N modelů hlouběji v tierlistu (jiní poskytovatelé, které první vlna nebrala) a
@@ -942,7 +948,7 @@ function createRaceProxy(o) {
     saveMemo();
   };
 
-  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, preferHead = false, bandOf = () => 0, smallFor = isSmall, taskSkill = null, kept = false) => {
+  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, preferHead = false, bandOf = () => 0, smallFor = isSmall, taskSkill = null, kept = false, spare = () => []) => {
     const t0 = tr ? tr.t : Date.now();
     const runners = [];
     const reserve = pool.slice(n);
@@ -966,6 +972,13 @@ function createRaceProxy(o) {
     const hasLiveApi = () => runners.some((x) => !x.failed && !String(x.model).startsWith('webai/')) || pending.some(([m]) => !String(m).startsWith('webai/'));
     const escalate = () => {
       escTimer = null;
+      // Zbyl jen model, který mlčí: zkusit ty, které jsou v krátké pauze (limit za minutu, nápor), místo čekání do 45 s.
+      // Skutečný krok 25. 12.: všichni ostatní odmítli do 2 s a na jediný zaseknutý model se čekalo 42 s.
+      if (!committed && !finished && !emitted.size && !reserve.length && !pending.length && escalated < ESCALATE_MAX + SPARE_MAX) {
+        const m = spare().find((x) => !runners.some((r) => r.model === x && (!r.failed || Date.now() - r.tEnd < (o.spareAgainMs ?? SPARE_AGAIN_MS))));
+        if (m) { escalated++; tried.push(m); log(`závod: ${Math.round((Date.now() - t0) / 1000)} s bez odpovědi, zbyl jen mlčící → zkouším odložený ${m}`, { model: m }); launch(m, pool.length + escalated).esc = true; }
+        escTimer = setTimeout(escalate, ESCALATE); return; // odložený se může hodit i o pár vteřin později
+      }
       if (committed || finished || emitted.size || (!reserve.length && !(saveScarce && pending.length)) || escalated >= ESCALATE_MAX) return;
       // Nespouštět těžký Web AI prohlížeč, dokud ještě běží živý API model (Web AI nastoupí hned, jakmile selže poslední API model).
       if (!pending.length && String(reserve[0] || '').startsWith('webai/') && hasLiveApi()) return;
@@ -1178,7 +1191,7 @@ function createRaceProxy(o) {
         // webu nedržel striktní formát) a prompt-too-long (služba odmítla délku promptu – 413/400 s hláškou)
         // nejsou vina služby → službu nepauzujeme (vina je v promptu/odpovědi, ne ve službě).
         const noCool = /^webai (blocked-secret|tool-format|prompt-too-long)/.test(String(why || ''));
-        const spec = coolSpec(why, r.resetMs);
+        const spec = coolSpec(why, r.resetMs, r.model);
         const quota = !!(r.status === 429 || r.resetMs || /^HTTP 429\b/.test(why));
         if (quota) lag.delete(r.model);
         if (/^bez odpovědi/.test(String(why || ''))) hear(r.model, Date.now() - r.tStart, false);
@@ -1572,7 +1585,8 @@ function createRaceProxy(o) {
       const tr = o.onCall && body && typeof body === 'object' ? newTrace(req, body, !!tools) : null;
       if (!pool.length || (pool.length < 2 && !webaiEntries.length) || (!o.target() && !webaiEntries.length)) return forward(req, res, raw, tr, !!(body && Array.isArray(body.messages)));
       if (tr && taskSkill) tr.skill = taskSkill;
-      race(req, res, body, pool, nRace, tr, conv, inputTokens, preferHead, bandOf, smallFor, taskSkill, kept);
+      race(req, res, body, pool, nRace, tr, conv, inputTokens, preferHead, bandOf, smallFor, taskSkill, kept,
+        () => cand.filter((m) => { const c = cool.get(m), k = classOf(m); return c && c.until > Date.now() && c.until - Date.now() <= SPARE_MS && !(k && (coolClass.get(k) || 0) > Date.now()) && !(tools && isNoTools(m)) && len < Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity); }).sort((a, b) => cool.get(a).until - cool.get(b).until));
     });
   });
   return {

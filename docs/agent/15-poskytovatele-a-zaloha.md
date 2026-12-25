@@ -589,7 +589,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 
 ### 6.5 Shrnutí historie bez modelu (`src/localSummary.js`)
 
-Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:559` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1397` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
+Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:566` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1404` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
 
 **Rozpoznání:** aspoň 2 zprávy, žádné nástroje, v prvních 400 znacích první zprávy `You are a context summarization agent` (`src/localSummary.js:32` «function isSummaryRequest(body) {»).
 
@@ -843,7 +843,7 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `CZEK_RACE_PORT` | port závodní proxy (testy; výchozí 20139) | `src/main.js:397` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 2013» |
 | `ZDARMA_LIST_WAIT_MS` | čekání registru na pomalého poskytovatele (2500 ms) | `src/agent.js:28` «process.env.ZDARMA_LIST_WAIT_MS» |
 | `<ID>_API_KEY` | klíč poskytovatele, když není v nastavení | `src/agent.js:42` «${p.id.toUpperCase()}_API_KEY» |
-| `ZDARMA_SUMMARY=model` | shrnutí historie dělá model | `src/race.js:559` «process.env.ZDARMA_SUMMARY !== 'model'» |
+| `ZDARMA_SUMMARY=model` | shrnutí historie dělá model | `src/race.js:566` «process.env.ZDARMA_SUMMARY !== 'model'» |
 | `CZEK_LESSONS=0` | bez poučení a bez snížené úrovně přemýšlení | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |
 | `CZEK_EVIDENCE_FILE` | jiný soubor měření pro `PROVEN` | `src/evidence.js:228` «process.env.CZEK_EVIDENCE_FILE» |
 | `CZEK_KEYS_FILE`, `--keys-file=` | cesta k souboru klíčů | `src/main.js:3382` «process.env.CZEK_KEYS_FILE» |

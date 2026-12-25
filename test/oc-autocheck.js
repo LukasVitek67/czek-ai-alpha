@@ -22,7 +22,7 @@ try { execFileSync('cargo', ['--version'], { stdio: 'ignore', windowsHide: true 
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache') });
   delete env.OPENCODE_CONFIG_DIR;
   const guardLog = path.join(base, 'guard.jsonl');
-  env.CZEK_GUARD_LOG = guardLog;
+  env.CZEK_GUARD_LOG = guardLog; env.CZEK_FINISH_REVIEW = '0'; // kontrola proti zadání by falešnému modelu ubrala krok z další relace
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME;
   process.env.XDG_DATA_HOME = env.XDG_DATA_HOME;
   delete process.env.OPENCODE_CONFIG_DIR;

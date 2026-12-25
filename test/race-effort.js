@@ -31,6 +31,7 @@ async function lab(answer, pool, opts) {
   return { step, logs, end: async () => { up.closeAllConnections(); up.close(); await px.close(); } };
 }
 (async () => {
+  const realNow = Date.now; let shift = 0;
   const effort = (m) => ({ 'm/dlouhy': 1.3, 'm/bystry': 0.3 })[m] ?? null;
   let l = await lab({ 'm/dlouhy': 20, 'm/bystry': 20 }, ['m/dlouhy', 'm/bystry'], { effort }); assert.strictEqual((await l.step('a')).lead, 'm/bystry', 'míň kroků vede'); await l.end();
   l = await lab({ 'm/dlouhy': 20, 'm/bystry': 20 }, ['m/dlouhy', 'm/bystry'], { effort, qualityFirst: () => false, hedgeMs: 300 }); assert.strictEqual((await l.step('a')).lead, 'm/dlouhy', 'jen v Max a Code'); await l.end();
@@ -42,8 +43,12 @@ async function lab(answer, pool, opts) {
   // bystrý, který se teď neozývá včas: vede jen, dokud se to vyplatí, pak ho vystřídá pohotový (měří se i zrušené starty)
   l = await lab({ 'm/bystry': 4000, 'm/dlouhy': 20 }, ['m/bystry', 'm/dlouhy'], { effort }); const leads = []; for (let i = 0; i < 7; i++) leads.push((await l.step('v' + i)).lead);
   assert.strictEqual(leads[0], 'm/bystry'); assert.strictEqual(leads.at(-1), 'm/dlouhy', leads.join()); await l.end();
+  // jeden chat vede jeden model: podobně rychlí se nestřídají, výpadek vedení předá a návrat ho nebere zpátky
+  { const speed2 = { 'm/a': 60, 'm/b': 60, 'm/c': 60 }, three = ['m/a', 'm/b', 'm/c']; l = await lab(speed2, three, { effort: same, qualityHeadStartMs: 100, candidates: () => Object.assign([...three], { racers: 3 }) }); const lead = [], chat = async () => { const s = await l.step('pořád tenhle úkol'); lead.push(s.lead + '/' + s.started.length); };
+    for (let i = 0; i < 3; i++) await chat(); speed2['m/a'] = 'Rate limit exceeded'; await chat(); speed2['m/a'] = 5; shift += 120000; for (let i = 0; i < 3; i++) await chat();
+    assert.deepStrictEqual(lead.slice(0, 3), ['m/a/1', 'm/a/1', 'm/a/1'], lead.join()); assert.match(lead[3], /^m\/a\//); const next = lead[4]; assert.match(next, /^m\/[bc]\/1$/, lead.join()); assert.deepStrictEqual(lead.slice(4), [next, next, next], lead.join()); await l.end(); }
   // plný zdroj: i po mnoha odmítnutích za sebou nejvýš 10 min; opravdový limit roste dál
-  const realNow = Date.now; let shift = 0; Date.now = () => realNow() + shift;
+  Date.now = () => realNow() + shift;
   for (const [text, max] of [['[429]: Provider returned error', 10], ['Rate limit exceeded', 1e9]]) {
     l = await lab({ 'm/plny': text, 'm/ok': 5 }, ['m/plny', 'm/ok'], { effort: () => null }); for (let i = 0; i < 7; i++) { await l.step('z' + i); shift += 3 * 3600000; }
     const longest = Math.max(0, ...l.logs.map(([, d]) => (d?.model === 'm/plny' && d.ms) || 0)) / 60000; if (max === 10) assert.ok(longest <= 10 && longest > 2, `pauza ${longest} min`); else assert.ok(longest > 60, `skutečný limit roste: ${longest} min`); await l.end();

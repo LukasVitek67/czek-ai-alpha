@@ -14,7 +14,7 @@ Každý model sám, stejné zadání, stejný agent: `BENCH_FIXTURE=repo|feature
 | flint-v1.1 (Kilo) | 20/29, vypršel čas po 8 krocích | | |
 | codestral-2508 (Mistral) | 20/29, skončil po jednom příkazu | | |
 
-- **Nemotron 3 Ultra** od rána vrací 404 u NVIDIE, OpenRouteru i Kila. Ve skutečných chatech do 24. 12. vyhrával nejvíc kroků.
+- **Nemotron 3 Ultra** od rána u NVIDIE a OpenRouteru vrací 404 a u Kila neodpověděl (po 39 s prázdná odpověď). Ve skutečných chatech do 24. 12. vyhrával nejvíc kroků.
 - **particle-1** je nejlepší, ale Kilo ho pustí jen občas: 18 z 26 dotazů odmítlo do půl sekundy.
 - **Gemini Flash-Lite** narazí na 250 000 tokenů za minutu; s 25–40 tisíci na krok to je 6–10 kroků za minutu. Každý ušetřený krok je znát.
 - **Jedna úprava na krok:** Flash-Lite a Lightning posílaly každou úpravu zvlášť, až 9 zbytečných kroků na úlohu. Proto `edit_many` (`src/editMany.js`).

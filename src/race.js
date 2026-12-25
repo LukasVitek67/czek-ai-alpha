@@ -499,6 +499,8 @@ function createRaceProxy(o) {
   // Čekání na první slovo z posledních startů včetně zrušených: kdo se do zrušení neozval, čekal by aspoň tak dlouho.
   // Medián jen z odpovědí tohle neviděl: qwen4 u NVIDIE 25. 12. dopoledne vedl kroky dál, i když z 18 startů odpověděl 3×.
   const waitOf = (m) => { const h = heard.get(m), r = h && Date.now() - (h.at || 0) < HEARD_FRESH_MS ? h.r : []; return (3000 + r.reduce((a, [ms]) => a + ms, 0)) / (1 + r.reduce((a, [, ok]) => a + ok, 0)); };
+  const provenAgent = o.provenAgent || ((m) => require('./providers').PROVEN.test(m)); // zvládl skutečné úlohy agenta (src/model-evidence.json)
+  const KEEP_RATIO = 2.5; // vedoucí konverzace končí, až když by ho jiný dokončil víc než 2,5× dřív
   const taskCost = (m) => { const e = effortOf(m); return e == null ? null : e * (waitOf(m) + 2000); };
   const heard = new Map(); // model → { r: [[čekal ms, 1 = ozval se], …], until, k = kolikrát po sobě odložen }
   const MUTE = process.env.ZDARMA_RACE_MUTE !== '0';
@@ -940,7 +942,7 @@ function createRaceProxy(o) {
     saveMemo();
   };
 
-  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, preferHead = false, bandOf = () => 0, smallFor = isSmall, taskSkill = null) => {
+  const race = (req, res, body, pool, n, tr = null, conv = null, inputTokens = 0, preferHead = false, bandOf = () => 0, smallFor = isSmall, taskSkill = null, kept = false) => {
     const t0 = tr ? tr.t : Date.now();
     const runners = [];
     const reserve = pool.slice(n);
@@ -1251,7 +1253,7 @@ function createRaceProxy(o) {
       },
       onBroken: (r) => { cool.set(r.model, { until: Date.now() + COOL_ERROR_MS, why: 'přerušil odpověď' }); log(`závod: ${r.model} přerušil odpověď`, { model: r.model }); decide(); },
     };
-    const hedge = n >= 2 ? (preferHead ? Math.min(1500, Math.max(0, o.qualityHeadStartMs ?? 1500)) : hedgeFor(pool[0])) : 0;
+    const hedge = n >= 2 ? (kept ? Math.max(o.qualityHeadStartMs ?? 1500, hedgeFor(pool[0])) : preferHead ? Math.min(1500, Math.max(0, o.qualityHeadStartMs ?? 1500)) : hedgeFor(pool[0])) : 0;
     const rs = RESCUE && conv ? rescue.get(conv) : null;
     if (rs && Date.now() - rs.at > STICKY_MS) rescue.delete(conv);
     else if (rs && pool.indexOf(rs.model) > 0 && !cooling(rs.model) && avoid.get(conv)?.model !== rs.model) rescuer = rs.model;
@@ -1460,7 +1462,7 @@ function createRaceProxy(o) {
       // Co uživatel právě dělá → které modely mají přednost (src/modelSkills.js). Jmenovitě zvolený model se nemění.
       const taskSkill = canRace && !united ? skills.skill(body.messages) : null;
       // malý jen podle jména; v oboru (nebo celkově), kde změřeně patří k nejlepším, se za malý nepočítá
-      const smallFor = (m) => isSmall(m) && !(taskSkill ? skills.proven(m, taskSkill) : skills.proven(m));
+      const smallFor = (m) => isSmall(m) && !(taskSkill ? skills.proven(m, taskSkill) : skills.proven(m)) && !provenAgent(m);
       const bandOf = taskSkill ? (m) => skills.band(m, taskSkill) : () => 0;
       const cand = canRace ? (o.candidates(String(body.model || ''), n + RESERVE, n, inputTokens, taskSkill) || []) : [];
       // cand.racers (OmniRoute.raceCandidates) = kolik prvních smí závodit (spolehliví); další jen náhradníci
@@ -1541,6 +1543,18 @@ function createRaceProxy(o) {
       pool = pool.filter((m) => !lagging(m));
       if (taskSkill) pool = skills.order(pool, taskSkill, (m) => m);
       if (strongOnly(body) && pool.some((m) => !smallFor(m))) pool = [...pool.filter((m) => !smallFor(m)), ...pool.filter(smallFor)];
+      // Max a Code: konverzaci vede model, který udělal minulý krok, dokud odpovídá a ostatní nejsou na úkol zjevně lepší.
+      // Když 25. 12. rozhodovala u každého kroku jen rychlost, střídaly se v jednom chatu Flash-Lite a qwen4 a přepisovaly
+      // si práci: 89 kroků a 12 z 15 testů; sám ji každý z nich zvládl na 15 z 15 za 7 a 11 kroků. Vedoucí proto dostane
+      // náskok podle toho, jak rychle obvykle odpovídá (hedgeFor), ne pevných 1,5 s. ZDARMA_RACE_KEEP=0 vypne.
+      let kept = false;
+      if (qualityFirst && st && sticky.get(conv) === st && st.model !== avm && pool.includes(st.model) && process.env.ZDARMA_RACE_KEEP !== '0'
+        && !(strongOnly(body) && smallFor(st.model) && pool.some((m) => !smallFor(m))) && bandOf(st.model) <= bandOf(pool[0]) + 1
+        && (!scarce(st.model) || scarce(pool[0])) // s malým denním limitem zachraňuje, ale nevede
+        && !(recovered && (taskCost(st.model) == null || taskCost(pool[0]) == null))) { // nezměřené: po obnovení limitu se vrací první v pořadí
+        const price = (m) => taskCost(m) ?? 2 * (waitOf(m) + 2000); // nezměřený model: jako by potřeboval dvakrát tolik kroků
+        if (price(st.model) <= KEEP_RATIO * Math.min(...pool.slice(0, n).map(price))) { kept = true; pool = [st.model, ...pool.filter((m) => m !== st.model)]; stats.sticky++; }
+      }
       pool = [...pool, ...quiet];
       // webai/<služba> (použití 3) se přidá za modely = nejnižší priorita: modely odpoví první, web AI přebírá až
       // když modely vypadnou (náhradníci v race(); u nástrojových kroků jen striktní formát TOOL: → tool_calls).
@@ -1558,7 +1572,7 @@ function createRaceProxy(o) {
       const tr = o.onCall && body && typeof body === 'object' ? newTrace(req, body, !!tools) : null;
       if (!pool.length || (pool.length < 2 && !webaiEntries.length) || (!o.target() && !webaiEntries.length)) return forward(req, res, raw, tr, !!(body && Array.isArray(body.messages)));
       if (tr && taskSkill) tr.skill = taskSkill;
-      race(req, res, body, pool, nRace, tr, conv, inputTokens, preferHead, bandOf, smallFor, taskSkill);
+      race(req, res, body, pool, nRace, tr, conv, inputTokens, preferHead, bandOf, smallFor, taskSkill, kept);
     });
   });
   return {

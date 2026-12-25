@@ -65,6 +65,11 @@ const up = http.createServer((req, res) => { let raw = ''; req.on('data', (c) =>
   delay['p/weber'] = 5000; const t = Date.now();
   assert.strictEqual(await ask('Udělej web pro muzeum'), 'q/coder'); assert.ok(Date.now() - t < 2500, 'čekání má strop');
   assert.deepStrictEqual(seen.slice(0, 3), ['web', 'code', null]);
+  // lepší v oboru, který se nikdy nestihne ozvat (weby 25. 12. 2026): čeká se na něj jen, dokud to není poznat
+  { const slow = createRaceProxy({ target: () => `http://127.0.0.1:${up.address().port}`, n: () => 2, graceMs: 50, graceSkillMs: 900, skillWaitMs: 3300, hedgeMs: 0, firstOutputMs: 3000, candidates: (m, t, r, tok, sk) => S.order(['q/coder', 'p/weber'], sk, (x) => x) });
+    const su = await slow.listen(0), go = async (i) => { const t0 = Date.now(); const m = /od (\S+?)"/.exec(await (await fetch(su + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'zdarma-max', stream: true, tools: [{ type: 'function', function: { name: 'read', parameters: { type: 'object' } } }], messages: [u('Udělej web pro galerii ' + i)] }) })).text())[1]; return [m, Date.now() - t0]; };
+    const first = await go(1), second = await go(2); assert.deepStrictEqual([first[0], second[0]], ['q/coder', 'q/coder']); assert.ok(first[1] > 700, 'neznámý dostane šanci: ' + first[1]); assert.ok(second[1] < 500, 'podruhé se nečeká: ' + second[1]);
+    slow.close(); }
   // první vlna celá selže → i druhá vlna se ptá podle oboru
   const asked = [], dead = http.createServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(500); res.end('{}'); }); });
   await new Promise((r) => dead.listen(0, '127.0.0.1', r));

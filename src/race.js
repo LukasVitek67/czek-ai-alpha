@@ -1210,7 +1210,9 @@ function createRaceProxy(o) {
         // Čekat má cenu jen na toho, kdo se v závodě ozývá, a nejvýš do doby, kdy to obvykle stihne (p75 + 1 s; neměřený 5 s).
         // Dřív 12 s vždycky: 15× z 522 kroků, celkem 397 s, a čekalo se hlavně na modely, které nezačaly nikdy.
         const better = strongOnly(body) && smallFor(b.model) ? waiting.filter((x) => !smallFor(x.model) && !muted(x.model)) : [];
-        const skilled = waiting.filter((x) => bandOf(x.model) < bandOf(b.model) && !muted(x.model));
+        // Na lepšího v oboru jen když to podle posledních startů (i zrušených) do GRACE_SKILL_MS stihne. Weby 25. 12. 2026: Flash-Lite
+        // měl krok za 1,2 s, čekalo se další 3 s na glyph-cluster, kterému odpověď trvá 15–18 s, a tak v každém kroku.
+        const skilled = waiting.filter((x) => bandOf(x.model) < bandOf(b.model) && !muted(x.model) && waitOf(x.model) <= (o.skillWaitMs ?? GRACE_SKILL_MS));
         const holdSmall = better.length > 0; const holdSkill = skilled.length > 0;
         const hope = (x) => { const h = (ttftHist.get(x.model) || []).slice().sort((p, q) => p - q); return (h.length < 3 ? 5000 : h[Math.floor(h.length * 0.75)]) + 1000 - (Date.now() - x.tStart); };
         const until = (list, max) => Math.min(max, Math.max(1500, ...list.map(hope)));

@@ -532,7 +532,7 @@ existuje `ctx.directory` a relace není podagent (`session.get().parentID`). Po 
 - `sig === w.last`: totéž vložení a log `webcheck-stop`, konec.
 - Jinak `w.last = sig`, `w.rounds++`, `text = webText(pages, w.rounds)`, zápis do `guardSent`, `sendPrompt` (bez zpoždění); model jen když je `la.providerID` i `la.modelID`, `agent` když je.
 
-Chyba se zapíše jako `webcheck-error`. Text (`src/guard/webcheck.mjs:345` «export const webText = (pages, round) =>»), `WEB_PREFIX` = `czek-ai opened your page in a real browser`: «czek-ai opened your page in a real browser and clicked through it. These things do not work:\n<soubor>\n- <problém>\n…\n\nFix the causes in the files, then finish with a short message in the user's language. The page is checked again when you finish.» Při `round >= 3` se přidá « This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.».
+Chyba se zapíše jako `webcheck-error`. Text (`src/guard/webcheck.mjs:349` «export const webText = (pages, round) =>»), `WEB_PREFIX` = `czek-ai opened your page in a real browser`: «czek-ai opened your page in a real browser and clicked through it. These things do not work:\n<soubor>\n- <problém>\n…\n\nFix the causes in the files, then finish with a short message in the user's language. The page is checked again when you finish.» Při `round >= 3` se přidá « This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.».
 
 ### 10d. Výsledek `scheduleRetryResume` (čekání po přetížení)
 

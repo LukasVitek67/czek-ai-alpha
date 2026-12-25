@@ -589,7 +589,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 
 ### 6.5 Shrnutí historie bez modelu (`src/localSummary.js`)
 
-Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:604` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1465` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
+Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:604` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1467` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
 
 **Rozpoznání:** aspoň 2 zprávy, žádné nástroje, v prvních 400 znacích první zprávy `You are a context summarization agent` (`src/localSummary.js:32` «function isSummaryRequest(body) {»).
 

@@ -40,3 +40,13 @@ Co běhy zdržovalo (záznam závodu a volání OmniRoute, krok po kroku):
 - **Gemini neviděl část historie.** OmniRoute z ní vynechá volání bez podpisu: druhé a další v kroku, rozepsané úpravy z `edit_many` a všechno, co udělal jiný model. Na zachyceném dotazu poslal 3.1 Flash-Lite hotové úpravy znovu v 7 z 9 pokusů, po opravě v 0 ze 7. Který z předchozích příkazů dopadl nejlépe, nevěděl ani jednou ze 6, po opravě vždycky.
 - **Smyčka v odpovědi.** Codestral psal 160 s dokola stejné ukázky kódu (84 000 znaků). Hlídač znal jen opakování do 80 znaků, teď pozná i dlouhý blok, tuhle smyčku po 6 000 znacích. Na 3 083 běžných souborech žádný planý poplach.
 - **„Oprav chybu“ vedly neměřené modely.** Obor kód se řadil podle jednorázových testů algoritmů, ve kterých jsou Flash-Lite a qwen4 slabé, a první místa měly modely, které skoro neodpovídají.
+
+## Bez klíče od Googlu
+
+Vede Nemotron 3.5 Super VL přes Kilo. Oprava chyb 8/8 za 79 a 59 s. Nová funkce napřed jen 9/15: na pracující model se čekalo 80 s a krok pak dostal codestral, který měl odpověď dřív, moduly rozbil a napsal, že všechny testy prošly. Po opravě 15/15 za 95 s:
+
+- na ověřený model, který píše, se proti neověřenému čeká až 150 s (`WORK_WEAK_MS`);
+- model, který sám na úlohách pokaždé selhal, je v Max a Code až poslední (`PROVEN.failed` v `src/evidence.js`);
+- s neprošlými testy hlídač agenta nenechá skončit a zadání „dokonči…“, „doplň…“ nebo „změň…“ konečně bere jako úkol (`src/guard/ask.mjs`).
+
+Velká úloha změřená není: po třech bězích došel hodinový limit Kila (200 dotazů na IP adresu) a dál odpovídaly jen slabé modely. Bez vlastního klíče je to skutečné omezení, ne chyba měření.

@@ -47,11 +47,14 @@ Do NOT use it when: you want to read a specific known file (use Read/Glob — fa
   // IT 8: zbývající verbose popisy (naměřeno 11. 12. v dumpu prvního dotazu): edit 1 369, read 1 158,
   // clone_site 924, webfetch 750, grep 657, write 623, glob 517, skill 399 znaků. Stejná provozní sémantika,
   // jen bez opakování a verbose odstavců. clone_site je náš nástroj – marker je naše vlastní první věta.
+  // edit a write 25. 12. 2026: OpenCode v popisu tvrdí, že úprava bez předchozího Read selže. Od 1.19 to neplatí (edit.ts,
+  // write.ts nic takového nehlídají) a slabší modely kvůli té větě četly znovu soubor, který už viděly přes read_many:
+  // Gemini 3.5 Flash-Lite v jedné úloze pětkrát „read, edit, read, edit“ = pět kroků navíc.
   edit: {
     marker: 'Performs exact string replacements in files.',
     text: `Performs exact string replacements in files.
 
-- Read the file with \`Read\` first in the conversation — editing without reading it fails.
+- You must have seen the exact text earlier in this conversation; output of read, read_many, grep or cat all count. Never read a file again just because you are about to edit it.
 - When matching text from Read output, preserve exact indentation (tabs/spaces) as it appears AFTER the \`N: \` line-number prefix; never include the prefix in oldString/newString.
 - Prefer editing existing files; never write new files unless explicitly required. No emojis unless asked.
 - The edit FAILS when \`oldString\` is not found ("oldString not found in content"), or when it matches multiple times ("Found multiple matches for oldString") — then add surrounding lines to make the match unique, or use \`replaceAll\` (also for renaming a string across the file).`,
@@ -80,7 +83,7 @@ Do NOT use it when: you want to read a specific known file (use Read/Glob — fa
     marker: 'Writes a file to the local filesystem.',
     text: `Writes a file to the local filesystem.
 
-- Overwrites the existing file if there is one at the path. If the file exists you MUST \`Read\` it first — writing without reading fails.
+- Overwrites the existing file if there is one at the path. Before you replace an existing file, you must have seen its content once (read, read_many or cat). Do not read it again if you already have.
 - Prefer editing existing files; never write new files unless explicitly required.
 - Never proactively create documentation (*.md) or README files — only when explicitly requested. No emojis unless asked.`,
   },

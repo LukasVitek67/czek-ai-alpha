@@ -959,7 +959,7 @@ czek-guard: <n> messages in a row with a single edit. If you already know the ne
 ```text
 Performs exact string replacements in files.
 
-- Read the file with `Read` first in the conversation — editing without reading it fails.
+- You must have seen the exact text earlier in this conversation; output of read, read_many, grep or cat all count. Never read a file again just because you are about to edit it.
 - When matching text from Read output, preserve exact indentation (tabs/spaces) as it appears AFTER the `N: ` line-number prefix; never include the prefix in oldString/newString.
 - Prefer editing existing files; never write new files unless explicitly required. No emojis unless asked.
 - The edit FAILS when `oldString` is not found ("oldString not found in content"), or when it matches multiple times ("Found multiple matches for oldString") — then add surrounding lines to make the match unique, or use `replaceAll` (also for renaming a string across the file).
@@ -985,7 +985,7 @@ Performs exact string replacements in files.
 ```text
 Writes a file to the local filesystem.
 
-- Overwrites the existing file if there is one at the path. If the file exists you MUST `Read` it first — writing without reading fails.
+- Overwrites the existing file if there is one at the path. Before you replace an existing file, you must have seen its content once (read, read_many or cat). Do not read it again if you already have.
 - Prefer editing existing files; never write new files unless explicitly required.
 - Never proactively create documentation (*.md) or README files — only when explicitly requested. No emojis unless asked.
 ```

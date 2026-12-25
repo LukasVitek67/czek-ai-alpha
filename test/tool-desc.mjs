@@ -31,11 +31,11 @@ for (const k of ['subagent_type', 'task_id', 'Read/Glob', 'Grep', 'concurren', '
 
 // IT 8: edit/read/grep/glob/write/webfetch/skill/clone_site – stejná sémantika, balast pryč
 const it8 = {
-  edit: { marker: 'Performs exact string replacements in files.', keys: ['Read', 'indentation', 'line-number prefix', 'oldString', 'replaceAll', 'FAILS', 'never write new files', 'emojis'] },
+  edit: { marker: 'Performs exact string replacements in files.', keys: ['read_many', 'indentation', 'line-number prefix', 'oldString', 'replaceAll', 'FAILS', 'never write new files', 'emojis'] },
   read: { marker: 'Read a file or directory from the local filesystem.', keys: ['absolute', '2000 lines', 'offset', '1-indexed', 'truncated', 'Grep', 'Glob', 'read_many', 'PDFs'] },
   grep: { marker: '- Fast content search tool that works with any codebase size', keys: ['regular expressions', 'include', 'line numbers', 'rg', 'Task tool'] },
   glob: { marker: '- Fast file pattern matching tool that works with any codebase size', keys: ['**/*.js', 'file paths', 'name patterns', 'Task tool'] },
-  write: { marker: 'Writes a file to the local filesystem.', keys: ['Overwrites', 'Read', 'editing existing files', 'README', 'emojis'] },
+  write: { marker: 'Writes a file to the local filesystem.', keys: ['Overwrites', 'read_many', 'editing existing files', 'README', 'emojis'] },
   webfetch: { marker: '- Fetches content from a specified URL', keys: ['markdown', 'text', 'html', 'HTTPS', 'read-only', 'summarized'] },
   skill: { marker: 'Load a specialized skill when the task at hand matches', keys: ['system prompt', 'instructions', 'resources'] },
   clone_site: { marker: 'Make a faithful local copy of a live website to use as a design reference', keys: ['.czek/clone', 'desktop.png', 'mobile.png', 'design.json', 'offline/index.html', 'Chrome/Edge', 'CSS variables'] },

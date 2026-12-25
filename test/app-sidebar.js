@@ -61,8 +61,10 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
     console.log('video:', JSON.stringify(where));
     assert.ok(where.video[0] >= where.panel[0] && where.video[2] <= where.panel[2] && where.video[3] <= where.panel[3], 'video leží uvnitř pravého panelu');
     // otevřít levý panel a vyfotit
-    if (!(await ev(`!!document.querySelector('[data-component="sidebar-nav-desktop"][data-czek-open]')`))) await ev('document.elementFromPoint(31, 26).closest("button").click()');
-    await until(`!!document.querySelector('[data-component="sidebar-nav-desktop"][data-czek-open]')`, 'levý panel', 20);
+    // v okně užším než 1024 px (i zvětšení Windows 150 %) otevírá totéž tlačítko mobilní podobu panelu
+    const OPEN = `[...document.querySelectorAll('[data-component="sidebar-nav-desktop"][data-czek-open], [data-component="sidebar-nav-mobile"][data-czek-open]')].some((n) => { const r = n.getBoundingClientRect(); return r.width > 150 && r.left >= 0 && getComputedStyle(n).visibility !== 'hidden'; })`;
+    if (!(await ev(OPEN))) await ev('document.elementFromPoint(31, 26).closest("button").click()');
+    await until(OPEN, 'levý panel', 20);
     await wait(1500);
     await cdp.shot(CDP, OC, path.join(shots, 'sidebar-left.png')).catch(() => {});
     console.log('app-sidebar OK, snímek', path.join(shots, 'sidebar.png'));

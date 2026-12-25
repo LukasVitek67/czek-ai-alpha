@@ -31,6 +31,11 @@ const body = J({ edits: [E(1), E(2), { filePath: 'novy.js', content: 'ř' }] }),
   const r = run([ev(tc(0, 'a', 'read', '{"filePath":"x"}')), ev(tc(1, 'b', NAME, body)), ev(tc(2, 'c', 'bash', '{"command":')), ev(tc(2, null, null, '"npm test"}')), ev(tc(3, 'd', NAME, J({ edits: [E(9)] })), 'tool_calls')]);
   assert.deepStrictEqual(r.calls.map((c) => c[0]), ['read', 'edit', 'edit', 'write', 'bash', 'edit']); assert.strictEqual(r.calls[4][1].command, 'npm test'); assert.strictEqual(new Set(r.calls.map((c) => c[2])).size, 6, 'každé volání má vlastní id');
 }
+{ // edit s polem úprav (popletený nástroj) se rozepíše, obyčejný edit po kouscích zůstane jedním voláním se stejnými argumenty
+  const r = run([ev(tc(0, 'a', 'edit', body)), ev({}, 'tool_calls')]); assert.deepStrictEqual(r.calls.map((c) => c[0]), ['edit', 'edit', 'write']);
+  const one = J(E(5)), p = run([ev(tc(0, 'z', 'edit', '')), ev(tc(0, null, null, one.slice(0, 9))), ev(tc(0, null, null, one.slice(9))), ev(tc(1, 'y', 'bash', '{"command":"ls"}')), ev({}, 'tool_calls')]); assert.deepStrictEqual(p.calls.map((c) => [c[0], c[2]]), [['edit', 'z'], ['bash', 'y']]); assert.deepStrictEqual(p.calls[0][1], E(5));
+  assert.deepStrictEqual(toCalls(J({ file_path: 'x.js', edits: [{ old_string: 'a', new_string: 'b' }, { old_string: 'c', new_string: 'd' }] })).map((c) => c.args.filePath), ['x.js', 'x.js'], 'tvar MultiEdit');
+}
 assert.deepStrictEqual(run([ev(tc(0, 'a', NAME, body)), 'data: [DONE]\n\n']).calls.length, 3, 'proud bez finish_reason'); assert.strictEqual(run([ev(tc(0, 'a', NAME, '{"edits":[]}')), ev({}, 'tool_calls')]).calls[0][0], 'edit', 'nic použitelného → OpenCode ohlásí chybu');
 { const x = new Expander(), keep = [ev({ content: 'ahoj' }), ev(tc(0, 'a', 'bash', '{}')), ': ping\n\n', ev({}, 'stop'), 'data: [DONE]\n\n']; for (const e of keep) assert.strictEqual(x.feed(e), e, 'co se netýká edit_many, projde beze změny'); }
 

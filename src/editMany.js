@@ -55,9 +55,9 @@ function toCalls(raw) {
   for (let k = 0; k < 2 && typeof j === 'string'; k++) { try { j = JSON.parse(j); } catch { j = whole(j); } }
   let list = Array.isArray(j) ? j : j?.edits ?? j?.changes ?? (j?.filePath || j?.file_path ? [j] : []);
   if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = whole(list); } }
-  const out = [];
+  const out = [], pathOf = (e) => e?.filePath ?? e?.file_path ?? e?.path ?? e?.file, common = pathOf(j); // soubor jednou nahoře = tvar nástroje MultiEdit
   for (const e of (Array.isArray(list) ? list : [list]).slice(0, MAX_EDITS)) {
-    const filePath = e?.filePath ?? e?.file_path ?? e?.path ?? e?.file; if (typeof filePath !== 'string' || !filePath) continue;
+    const filePath = pathOf(e) ?? common; if (typeof filePath !== 'string' || !filePath) continue;
     const oldString = e.oldString ?? e.old_string, newString = e.newString ?? e.new_string, content = e.content;
     if (typeof content === 'string' && !oldString) out.push({ name: 'write', args: { filePath, content } });
     else if (typeof oldString === 'string' && typeof newString === 'string') out.push({ name: 'edit', args: { filePath, oldString, newString, ...(e.replaceAll ?? e.replace_all ? { replaceAll: true } : {}) } });
@@ -71,6 +71,8 @@ class Expander {
   /** Rozepíše dokončené volání edit_many na jednotlivá. První si nechá id i další pole původního volání (podpis Gemini). */
   close() {
     const o = this.open; this.open = null; if (!o) return [];
+    // „edit“ s polem edits: model si nástroje popletl (skutečný běh 25. 12.); obyčejný edit projde beze změny
+    if (o.plain) { let j = null; try { j = JSON.parse(o.args); } catch {} if (!j || typeof j !== 'object' || j.oldString != null || !j.edits) return [{ ...o.first, index: this.next++, function: { ...o.first.function, arguments: o.args } }]; }
     const calls = toCalls(o.args), id = String(o.first.id || `call_${Date.now().toString(36)}`);
     this.onExpand(calls.length);
     if (!calls.length) return [{ ...o.first, index: this.next++, function: { ...o.first.function, name: 'edit', arguments: o.args || '{}' } }]; // OpenCode modelu napíše, co je špatně
@@ -89,7 +91,7 @@ class Expander {
       const i = tc.index ?? 0;
       if (this.open?.i === i && !(tc.id && this.open.first.id && tc.id !== this.open.first.id)) { this.open.args += tc.function?.arguments || ''; changed = true; for (const [k, v] of Object.entries(tc)) if (!/^(?:index|id|type|function)$/.test(k)) this.open.first[k] = v; continue; }
       if (this.open) { out.push(...this.close()); changed = true; } // začalo další volání → předchozí je celé
-      if (nameOf(tc) === NAME) { this.open = { i, first: { ...tc }, args: tc.function.arguments || '' }; this.index.set(i, -1); changed = true; continue; }
+      if (nameOf(tc) === NAME || nameOf(tc) === 'edit') { this.open = { i, first: { ...tc }, args: tc.function.arguments || '', plain: nameOf(tc) === 'edit' }; this.index.set(i, -1); changed = true; continue; }
       if (nameOf(tc) || !this.index.has(i)) this.index.set(i, this.next++);
       const to = this.index.get(i); if (to !== i) changed = true; out.push({ ...tc, index: to });
     }

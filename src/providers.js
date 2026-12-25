@@ -106,7 +106,7 @@ const PROVIDERS = [
     baseUrl: 'https://text.pollinations.ai/openai',
     chatUrl: 'https://text.pollinations.ai/openai',
     needsKey: false,
-    keyUrl: 'https://auth.pollinations.ai',
+    keyUrl: 'https://pollinations.ai',
     note: 'Funguje bez klíče i registrace (anonymní tier). Pomalejší, menší modely – dobrá záloha.',
     headers: (key) => ({ ...bearer(key) }),
     async listModels(key) {
@@ -574,7 +574,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.airforce/v1',
     needsKey: true,
     keyUrl: 'https://api.airforce/signup/',
-    note: 'Brána s free plánem: Kimi K2.7 Code, GLM-4.7-Flash, Mistral Large 4, Llama Instant… Jen 1 požadavek/min a 1000/den, takže jen jako poslední záloha. Neoficiální brána, citlivá data přes ni neposílej.',
+    note: 'POZOR: modely zdarma skončily, v prosinci 2026 je všech 663 modelů placených. Neoficiální brána, citlivá data přes ni neposílej.',
     headers: (key) => bearer(key),
     async listModels() {
       const j = await getJson(`${this.baseUrl}/models`, {});
@@ -922,7 +922,7 @@ const EN = {
   orcarouter: ['Router with $0 models: DeepSeek V4.1 Flash and V4 Flash, GLM 5.3 Flash, Tencent Hy3 (10 requests/min, 50/day) and Hy4 Preview (50/min, 250/day). Free models only for accounts with a GitHub account that has some history (new accounts after a waiting period).'],
   routeway: ['Router with :free models: DeepSeek V4.1 Flash, MiniMax M3.1 Flash, Muse Glimmer 30B, Gemma 4… About 5 requests/min and 200/day. Free model context is only 42–131k.'],
   bazaarlink: ['Gateway with free models: DeepSeek V4 Flash, Qwen 3.7 Flash, Nemotron 3.5 Lightning, Beam, auto:free (1M context). Without a card: 10 requests/min, 60 “units”/day (longer input uses more), 2 concurrent.'],
-  airforce: ['Gateway with a free plan: Kimi K2.7 Code, GLM-4.7-Flash, Mistral Large 4, Llama Instant… Only 1 request/min and 1000/day, so only as a last backup. Unofficial gateway; do not send sensitive data through it.'],
+  airforce: ['NOTE: the free models are gone, in December 2026 all 663 models are paid. Unofficial gateway; do not send sensitive data through it.'],
   xkiro: ['Router, 5M free tokens/day per account: Mistral Large and Medium 3.5, Devstral Medium, Codestral, Cohere Command A, Big Pickle… After the limit, error 429 until it resets.'],
   tokenharbor: ['Free models (DeepSeek V4.1 Flash, MiMo V2.6 Flash) with a rolling weekly limit, 60 requests/min. You must enable free routes in your account first. Once enabled, they may store prompts and replies.'],
   nara: ['Free plan: 7M tokens/day, 15 requests/min, 8 models (MiniMax M3, Mistral Large and Medium 3.5, Qwen 3.8 27B, Step 3.7 Flash, Laguna S, Agnes). The API answers only after linking the account with Telegram.'],

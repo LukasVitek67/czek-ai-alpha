@@ -81,7 +81,7 @@ const up = http.createServer((req, res) => { let raw = ''; req.on('data', (c) =>
   const maxKeys = T0.tierKeys(T0.BUILTIN.find((d) => d.id === 'max'), ['gemini/gemini-3.8-flash', 'gemini/gemini-3.5-flash-lite', 'x/jiny-flash-lite'].map(mm), reg);
   assert.ok(maxKeys.includes('gemini/gemini-3.5-flash-lite') && !maxKeys.includes('x/jiny-flash-lite'), 'Max: změřený ano, nezměřený malý ne');
   delay['g/gemini-3.5-flash-lite'] = 20; delay['h/big'] = 400;
-  const p3 = createRaceProxy({ target: () => `http://127.0.0.1:${up.address().port}`, n: () => 2, graceMs: 50, graceSkillMs: 50, graceSmallMs: 3000, hedgeMs: 0, firstOutputMs: 5000, candidates: () => ['g/gemini-3.5-flash-lite', 'h/big'] }), u3 = await p3.listen(0);
+  const p3 = createRaceProxy({ target: () => `http://127.0.0.1:${up.address().port}`, n: () => 2, graceMs: 50, graceSkillMs: 50, graceSmallMs: 3000, hedgeMs: 0, firstOutputMs: 5000, provenAgent: () => false, candidates: () => ['g/gemini-3.5-flash-lite', 'h/big'] }), u3 = await p3.listen(0);
   const ask3 = async (t) => /od (\S+?)"/.exec(await (await fetch(u3 + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'zdarma-max', stream: true, tools: [{ type: 'function', function: { name: 'x', parameters: {} } }], messages: [{ role: 'user', content: t }] }) })).text())[1];
   assert.strictEqual(await ask3('Udělej web pro školu'), 'g/gemini-3.5-flash-lite', 'v oboru silný lite nečeká');
   assert.strictEqual(await ask3('Oprav chybu v přihlášení'), 'h/big', 'jinde dál jen záchrana');

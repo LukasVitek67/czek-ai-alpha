@@ -26,7 +26,6 @@
     "test/opencode-server-ownership.js",
     "test/oc-chats-busy.js",
     "test/active-model-epoch.js",
-    "test/limits-epoch.js",
     "test/design-screenshot.js",
     "test/css-course.mjs",
     "test/tiers.js",

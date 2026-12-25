@@ -30,10 +30,10 @@ async function main() {
   const list = nodes['#list'];
   assert.equal(search.value, 'alpha');
   assert.equal(list.children.length, 2);
-  assert.equal(list.children[1].children[1].textContent, 'alpha');
+  assert.equal(list.children[1].children[0].textContent, 'alpha');
   search.value = 'beta';
   search.handlers.input();
   assert.equal(list.children.length, 2);
-  assert.equal(list.children[1].children[1].textContent, 'beta');
+  assert.equal(list.children[1].children[0].textContent, 'beta');
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });

@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Kanonický OWN – prvky, které NESMÍ počítat jako text stránky relace. Držet synchronně v obou souborech.
-const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
+const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
 
 // Schválené výjimky – preload atribut sice renderuje, ale na stránce relace OWN pokrytí nepotřebuje:
 // - data-czek-presets: výběr presetu jen na /new-session (isNew() v initPresets); na stránce relace host odstraněn.
@@ -25,7 +25,14 @@ const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-cze
 // - data-czek-totals / data-czek-keys-btn / data-czek-popup-bar: uvnitř panelu Limity / vyskakovací
 //   nabídky modelů (dropdown) – na vyprázdněné stránce relace není otevřený/viditelný.
 // Přidej sem nový atribut S ODŮVODNĚNÍM, proč na stránce relace nevadí – ne jen proto, že test rudne.
-const EXCEPTIONS = new Set(['data-czek-presets', 'data-czek-totals', 'data-czek-keys-btn', 'data-czek-popup-bar']);
+// - data-czek-result: řádek nad polem promptu, bez pole (prázdná stránka) se nevykreslí.
+// - data-czek-trust: otázka před otevřením cizí složky. Stránka na odpověď čeká schválně, nesmí se brát jako prázdná.
+// - data-czek-auto, data-czek-auto-btn: uvnitř zprávy v chatu, na prázdné stránce žádná není.
+// - data-czek-ph, data-czek-welcome, data-czek-title-lift: jen značky na prvcích OpenCode, vlastní text nemají.
+// - data-czek-welcome-panel: úvod nového chatu, je součástí obsahu stránky; data-czek-terminal: tlačítko v liště
+//   dolního panelu; data-czek-activity: souhrn kroků v chatu. Na prázdné stránce nic z toho není.
+const EXCEPTIONS = new Set(['data-czek-presets', 'data-czek-totals', 'data-czek-keys-btn', 'data-czek-popup-bar', 'data-czek-result', 'data-czek-trust', 'data-czek-auto', 'data-czek-auto-btn',
+  'data-czek-ph', 'data-czek-welcome', 'data-czek-title-lift', 'data-czek-welcome-panel', 'data-czek-terminal', 'data-czek-activity']);
 
 const srcDir = path.join(__dirname, '..', 'src');
 const mainSrc = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8');

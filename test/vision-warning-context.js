@@ -112,7 +112,7 @@ const description = 'Na kartě je MĚŘ-07.';
         failures.push(label);
       }
     }
-    assert.deepEqual(calls, [PNG, NO_DESCRIPTION, NO_DESCRIPTION, NO_DESCRIPTION],
+    assert.deepEqual(calls, [PNG, NO_DESCRIPTION], // neúspěch se 5 minut nezkouší znovu (RETRY_MS)
       'only the injected vision function ran, and successful descriptions were cached');
     assert.deepEqual(failures, [], 'forwarded text changed in: ' + failures.join('; '));
     console.log('vision-warning-context OK (' + cases.length + ' isolated wire scenarios)');

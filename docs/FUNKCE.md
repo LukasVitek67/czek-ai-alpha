@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.140, 2026-12-25 23:57.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.141, 2026-12-26 00:17.
 
 **199 funkcí:** ok 144, omezeně 9, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -10,8 +10,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | A1 | Instalátor setup.exe a přenosná verze | ok | 0.15.139 sestavena, obsah bez klíčů, okno i monitor ze sestavené exe, SHA-256 na GitHubu sedí | 2026-12-25 14:52 |
 | A2 | Úvodní okno a stažení OpenCode při prvním startu | ok | 2/2 testů | 2026-12-25 22:08 |
-| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2026-12-25 23:52 |
-| A4 | „Začít hned“: psát ještě během instalace a prvního startu OmniRoute | ok | 1/1 testů | 2026-12-25 23:35 |
+| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2026-12-26 00:10 |
+| A4 | „Začít hned“: psát ještě během instalace a prvního startu OmniRoute | ok | 1/1 testů | 2026-12-26 00:17 |
 | A5 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-25 21:37 |
 | A6 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-25 21:37 |
 | A7 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2026-12-25 21:37 |
@@ -28,7 +28,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 3/3 testů | 2026-12-25 23:54 |
+| B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 3/3 testů | 2026-12-26 00:13 |
 | B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | ok | 3/3 testů | 2026-12-25 23:57 |
 | B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 6/6 testů | 2026-12-25 23:52 |
 | B4 | Názvy chatů | ok | 1/1 testů | 2026-12-25 21:37 |
@@ -40,7 +40,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-25 23:57 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-25 21:37 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-25 21:37 |
-| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-25 23:51 |
+| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-26 00:12 |
 | B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-25 21:37 |
 | B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 23:57 |
 | B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 23:57 |
@@ -57,10 +57,10 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-25 23:54 |
+| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-26 00:13 |
 | C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-25 21:47 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-25 21:38 |
-| C4 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-25 23:54 |
+| C4 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-26 00:13 |
 | C5 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-25 21:38 |
 | C6 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-25 21:38 |
 | C7 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-25 21:38 |
@@ -70,7 +70,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2026-12-25 23:54 |
+| D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2026-12-26 00:13 |
 | D2 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2026-12-25 21:38 |
 | D3 | Stejné klíče na víc počítačích přes kód | ok | 2/2 testů | 2026-12-25 21:38 |
 | D4 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2026-12-25 21:38 |
@@ -256,7 +256,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| L1 | Monitor: součásti, modely, volání, upozornění | ok | 5/5 testů | 2026-12-25 21:52 |
+| L1 | Monitor: součásti, modely, volání, upozornění | ok | 5/5 testů | 2026-12-26 00:15 |
 | L2 | Úplný záznam volání a log | ok | 6/6 testů | 2026-12-25 21:53 |
 | L3 | Diagnostika a zpráva o výkonu | ok | 2/2 testů | 2026-12-25 21:53 |
 | L4 | Veřejný žebříček modelů a sdílení statistik | ok | 1/1 testů | 2026-12-25 21:53 |

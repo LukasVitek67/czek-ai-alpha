@@ -21,6 +21,7 @@ const { toolBlock, parseToolCall } = require('./webai/toolcalls');
 const { carryReasoning, noteRefusal } = require('./reasoning'); // předchozí úvahy modelu, které by OmniRoute cestou smazal
 const { withLessons, effortFor } = require('./lessons'); // ověřená poučení pro silné modely + nižší reasoning_effort
 const skills = require('./modelSkills'); // adaptivní řazení modelů podle typu úkolu
+const { withEditMany, expandResponse } = require('./editMany'); // víc úprav jedním voláním
 
 // Přednost silnějšího modelu: vyhraje-li slabší, čeká se ještě GRACE_MS, jestli nezačne model výš v pořadí.
 // 1,2 s bylo málo (bench 20. 11.: Nemotron začíná za 2–3 s, slabší modely za 1 s) → slabší vítězili.
@@ -1423,6 +1424,14 @@ function createRaceProxy(o) {
       // Bez Web AI (getter null / žádná zapnutá služba) se nic nemění: kroky jdou rovnou na combo.
       const tier = body && (o.resolveTier?.(body.model) || body.model);
       const united = tier && o.isUnited?.(tier);
+      // edit_many existuje jen mezi proxy a modelem: přidá se do nástrojů a volání se v odpovědi rozepíše na edit/write
+      if (tools && body.stream) {
+        const more = withEditMany(body.tools, body.model);
+        if (more !== body.tools) {
+          body.tools = more; raw = JSON.stringify(body);
+          expandResponse(res, (k) => { stats.editMany = (stats.editMany || 0) + 1; stats.editManyEdits = (stats.editManyEdits || 0) + k; log(`závod: edit_many → ${k} úprav v jednom kroku`, { edits: k }); });
+        }
+      }
       // U jmenovitě zvoleného sjednoceného modelu zálohujeme poskytovatele stejného modelu.
       const wbCtl = body && body.stream && n >= 2 && !united && o.webai ? (typeof o.webai === 'function' ? o.webai() : o.webai) : null;
       // Kroky s nástroji už web AI nedostanou: log 19.–22. 12. = 76 startů, 0 výher, 65 min čekání (ChatGPT visel vždy

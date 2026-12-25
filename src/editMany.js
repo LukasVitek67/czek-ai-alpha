@@ -1,0 +1,124 @@
+'use strict';
+// edit_many: víc úprav jedním voláním. Slabší modely pošlou v kroku jediné volání, i když jim prompt říká opak: Gemini 3.1
+// Flash-Lite dělal 25. 12. 2026 na opravě šesti chyb osm kroků za sebou jen s jednou úpravou (13 kroků místo 6), Nemotron
+// 3.5 Lightning osm z čtyřiceti. Každý krok posílá celou konverzaci znovu a u Flash-Lite ukrojí i z limitu za minutu.
+//
+// Nástroj existuje jen mezi appkou a modelem: proxy závodu ho přidá do dotazu a jeho volání v odpovědi rozepíše na
+// obyčejná volání edit (a write u nových souborů). OpenCode, czek-guard, povolení, vracení změn i zobrazení v okně tak
+// pracují s jednotlivými úpravami jako vždy a v historii model vidí, že jich poslal víc najednou. CZEK_EDIT_MANY=0 vypne.
+const { StringDecoder } = require('string_decoder');
+
+const NAME = 'edit_many', MAX_EDITS = 40;
+const SKIP = /claude|codex|gpt-[45](?!.*oss)|(?:^|[/_-])o[34](?:-|$)/i; // tyhle modely posílají víc volání v jednom kroku samy
+const TOOL = { type: 'function', function: { name: NAME,
+  description: [
+    'Make several changes in ONE call, in one file or in many. Use it instead of edit and write whenever you already know two or more changes: every separate message costs the user about 30 seconds.',
+    '- Change in an existing file: filePath, oldString, newString (works exactly like edit: oldString must match the file exactly and only once, or set replaceAll).',
+    '- New file: filePath and content.',
+    'Before calling, think through the whole task and put every change you already know into this one call. The changes are applied in the given order and each one reports its own result.',
+    'Example: {"edits":[{"filePath":"src/a.js","oldString":"return x","newString":"return x + 1"},{"filePath":"src/b.js","oldString":"let n = 0","newString":"let n = 1"}]}',
+  ].join('\n'),
+  parameters: { type: 'object', required: ['edits'], properties: { edits: { type: 'array', description: 'All changes you already know, in the order they should be applied.', items: { type: 'object', required: ['filePath'], properties: {
+    filePath: { type: 'string', description: 'File to change or create' },
+    oldString: { type: 'string', description: 'Exact text to replace' },
+    newString: { type: 'string', description: 'Text to put in its place' },
+    replaceAll: { type: 'boolean', description: 'Replace every occurrence of oldString' },
+    content: { type: 'string', description: 'Only for a new file: its whole content (instead of oldString and newString)' },
+  } } } } } } };
+
+const on = () => process.env.CZEK_EDIT_MANY !== '0';
+const nameOf = (t) => t?.function?.name;
+
+/** Nástroje dotazu s edit_many navíc; beze změny, když se nehodí (nemá edit s očekávanými parametry, silný model…). */
+function withEditMany(tools, model = '') {
+  if (!on() || !Array.isArray(tools) || SKIP.test(String(model)) || tools.some((t) => nameOf(t) === NAME)) return tools;
+  const has = (name, ...p) => tools.findIndex((t) => nameOf(t) === name && p.every((k) => t.function.parameters?.properties?.[k])), i = has('edit', 'filePath', 'oldString', 'newString');
+  return i < 0 || has('write', 'filePath', 'content') < 0 ? tools : [...tools.slice(0, i + 1), TOOL, ...tools.slice(i + 1)];
+}
+
+/** Celé objekty z useknutého JSON pole: „{"edits":[{…},{…},{"file“ → první dva. */
+function whole(text) {
+  const out = []; let depth = 0, from = -1, str = false;
+  for (let i = Math.max(0, text.indexOf('[')); i < text.length; i++) {
+    const c = text[i];
+    if (str) { if (c === '\\') i++; else if (c === '"') str = false; continue; }
+    if (c === '"') str = true;
+    else if (c === '{') { if (!depth++) from = i; }
+    else if (c === '}' && depth && !--depth) { try { out.push(JSON.parse(text.slice(from, i + 1))); } catch {} }
+  }
+  return out;
+}
+
+/** Argumenty edit_many → [{ name: 'edit' | 'write', args }]; prázdné = nic použitelného. */
+function toCalls(raw) {
+  let j; try { j = JSON.parse(raw); } catch { j = whole(String(raw || '')); }
+  for (let k = 0; k < 2 && typeof j === 'string'; k++) { try { j = JSON.parse(j); } catch { j = whole(j); } }
+  let list = Array.isArray(j) ? j : j?.edits ?? j?.changes ?? (j?.filePath || j?.file_path ? [j] : []);
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = whole(list); } }
+  const out = [];
+  for (const e of (Array.isArray(list) ? list : [list]).slice(0, MAX_EDITS)) {
+    const filePath = e?.filePath ?? e?.file_path ?? e?.path ?? e?.file; if (typeof filePath !== 'string' || !filePath) continue;
+    const oldString = e.oldString ?? e.old_string, newString = e.newString ?? e.new_string, content = e.content;
+    if (typeof content === 'string' && !oldString) out.push({ name: 'write', args: { filePath, content } });
+    else if (typeof oldString === 'string' && typeof newString === 'string') out.push({ name: 'edit', args: { filePath, oldString, newString, ...(e.replaceAll ?? e.replace_all ? { replaceAll: true } : {}) } });
+  }
+  return out;
+}
+
+/** Přepisuje proud odpovědi (SSE, tvar OpenAI) po událostech; události bez volání nástroje nechává být. */
+class Expander {
+  constructor(onExpand = () => {}) { this.next = 0; this.index = new Map(); this.open = null; this.onExpand = onExpand; }
+  /** Rozepíše dokončené volání edit_many na jednotlivá. První si nechá id i další pole původního volání (podpis Gemini). */
+  close() {
+    const o = this.open; this.open = null; if (!o) return [];
+    const calls = toCalls(o.args), id = String(o.first.id || `call_${Date.now().toString(36)}`);
+    this.onExpand(calls.length);
+    if (!calls.length) return [{ ...o.first, index: this.next++, function: { ...o.first.function, name: 'edit', arguments: o.args || '{}' } }]; // OpenCode modelu napíše, co je špatně
+    return calls.map((c, k) => ({ ...(k ? { type: 'function' } : o.first), index: this.next++, id: k ? `${id.slice(0, 56)}_${k}` : id, function: { ...(k ? {} : o.first.function), name: c.name, arguments: JSON.stringify(c.args) } }));
+  }
+  /** Text jedné události → text k odeslání. */
+  feed(ev) {
+    if (!this.open && !ev.includes('tool_calls')) return ev;
+    const data = ev.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n');
+    if (data === '[DONE]') { const rest = this.close(); return rest.length ? this.wrap({ choices: [{ index: 0, delta: { tool_calls: rest }, finish_reason: null }] }) + ev : ev; }
+    let j; try { j = JSON.parse(data); } catch { return ev; }
+    const c = j?.choices?.[0], delta = c?.delta, tcs = delta?.tool_calls;
+    if (!c || (!Array.isArray(tcs) && !(c.finish_reason && this.open))) return ev;
+    const out = []; let changed = false;
+    for (const tc of Array.isArray(tcs) ? tcs : []) {
+      const i = tc.index ?? 0;
+      if (this.open?.i === i && !(tc.id && this.open.first.id && tc.id !== this.open.first.id)) { this.open.args += tc.function?.arguments || ''; changed = true; for (const [k, v] of Object.entries(tc)) if (!/^(?:index|id|type|function)$/.test(k)) this.open.first[k] = v; continue; }
+      if (this.open) { out.push(...this.close()); changed = true; } // začalo další volání → předchozí je celé
+      if (nameOf(tc) === NAME) { this.open = { i, first: { ...tc }, args: tc.function.arguments || '' }; this.index.set(i, -1); changed = true; continue; }
+      if (nameOf(tc) || !this.index.has(i)) this.index.set(i, this.next++);
+      const to = this.index.get(i); if (to !== i) changed = true; out.push({ ...tc, index: to });
+    }
+    if (c.finish_reason && this.open) { out.push(...this.close()); changed = true; }
+    if (!changed) return ev;
+    const { tool_calls, ...rest } = delta || {};
+    return this.wrap({ ...j, choices: [{ ...c, delta: out.length ? { ...rest, tool_calls: out } : rest }, ...j.choices.slice(1)] });
+  }
+  wrap(j) { return `data: ${JSON.stringify(j)}\n\n`; }
+}
+
+/** Odpověď klientovi půjde přes Expander; chyby a jiné odpovědi než proud projdou beze změny. */
+function expandResponse(res, onExpand) {
+  const write = res.write.bind(res), end = res.end.bind(res), head = res.writeHead.bind(res), dec = new StringDecoder('utf8');
+  let x = null, buf = '';
+  const take = (text, last) => {
+    buf += text; let out = '', i;
+    while ((i = buf.search(/\r?\n\r?\n/)) >= 0) { const n = /^\r?\n\r?\n/.exec(buf.slice(i))[0].length; out += x.feed(buf.slice(0, i + n)); buf = buf.slice(i + n); }
+    if (last && buf) { out += buf; buf = ''; }
+    return out;
+  };
+  res.writeHead = (status, ...a) => {
+    const h = a.find((v) => v && typeof v === 'object') || {}, type = Object.entries(h).find(([k]) => k.toLowerCase() === 'content-type')?.[1];
+    if (/event-stream/i.test(String(type || '')) && !Object.entries(h).some(([k, v]) => k.toLowerCase() === 'content-encoding' && /gzip|br|deflate/i.test(String(v)))) x = new Expander(onExpand);
+    return head(status, ...a);
+  };
+  res.write = (c, ...a) => { if (!x) return write(c, ...a); const t = take(typeof c === 'string' ? c : dec.write(c), false); return t ? write(t, ...a) : true; };
+  res.end = (c, ...a) => { if (!x || typeof c === 'function') { const t = x ? take(dec.end(), true) : ''; if (t) write(t); return end(c, ...a); } const t = take((c == null ? '' : typeof c === 'string' ? c : dec.write(c)) + dec.end(), true); return t ? end(t, ...a) : end(...a); };
+  return res;
+}
+
+module.exports = { NAME, TOOL, withEditMany, toCalls, Expander, expandResponse };

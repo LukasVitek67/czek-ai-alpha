@@ -96,6 +96,13 @@ node test/vision.js                                   # obrázek od uživatele �
 node test/browser-app.js                              # nástroj browser v okně desktopové appky (open app=…, src/browserApp.js): skutečný klik, tažení, psaní, konzole, snímek, pád při startu, úklid; TAURI_EXE=<kopie .exe> = i okno WebView2
 node test/guard-desktop.mjs && OPENCODE_BIN=<opencode> node test/oc-desktop.js  # projekty Tauri/Electron: přetahování HTML5, které v Tauri nefunguje, ladicí port v appce, dlouhá sestavení, neprohlédnuté okno, look neumí klikat; PRED=1 = staré chování (CZEK_DESKTOP=0 vypne)
 node test/guard-widekill.mjs                          # `taskkill /IM node.exe|electron.exe|chrome.exe` a podobně by ukončilo i programy uživatele → neprovede se, pokud si o to neřekl (CZEK_WIDEKILL=0 vypne)
+node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:\\` a podobně se neprovede; mazání v projektu a dočasných složkách ano (CZEK_WIDEDELETE=0 vypne)
+node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
+node test/folder-trust.js && OPENCODE_BIN=<opencode> node test/app-folder-trust.js  # CELÁ appka: složka s vlastními pluginy, MCP nebo programy se bez souhlasu neotevře a nic nespustí (src/folderTrust.js)
+node test/race-mute.js && node test/race-effort.js    # závod: mlčící modely ven, hotová odpověď nečeká na mlčící, v Max/Code vede ten, kdo úkol nejspíš dokončí dřív (kroky z měření × rychlost)
+node test/edit-many.js                                # edit_many: proxy nabídne modelu víc úprav jedním voláním a rozepíše je na edit/write (src/editMany.js; CZEK_EDIT_MANY=0 vypne)
+node test/done-notice.js                              # upozornění na konec práce až když agent sám nepokračuje (src/doneNotice.js)
+BENCH_FIXTURE=repo|feature|bugfix node test/bench-real/repo.mjs . <model> <výstup>  # jeden model na stejné úloze; výsledky z …/results načte tools/model-evidence.js ingest
 node test/bench-real/desk.mjs . <model> <složka>      # skutečný model opraví chybu viditelnou jen v okně appky (test/fixtures/deskapp), posoudí skutečný klik a tažení; model nvidia:<id> + CZEK_TEST_KEYS, první argument = jiná kopie czek-ai pro srovnání
 node test/guard-look.mjs                              # nástroj look: snímek okna (i mimo obrazovku) přes PrintWindow, popis přes /czek/vision, bez titulků cizích oken
 node test/oc-vision.js                                # skutečné OpenCode + plugin: tier combo přijme obrázek (dřív „Cannot read image“), model dostane cestu + popis; agent má look

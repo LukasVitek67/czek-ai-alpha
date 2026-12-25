@@ -258,6 +258,12 @@ assert.ok(!E.matcher(repo, now).test('nvidia/z-ai/glm-5.3-flash'), 'GLM 5.3 Flas
   } finally { Date.now = originalNow; }
 }
 
+// dvě jména jednoho modelu: v seznamu od Googlu jen jedno, zvolený model se převede a nezdvojí
+{ const P = require('../src/providers'), g = P.PROVIDERS.find((p) => p.id === 'gemini'), real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ data: ['gemini-4-helium', 'gemini-helium', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-latest'].map((id) => ({ id: 'models/' + id })) }), { status: 200, headers: { 'content-type': 'application/json' } });
+  g.listModels('k').then((l) => { assert.deepStrictEqual(l.map((m) => m.id).sort(), ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-latest', 'gemini-helium']); }).finally(() => { globalThis.fetch = real; }).catch((e) => { console.error(e); process.exit(1); });
+  const s = P.renameChosen({ tiers: { moje: { models: ['gemini/gemini-4-helium', 'x/y', 'gemini/gemini-helium'] }, max: {} }, favorites: ['gemini/gemini-3.5-flash', 'gemini/gemini-3.5-flash-lite'] });
+  assert.deepStrictEqual(s.tiers.moje.models, ['gemini/gemini-helium', 'x/y']); assert.deepStrictEqual(s.favorites, ['gemini/gemini-3.6-flash', 'gemini/gemini-3.5-flash-lite']); assert.deepStrictEqual(P.renameChosen({}), {}); }
 console.log(`evidence OK (${Object.keys(E.proven(repo)).length} ověřených modelů v src/model-evidence.json)`);
 
 {

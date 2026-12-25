@@ -364,7 +364,7 @@ function loadSettings() {
   // Vždy používat moderní czek-ai rozložení s chaty vlevo (původní přepínač uživatele odřízl od nastavení).
   s.ocClassicLayout = true;
   if (s.ocLook === 'opencode') delete s.ocLook;
-  settings = s;
+  settings = require('./providers').renameChosen(s);
   I18N.setLang(s.lang);
   if (recovered) { try { saveSettings(); } catch {} }
 }

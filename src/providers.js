@@ -136,9 +136,8 @@ const PROVIDERS = [
     note: 'Zdarma v AI Studiu (Flash, Flash-Lite, Gemma), velký kontext. Google smí obsah z verze zdarma použít ke zlepšování svých služeb, neposílej přes něj nic citlivého.',
     headers: (key) => bearer(key),
     async listModels(key) {
-      // Druhá jména téhož modelu ven (gemini-4-helium = gemini-helium, gemini-3.5-flash = gemini-3.6-flash, …-latest): v závodě by
-      // zabraly dvě místa, dělí se o jeden limit a měření by se rozdělilo na dva modely.
-      const list = (await listOpenAIModels(this, key, (m) => /gemini|gemma/i.test(m.id))).filter((m) => !/(?:^|\/)(?:gemini-4-helium|gemini-3\.5-flash|gemini-[\w-]+-latest)$/i.test(m.id));
+      // Druhá jména téhož modelu (RENAMED) ven: v závodě by zabraly dvě místa, dělí se o jeden limit a měření by se rozdělilo.
+      const list = (await listOpenAIModels(this, key, (m) => /gemini|gemma/i.test(m.id))).filter((m) => !RENAMED['gemini/' + m.id.replace(/^models\//, '')]);
       return list.map((m) => ({ ...m, id: m.id.replace(/^models\//, ''), tools: !/gemma/i.test(m.id) }));
     },
   },
@@ -855,6 +854,17 @@ function makeCustomProvider(c) {
 const evidence = require('./evidence');
 const PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY);
 
+// Dvě jména Googlu pro jeden model (odpověď hlásí to druhé, ověřeno 25. 12. 2026). V seznamu je jen druhé jméno.
+const RENAMED = { 'gemini/gemini-4-helium': 'gemini/gemini-helium', 'gemini/gemini-3.5-flash': 'gemini/gemini-3.6-flash' };
+/** Model, který si uživatel zvolil pod starým jménem (tiery, oblíbené), převede na nové, ať mu z výběru nezmizí. */
+function renameChosen(s) {
+  const to = (k) => (typeof k === 'string' ? RENAMED[k] || k : k?.key && RENAMED[k.key] ? { ...k, key: RENAMED[k.key] } : k);
+  const list = (l) => { const seen = new Set(); return l.map(to).filter((k) => { const id = typeof k === 'string' ? k : k?.key; if (id == null) return true; if (seen.has(id)) return false; seen.add(id); return true; }); };
+  for (const t of Object.values(s?.tiers || {})) if (Array.isArray(t?.models)) t.models = list(t.models);
+  if (Array.isArray(s?.favorites)) s.favorites = list(s.favorites);
+  return s;
+}
+
 function scoreModel(m) {
   const id = `${m.id} ${m.name || ''}`.toLowerCase();
   let s = 0;
@@ -936,4 +946,4 @@ for (const p of PROVIDERS) {
   if (EN[p.id]) { p.noteEn = EN[p.id][0]; if (EN[p.id][1]) p.nameEn = EN[p.id][1]; }
 }
 
-module.exports = { PROVIDERS, PROVEN, makeCustomProvider, scoreModel, getJson, isUncensored, UNCENSORED, chatUrlOf };
+module.exports = { PROVIDERS, PROVEN, RENAMED, renameChosen, makeCustomProvider, scoreModel, getJson, isUncensored, UNCENSORED, chatUrlOf };

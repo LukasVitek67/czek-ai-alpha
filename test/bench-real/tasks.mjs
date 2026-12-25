@@ -1,4 +1,5 @@
 // Zadání tak, jak je píše uživatel, a skryté kontroly ve skutečném prohlížeči. Kontroly nezná agent ani hlídač.
+import { vzhled } from './vzhled.mjs';
 const entry = `(() => [...document.querySelectorAll('button,a,[role=button],input[type=button],input[type=submit]')].filter(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&e.checkVisibility({opacityProperty:true,visibilityProperty:true})}).map(e=>{const r=e.getBoundingClientRect();return{t:(e.innerText||e.value||e.getAttribute('aria-label')||'').trim(),x:r.x+r.width/2,y:r.y+r.height/2}}))()`;
 const hash = (b) => { let h = 0; for (let i = 0; i < b.length; i += 7) h = (h * 31 + b[i]) | 0; return h; };
 
@@ -72,3 +73,15 @@ TASKS.truhlar = { ...TASKS.kavarna, text: 'Udělej web pro truhlářství Dubina
     add('má opravdovou fotku', await p.eval(`[...document.images].some(i=>i.naturalWidth>600)`));
     await p.close?.();
   } };
+// další druhy webů: jen části ze zadání a vzhled (vzhled.mjs), ať je vidět, co základ webů neumí
+const SITES = {
+  fotografka: ['Potřebuju web pro fotografku Kláru Novotnou z Brna. Svatby, rodiny, portréty. Ukázky fotek, ceník, něco o mně a kontakt.', [/svat/i, /rodin/i, /portrét/i, /cen[íay]|Kč/i, /o mně|jmenuji|jsem Klára/i, /kontakt|telefon|e-?mail/i]],
+  festival: ['Udělej stránku pro hudební festival Louka 2027 u Turnova, 25. až 27. června. Program po dnech, kapely, vstupenky a jak se k nám dostat.', [/25\./, /pátek|sobota|neděle/i, /vstupen/i, /Kč/, /turnov/i, /doprav|vlak|autem|dostat/i]],
+  penzion: ['Web pro penzion U Lípy v Krkonoších: pokoje s cenami, snídaně, co podniknout v okolí a poptávka na termín.', [/pokoj/i, /Kč/, /snídan/i, /okolí|výlet|túr|lyž/i, /poptáv|rezerv/i]],
+};
+for (const [id, [text, parts]] of Object.entries(SITES)) TASKS[id] = { level: 'náročné', agent: 'web-design', text, async judge(b, url, add) {
+  const p = await b.newPage({ w: 1440, h: 900 }); await p.goto(url); await p.wait(1500); const txt = await p.eval('document.body.innerText'), miss = parts.filter((re) => !re.test(txt));
+  add('má všechny části', !miss.length, miss.join(' ')); add('bez chyb a chybějících souborů', !p.events.errors.length && !p.events.failed.length, [...p.events.errors, ...p.events.failed][0]); await p.close?.();
+} };
+// weby se známkují i za vzhled: plný počet z obsahu měly i stránky se zakrytým nadpisem
+if (process.env.BENCH_LOOK !== '0') for (const id of ['kavarna', 'truhlar', ...Object.keys(SITES)]) { const { judge } = TASKS[id]; TASKS[id].judge = async (b, url, add) => { await judge(b, url, add); for (const [n, ok, d] of await vzhled(b, url)) add(n, ok, d); }; }

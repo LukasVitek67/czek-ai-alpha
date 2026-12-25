@@ -395,7 +395,7 @@ Zpráva se mění jen pokud má `role: assistant`, nemá `reasoning_details` a m
 
 ### 12.1 Historie pro Gemini
 
-OmniRoute volání nástroje bez podpisu (`thought_signature`) z historie pro Gemini vynechá a nechá jen text výsledku (`or:open-sse/translator/request/openai-to-gemini.ts:510` «signaturelessToolCallMode === "context"»). Podpis má jen první volání, které v kroku udělal sám Gemini; druhé a další souběžné volání a všechny kroky jiných modelů ho nemají. `withCallNotes(messages, model)` `src/geminiHistory.js:29` «function withCallNotes(messages, model) {» proto u modelů `gemini/…` před takový výsledek připíše `(Already done: <co volání udělalo>. Result:)`. Bez poznámky Gemini na otázku, který příkaz dal nejlepší výsledek, neodpověděl ani jednou ze 6, s ní pokaždé. Volá se na stejných místech jako `carryReasoning`. Vypínač `CZEK_GEMINI_HISTORY=0`.
+OmniRoute volání nástroje bez podpisu (`thought_signature`) z historie pro Gemini vynechá a nechá jen text výsledku (`or:open-sse/translator/request/openai-to-gemini.ts:510` «signaturelessToolCallMode === "context"»). Podpis má jen první volání, které v kroku udělal sám Gemini; druhé a další souběžné volání a všechny kroky jiných modelů ho nemají. `withCallNotes(messages, model)` `src/geminiHistory.js:29` «function withCallNotes(messages, model) {» proto u modelů `gemini/…` před takový výsledek připíše `(Earlier step: <co volání udělalo>. Result:)`. Bez poznámky Gemini na otázku, který příkaz dal nejlepší výsledek, neodpověděl ani jednou ze 6, s ní pokaždé. Volá se na stejných místech jako `carryReasoning`. Vypínač `CZEK_GEMINI_HISTORY=0`.
 
 Pozn.: `carryReasoning` se volá v `runner` (`src/race.js:634`) a v `forward` jen při `chat && !bare` a `t === o.target()` (`src/race.js:551`).
 

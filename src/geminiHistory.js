@@ -35,7 +35,7 @@ function withCallNotes(messages, model) {
       return m;
     }
     const c = m?.role === 'tool' && lost.get(m.tool_call_id); if (!c) return m;
-    const note = `(Already done: ${describe(c.function.name, c.function.arguments)}. Result:)\n`;
+    const note = `(Earlier step: ${describe(c.function.name, c.function.arguments)}. Result:)\n`;
     if (typeof m.content === 'string') { changed = true; return { ...m, content: note + m.content }; }
     if (Array.isArray(m.content)) { changed = true; return { ...m, content: [{ type: 'text', text: note }, ...m.content] }; }
     return m;

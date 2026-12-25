@@ -21,7 +21,8 @@ const { toolBlock, parseToolCall } = require('./webai/toolcalls');
 const { carryReasoning, noteRefusal } = require('./reasoning'); // předchozí úvahy modelu, které by OmniRoute cestou smazal
 const { withLessons, effortFor } = require('./lessons'); // ověřená poučení pro silné modely + nižší reasoning_effort
 const skills = require('./modelSkills'); // adaptivní řazení modelů podle typu úkolu
-const { withEditMany, expandResponse } = require('./editMany'); // víc úprav jedním voláním
+const { withEditMany, foldCalls, expandResponse } = require('./editMany'); // víc úprav jedním voláním
+const { withCallNotes } = require('./geminiHistory'); // volání, která by OmniRoute z historie pro Gemini vynechal
 
 // Přednost silnějšího modelu: vyhraje-li slabší, čeká se ještě GRACE_MS, jestli nezačne model výš v pořadí.
 // 1,2 s bylo málo (bench 20. 11.: Nemotron začíná za 2–3 s, slabší modely za 1 s) → slabší vítězili.
@@ -643,7 +644,7 @@ function createRaceProxy(o) {
       return;
     }
     const plain = body;
-    if (chat && body != null && !bare && t === o.target()) { try { const j = JSON.parse(body), messages = carryReasoning(j.messages, j.model); if (messages !== j.messages) body = JSON.stringify({ ...j, messages }); } catch {} }
+    if (chat && body != null && !bare && t === o.target()) { try { const j = JSON.parse(body), messages = withCallNotes(carryReasoning(j.messages, j.model), j.model); if (messages !== j.messages) body = JSON.stringify({ ...j, messages }); } catch {} }
     const u = new URL(req.url, t);
     const headers = body != null ? upHeaders(req, u.host, { 'content-length': Buffer.byteLength(body), ...(chat || tr ? { 'accept-encoding': 'identity' } : {}) }) : { ...req.headers, host: u.host };
     const activeModel = tr?.fallback || tr?.combo;
@@ -726,7 +727,7 @@ function createRaceProxy(o) {
     const t = o.target();
     const u = new URL(req.url, t);
     const effort = body.reasoning == null ? effortFor(model, body.reasoning_effort) : undefined;
-    const data = Buffer.from(JSON.stringify({ ...body, model, ...(effort ? { reasoning_effort: effort } : {}), messages: carryReasoning(cb.skill ? withLessons(body.messages, model, cb.skill) : body.messages, model) }));
+    const data = Buffer.from(JSON.stringify({ ...body, model, ...(effort ? { reasoning_effort: effort } : {}), messages: withCallNotes(carryReasoning(cb.skill ? withLessons(body.messages, model, cb.skill) : body.messages, model), model) }));
     // identity: stream se tu čte jako text (gzip od OmniRoute by čtení rozbil) a klientovi jde nekomprimovaný
     const headers = upHeaders(req, u.host, { 'content-length': data.length, accept: 'text/event-stream', 'accept-encoding': 'identity' });
     let buf = ''; const events = []; let got = false; let ended = false; let resp = null;
@@ -1490,7 +1491,7 @@ function createRaceProxy(o) {
       if (tools && body.stream) {
         const more = withEditMany(body.tools, body.model);
         if (more !== body.tools) {
-          body.tools = more; raw = JSON.stringify(body);
+          body.tools = more; body.messages = foldCalls(body.messages); raw = JSON.stringify(body); // a v historii zase jako jedno volání
           expandResponse(res, (k) => { stats.editMany = (stats.editMany || 0) + 1; stats.editManyEdits = (stats.editManyEdits || 0) + k; log(`závod: edit_many → ${k} úprav v jednom kroku`, { edits: k }); });
         }
       }

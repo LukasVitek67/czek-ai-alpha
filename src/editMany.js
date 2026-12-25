@@ -5,7 +5,8 @@
 //
 // Nástroj existuje jen mezi appkou a modelem: proxy závodu ho přidá do dotazu a jeho volání v odpovědi rozepíše na
 // obyčejná volání edit (a write u nových souborů). OpenCode, czek-guard, povolení, vracení změn i zobrazení v okně tak
-// pracují s jednotlivými úpravami jako vždy a v historii model vidí, že jich poslal víc najednou. CZEK_EDIT_MANY=0 vypne.
+// pracují s jednotlivými úpravami jako vždy. V historii je model dostane zase složené do jednoho volání (foldCalls): Gemini 3.1
+// Flash-Lite s rozepsanou historií hotové úpravy poslal znovu v 7 z 9 pokusů, se složenou v 0 ze 7. CZEK_EDIT_MANY=0 vypne.
 const { StringDecoder } = require('string_decoder');
 
 const NAME = 'edit_many', MAX_EDITS = 40;
@@ -103,6 +104,37 @@ class Expander {
   wrap(j) { return `data: ${JSON.stringify(j)}\n\n`; }
 }
 
+/**
+ * Historie pro model: úpravy rozepsané z jednoho edit_many složí zpátky do jednoho volání a jednoho výsledku, tedy do tvaru,
+ * v jakém je model opravdu poslal. Rozepsané ho mátly: Gemini si podle podpisu pamatuje jedno volání se šesti úpravami,
+ * v historii ale viděl jen první (OmniRoute volání bez podpisu vynechá) a ostatní poslal znovu.
+ */
+function foldCalls(messages) {
+  if (!on() || !Array.isArray(messages)) return messages;
+  const parse = (c) => { if (!/^(?:edit|write)$/.test(nameOf(c) || '')) return null; try { const a = JSON.parse(c.function.arguments); return a && typeof a.filePath === 'string' ? a : null; } catch { return null; } };
+  const textOf = (m) => (typeof m?.content === 'string' ? m.content : Array.isArray(m?.content) ? m.content.map((p) => p?.text || '').join('') : 'no result');
+  let changed = false, into = new Map(); const out = []; // into: id výsledku → { at: kde ve výstupu je společný výsledek, n: kolikátý }
+  for (const m of messages) {
+    if (m?.role === 'assistant') {
+      into = new Map(); const calls = []; let g = null;
+      for (const c of m.tool_calls || []) {
+        const a = parse(c);
+        if (g && a && c.id === `${g.key}_${g.edits.length}`) { g.edits.push(a); g.ids.push(c.id); continue; }
+        g = { call: c, key: String(c.id || '').slice(0, 56), edits: [a], ids: [c.id] }; calls.push(g);
+      }
+      if (!calls.some((x) => x.edits.length > 1)) { out.push(m); continue; }
+      changed = true;
+      out.push({ ...m, tool_calls: calls.map((x) => (x.edits.length > 1 ? { ...x.call, function: { ...x.call.function, name: NAME, arguments: JSON.stringify({ edits: x.edits }) } } : x.call)) });
+      for (const x of calls) if (x.edits.length > 1) { const box = { at: -1, texts: x.ids.map(() => 'no result') }; x.ids.forEach((id, n) => into.set(id, { box, n, id: x.call.id })); }
+      continue;
+    }
+    const to = m?.role === 'tool' && into.get(m.tool_call_id); if (!to) { out.push(m); continue; }
+    to.box.texts[to.n] = textOf(m); const content = to.box.texts.map((t, i) => `${i + 1}. ${t}`).join('\n');
+    if (to.box.at < 0) { to.box.at = out.length; out.push({ ...m, tool_call_id: to.id, content }); } else out[to.box.at] = { ...out[to.box.at], content };
+  }
+  return changed ? out : messages;
+}
+
 /** Odpověď klientovi půjde přes Expander; chyby a jiné odpovědi než proud projdou beze změny. */
 function expandResponse(res, onExpand) {
   const write = res.write.bind(res), end = res.end.bind(res), head = res.writeHead.bind(res), dec = new StringDecoder('utf8');
@@ -123,4 +155,4 @@ function expandResponse(res, onExpand) {
   return res;
 }
 
-module.exports = { NAME, TOOL, withEditMany, toCalls, Expander, expandResponse };
+module.exports = { NAME, TOOL, withEditMany, foldCalls, toCalls, Expander, expandResponse };

@@ -100,6 +100,8 @@ node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
 node test/folder-trust.js && OPENCODE_BIN=<opencode> node test/app-folder-trust.js  # CELÁ appka: složka s vlastními pluginy, MCP nebo programy se bez souhlasu neotevře a nic nespustí (src/folderTrust.js)
 node test/race-mute.js && node test/race-effort.js    # závod: mlčící modely ven, hotová odpověď nečeká na mlčící, v Max/Code vede ten, kdo úkol nejspíš dokončí dřív (kroky z měření × rychlost)
+node test/race-working.js && node test/race-spare.js   # závod: na vedoucího, který píše velký soubor, se počká (ZDARMA_RACE_WORKING=0 vypne); zbude-li jen mlčící model, zkusí se krátce odložené
+node test/doomloop.mjs                                # smyčky v odpovědi: krátké opakování i dlouhý blok (src/race.js repeatedBlock)
 node test/edit-many.js                                # edit_many: proxy nabídne modelu víc úprav jedním voláním a rozepíše je na edit/write (src/editMany.js; CZEK_EDIT_MANY=0 vypne)
 node test/done-notice.js                              # upozornění na konec práce až když agent sám nepokračuje (src/doneNotice.js)
 BENCH_FIXTURE=repo|feature|bugfix node test/bench-real/repo.mjs . <model> <výstup>  # jeden model na stejné úloze; výsledky z …/results načte tools/model-evidence.js ingest

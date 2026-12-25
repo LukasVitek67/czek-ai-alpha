@@ -47,6 +47,10 @@ const WEBAI_MS = 120000; // web AI bez odpovědi (engine svůj limit někdy nedo
 const FIRST_OUTPUT_MS = 45000; // stejně jako limit OmniRoute na první odpověď
 const RESERVE = 4; // náhradníků za vypadlé
 const COOL_LIMIT_MS = 90000; // 429 / vyčerpaný limit
+// „Provider returned error“ = zdroj je na chvíli plný, ne vyčerpaný limit. particle-1 u Kila tak 25. 12. odmítl 18 z 26
+// dotazů, vždy do půl sekundy, a mezi nimi sám dokončil celou úlohu. Pauza proto neroste na hodiny, nejvýš na 10 minut.
+const BUSY_RE = /provider returned error|rate.?limited upstream|temporarily (?:rate|unavailable|overloaded)/i;
+const COOL_BUSY_MAX_MS = 10 * 60000;
 const COOL_ERROR_MS = 60000; // 5xx, chyba streamu
 const COOL_HANG_MS = 180000; // nezačal odpovídat do FIRST_OUTPUT_MS
 const COOL_TOO_LARGE_MS = 10 * 60000; // 413 – kontext relace pro model moc velký (jen roste; Groq gpt-oss 20. 11. pokaždé)
@@ -487,6 +491,10 @@ function createRaceProxy(o) {
     const s = [...h].sort((a, b) => a - b);
     return s[Math.floor((s.length - 1) / 2)];
   };
+  // Kdo úkol nejspíš dokončí dřív: kolik kroků na úkoly potřebuje (evidence.effort, změřeno po jednom modelu na
+  // stejném zadání) × jak dlouho mu teď trvá krok. Neměřený model (null) zůstane na svém místě. ZDARMA_RACE_EFFORT=0 vypne.
+  const effortOf = process.env.ZDARMA_RACE_EFFORT === '0' ? () => null : o.effort || ((m) => require('./providers').PROVEN.effort(m));
+  const taskCost = (m) => { const e = effortOf(m); if (e == null) return null; const t = ttftMedian(m); return e * ((Number.isFinite(t) ? t : 3000) + 2000); };
   const heard = new Map(); // model → { r: [[čekal ms, 1 = ozval se], …], until, k = kolikrát po sobě odložen }
   const MUTE = process.env.ZDARMA_RACE_MUTE !== '0';
   const muted = (m) => MUTE && (heard.get(m)?.until || 0) > Date.now();
@@ -1177,7 +1185,7 @@ function createRaceProxy(o) {
             // souběžné dotazy (podagenti) narazí na tentýž výpadek najednou → počítá se jednou; model už v pauze = to ono
             if (!(prev && prev.until > Date.now())) n += 1;
             n = Math.max(1, n);
-            ms = escalatedMs(spec.ms, n);
+            ms = quota && BUSY_RE.test(String(why)) ? Math.min(COOL_BUSY_MAX_MS, escalatedMs(spec.ms, n)) : escalatedMs(spec.ms, n);
             if (ms > spec.ms) log(`závod: ${r.model} vypadl ${n}× za sebou (${why}) → pauza ${Math.round(ms / 60000)} min (místo ${spec.ms / 1000} s)`, { model: r.model, why, n, ms });
           }
           cool.set(r.model, { until: Date.now() + ms, why: spec.why, ...(quota ? { quota: true } : {}), ...(n > 0 ? { n } : {}) });
@@ -1450,6 +1458,14 @@ function createRaceProxy(o) {
       const preferHead = qualityFirst || recovered;
       // A4 (IT 4): závodníky seřadit podle kvality v oboru (bandOf) a pak naměřeného času do první odpovědi
       let front = TTFTORD && !preferHead ? frontBase.slice().sort((a, b) => { if (bandOf(a) !== bandOf(b)) return bandOf(a) - bandOf(b); const ta = ttftMedian(a); const tb = ttftMedian(b); return ta === tb ? 0 : ta < tb ? -1 : 1; }) : frontBase;
+      // Kvalitní režim (Max, Code): změřené modely se mezi sebou seřadí podle odhadu, kdo úkol dokončí dřív. Kdo vedl
+      // minulý krok konverzace, má slevu čtvrtinu, ať se modely nestřídají kvůli drobnému rozdílu.
+      if (qualityFirst && !recovered) {
+        const last = tools && sticky.get(convKey(body))?.model, cost = new Map(front.map((m) => [m, taskCost(m)]).filter(([, c]) => c != null));
+        if (last && cost.has(last)) cost.set(last, cost.get(last) * 0.75);
+        const byCost = [...cost.keys()].sort((a, b) => cost.get(a) - cost.get(b)); let at = 0;
+        if (cost.size > 1) front = front.map((m) => (cost.has(m) ? byCost[at++] : m));
+      }
       // Stejný alias téhož modelu u stejného poskytovatele (např. openrouter/~recursive/flint-latest:free + openrouter/recursive/flint-v1.1:free) nemá zabírat 2 sloty v jedné vlně.
       const seenAlias = new Set();
       const aliasOf = (m) => {

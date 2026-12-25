@@ -46,6 +46,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await go(A); await until(`document.querySelectorAll('[data-czek-result] .cr-row').length === 2`, 'řádky s výsledky', 70000); step('řádky');
     assert.deepStrictEqual(await ev(bar), [['Hledej.exe', 'ddg-gui', 'Spustit', 'Otevřít složku', 'Kopírovat cestu', '×'], ['navod.html', '', 'Otevřít', 'Otevřít složku', 'Kopírovat cestu', '×']]);
     assert.strictEqual(await ev(`document.querySelector('[data-czek-result] .cr-tests').textContent`), 'Testy prošly: 29npm test');
+    assert.strictEqual(await ev('Notification.permission'), 'denied', 'upozornění posílá appka, ne stránka');
     const auto = `[...document.querySelectorAll('[data-component="user-message"]')].map((m) => [m.querySelector('[data-czek-auto-btn]')?.textContent || '', m.querySelector('[data-slot="user-message-body"]').getBoundingClientRect().height > 0])`;
     await until(`document.querySelectorAll('[data-czek-auto-btn]').length === 1`, 'automatická zpráva jako řádek'); assert.deepStrictEqual(await ev(auto), [['', true], ['czek-ai: kontrola proti zadání', false]], 'zpráva uživatele zůstala, automatická je sbalená');
     await ev(`document.querySelector('[data-czek-auto-btn]').click()`); assert.strictEqual((await ev(auto))[1][1], true, 'klik ji ukáže'); await ev(`document.querySelector('[data-czek-auto-btn]').click()`);

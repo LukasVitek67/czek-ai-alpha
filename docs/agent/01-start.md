@@ -33,15 +33,15 @@ Při načtení modulu se dále zaregistrují časovače a posluchače, které b�
 | Perioda | Co dělá | Podmínka | Kotva |
 |---|---|---|---|
 | 60 s | dotáže se FreeLLMAPI na seznam modelů, při změně `registry.invalidate()` a `scheduleOmniSync()` | OmniRoute `ready`, poskytovatel zapnutý s klíčem | `src/main.js:851` «}, 60000).unref();» |
-| 5 s | zamrzlé okno (`ocHangSince`, sekce 12) | | `src/main.js:1255` «if (!ocHangSince» |
-| 5 s | hlídač obsahu stránky (sekce 12) | | `src/main.js:1311` «setInterval(async () => {» |
-| 20 s | `omni.healExpired()` a `omni.syncCooldowns()` | OmniRoute `ready` | `src/main.js:2248` «}, 20000).unref?.();» |
-| 15 s | upozornění monitoru, soubor `logs/monitor-now.json` | úplný log zapnutý | `src/main.js:2259` «}, 15000).unref?.();» |
-| poprvé za 2 min, pak 30 min | `runKeyHealth(true)`: OmniRoute ověří uložené klíče | OmniRoute `ready` | `src/main.js:3244` «setTimeout(() => runKeyHealth(true), 2 * 60e3);» |
+| 5 s | zamrzlé okno (`ocHangSince`, sekce 12) | | `src/main.js:1272` «if (!ocHangSince» |
+| 5 s | hlídač obsahu stránky (sekce 12) | | `src/main.js:1328` «setInterval(async () => {» |
+| 20 s | `omni.healExpired()` a `omni.syncCooldowns()` | OmniRoute `ready` | `src/main.js:2272` «}, 20000).unref?.();» |
+| 15 s | upozornění monitoru, soubor `logs/monitor-now.json` | úplný log zapnutý | `src/main.js:2283` «}, 15000).unref?.();» |
+| poprvé za 2 min, pak 30 min | `runKeyHealth(true)`: OmniRoute ověří uložené klíče | OmniRoute `ready` | `src/main.js:3282` «setTimeout(() => runKeyHealth(true), 2 * 60e3);» |
 
-Mimo hlavní handler jsou registrované další `app.whenReady().then(...)`: kontrola okna po probuzení PC (`src/main.js:1450`), kontrola vydání jen když je `UPDATE_KIND` (`src/main.js:2743` «if (UPDATE_KIND) app.whenReady().then») a na Linuxu zápis značky pro X11 záchranu (`src/main.js:4086`). `UPDATE_KIND` je `null` při `CZEK_NO_AUTO_UPDATE`, jinak `CZEK_UPDATE_KIND`, jinak u zabalené appky `portable`, `setup` nebo `linux`. `INSTALLED` = `UPDATE_KIND === 'setup'`. Kontrola vydání: první za `CZEK_UPDATE_DELAY_MS` (10000 ms), jen když je známá novější verze nebo od poslední kontroly uběhlo 15 min; dál každých 5 min se stejnou podmínkou 15 min (`src/main.js:2742` «const UPDATE_INTERVAL_MS = 15 * 60000;»). Nainstalovaná verze nový instalátor rovnou stáhne do `%TEMP%/czek-ai-update` (časový limit dotazu na API 15 s, stažení 15 min; ověřuje velikost a SHA-256), ostatní druhy jen upozorní (`src/releaseUpdate.js`).
+Mimo hlavní handler jsou registrované další `app.whenReady().then(...)`: kontrola okna po probuzení PC (`src/main.js:1450`), kontrola vydání jen když je `UPDATE_KIND` (`src/main.js:2771` «if (UPDATE_KIND) app.whenReady().then») a na Linuxu zápis značky pro X11 záchranu (`src/main.js:4086`). `UPDATE_KIND` je `null` při `CZEK_NO_AUTO_UPDATE`, jinak `CZEK_UPDATE_KIND`, jinak u zabalené appky `portable`, `setup` nebo `linux`. `INSTALLED` = `UPDATE_KIND === 'setup'`. Kontrola vydání: první za `CZEK_UPDATE_DELAY_MS` (10000 ms), jen když je známá novější verze nebo od poslední kontroly uběhlo 15 min; dál každých 5 min se stejnou podmínkou 15 min (`src/main.js:2770` «const UPDATE_INTERVAL_MS = 15 * 60000;»). Nainstalovaná verze nový instalátor rovnou stáhne do `%TEMP%/czek-ai-update` (časový limit dotazu na API 15 s, stažení 15 min; ověřuje velikost a SHA-256), ostatní druhy jen upozorní (`src/releaseUpdate.js`).
 
-Zámek jedné instance: `src/main.js:4062-4063` `app.requestSingleInstanceLock()`, při neúspěchu `app.exit(0)`. Druhé spuštění pošle `second-instance` (`src/main.js:4089-4098`): s `--proxy` nic, s `--classic` otevře `openZdarma('chat')`, jinak fokusuje `ocWin` nebo zavolá `openMain()`. Volání je odloženo přes `setTimeout(..., 0)`, protože okno vytvořené přímo v události shazovalo renderer (komentář `src/main.js:4091-4092`). Běží-li ještě start (úvodní okno je otevřené), handler jen fokusuje úvodní okno a hlavní okno nechá na hlavní sekvenci (`src/main.js:4149` «if (splashOpen()) { splash.focus(); return; }»).
+Zámek jedné instance: `src/main.js:4062-4063` `app.requestSingleInstanceLock()`, při neúspěchu `app.exit(0)`. Druhé spuštění pošle `second-instance` (`src/main.js:4089-4098`): s `--proxy` nic, s `--classic` otevře `openZdarma('chat')`, jinak fokusuje `ocWin` nebo zavolá `openMain()`. Volání je odloženo přes `setTimeout(..., 0)`, protože okno vytvořené přímo v události shazovalo renderer (komentář `src/main.js:4091-4092`). Běží-li ještě start (úvodní okno je otevřené), handler jen fokusuje úvodní okno a hlavní okno nechá na hlavní sekvenci (`src/main.js:4210` «if (splashOpen()) { splash.focus(); return; }»).
 
 Záchrana Waylandu na Linuxu: `src/main.js:4075-4088` na Linuxu s `WAYLAND_DISPLAY` (a bez `CZEK_NO_X11_FALLBACK`, bez `--ozone-platform=`) spustí odpojený podproces `node -e` s `X11_WATCHDOG` (`src/main.js:4070-4074`). Po `CZEK_X11_FALLBACK_MS` (výchozí `15000` ms, `src/main.js:4079`) zkontroluje značku `czek-ready-<pid>` v `os.tmpdir()`. Když existuje, smaže ji a skončí. Když chybí a rodič žije, zapíše do logu, pošle rodiči `SIGKILL` a po 1000 ms spustí `APPIMAGE` nebo `execPath` se stejnými argumenty plus `--ozone-platform=x11`. Marker zapisuje `app.whenReady` (`src/main.js:4086`).
 
@@ -73,7 +73,7 @@ Handler je `src/main.js:4109`. Běží v tomto pořadí:
    - OmniRoute nalezen: úvodní okno `omni` → `run` (`splash.omniWait`), `await startOmniOrWarm()`. Když `omni.ready` nebo `omniWarming`, úvodní okno `done`, jinak `skip`.
 20. `if (!proxy.server) startProxy({ fallbackPort: true })` (`src/main.js:4219`), neblokuje.
 21. `await toolsReady` (`src/main.js:4220`).
-22. Průvodce klíči (`openWizardIfNeeded`, `src/main.js:4224-4229`): otevře se `openZdarma('wizard')`, když `WIZARD.needsWizard(settings)` a není (`ZDARMA_HIDDEN` bez `ZDARMA_WIZARD=1`). Volá se během instalace OmniRoute, jen když `omniReady` není `null` (`src/main.js:4286` «if (omniReady) openWizardIfNeeded»), a po `openMain` (`src/main.js:4236`); průvodce se otevře nejvýš jednou (`wizardOpened`).
+22. Průvodce klíči (`openWizardIfNeeded`, `src/main.js:4224-4229`): otevře se `openZdarma('wizard')`, když `WIZARD.needsWizard(settings)` a není (`ZDARMA_HIDDEN` bez `ZDARMA_WIZARD=1`). Volá se během instalace OmniRoute, jen když `omniReady` není `null` (`src/main.js:4347` «if (omniReady) openWizardIfNeeded»), a po `openMain` (`src/main.js:4236`); průvodce se otevře nejvýš jednou (`wizardOpened`).
 23. `await omniReady` (`src/main.js:4233`). Na čistém PC to znamená čekat na celou instalaci OmniRoute (viz kapitola 5), před otevřením okna OpenCode.
 24. `await startDesign()` (`src/main.js:4234`): když `settings.design !== false`, spustí server plátna (`src/designMain.js`), ten nastaví `CZEK_DESIGN_URL`; chyba se jen zapíše. Potom `await openMain()` (`src/main.js:4235`).
 25. Po otevření okna: pokud průvodce zůstal otevřený, pořád chybí klíč a není `ZDARMA_HIDDEN`, přenese se dopředu (`win.show(); win.moveTop(); win.focus()`, `src/main.js:4239-4243`).
@@ -99,8 +99,8 @@ Pozor na pořadí: `await omniReady` a `await startDesign()` jsou před `openMai
 ### 4.1 Společné
 
 - `retryOffline(step, fn)` (`src/main.js:3901-3912`): při síťové chybě (`isNetErr`, `src/main.js:3900`) opakuje `fn` každých `ZDARMA_OFFLINE_RETRY_MS` (výchozí `10000` ms), nejdéle `ZDARMA_OFFLINE_WAIT_MIN` (výchozí `30` min). Pokaždé zapíše do logu a do úvodního okna hlášku `splash.offline`.
-- Úvodní okno (`showSplash`, `src/main.js:3769-3788`): 440 × 380 px bez rámu, neměnitelná velikost, soubor `renderer/splash.html`, preload `splashPreload.js`; ukáže se na `ready-to-show`. Kroky v pořadí `setup`, `opencode`, `git`, `omni`, `server`, `window` (`src/main.js:3800` «const SPLASH_STEPS = ['setup'»), stavy `wait`, `run`, `done`, `skip`, `error`. `splashSet(id, state, detail, progress)` stav uloží a pošle zprávu `splash:state` (jazyk, verze, čas startu, nadpis, nápověda `splashState.hint` nebo `splash.hint`, kroky). `closeSplash()` okno zničí.
-- `splashDownload(step)`: při `download` píše `splash.dl` s MB a procenty, nejvýš jednou za 150 ms (`src/main.js:3942` «if (now - last < 150»); při `cache` píše `splash.fromClass` se 100 %; při `extract` a `verify` `splash.ocVerify` se 100 %.
+- Úvodní okno (`showSplash`, `src/main.js:3769-3788`): 440 × 380 px bez rámu, neměnitelná velikost, soubor `renderer/splash.html`, preload `splashPreload.js`; ukáže se na `ready-to-show`. Kroky v pořadí `setup`, `opencode`, `git`, `omni`, `server`, `window` (`src/main.js:3861` «const SPLASH_STEPS = ['setup'»), stavy `wait`, `run`, `done`, `skip`, `error`. `splashSet(id, state, detail, progress)` stav uloží a pošle zprávu `splash:state` (jazyk, verze, čas startu, nadpis, nápověda `splashState.hint` nebo `splash.hint`, kroky). `closeSplash()` okno zničí.
+- `splashDownload(step)`: při `download` píše `splash.dl` s MB a procenty, nejvýš jednou za 150 ms (`src/main.js:4003` «if (now - last < 150»); při `cache` píše `splash.fromClass` se 100 %; při `extract` a `verify` `splash.ocVerify` se 100 %.
 - Za síťovou chybu se považuje shoda s regulárním výrazem (přes `message`, `cause.code` a `cause.message`) `/fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|UND_ERR|socket hang up|terminated|network|timeout|aborted due to timeout/i` (`src/main.js:3899`). Jiná chyba se vyhodí hned.
 
 ### 4.2 OpenCode (`ensureOpencode`, `src/main.js:4012-4029`)
@@ -231,7 +231,7 @@ Abort: `will-quit` volá `omniInstall.abort?.abort()` (`src/main.js:4100`). Cont
 
 ## 6. Závodní proxy (`startRace`, `src/main.js:578-639`)
 
-- Port `RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139` (`src/main.js:399`). `startRace` je idempotentní (`raceUrl`). Když je port obsazený, proxy poslouchá na libovolném volném (`src/race.js:1501` «if (port && e.code === 'EADDRINUSE')»); pak se adresa liší od `settings.warmUrl` a rychlý start se nepoužije. Volá ji `startOmniOrWarm` (jen když projdou předchozí podmínky) a `startOmni` po startu OmniRoute. Na čisté instalaci tedy vzniká až po instalaci OmniRoute; při `router = 'zdarma'` nebo selhání OmniRoute nevznikne a proměnné `CZEK_*_URL` z ní nejsou nastavené.
+- Port `RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139` (`src/main.js:399`). `startRace` je idempotentní (`raceUrl`). Když je port obsazený, proxy poslouchá na libovolném volném (`src/race.js:1562` «if (port && e.code === 'EADDRINUSE')»); pak se adresa liší od `settings.warmUrl` a rychlý start se nepoužije. Volá ji `startOmniOrWarm` (jen když projdou předchozí podmínky) a `startOmni` po startu OmniRoute. Na čisté instalaci tedy vzniká až po instalaci OmniRoute; při `router = 'zdarma'` nebo selhání OmniRoute nevznikne a proměnné `CZEK_*_URL` z ní nejsou nastavené.
 - `createRaceProxy({...})` (`src/main.js:580-625`) dostává callbacky. Klíčové:
   - `gatewayReady(tier)`: true, když combo tieru existuje, OmniRoute je `ready` a alespoň jeden kandidát z `omni.raceCandidates(name, 8, max(2, raceN()), 0)` má poskytovatele s klíčem nebo lokální model (`provId !== 'opencode'`, `enabled`, `key` nebo `p.local` nebo `freellmapi`).
   - `target`: `omni.url` pokud je `ready`, jinak `null`.
@@ -287,7 +287,7 @@ Obsah závodu (výběr modelů, výhra prvního odpovídajícího) je popsán v 
 7. Když je `omni.ready` a neexistuje diskový katalog pluginu (`<datová složka OpenCode>/plugins/omniroute-opencode-omniroute.json` nebo `omniroute-omniroute.json`): `waitOmniCatalog()` (až 60 000 ms, `src/main.js:1745-1771`, kontrola každé 2000 ms, dotaz `GET /v1/models` s timeoutem 10000 ms; hotovo, jakmile `data` není prázdné). Pokud katalog existuje, jen se zapíše log. Před čekáním se ověřuje počet povolených poskytovatelů (`it81CatalogWorthWaiting`); při 0 se nečeká.
 8. `ocServer.start(Number(process.env.ZDARMA_OC_PORT) || 4096, ocCwd())` (`src/main.js:1943`).
 9. Předběžné zahřátí bootstrapu adresáře (`src/main.js:1949-1956`): když `ocCwd()` není `/` ani kořen disku Windows, fire-and-forget `GET /session/status?directory=<cwd>` s timeoutem 20000 ms.
-   Po načtení okna navíc `warmDir(url)` (`src/main.js:2101` «function warmDir(href) {»): za 400 ms na pozadí postupně `GET /config/providers` (na seznam modelů čeká okno, proto první), `GET /skill` a `GET /file?path=.` pro složku z adresy okna (base64url v prvním dílu cesty, jinak `ocCwd()`, kořen disku ne). OpenCode tím načte vnitřní služby složky a skilly, na které by jinak čekala první zpráva (3–4 s). Volá se i při přechodu na jinou složku a při návratu do okna; pro stejný server a složku nejvýš jednou za 55 minut, protože OpenCode služby po hodině nečinnosti zahodí. Úspěch zapíše log `[boot] složka připravená na první zprávu za … ms`.
+   Po načtení okna navíc `warmDir(url)` (`src/main.js:2126` «function warmDir(href) {»): za 400 ms na pozadí postupně `GET /config/providers` (na seznam modelů čeká okno, proto první), `GET /skill` a `GET /file?path=.` pro složku z adresy okna (base64url v prvním dílu cesty, jinak `ocCwd()`, kořen disku ne). OpenCode tím načte vnitřní služby složky a skilly, na které by jinak čekala první zpráva (3–4 s). Volá se i při přechodu na jinou složku a při návratu do okna; pro stejný server a složku nejvýš jednou za 55 minut, protože OpenCode služby po hodině nečinnosti zahodí. Úspěch zapíše log `[boot] složka připravená na první zprávu za … ms`.
 10. Úvodní okno `server` → `done`, `window` → `run`. `startOcEvents()` (sekce 12.2).
 11. Vynuluje `ocWorkerReloads` a `ocGoneReloads` (`src/main.js:1960`).
 12. `browserControl()` (`src/main.js:1963`), když `settings.browser !== false`.
@@ -295,7 +295,7 @@ Obsah závodu (výběr modelů, výhra prvního odpovídajícího) je popsán v 
 14. Připojí `watchWindow(ocWin, 'opencode')` a `watchRendererCdp` (CDP záchyt chyb rendereru), `dropOnLeave`, `setMenu(opencodeMenu())`.
 15. Navigace: `setWindowOpenHandler` a `will-navigate` povolí jen `ocOrigin()`, ostatní odkazy `http(s)` jdou do prohlížeče (`shell.openExternal`). `page-title-updated` se potlačí.
 16. Každou 1000 ms (`src/main.js:1985`) přepíše titulek: `czek-ai`, případně `oc.selecting`, `win.working` nebo `win.last`; prefix `⚠` při `ocFullAuto` (má přednost) nebo `ocAutoAllow`; během instalace OmniRoute prefix `⏳` s minutami a u oken bez rámu také zpráva `oc:frame-status`.
-17. Hlídač instancí (`watchInstances`): první běh za 5000 ms, pak za 30000 ms, po chybě za 5000 ms; po `did-navigate-in-page` za 2000 ms (`src/main.js:2040` «watchLoop(bad ? 5000 : 30000);»).
+17. Hlídač instancí (`watchInstances`): první běh za 5000 ms, pak za 30000 ms, po chybě za 5000 ms; po `did-navigate-in-page` za 2000 ms (`src/main.js:2060` «watchLoop(bad ? 5000 : 30000);»).
 18. Na `dom-ready` vloží CSS (`ocPatch.OC_CSS`, `TODO_HIDE_CSS` pokud není `settings.ocTodo === true`, vzhled `LOOK_CSS`, případně rám), skripty nastavení (`settingsScript`) a panel chatů (`chatsScript`).
 19. `await loadURL(url)`. Chyba `ERR_FAILED` (nebo `errno -2`) → jeden pokus znovu s hlavičkou `Cache-Control: no-cache`. Chyba obsahující `ERR_ABORTED` se toleruje, jiná se vyhodí do `openMain`. Zničené okno nebo `quitting` → tichý návrat.
 20. `finally`: jednou zapíše `[boot] okno OpenCode načteno za …`, okno ukáže (pokud bylo schované kvůli úvodnímu oknu), `window` → `done`, `closeSplash()`.
@@ -331,8 +331,8 @@ Adresa okna OpenCode: `ocServer.url` = `http://127.0.0.1:<port>/`. Pracovní slo
 | `CZEK_WEBAIL_URL` | totéž a `settings.webai.enabled` | `src/main.js:632` «process.env.CZEK_WEBAIL_URL» |
 | `CZEK_ORIGINS_FILE`, `CZEK_DEVICE_ID`, `CZEK_DEVICE_NAME` | `panel.env(process.env)` v `startRace` | `src/panelMain.js:452` «env.CZEK_ORIGINS_FILE» |
 | `CZEK_DESIGN_URL` | po startu serveru plátna | `src/designMain.js:557` «process.env.CZEK_DESIGN_URL» |
-| `CZEK_GUARD_LOG` | úplný log zapnutý (`logs/guard.jsonl`) | `src/main.js:1826` «process.env.CZEK_GUARD_LOG» |
-| `CZEK_STRATA_LOCAL_KEY` | místní poskytovatel Strata, v `syncOpencodeConfig` | `src/main.js:1536` «process.env[STRATA_KEY_ENV]» |
+| `CZEK_GUARD_LOG` | úplný log zapnutý (`logs/guard.jsonl`) | `src/main.js:1843` «process.env.CZEK_GUARD_LOG» |
+| `CZEK_STRATA_LOCAL_KEY` | místní poskytovatel Strata, v `syncOpencodeConfig` | `src/main.js:1553` «process.env[STRATA_KEY_ENV]» |
 | proměnné klíčů chat poskytovatelů | `chatProviders.configure` v `syncOpencodeConfig` | `src/chatProviders.js:39` «env[source.keyEnv] = key;» |
 | `PATH` (agent-browser, rea), `AGENT_BROWSER_EXECUTABLE_PATH`, `AGENT_BROWSER_SKILLS_DIR` | `setLocalToolDirs` | `src/agentBrowser.js:49` «env[key] = [d» |
 | `SHELL`, `OPENCODE_DATA_DIR` | `serveEnv` (sekce 4.4) | `src/opencodeServer.js:48` «env.SHELL = b;» |
@@ -402,8 +402,8 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | rozbalení Git | 10 | min | strop samorozbalení | `src/installer.js:331` «}, 10 * 60000);» |
 | rozbalení Node | 300000 | ms | strop tar | `src/installer.js:283` «const r = spawnSync(TAR(), ['-xf', zip» |
 | renameRetry | 60000 | ms | strop opakování přejmenování | `src/installer.js:34` «ZDARMA_RENAME_RETRY_MS) » |
-| kontrola vydání | 15 / 5 | min | minimální rozestup / perioda | `src/main.js:2742` «const UPDATE_INTERVAL_MS = 15 * 60000;» |
-| první kontrola vydání | 10000 | ms | zpoždění | `src/main.js:2746` «CZEK_UPDATE_DELAY_MS) » |
+| kontrola vydání | 15 / 5 | min | minimální rozestup / perioda | `src/main.js:2770` «const UPDATE_INTERVAL_MS = 15 * 60000;» |
+| první kontrola vydání | 10000 | ms | zpoždění | `src/main.js:2774` «CZEK_UPDATE_DELAY_MS) » |
 | zámek dev aktualizace | 5 | min | stáří značky | `src/devUpdate.js:21` «const BUSY_MS = 5 * 60e3;» |
 | dev fetch při startu | 6000 | ms | limit git fetch | `src/devUpdate.js:101` «fetchMs = 6000» |
 | stáří index.lock | 5 | min | mazání zámků | `src/cleanup.js:72` «minAgeMs = 5 * 60e3» |
@@ -414,12 +414,12 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | zdravá stránka | 60000 | ms | reset eskalace | `src/blankRecovery.js:19` «const HEALTHY_RESET_MS = 60000;» |
 | reload nepomohl | 10 | min | okno eskalace na restart | `src/blankRecovery.js:7` «const RELOAD_WINDOW_MS = 10 * 60000;» |
 | signály práce agenta | 15000 | ms | okno po poslední aktivitě | `src/blankRecovery.js:75` «const PROXY_BUSY_RECENT_MS = 15000;» |
-| webový most | 4097 | port | výchozí port | `src/main.js:2657` «Number(settings.bridgePort) » |
+| webový most | 4097 | port | výchozí port | `src/main.js:2685` «Number(settings.bridgePort) » |
 | OpenCode | 1.19.5 | verze | instalovaný OpenCode | `src/installer.js:12` «const OC_VERSION = '1.19.5';» |
 | RACE_PORT | 20139 | port | port závodní proxy (env CZEK_RACE_PORT) | `src/main.js:397` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT)» |
 | lastOmniPort | 20129 | port | výchozí port OmniRoute | `src/main.js:389` «let lastOmniPort = 20129;» |
 | DEFAULTS.proxyPort | 4545 | port | port záložní proxy | `src/main.js:253` «proxyPort: 4545,» |
-| OC port | 4096 | port | výchozí port serveru OpenCode (env ZDARMA_OC_PORT) | `src/main.js:1973` «ocServer.start(Number(process.env.ZDARMA_OC_PORT)» |
+| OC port | 4096 | port | výchozí port serveru OpenCode (env ZDARMA_OC_PORT) | `src/main.js:1992` «ocServer.start(Number(process.env.ZDARMA_OC_PORT)» |
 | raceN min / max | 2 / 4 | počet | rozsah závodníků | `src/main.js:400` «const raceN = () => (settings.race === false» |
 | raceN výchozí při klíčích >= 4 | 3 | počet | výchozí závodníci | `src/main.js:400` «WIZARD.keyed(settings) >= 4 ? 3 : 2» |
 | OMNI_RESTARTS | 5 | pády | počet pádů OmniRoute za 10 min, pak se nerestartuje | `src/main.js:775` «const OMNI_RESTARTS = 5;» |
@@ -430,31 +430,31 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | přerovnání OmniRoute | 2 | min | interval rebalance | `src/main.js:712` «setInterval(() => runRebalance(), 2 * 60 * 1000)» |
 | sync OmniRoute po změně | 1500 | ms | zpoždění scheduleOmniSync | `src/main.js:856` «omniTimer = setTimeout(() => omniSync()» |
 | pomalý požadavek → přerovnání | 40000 / 5000 | ms | práh a zpoždění | `src/main.js:1033` «if (e.ms > 40000 && omni?.ready» |
-| čekání na katalog OmniRoute | 60000 / 2000 / 10000 | ms | strop, perioda, timeout dotazu | `src/main.js:1789` «while (Date.now() - t0 < 60000)» |
+| čekání na katalog OmniRoute | 60000 / 2000 / 10000 | ms | strop, perioda, timeout dotazu | `src/main.js:1806` «while (Date.now() - t0 < 60000)» |
 | bootstrap check OpenCode | 6000 | ms | zpoždění kontroly bootstrapu | `src/main.js:186` «}, 6000);» |
-| hlídač stránky | 5000 | ms | perioda tiku | `src/main.js:1450` «}, 5000);» |
-| probe textu | 8000 | ms | timeout executeJavaScript | `src/main.js:1121` «async function ocProbeLen(wc, timeoutMs = 8000)» |
+| hlídač stránky | 5000 | ms | perioda tiku | `src/main.js:1467` «}, 5000);» |
+| probe textu | 8000 | ms | timeout executeJavaScript | `src/main.js:1138` «async function ocProbeLen(wc, timeoutMs = 8000)» |
 | prázdná stránka práh | 20000 | ms | BLANK_MISSING_MS | `src/blankRecovery.js:151` «const BLANK_MISSING_MS = 20000;» |
-| probe při načítání a neodezva | 45 | s | od kdy se zjišťuje zmrazení | `src/main.js:1349` «if (ls >= 45) {» |
-| limit načítání | 90 / 60 | s | isLoading strop (60 po neúspěšném reloadu) | `src/main.js:1393` «const loadLimit = it32ReloadDidntHelp(ocLastFix) ? 60 : 90;» |
-| blank obnova | 3 za 10 | pokusy / min | strop obnov prázdného okna | `src/main.js:1167` «if (recent.length >= 3)» |
-| probe serveru | 15000 | ms | ocServerAlive timeout | `src/main.js:1140` «async function ocServerAlive(ms = 15000)» |
+| probe při načítání a neodezva | 45 | s | od kdy se zjišťuje zmrazení | `src/main.js:1366` «if (ls >= 45) {» |
+| limit načítání | 90 / 60 | s | isLoading strop (60 po neúspěšném reloadu) | `src/main.js:1410` «const loadLimit = it32ReloadDidntHelp(ocLastFix) ? 60 : 90;» |
+| blank obnova | 3 za 10 | pokusy / min | strop obnov prázdného okna | `src/main.js:1184` «if (recent.length >= 3)» |
+| probe serveru | 15000 | ms | ocServerAlive timeout | `src/main.js:1157` «async function ocServerAlive(ms = 15000)» |
 | restart serveru OpenCode | 400 | ms | čekání na uvolnění portu | `src/opencodeServer.js:140` «await new Promise((r) => setTimeout(r, 400));» |
 | čekání na start serveru | 120 × 500 | pokusy × ms | 60 s celkem | `src/opencodeServer.js:114` «for (let i = 0; i < 120; i++)» |
 | database is locked retry | 4 pokusy, 3000 | pokusy / ms | opakování startu | `src/opencodeServer.js:122` «if (attempt < 4 && /database is locked/i» |
 | zdraví OpenCode (isOpencodeAt) | 1500 | ms | timeout GET / | `src/opencodeServer.js:61` «signal: AbortSignal.timeout(1500)» |
 | busy() dotaz | 3000 | ms | timeout dotazů na server | `src/opencodeServer.js:75` «AbortSignal.timeout(3000)» |
-| pre-warm bootstrapu | 20000 | ms | timeout dotazu | `src/main.js:1984` «AbortSignal.timeout(20000)» |
-| offline opakování | 10000 / 30 | ms / min | perioda a celkový čas | `src/main.js:3957` «ZDARMA_OFFLINE_RETRY_MS) || 10000» |
-| ripgrep | 8000 | ms | strop čekání před serverem | `src/main.js:4095` «new Promise((r) => setTimeout(r, 8000)),» |
-| OpenCode po probuzení | 15000 | ms | zpoždění resume kontroly | `src/main.js:1472` «}, 15000);» |
-| X11 záchrana | 15000 | ms | čekání na značku ready | `src/main.js:4132` «CZEK_X11_FALLBACK_MS) || 15000» |
-| FreeLLM start | 800 | ms | zpoždění | `src/main.js:4196` «), 800).unref?.();» |
-| úklid rozbalených kopií | 30000 | ms | zpoždění | `src/main.js:4316` «}, 30000);» |
-| dev kontrola aktualizace | 10 | min | interval (env CZEK_DEV_POLL_MS) | `src/main.js:4302` «CZEK_DEV_POLL_MS) || 10 * 60e3» |
+| pre-warm bootstrapu | 20000 | ms | timeout dotazu | `src/main.js:2004` «AbortSignal.timeout(20000)» |
+| offline opakování | 10000 / 30 | ms / min | perioda a celkový čas | `src/main.js:4018` «ZDARMA_OFFLINE_RETRY_MS) || 10000» |
+| ripgrep | 8000 | ms | strop čekání před serverem | `src/main.js:4156` «new Promise((r) => setTimeout(r, 8000)),» |
+| OpenCode po probuzení | 15000 | ms | zpoždění resume kontroly | `src/main.js:1489` «}, 15000);» |
+| X11 záchrana | 15000 | ms | čekání na značku ready | `src/main.js:4193` «CZEK_X11_FALLBACK_MS) || 15000» |
+| FreeLLM start | 800 | ms | zpoždění | `src/main.js:4257` «), 800).unref?.();» |
+| úklid rozbalených kopií | 30000 | ms | zpoždění | `src/main.js:4377` «}, 30000);» |
+| dev kontrola aktualizace | 10 | min | interval (env CZEK_DEV_POLL_MS) | `src/main.js:4363` «CZEK_DEV_POLL_MS) || 10 * 60e3» |
 | veřejný tierlist | 10 / 20 | min | interval sběru / odeslání (každý 2. tik) | `src/main.js:139` «ZDARMA_PUBLIC_TIER_MS) || 10 * 60000» |
 | log velikost | 1 | MB | přejmenování zdarma.log na .old | `src/main.js:148` «if (fs.statSync(f).size > 1024 * 1024)» |
-| okno OpenCode | 1400 × 920 (min 720 × 500) | px | rozměry | `src/main.js:1995` «width: 1400, height: 920, minWidth: 720» |
+| okno OpenCode | 1400 × 920 (min 720 × 500) | px | rozměry | `src/main.js:2015` «width: 1400, height: 920, minWidth: 720» |
 | okno nastavení | 1180 × 840 (min 720 × 500) | px | rozměry | `src/main.js:929` «width: 1180, height: 840, minWidth: 720» |
 | okno OmniRoute | 1320 × 880 | px | rozměry | `src/main.js:748` «width: 1320, height: 880, minWidth: 720» |
 | ping záložní proxy | 2000 | ms | timeout /health | `src/main.js:997` «AbortSignal.timeout(2000)» |

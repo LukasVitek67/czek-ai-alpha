@@ -18,6 +18,7 @@ let data = null;
 function load(file = process.env.CZEK_SKILL_FILE || path.join(__dirname, 'skill-scores.json')) {
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { data = { skills: {} }; }
   for (const s of Object.values(data.skills || {})) {
+    const m = {}; for (const [k, x] of Object.entries(s.models)) m[modelKey(k)] = Math.max(x, m[modelKey(k)] ?? 0); s.models = m; // různé zápisy jednoho modelu = jeden klíč
     const v = Object.values(s.models).sort((a, b) => b - a);
     s.family = {}; for (const [k, x] of Object.entries(s.models)) s.family[family(k)] = Math.max(x, s.family[family(k)] ?? 0);
     s.best = v[0] >= MIN_BEST ? v[0] : 0;

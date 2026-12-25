@@ -2331,6 +2331,7 @@ function installOcPatch() {
   if (ocPatchInstalled) return;
   ocPatchInstalled = true;
   const ses = session.fromPartition(OC_PARTITION); // jen okno OpenCode, ostatní okna se nedotkne
+  ses.setPermissionCheckHandler((_wc, perm) => perm !== 'notifications'); // konec práce hlásí appka sama (doneNotice)
   // Mini přehrávač: YouTube odmítá vložené video, když stránka rodiče je místní adresa (http://127.0.0.1) –
   // chyba 153 / „This video is unavailable“ (ověřeno 14. 11. i v běžném Chromiu; na https stránce hraje).
   // Jen u požadavků na domény YouTube se místní referrer nahradí https adresou přehrávače.
@@ -3626,6 +3627,29 @@ const autoAllow = (base, ev) => { if (settings.ocAutoAllow === true) autoAllowLi
 
 // Živé události OpenCode (/global/event) → živý záznam: kroky agenta, nástroje s výsledkem a chybou, stav relace.
 let ocEvAbort = null;
+// Konec práce, chyba nebo otázka agenta, když uživatel dělá něco jiného (src/doneNotice.js). Nahrazuje upozornění
+// OpenCode, které přišlo při každém „idle“, i když czek-guard hned pokračoval; to je v okně vypnuté (installOcPatch).
+const { DoneNotice } = require('./doneNotice');
+const notices = new Set(); // bez odkazu by oznámení uklidil garbage collector i s obsluhou kliknutí
+const doneNotice = new DoneNotice({
+  away: () => !!ocWin && !ocWin.isDestroyed() && !ocWin.isFocused(),
+  info: async (id, dir) => { const s = await (await fetch(`${ocServer.url}session/${id}${dir ? '?directory=' + encodeURIComponent(dir) : ''}`, { signal: AbortSignal.timeout(4000) })).json(); return { title: s.title, child: !!s.parentID }; },
+  show: async ({ kind, session: id, directory, title }) => {
+    logLine('[upozornění]', kind, id);
+    // přepínače upozornění zůstávají v nastavení OpenCode
+    const on = await ocWin.webContents.executeJavaScript(`(() => { try { const n = JSON.parse(localStorage.getItem('settings.v3') || '{}').notifications || {}; return [n.agent !== false, n.permissions !== false]; } catch { return [true, true]; } })()`).catch(() => [true, true]);
+    if (!on[kind === 'ask' ? 1 : 0] || process.env.ZDARMA_HIDDEN || !Notification.isSupported()) return;
+    const n = new Notification({ title: kind === 'ask' ? I18N.t('notice.ask') : kind === 'error' ? I18N.t('notice.error') : I18N.t('notice.done'), body: title });
+    notices.add(n); const drop = () => notices.delete(n); n.on('close', drop);
+    n.on('click', () => {
+      drop(); if (!ocWin || ocWin.isDestroyed()) return;
+      if (ocWin.isMinimized()) ocWin.restore(); ocWin.show(); ocWin.focus();
+      const href = `/${Buffer.from(directory || ocCwd()).toString('base64url')}/session/${id}`;
+      ocWin.webContents.executeJavaScript(`if (!location.pathname.endsWith(${JSON.stringify('/session/' + id)})) { const a = document.createElement('a'); a.href = ${JSON.stringify(href)}; document.body.append(a); a.click(); a.remove(); }`).catch(() => {});
+    });
+    n.show();
+  },
+});
 function startOcEvents() {
   if (ocEvAbort) return;
   const ctrl = new AbortController();
@@ -3665,7 +3689,7 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
           }
         }
       } catch {}

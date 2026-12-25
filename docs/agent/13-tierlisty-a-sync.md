@@ -134,21 +134,21 @@ Poznámka k pořadí: `low` na řádku 23 je první pravidlo, takže neověřen�
 
 ### Ověřené modely (`PROVEN`, `src/evidence.js`)
 
-`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:854` «const PROVEN = evidence.matcher(»). `load` čte `src/model-evidence.json` (nebo `CZEK_EVIDENCE_FILE`), vezme `models`; chyba = `{}` (`src/evidence.js:190` «function load(file = process.env.CZEK_EVIDENCE_FILE»).
+`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:854` «const PROVEN = evidence.matcher(»). `load` čte `src/model-evidence.json` (nebo `CZEK_EVIDENCE_FILE`), vezme `models`; chyba = `{}` (`src/evidence.js:221` «function load(file = process.env.CZEK_EVIDENCE_FILE»).
 
-- Klíč modelu `modelKey(id)`: malá písmena, oříznout mezery, odstranit koncové `:free`, vzít část za posledním `/`, pak aliasy (`src/evidence.js:36` «function modelKey(id) {»): `ernie-5-5-flash-preview`→`ernie-5.5-flash-preview`, `nemotron-3-ultra-550b`→`nemotron-3-ultra-550b-a55b`, `glm-4-5-flash`→`glm-4.5-flash`, `glm-4-7-flash`→`glm-4.7-flash`.
-- Čerstvé běhy: záznam má textové `at` a logické `ok`, `now − 45 dní <= at <= now`, a protože `QUALITY.solo`, jen samostatné: `kind === 'solo'`, nebo bez `kind` jméno souboru v `source` začíná `e2e-` (`czek-` nebo `tier Max` = `routed`, jinak `unknown`) (`src/evidence.js:97` «function runKind(r) {»).
-- Úspěch = `ok` a ne `wallS > 600`. `rate = úspěchy / běhy`. `confidence` = dolní mez Wilsonova intervalu s `z = 1.96` (`src/evidence.js:121` «const confidence = (rate + zz / (2 * n)»). `fixtures` = počet různých úloh mezi úspěchy, `medianS` = dolní medián `wallS` úspěchů.
-- Ověřený: `runs >= 3`, `fixtures >= 2`, `rate >= 0.5`. Pořadí (`rank` od 0): větší `min(fixtures, 3)`, pak vyšší `confidence`, pak menší `(medianS nebo 1e6) / rate`, pak klíč abecedně (`src/evidence.js:132` «rows.sort((a, b) => breadth(b) - breadth(a)»).
-- `test(text)` rozdělí text na slova podle mezer, každé převede `modelKey` a hledá v ověřených; `rank(text)` vrátí pořadí prvního nalezeného, jinak nekonečno. Výsledek se v paměti přepočítá, jen když čas dosáhne nejbližší hranice (vstup nebo vypršení některého záznamu) nebo hodiny skočí zpět (`src/evidence.js:171` «if (!p || time < seen || time >= next) {»).
+- Klíč modelu `modelKey(id)`: malá písmena, oříznout mezery, odstranit koncové `:free`, vzít část za posledním `/`, pak aliasy (`src/evidence.js:42` «function modelKey(id) {»): `ernie-5-5-flash-preview`→`ernie-5.5-flash-preview`, `nemotron-3-ultra-550b`→`nemotron-3-ultra-550b-a55b`, `glm-4-5-flash`→`glm-4.5-flash`, `glm-4-7-flash`→`glm-4.7-flash`.
+- Čerstvé běhy: záznam má textové `at` a logické `ok`, `now − 45 dní <= at <= now`, a protože `QUALITY.solo`, jen samostatné: `kind === 'solo'`, nebo bez `kind` jméno souboru v `source` začíná `e2e-` (`czek-` nebo `tier Max` = `routed`, jinak `unknown`) (`src/evidence.js:103` «function runKind(r) {»).
+- Úspěch = `ok` a ne `wallS > 600`. `rate = úspěchy / běhy`. `confidence` = dolní mez Wilsonova intervalu s `z = 1.96` (`src/evidence.js:127` «const confidence = (rate + zz / (2 * n)»). `fixtures` = počet různých úloh mezi úspěchy, `medianS` = dolní medián `wallS` úspěchů.
+- Ověřený: `runs >= 3`, `fixtures >= 2`, `rate >= 0.5`. Pořadí (`rank` od 0): větší `min(fixtures, 3)`, pak vyšší `confidence`, pak menší `(medianS nebo 1e6) / rate`, pak klíč abecedně (`src/evidence.js:138` «rows.sort((a, b) => breadth(b) - breadth(a)»).
+- `test(text)` rozdělí text na slova podle mezer, každé převede `modelKey` a hledá v ověřených; `rank(text)` vrátí pořadí prvního nalezeného, jinak nekonečno. Výsledek se v paměti přepočítá, jen když čas dosáhne nejbližší hranice (vstup nebo vypršení některého záznamu) nebo hodiny skočí zpět (`src/evidence.js:200` «if (!p || time < seen || time >= next) {»).
 - `recordsFrom` a `summarize` v témže souboru volá jen nástroj pro zápis měření, ne běžící appka.
 
 ### Obor zadání (`src/modelSkills.js`, `src/guard/task-kind.cjs`)
 
 - Načtení (`src/modelSkills.js:18` «function load(file = process.env.CZEK_SKILL_FILE»): pro každý obor `family[<klíč bez koncového -free a -NNNN>]` = nejvyšší skóre sourozenců; `best` = nejvyšší skóre, jen když je `>= 0.2`, jinak 0.
-- `skill(messages)` (`src/modelSkills.js:36` «function skill(messages) {»): `null` při `CZEK_SKILL_ORDER=0` nebo bez pole. Posledních 30 zpráv `user` od nejnovější, první rozpoznaná `taskKind(text).skill`. Jinak název postupu ze systémových zpráv regulárem `^# czek-ai preset: ([^\r\n]{1,60})\r?$` (příznak `m`) nebo `This chat uses the "([^"]{1,60})" playbook`; jméno (nebo id) z `src/presets/presets.json` se převede tabulkou `web-design`, `ui-design` → `web`; `web-app`, `backend`, `bugfix`, `school`, `refactor` → `code`; `game-3d` → `game`; `architecture` → `reverse` (`src/modelSkills.js:14` «const PRESET_SKILL = {»).
-- `value(id, obor)`: `null` bez `best`; skóre `models[modelKey]`, jinak `family[...]`; neměřený = 0,8 (přímo, nedělí se `best`), měřený = skóre/`best` (`src/modelSkills.js:50` «return v === undefined ? UNKNOWN : v / s.best;»).
-- `band(id, obor)` = 0 při `null`, jinak `floor((1 − value) / 0.12 + 1e-9)`. `order(list, obor)` stabilně řadí podle `band`; bez oboru, při vypnutí nebo bez `best` vrací seznam beze změny (`src/modelSkills.js:63` «function order(list, sk, idOf = (x) => x.id) {»).
+- `skill(messages)` (`src/modelSkills.js:37` «function skill(messages) {»): `null` při `CZEK_SKILL_ORDER=0` nebo bez pole. Posledních 30 zpráv `user` od nejnovější, první rozpoznaná `taskKind(text).skill`. Jinak název postupu ze systémových zpráv regulárem `^# czek-ai preset: ([^\r\n]{1,60})\r?$` (příznak `m`) nebo `This chat uses the "([^"]{1,60})" playbook`; jméno (nebo id) z `src/presets/presets.json` se převede tabulkou `web-design`, `ui-design` → `web`; `web-app`, `backend`, `bugfix`, `school`, `refactor` → `code`; `game-3d` → `game`; `architecture` → `reverse` (`src/modelSkills.js:14` «const PRESET_SKILL = {»).
+- `value(id, obor)`: `null` bez `best`; skóre `models[modelKey]`, jinak `family[...]`; neměřený = 0,8 (přímo, nedělí se `best`), měřený = skóre/`best` (`src/modelSkills.js:51` «return v === undefined ? UNKNOWN : v / s.best;»).
+- `band(id, obor)` = 0 při `null`, jinak `floor((1 − value) / 0.12 + 1e-9)`. `order(list, obor)` stabilně řadí podle `band`; bez oboru, při vypnutí nebo bez `best` vrací seznam beze změny (`src/modelSkills.js:64` «function order(list, sk, idOf = (x) => x.id) {»).
 - `proven(id, obor?)`: `false` při vypnutí; pravda, když v daném (bez argumentu v kterémkoli) oboru s `best` má model skóre `>= 0.7 × best` (neměřený = 0).
 
 `taskKind(text)` (`src/guard/task-kind.cjs:34` «function taskKind(text) {»): z textu vezme prvních 4000 znaků, odstraní diakritiku, malá písmena. Vrací `null` pro prázdný text, pro otázku (`^\s*(?:(?:please|prosim)[,\s]+)?(?:co|jak|proc|kdo|kdy|kde|kolik|ktery|ktera|ktere|vysvetli(?:te)?|what|how|why|who|when|where|which|is|are|does|explain|can you explain)\b`) a pro vnitřní výzvy guardu (regulár `internal`, `src/guard/task-kind.cjs:30` «const internal = /^(?:czek-ai:», zkouší se na prvních 200 znacích). Pravidlo s `early` platí jen do té pozice shody a má pak přednost (pozice −1); jinak vyhrává shoda nejblíž začátku. Vadné pravidlo se přeskočí s varováním. Pravidla (`src/guard/task-kinds.json`):
@@ -542,7 +542,7 @@ Délka pauzy (první platná řádka):
 
 Hodnota 5 min pro stav 0 v `PROBE_PAUSE_MS` se použije jen ve druhém kole.
 
-- `GONE_RE`: `not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))` (příznak `i`, `src/race.js:57` «const GONE_RE =»).
+- `GONE_RE`: `not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))` (příznak `i`, `src/race.js:61` «const GONE_RE =»).
 - Eskalace 429/529 (ne u `gone`, ne u denní kvóty): řada pokračuje, když od poslední uplynulo nejvýš 24 h a mezitím nebyl úspěch (`okAt`); 1. = 20 min, 2. = 2 h, 3. a další = 12 h; do `overloadMemo` se uloží `{n, last}` (`src/omniroute.js:1559` «nOver = alive ? m.n + 1 : 1;»). Vypnutí: `ZDARMA_PROBE_429_ESCALATE=0`.
 - Příznak `upstream`: 429/529, ne denní kvóta a tělo odpovídá `rate.?limited upstream|upstream_provider`.
 - Existující pauza, která končí stejně nebo později, se nemění (`src/omniroute.js:1536`). Záznam: `{until, status, ref, since, gone?, over?, upstream?}`.
@@ -633,14 +633,14 @@ Odesílá souhrn volání (jen id modelu, počty a medián doby) na `<url>/api/r
 | kontrola brány (freellmapi) | 60 s; jen když OmniRoute běží, registr má cache, nestahuje, brána je zapnutá a má klíč | když se změní seznam (`id`, `tools`, `context`), `invalidate` a sync | `src/main.js:836-851` «}, 60000).unref();» |
 | přepočet pořadí (rebalance) | 2 min | `omni.rebalance()` | `src/main.js:712` «setInterval(() => runRebalance()» |
 | kontrola zdraví | 30 min | `probeHeads` → `syncCooldowns` → `runRebalance` | `src/main.js:710` «}, 30 * 60 * 1000);» |
-| pauzy OmniRoute | 20 s | `healExpired`, `syncCooldowns` | `src/main.js:2248` «}, 20000).unref?.();» |
-| klíče (zdraví) | 2 min po startu, pak 30 min | `omni.keyHealth({test: true})` | `src/main.js:3244` «setTimeout(() => runKeyHealth(true), 2 * 60e3);» |
+| pauzy OmniRoute | 20 s | `healExpired`, `syncCooldowns` | `src/main.js:2272` «}, 20000).unref?.();» |
+| klíče (zdraví) | 2 min po startu, pak 30 min | `omni.keyHealth({test: true})` | `src/main.js:3282` «setTimeout(() => runKeyHealth(true), 2 * 60e3);» |
 | veřejný tierlist | 10 min | ingest, flush a pull každé druhé kolo | `src/main.js:139` «publicTierTimer = setInterval» |
-| benchmark po průvodci | na žádost | `probeHeads({k: BENCH_K, force: true})` | `src/main.js:3418` «const BENCH_K = Number(process.env.ZDARMA_BENCH_K) || 15;» |
-| záznam volání | 10 s, jen se zapnutým úplným logem | `call-logs?limit=200` do monitoru a úplného logu | `src/main.js:1832` «omniCallTimer = setInterval(async () => {» |
-| snímek monitoru | na žádost, data starší 8 s | `call-logs?limit=300`; zůstatky vlastních API nejvýš 1× za 60 s | `src/main.js:2207` «Date.now() - omniRowsAt > 8000» |
+| benchmark po průvodci | na žádost | `probeHeads({k: BENCH_K, force: true})` | `src/main.js:3456` «const BENCH_K = Number(process.env.ZDARMA_BENCH_K) || 15;» |
+| záznam volání | 10 s, jen se zapnutým úplným logem | `call-logs?limit=200` do monitoru a úplného logu | `src/main.js:1849` «omniCallTimer = setInterval(async () => {» |
+| snímek monitoru | na žádost, data starší 8 s | `call-logs?limit=300`; zůstatky vlastních API nejvýš 1× za 60 s | `src/main.js:2231` «Date.now() - omniRowsAt > 8000» |
 | rychlý přepočet po pomalé odpovědi | 5 s po požadavku přes záložní proxy delším než 40 s | `runRebalance` | `src/main.js:1033` «if (e.ms > 40000 && omni?.ready» |
-| rychlý přepočet po selhání | 1,5 s po novém chybovém řádku, nejvýš 1× za 15 s | `runRebalance` | `src/main.js:3067` «scheduleSlowRebalance(1500);» |
+| rychlý přepočet po selhání | 1,5 s po novém chybovém řádku, nejvýš 1× za 15 s | `runRebalance` | `src/main.js:3105` «scheduleSlowRebalance(1500);» |
 
 Restart OmniRoute: po pádu se spustí znovu za 3 s, nejvýš 5× za 10 min (`OMNI_RESTARTS = 5`, `src/main.js:777`; `src/main.js:779-796`). Chyba startu: nový pokus za 15 s, nejvýš 3× (`src/main.js:716-725`).
 
@@ -724,7 +724,7 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | BAND | 0,12 | podíl | šířka skupiny v oboru (rovnocenné modely) | `src/modelSkills.js:11` «const BAND = 0.12;» |
 | MIN_BEST | 0,2 | podíl | nejlepší v oboru musí aspoň tolik, jinak se obor nepoužije | `src/modelSkills.js:12` «const MIN_BEST = 0.2;» |
 | UNKNOWN | 0,8 | podíl | skóre neměřeného modelu v oboru | `src/modelSkills.js:13` «const UNKNOWN = 0.8;» |
-| PROVEN (oboru) | 0,7 | podíl | model je v oboru prokázaně silný od 70 % nejlepšího | `src/modelSkills.js:52` «const PROVEN = 0.7;» |
+| PROVEN (oboru) | 0,7 | podíl | model je v oboru prokázaně silný od 70 % nejlepšího | `src/modelSkills.js:53` «const PROVEN = 0.7;» |
 | MAX_AGE_DAYS | 45 | dní | stáří měření, po kterém vyprší | `src/evidence.js:5` «const MAX_AGE_DAYS = 45;» |
 | MIN_RATE | 0,5 | podíl | minimální úspěšnost pro ověřený model | `src/evidence.js:8` «const MIN_RATE = 0.5;» |
 | QUALITY.minRuns | 3 | běhů | minimum běhů pro ověření | `src/evidence.js:9` «const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };» |
@@ -742,21 +742,21 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | interval veřejného tierlistu | 600 000 | ms (10 min) | ingest a každé druhé kolo odeslání | `src/main.js:139` «process.env.ZDARMA_PUBLIC_TIER_MS» |
 | interval rebalance | 120 000 | ms (2 min) | přepočet pořadí combo | `src/main.js:712` «setInterval(() => runRebalance(), 2 * 60 * 1000)» |
 | interval kontroly zdraví | 1 800 000 | ms (30 min) | kontrola čela tierů | `src/main.js:710` «}, 30 * 60 * 1000);» |
-| interval pauz OmniRoute | 20 000 | ms | čtení pauz | `src/main.js:2248` «}, 20000).unref?.();» |
+| interval pauz OmniRoute | 20 000 | ms | čtení pauz | `src/main.js:2272` «}, 20000).unref?.();» |
 | OMNI_RESTARTS | 5 | pádů za 10 min | strop automatických restartů OmniRoute | `src/main.js:775` «const OMNI_RESTARTS = 5;» |
-| BENCH_K | 15 | modelů | modelů na tier při benchmarku | `src/main.js:3418` «const BENCH_K = Number(process.env.ZDARMA_BENCH_K) || 15;» |
+| BENCH_K | 15 | modelů | modelů na tier při benchmarku | `src/main.js:3456` «const BENCH_K = Number(process.env.ZDARMA_BENCH_K) || 15;» |
 | sync MAX_CHAT | 95 MB | bajtů | strop jednoho chatu v synchronizaci | `src/sync.js:13` «const MAX_CHAT = 95 * 1024 * 1024;» |
 | usage uložení | 2 000 | ms | prodleva zápisu usage.json | `src/usage.js:77` «this.saveTimer = setTimeout(() => this.flush(), 2000);» |
 | billing QUOTA_UNIT | 500 000 | jednotek = 1 USD | přepočet kvóty NewAPI | `src/billing.js:5` «const QUOTA_UNIT = 500000;» |
 | modelStatus | 100 | relací | strop paměti posledních odpovědí | `src/modelStatus.js:9` «if (completed.size > 100)» |
-| FREE_QUOTA_RE | /free-models-per-day/i | regulár | denní free kvóta účtu (ne přetížení modelu) | `src/race.js:68` «const FREE_QUOTA_RE = /free-models-per-day/i;» |
-| GONE_RE | viz zdroj | regulár | model už není v katalogu poskytovatele | `src/race.js:57` «const GONE_RE = /not available in the active live catalog» |
+| FREE_QUOTA_RE | /free-models-per-day/i | regulár | denní free kvóta účtu (ne přetížení modelu) | `src/race.js:72` «const FREE_QUOTA_RE = /free-models-per-day/i;» |
+| GONE_RE | viz zdroj | regulár | model už není v katalogu poskytovatele | `src/race.js:61` «const GONE_RE = /not available in the active live catalog» |
 | UPSTREAM_LIMIT_RE | /rate.?limited upstream\|upstream_provider/i | regulár | limit sdíleného poolu poskytovatele (jen příznak) | `src/omniroute.js:290` «const UPSTREAM_LIMIT_RE» |
 | SIGN_IN_RE | /sign in to use this model\|log ?in to use this model/i | regulár | model vyžaduje přihlášení | `src/omniroute.js:276` «const SIGN_IN_RE» |
 | probe 400 retry regulár | viz oddíl 8 | regulár | „model není v katalogu“ (bez druhého pokusu) | `src/omniroute.js:1698` «not available in the active live catalog» |
 
-| SKILL_LAST_USERS | 30 | zpráv | kolik zpráv uživatele se prohledá na obor | `src/modelSkills.js:38` «.slice(-30);» |
-| Wilson z | 1,96 | — | dolní mez spolehlivosti ověření | `src/evidence.js:120` «const z = 1.96,» |
+| SKILL_LAST_USERS | 30 | zpráv | kolik zpráv uživatele se prohledá na obor | `src/modelSkills.js:39` «.slice(-30);» |
+| Wilson z | 1,96 | — | dolní mez spolehlivosti ověření | `src/evidence.js:126` «const z = 1.96,» |
 | registr cache | 10 | min | platnost seznamu modelů | `src/agent.js:71` «this.cacheAt < 10 * 60 * 1000» |
 | sonda Anthropic | 3 000 | ms | timeout | `src/omniroute.js:203` «setTimeout(() => ctrl.abort(), 3000);» |
 | živý katalog | 3 500 | ms | timeout `GET /v1/models` | `src/omniroute.js:716` «'/v1/models', undefined, 3500)» |
@@ -790,14 +790,14 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | ZDARMA_LIMIT_PROBE_MAX | 6 | modelů v limitu na kolo | `src/omniroute.js:244` «Number(process.env.ZDARMA_LIMIT_PROBE_MAX ?? 6)» |
 | ZDARMA_MODEL_FALLBACK | zapnuto | `0` = nehádat poskytovatele podle jména modelu | `src/omniroute.js:1227` «process.env.ZDARMA_MODEL_FALLBACK === '0'» |
 | ZDARMA_RACE_DEEPRES | zapnuto | `0` = staré výběr závodníků | `src/omniroute.js:1407` «process.env.ZDARMA_RACE_DEEPRES !== '0'» |
-| ZDARMA_BENCH_K | 15 | modelů na tier v benchmarku | `src/main.js:3418` «process.env.ZDARMA_BENCH_K» |
+| ZDARMA_BENCH_K | 15 | modelů na tier v benchmarku | `src/main.js:3456` «process.env.ZDARMA_BENCH_K» |
 | ZDARMA_PUBLIC_TIER_MS | 600 000 | interval veřejného tierlistu | `src/main.js:139` «process.env.ZDARMA_PUBLIC_TIER_MS» |
 | ZDARMA_NO_SHARE | vypnuto | `1` = neodesílat souhrn | `src/publicTier.js:108` «if (process.env.ZDARMA_NO_SHARE) return false;» |
 | ZDARMA_NO_PUBLIC_TIER | vypnuto | `1` = nestahovat veřejný souhrn | `src/publicTier.js:114` «!process.env.ZDARMA_NO_PUBLIC_TIER» |
 | ZDARMA_SHARE_URL | DEFAULT_URL | přepíše adresu veřejného tierlistu | `src/publicTier.js:104` «process.env.ZDARMA_SHARE_URL» |
-| CZEK_SKILL_ORDER | zapnuto | `0` = pořadí podle oboru vypnuto | `src/modelSkills.js:28` «process.env.CZEK_SKILL_ORDER !== '0'» |
+| CZEK_SKILL_ORDER | zapnuto | `0` = pořadí podle oboru vypnuto | `src/modelSkills.js:29` «process.env.CZEK_SKILL_ORDER !== '0'» |
 | CZEK_SKILL_FILE | src/skill-scores.json | jiný soubor měření oborů | `src/modelSkills.js:18` «process.env.CZEK_SKILL_FILE» |
-| CZEK_EVIDENCE_FILE | src/model-evidence.json | jiný soubor měření (testy) | `src/evidence.js:190` «process.env.CZEK_EVIDENCE_FILE» |
+| CZEK_EVIDENCE_FILE | src/model-evidence.json | jiný soubor měření (testy) | `src/evidence.js:221` «process.env.CZEK_EVIDENCE_FILE» |
 | ZDARMA_PROBE_SHARED_MAX | 2 | dotazů na poskytovatele bez klíče za kolo | `src/omniroute.js:18` «const PROBE_SHARED_MAX» |
 | ZDARMA_PROBE_TIMEOUT_PAUSE_MS | 60 000 | pauza po timeoutu | `src/omniroute.js:304` «const TIMEOUT_PAUSE_MS» |
 | ZDARMA_PROBE_SLOW_MS | 7 200 000 | délka odsunu pomalého | `src/omniroute.js:305` «const PROBE_SLOW_MS» |

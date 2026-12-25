@@ -1873,7 +1873,7 @@ function startFullLog() {
   // záznamy volání OmniRoute: který model, stav, doba, chyba (= proč selhal / proč záloha)
   clearInterval(omniCallTimer);
   omniCallTimer = setInterval(async () => {
-    if (!fullLog || !omni?.ready) return;
+    if (!fullLog || !omni?.ready || omni.stat) return;
     try {
       const rows = await omni.api('GET', '/api/usage/call-logs?limit=200');
       monitor.addOmniRows(rows); omniRowsAt = Date.now();
@@ -2271,7 +2271,7 @@ function lastCustomQuotaErrors() {
 async function monitorSnapshot() {
   if (monitorBusy) return monitorBusy;
   monitorBusy = (async () => {
-    if (omni?.ready && Date.now() - omniRowsAt > 8000) {
+    if (omni?.ready && !omni.stat && Date.now() - omniRowsAt > 8000) {
       omniRowsAt = Date.now();
       try { monitor.addOmniRows(await omni.api('GET', '/api/usage/call-logs?limit=300')); } catch {}
     }
@@ -3128,7 +3128,8 @@ let omniLastAt = 0;
 let omniFailSeen = new Set(); // id řádků se selháním, které už přepočet spustily
 let omniFailRebalanceAt = 0;
 function pollOmniLast() {
-  if (!omni?.ready || Date.now() - omniLastAt < 3000) return;
+  // omni.stat = právě se zapisují skupiny: každý další dotaz by zápis brzdil (24. 12. 2026: 23 dotazů a 222 s práce navíc v jednom kole)
+  if (!omni?.ready || omni.stat || Date.now() - omniLastAt < 3000) return;
   omniLastAt = Date.now();
   omni.api('GET', '/api/usage/call-logs?limit=12').then((rows) => {
     // 499 do 30 s = dotaz zrušil klient: poražení v závodě modelů (src/race.js), uživatel přerušil – ne selhání modelu

@@ -106,6 +106,8 @@ node test/doomloop.mjs                                # smyčky v odpovědi: kr�
 node test/gemini-history.js                           # historie pro model: rozepsané úpravy zpět do jednoho edit_many, u Gemini poznámky k voláním bez podpisu (src/geminiHistory.js; CZEK_GEMINI_HISTORY=0 vypne)
 node test/edit-many.js                                # edit_many: proxy nabídne modelu víc úprav jedním voláním a rozepíše je na edit/write (src/editMany.js; CZEK_EDIT_MANY=0 vypne)
 node test/done-notice.js                              # upozornění na konec práce až když agent sám nepokračuje (src/doneNotice.js)
+node test/bench-real/run.mjs . <kavarna|truhlar|fotografka|festival|penzion|bludiste|kalkulacka> [model] <složka>  # skutečné zadání webu nebo hry v celé appce
+node test/bench-real/vzhled.mjs <složka webu> …      # vzhled hotového webu v 18 měřitelných bodech (zakrytý nadpis, kód v textu, kontrast, dvě hlavní tlačítka, mobil); u webů je součástí run.mjs, BENCH_LOOK=0 vypne
 BENCH_FIXTURE=repo|feature|bugfix node test/bench-real/repo.mjs . <model> <výstup>  # jeden model na stejné úloze; výsledky z …/results načte tools/model-evidence.js ingest
 node test/bench-real/desk.mjs . <model> <složka>      # skutečný model opraví chybu viditelnou jen v okně appky (test/fixtures/deskapp), posoudí skutečný klik a tažení; model nvidia:<id> + CZEK_TEST_KEYS, první argument = jiná kopie czek-ai pro srovnání
 node test/guard-look.mjs                              # nástroj look: snímek okna (i mimo obrazovku) přes PrintWindow, popis přes /czek/vision, bez titulků cizích oken

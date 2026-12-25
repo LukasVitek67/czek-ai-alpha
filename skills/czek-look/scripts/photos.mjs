@@ -29,20 +29,23 @@ async function commons(query, signal) {
 }
 // Openverse (fotobanky StockSnap, rawpixel): přesnější fotky, ale bez registrace jen 10 hledání denně → jen když místní rejstřík
 // nemá aspoň FULL plných shod (kuchyní má 31 z 30 460 fotek). Hledá všechna slova najednou, proto nejvýš 3 a jen ta, která rejstřík zná.
-async function openverse(query, shape, signal) {
+let dryUntil = 0; // vyčerpaný denní limit: hodinu se neptat
+async function openverse(query, shape, signal, budget) {
+  if (Date.now() < dryUntil || budget.left-- <= 0) return [];
   const u = new URL(OPENVERSE);
   for (const [k, v] of Object.entries({ q: query, license: 'cc0,pdm', page_size: '20', mature: 'false', source: 'stocksnap,rawpixel', ...(shape ? { aspect_ratio: shape } : {}) })) u.searchParams.set(k, v);
   const r = await fetch(u, { headers: UA, signal: both(signal, 20000) });
+  if (r.status === 429) dryUntil = Date.now() + 3600000;
   return r.ok ? (await r.json()).results || [] : [];
 }
 // muzejní sbírky, archiv, mapy, lidé na schůzích: na web firmy nepatří
 const ODD = /\b(museum|MET|LCCN\w*|NARA|DP\d+|class|meeting|conference|president|minister|signs?|map|plan|diagram|chart|logo|poster|portrait|painting|drawing|engraving|design for|century|statue|stamp|coin|ruins?|damage|war|army|navy|1[5-9]\d\d|16-17c|IMG|DSC\w*)\b/i;
 export const tidy = (hits) => [...hits.filter((r) => !ODD.test(r.title)), ...hits.filter((r) => ODD.test(r.title))];
 const FULL = 8;
-export async function search(query, shape, signal, first) {
+export async function search(query, shape, signal, first, budget = { left: 1 }) {
   query = toEnglish(query);
   const own = searchIndex(query, shape), { known, full } = coverage(query); if (own.length >= 3 && full >= FULL) return own; // místní rejstřík: bez limitu a hezčí než běžné hledání
-  const stock = first || known.length ? await openverse((known.length ? known.slice(0, 3) : query.trim().split(/\s+/).slice(0, 3)).join(' '), shape, signal).catch(() => []) : [];
+  const stock = first || known.length ? await openverse((known.length ? known.slice(0, 3) : query.trim().split(/\s+/).slice(0, 3)).join(' '), shape, signal, budget).catch(() => []) : [];
   if (stock.length + own.length >= 3) return [...stock, ...own];
   let more = await commons(query, signal); const words = query.trim().split(/\s+/);
   if (more.length < 3 && words.length > 2) more = [...more, ...await commons(words.slice(0, 2).join(' '), signal)]; // hledá všechna slova najednou → zkusit kratší
@@ -86,12 +89,13 @@ export async function getPhotos(dir, queries, { folder = 'images', max = 1600, s
   if (!findBrowser()) throw new Error('Chrome or Edge is needed to prepare the photos and none was found');
   const out = path.resolve(dir, folder), rel = path.relative(path.resolve(dir), out);
   if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('folder must be inside the project');
+  const budget = { left: 3 }; // z 10 hledání v Openverse denně nejvýš 3 na jeden web
   const b = await openBrowser(), seen = new Set(), all = [], notes = [], t0 = Date.now(); let pool = []; // zbylé fotky z prvního (nejlepšího) hledání = záloha
   try {
     const p = await b.newPage({ w: 200, h: 200 });
     for (const q of queries.slice(0, 6)) {
       const want = Math.min(4, Math.max(1, q.count || 1)); let got = 0, spare = 5, why = '';
-      const hits = (await search(q.query, q.shape, signal, q === queries[0]).catch((e) => { if (signal?.aborted) throw e; why = e.message; return []; })).filter((r) => r.width >= 1000 && !seen.has(r.url));
+      const hits = (await search(q.query, q.shape, signal, q === queries[0], budget).catch((e) => { if (signal?.aborted) throw e; why = e.message; return []; })).filter((r) => r.width >= 1000 && !seen.has(r.url));
       if (q === queries[0]) pool = hits.filter((r) => r.tags);
       const good = tidy(hits).filter((r) => r.tags || r.local || !ODD.test(r.title));
       if (Date.now() - t0 > 100000 && all.length >= 3) { notes.push(`skipped "${q.query}": the photo library is slow now`); continue; }

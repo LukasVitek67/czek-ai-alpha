@@ -13,6 +13,7 @@ for (let i = 0; i < 20; i++) { assert.doesNotMatch(searchIndex('pastry croissant
     await search('cafe interior', 'wide'); assert.deepEqual(asked, [], 'na kavárnu stačí rejstřík');
     let r = await search('modern custom kitchen wood', 'wide', undefined, true); assert.deepEqual(asked, ['kitchen wood']); assert.equal(r[0].title, 'Modern kitchen'); assert.ok(r.length > 3, 'za ní místní fotky');
     status = 429; r = await search('interiér koupelny bathroom', 'wide'); assert.deepEqual(asked, ['kitchen wood', 'interior bathroom']); assert.ok(r.length >= 3 && r[0].local, 'limit vyčerpán → místní fotky');
+    status = 200; r = await search('modern custom kitchen wood', 'wide'); assert.equal(asked.length, 2, 'po odmítnutí se hodinu neptá'); assert.ok(r[0].local);
   } finally { globalThis.fetch = real; } }
 assert.match(searchIndex('laptop on desk', 'wide', 1)[0].title, /laptop/i, 'co si někdo výslovně řekl, se neodsouvá');
 const lum = (c) => { const [L, C, h] = c.split(' ').map(Number), a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180), l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3, k = (x) => Math.min(1, Math.max(0, x));

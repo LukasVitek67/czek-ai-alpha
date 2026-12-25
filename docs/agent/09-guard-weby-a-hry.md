@@ -181,7 +181,7 @@ Schéma (`src/guard/photos.mjs:138`):
 | `photos` | string, povinný | „At most 6 entries separated by ";", each "words:count:shape"…“ |
 | `folder` | string, volitelný | složka v projektu, výchozí `images` |
 
-Popis pro model (`src/guard/photos.mjs:138` «description: 'Get real, free photographs»), doslova:
+Popis pro model (`src/guard/photos.mjs:142` «description: 'Get real, free photographs»), doslova:
 
 ```
 Get real, free photographs (public domain) into the project, plus a matching colour palette computed from them. Use it for any website about a place, product, food, people, travel or craft when the user gave no photos: a page with real photos looks designed, one without looks like a template. One call with all the photos you need (a hero and 2-4 details). Returns file paths, what each photo shows and ready CSS colour variables.
@@ -195,11 +195,11 @@ Postup:
 3. Pro každý dotaz (max 6): `want = min(4, max(1, count))`, `spare = 5` (`src/guard/photos.mjs:91`).
 4. `search(query, shape, signal, first)` (`src/guard/photos.mjs:41`; `first` = první dotaz):
    - nejdřív místní rejstřík `searchIndex` (3.1.1); vrátí-li aspoň 3 výsledky a `coverage(query).full ≥ FULL` = 8 fotek má všechna známá slova dotazu, končí a vrací jen je,
-   - Openverse (`license: cc0,pdm`, `source: stocksnap,rawpixel`, `mature: false`, `page_size: 20`, `aspect_ratio` = tvar, je-li zadán) s nejvýš 3 slovy, která rejstřík zná (bez známého slova jen u prvního dotazu, s prvními 3 slovy); limit 10 hledání denně na IP; chyba nebo 429 = prázdný seznam; dohromady ≥ 3 → vrací `[Openverse, místní]`,
+   - Openverse (`license: cc0,pdm`, `source: stocksnap,rawpixel`, `mature: false`, `page_size: 20`, `aspect_ratio` = tvar, je-li zadán) s nejvýš 3 slovy, která rejstřík zná (bez známého slova jen u prvního dotazu, s prvními 3 slovy); limit 10 hledání denně na IP, proto nejvýš 3 na jedno volání `getPhotos` a po 429 hodinu nic (`dryUntil`); chyba nebo 429 = prázdný seznam; dohromady ≥ 3 → vrací `[Openverse, místní]`,
    - Wikimedia Commons (`src/guard/photos.mjs:19` «gsrlimit: 20»): `gsrsearch: "<dotaz> filetype:bitmap haslicense:unrestricted"`, `gsrnamespace: 6`, `iiurlwidth: 1920`; zůstanou jen `image/jpeg` s náhledem a licencí `^(cc0|public domain|pdm?\b)` (příznak `i`, `src/guard/photos.mjs:27`); při < 3 výsledcích a > 2 slovech se přidají výsledky pro první dvě slova,
    - výsledky Commons seřadí `tidy` (názvy odpovídající `ODD` na konec) a rozdělí na ty, které sedí na tvar (`wide` k > 1.2, `tall` k < 0.85, `square` 0.8 < k < 1.25), a ostatní; vrací se `[místní, Openverse, sedící, nesedící]`.
 
-   `ODD` (`src/guard/photos.mjs:39` «const ODD =»):
+   `ODD` (`src/guard/photos.mjs:42` «const ODD =»):
 
 ```js
 const ODD = /\b(museum|MET|LCCN\w*|NARA|DP\d+|class|meeting|conference|president|minister|signs?|map|plan|diagram|chart|logo|poster|portrait|painting|drawing|engraving|design for|century|statue|stamp|coin|ruins?|damage|war|army|navy|1[5-9]\d\d|16-17c|IMG|DSC\w*)\b/i;
@@ -248,7 +248,7 @@ Schéma (`src/guard/photos.mjs:161`):
 
 Postup (`src/guard/photos.mjs:167`):
 1. Složka musí být v projektu. Jinak `folder must be inside the project.`.
-2. Když `about` odpovídá `APP` a zároveň neodpovídá `PLACE`, vrátí se `APP_GUIDE` bez zápisu souborů (`src/guard/photos.mjs:151` «const APP =»):
+2. Když `about` odpovídá `APP` a zároveň neodpovídá `PLACE`, vrátí se `APP_GUIDE` bez zápisu souborů (`src/guard/photos.mjs:155` «const APP =»):
 
 ```js
 const APP = /\b(calculator|kalkula[cč]k\w*|to-?do|task list|converter|p[rř]evodn[ií]k|timer|stopwatch|pomodoro|dashboard|admin|editor|notes app|tracker|generator|chat app|quiz|kv[ií]z|(web )?app(lication)?|aplikace|tool)\b/i, PLACE = /\b(landing|company|shop|studio|agency|caf[eé]|restaurant|firm\w*|portfolio|website for|web pro|page for|promot\w*|present\w*)\b/i;
@@ -259,7 +259,7 @@ Náhradní paleta tedy má neutrály v odstínu 60 a akcent `(délka about × 47
 5. Vytvoření složky a zápis `site.css` (`free`, `flag: 'wx'`, případně `site-2.css`) obsahem `baseCss({colors, font: fontCss(pair), character})` (`src/guard/photos.mjs:175`).
 6. Výstup: `Written: <cesta>.css (<light|dark>, fonts <display> + <body>)`, řádky fotek `<cesta> WxH; shows: …`, poznámky, a pokud je fotek 1–2, věta `A site needs about 3 photos: call \`photos\` once for 2 more details (other, simpler words) before writing the page.`, pak `Public domain photos, no credit needed. Paths in HTML are relative to index.html. Real alt text, width and height on each.`, prázdný řádek a `guide(...)` (3.2.1).
 
-Popis nástroje (`src/guard/photos.mjs:162` «description: 'Start a NEW website»), doslova:
+Popis nástroje (`src/guard/photos.mjs:166` «description: 'Start a NEW website»), doslova:
 
 ```
 Start a NEW website (landing page, café, shop, company, portfolio, event…): puts real free photos into the project and writes a finished stylesheet with colours taken from the photos, a fitting font pair and ready components (openings, sections, price rows, forms, buttons). Then you write index.html using its classes. Call it once, before writing any HTML, when the user has no design of their own. Not for existing projects, games or web apps and tools (calculator, to-do, converter, dashboard).
@@ -271,7 +271,7 @@ Popisy parametrů: `about` = `What the site is and its mood, one sentence`; `pho
 
 Začíná `How to use ${css} (write index.html now, in one write call):` a končí `- Want something the base lacks? Add it at the end of ${css} using its variables.`. Délka se souborem `site.css` je 2618–2619 znaků podle povahy (povaha mění jen jméno doporučeného úvodu). Obsahuje pravidla: `<link rel="stylesheet" href="${css}">`, `<html lang>` podle jazyka uživatele, viewport meta, hlavičku `<header class="top">`, tři úvodní varianty (`open-split`, `open-photo`, `open-type`), 5–8 `<section id>` s různými rozvrženími (`side`, `half tint`, `strong half`, `photos` se 2–4 obrázky), seznamy `rows`/`rows columns`, mapu OpenStreetMap (`iframe class="map"`), formulář s `<script>` (`form.outerHTML = '<p class="done">…</p>'`), větu „These are stock photos, not pictures of this business“ a požadavek „150-300 lines of HTML.“.
 
-APP_GUIDE (`src/guard/photos.mjs:152` «export const APP_GUIDE =», 961 znaků) začíná `Nothing was written: this is an app people use, so it needs no photos and no landing page sections.` a končí `Controls at least 44 px high, and the layout works at 375 px width.`.
+APP_GUIDE (`src/guard/photos.mjs:156` «export const APP_GUIDE =», 961 znaků) začíná `Nothing was written: this is an app people use, so it needs no photos and no landing page sections.` a končí `Controls at least 44 px high, and the layout works at 375 px width.`.
 
 #### 3.2.2 Výběr písem a povahy, soubor stylů
 
@@ -746,24 +746,24 @@ Když zadání obsahuje `localhost` nebo `server`, kontrola webu jen nepřidá h
 | bludiště loops / rooms | 0.1 / 2 | | | `src/guard/gamebase.js:55` «o.loops ?? 0.1» |
 | aréna | 24 × 16, 14 bloků | | | `src/guard/gamebase.js:60` «const arena = (w = 24, h = 16, n = 14)» |
 | tlumení zvuku | heart 600, growl 900, step 220, hurt 300, locked 300 | ms | | `src/guard/gamebase.js:107` «quiet = { heart: 600, growl: 900, step: 220, hurt: 300, locked: 300 }» |
-| fotek na dotaz | 4 | ks | | `src/guard/photos.mjs:93` «Math.min(4, Math.max(1, q.count || 1))» |
-| dotazů na prohledání | 6 | ks | | `src/guard/photos.mjs:92` «for (const q of queries.slice(0, 6))» |
-| rezerva bílých fotek | 5 | ks | `spare` | `src/guard/photos.mjs:93` «spare = 5» |
-| minimální rozměr fotky | 700 | px | oba rozměry | `src/guard/photos.mjs:110` «if (s.w < 700 && s.h < 700) continue;» |
-| minimální šířka kandidáta (všechny zdroje) | 1000 | px | | `src/guard/photos.mjs:94` «r.width >= 1000» |
-| maximální velikost stažení | 25 | MB | | `src/guard/photos.mjs:108` «if (buf.length > 25e6) continue;» |
+| fotek na dotaz | 4 | ks | | `src/guard/photos.mjs:97` «Math.min(4, Math.max(1, q.count || 1))» |
+| dotazů na prohledání | 6 | ks | | `src/guard/photos.mjs:96` «for (const q of queries.slice(0, 6))» |
+| rezerva bílých fotek | 5 | ks | `spare` | `src/guard/photos.mjs:97` «spare = 5» |
+| minimální rozměr fotky | 700 | px | oba rozměry | `src/guard/photos.mjs:114` «if (s.w < 700 && s.h < 700) continue;» |
+| minimální šířka kandidáta (všechny zdroje) | 1000 | px | | `src/guard/photos.mjs:98` «r.width >= 1000» |
+| maximální velikost stažení | 25 | MB | | `src/guard/photos.mjs:112` «if (buf.length > 25e6) continue;» |
 | limit stahování | 20000 | ms | | `src/guard/photos.mjs:21` «signal: both(signal, 20000)» |
-| limit pomalé knihovny | 100000 | ms | | `src/guard/photos.mjs:97` «Date.now() - t0 > 100000» |
-| rozměr zmenšené fotky | 1600 | px | | `src/guard/photos.mjs:85` «max = 1600» |
-| kvalita JPEG | 0.82 | | | `src/guard/photos.mjs:63` «convertToBlob({ type: 'image/jpeg', quality: .82 })» |
-| hledání Openverse | 20 | výsledků | | `src/guard/photos.mjs:34` «page_size: '20'» |
+| limit pomalé knihovny | 100000 | ms | | `src/guard/photos.mjs:101` «Date.now() - t0 > 100000» |
+| rozměr zmenšené fotky | 1600 | px | | `src/guard/photos.mjs:88` «max = 1600» |
+| kvalita JPEG | 0.82 | | | `src/guard/photos.mjs:66` «convertToBlob({ type: 'image/jpeg', quality: .82 })» |
+| hledání Openverse | 20 | výsledků | | `src/guard/photos.mjs:36` «page_size: '20'» |
 | Commons výsledky | 20 | | `gsrlimit` | `src/guard/photos.mjs:19` «gsrlimit: 20» |
 | místní výsledky | 24 | | `max` | `src/guard/photoindex.mjs:59` «export function searchIndex(query, shape, max = 24)» |
-| místní hledání zastaví | 3 | výsledky | `own.length >= 3` | `src/guard/photos.mjs:44` «if (own.length >= 3 && full >= FULL) return own;» |
-| záloha Openverse | 4 | výsledky | | `src/guard/photos.mjs:46` «if (stock.length + own.length >= 3) return [...stock, ...own];» |
-| akcent mimo | 275–345 | ° | výchozí 35 | `src/guard/photos.mjs:72` «h < 275 || h > 345» |
+| místní hledání zastaví | 3 | výsledky | `own.length >= 3` | `src/guard/photos.mjs:47` «if (own.length >= 3 && full >= FULL) return own;» |
+| záloha Openverse | 4 | výsledky | | `src/guard/photos.mjs:49` «if (stock.length + own.length >= 3) return [...stock, ...own];» |
+| akcent mimo | 275–345 | ° | výchozí 35 | `src/guard/photos.mjs:75` «h < 275 || h > 345» |
 | limit 429 u Commons | 2 | pokusy | | `src/guard/photos.mjs:22` «r.status === 429 && go < 2» |
-| opakování po 429 u fotek | 5 | opakování | `go > 4` | `src/guard/photos.mjs:103` «go > 4) break;» |
+| opakování po 429 u fotek | 5 | opakování | `go > 4` | `src/guard/photos.mjs:107` «go > 4) break;» |
 | body písma | 26 | párů | | `src/guard/fontpairs.mjs:2` «export const PAIRS = [» |
 | rozsah slov ve shodě | max(4, n−2) | znaky | | `src/guard/fontpairs.mjs:318` «k = Math.max(4, n - 2)» |
 | rádius základu | 4 | px | `--radius` | `src/guard/sitebase.mjs:35` «--radius: 4px; --gap: clamp(1.25rem, 3vw, 2.5rem);» |

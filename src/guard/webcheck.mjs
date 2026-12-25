@@ -301,7 +301,7 @@ const LOOKS = `(()=>{const file=u=>{try{return u.startsWith('data:')?'embedded i
 const q=t=>'"'+t.trim().replace(/\\s+/g,' ').slice(0,40)+'"';
 const imgs=[...document.images].filter(i=>i.naturalWidth>300&&seen(i));
 const n={};for(const i of imgs)n[i.currentSrc]=(n[i.currentSrc]||0)+1;
-for(const [s,c] of Object.entries(n))if(c>2)out.push('The photo '+file(s)+' is on the page '+c+' times. Use it once; get other photos or replace the rest with text.');
+for(const [s,c] of Object.entries(n))if(c>2||c>1&&imgs.filter(i=>i.currentSrc===s&&i.getBoundingClientRect().width>=240).length>1)out.push('The photo '+file(s)+' is on the page '+c+' times. Use it once; get other photos or replace the rest with text.');
 const thin=imgs.filter(i=>{const r=i.getBoundingClientRect();return r.height>200&&r.width<r.height/3.2||r.width>400&&r.height<40});
 if(thin.length)out.push(thin.length+' photo(s) are squeezed into a narrow strip ('+thin.slice(0,2).map(i=>file(i.currentSrc)+' '+Math.round(i.getBoundingClientRect().width)+'x'+Math.round(i.getBoundingClientRect().height)).join(', ')+'). Fix the layout of that section.');
 const ctx=new OffscreenCanvas(1,1).getContext('2d',{willReadFrequently:true}),rgba=c=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=c;ctx.fillRect(0,0,1,1);const d=ctx.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]};

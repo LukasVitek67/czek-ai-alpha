@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 20:26.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 20:36.
 
 **197 funkcí:** ok 142, omezeně 9, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -20,13 +20,13 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A10 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-25 19:42 |
 | A11 | Dev verze, která se aktualizuje z repozitáře | ok | 2/2 testů | 2026-12-25 19:43 |
 | A12 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2026-12-25 19:42 |
-| A13 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-25 19:38 |
+| A13 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-25 20:35 |
 
 ## B. Okno a chat
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 1/1 testů | 2026-12-25 15:28 |
+| B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 1/1 testů | 2026-12-25 20:29 |
 | B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | ok | 3/3 testů | 2026-12-25 19:42 |
 | B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 3/3 testů | 2026-12-25 19:55 |
 | B4 | Názvy chatů | ok | 1/1 testů | 2026-12-25 19:42 |
@@ -55,7 +55,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-25 19:38 |
+| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-25 20:35 |
 | C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-25 19:43 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-25 19:43 |
 | C4 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-25 19:43 |
@@ -167,7 +167,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | ok | 16/16 testů | 2026-12-25 19:58 |
 | H8 | Věrnost vítězi, záchrana kroku a náhradníci | ok | 6/6 testů | 2026-12-25 19:45 |
 | H9 | Paměť vyřazených modelů, limity a kredit | ok | 8/8 testů | 2026-12-25 19:45 |
-| H10 | OmniRoute: start, připojení klíčů, pořadí modelů | ok | 10/10 testů | 2026-12-25 20:17 |
+| H10 | OmniRoute: start, připojení klíčů, pořadí modelů | ok | 10/10 testů | 2026-12-25 20:28 |
 | H11 | Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu) | ok | 18/18 testů | 2026-12-25 19:51 |
 | H12 | Proud odpovědi a chyby z OmniRoute | ok | 3/3 testů | 2026-12-25 19:49 |
 | H13 | Pořadí modelů podle druhu práce | ok | 1/1 testů | 2026-12-25 19:49 |

@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 20:17.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 20:26.
 
-**197 funkcí:** ok 141, omezeně 9, chyba 1, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**197 funkcí:** ok 142, omezeně 9, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -38,7 +38,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-25 19:42 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-25 19:55 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-25 19:42 |
-| B13 | Vlastní výběr modelu a agenta u zprávy | chyba | 2/3 testů; neprošlo: app-models-restart | 2026-12-25 19:42 |
+| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 3/3 testů | 2026-12-25 20:25 |
 | B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-25 19:42 |
 | B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 19:01 |
 | B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 15:32 |

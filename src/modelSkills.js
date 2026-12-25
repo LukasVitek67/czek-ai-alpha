@@ -43,10 +43,18 @@ function skill(messages) {
     || /This chat uses the "([^"]{1,60})" playbook/.exec(system)?.[1];
   return (name && presetNames().find(([n]) => n === name)?.[1]) || null;
 }
+/**
+ * Obor „code“: kdo dokončil skutečné úlohy agenta (src/model-evidence.json), je v něm nejlepší skupina bez ohledu na
+ * jednorázové testy. Ty měří těžké algoritmy na jeden pokus; Gemini Flash-Lite a qwen4 v nich mají pětinu nejlepšího, ale
+ * hotový projekt opraví na 29 z 29. Dřív je u „oprav chybu“ předběhly neměřené modely, které skoro neodpovídají, a čtyři
+ * kroky trvaly 99 s (25. 12. 2026).
+ */
+const agentProven = (id, sk) => sk === 'code' && process.env.CZEK_AGENT_PROVEN !== '0' && require('./providers').PROVEN.test(String(id));
 /** Skóre 0–1 vůči nejlepšímu v oboru; neměřený = UNKNOWN. */
 function value(id, sk) {
   const s = get().skills?.[sk];
   if (!s?.best) return null;
+  if (agentProven(id, sk)) return 1;
   const k = modelKey(id), v = s.models[k] ?? s.family[family(k)];
   return v === undefined ? UNKNOWN : v / s.best;
 }
@@ -56,7 +64,7 @@ const measured = (id, s) => { const k = modelKey(id); return s.models[k] ?? s.fa
 function proven(id, sk) {
   if (!on()) return false;
   const all = get().skills || {}, list = sk ? [all[sk]] : Object.values(all);
-  return list.some((s) => s?.best && measured(id, s) >= PROVEN * s.best);
+  return agentProven(id, sk) || list.some((s) => s?.best && measured(id, s) >= PROVEN * s.best);
 }
 /** 0 = nejlepší skupina, 1 = o 12 % slabší, … */
 const band = (id, sk) => { const v = value(id, sk); return v === null ? 0 : Math.floor((1 - v) / BAND + 1e-9); };

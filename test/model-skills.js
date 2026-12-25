@@ -11,6 +11,12 @@ fs.writeFileSync(file, JSON.stringify({ skills: { web: { models: { weber: 0.6, m
 process.env.CZEK_SKILL_FILE = file;
 process.on('exit', () => fs.rmSync(file, { force: true }));
 const S = require('../src/modelSkills');
+{ // „code“: kdo dokončil skutečné úlohy agenta, je v první skupině, i když v jednorázových testech propadl; jinde platí skóre oboru
+  fs.writeFileSync(file + '.a', JSON.stringify({ skills: { web: { models: { big: 0.7, 'gemini-3.5-flash-lite': 0.1 } }, code: { models: { big: 0.6, 'gemini-3.5-flash-lite': 0.1, slaby: 0.1 } } } })); S.load(file + '.a'); fs.rmSync(file + '.a');
+  const P = require('../src/providers').PROVEN, was = P.test; P.test = (id) => /flash-lite/.test(id);
+  assert.deepStrictEqual(S.order(['x/slaby', 'x/nezmereny', 'gemini/gemini-3.5-flash-lite', 'x/big'], 'code', (x) => x), ['gemini/gemini-3.5-flash-lite', 'x/big', 'x/nezmereny', 'x/slaby']); assert.ok(S.proven('gemini/gemini-3.5-flash-lite', 'code') && !S.proven('gemini/gemini-3.5-flash-lite', 'web'));
+  assert.strictEqual(S.order(['gemini/gemini-3.5-flash-lite', 'x/big'], 'web', (x) => x)[0], 'x/big'); P.test = was; S.load(file); process.env.CZEK_AGENT_PROVEN = '0'; // zbytek testu jen podle skóre
+}
 const { createRaceProxy } = require('../src/race');
 const u = (content) => ({ role: 'user', content });
 

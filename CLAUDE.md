@@ -5,6 +5,8 @@ tierlisty, skills, pojistky proti smyčkám). Agent je OpenCode, směrování mo
 hotový software něco nedělá. Projekt je **alpha** a vyvíjí ho třída společně – pracuj po malých krocích s pull requestem.
 
 **Než začneš:** přečti `README.md`, `CONTRIBUTING.md` a `docs/SCORECARD.md` (co je ověřené a co chybí).
+Jak agent přesně funguje, od Enteru po konec: `docs/agent/00-prehled.md` a 16 kapitol za ním. Po změně kódu spusť
+`node tools/agent-doc.mjs --oprav`; co vypíše jako špatné, je popis, který už neplatí → přepiš ho ve stejném PR.
 
 ## Tvrdá pravidla
 
@@ -70,6 +72,12 @@ OPENCODE_BIN=<opencode> node test/oc-accounts.js      # přihlášení k předpl
 OPENCODE_BIN=<opencode> node test/oc-providers.js     # krátký seznam poskytovatelů v konfiguraci → /provider 1,2 s → 0,4 s (CZEK_LEAN_CATALOG=0 vypne)
 node test/guard-signals.mjs && OPENCODE_BIN=<opencode> node test/oc-signals.js  # zpráva a obrázky přežijí zkrácení historie, „…nebo jedu?“ → práce, „stále to nejde“ → nejdřív najít proč; PART=1|2|3 jen část, PRED=1 = staré chování (CZEK_KEEP_REQUEST=0, CZEK_COMPLAINTS=0 vypnou)
 node test/guard-args.mjs && OPENCODE_BIN=<opencode> node test/oc-args.js  # čísla poslaná jako text a jiné názvy argumentů projdou; velká složka nebo složka cizích repozitářů bez snímků (CZEK_BIGDIR=0 vypne)
+node test/guard-snapshots.mjs && OPENCODE_BIN=<opencode> node test/oc-snapshots.js  # složka se fotí jednou za zprávu na pozadí (src/guard/snapshots.mjs): mezi kroky 2,4 s → 0,08 s, „vrátit zpět“ i seznam změn stejné jako od OpenCode (CZEK_LAZY_SNAP=0 vypne)
+node test/oc-fallback.js                              # výpadek OmniRoute a zpět: záložní režim má použitelný model a stejné pokyny; úpravy kopie pluginu OmniRoute se v nové verzi všechny našly
+node test/race-rescue.js && node test/race-nalezy.js  # záchranář z minulého kroku startuje hned s ostatními (ZDARMA_RACE_RESCUE=0 vypne); drobné opravy závodu
+node test/guard-search.mjs && node test/guard-fixes.mjs && node test/browser-queue.js  # hledání s chybným vzorem hlásí chybu, .env se nehledá; $ v editu s replaceAll; akce prohlížeče po vypršení se neprovede
+node test/omni-async-spawn.js && node test/omni-probe-empty.js  # start OmniRoute nezastaví hlavní proces; model s prázdnou odpovědí není funkční
+node tools/agent-trace/step.mjs . dnes                # vlastní režie jednoho kroku agenta (skutečný OpenCode, falešný model); record.cjs + breakdown.mjs + timeline.mjs = záznam skutečného běhu
 node test/result.js && OPENCODE_BIN=<opencode> node test/app-result.js  # co z chatu vzešlo (src/result.js) → řádek nad polem promptu: Spustit/Otevřít, složka, cesta; CZEK_DCP=0 = testy bez stahování pluginu z npm
 node test/usage-view.js                               # Nastavení → Využití: dnešní odpovědi podle poskytovatele, kdo má po limitu a do kdy, zůstatek kreditu
 node test/race-sticky.js                              # věrnost vítězi: vítěz kroku vede další krok téže konverzace, po výpadku přejde (ZDARMA_RACE_STICKY=0 vypne)

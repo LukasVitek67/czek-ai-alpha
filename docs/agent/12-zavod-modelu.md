@@ -35,7 +35,7 @@ Routy s tělem čtou tělo do konce (`end`) a parsují JSON. Chyby: `browser` a 
 Vykonává se v `req.on('end')` (`src/race.js:1290`), v tomto pořadí:
 
 1. Tělo se parsuje (`JSON.parse`); při chybě zůstane `body = null`, nezávodí se a surové tělo jde přes `forward` s `chat = false` (`src/race.js:1434`).
-2. Místní shrnutí historie. Když `LOCAL_SUMMARY` a `localSummary.isSummaryRequest(body)` (aspoň 2 zprávy, žádné nástroje, v prvních 400 znacích první zprávy text `You are a context summarization agent`), zavolá se `localSummary.summarize(body.messages)`. Vrátí-li text, `localSummary.reply` odpoví sama s hlavičkou `x-czek-summary: local` (při `stream` SSE, jinak JSON `chat.completion`), zvýší se `stats.summaries`, do záznamu jde model `czek-ai/shrnuti` a zpracování končí. Když vrátí `null` (v poslední zprávě není blok `<conversation>`, nebo nejsou záznamy ani `<prior-summary>`) nebo vyhodí chybu, pokračuje se jako u běžného dotazu (`src/race.js:1404` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»). `LOCAL_SUMMARY = o.localSummary ?? process.env.ZDARMA_SUMMARY !== 'model'` (`src/race.js:506`). Skládání textu popisuje `15-poskytovatele-a-zaloha.md`.
+2. Místní shrnutí historie. Když `LOCAL_SUMMARY` a `localSummary.isSummaryRequest(body)` (aspoň 2 zprávy, žádné nástroje, v prvních 400 znacích první zprávy text `You are a context summarization agent`), zavolá se `localSummary.summarize(body.messages)`. Vrátí-li text, `localSummary.reply` odpoví sama s hlavičkou `x-czek-summary: local` (při `stream` SSE, jinak JSON `chat.completion`), zvýší se `stats.summaries`, do záznamu jde model `czek-ai/shrnuti` a zpracování končí. Když vrátí `null` (v poslední zprávě není blok `<conversation>`, nebo nejsou záznamy ani `<prior-summary>`) nebo vyhodí chybu, pokračuje se jako u běžného dotazu (`src/race.js:1417` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»). `LOCAL_SUMMARY = o.localSummary ?? process.env.ZDARMA_SUMMARY !== 'model'` (`src/race.js:506`). Skládání textu popisuje `15-poskytovatele-a-zaloha.md`.
 3. Obrázky. Pokud `o.vision` existuje a `hasImages(body.messages)`, zavolá se `rewriteImages(body, …)` (`src/race.js:1312`), viz oddíl 13. Když něco nahradil, `raw` se znovu serializuje; chyba se jen zaloguje.
 4. `n = Number(o.n()) || 0` (`src/race.js:1316`). `raceN()` (`src/main.js:402`): `settings.race === false` → 0; jinak `Math.min(4, Math.max(2, Number(settings.raceN) || (WIZARD.keyed(settings) >= 4 ? 3 : 2)))`.
 5. `checkKeys()` (`src/race.js:1317`): porovná otisk klíčů (`keysSig`) s posledním. Při změně vymaže paměť selhání (viz oddíl 8).
@@ -58,13 +58,13 @@ Vykonává se v `req.on('end')` (`src/race.js:1290`), v tomto pořadí:
    - délka `len` je menší než `Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity)`.
 14. `racersOk = cand.slice(0, k).filter(usable)`; `frontBase = racersOk.filter(!lagging)` (`src/race.js:1355`–`1356`).
 15. `recovered = !united && frontBase[0] && cool.get(frontBase[0])?.quota === true` (`src/race.js:1357`). `preferHead = qualityFirst || recovered` (`src/race.js:1358`).
-16. Řazení čela: pokud `TTFTORD && !preferHead`, seřadí se `frontBase` podle `bandOf` vzestupně, při shodě podle mediánu TTFT vzestupně; neměřené (`Infinity`) jdou nakonec, shodné zůstávají v pořadí (`src/race.js:1360`). Jinak zůstává pořadí kandidátů, jen v kvalitním režimu (`qualityFirst && !recovered`) se změřené modely seřadí mezi sebou podle odhadu, kdo úkol dokončí dřív: `taskCost(m) = effort(m) × (očekávané čekání + 2000 ms)` `src/race.js:504` «const taskCost = (m) =>». Očekávané čekání = `(3000 + součet čekání) / (1 + počet odpovědí)` z posledních 20 startů včetně zrušených (paměť `heard`, viz 8.4, nejvýš 2 h stará). `effort` je poměr počtu kroků proti ostatním modelům na stejném zadání (`src/evidence.js`, `efforts`); neměřený model (`null`) drží své místo. Vítěz minulého kroku konverzace má cenu × 0,75. Vypínač `ZDARMA_RACE_EFFORT=0`.
-17. Deduplikace aliasů v čele (`src/race.js:1487` «const aliasOf = (m) =>»): jméno bez `/` je samo sobě klíčem. Jinak `prov` = část před prvním `/` bez `^z-`, malými písmeny; `id` = zbytek, z něj se odstraní úvodní `~`, pak `/-latest(:free)?$/i` → `$1`, pak `/-v\d+(?:\.\d+)?(:free)?$/i` → `$1`. Zůstane první model s klíčem `prov/id`. Vyřazený dvojník se do fronty už nevrátí (náhradníci se berou jen z vyměněných, mlčících a z `cand.slice(k)`).
+16. Řazení čela: pokud `TTFTORD && !preferHead`, seřadí se `frontBase` podle `bandOf` vzestupně, při shodě podle mediánu TTFT vzestupně; neměřené (`Infinity`) jdou nakonec, shodné zůstávají v pořadí (`src/race.js:1360`). Jinak zůstává pořadí kandidátů, jen v kvalitním režimu (`qualityFirst && !recovered`) se změřené modely seřadí mezi sebou podle odhadu, kdo úkol dokončí dřív: `taskCost(m) = effort(m) × (očekávané čekání + 2000 ms)` `src/race.js:510` «const taskCost = (m) =>». Očekávané čekání = `(3000 + součet čekání) / (1 + počet odpovědí)` z posledních 20 startů včetně zrušených (paměť `heard`, viz 8.4, nejvýš 2 h stará). `effort` je poměr počtu kroků proti ostatním modelům na stejném zadání (`src/evidence.js`, `efforts`); neměřený model (`null`) drží své místo. Vítěz minulého kroku konverzace má cenu × 0,75. Vypínač `ZDARMA_RACE_EFFORT=0`.
+17. Deduplikace aliasů v čele (`src/race.js:1500` «const aliasOf = (m) =>»): jméno bez `/` je samo sobě klíčem. Jinak `prov` = část před prvním `/` bez `^z-`, malými písmeny; `id` = zbytek, z něj se odstraní úvodní `~`, pak `/-latest(:free)?$/i` → `$1`, pak `/-v\d+(?:\.\d+)?(:free)?$/i` → `$1`. Zůstane první model s klíčem `prov/id`. Vyřazený dvojník se do fronty už nevrátí (náhradníci se berou jen z vyměněných, mlčících a z `cand.slice(k)`).
 18. Doplnění (backfill): jen když `ZDARMA_RACE_BACKFILL !== '0'` a `0 < front.length < Math.min(n, k)`; doplní se použitelné, nemlčící modely z `cand.slice(k)`, které v čele nejsou, nejvýš do `min(n, k)` (`src/race.js:1372`). Log: `závod: čelo má jen <počet> živých → přidávám náhradníky <seznam>`.
-19. Záměna podle TTFT, jen když `TTFTORD`, `ZDARMA_RACE_TTFTSWAP !== '0'`, `!preferHead` a čelo není prázdné (`src/race.js:1502` «if (TTFTORD && TTFTSWAP && !preferHead && front.length)»). Náhradníci pro záměnu: použitelné, nemlčící modely z `cand.slice(k)` mimo čelo. Pro každé čelo s konečným mediánem `fmed` se najde dosud nepoužitý náhradník s nejmenším konečným mediánem `bmed` a `bandOf(r) <= bandOf(čelo)`; pokud `bmed * 2 <= fmed`, nahradí ho (`stats.swaps++`, log `závod: čelo <model> má medián TTFT <s> s → do čela stavím <náhradník> (<s> s)`). Po aspoň jedné záměně se čelo znovu seřadí podle pásma a mediánu.
+19. Záměna podle TTFT, jen když `TTFTORD`, `ZDARMA_RACE_TTFTSWAP !== '0'`, `!preferHead` a čelo není prázdné (`src/race.js:1515` «if (TTFTORD && TTFTSWAP && !preferHead && front.length)»). Náhradníci pro záměnu: použitelné, nemlčící modely z `cand.slice(k)` mimo čelo. Pro každé čelo s konečným mediánem `fmed` se najde dosud nepoužitý náhradník s nejmenším konečným mediánem `bmed` a `bandOf(r) <= bandOf(čelo)`; pokud `bmed * 2 <= fmed`, nahradí ho (`stats.swaps++`, log `závod: čelo <model> má medián TTFT <s> s → do čela stavím <náhradník> (<s> s)`). Po aspoň jedné záměně se čelo znovu seřadí podle pásma a mediánu.
 20. Sestavení fronty (`src/race.js:1400`): `reserveOk = [...vyměnění, ...racersOk.filter(lagging), ...cand.slice(k).filter(usable).filter(m => !front.includes(m))]`, `pool = [...front, ...reserveOk bez mlčících, ...reserveOk mlčící]`.
 21. Zaseknutí a věrnost vítězi (`src/race.js:1402`–`1417`), viz oddíl 11. V kvalitním režimu (ve výchozím nastavení každý krok s nástroji na `zdarma-max` a `zdarma-high`) platí vlastní pravidlo `kept` (oddíl 11).
-22. Když `taskSkill`, `pool = skills.order(pool, taskSkill)`: stabilní seřazení celé fronty podle pásma oboru (`src/race.js:1418`). Potom, když `strongOnly(body)` a ve frontě je aspoň jeden model, pro který `smallFor` neplatí, jdou malé na konec (`src/race.js:1419`). `strongOnly(b)` = `ZDARMA_RACE_SMALL !== '0'` a `STRONG_TIERS` odpovídá `body.model` po odstranění všeho do posledního `/` (bez `resolveTier`) (`src/race.js:567` «const strongOnly = (b) =>»).
+22. Když `taskSkill`, `pool = skills.order(pool, taskSkill)`: stabilní seřazení celé fronty podle pásma oboru (`src/race.js:1418`). Potom, když `strongOnly(body)` a ve frontě je aspoň jeden model, pro který `smallFor` neplatí, jdou malé na konec (`src/race.js:1419`). `strongOnly(b)` = `ZDARMA_RACE_SMALL !== '0'` a `STRONG_TIERS` odpovídá `body.model` po odstranění všeho do posledního `/` (bez `resolveTier`) (`src/race.js:573` «const strongOnly = (b) =>»).
 23. Web AI: `webaiEntries = webaiIds.map('webai/' + id)` bez služeb v pauze (`src/race.js:1423`). Přidají se za modely (`src/race.js:1428`); u tieru `zdarma-unlimited` bez nástrojů s jedinou uživatelskou zprávou se přidají na začátek. Když OmniRoute neběží (`!o.target()`), pool = jen `webaiEntries` (`src/race.js:1430`).
 24. `nRace = front.length ? Math.min(n, front.length) : Math.min(n, pool.length)` (`src/race.js:1432`). Uvnitř `race()` je `n` rovno `nRace`, takže náhradníci začínají od `pool[nRace]` a při `nRace = 1` není žádný odstup.
 25. Záznam: `tr = o.onCall ? newTrace(req, body, !!tools) : null` (`src/race.js:1433`).
@@ -88,7 +88,7 @@ Slabší modely posílají v kroku jediné volání, i když jim prompt říká 
 
 - `t0 = tr.t` nebo `Date.now()`. `runners = []`.
 - `reserve = pool.slice(n)`, `tried = pool.slice(0, n)`.
-- `saveScarce = preferHead && pool.slice(1, n).some(scarce)` `src/race.js:953` «const saveScarce = preferHead &&». `scarce(m)` = `isScarce(m)`, ale Gemini Flash-Lite (`LITE_RE`) je vzácný až po 300 startech za den (den podle tichomořského času, kdy Google limity nuluje). Vzácný poskytovatel = `SCARCE_RE` (`src/race.js:175`): `openrouter/…:free`, `openrouter/~…`, `orcarouter/…`, `gemini/…`. Vypnutí `ZDARMA_RACE_SCARCE=0` (`src/race.js:176`).
+- `saveScarce = preferHead && pool.slice(1, n).some(scarce)` `src/race.js:959` «const saveScarce = preferHead &&». `scarce(m)` = `isScarce(m)`, ale Gemini Flash-Lite (`LITE_RE`) je vzácný až po 300 startech za den (den podle tichomořského času, kdy Google limity nuluje). Vzácný poskytovatel = `SCARCE_RE` (`src/race.js:175`): `openrouter/…:free`, `openrouter/~…`, `orcarouter/…`, `gemini/…`. Vypnutí `ZDARMA_RACE_SCARCE=0` (`src/race.js:176`).
 - `size = JSON.stringify(messages).length + JSON.stringify(tools).length` (`src/race.js:891`); používá se pro zápis `tooBig` a pro filtr modelů druhé vlny.
 - `launch(m, i)` (`src/race.js:893`): `webai/…` → `webaiRunner`, jinak `runner`. Zapíše `setRunner(tr, m, i, 'čeká')` a zvýší `stats.calls`.
 
@@ -120,6 +120,8 @@ Slabší modely posílají v kroku jediné volání, i když jim prompt říká 
 
 Dále: když je `pending` prázdné, `reserve[0]` je Web AI a `hasLiveApi()` (běží nebo čeká nevypadlý závodník mimo `webai/`), funkce skončí a další tah neplánuje (`src/race.js:899`). Když `saveScarce` a `pending` není prázdné, spustí se jeden čekající (`stats.hedged++`, do `escalated` se nepočítá) a naplánuje se další tah (`src/race.js:900`–`902`). Jinak `launchPending()`, `m = reserve.shift()`, `escalated++`, `stats.escalated++`, `launch(m, pool.indexOf(m))` a další tah za `ESCALATE` (`src/race.js:904`–`909`). Log: `závod: <s> s bez odpovědi → přidávám <model>`. První tah se měří od začátku závodu.
 
+Když nezbyl žádný náhradník ani čekající a běží jen model, který mlčí, zkouší `escalate` každé 4 s jeden z odložených: `spare()` = kandidáti s pauzou do 3 min (ne třídová pauza, ne bez nástrojů, ne moc velký dotaz), nejdřív ten, komu končí nejdřív; model, který vypadl v tomhle závodě, znovu až po 8 s; navíc nejvýš 3 `src/race.js:978` «const m = spare().find(». Důvod: 25. 12. 2026 všichni ostatní odmítli do 2 s a na jediný zaseknutý model se čekalo 42 s.
+
 ### 5.3 Náhrada za vypadlého
 
 Na konci `onFail` (`src/race.js:1145`–`1154`), jen když není rozhodnuto a nikdo neodpovídá (`!committed && !finished && !emitted.size`):
@@ -142,10 +144,10 @@ Log: `závod: místo <model> nastupuje <náhradník>`. Výjimka: `reserve[0]` je
 
 Pokud `best` existuje:
 - `measured = GRACEWARM && TTFTORD && Number.isFinite(ttftMedian(b.model))` (`src/race.js:1061`): model má aspoň 3 měření TTFT.
-- `holdSmall`: odpověděl malý model v silném tieru a čeká se na silný (`!smallFor`); `holdSkill`: ještě může začít někdo lepší v oboru `src/race.js:1152` «const skilled = waiting.filter(». Odložené (mlčící, viz 8.4) modely se do obojího nepočítají.
+- `holdSmall`: odpověděl malý model v silném tieru a čeká se na silný (`!smallFor`); `holdSkill`: ještě může začít někdo lepší v oboru `src/race.js:1165` «const skilled = waiting.filter(». Odložené (mlčící, viz 8.4) modely se do obojího nepočítají.
 - `ahead` = čeká neodložený závodník s nižším `rank`.
 - Pokud nic nedrží a (`!ahead` nebo `!qualityFirst && measured`), okamžitě `commit(b)` (`src/race.js:1065`). `ahead` znamená, že čeká závodník s nižším `rank` (výš v pořadí).
-- Jinak se, pokud žádný `graceTimer` neběží, nastaví s čekáním: `holdSmall` a `holdSkill` jen tak dlouho, dokud to lepší model obvykle stihne (75. percentil jeho časů do první odpovědi + 1 s, od jeho startu; neměřený 5 s), nejmíň 1500 ms a nejvýš 12000 ms (`holdSmall`) nebo 6000 ms (`holdSkill`) `src/race.js:1158` «const wait = holdSmall ? until(better, GRACE_SMALL)», jinak `qualityFirst` → `min(GRACE, 1500)`, jinak `GRACE` 2500 ms (`src/race.js:1066`). Běžící časovač se nepřepočítává. Po vypršení `b2 = best()`; existuje-li, `commit(b2)` bez dalších podmínek, jinak `decide()`. `rank` je index ve frontě (`pool.indexOf`), u druhé vlny `pool.length + j`.
+- Jinak se, pokud žádný `graceTimer` neběží, nastaví s čekáním: `holdSmall` a `holdSkill` jen tak dlouho, dokud to lepší model obvykle stihne (75. percentil jeho časů do první odpovědi + 1 s, od jeho startu; neměřený 5 s), nejmíň 1500 ms a nejvýš 12000 ms (`holdSmall`) nebo 6000 ms (`holdSkill`) `src/race.js:1171` «const wait = holdSmall ? until(better, GRACE_SMALL)», jinak `qualityFirst` → `min(GRACE, 1500)`, jinak `GRACE` 2500 ms (`src/race.js:1066`). Běžící časovač se nepřepočítává. Po vypršení `b2 = best()`; existuje-li, `commit(b2)` bez dalších podmínek, jinak `decide()`. `rank` je index ve frontě (`pool.indexOf`), u druhé vlny `pool.length + j`.
 
 Pokud `best` neexistuje a nikdo nečeká, pak `launchPending()` (pokud jsou čekající) nebo `fallback()` (`src/race.js:1070`).
 
@@ -158,7 +160,7 @@ Pokud `best` neexistuje a nikdo nečeká, pak `launchPending()` (pokud jsou ček
 1. `committed = w`; zruší `graceTimer`, `hedgeTimer`, `escTimer`; `pending = []`.
 2. Vynuluje paměť selhání modelu (`cool.delete`, `lag.delete`), u tools i `noTools`, `noToolsClass` (`src/race.js:971`–`973`). Pokud měl záznam `n`, uloží se paměť.
 3. Ukládá sticky vztah konverzace (viz oddíl 11).
-4. Mlčící (`src/race.js:1068` «if (r === w || r.rank > w.rank»): závodník s nižším `rank` než vítěz (stál výš), který nevypadl a nezačal odpovídat (`!emitted.has(r)`), dostane `n++`. Při `n >= 3` (`LAG_AFTER`) se `n` vynuluje a `lag.until = teď + 10 min`. Log: `závod: <model> 3× za sebou nezačal včas → 10 min mezi náhradníky`.
+4. Mlčící (`src/race.js:1081` «if (r === w || r.rank > w.rank»): závodník s nižším `rank` než vítěz (stál výš), který nevypadl a nezačal odpovídat (`!emitted.has(r)`), dostane `n++`. Při `n >= 3` (`LAG_AFTER`) se `n` vynuluje a `lag.until = teď + 10 min`. Log: `závod: <model> 3× za sebou nezačal včas → 10 min mezi náhradníky`.
 5. Ostatní běžící se přeruší (`r.abort()`) se stavem `zrušen`.
 6. Statistiky: `stats.races++`, `stats.won[model]++`, `stats.lastMs` (max 50 hodnot), `stats.last`.
 7. Log: `závod <n> modelů: vyhrál <model> (<rank+1>. v pořadí) za <ms> ms, spuštěno <počet>`.
@@ -205,7 +207,7 @@ Rozhodnutí o prvním obsahu (jen když `!got` a `meaningful(j)`, viz níže):
 
 Konec streamu (`rs.on('end')`, `src/race.js:708`):
 - `got` → `r.onEnd()` (když vyhrál).
-- `r.toolText` → `fail('odpověď: volání nástroje jako text')`. Stejný důvod dostane runner s `toolText`, i když mu vyprší časovač první odpovědi nebo strop uvažování (`src/race.js:702` «const lateWhy = (why) =>»).
+- `r.toolText` → `fail('odpověď: volání nástroje jako text')`. Stejný důvod dostane runner s `toolText`, i když mu vyprší časovač první odpovědi nebo strop uvažování (`src/race.js:708` «const lateWhy = (why) =>»).
 - `r.reasoning && NOREASON` → `stats.reasoningOnly++`, `fail('odpověď: jen uvažování bez obsahu')`.
 - jinak `fail('stream skončil bez obsahu')`.
 
@@ -241,42 +243,44 @@ Web AI se nepoužije pro kroky s nástroji, pokud není `ZDARMA_RACE_WEBAI_TOOLS
 
 | Podmínka (kontroluje se shora) | Pauza | Důvod v monitoru | Kotva |
 |---|---|---|---|
-| `resetMs` > 0 (z `model_cooldown`) | `min(600000, max(15000, resetMs))` | pauza OmniRoute (reset_seconds) | `src/race.js:122` «if (resetMs) return { ms: Math.min(COOL_OMNI_MAX_MS» |
-| `isGone` (HTTP 404, nebo HTTP 400 s `GONE_RE`) | 6 h | model zmizel z katalogu | `src/race.js:130` «if (isGone(w)) return» |
-| HTTP 402, nebo `CREDIT_RE` | 72 h | došly kredity poskytovatele | `src/race.js:133` «if (/^HTTP 402\b/.test(w)» |
-| `PROMPT_TOO_BIG_RE` | 10 min | kontext relace pro model moc velký | `src/race.js:134` «if (PROMPT_TOO_BIG_RE.test(w))» |
-| `ZEN_ONLY_RE` | 6 h | Zen free funguje jen přímo v OpenCode | `src/race.js:136` «if (ZEN_ONLY_RE.test(w))» |
-| `SIGNUP_WALL_RE` | 2 h | limit anonymního účtu (vyžaduje přihlášení) | `src/race.js:137` «if (SIGNUP_WALL_RE.test(w))» |
-| `NO_TOOLS_RE` | 60 s | model nepodporuje nástroje | `src/race.js:138` «if (NO_TOOLS_RE.test(w))» |
-| `^HTTP 429`, `^HTTP 529`, `rate.?limit`, `limit exceeded`, `daily limit`, `cooling down`, `cooldown`, `quota` (bez rozlišení velikosti) | 90 s | limit poskytovatele | `src/race.js:139` «if (/^HTTP 429» |
-| `^bez odpovědi` | 180 s | nezačal odpovídat | `src/race.js:140` «if (/^bez odpovědi/.test(w))» |
-| `^uvažování přes limit` | 180 s | uvažování přes limit | `src/race.js:141` «if (/^uvažování přes limit/.test(w))» |
-| `jako text` | 60 s | volání nástroje jako text | `src/race.js:144` «if (/jako text/.test(w))» |
-| `jen uvažování` | 60 s | odpověď jen z uvažování | `src/race.js:147` «if (/jen uvažování/.test(w))» |
-| `^webai (login-required\|captcha)` | 30 min | web AI potřebuje člověka | `src/race.js:128` «if (/^webai (login-required» |
-| `^webai limit` | max(60 s, do 00:00 UTC) | limit služby web AI (do resetu) | `src/race.js:129` «if (/^webai limit/.test(w))» |
-| cokoli jiného | 60 s | chyba | `src/race.js:148` «return { ms: COOL_ERROR_MS, why: 'chyba' };» |
+| `resetMs` > 0 (z `model_cooldown`) | `min(600000, max(15000, resetMs))` | pauza OmniRoute (reset_seconds) | `src/race.js:126` «if (resetMs) return { ms: Math.min(COOL_OMNI_MAX_MS» |
+| `isGone` (HTTP 404, nebo HTTP 400 s `GONE_RE`) | 6 h | model zmizel z katalogu | `src/race.js:134` «if (isGone(w)) return» |
+| HTTP 402, nebo `CREDIT_RE` | 72 h | došly kredity poskytovatele | `src/race.js:137` «if (/^HTTP 402\b/.test(w)» |
+| `PROMPT_TOO_BIG_RE` | 10 min | kontext relace pro model moc velký | `src/race.js:138` «if (PROMPT_TOO_BIG_RE.test(w))» |
+| `ZEN_ONLY_RE` | 6 h | Zen free funguje jen přímo v OpenCode | `src/race.js:140` «if (ZEN_ONLY_RE.test(w))» |
+| `SIGNUP_WALL_RE` | 2 h | limit anonymního účtu (vyžaduje přihlášení) | `src/race.js:141` «if (SIGNUP_WALL_RE.test(w))» |
+| `NO_TOOLS_RE` | 60 s | model nepodporuje nástroje | `src/race.js:142` «if (NO_TOOLS_RE.test(w))» |
+| `^HTTP 429`, `^HTTP 529`, `rate.?limit`, `limit exceeded`, `daily limit`, `cooling down`, `cooldown`, `quota` (bez rozlišení velikosti) | 90 s | limit poskytovatele | `src/race.js:145` «if (/^HTTP 429» |
+| `^bez odpovědi` | 180 s | nezačal odpovídat | `src/race.js:146` «if (/^bez odpovědi/.test(w))» |
+| `^uvažování přes limit` | 180 s | uvažování přes limit | `src/race.js:147` «if (/^uvažování přes limit/.test(w))» |
+| `jako text` | 60 s | volání nástroje jako text | `src/race.js:150` «if (/jako text/.test(w))» |
+| `jen uvažování` | 60 s | odpověď jen z uvažování | `src/race.js:153` «if (/jen uvažování/.test(w))» |
+| `^webai (login-required\|captcha)` | 30 min | web AI potřebuje člověka | `src/race.js:132` «if (/^webai (login-required» |
+| `^webai limit` | max(60 s, do 00:00 UTC) | limit služby web AI (do resetu) | `src/race.js:133` «if (/^webai limit/.test(w))» |
+| cokoli jiného | 60 s | chyba | `src/race.js:154` «return { ms: COOL_ERROR_MS, why: 'chyba' };» |
 
 Regulární výrazy použité v klasifikaci a výběru (doslova):
 
 | Jméno | Výraz | Kotva |
 |---|---|---|
-| GONE_RE (jen s `HTTP 400`; `HTTP 404` platí bez textu) | `/not available in the active live catalog\|model[_ ]not[_ ]found\|no such model\|unknown model\|model\b.{0,80}\b(does not exist\|not found\|has been (deprecated\|decommissioned\|removed\|retired))/i` | `src/race.js:62` «const GONE_RE = /not available» |
-| CREDIT_RE | `/pre-?paid credit\|credit balance\|out of credits?\|insufficient credit/i` | `src/race.js:69` «const CREDIT_RE = /pre-?paid credit» |
-| FREE_QUOTA_RE | `/free-models-per-day/i` | `src/race.js:73` «const FREE_QUOTA_RE =» |
+| GONE_RE (jen s `HTTP 400`; `HTTP 404` platí bez textu) | `/not available in the active live catalog\|model[_ ]not[_ ]found\|no such model\|unknown model\|model\b.{0,80}\b(does not exist\|not found\|has been (deprecated\|decommissioned\|removed\|retired))/i` | `src/race.js:66` «const GONE_RE = /not available» |
+| CREDIT_RE | `/pre-?paid credit\|credit balance\|out of credits?\|insufficient credit/i` | `src/race.js:73` «const CREDIT_RE = /pre-?paid credit» |
+| FREE_QUOTA_RE | `/free-models-per-day/i` | `src/race.js:77` «const FREE_QUOTA_RE =» |
 | PROMPT_TOO_BIG_RE | `/^HTTP 413\b\|\[413\]\|too large\|prompt (?:is )?(?:too long\|longer than)\|exceeds (?:the )?max(?:imum)? (?:input \|prompt \|context )?length\|context[._ ]length\|maximum context/i` | `src/race.js:46` «const PROMPT_TOO_BIG_RE =» |
-| SIGNUP_WALL_RE | `/sign up for free to continue/i` | `src/race.js:81` «const SIGNUP_WALL_RE =» |
-| ZEN_ONLY_RE | `/free models work in opencode/i` | `src/race.js:82` «const ZEN_ONLY_RE =» |
-| NO_TOOLS_RE | `/needs?\s+tool\s+calling\|none of the configured providers.{0,60}support tools\|does not support (?:tools\|tool[ _-]?call\|function[ _-]?call)\|tool[ _-]?call(?:ing)? is not supported/i` | `src/race.js:83` «const NO_TOOLS_RE =» |
-| NO_TOOLS_CLASS_RE | `/none of your available models support tools/i` | `src/race.js:84` «const NO_TOOLS_CLASS_RE =» |
+| SIGNUP_WALL_RE | `/sign up for free to continue/i` | `src/race.js:85` «const SIGNUP_WALL_RE =» |
+| ZEN_ONLY_RE | `/free models work in opencode/i` | `src/race.js:86` «const ZEN_ONLY_RE =» |
+| NO_TOOLS_RE | `/needs?\s+tool\s+calling\|none of the configured providers.{0,60}support tools\|does not support (?:tools\|tool[ _-]?call\|function[ _-]?call)\|tool[ _-]?call(?:ing)? is not supported/i` | `src/race.js:87` «const NO_TOOLS_RE =» |
+| NO_TOOLS_CLASS_RE | `/none of your available models support tools/i` | `src/race.js:88` «const NO_TOOLS_CLASS_RE =» |
 | SMALL_RE | `/flash-?lite\|[-_/]lite\b\|\bnano\b\|[-_/:]mini\b\|[-_/]small\b\|toolcall\|openai-fast\|[-_/:](?:[1-9]\|1\d\|2[0-4])b\b/i` | `src/race.js:33` «const SMALL_RE = /flash-?lite» |
-| SCARCE_RE | `/^(openrouter\/.*(:free\|\/free)$\|openrouter\/~\|orcarouter\/\|gemini\/)/i` | `src/race.js:181` «const SCARCE_RE =» |
+| SCARCE_RE | `/^(openrouter\/.*(:free\|\/free)$\|openrouter\/~\|orcarouter\/\|gemini\/)/i` | `src/race.js:187` «const SCARCE_RE =» |
 | hardCharLimit | `/^(?:z-)?pollinations\/openai-fast$/i` → 15500, `/^(?:z-)?groq\//i` → 36000, jinak bez stropu | `src/race.js:42` «return 15500;» |
-| třídy (`classOf`) | `/^(?:z-)?openrouter\/.*:free$/i` → `openrouter:free`, `/^(?:z-)?kilo\//i` → `kilo:free`, `/^opencode(?:-zen)?\//i` → `opencode-zen:omni` | `src/race.js:107` «return CLASS_OR_FREE;» |
+| třídy (`classOf`) | `/^(?:z-)?openrouter\/.*:free$/i` → `openrouter:free`, `/^(?:z-)?kilo\//i` → `kilo:free`, `/^opencode(?:-zen)?\//i` → `opencode-zen:omni` | `src/race.js:111` «return CLASS_OR_FREE;» |
 
 Pravidla `^webai …` stojí před pravidlem pro limit poskytovatele: za stavem je připojený text služby a slova jako `rate limit` nebo `quota` v něm o délce pauzy nerozhodují.
 
 Délka pauzy v `onFail`: `ms = r.resetMs ? spec.ms : (r.retryAfterMs ?? spec.ms)` (`src/race.js:1088`). `retryAfterMs` se čte jen u stavů 429, 503, 529 z hlavičky `Retry-After` (počet sekund nebo datum; musí být kladné, strop 7 dní, `src/race.js:262`) a nahradí pauzu i směrem dolů.
+
+Navíc od 25. 12. 2026: u modelů `gemini/` znamená 429 s textem „You exceeded your current quota“ nejčastěji limit tokenů za minutu → 45 s `src/race.js:143` «return { ms: COOL_MINUTE_MS, why: 'limit za minutu' };»; 503 s textem o náporu („high demand“, „try again later“) → 20 s `src/race.js:144` «return { ms: COOL_DEMAND_MS, why: 'chvilkový nápor' };». Opakované selhání pauzu zdvojnásobuje jako jinde.
 
 ### 8.2 Zvyšování pauzy (`onFail`)
 
@@ -288,7 +292,7 @@ Délka pauzy v `onFail`: `ms = r.resetMs ? spec.ms : (r.retryAfterMs ?? spec.ms)
    - Počítání `n` (`src/race.js:1094`–`1101`) jen když `DEADMEM` (`ZDARMA_RACE_DEADMEM !== '0'`, `src/race.js:154`), není `resetMs`, není `retryAfterMs`, není `FREE_QUOTA_RE` a `spec.ms <= ESCALATE_BAND_MS` (10 min).
    - `n` se zvýší o 1, jen když model není už v pauze (souběžné dotazy na tentýž výpadek se počítají jednou; `src/race.js:1097`). Pak `n = max(1, n)`.
    - `ms = escalatedMs(spec.ms, n) = min(48 h, spec.ms * 2^(min(n-1, 20)))` (`src/race.js:155`, `ESCALATE_CAP_MS` = 48 h, `src/race.js:152`). Příklad: základ 60 s → 60 s, 120 s, 240 s, … až 48 h.
-   - Výjimka: 429 s textem `BUSY_RE` („Provider returned error“, „rate-limited upstream“, dočasné přetížení) = zdroj je chvíli plný, ne vyčerpaný limit; pauza neroste nad 10 min `src/race.js:1196` «ms = quota && BUSY_RE.test(String(why))».
+   - Výjimka: 429 s textem `BUSY_RE` („Provider returned error“, „rate-limited upstream“, dočasné přetížení) = zdroj je chvíli plný, ne vyčerpaný limit; pauza neroste nad 10 min `src/race.js:1209` «ms = quota && BUSY_RE.test(String(why))».
    - `cool.set(model, { until: now + ms, why, quota?, n })`.
    - `tooBig`: pokud `size > 12000` a `PROMPT_TOO_BIG_RE`, nastaví se `tooBig = min(prev, floor(size * 0.9))` (`src/race.js:1103`).
    - `noTools`: pokud je `hasTools` a `NO_TOOLS_RE`, `noTools` na 24 h (`NO_TOOLS_TTL_MS`). Pokud je důvod `NO_TOOLS_CLASS_RE` a poskytovatel `freellmapi`, `noToolsClass` na 30 min (`src/race.js:1106`–`1108`).
@@ -305,7 +309,7 @@ Délka pauzy v `onFail`: `ms = r.resetMs ? spec.ms : (r.retryAfterMs ?? spec.ms)
 
 ### 8.4 Kdo se neozývá (`heard`)
 
-U každého modelu se pamatuje posledních 20 startů: jak dlouho čekal a jestli se ozval (vypadlí s jinou chybou se nepočítají). Průměrné čekání na jednu odpověď `(8 + součet s) / (1 + odpovědi)` nad 30 s → model je na 30 min odložený, při opakování dvojnásobek, nejvýš 6 h `src/race.js:505` «const heard = new Map();». Odložený model neztratí místo v tieru, ale nezávodí, nečeká se na něj a ve frontě je až za ostatními (`lagging` ho zahrnuje). Změna klíčů paměť smaže. Důvod (záznam 20.–24. 12. 2026): `nvidia/z-ai/glm-5.3-flash` 75 startů a žádná odpověď, `zai/glm-4.7-flash` 55 a 2. Vypínač `ZDARMA_RACE_MUTE=0`.
+U každého modelu se pamatuje posledních 20 startů: jak dlouho čekal a jestli se ozval (vypadlí s jinou chybou se nepočítají). Průměrné čekání na jednu odpověď `(8 + součet s) / (1 + odpovědi)` nad 30 s → model je na 30 min odložený, při opakování dvojnásobek, nejvýš 6 h `src/race.js:511` «const heard = new Map();». Odložený model neztratí místo v tieru, ale nezávodí, nečeká se na něj a ve frontě je až za ostatními (`lagging` ho zahrnuje). Změna klíčů paměť smaže. Důvod (záznam 20.–24. 12. 2026): `nvidia/z-ai/glm-5.3-flash` 75 startů a žádná odpověď, `zai/glm-4.7-flash` 55 a 2. Vypínač `ZDARMA_RACE_MUTE=0`.
 
 ### 8.3 Pauzy OmniRoute
 
@@ -360,7 +364,7 @@ Texty (česky; anglická varianta vedle) z `src/i18n.js`:
 Konverzace se identifikuje klíčem `convKey(body)` (`src/race.js:222`): `sha1(model + '\n' + první uživatelská zpráva, max 20000 znaků)`. Používá se jen u kroků s nástroji (`conv = STICKY && cand.length && tools ? convKey(body) : null`, `src/race.js:1402`).
 
 - Sticky: po commitu `sticky.set(conv, { model, at })` (`src/race.js:979`). Výjimka: `strongOnly(body) && smallFor(winner)` (malý model v silném tieru se neusazuje). Max 300 záznamů (`STICKY_MAX`, `src/race.js:200`). Platnost 30 min (`STICKY_MS`, `src/race.js:199`, kontrola `src/race.js:1411`).
-- Kvalitní režim (Max, Code): konverzaci vede model, který udělal minulý krok (`kept`) `src/race.js:1550` «let kept = false;», dokud není v pauze, mlčící ani v `avoid`, není malý vedle silnějšího, v oboru není o víc než jedno pásmo horší, nemá malý denní limit (když ho nemá první v pořadí) a jeho odhad na dokončení úkolu (`taskCost`; nezměřený 2 × čekání) je nejvýš 2,5násobek nejlepšího z prvních `n`. Po obnovení limitu prvního modelu se nezměřené modely vracejí k němu, změřené zůstávají. Vedoucí dostane náskok `max(1500, hedgeFor)` místo pevných 1,5 s. Důvod: 25. 12. 2026 se v jednom chatu střídaly dva stejně dobré modely a přepisovaly si práci (89 kroků, 12 z 15 testů; každý sám 7 a 11 kroků, 15 z 15). Vypínač `ZDARMA_RACE_KEEP=0`.
+- Kvalitní režim (Max, Code): konverzaci vede model, který udělal minulý krok (`kept`) `src/race.js:1563` «let kept = false;», dokud není v pauze, mlčící ani v `avoid`, není malý vedle silnějšího, v oboru není o víc než jedno pásmo horší, nemá malý denní limit (když ho nemá první v pořadí) a jeho odhad na dokončení úkolu (`taskCost`; nezměřený 2 × čekání) je nejvýš 2,5násobek nejlepšího z prvních `n`. Po obnovení limitu prvního modelu se nezměřené modely vracejí k němu, změřené zůstávají. Vedoucí dostane náskok `max(1500, hedgeFor)` místo pevných 1,5 s. Důvod: 25. 12. 2026 se v jednom chatu střídaly dva stejně dobré modely a přepisovaly si práci (89 kroků, 12 z 15 testů; každý sám 7 a 11 kroků, 15 z 15). Vypínač `ZDARMA_RACE_KEEP=0`.
 - Handler (před voláním `race`) dá vítěze minulého kroku na začátek fronty, pokud není `preferHead`, model není v `avoid`, je ve `front` na jiném místě než prvním, a jeho pásmo v oboru není horší než prvního (`src/race.js:1414`–`1417`). Počítadlo `stats.sticky`.
 - Zaseknutí: `repeatedToolResult(messages)` (`src/race.js:205`) jde od konce; krok je zpráva `assistant`, za kterou následovala `tool` zpráva (bere se poslední z nich), a zpráva `user` procházení ukončí. Potřebuje 2 kroky s neprázdným a shodným výsledkem a zároveň shodné volání (JSON seznamu `[název, argumenty]`), nebo výsledek, jehož prvních 400 znaků odpovídá `/\b(fail(ed|s)?|error|invalid|not valid|required|blocked|not found|cannot|unknown)\b/i`. Když platí a konverzace má sticky model: sticky se smaže, model jde na 60 min do `avoid` (nejvýš 300 záznamů), `stats.unstuck++`, log `závod: <model> opakuje stejný výsledek nástroje → jiný model`. Jinak se sticky starší 30 min smaže. Model z `avoid` jde na konec fronty, pokud má víc než 2 položky, i v dalších krocích po dobu 60 min (`src/race.js:1412`).
 - Pořadí fronty podle měření (`ttftMedian`, `src/race.js:461`): medián z posledních měření, u méně než 3 měření `Infinity` (pořadí tieru).
@@ -369,7 +373,7 @@ Konverzace se identifikuje klíčem `convKey(body)` (`src/race.js:222`): `sha1(m
 
 ### Záchranář z minulého kroku (`rescue`)
 
-Vyhrál-li krok model spuštěný pozdě (eskalací, nebo jako náhrada za vypadlého víc než 0,5 s po `hedge`), odpověděl první a někdo dřív spuštěný pořád mlčel, uloží se pro konverzaci do `rescue` (`src/race.js:1047` «if (RESCUE && conv) {»; nejvýš 300 konverzací, platnost `STICKY_MS`). V dalším kroku startuje s čekajícími závodníky po `hedge` (při `hedge = 0` hned), ne až po `ESCALATE_MS`. Model s malým denním limitem (`isScarce`) startuje až po `RESCUE_SCARCE_MS` = 3000 ms (`src/race.js:229` «const RESCUE_SCARCE_MS = 3000;»), ať se nečerpá v krocích, které vedoucí stihne sám; vypadne-li některý závodník dřív, nastoupí hned místo něj. Když už někdo odpovídá, nestartuje. Pořadí, a tím přednost silnějších (GRACE), se nemění; model v pauze nebo v `avoid` se nepoužije. Paměť se smaže, až vedoucí zvládne `RESCUE_KEEP` = 3 kroky po sobě bez něj: přetížený model odpoví jednou včas a pak zase mlčí. Důvod: ve skutečných bězích 24. a 25. 12. 2026 šlo po sobě několik kroků po 9–11 s, protože se v každém znovu 6 s čekalo na tytéž mlčící modely. `ZDARMA_RACE_RESCUE=0` vypne. Test `test/race-rescue.js`.
+Vyhrál-li krok model spuštěný pozdě (eskalací, nebo jako náhrada za vypadlého víc než 0,5 s po `hedge`), odpověděl první a někdo dřív spuštěný pořád mlčel, uloží se pro konverzaci do `rescue` (`src/race.js:1060` «if (RESCUE && conv) {»; nejvýš 300 konverzací, platnost `STICKY_MS`). V dalším kroku startuje s čekajícími závodníky po `hedge` (při `hedge = 0` hned), ne až po `ESCALATE_MS`. Model s malým denním limitem (`isScarce`) startuje až po `RESCUE_SCARCE_MS` = 3000 ms (`src/race.js:235` «const RESCUE_SCARCE_MS = 3000;»), ať se nečerpá v krocích, které vedoucí stihne sám; vypadne-li některý závodník dřív, nastoupí hned místo něj. Když už někdo odpovídá, nestartuje. Pořadí, a tím přednost silnějších (GRACE), se nemění; model v pauze nebo v `avoid` se nepoužije. Paměť se smaže, až vedoucí zvládne `RESCUE_KEEP` = 3 kroky po sobě bez něj: přetížený model odpoví jednou včas a pak zase mlčí. Důvod: ve skutečných bězích 24. a 25. 12. 2026 šlo po sobě několik kroků po 9–11 s, protože se v každém znovu 6 s čekalo na tytéž mlčící modely. `ZDARMA_RACE_RESCUE=0` vypne. Test `test/race-rescue.js`.
 
 ## 12. Úvahy modelu (`src/reasoning.js`)
 
@@ -417,21 +421,21 @@ Vidění pro `look`, `/czek/vision` i obrázky uživatele dělá `visionDescribe
 
 `assemble(objs)` (`src/callLog.js:20`) skládá SSE do `{ text, reasoning, toolCalls, finish, usage, model, error, chunks }`. `speed(resp, genMs)` (`src/callLog.js:49`): výstupní tokeny `completion_tokens`, jinak (délka textu + uvažování + JSON volání nástrojů) / 4; tokeny za sekundu jen při `genMs > 200`.
 
-Stav v paměti proxy: `stats` (`src/race.js:487` «const stats = { races: 0»), `active` (běžící dotazy, maže `finishTrace`), `cool`, `coolClass`, `noTools`, `noToolsClass`, `tooBig`, `lag`, `ttftHist`, `sticky`, `avoid`, `bsPending`, `imageCache`. Vrácený objekt: `{ server, stats, active(), cool, coolClass, lag, listen, close }` (`src/race.js:1439`).
+Stav v paměti proxy: `stats` (`src/race.js:493` «const stats = { races: 0»), `active` (běžící dotazy, maže `finishTrace`), `cool`, `coolClass`, `noTools`, `noToolsClass`, `tooBig`, `lag`, `ttftHist`, `sticky`, `avoid`, `bsPending`, `imageCache`. Vrácený objekt: `{ server, stats, active(), cool, coolClass, lag, listen, close }` (`src/race.js:1439`).
 
 ## 15. Hlavičky přidané k odpovědi
 
 | Hlavička | Kdy | Obsah | Kotva |
 |---|---|---|---|
-| `x-czek-race-winner` | vítěz závodu (commit) | jméno vítězného modelu | `src/race.js:1083` «'x-czek-race-winner': w.model» |
+| `x-czek-race-winner` | vítěz závodu (commit) | jméno vítězného modelu | `src/race.js:1096` «'x-czek-race-winner': w.model» |
 | `x-czek-summary: local` | místní shrnutí historie | pevná hodnota | `src/localSummary.js:298` «'x-czek-summary': 'local'» |
-| `content-type: text/event-stream` | vítěz závodu | SSE | `src/race.js:1083` «res.writeHead(200, { 'content-type': 'text/event-stream'» |
-| `cache-control: no-cache`, `connection: keep-alive` | vítěz závodu | stream | `src/race.js:1083` «'cache-control': 'no-cache', connection: 'keep-alive'» |
-| `retry-after` | chyba limitu (přeposlání nebo hláška) | z OmniRoute / Retry-After | `src/race.js:642` «'retry-after': wait» |
-| `content-type: application/json` | chyby z proxy | JSON | `src/race.js:642` «res.writeHead(r.statusCode, { 'content-type'» |
-| hlavičky OmniRoute | přeposlání | beze změny | `src/race.js:649` «res.writeHead(r.statusCode, r.headers);» |
-| `x-omniroute-model` | čtení v trace | jen čtení, nevrací se klientovi | `src/race.js:676` «model: r.headers['x-omniroute-model']» |
-| `x-czek-session` | zahozena při přeposlání s tělem | u nechatových cest bez těla se přeposílá | `src/race.js:369` «delete h['x-czek-session'];» |
+| `content-type: text/event-stream` | vítěz závodu | SSE | `src/race.js:1096` «res.writeHead(200, { 'content-type': 'text/event-stream'» |
+| `cache-control: no-cache`, `connection: keep-alive` | vítěz závodu | stream | `src/race.js:1096` «'cache-control': 'no-cache', connection: 'keep-alive'» |
+| `retry-after` | chyba limitu (přeposlání nebo hláška) | z OmniRoute / Retry-After | `src/race.js:648` «'retry-after': wait» |
+| `content-type: application/json` | chyby z proxy | JSON | `src/race.js:648` «res.writeHead(r.statusCode, { 'content-type'» |
+| hlavičky OmniRoute | přeposlání | beze změny | `src/race.js:655` «res.writeHead(r.statusCode, r.headers);» |
+| `x-omniroute-model` | čtení v trace | jen čtení, nevrací se klientovi | `src/race.js:682` «model: r.headers['x-omniroute-model']» |
+| `x-czek-session` | zahozena při přeposlání s tělem | u nechatových cest bez těla se přeposílá | `src/race.js:375` «delete h['x-czek-session'];» |
 
 ## 16. Konstanty
 
@@ -446,69 +450,69 @@ Stav v paměti proxy: `stats` (`src/race.js:487` «const stats = { races: 0»), 
 | FIRST_OUTPUT_MS | 45000 | ms | bez první odpovědi (i bez obsahu) se závodník vzdá | `src/race.js:48` «const FIRST_OUTPUT_MS = 45000;» |
 | RESERVE | 4 | modely | kandidáti navíc nad závodníky (`n + 4`) | `src/race.js:49` «const RESERVE = 4;» |
 | COOL_LIMIT_MS | 90000 | ms | pauza při limitu poskytovatele | `src/race.js:50` «const COOL_LIMIT_MS = 90000;» |
-| COOL_ERROR_MS | 60000 | ms | pauza při chybě, přerušení a textu nástroje | `src/race.js:55` «const COOL_ERROR_MS = 60000;» |
-| COOL_HANG_MS | 180000 | ms | pauza po visení a zmlknutí vítěze | `src/race.js:56` «const COOL_HANG_MS = 180000;» |
-| COOL_TOO_LARGE_MS | 600000 | ms | pauza při 413 (příliš dlouhý kontext) a horní hranice pásma eskalace | `src/race.js:57` «const COOL_TOO_LARGE_MS = 10 * 60000;» |
-| COOL_GONE_MS | 21600000 | ms | pauza modelu, který zmizel z katalogu (6 h) | `src/race.js:61` «const COOL_GONE_MS = 6 * 3600000;» |
-| COOL_CREDIT_MS | 259200000 | ms | pauza při došlých kreditech (72 h) | `src/race.js:67` «const COOL_CREDIT_MS = 72 * 3600000;» |
-| COOL_DOOMLOOP_MS | 600000 | ms | pauza po zacyklení textu | `src/race.js:90` «const COOL_DOOMLOOP_MS = 10 * 60000;» |
-| COOL_SIGNUP_MS | 7200000 | ms | pauza třídy kilo:free při anonymní zdi (2 h) | `src/race.js:100` «const COOL_SIGNUP_MS = 2 * 3600000;» |
-| COOL_ZEN_OMNI_MS | 21600000 | ms | pauza třídy opencode-zen:omni (6 h) | `src/race.js:101` «const COOL_ZEN_OMNI_MS = 6 * 3600000;» |
-| COOL_OMNI_MIN_MS | 15000 | ms | nejkratší pauza z reset_seconds OmniRoute | `src/race.js:115` «const COOL_OMNI_MIN_MS = 15000;» |
-| COOL_OMNI_MAX_MS | 600000 | ms | nejdelší pauza z reset_seconds OmniRoute | `src/race.js:116` «const COOL_OMNI_MAX_MS = 10 * 60000;» |
-| NO_TOOLS_CLASS_TTL_MS | 1800000 | ms | pauza FreeLLMAPI bez modelu s nástroji (30 min) | `src/race.js:85` «const NO_TOOLS_CLASS_TTL_MS = 30 * 60000;» |
-| NO_TOOLS_TTL_MS | 86400000 | ms | paměť, že model nezvládá nástroje (24 h) | `src/race.js:470` «const NO_TOOLS_TTL_MS = 24 * 3600000;» |
-| ESCALATE_CAP_MS | 172800000 | ms | strop gradace pauzy (48 h) | `src/race.js:158` «const ESCALATE_CAP_MS = 48 * 3600000;» |
-| ESCALATE_BAND_MS | = COOL_TOO_LARGE_MS | ms | okna nad touto hodnotou se negradují | `src/race.js:159` «const ESCALATE_BAND_MS = COOL_TOO_LARGE_MS;» |
-| HEDGE_DEFAULT_MS | 3000 | ms | odstup, když je vypnuto studené párování (`COLDPAR=0`) | `src/race.js:198` «const HEDGE_DEFAULT_MS = 3000;» |
-| HEDGE_MIN_MS | 2000 | ms | nejmenší odstup druhého závodníka | `src/race.js:199` «const HEDGE_MIN_MS = 2000;» |
-| HEDGE_MAX_MS | 6000 | ms | největší odstup druhého závodníka | `src/race.js:200` «const HEDGE_MAX_MS = 6000;» |
-| qualityHeadStartMs (výchozí) | 1500 | ms | odstup závodníků u kvalitního režimu (`qualityFirst`/`preferHead`) | `src/race.js:1249` «const hedge = n >= 2 ? (kept ?» |
-| ESCALATE_MS | 4000 | ms | po této době bez odpovědi přibude náhradník | `src/race.js:209` «const ESCALATE_MS = 4000;» |
-| ESCALATE_MAX | 3 | tahy | nejvýš přidaných náhradníků | `src/race.js:210` «const ESCALATE_MAX = 3;» |
-| WAVE2_N_DEFAULT | 6 | modely | počet modelů druhé vlny | `src/race.js:219` «const WAVE2_N_DEFAULT = 6;» |
-| STICKY_MS | 1800000 | ms | platnost věrnosti vítězi (30 min) | `src/race.js:220` «const STICKY_MS = 30 * 60000;» |
-| STICKY_MAX | 300 | záznamy | max konverzací ve sticky a avoid | `src/race.js:221` «const STICKY_MAX = 300;» |
-| AVOID_MS | 3600000 | ms | odsunutí zaseknutého vítěze (60 min) | `src/race.js:222` «const AVOID_MS = 60 * 60000;» |
-| LAG_AFTER | 3 | závody | kolikrát za sebou mlčel, než jde na LAG_MS | `src/race.js:294` «const LAG_AFTER = 3;» |
-| LAG_MS | 600000 | ms | odsunutí mlčícího modelu (10 min) | `src/race.js:295` «const LAG_MS = 10 * 60000;» |
-| STALL_MS | 90000 | ms | bez dat od vítěze → přerušení | `src/race.js:298` «const STALL_MS = 90000;» |
+| COOL_ERROR_MS | 60000 | ms | pauza při chybě, přerušení a textu nástroje | `src/race.js:59` «const COOL_ERROR_MS = 60000;» |
+| COOL_HANG_MS | 180000 | ms | pauza po visení a zmlknutí vítěze | `src/race.js:60` «const COOL_HANG_MS = 180000;» |
+| COOL_TOO_LARGE_MS | 600000 | ms | pauza při 413 (příliš dlouhý kontext) a horní hranice pásma eskalace | `src/race.js:61` «const COOL_TOO_LARGE_MS = 10 * 60000;» |
+| COOL_GONE_MS | 21600000 | ms | pauza modelu, který zmizel z katalogu (6 h) | `src/race.js:65` «const COOL_GONE_MS = 6 * 3600000;» |
+| COOL_CREDIT_MS | 259200000 | ms | pauza při došlých kreditech (72 h) | `src/race.js:71` «const COOL_CREDIT_MS = 72 * 3600000;» |
+| COOL_DOOMLOOP_MS | 600000 | ms | pauza po zacyklení textu | `src/race.js:94` «const COOL_DOOMLOOP_MS = 10 * 60000;» |
+| COOL_SIGNUP_MS | 7200000 | ms | pauza třídy kilo:free při anonymní zdi (2 h) | `src/race.js:104` «const COOL_SIGNUP_MS = 2 * 3600000;» |
+| COOL_ZEN_OMNI_MS | 21600000 | ms | pauza třídy opencode-zen:omni (6 h) | `src/race.js:105` «const COOL_ZEN_OMNI_MS = 6 * 3600000;» |
+| COOL_OMNI_MIN_MS | 15000 | ms | nejkratší pauza z reset_seconds OmniRoute | `src/race.js:119` «const COOL_OMNI_MIN_MS = 15000;» |
+| COOL_OMNI_MAX_MS | 600000 | ms | nejdelší pauza z reset_seconds OmniRoute | `src/race.js:120` «const COOL_OMNI_MAX_MS = 10 * 60000;» |
+| NO_TOOLS_CLASS_TTL_MS | 1800000 | ms | pauza FreeLLMAPI bez modelu s nástroji (30 min) | `src/race.js:89` «const NO_TOOLS_CLASS_TTL_MS = 30 * 60000;» |
+| NO_TOOLS_TTL_MS | 86400000 | ms | paměť, že model nezvládá nástroje (24 h) | `src/race.js:476` «const NO_TOOLS_TTL_MS = 24 * 3600000;» |
+| ESCALATE_CAP_MS | 172800000 | ms | strop gradace pauzy (48 h) | `src/race.js:164` «const ESCALATE_CAP_MS = 48 * 3600000;» |
+| ESCALATE_BAND_MS | = COOL_TOO_LARGE_MS | ms | okna nad touto hodnotou se negradují | `src/race.js:165` «const ESCALATE_BAND_MS = COOL_TOO_LARGE_MS;» |
+| HEDGE_DEFAULT_MS | 3000 | ms | odstup, když je vypnuto studené párování (`COLDPAR=0`) | `src/race.js:204` «const HEDGE_DEFAULT_MS = 3000;» |
+| HEDGE_MIN_MS | 2000 | ms | nejmenší odstup druhého závodníka | `src/race.js:205` «const HEDGE_MIN_MS = 2000;» |
+| HEDGE_MAX_MS | 6000 | ms | největší odstup druhého závodníka | `src/race.js:206` «const HEDGE_MAX_MS = 6000;» |
+| qualityHeadStartMs (výchozí) | 1500 | ms | odstup závodníků u kvalitního režimu (`qualityFirst`/`preferHead`) | `src/race.js:1269` «const hedge = n >= 2 ? (kept ?» |
+| ESCALATE_MS | 4000 | ms | po této době bez odpovědi přibude náhradník | `src/race.js:215` «const ESCALATE_MS = 4000;» |
+| ESCALATE_MAX | 3 | tahy | nejvýš přidaných náhradníků | `src/race.js:216` «const ESCALATE_MAX = 3;» |
+| WAVE2_N_DEFAULT | 6 | modely | počet modelů druhé vlny | `src/race.js:225` «const WAVE2_N_DEFAULT = 6;» |
+| STICKY_MS | 1800000 | ms | platnost věrnosti vítězi (30 min) | `src/race.js:226` «const STICKY_MS = 30 * 60000;» |
+| STICKY_MAX | 300 | záznamy | max konverzací ve sticky a avoid | `src/race.js:227` «const STICKY_MAX = 300;» |
+| AVOID_MS | 3600000 | ms | odsunutí zaseknutého vítěze (60 min) | `src/race.js:228` «const AVOID_MS = 60 * 60000;» |
+| LAG_AFTER | 3 | závody | kolikrát za sebou mlčel, než jde na LAG_MS | `src/race.js:300` «const LAG_AFTER = 3;» |
+| LAG_MS | 600000 | ms | odsunutí mlčícího modelu (10 min) | `src/race.js:301` «const LAG_MS = 10 * 60000;» |
+| STALL_MS | 90000 | ms | bez dat od vítěze → přerušení | `src/race.js:304` «const STALL_MS = 90000;» |
 | SMALL_RE | (regulární výraz) | - | pozná malý model podle názvu | `src/race.js:33` «const SMALL_RE = /flash-?lite» |
 | STRONG_TIERS | `/^zdarma-(?:max\|high)$/` | - | tiery, kde malé modely jsou jen záchrana | `src/race.js:35` «const STRONG_TIERS = /^zdarma-(?:max» |
-| SCARCE_RE | (regulární výraz) | - | poskytovatelé s malým denním limitem | `src/race.js:181` «const SCARCE_RE = /^(openrouter» |
-| DOOM_LOOP_RE | `/(.{6,80}?)\1{5,}$/` | - | opakovaná sekvence (zacyklení) | `src/race.js:89` «const DOOM_LOOP_RE = /(.{6,80}?)\1{5,}$/;» |
-| doom: min. délka | 96 | znaky | min. délka opakování, `tail` 600 znaků | `src/race.js:92` «if (!text || text.length < 96) return false;» |
-| MAX_REASONING | FIRST × 2 = 90000 | ms | strop čekání na obsah při uvažování | `src/race.js:433` «const MAX_REASONING = o.maxReasoningMs ?? FIRST * 2;» |
-| tooBig prah velikosti | 12000 | znaky | nad touto velikostí se zapamatuje strop 90 % | `src/race.js:1200` «if (size > 12000 && PROMPT_TOO_BIG_RE» |
-| TTFT min. měření | 3 | měření | pod tímto počtem je TTFT neplatné | `src/race.js:492` «if (!h || h.length < 3) return Infinity;» |
-| TTFT paměť | 10 | měření | max. počet měření na model | `src/race.js:1173` «if (h.length > 10) h.shift(); ttftHist.set» |
-| stats.lastMs | 50 | záznamy | délka historie časů závodů | `src/race.js:1080` «if (stats.lastMs.length > 50) stats.lastMs.shift();» |
-| debounce zápisu paměti | 500 | ms | paměť selhání | `src/race.js:896` «}, 500);» |
-| debounce zápisu TTFT | 500 | ms | `race-ttft.json` | `src/race.js:541` «ttftTimer = setTimeout(writeTtft, 500);» |
-| hranice odpovědi tool text | 600 | znaky | okno pro hledání volání nástroje v uvažování a zacyklení | `src/race.js:740` «r.reasonTail = reasonText.slice(-600);» |
-| hranice TTFT odstup faktor | 1,5 | násobek | odstup = p75 × 1,5 | `src/race.js:563` «return Math.max(HEDGE_MIN_MS, Math.min(HEDGE_MAX_MS» |
-| TTFT záměna faktor | 2 | násobek | záměna jen když náhradník je aspoň 2× rychlejší | `src/race.js:1514` «if (best !== null && bmed * 2 <= fmed) {» |
-| odhad tokenů | 3,2 | znaky/token | `inputTokens = len / 3.2` | `src/race.js:1451` «const inputTokens = Math.ceil(len / 3.2);» |
-| max. tělo chyby | 65536 | bajty | čtení těla chyby z OmniRoute | `src/race.js:625` «if (raw.length < 65536) raw += c;» |
-| max. tělo odpovědi trace | 5242880 | bajty | 5 MB, jinak se nezaznamená text | `src/race.js:669` «else if (raw.length < 5 * 1024 * 1024) raw += c;» |
-| délka prvního zadání v `convKey` | 20000 | znaky | část první zprávy uživatele v klíči konverzace | `src/race.js:256` «c.slice(0, 20000)» |
-| limit hlášení chyby | 160 / 300 | znaky | délka zprávy v hlášení a v `original` | `src/race.js:412` «const text = t('race.overloaded'» |
-| UTC půlnoc | - | - | reset denního limitu OpenRouter | `src/race.js:75` «function nextUtcMidnight(now = Date.now()) {» |
+| SCARCE_RE | (regulární výraz) | - | poskytovatelé s malým denním limitem | `src/race.js:187` «const SCARCE_RE = /^(openrouter» |
+| DOOM_LOOP_RE | `/(.{6,80}?)\1{5,}$/` | - | opakovaná sekvence (zacyklení) | `src/race.js:93` «const DOOM_LOOP_RE = /(.{6,80}?)\1{5,}$/;» |
+| doom: min. délka | 96 | znaky | min. délka opakování, `tail` 600 znaků | `src/race.js:96` «if (!text || text.length < 96) return false;» |
+| MAX_REASONING | FIRST × 2 = 90000 | ms | strop čekání na obsah při uvažování | `src/race.js:439` «const MAX_REASONING = o.maxReasoningMs ?? FIRST * 2;» |
+| tooBig prah velikosti | 12000 | znaky | nad touto velikostí se zapamatuje strop 90 % | `src/race.js:1213` «if (size > 12000 && PROMPT_TOO_BIG_RE» |
+| TTFT min. měření | 3 | měření | pod tímto počtem je TTFT neplatné | `src/race.js:498` «if (!h || h.length < 3) return Infinity;» |
+| TTFT paměť | 10 | měření | max. počet měření na model | `src/race.js:1186` «if (h.length > 10) h.shift(); ttftHist.set» |
+| stats.lastMs | 50 | záznamy | délka historie časů závodů | `src/race.js:1093` «if (stats.lastMs.length > 50) stats.lastMs.shift();» |
+| debounce zápisu paměti | 500 | ms | paměť selhání | `src/race.js:902` «}, 500);» |
+| debounce zápisu TTFT | 500 | ms | `race-ttft.json` | `src/race.js:547` «ttftTimer = setTimeout(writeTtft, 500);» |
+| hranice odpovědi tool text | 600 | znaky | okno pro hledání volání nástroje v uvažování a zacyklení | `src/race.js:746` «r.reasonTail = reasonText.slice(-600);» |
+| hranice TTFT odstup faktor | 1,5 | násobek | odstup = p75 × 1,5 | `src/race.js:569` «return Math.max(HEDGE_MIN_MS, Math.min(HEDGE_MAX_MS» |
+| TTFT záměna faktor | 2 | násobek | záměna jen když náhradník je aspoň 2× rychlejší | `src/race.js:1527` «if (best !== null && bmed * 2 <= fmed) {» |
+| odhad tokenů | 3,2 | znaky/token | `inputTokens = len / 3.2` | `src/race.js:1464` «const inputTokens = Math.ceil(len / 3.2);» |
+| max. tělo chyby | 65536 | bajty | čtení těla chyby z OmniRoute | `src/race.js:631` «if (raw.length < 65536) raw += c;» |
+| max. tělo odpovědi trace | 5242880 | bajty | 5 MB, jinak se nezaznamená text | `src/race.js:675` «else if (raw.length < 5 * 1024 * 1024) raw += c;» |
+| délka prvního zadání v `convKey` | 20000 | znaky | část první zprávy uživatele v klíči konverzace | `src/race.js:262` «c.slice(0, 20000)» |
+| limit hlášení chyby | 160 / 300 | znaky | délka zprávy v hlášení a v `original` | `src/race.js:418` «const text = t('race.overloaded'» |
+| UTC půlnoc | - | - | reset denního limitu OpenRouter | `src/race.js:79` «function nextUtcMidnight(now = Date.now()) {» |
 | callLog maxDayBytes | 2147483648 | bajty | denní limit záznamů (2 GB) | `src/callLog.js:64` «this.maxDayBytes = o.maxDayBytes ?? 2 * 1024 ** 3;» |
 | callLog retentionDays | 7 | dny | uchování záznamů | `src/callLog.js:63` «this.retentionDays = o.retentionDays ?? 7;» |
 | callLog keep | 300 | záznamy | paměť posledních souhrnů | `src/callLog.js:65` «this.keep = o.keep ?? 300;» |
 | callLog zkrácení textu | 500 | znaky | text odpovědi nad limitem dne | `src/callLog.js:159` «clip(line.response.text, 500)» |
 | vision prompt délka | 435 | znaky | výchozí prompt pro popis obrázku | `src/vision.js:15` «const USER_IMAGE_PROMPT = 'A software developer» |
 | vision cache | 500 | záznamy | paměť popisů obrázků | `src/vision.js:91` «{ cache.set(h, d); if (cache.size > 500)» |
-| COOL_* z `Retry-After` | nejvýš 604800000 | ms | strop pauzy z hlavičky (7 dní) | `src/race.js:291` «Math.min(ms, 7 * 86400000)» |
-| čekání brainstorm web | 30000 | ms | nejdelší `wait` | `src/race.js:1365` «const ms = Math.min(30000» |
-| čekání REA | 100 | s | nejdelší `wait` | `src/race.js:1298` «Math.min(100, Number(» |
-| minimum otázky brainstorm | 10 | znaky | kratší dá 400 | `src/race.js:1349` «if (q.length < 10)» |
-| částečná odpověď poraženého | 1500 | znaky | text a uvažování v záznamu | `src/race.js:1034` «part.text.slice(0, 1500)» |
+| COOL_* z `Retry-After` | nejvýš 604800000 | ms | strop pauzy z hlavičky (7 dní) | `src/race.js:297` «Math.min(ms, 7 * 86400000)» |
+| čekání brainstorm web | 30000 | ms | nejdelší `wait` | `src/race.js:1378` «const ms = Math.min(30000» |
+| čekání REA | 100 | s | nejdelší `wait` | `src/race.js:1311` «Math.min(100, Number(» |
+| minimum otázky brainstorm | 10 | znaky | kratší dá 400 | `src/race.js:1362` «if (q.length < 10)» |
+| částečná odpověď poraženého | 1500 | znaky | text a uvažování v záznamu | `src/race.js:1047` «part.text.slice(0, 1500)» |
 | MAX_TOOLS / DESC_MAX / RESP_MAX | 24 / 160 / 4000 | ks / znaky / znaky | katalog a odpověď Web AI | `src/webai/toolcalls.js:13` «const MAX_TOOLS = 24;» |
 | port závodu | 20139 | port | výchozí port proxy | `src/main.js:397` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT)» |
 | raceN | 2 až 4, výchozí 2 nebo 3 | závodníci | počet závodníků | `src/main.js:400` «const raceN = () => (settings.race === false ? 0 :» |
-| CLASS_OR_FREE | `openrouter:free` | - | název třídy účtového limitu | `src/race.js:102` «const CLASS_OR_FREE = 'openrouter:free';» |
+| CLASS_OR_FREE | `openrouter:free` | - | název třídy účtového limitu | `src/race.js:106` «const CLASS_OR_FREE = 'openrouter:free';» |
 
 Regulární výrazy jsou doslova v oddílech 6, 8, 10 a 11.
 
@@ -522,29 +526,29 @@ Regulární výrazy jsou doslova v oddílech 6, 8, 10 a 11.
 | CZEK_SKILL_ORDER | zapnuto | `0` vypne obor úkolu a řazení podle něj | `src/modelSkills.js:29` «process.env.CZEK_SKILL_ORDER !== '0'» |
 | CZEK_SKILL_FILE | `src/skill-scores.json` | jiný soubor skóre | `src/modelSkills.js:18` «process.env.CZEK_SKILL_FILE» |
 | ZDARMA_RACE_DEEPRES | zapnuto | `0` = méně hlubokých náhradníků v `raceCandidates` | `src/omniroute.js:1407` «process.env.ZDARMA_RACE_DEEPRES» |
-| ZDARMA_SUMMARY | místní | `model` = shrnutí přes model | `src/race.js:566` «process.env.ZDARMA_SUMMARY !== 'model'» |
-| ZDARMA_RACE_DEADMEM | zapnuto | `0` vypne počítání selhání a gradaci pauz | `src/race.js:160` «const DEADMEM = process.env.ZDARMA_RACE_DEADMEM» |
-| ZDARMA_RACE_HEDGE_MS | prázdné | pevný odstup druhého závodníka; `0` = souběžný start | `src/race.js:488` «const HEDGE_ENV = process.env.ZDARMA_RACE_HEDGE_MS;» |
-| ZDARMA_RACE_COLDPAR | zapnuto | `0` = studený vedoucí čeká 3 s místo souběžného startu | `src/race.js:562` «if (h.length < 3) return process.env.ZDARMA_RACE_COLDPAR» |
-| ZDARMA_RACE_SCARCE | zapnuto | `0` vypne odložený start vzácných poskytovatelů | `src/race.js:182` «const isScarce = (m) => process.env.ZDARMA_RACE_SCARCE» |
-| ZDARMA_RACE_MUTE | zapnuto | `0` vypne odkládání mlčících modelů | `src/race.js:506` «process.env.ZDARMA_RACE_MUTE» |
-| ZDARMA_RACE_KEEP | zapnuto | `0` = v Max a Code se vedoucí vybírá každý krok znovu | `src/race.js:1551` «process.env.ZDARMA_RACE_KEEP !== '0'» |
-| ZDARMA_RACE_EFFORT | zapnuto | `0` vypne řazení vedoucích podle odhadu, kdo úkol dokončí dřív | `src/race.js:498` «process.env.ZDARMA_RACE_EFFORT === '0'» |
-| ZDARMA_RACE_ESCALATE_MS | 4000 | jiná hodnota = tah eskalace; `0` vypne | `src/race.js:435` «const ESCALATE = o.escalateMs ??» |
-| ZDARMA_RACE_WAVE2 | zapnuto | `0` vypne druhou vlnu | `src/race.js:439` «const WAVE2 = process.env.ZDARMA_RACE_WAVE2 !== '0'» |
-| ZDARMA_RACE_WAVE2_N | 6 | počet modelů druhé vlny | `src/race.js:438` «const WAVE2_N = o.wave2N ??» |
-| ZDARMA_RACE_TTFT | zapnuto | `0` vypne řazení podle TTFT a soubor `race-ttft.json` | `src/race.js:444` «const TTFTORD = process.env.ZDARMA_RACE_TTFT !== '0';» |
-| ZDARMA_RACE_TTFTSWAP | zapnuto | `0` vypne záměnu čela | `src/race.js:1500` «const TTFTSWAP = process.env.ZDARMA_RACE_TTFTSWAP» |
-| ZDARMA_RACE_GRACEWARM | zapnuto | `0` = GRACE i pro změřeného odpovědětele | `src/race.js:452` «const GRACEWARM = process.env.ZDARMA_RACE_GRACEWARM» |
-| ZDARMA_RACE_TOOLTEXT | zapnuto | `0` vypne detekci nástroje napsaného jako text | `src/race.js:455` «const TOOLTEXT = process.env.ZDARMA_RACE_TOOLTEXT» |
-| ZDARMA_RACE_NOREASON | zapnuto | `0` = uvažování může vyhrát (staré chování) | `src/race.js:462` «const NOREASON = process.env.ZDARMA_RACE_NOREASON» |
-| ZDARMA_RACE_SMALL | zapnuto | `0` vypne pravidla pro malé modely | `src/race.js:567` «process.env.ZDARMA_RACE_SMALL !== '0'» |
-| ZDARMA_RACE_STICKY | zapnuto | `0` vypne věrnost vítězi | `src/race.js:570` «const STICKY = o.sticky ??» |
-| ZDARMA_RACE_RESCUE | zapnuto | `0` vypne časný start záchranáře z minulého kroku | `src/race.js:573` «const RESCUE = process.env.ZDARMA_RACE_RESCUE !== '0';» |
-| ZDARMA_RACE_BACKFILL | zapnuto | `0` vypne doplnění čela | `src/race.js:1496` «if (process.env.ZDARMA_RACE_BACKFILL !== '0'» |
-| ZDARMA_RACE_WEBAI_TOOLS | vypnuto | `1` povolí Web AI i u kroků s nástroji | `src/race.js:1447` «const webaiIds = !(tools && process.env» |
-| ZDARMA_RACE_DOOMLOOP | zapnuto | `0` vypne hlídač zacyklení textu | `src/race.js:1099` «const DOOMLOOP = process.env.ZDARMA_RACE_DOOMLOOP» |
-| ZDARMA_RACE_FREE_PAUSE | zapnuto | `0` vypne třídové pauzy (OpenRouter, Zen, Kilo) | `src/race.js:1214` «if (process.env.ZDARMA_RACE_FREE_PAUSE !== '0'» |
+| ZDARMA_SUMMARY | místní | `model` = shrnutí přes model | `src/race.js:572` «process.env.ZDARMA_SUMMARY !== 'model'» |
+| ZDARMA_RACE_DEADMEM | zapnuto | `0` vypne počítání selhání a gradaci pauz | `src/race.js:166` «const DEADMEM = process.env.ZDARMA_RACE_DEADMEM» |
+| ZDARMA_RACE_HEDGE_MS | prázdné | pevný odstup druhého závodníka; `0` = souběžný start | `src/race.js:494` «const HEDGE_ENV = process.env.ZDARMA_RACE_HEDGE_MS;» |
+| ZDARMA_RACE_COLDPAR | zapnuto | `0` = studený vedoucí čeká 3 s místo souběžného startu | `src/race.js:568` «if (h.length < 3) return process.env.ZDARMA_RACE_COLDPAR» |
+| ZDARMA_RACE_SCARCE | zapnuto | `0` vypne odložený start vzácných poskytovatelů | `src/race.js:188` «const isScarce = (m) => process.env.ZDARMA_RACE_SCARCE» |
+| ZDARMA_RACE_MUTE | zapnuto | `0` vypne odkládání mlčících modelů | `src/race.js:512` «process.env.ZDARMA_RACE_MUTE» |
+| ZDARMA_RACE_KEEP | zapnuto | `0` = v Max a Code se vedoucí vybírá každý krok znovu | `src/race.js:1564` «process.env.ZDARMA_RACE_KEEP !== '0'» |
+| ZDARMA_RACE_EFFORT | zapnuto | `0` vypne řazení vedoucích podle odhadu, kdo úkol dokončí dřív | `src/race.js:504` «process.env.ZDARMA_RACE_EFFORT === '0'» |
+| ZDARMA_RACE_ESCALATE_MS | 4000 | jiná hodnota = tah eskalace; `0` vypne | `src/race.js:441` «const ESCALATE = o.escalateMs ??» |
+| ZDARMA_RACE_WAVE2 | zapnuto | `0` vypne druhou vlnu | `src/race.js:445` «const WAVE2 = process.env.ZDARMA_RACE_WAVE2 !== '0'» |
+| ZDARMA_RACE_WAVE2_N | 6 | počet modelů druhé vlny | `src/race.js:444` «const WAVE2_N = o.wave2N ??» |
+| ZDARMA_RACE_TTFT | zapnuto | `0` vypne řazení podle TTFT a soubor `race-ttft.json` | `src/race.js:450` «const TTFTORD = process.env.ZDARMA_RACE_TTFT !== '0';» |
+| ZDARMA_RACE_TTFTSWAP | zapnuto | `0` vypne záměnu čela | `src/race.js:1513` «const TTFTSWAP = process.env.ZDARMA_RACE_TTFTSWAP» |
+| ZDARMA_RACE_GRACEWARM | zapnuto | `0` = GRACE i pro změřeného odpovědětele | `src/race.js:458` «const GRACEWARM = process.env.ZDARMA_RACE_GRACEWARM» |
+| ZDARMA_RACE_TOOLTEXT | zapnuto | `0` vypne detekci nástroje napsaného jako text | `src/race.js:461` «const TOOLTEXT = process.env.ZDARMA_RACE_TOOLTEXT» |
+| ZDARMA_RACE_NOREASON | zapnuto | `0` = uvažování může vyhrát (staré chování) | `src/race.js:468` «const NOREASON = process.env.ZDARMA_RACE_NOREASON» |
+| ZDARMA_RACE_SMALL | zapnuto | `0` vypne pravidla pro malé modely | `src/race.js:573` «process.env.ZDARMA_RACE_SMALL !== '0'» |
+| ZDARMA_RACE_STICKY | zapnuto | `0` vypne věrnost vítězi | `src/race.js:576` «const STICKY = o.sticky ??» |
+| ZDARMA_RACE_RESCUE | zapnuto | `0` vypne časný start záchranáře z minulého kroku | `src/race.js:579` «const RESCUE = process.env.ZDARMA_RACE_RESCUE !== '0';» |
+| ZDARMA_RACE_BACKFILL | zapnuto | `0` vypne doplnění čela | `src/race.js:1509` «if (process.env.ZDARMA_RACE_BACKFILL !== '0'» |
+| ZDARMA_RACE_WEBAI_TOOLS | vypnuto | `1` povolí Web AI i u kroků s nástroji | `src/race.js:1460` «const webaiIds = !(tools && process.env» |
+| ZDARMA_RACE_DOOMLOOP | zapnuto | `0` vypne hlídač zacyklení textu | `src/race.js:1112` «const DOOMLOOP = process.env.ZDARMA_RACE_DOOMLOOP» |
+| ZDARMA_RACE_FREE_PAUSE | zapnuto | `0` vypne třídové pauzy (OpenRouter, Zen, Kilo) | `src/race.js:1227` «if (process.env.ZDARMA_RACE_FREE_PAUSE !== '0'» |
 
 Kdy se čtou: `ZDARMA_RACE_DEADMEM` při načtení modulu. `HEDGE_MS`, `ESCALATE_MS`, `WAVE2`, `WAVE2_N`, `TTFT`, `GRACEWARM`, `TOOLTEXT`, `NOREASON`, `STICKY` a `ZDARMA_SUMMARY` při vytvoření proxy. `COLDPAR`, `SCARCE`, `SMALL`, `BACKFILL`, `TTFTSWAP`, `DOOMLOOP`, `FREE_PAUSE`, `WEBAI_TOOLS` a `CZEK_*` při každém použití.
 

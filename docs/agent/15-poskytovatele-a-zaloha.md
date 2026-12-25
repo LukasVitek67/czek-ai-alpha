@@ -50,7 +50,7 @@ Pokud proxy nenaběhla a OmniRoute není připraven, start appky hlásí chybu (
 - `listOpenAIModels(p, key, filter)`: chybu nezachytává; přijímá pole, `data` nebo `models`; vrací `{id: id||name, context: context_length||context_window||max_context_length||null, tools: tools??null, raw}` po odfiltrování `NOT_CHAT` a `filter` (`src/providers.js:53` «async function listOpenAIModels(p, key, filter»).
 - `zeroPrice(...xs)`: aspoň jedna hodnota a každá je ne-null a `Number(x) === 0` (`src/providers.js:47` «const zeroPrice = (...xs)»). `explicitZeroPrice(x)`: číslo `0` nebo řetězec podle `/^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?$/i` po `trim` (`src/providers.js:49` «const explicitZeroPrice = (x) => x === 0»).
 - `isUncensored(m)` testuje `UNCENSORED` na řetězec `id name desc` (`src/providers.js:9` «const isUncensored = (m) => UNCENSORED.test»).
-- Anglické popisy a názvy jsou v objektu `EN`; cyklus na konci souboru z nich nastaví `noteEn` a u některých `nameEn` (`src/providers.js:880` «const EN = {», `src/providers.js:934` «if (EN[p.id]) { p.noteEn»). Poskytovatel `munito` má `noteEn` i přímo v definici.
+- Anglické popisy a názvy jsou v objektu `EN`; cyklus na konci souboru z nich nastaví `noteEn` a u některých `nameEn` (`src/providers.js:882` «const EN = {», `src/providers.js:936` «if (EN[p.id]) { p.noteEn»). Poskytovatel `munito` má `noteEn` i přímo v definici.
 
 Regulární výrazy doslova (`src/providers.js:8` «const UNCENSORED = /uncensor|abliterat|», `src/providers.js:11` «const NOT_CHAT = /orpheus|playai|», `src/providers.js:62` «const CHAT_FAMILIES = /instruct|chat|», `src/providers.js:63` «const NOT_LLM = /vl\b|vision|embed|»):
 
@@ -71,60 +71,60 @@ Sloupec „Seznam“: `živě` = `GET /models` (s klíčem, nebo bez klíče, ja
 | openrouter | OpenRouter | https://openrouter.ai/api/v1 | true (seznam bez klíče) | živě, `:free` / nulová cena, výstup jen text | `src/providers.js:87` «https://openrouter.ai/api/v1» |
 | pollinations | Pollinations | https://text.pollinations.ai/openai | false | živě (`/models` na jiné adrese), tier `anonymous`, s klíčem i `seed` | `src/providers.js:106` «https://text.pollinations.ai/openai» |
 | groq | Groq | https://api.groq.com/openai/v1 | true | živě, `active !== false` | `src/providers.js:123` «https://api.groq.com/openai/v1» |
-| gemini | Google Gemini | https://generativelanguage.googleapis.com/v1beta/openai | true | živě, jen `gemini|gemma`, `models/` pryč, tools false u gemma | `src/providers.js:133` «https://generativelanguage.googleapis.com/v1beta/openai» |
-| cerebras | Cerebras | https://api.cerebras.ai/v1 | true | živě | `src/providers.js:146` «https://api.cerebras.ai/v1» |
-| mistral | Mistral | https://api.mistral.ai/v1 | true | živě, dedupe podle jména, tools z `function_calling` | `src/providers.js:156` «https://api.mistral.ai/v1» |
-| nvidia | NVIDIA NIM | https://integrate.api.nvidia.com/v1 | true | živě, regex rodin + `extraModels` (kimi-k3.1-pro) | `src/providers.js:176` «https://integrate.api.nvidia.com/v1» |
-| huggingface | Hugging Face | https://router.huggingface.co/v1 | true | živě, tools z `providers[].supports_tools` | `src/providers.js:196` «https://router.huggingface.co/v1» |
-| sambanova | SambaNova | https://api.sambanova.ai/v1 | true | živě, tools vždy true | `src/providers.js:209` «https://api.sambanova.ai/v1» |
-| modelscope | ModelScope | https://api-inference.modelscope.cn/v1 | true | keyed (5 id) | `src/providers.js:220` «https://api-inference.modelscope.cn/v1» |
-| cheapllm | cheapllm.shop | https://cheapllm.shop/v1 | true | keyed (1 id) | `src/providers.js:239` «https://cheapllm.shop/v1» |
-| longcat | LongCat | https://api.longcat.chat/openai/v1 | true | keyed (1 id) | `src/providers.js:251` «https://api.longcat.chat/openai/v1» |
-| anyapi | AnyAPI | https://api.anyapi.ai/v1 | true | keyed (`:free` nebo CHAT_FAMILIES, 4 id) | `src/providers.js:263` «https://api.anyapi.ai/v1» |
-| powertokens | PowerTokens | https://api.powertokens.ai/v1 | true | keyed (jen glm-4.7-flash) | `src/providers.js:280` «https://api.powertokens.ai/v1» |
-| navy | NavyAI | https://api.navy/v1 | true | keyed, hlavička `User-Agent: czek-ai/1.0` | `src/providers.js:292` «https://api.navy/v1» |
-| sealion | SEA-LION | https://api.sea-lion.ai/v1 | true | keyed | `src/providers.js:304` «https://api.sea-lion.ai/v1» |
-| radeon | AMD Radeon Cloud | https://developer.amd.com.cn/radeon/api/v1 | true | keyed | `src/providers.js:316` «https://developer.amd.com.cn/radeon/api/v1» |
-| tokenreply | TokenReply | https://api.tokenreply.com/v1 | true | keyed (`:free` nebo CHAT_FAMILIES) | `src/providers.js:328` «https://api.tokenreply.com/v1» |
-| dashscope | Alibaba DashScope Intl | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 | true | keyed (4 id), tools výchozí true | `src/providers.js:340` «https://dashscope-intl.aliyuncs.com/compatible-mode/v1» |
-| siliconflow | SiliconFlow | https://api.siliconflow.com/v1 | true | keyed (5 id) | `src/providers.js:357` «https://api.siliconflow.com/v1» |
-| ovh | OVHcloud AI Endpoints | https://oai.endpoints.kepler.ai.cloud.ovh.net/v1 | false | živě bez klíče; tools jen u gpt-oss/qwen3/llama-3_3/mistral-small | `src/providers.js:376` «https://oai.endpoints.kepler.ai.cloud.ovh.net/v1» |
-| llm7 | LLM7.io | https://api.llm7.io/v1 | false | živě bez klíče, `tier !== pro` | `src/providers.js:389` «https://api.llm7.io/v1» |
-| kilo | Kilo Gateway | https://api.kilo.ai/api/gateway | false | živě bez klíče, `:free` nebo nulová cena, bez klíče pryč `crouton-alpha` | `src/providers.js:404` «https://api.kilo.ai/api/gateway» |
-| zai | Z.ai (GLM) | https://api.z.ai/api/paas/v4 | true | statický (3 modely, bez `/models`) | `src/providers.js:420` «https://api.z.ai/api/paas/v4» |
-| cloudflare | Cloudflare Workers AI | https://api.cloudflare.com/client/v4/accounts | true, formát `Account ID:API token` | vyhledávání modelů, PAID vyloučeno, záloha 10 id | `src/providers.js:437` «https://api.cloudflare.com/client/v4/accounts» |
-| cohere | Cohere | https://api.cohere.ai/compatibility/v1 | true | živě `api.cohere.com/v1/models`, záloha 4 id | `src/providers.js:478` «https://api.cohere.ai/compatibility/v1» |
-| unorouter | UnoRouter | https://api.unorouter.com/v1 | true | živě, `:free` | `src/providers.js:495` «https://api.unorouter.com/v1» |
-| requesty | Requesty | https://router.requesty.ai/v1 | true | živě, nulová cena `input_price`/`output_price` | `src/providers.js:512` «https://router.requesty.ai/v1» |
-| orcarouter | OrcaRouter | https://api.orcarouter.ai/v1 | true | živě, `-free` / `/free` | `src/providers.js:527` «https://api.orcarouter.ai/v1» |
-| routeway | RouteWay | https://api.routeway.ai/v1 | true | živě, `:free` a `available !== false` | `src/providers.js:542` «https://api.routeway.ai/v1» |
-| bazaarlink | BazaarLink | https://api.bazaarlink.ai/v1 | true | živě, `:free` a nulová cena | `src/providers.js:557` «https://api.bazaarlink.ai/v1» |
-| airforce | Api.Airforce | https://api.airforce/v1 | true | živě, `tier === free`, `status !== major_outage` | `src/providers.js:573` «https://api.airforce/v1» |
-| xkiro | xKiro | https://api.xkiro.com/v1 | true | živě, `access_tier === free` | `src/providers.js:588` «https://api.xkiro.com/v1» |
-| munito | Munito AI | https://api.munito.ai/inference/v1 | true | keyed (3 id), regex rodin | `src/providers.js:604` «https://api.munito.ai/inference/v1» |
-| tokenharbor | TokenHarbor | https://tokenharbor.ai/v1 | true | keyed (`:free`, 2 id) | `src/providers.js:615` «https://tokenharbor.ai/v1» |
-| nara | NaraRouter | https://router.bynara.id/v1 | true | keyed (vše, 8 id) | `src/providers.js:625` «https://router.bynara.id/v1» |
-| agnes | Agnes AI | https://apihub.agnes-ai.com/v1 | true | keyed (vše, 3 id) | `src/providers.js:637` «https://apihub.agnes-ai.com/v1» |
-| arcee | Arcee AI | https://api.arcee.ai/api/v1 | true | keyed (`trinity`) | `src/providers.js:647` «https://api.arcee.ai/api/v1» |
-| vercel | Vercel AI Gateway | https://ai-gateway.vercel.sh/v1 | true | živě, nulová cena `input`/`output` | `src/providers.js:657` «https://ai-gateway.vercel.sh/v1» |
-| together | Together AI | https://api.together.xyz/v1 | true | živě, `type` chat + CHAT_FAMILIES | `src/providers.js:674` «https://api.together.xyz/v1» |
-| fireworks | Fireworks AI | https://api.fireworks.ai/inference/v1 | true | živě, CHAT_FAMILIES | `src/providers.js:686` «https://api.fireworks.ai/inference/v1» |
-| deepinfra | DeepInfra | https://api.deepinfra.com/v1/openai | true | živě, CHAT_FAMILIES | `src/providers.js:698` «https://api.deepinfra.com/v1/openai» |
-| novita | Novita AI | https://api.novita.ai/openai | true | živě, CHAT_FAMILIES | `src/providers.js:710` «https://api.novita.ai/openai» |
-| hyperbolic | Hyperbolic | https://api.hyperbolic.xyz/v1 | true | živě, CHAT_FAMILIES | `src/providers.js:722` «https://api.hyperbolic.xyz/v1» |
-| aimlapi | AI/ML API | https://api.aimlapi.com/v1 | true | živě, `type` chat/completion + CHAT_FAMILIES | `src/providers.js:734` «https://api.aimlapi.com/v1» |
-| deepseek | DeepSeek (vlastní účet) | https://api.deepseek.com | true | živě, tools true; placený, bez free tieru | `src/providers.js:746` «https://api.deepseek.com» |
-| horde | AI Horde | https://aihorde.net/api/v2 | false | `horde.listModels()`; `kind: 'horde'` | `src/providers.js:758` «https://aihorde.net/api/v2» |
-| ollama | Ollama (lokálně) | http://localhost:11434/v1 | false, `local: true` | živě lokálně | `src/providers.js:769` «http://localhost:11434/v1» |
-| lmstudio | LM Studio (lokálně) | http://localhost:1234/v1 | false, `local: true` | živě lokálně | `src/providers.js:780` «http://localhost:1234/v1» |
-| freellmapi | FreeLLMAPI | http://127.0.0.1:31415/v1 | true, `local: true` | živě jen s klíčem, `execution_status=ready`, bez klíče `[]` | `src/providers.js:791` «http://127.0.0.1:31415/v1» |
-| omniroute | OmniRoute (lokálně) | http://localhost:20128/v1 | false, `local: true` | živě lokálně | `src/providers.js:814` «http://localhost:20128/v1» |
+| gemini | Google Gemini | https://generativelanguage.googleapis.com/v1beta/openai | true | živě, jen `gemini|gemma`, `models/` pryč, tools false u gemma, druhá jména téhož modelu ven (`gemini-4-helium`, `gemini-3.5-flash`, `…-latest`) | `src/providers.js:133` «https://generativelanguage.googleapis.com/v1beta/openai» |
+| cerebras | Cerebras | https://api.cerebras.ai/v1 | true | živě | `src/providers.js:148` «https://api.cerebras.ai/v1» |
+| mistral | Mistral | https://api.mistral.ai/v1 | true | živě, dedupe podle jména, tools z `function_calling` | `src/providers.js:158` «https://api.mistral.ai/v1» |
+| nvidia | NVIDIA NIM | https://integrate.api.nvidia.com/v1 | true | živě, regex rodin + `extraModels` (kimi-k3.1-pro) | `src/providers.js:178` «https://integrate.api.nvidia.com/v1» |
+| huggingface | Hugging Face | https://router.huggingface.co/v1 | true | živě, tools z `providers[].supports_tools` | `src/providers.js:198` «https://router.huggingface.co/v1» |
+| sambanova | SambaNova | https://api.sambanova.ai/v1 | true | živě, tools vždy true | `src/providers.js:211` «https://api.sambanova.ai/v1» |
+| modelscope | ModelScope | https://api-inference.modelscope.cn/v1 | true | keyed (5 id) | `src/providers.js:222` «https://api-inference.modelscope.cn/v1» |
+| cheapllm | cheapllm.shop | https://cheapllm.shop/v1 | true | keyed (1 id) | `src/providers.js:241` «https://cheapllm.shop/v1» |
+| longcat | LongCat | https://api.longcat.chat/openai/v1 | true | keyed (1 id) | `src/providers.js:253` «https://api.longcat.chat/openai/v1» |
+| anyapi | AnyAPI | https://api.anyapi.ai/v1 | true | keyed (`:free` nebo CHAT_FAMILIES, 4 id) | `src/providers.js:265` «https://api.anyapi.ai/v1» |
+| powertokens | PowerTokens | https://api.powertokens.ai/v1 | true | keyed (jen glm-4.7-flash) | `src/providers.js:282` «https://api.powertokens.ai/v1» |
+| navy | NavyAI | https://api.navy/v1 | true | keyed, hlavička `User-Agent: czek-ai/1.0` | `src/providers.js:294` «https://api.navy/v1» |
+| sealion | SEA-LION | https://api.sea-lion.ai/v1 | true | keyed | `src/providers.js:306` «https://api.sea-lion.ai/v1» |
+| radeon | AMD Radeon Cloud | https://developer.amd.com.cn/radeon/api/v1 | true | keyed | `src/providers.js:318` «https://developer.amd.com.cn/radeon/api/v1» |
+| tokenreply | TokenReply | https://api.tokenreply.com/v1 | true | keyed (`:free` nebo CHAT_FAMILIES) | `src/providers.js:330` «https://api.tokenreply.com/v1» |
+| dashscope | Alibaba DashScope Intl | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 | true | keyed (4 id), tools výchozí true | `src/providers.js:342` «https://dashscope-intl.aliyuncs.com/compatible-mode/v1» |
+| siliconflow | SiliconFlow | https://api.siliconflow.com/v1 | true | keyed (5 id) | `src/providers.js:359` «https://api.siliconflow.com/v1» |
+| ovh | OVHcloud AI Endpoints | https://oai.endpoints.kepler.ai.cloud.ovh.net/v1 | false | živě bez klíče; tools jen u gpt-oss/qwen3/llama-3_3/mistral-small | `src/providers.js:378` «https://oai.endpoints.kepler.ai.cloud.ovh.net/v1» |
+| llm7 | LLM7.io | https://api.llm7.io/v1 | false | živě bez klíče, `tier !== pro` | `src/providers.js:391` «https://api.llm7.io/v1» |
+| kilo | Kilo Gateway | https://api.kilo.ai/api/gateway | false | živě bez klíče, `:free` nebo nulová cena, bez klíče pryč `crouton-alpha` | `src/providers.js:406` «https://api.kilo.ai/api/gateway» |
+| zai | Z.ai (GLM) | https://api.z.ai/api/paas/v4 | true | statický (3 modely, bez `/models`) | `src/providers.js:422` «https://api.z.ai/api/paas/v4» |
+| cloudflare | Cloudflare Workers AI | https://api.cloudflare.com/client/v4/accounts | true, formát `Account ID:API token` | vyhledávání modelů, PAID vyloučeno, záloha 10 id | `src/providers.js:439` «https://api.cloudflare.com/client/v4/accounts» |
+| cohere | Cohere | https://api.cohere.ai/compatibility/v1 | true | živě `api.cohere.com/v1/models`, záloha 4 id | `src/providers.js:480` «https://api.cohere.ai/compatibility/v1» |
+| unorouter | UnoRouter | https://api.unorouter.com/v1 | true | živě, `:free` | `src/providers.js:497` «https://api.unorouter.com/v1» |
+| requesty | Requesty | https://router.requesty.ai/v1 | true | živě, nulová cena `input_price`/`output_price` | `src/providers.js:514` «https://router.requesty.ai/v1» |
+| orcarouter | OrcaRouter | https://api.orcarouter.ai/v1 | true | živě, `-free` / `/free` | `src/providers.js:529` «https://api.orcarouter.ai/v1» |
+| routeway | RouteWay | https://api.routeway.ai/v1 | true | živě, `:free` a `available !== false` | `src/providers.js:544` «https://api.routeway.ai/v1» |
+| bazaarlink | BazaarLink | https://api.bazaarlink.ai/v1 | true | živě, `:free` a nulová cena | `src/providers.js:559` «https://api.bazaarlink.ai/v1» |
+| airforce | Api.Airforce | https://api.airforce/v1 | true | živě, `tier === free`, `status !== major_outage` | `src/providers.js:575` «https://api.airforce/v1» |
+| xkiro | xKiro | https://api.xkiro.com/v1 | true | živě, `access_tier === free` | `src/providers.js:590` «https://api.xkiro.com/v1» |
+| munito | Munito AI | https://api.munito.ai/inference/v1 | true | keyed (3 id), regex rodin | `src/providers.js:606` «https://api.munito.ai/inference/v1» |
+| tokenharbor | TokenHarbor | https://tokenharbor.ai/v1 | true | keyed (`:free`, 2 id) | `src/providers.js:617` «https://tokenharbor.ai/v1» |
+| nara | NaraRouter | https://router.bynara.id/v1 | true | keyed (vše, 8 id) | `src/providers.js:627` «https://router.bynara.id/v1» |
+| agnes | Agnes AI | https://apihub.agnes-ai.com/v1 | true | keyed (vše, 3 id) | `src/providers.js:639` «https://apihub.agnes-ai.com/v1» |
+| arcee | Arcee AI | https://api.arcee.ai/api/v1 | true | keyed (`trinity`) | `src/providers.js:649` «https://api.arcee.ai/api/v1» |
+| vercel | Vercel AI Gateway | https://ai-gateway.vercel.sh/v1 | true | živě, nulová cena `input`/`output` | `src/providers.js:659` «https://ai-gateway.vercel.sh/v1» |
+| together | Together AI | https://api.together.xyz/v1 | true | živě, `type` chat + CHAT_FAMILIES | `src/providers.js:676` «https://api.together.xyz/v1» |
+| fireworks | Fireworks AI | https://api.fireworks.ai/inference/v1 | true | živě, CHAT_FAMILIES | `src/providers.js:688` «https://api.fireworks.ai/inference/v1» |
+| deepinfra | DeepInfra | https://api.deepinfra.com/v1/openai | true | živě, CHAT_FAMILIES | `src/providers.js:700` «https://api.deepinfra.com/v1/openai» |
+| novita | Novita AI | https://api.novita.ai/openai | true | živě, CHAT_FAMILIES | `src/providers.js:712` «https://api.novita.ai/openai» |
+| hyperbolic | Hyperbolic | https://api.hyperbolic.xyz/v1 | true | živě, CHAT_FAMILIES | `src/providers.js:724` «https://api.hyperbolic.xyz/v1» |
+| aimlapi | AI/ML API | https://api.aimlapi.com/v1 | true | živě, `type` chat/completion + CHAT_FAMILIES | `src/providers.js:736` «https://api.aimlapi.com/v1» |
+| deepseek | DeepSeek (vlastní účet) | https://api.deepseek.com | true | živě, tools true; placený, bez free tieru | `src/providers.js:748` «https://api.deepseek.com» |
+| horde | AI Horde | https://aihorde.net/api/v2 | false | `horde.listModels()`; `kind: 'horde'` | `src/providers.js:760` «https://aihorde.net/api/v2» |
+| ollama | Ollama (lokálně) | http://localhost:11434/v1 | false, `local: true` | živě lokálně | `src/providers.js:771` «http://localhost:11434/v1» |
+| lmstudio | LM Studio (lokálně) | http://localhost:1234/v1 | false, `local: true` | živě lokálně | `src/providers.js:782` «http://localhost:1234/v1» |
+| freellmapi | FreeLLMAPI | http://127.0.0.1:31415/v1 | true, `local: true` | živě jen s klíčem, `execution_status=ready`, bez klíče `[]` | `src/providers.js:793` «http://127.0.0.1:31415/v1» |
+| omniroute | OmniRoute (lokálně) | http://localhost:20128/v1 | false, `local: true` | živě lokálně | `src/providers.js:816` «http://localhost:20128/v1» |
 
 Poznámky k tabulce:
 
-- Ve výčtu chybí `github`: GitHub Models byl odebrán 5. 12. 2026 (`src/providers.js:169` «GitHub Models odebrán 5. 12. 2026»).
+- Ve výčtu chybí `github`: GitHub Models byl odebrán 5. 12. 2026 (`src/providers.js:171` «GitHub Models odebrán 5. 12. 2026»).
 - `chatProviders.js` (Puter, Free-LLM Router) a `localStrata.js` (`czek-local`) nejsou v `PROVIDERS`; oddíly 3.4, 6.3 a 7.
-- Vlastní endpoint `makeCustomProvider(c)`: `name` je `c.name || c.id`, `baseUrl` bez koncových `/`, `needsKey: false`, `custom: true`, `protocol: c.protocol || null`; neprázdné `c.models` se dělí `/[\s,]+/`, jinak živý seznam (`src/providers.js:824` «function makeCustomProvider(c) {», `src/providers.js:836` «c.models.split(/[\s,]+/)»).
+- Vlastní endpoint `makeCustomProvider(c)`: `name` je `c.name || c.id`, `baseUrl` bez koncových `/`, `needsKey: false`, `custom: true`, `protocol: c.protocol || null`; neprázdné `c.models` se dělí `/[\s,]+/`, jinak živý seznam (`src/providers.js:826` «function makeCustomProvider(c) {», `src/providers.js:838` «c.models.split(/[\s,]+/)»).
 - `chatUrl` mají jen `pollinations` (shodná s `baseUrl`, takže se k ní nepřidává `/chat/completions`) a `cloudflare` má `chatUrlFor` (`src/providers.js:107` «chatUrl: 'https://text.pollinations.ai/openai',»).
 
 #### Zvláštní hlavičky
@@ -132,10 +132,10 @@ Poznámky k tabulce:
 | poskytovatel | hlavičky navíc | kotva |
 |---|---|---|
 | openrouter | `HTTP-Referer: http://localhost/zdarma`, `X-Title: Zdarma` | `src/providers.js:91` «'HTTP-Referer': 'http://localhost/zdarma'» |
-| navy | `User-Agent: czek-ai/1.0` | `src/providers.js:296` «'User-Agent': 'czek-ai/1.0'» |
-| routeway | `User-Agent: Mozilla/5.0 czek-ai/1.0` | `src/providers.js:546` «'User-Agent': 'Mozilla/5.0 czek-ai/1.0'» |
-| cloudflare | `Authorization` jen s částí klíče za první dvojtečkou | `src/providers.js:448` «headers(key) { return bearer(this.splitKey(key).token); }» |
-| horde | `headers()` vrací `{}`; skutečné hlavičky skládá `src/horde.js` | `src/providers.js:763` «headers: () => ({}),» |
+| navy | `User-Agent: czek-ai/1.0` | `src/providers.js:298` «'User-Agent': 'czek-ai/1.0'» |
+| routeway | `User-Agent: Mozilla/5.0 czek-ai/1.0` | `src/providers.js:548` «'User-Agent': 'Mozilla/5.0 czek-ai/1.0'» |
+| cloudflare | `Authorization` jen s částí klíče za první dvojtečkou | `src/providers.js:450` «headers(key) { return bearer(this.splitKey(key).token); }» |
+| horde | `headers()` vrací `{}`; skutečné hlavičky skládá `src/horde.js` | `src/providers.js:765` «headers: () => ({}),» |
 
 #### Filtry seznamů doslova
 
@@ -143,7 +143,7 @@ Poznámky k tabulce:
 - `openrouter`: nulová cena podle `explicitZeroPrice` u `pricing.prompt` i `pricing.completion`; `architecture.output_modalities` (výchozí `['text']`) obsahuje `text` a neobsahuje `audio` ani `image`; `!NOT_CHAT`; `desc = 'uncensored'`, když popis odpovídá `/uncensor|unrestrict|unfilter/i`.
 - `pollinations`: `GET https://text.pollinations.ai/models`; bez audio výstupu; `id = name`, `name = description`.
 - `groq`: `raw.active !== false`. `gemini`: `/gemini|gemma/i`. `mistral`: `capabilities.completion_chat !== false`, bez `capabilities` je `tools: true`.
-- `nvidia`: rodiny `/instruct|chat|coder|deepseek|qwen|kimi|glm|nemotron|gpt-oss|llama-3|llama-4|mistral|minimax|laguna|step-|inkling/i` a zároveň ne `/vl|vision|nvclip|cosmos|parakeet|fuyu|neva|kosmos/i`; `moonshotai/kimi-k3.1-pro` (1 048 576) se přidá na začátek, když v seznamu není; všem `tools: true` (`src/providers.js:189` «return listOpenAIModels(this, key, (m) => /instruct»).
+- `nvidia`: rodiny `/instruct|chat|coder|deepseek|qwen|kimi|glm|nemotron|gpt-oss|llama-3|llama-4|mistral|minimax|laguna|step-|inkling/i` a zároveň ne `/vl|vision|nvclip|cosmos|parakeet|fuyu|neva|kosmos/i`; `moonshotai/kimi-k3.1-pro` (1 048 576) se přidá na začátek, když v seznamu není; všem `tools: true` (`src/providers.js:191` «return listOpenAIModels(this, key, (m) => /instruct»).
 - `huggingface`: `context` = první neprázdný `providers[].context_length`, `tools` = `true`, když některý `supports_tools`, jinak `null`.
 - `anyapi`, `tokenreply`: `/:free$/i` nebo (`CHAT_FAMILIES` a ne `NOT_LLM`). `modelscope`, `navy`, `siliconflow`: `CHAT_FAMILIES` a ne `NOT_LLM`. `powertokens`: `/glm-4\.7-flash/i`. `dashscope`: `/qwen|deepseek|glm|kimi/i` a ne `NOT_LLM`. `cheapllm`, `longcat`, `sealion`, `radeon`: jen `!NOT_CHAT`. `tokenharbor`: `/:free$/`. `nara`, `agnes`: vše. `arcee`: `/trinity/i`.
 - `munito`: `/deepseek|glm-?[5-9]|qwen-?(3\.[6-9]|[4-9])|inkling|kimi|minimax/i` a ne `/ablit|uncensor|ocr/i`.
@@ -154,8 +154,8 @@ Poznámky k tabulce:
 - `unorouter`: `/:free$/` a `supported_endpoint_types` (výchozí `['openai']`) obsahuje `openai`.
 - `requesty`: `zeroPrice(input_price, output_price)` a `api` (výchozí `chat`) je `chat`. `orcarouter`: `/-free$|\/free$/` a ne `/orcaverify/`. `routeway`: `/:free$/` a `available !== false`. `bazaarlink`: `/:free$/` a `zeroPrice(pricing.prompt, pricing.completion)`. `airforce`: `tier === 'free'`, `supports_chat`, `status !== 'major_outage'`. `xkiro`: `access_tier === 'free'` a `modality` chybí nebo její JSON odpovídá `/chat|text/`. `vercel`: `type` (výchozí `language`) je `language` a `zeroPrice(pricing.input, pricing.output)`; `tools` z tagu `tool-use`.
 - `together`: `type` (výchozí `chat`) je `chat`, `CHAT_FAMILIES`, ne `NOT_LLM`. `fireworks`, `deepinfra`, `novita`, `hyperbolic`: `CHAT_FAMILIES`, ne `NOT_LLM`. `aimlapi`: navíc `type` odpovídá `/chat|completion/i`. `sambanova`, `deepseek`: bez filtru, `tools: true`. `ollama`, `lmstudio`, `omniroute`: bez filtru, `tools: null`.
-- `freellmapi`: `GET /models?execution_status=ready`, strop 3 500 ms; položka má neprázdné textové `id`, `execution_status === 'ready'`, `available !== false`, `!NOT_CHAT` (`src/providers.js:799` «/models?execution_status=ready»). Bez klíče `[]`; bez pole `data` chyba `FreeLLMAPI /v1/models: chybí seznam modelů`.
-- `cloudflare`: klíč se dělí na první dvojtečce; bez účtu nebo tokenu chyba `Klíč zadej jako „Account ID:API token“`; `GET {baseUrl}/{account}/ai/models/search?task=Text%20Generation&per_page=200`; vyřazené `/kimi|deepseek-v4|glm-5/i`; chyba 401/403 se propaguje, jiná chyba nebo prázdný seznam vede na zálohu (`src/providers.js:450` «const PAID = /kimi|deepseek-v4|glm-5/i;»).
+- `freellmapi`: `GET /models?execution_status=ready`, strop 3 500 ms; položka má neprázdné textové `id`, `execution_status === 'ready'`, `available !== false`, `!NOT_CHAT` (`src/providers.js:801` «/models?execution_status=ready»). Bez klíče `[]`; bez pole `data` chyba `FreeLLMAPI /v1/models: chybí seznam modelů`.
+- `cloudflare`: klíč se dělí na první dvojtečce; bez účtu nebo tokenu chyba `Klíč zadej jako „Account ID:API token“`; `GET {baseUrl}/{account}/ai/models/search?task=Text%20Generation&per_page=200`; vyřazené `/kimi|deepseek-v4|glm-5/i`; chyba 401/403 se propaguje, jiná chyba nebo prázdný seznam vede na zálohu (`src/providers.js:452` «const PAID = /kimi|deepseek-v4|glm-5/i;»).
 
 #### Statické seznamy
 
@@ -213,7 +213,7 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 
 ### 2.3 Výběr modelů a hodnocení (`scoreModel`)
 
-`scoreModel(m)` pracuje s `id = "<id> <name>"` malými písmeny a sčítá (`src/providers.js:856` «function scoreModel(m) {»):
+`scoreModel(m)` pracuje s `id = "<id> <name>"` malými písmeny a sčítá (`src/providers.js:858` «function scoreModel(m) {»):
 
 | podmínka | body |
 |---|---|
@@ -227,9 +227,9 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 | `local` | −10 |
 | `eta != null` (AI Horde) | +min(5, workers || 1) − min(25, eta / 10) |
 
-`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:854` «const PROVEN = evidence.matcher(»). `QUALITY = {minRuns: 3, minFixtures: 2, solo: true}` a měření vyprší po 45 dnech (`src/evidence.js:9` «const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };», `src/evidence.js:5` «const MAX_AGE_DAYS = 45;»).
+`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:856` «const PROVEN = evidence.matcher(»). `QUALITY = {minRuns: 3, minFixtures: 2, solo: true}` a měření vyprší po 45 dnech (`src/evidence.js:9` «const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };», `src/evidence.js:5` «const MAX_AGE_DAYS = 45;»).
 
-`chatUrlOf(p, key)`: `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `${p.baseUrl}/chat/completions` (`src/providers.js:874` «function chatUrlOf(p, key) {»).
+`chatUrlOf(p, key)`: `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `${p.baseUrl}/chat/completions` (`src/providers.js:876` «function chatUrlOf(p, key) {»).
 
 ---
 
@@ -713,9 +713,9 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `CHAT_FAMILIES` | regulár | — | rodiny vhodné na chat/kód | `src/providers.js:62` «const CHAT_FAMILIES = /instruct|chat|coder|» |
 | `NOT_LLM` | regulár | — | vyloučení nejazykových modelů | `src/providers.js:63` «const NOT_LLM = /vl\b|vision|embed|» |
 | výchozí timeout `getJson` | 12 000 | ms | čas na HTTP odpověď seznamu modelů | `src/providers.js:13` «timeoutMs = 12000) {» |
-| timeout seznamu FreeLLMAPI | 3 500 | ms | `GET /models` na 127.0.0.1:31415 | `src/providers.js:799` «this.headers(key), 3500);» |
-| bonus ověřeného modelu | +15 | body | `PROVEN` ve skóre | `src/providers.js:867` «if (PROVEN.test(m.id)) s += 15;» |
-| malus lokálního modelu | −10 | body | ve skóre | `src/providers.js:868` «if (m.local) s -= 10;» |
+| timeout seznamu FreeLLMAPI | 3 500 | ms | `GET /models` na 127.0.0.1:31415 | `src/providers.js:801` «this.headers(key), 3500);» |
+| bonus ověřeného modelu | +15 | body | `PROVEN` ve skóre | `src/providers.js:869` «if (PROVEN.test(m.id)) s += 15;» |
+| malus lokálního modelu | −10 | body | ve skóre | `src/providers.js:870` «if (m.local) s -= 10;» |
 | výchozí timeout streamu | 120 000 | ms | `streamChat` bez explicitního limitu | `src/llm.js:58` «timeoutMs = 120000, firstByteMs» |
 | `MAX_ATTEMPTS` | 15 | pokusy | pokusů na jeden požadavek | `src/proxy.js:15` «const MAX_ATTEMPTS = 15;» |
 | `SELF_WAIT_MS` | 20 000 | ms | nejdelší čekání na uvolnění modelu | `src/proxy.js:16` «const SELF_WAIT_MS = Number(process.env.ZDARMA_SELF_WAIT_MS)» |
@@ -845,7 +845,7 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `<ID>_API_KEY` | klíč poskytovatele, když není v nastavení | `src/agent.js:42` «${p.id.toUpperCase()}_API_KEY» |
 | `ZDARMA_SUMMARY=model` | shrnutí historie dělá model | `src/race.js:604` «process.env.ZDARMA_SUMMARY !== 'model'» |
 | `CZEK_LESSONS=0` | bez poučení a bez snížené úrovně přemýšlení | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |
-| `CZEK_EVIDENCE_FILE` | jiný soubor měření pro `PROVEN` | `src/evidence.js:230` «process.env.CZEK_EVIDENCE_FILE» |
+| `CZEK_EVIDENCE_FILE` | jiný soubor měření pro `PROVEN` | `src/evidence.js:233` «process.env.CZEK_EVIDENCE_FILE» |
 | `CZEK_KEYS_FILE`, `--keys-file=` | cesta k souboru klíčů | `src/main.js:3389` «process.env.CZEK_KEYS_FILE» |
 | `ZDARMA_USER_DATA` | testovací profil: nehledá soubor klíčů, trezor jen s `CZEK_VAULT_URL` | `src/main.js:3302` «const vaultAllowed = () =>» |
 | `ZDARMA_SKIP_NET` | stav FreeLLMAPI bez dotazu na síť | `src/main.js:3166` «offline: !!process.env.ZDARMA_SKIP_NET» |

@@ -51,41 +51,41 @@ Registrované nástroje `design`, `site_start`, `photos`, `clone_site`, `css_ins
 ### 2.2 Výběr souborů a stránek
 
 1. `changedWebFiles(dir, since)` projde strom s limitem 4000 položek a hloubkou 4 (`src/guard/webcheck.mjs:18` «export function changedWebFiles»; `src/guard/webcheck.mjs:25` «if (++n > max) return;»). Vynechá adresáře `node_modules`, `.git`, `.czek`, `.claude`, `.opencode`, `dist`, `build`, `target`, `vendor`, `.next`, `.venv`, `__pycache__` (`src/guard/webcheck.mjs:14` «const SKIP = /^(node_modules|»). Bere soubory s příponou html, htm, css, js, mjs, cjs, ts, tsx, jsx, vue, svelte, astro, scss (`src/guard/webcheck.mjs:27` «[cm]?js|tsx?|jsx|vue|svelte|astro|scss») a `mtime >= since`.
-2. Soubory patřící desktopovým appkám (Tauri/Electron, `desktopRoot`) se vynechají (`src/guard/webcheck.mjs:316` «!desktopRoot(f)»).
+2. Soubory patřící desktopovým appkám (Tauri/Electron, `desktopRoot`) se vynechají (`src/guard/webcheck.mjs:327` «!desktopRoot(f)»).
 3. `builtPages`: u projektu s frameworkem (`vite`, `astro`, `react-scripts`, `next`, `@sveltejs/kit` v `package.json`, `src/guard/webcheck.mjs:57`) se použije sestavená `dist|build|out/index.html`, pokud je novější než zdroje (tolerance 1000 ms, `src/guard/webcheck.mjs:79`). Výstupní soubor musí po `realpath` ležet v adresáři projektu s `package.json` a seznam má nejvýš 3 položky. Sestavená stránka se zkouší přes izolovaný lokální server (viz 2.3 bod 0), ostatní stránky se otevírají přímo z disku (`file://`).
 4. `pagesOf`: změněné `.html` soubory. Když žádný není, hledá se nejbližší `index.html` nad každým změněným souborem, nejvýš po adresář projektu (`src/guard/webcheck.mjs:37`). O tom, zda stránka patří k buildu, rozhoduje první čitelný `package.json` na cestě nahoru. Obsah stránky se pro test šablony čte do 2 000 000 znaků. Stránky z buildu (dle `package.json`, seznam `vite`, `next`, `react-scripts`, `astro`, `webpack`, `parcel`, `@angular/core`, `@sveltejs/kit`, `electron`, `@tauri-apps/cli`, `src/guard/webcheck.mjs:45`) se vynechají, stejně jako šablony se `{%`, `{{ x }}` nebo `<?php` (`src/guard/webcheck.mjs:49`). Výsledek je seřazen (`index.html` první, pak kratší cesta) a omezen na 3 (`src/guard/webcheck.mjs:49` «.slice(0, 3);»).
-5. `webCheck` spojí `builtPages` a `pagesOf`, omezí je na 3 (`src/guard/webcheck.mjs:318` «const pages = [...builds, ...pagesOf(dir, files)]») a bez stránek nebo bez nalezeného prohlížeče (`findBrowser`) vrátí `null`.
+5. `webCheck` spojí `builtPages` a `pagesOf`, omezí je na 3 (`src/guard/webcheck.mjs:329` «const pages = [...builds, ...pagesOf(dir, files)]») a bez stránek nebo bez nalezeného prohlížeče (`findBrowser`) vrátí `null`.
 6. `direct = !/localhost|server/i.test(userText)` (`src/guard/webcheck.mjs:321`). Stránka se z disku otevře vždy; když zadání obsahuje „localhost“ nebo „server“, jen se nepřidá hlášení o `file://`.
 
 ### 2.3 Průběh `checkPage` (pořadí kroků)
 
-Kontrola běží v jednom skrytém prohlížeči přes CDP (`src/guard/cdp.mjs`). `findBrowser` (společné i pro `clone_site`) vezme první existující z: `CZEK_BROWSER`, `CZEK_CLONE_BROWSER`, `AGENT_BROWSER_EXECUTABLE_PATH`, Chrome a pak Edge pod `PROGRAMFILES`, `PROGRAMFILES(X86)`, `LOCALAPPDATA`, pak `/usr/bin/google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser`, `/snap/bin/chromium`, `microsoft-edge` a Chrome v macOS (`src/guard/cdp.mjs:15` «return [env.CZEK_BROWSER, env.CZEK_CLONE_BROWSER»). Prohlížeč běží s `--headless=new` a dočasným profilem, okno 1280 × 800, na start má 15000 ms (`src/guard/cdp.mjs:18` «width = 1280, height = 800, timeoutMs = 15000»). `goto` čeká na `load` nejvýš 12000 ms, `eval` má limit 8000 ms, jiné CDP volání 15000 ms. Do `events.errors` jdou nezachycené výjimky (první řádek se souborem a řádkem), `console.error` a chybové záznamy `Log` mimo síťové; do `events.failed` neúspěšné požadavky a odpovědi se stavem ≥ 400. Dialogy se hned potvrdí a zapíší do `events.dialogs` (`src/guard/cdp.mjs:77` «Page.handleJavaScriptDialog»). Každá stránka se otevře, počká 900 ms (`src/guard/webcheck.mjs:142` «await page.wait(900);»), a provede se toto pořadí:
+Kontrola běží v jednom skrytém prohlížeči přes CDP (`src/guard/cdp.mjs`). `findBrowser` (společné i pro `clone_site`) vezme první existující z: `CZEK_BROWSER`, `CZEK_CLONE_BROWSER`, `AGENT_BROWSER_EXECUTABLE_PATH`, Chrome a pak Edge pod `PROGRAMFILES`, `PROGRAMFILES(X86)`, `LOCALAPPDATA`, pak `/usr/bin/google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser`, `/snap/bin/chromium`, `microsoft-edge` a Chrome v macOS (`src/guard/cdp.mjs:15` «return [env.CZEK_BROWSER, env.CZEK_CLONE_BROWSER»). Prohlížeč běží s `--headless=new` a dočasným profilem, okno 1280 × 800, na start má 15000 ms (`src/guard/cdp.mjs:18` «width = 1280, height = 800, timeoutMs = 15000»). `goto` čeká na `load` nejvýš 12000 ms, `eval` má limit 8000 ms, jiné CDP volání 15000 ms. Do `events.errors` jdou nezachycené výjimky (první řádek se souborem a řádkem), `console.error` a chybové záznamy `Log` mimo síťové; do `events.failed` neúspěšné požadavky a odpovědi se stavem ≥ 400. Dialogy se hned potvrdí a zapíší do `events.dialogs` (`src/guard/cdp.mjs:77` «Page.handleJavaScriptDialog»). Každá stránka se otevře, počká 900 ms (`src/guard/webcheck.mjs:146` «await page.wait(900);»), a provede se toto pořadí:
 
 0. **Sestavená stránka** (z `builtPages`): server na `127.0.0.1` s náhodným portem přidává CSP `default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; … form-action 'self'; sandbox allow-same-origin allow-scripts allow-forms`, na jinou metodu než GET/HEAD odpoví 405 (`src/guard/webcheck.mjs:95` «if (isolated && !['GET', 'HEAD']») a prohlížeč blokuje všechny požadavky mimo tento origin (`src/guard/cdp.mjs:81` «if (readOnlyOrigin) {»).
 
 1. **Chyba při načtení z disku** (jen nesestavené stránky). Pokud chyby nebo nenačtené soubory odpovídají `CORS policy|origin 'null'|Failed to fetch|ERR_FAILED|URL scheme "file"` (`src/guard/webcheck.mjs:152`), hlásí se větu o file:// (jen při `direct`), stránka se zavře a znovu otevře přes lokální server.
-2. **JS chyby** při načtení: max 4 unikátní (`src/guard/webcheck.mjs:160` «for (const e of uniq(page.events.errors).slice(0, 4))»).
+2. **JS chyby** při načtení: max 4 unikátní (`src/guard/webcheck.mjs:164` «for (const e of uniq(page.events.errors).slice(0, 4))»).
 3. **Nenačtené soubory**: položky začínající `file:`, obsahující `127.0.0.1` nebo `HTTP 4xx/5xx`, bez favicon, `ERR_ABORTED`, `ERR_INTERNET|NAME|CONNECTION|ADDRESS|NETWORK|TIMED|PROXY|CERT` (`src/guard/webcheck.mjs:160`), max 5.
 4. **Prázdná stránka**: `!document.body || (!innerText.trim() && !querySelector('canvas,svg,img,video,iframe'))` (`src/guard/webcheck.mjs:163`). Pokud je prázdná, přeskočí se tlačítka, kalkulačka, nepoužité fotky, vzhled, stock fotky a formuláře; kontroly cizích znaků, čitelnosti, plátna, odkazů, skrytého textu a mobilu běží dál.
 5. **Cizí znaky** (`src/guard/webcheck.mjs:167`): počítají se znaky Han, Hiragana, Katakana, Hangul. Hlásí se jen když je jich 1–12 a zároveň ≤ max(3, 2 % délky textu) a řádek obsahuje dvě latinská písmena. Max 3 řádky.
 6. **Čitelnost textu** (`src/guard/webcheck.mjs:171`): u prvků s vlastním neprůhledným pozadím (bez obrázku, bez gradientu, bez `background-clip:text`) se počítá kontrast WCAG z relativní luminance. Hlásí se, když `k < 2` (`if(k<2)out.push(`). Max 3 výskyty.
-7. **Tlačítka** (`CONTROLS`, `src/guard/webcheck.mjs:112`): `button`, `[role=button]`, `input[type=button|submit]`, `a[onclick]`. Vyfiltrují se prvky s šířkou i výškou > 3 px, viditelné (`visibility`, `display`, `checkVisibility`), nezakázané, bez `formaction` nebo `form.action` na `http:`, `https:`, `mailto:` a `//`. Pořadí: prvky s textem odpovídajícím `START` (`start|play|begin|enter|launch|continue|hrát|hraj|začít|zač[ií]n|vstoup|spustit|pokračovat|nová hra`, `src/guard/webcheck.mjs:113`) první. Vynechají se jednoznakové texty `[\d.,+\-−–*×x÷/=()%^]`. Deduplikace podle textu, max 12 tlačítek (`src/guard/webcheck.mjs:175` «.slice(0, 12);»).
-8. **Každé tlačítko zvlášť** (`tryControl`, `src/guard/webcheck.mjs:123`): nové načtení stránky, vymazání chyb a dialogů, 350 ms, znovu očíslování prvků (`src/guard/webcheck.mjs:178` «await page.wait(350);»). Prvek se posune doprostřed a jeho střed (ořezaný do okna) se zkusí `elementFromPoint`. Je zakrytý, když nalezený prvek není uvnitř tlačítka, neplatí „tlačítko je uvnitř něj a on je v `button,label,[role=button]`“ a nemá `shadowRoot` → hlášení „cannot be clicked“. Před kliknutím se nastaví `MutationObserver`. Po kliknutí 250 ms (`src/guard/webcheck.mjs:131`). Chyby JS z kliknutí → „throws“. Kontroluje se: `handled` = prvek ve formuláři, odkaz s `href`, `popovertarget`/`commandfor`, nebo listener (`hasListener`: na prvku, jeho předcích nebo `window` je `click`, `mousedown`, `mouseup`, `pointerdown`, `pointerup`, `touchstart` nebo `touchend`; chyba zjišťování se bere jako „má“, `src/guard/cdp.mjs:102` «listeners.some(»). Selhání vyhodnocení změny DOM se bere jako změna. Pokud není `handled`, žádný dialog, žádná změna DOM a žádná změna URL nebo scrollu → „does nothing“.
+7. **Tlačítka** (`CONTROLS`, `src/guard/webcheck.mjs:112`): `button`, `[role=button]`, `input[type=button|submit]`, `a[onclick]`. Vyfiltrují se prvky s šířkou i výškou > 3 px, viditelné (`visibility`, `display`, `checkVisibility`), nezakázané, bez `formaction` nebo `form.action` na `http:`, `https:`, `mailto:` a `//`. Pořadí: prvky s textem odpovídajícím `START` (`start|play|begin|enter|launch|continue|hrát|hraj|začít|zač[ií]n|vstoup|spustit|pokračovat|nová hra`, `src/guard/webcheck.mjs:113`) první. Vynechají se jednoznakové texty `[\d.,+\-−–*×x÷/=()%^]`. Deduplikace podle textu, max 12 tlačítek (`src/guard/webcheck.mjs:186` «.slice(0, 12);»).
+8. **Každé tlačítko zvlášť** (`tryControl`, `src/guard/webcheck.mjs:123`): nové načtení stránky, vymazání chyb a dialogů, 350 ms, znovu očíslování prvků (`src/guard/webcheck.mjs:189` «await page.wait(350);»). Prvek se posune doprostřed a jeho střed (ořezaný do okna) se zkusí `elementFromPoint`. Je zakrytý, když nalezený prvek není uvnitř tlačítka, neplatí „tlačítko je uvnitř něj a on je v `button,label,[role=button]`“ a nemá `shadowRoot` → hlášení „cannot be clicked“. Před kliknutím se nastaví `MutationObserver`. Po kliknutí 250 ms (`src/guard/webcheck.mjs:131`). Chyby JS z kliknutí → „throws“. Kontroluje se: `handled` = prvek ve formuláři, odkaz s `href`, `popovertarget`/`commandfor`, nebo listener (`hasListener`: na prvku, jeho předcích nebo `window` je `click`, `mousedown`, `mouseup`, `pointerdown`, `pointerup`, `touchstart` nebo `touchend`; chyba zjišťování se bere jako „má“, `src/guard/cdp.mjs:102` «listeners.some(»). Selhání vyhodnocení změny DOM se bere jako změna. Pokud není `handled`, žádný dialog, žádná změna DOM a žádná změna URL nebo scrollu → „does nothing“.
 9. **Kalkulačka** (`calcCheck`, pokud je méně než 6 problémů; `src/guard/webcheck.mjs:184`). Viz 2.6.
 10. **Nepoužité fotky** (`unusedPhotos`, jen když CSS začíná `/* Base from czek-ai`, `src/guard/webcheck.mjs:309`): `images/*.jpg` (nejvýš 4) ve složce stránky, jejichž název není v žádném html, css ani js téže složky; CSS se hledá v souborech `site*.css`.
 11. **Vzhled** (`LOOKS`, `src/guard/webcheck.mjs:286`): viz 2.5.
-12. **Stock fotky pod sekcí „naše práce“**: `stockPhotos` čte jména z `images/FOTKY.txt` regexem `^([\w-]+\.jpg): ` (příznaky `gm`). `OWN_WORK` vybere `h2`/`h3`, jejichž text odpovídá (příznak `i`) `naš(e|í|ich|i)\s+(prác|realizac|zakáz|výrob|projekt|tým|lid)|ukázk[ya]\s+(naší\s+)?(prác|realizac|tvorby)|^realizace|^reference|portfolio|z naší dílny|our (work|team|projects)`, v jejichž `section` (jinak rodiči) je obrázek se `src` končícím `/<jméno>` a text sekce neobsahuje `ilustrační|illustrat|stock photo` (`src/guard/webcheck.mjs:303` «const OWN_WORK»).
-13. **Formuláře** (nejvýš první 2 z `document.forms`, `src/guard/webcheck.mjs:192` «Math.min(forms, 2)»): před každým nové načtení a 400 ms. `FILL` formulář přeskočí, když není viditelný, má `role="search"`, obsahuje `[type=search|password|file]`, jeho `action` začíná `http:`, `https:`, `mailto:` nebo `//`, nemá nezakázané odesílací tlačítko, nebo nemá žádný prvek typu `text|email|tel|textarea|date|number|select-one` (`src/guard/webcheck.mjs:115` «const FILL»). Vyplňují se viditelná, povolená, zapisovatelná pole mimo `hidden|submit|button|reset|fieldset|output`: `select-one` první volbou s hodnotou, `checkbox`/`radio` se zaškrtnou, `email` `jana@example.com`, `tel` `+420777123456`, `date` dnes + 3 dny (omezeno `max`), `time` `17:00`, `datetime-local` `<den>T17:00`, `month` `RRRR-MM`, `url` `https://example.com`, `color` `#336699`, `number`/`range` `max(min, 1)`, ostatní `Jana Nováková`; po každém `input` a `change`. Klikne se na odesílací tlačítko a čeká 1600 ms (`src/guard/webcheck.mjs:196` «await page.wait(1600);»). Chyba JS → hlášení „throws“ (ne, když už některé hlášení tu chybu obsahuje). Dialog → v pořádku. Když se stránka nenačetla znovu a je v ní `:invalid` pole → nehlásí se. Nenačetla se a `innerText` je shodný → „does nothing visible“; načetla se znovu a oříznutý text je shodný → „only reloads the page“.
+12. **Stock fotky pod sekcí „naše práce“**: `stockPhotos` čte jména z `images/FOTKY.txt` regexem `^([\w-]+\.jpg): ` (příznaky `gm`). `OWN_WORK` vybere `h2`/`h3`, jejichž text odpovídá (příznak `i`) `naš(e|í|ich|i)\s+(prác|realizac|zakáz|výrob|projekt|tým|lid)|ukázk[ya]\s+(naší\s+)?(prác|realizac|tvorby)|^realizace|^reference|portfolio|z naší dílny|our (work|team|projects)`, v jejichž `section` (jinak rodiči) je obrázek se `src` končícím `/<jméno>` a text sekce neobsahuje `ilustrační|illustrat|stock photo` (`src/guard/webcheck.mjs:314` «const OWN_WORK»).
+13. **Formuláře** (nejvýš první 2 z `document.forms`, `src/guard/webcheck.mjs:203` «Math.min(forms, 2)»): před každým nové načtení a 400 ms. `FILL` formulář přeskočí, když není viditelný, má `role="search"`, obsahuje `[type=search|password|file]`, jeho `action` začíná `http:`, `https:`, `mailto:` nebo `//`, nemá nezakázané odesílací tlačítko, nebo nemá žádný prvek typu `text|email|tel|textarea|date|number|select-one` (`src/guard/webcheck.mjs:119` «const FILL»). Vyplňují se viditelná, povolená, zapisovatelná pole mimo `hidden|submit|button|reset|fieldset|output`: `select-one` první volbou s hodnotou, `checkbox`/`radio` se zaškrtnou, `email` `jana@example.com`, `tel` `+420777123456`, `date` dnes + 3 dny (omezeno `max`), `time` `17:00`, `datetime-local` `<den>T17:00`, `month` `RRRR-MM`, `url` `https://example.com`, `color` `#336699`, `number`/`range` `max(min, 1)`, ostatní `Jana Nováková`; po každém `input` a `change`. Klikne se na odesílací tlačítko a čeká 1600 ms (`src/guard/webcheck.mjs:207` «await page.wait(1600);»). Chyba JS → hlášení „throws“ (ne, když už některé hlášení tu chybu obsahuje). Dialog → v pořádku. Když se stránka nenačetla znovu a je v ní `:invalid` pole → nehlásí se. Nenačetla se a `innerText` je shodný → „does nothing visible“; načetla se znovu a oříznutý text je shodný → „only reloads the page“.
 14. **Hra / plátno** (`src/guard/webcheck.mjs:206`): spustí se, když existuje `canvas` s plochou > 40000 px (`c.width*c.height>40000`) nebo `new (THREE.)?WebGL(1)?Renderer` v HTML. Postup: načíst, 1200 ms, kliknout první START, 1800 ms, držet 250 ms klávesy `w`, `ArrowUp`, `d` (`src/guard/webcheck.mjs:211`), 600 ms, zachytit chyby. Pokud START zůstal v seznamu tlačítek, hlásí se, že hra nenastartovala. Chyby: nejvýš 2 různé, jen ty, které ještě v hlášeních nejsou. „Nenastartovala“ se hlásí, když prvek se stejným popiskem je po klávesách stále mezi viditelnými tlačítky a žádné hlášení popisek neobsahuje. Snímek (JPEG kvality 70) se zmenší na 96 × 60 a spočítají se různé barvy po 5 bitech na kanál (`src/guard/cdp.mjs:114` «s.add((d[i]>>3)<<10»); méně než 8 → hlášení.
-15. **Odkazy `#`**: po novém načtení a 400 ms všechny `a[href^="#"]`, jejichž cíl (po `decodeURIComponent`) není prázdný, není `top`, nezačíná `/` a nemá odpovídající `id` ani `name`; různé hodnoty, nejvýš 6 (`src/guard/webcheck.mjs:219` «const dead = await page.eval(»).
+15. **Odkazy `#`**: po novém načtení a 400 ms všechny `a[href^="#"]`, jejichž cíl (po `decodeURIComponent`) není prázdný, není `top`, nezačíná `/` a nemá odpovídající `id` ani `name`; různé hodnoty, nejvýš 6 (`src/guard/webcheck.mjs:230` «const dead = await page.eval(»).
 16. **Text neviditelný po scrollu** (`src/guard/webcheck.mjs:222`): scroll po 500 px s pauzou 90 ms do max 15000 px, pak 1100 ms; pokud ≥ 2 prvky `main h1,h2,h3,p, section h2,h3,p` s textem a `offsetParent`, mimo `[aria-hidden=true],dialog,[role=dialog],[inert]`, mají součin `opacity` přes předky < 0.05, hlásí se (v textu nejvýš 3, po 40 znacích). Časový limit této části 15000 ms.
 17. **Mobil**: pro šířky 375 a 320 px (`src/guard/webcheck.mjs:224`) se nastaví výška 812 a 500 ms čekání. Když chybí `meta name="viewport"`, hlásí se a šířky se nezkouší dál. Jinak se hlásí, když `scrollWidth > min(clientWidth, šířka) + 2`.
 18. Výsledek: `uniq(problems).slice(0, 8)` (`src/guard/webcheck.mjs:232`).
 
 ### 2.4 Kola a zastavení
 
-1. `webCheck` po kontrole všech stránek vrátí `{pages: [{file, problems}], took}`. Celková kontrola má limit `timeoutMs = 75000` ms (`src/guard/webcheck.mjs:314`). Mezi stránkami se nová stránka nespustí, když už uplynula polovina limitu (`src/guard/webcheck.mjs:325` «if (Date.now() - t0 > timeoutMs / 2) break;»).
-2. Překročení limitu: kontrola skončí a vrátí chyby, které do té doby našla; nedokončené stránky mají `incomplete: true` (`src/guard/webcheck.mjs:324` «const out = pages.map((f) => ({ file:») a text pro model končí větou, že kontrola nestihla doběhnout a není úplná.
+1. `webCheck` po kontrole všech stránek vrátí `{pages: [{file, problems}], took}`. Celková kontrola má limit `timeoutMs = 75000` ms (`src/guard/webcheck.mjs:314`). Mezi stránkami se nová stránka nespustí, když už uplynula polovina limitu (`src/guard/webcheck.mjs:336` «if (Date.now() - t0 > timeoutMs / 2) break;»).
+2. Překročení limitu: kontrola skončí a vrátí chyby, které do té doby našla; nedokončené stránky mají `incomplete: true` (`src/guard/webcheck.mjs:335` «const out = pages.map((f) => ({ file:») a text pro model končí větou, že kontrola nestihla doběhnout a není úplná.
 Vrací `{ ms: 0, pages, took }`; po kontrole se prohlížeč vždy zavře. Když mezitím přišla zpráva uživatele (`webTurn` relace je jiný objekt), výsledek se zahodí (`src/guard/index.mjs:135` «webTurn.get(id) !== w»). Každý výsledek se loguje jako `webcheck`.
 3. Když nejsou problémy, zavolá se jen `oneFile` (vložení základu hry do jednoho souboru, 2.7) a konec.
 4. Když je signatura problémů (`JSON.stringify` stránek s problémy) stejná jako v předchozím kole (`w.last`), zavolá se `oneFile`, zaloguje `webcheck-stop` a výzva se nepošle (`src/guard/index.mjs:141` «if (sig === w.last)»).
@@ -94,7 +94,7 @@ Vrací `{ ms: 0, pages, took }`; po kontrole se prohlížeč vždy zavře. Když
 
 ### 2.5 Texty pro model
 
-`WEB_PREFIX` (`src/guard/webcheck.mjs:333` «export const WEB_PREFIX»):
+`WEB_PREFIX` (`src/guard/webcheck.mjs:344` «export const WEB_PREFIX»):
 
 ```
 czek-ai opened your page in a real browser
@@ -123,6 +123,8 @@ Hlášení kontroly (anglicky, doslova). Proměnné jsou v `${…}`:
 | nenačtený soubor | `File not loaded: ${f}` | `:162` |
 | prázdná stránka | `The page is empty: nothing is visible after it loads.` | `:164` |
 | cizí znaky | `Stray foreign characters in the text: ${"řádky"}` | `:168` |
+| useknutý atribut `on…` (`CUT_HANDLERS`: `new Function` ho nepřečte) | `The ${name} attribute of <form id="…"> is cut off after "…": a double quote inside the attribute ends it, …` | `src/guard/webcheck.mjs:176` «for (const c of cut) problems.push(» |
+| kód viditelný jako text (`CODE_TEXT`: `' + x + '`, `${…}`, `{{x}}`, `[object …]`, `undefined`, `NaN`; ne v `pre`, `code`, `textarea`) | `Pieces of code are visible as text on the page: …` | `src/guard/webcheck.mjs:178` «if (code.length) problems.push(» |
 | nečitelný text | `Unreadable text, almost the same colour as its background: ${…}. Aim for at least 4.5:1.` | `:172` |
 | tlačítko překryté | `The button ${"text"} cannot be clicked: another element (${prvek}) covers it.` | `:127` |
 | chyba při kliknutí | `Clicking ${"text"} throws: ${chyba}` | `:133` |
@@ -144,7 +146,7 @@ Hlášení kontroly (anglicky, doslova). Proměnné jsou v `${…}`:
 | kalkulačka: bez desetinné tečky | `The calculator has no decimal point key, so 0.5 cannot be entered with the mouse.` | `:273` |
 | kalkulačka: 0,1 + 0,2 | `Clicking 0.1 + 0.2 = does not show 0.3.` + detail + ` Format the display value only, for example String(Number(result.toPrecision(12))), and keep the unrounded numeric value for subsequent operations. Recheck 7 + 8 = 15 too.` | `:280` |
 
-Detail u 0.1 + 0.2: zobrazená hodnota je první nová hodnota tvaru `^0\.3\d{10,}$` s odchylkou od 0.3 menší než 1e-10, jinak poslední nová hodnota; pokud nějaká je, detail je ` The display shows <hodnota>.`, jinak ` The result display does not update.` (`src/guard/webcheck.mjs:278` «const detail = observed ?»).
+Detail u 0.1 + 0.2: zobrazená hodnota je první nová hodnota tvaru `^0\.3\d{10,}$` s odchylkou od 0.3 menší než 1e-10, jinak poslední nová hodnota; pokud nějaká je, detail je ` The display shows <hodnota>.`, jinak ` The result display does not update.` (`src/guard/webcheck.mjs:289` «const detail = observed ?»).
 
 Texty z kontroly vzhledu (`LOOKS`, `src/guard/webcheck.mjs:286`), doslova v JS:
 - `The photo ${soubor} is on the page ${n} times. Use it once; get other photos or replace the rest with text.` (při > 2 výskytech, fotka širší než 300 px)
@@ -178,7 +180,7 @@ Schéma (`src/guard/photos.mjs:138`):
 | `photos` | string, povinný | „At most 6 entries separated by ";", each "words:count:shape"…“ |
 | `folder` | string, volitelný | složka v projektu, výchozí `images` |
 
-Popis pro model (`src/guard/photos.mjs:135` «description: 'Get real, free photographs»), doslova:
+Popis pro model (`src/guard/photos.mjs:138` «description: 'Get real, free photographs»), doslova:
 
 ```
 Get real, free photographs (public domain) into the project, plus a matching colour palette computed from them. Use it for any website about a place, product, food, people, travel or craft when the user gave no photos: a page with real photos looks designed, one without looks like a template. One call with all the photos you need (a hero and 2-4 details). Returns file paths, what each photo shows and ready CSS colour variables.
@@ -191,12 +193,12 @@ Postup:
 2. `getPhotos(dir, queries, {folder, max = 1600})` (`src/guard/photos.mjs:83`). Bez Chrome/Edge chyba `Chrome or Edge is needed to prepare the photos and none was found`. Složka musí být uvnitř projektu.
 3. Pro každý dotaz (max 6): `want = min(4, max(1, count))`, `spare = 5` (`src/guard/photos.mjs:91`).
 4. `search(query, shape, signal, first)` (`src/guard/photos.mjs:41`; `first` = první dotaz):
-   - nejdřív místní rejstřík `searchIndex` (3.1.1); vrátí-li aspoň 3 výsledky, končí a vrací jen je,
-   - jen pro první dotaz Openverse (`license: cc0,pdm`, `source: stocksnap,rawpixel`, `mature: false`, `page_size: 20`, `aspect_ratio` = tvar, je-li zadán); chyba = prázdný seznam; při ≥ 4 výsledcích končí,
+   - nejdřív místní rejstřík `searchIndex` (3.1.1); vrátí-li aspoň 3 výsledky a `coverage(query).full ≥ FULL` = 8 fotek má všechna známá slova dotazu, končí a vrací jen je,
+   - Openverse (`license: cc0,pdm`, `source: stocksnap,rawpixel`, `mature: false`, `page_size: 20`, `aspect_ratio` = tvar, je-li zadán) s nejvýš 3 slovy, která rejstřík zná (bez známého slova jen u prvního dotazu, s prvními 3 slovy); limit 10 hledání denně na IP; chyba nebo 429 = prázdný seznam; dohromady ≥ 3 → vrací `[Openverse, místní]`,
    - Wikimedia Commons (`src/guard/photos.mjs:19` «gsrlimit: 20»): `gsrsearch: "<dotaz> filetype:bitmap haslicense:unrestricted"`, `gsrnamespace: 6`, `iiurlwidth: 1920`; zůstanou jen `image/jpeg` s náhledem a licencí `^(cc0|public domain|pdm?\b)` (příznak `i`, `src/guard/photos.mjs:27`); při < 3 výsledcích a > 2 slovech se přidají výsledky pro první dvě slova,
    - výsledky Commons seřadí `tidy` (názvy odpovídající `ODD` na konec) a rozdělí na ty, které sedí na tvar (`wide` k > 1.2, `tall` k < 0.85, `square` 0.8 < k < 1.25), a ostatní; vrací se `[místní, Openverse, sedící, nesedící]`.
 
-   `ODD` (`src/guard/photos.mjs:38` «const ODD =»):
+   `ODD` (`src/guard/photos.mjs:39` «const ODD =»):
 
 ```js
 const ODD = /\b(museum|MET|LCCN\w*|NARA|DP\d+|class|meeting|conference|president|minister|signs?|map|plan|diagram|chart|logo|poster|portrait|painting|drawing|engraving|design for|century|statue|stamp|coin|ruins?|damage|war|army|navy|1[5-9]\d\d|16-17c|IMG|DSC\w*)\b/i;
@@ -216,6 +218,9 @@ Chyba: `Photos are not available: ${e}. Design the page without photos (typograp
 #### 3.1.1 Místní rejstřík (`searchIndex`, `src/guard/photoindex.mjs:32`)
 
 Data: `src/guard/photo-index.json.gz` vedle modulu, pole záznamů `[title, width, height, tags, desc]` (štítky oddělené `|`); vyrábí ho `tools/photo-index.mjs`. Načte se jednou; chyba čtení = prázdný seznam a `searchIndex` vrací `[]`. `words(s)`: NFD bez diakritiky, malá písmena, shody `[a-z]{2,}`, bez duplicit, bez `STOP`, pak `stem`. Obrácený index slovo → (fotka → váha): název bez `(Unsplash…` a přípony váha 1, štítky 0.9, popis 0.6, platí nejvyšší.
+
+Dotaz může být česky nebo slovensky: `toEnglish(query)` (`src/guard/photoindex.mjs:21` «export function toEnglish(query) {») porovná začátek každého slova bez háčků se slovníkem `CZ` („kavarn“ → „cafe“, „truhl“ → „carpentry“) a výplň („na“, „míru“, „domácí“, „čerstvý“) vynechá; bez jediné shody vrátí dotaz beze změny. Stejně ho překládá i `search` v `photos.mjs`, takže platí i pro hledání na síti. Důvod: 25. 12. 2026 model hledal „espresso kava“ a dostal slovinskou ledovou kávu.
+Fotka, která v názvu nebo štítcích jmenuje něco z `OTHER` (telefon, notebook, cedule, kočka, auto…) a dotaz to nechtěl, má skóre × 0,6: „Tinder, book and croissant“ vyhrávala dotaz na pečivo. U dotazů, které se netýkají jídla (`EATING`), platí totéž pro jídlo (`EATS`); snímky na bílém pozadí mají × 0,6 vždy.
 
 ```js
 const STOP = new Set('a an the of in on at and or with for by to from is are its it this that photo photos image picture pictures view detail close closeup up small big old new nice beautiful modern cozy warm professional real custom people person homemade handmade fresh delicious tasty local traditional happy quality best luxury elegant rustic natural bright dark light web website real estate online'.split(' '));
@@ -242,7 +247,7 @@ Schéma (`src/guard/photos.mjs:161`):
 
 Postup (`src/guard/photos.mjs:167`):
 1. Složka musí být v projektu. Jinak `folder must be inside the project.`.
-2. Když `about` odpovídá `APP` a zároveň neodpovídá `PLACE`, vrátí se `APP_GUIDE` bez zápisu souborů (`src/guard/photos.mjs:148` «const APP =»):
+2. Když `about` odpovídá `APP` a zároveň neodpovídá `PLACE`, vrátí se `APP_GUIDE` bez zápisu souborů (`src/guard/photos.mjs:151` «const APP =»):
 
 ```js
 const APP = /\b(calculator|kalkula[cč]k\w*|to-?do|task list|converter|p[rř]evodn[ií]k|timer|stopwatch|pomodoro|dashboard|admin|editor|notes app|tracker|generator|chat app|quiz|kv[ií]z|(web )?app(lication)?|aplikace|tool)\b/i, PLACE = /\b(landing|company|shop|studio|agency|caf[eé]|restaurant|firm\w*|portfolio|website for|web pro|page for|promot\w*|present\w*)\b/i;
@@ -253,7 +258,7 @@ Náhradní paleta tedy má neutrály v odstínu 60 a akcent `(délka about × 47
 5. Vytvoření složky a zápis `site.css` (`free`, `flag: 'wx'`, případně `site-2.css`) obsahem `baseCss({colors, font: fontCss(pair), character})` (`src/guard/photos.mjs:175`).
 6. Výstup: `Written: <cesta>.css (<light|dark>, fonts <display> + <body>)`, řádky fotek `<cesta> WxH; shows: …`, poznámky, a pokud je fotek 1–2, věta `A site needs about 3 photos: call \`photos\` once for 2 more details (other, simpler words) before writing the page.`, pak `Public domain photos, no credit needed. Paths in HTML are relative to index.html. Real alt text, width and height on each.`, prázdný řádek a `guide(...)` (3.2.1).
 
-Popis nástroje (`src/guard/photos.mjs:159` «description: 'Start a NEW website»), doslova:
+Popis nástroje (`src/guard/photos.mjs:162` «description: 'Start a NEW website»), doslova:
 
 ```
 Start a NEW website (landing page, café, shop, company, portfolio, event…): puts real free photos into the project and writes a finished stylesheet with colours taken from the photos, a fitting font pair and ready components (openings, sections, price rows, forms, buttons). Then you write index.html using its classes. Call it once, before writing any HTML, when the user has no design of their own. Not for existing projects, games or web apps and tools (calculator, to-do, converter, dashboard).
@@ -265,7 +270,7 @@ Popisy parametrů: `about` = `What the site is and its mood, one sentence`; `pho
 
 Začíná `How to use ${css} (write index.html now, in one write call):` a končí `- Want something the base lacks? Add it at the end of ${css} using its variables.`. Délka se souborem `site.css` je 2618–2619 znaků podle povahy (povaha mění jen jméno doporučeného úvodu). Obsahuje pravidla: `<link rel="stylesheet" href="${css}">`, `<html lang>` podle jazyka uživatele, viewport meta, hlavičku `<header class="top">`, tři úvodní varianty (`open-split`, `open-photo`, `open-type`), 5–8 `<section id>` s různými rozvrženími (`side`, `half tint`, `strong half`, `photos` se 2–4 obrázky), seznamy `rows`/`rows columns`, mapu OpenStreetMap (`iframe class="map"`), formulář s `<script>` (`form.outerHTML = '<p class="done">…</p>'`), větu „These are stock photos, not pictures of this business“ a požadavek „150-300 lines of HTML.“.
 
-APP_GUIDE (`src/guard/photos.mjs:149` «export const APP_GUIDE =», 961 znaků) začíná `Nothing was written: this is an app people use, so it needs no photos and no landing page sections.` a končí `Controls at least 44 px high, and the layout works at 375 px width.`.
+APP_GUIDE (`src/guard/photos.mjs:152` «export const APP_GUIDE =», 961 znaků) začíná `Nothing was written: this is an app people use, so it needs no photos and no landing page sections.` a končí `Controls at least 44 px high, and the layout works at 375 px width.`.
 
 #### 3.2.2 Výběr písem a povahy, soubor stylů
 
@@ -313,7 +318,7 @@ export const CHARACTERS = {
 /* character: frame */
 .top { flex-direction: column; justify-content: center; text-align: center; padding-block: 1.75rem 1.1rem; position: static; } .name { font-size: 2.4rem; } .top nav { justify-content: center; }
 .open-photo { margin: 0 var(--edge); } .open-photo > div { margin: 0 auto; max-width: 44rem; border-radius: var(--radius) var(--radius) 0 0; }
-.side { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } .side > h2 { border-bottom: 3px solid var(--ink); padding-bottom: .8rem; margin: 0; } .tint { margin-inline: var(--edge); padding-inline: clamp(1.25rem, 4vw, 4rem); }
+.side { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } .side > h2 { border-bottom: 3px solid var(--ink); padding-bottom: .8rem; margin: 0; } .tint { margin-inline: var(--edge); padding-inline: clamp(1.25rem, 4vw, 4rem); } .tint + .tint:not(.tint + .tint + .tint) { background: var(--surface); margin-top: 1rem; }
 .photos { padding-inline: var(--edge); } .photos img:nth-child(n of img) { grid-column: span 6; } .photos img:only-of-type { grid-column: 1 / -1; } .photos > :not(img, figure) { padding-inline: 0; }
 ` },
   poster: { opening: 'open-type', css: `
@@ -327,7 +332,7 @@ export const CHARACTERS = {
 /* character: soft */
 :root { --radius: 18px; } .top { border: 0; padding-block: 1.4rem; } .button { border-radius: 999px; padding-inline: 1.8rem; } input, select, textarea { border-radius: 10px; }
 .open-split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); padding: 0 var(--edge); min-height: min(74vh, 42rem); } .open-split > div { align-self: center; padding: 2rem clamp(1.5rem, 4vw, 4rem) 2rem 0; } .open-split > img { border-radius: var(--radius); } .open-split > img:first-child { order: 2; }
-.tint, .strong { margin-inline: var(--edge); border-radius: calc(var(--radius) * 1.5); padding-inline: clamp(1.25rem, 4vw, 4rem); } .tint + .strong, .strong + .tint { margin-top: 1rem; }
+.tint, .strong { margin-inline: var(--edge); border-radius: calc(var(--radius) * 1.5); padding-inline: clamp(1.25rem, 4vw, 4rem); } .tint + .strong, .strong + .tint { margin-top: 1rem; } .tint + .tint:not(.tint + .tint + .tint) { background: var(--surface); margin-top: 1rem; }
 .photos { padding-inline: var(--edge); } .photos > :not(img, figure) { padding-inline: 0; } .photos img { border-radius: var(--radius); } .side { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 ` },
 };
@@ -380,7 +385,7 @@ h1 + p { margin-top: 1.25rem; }
 
 /* sections: change the kind from one to the next */
 section { padding: var(--space) var(--edge); }
-.open-split, .open-photo { padding: 0; } .tint { background: var(--surface); }
+.open-split, .open-photo { padding: 0; } .tint { background: var(--surface); } .tint + .tint:not(.tint + .tint + .tint) { background: var(--bg); }
 :is(body, main):not(:has(.tint, .strong)) > section:nth-of-type(3n):not(.photos, [class*=open-]) { background: var(--surface); }
 .strong { background: var(--ink); color: var(--bg); } .strong .small, .strong .lead, .strong small { color: inherit; opacity: .8; } .strong .button { background: var(--bg); color: var(--ink); border-color: var(--bg); }
 .side { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--gap); }
@@ -393,12 +398,13 @@ section { padding: var(--space) var(--edge); }
 .photos > :not(img, figure) { grid-column: 1 / -1; padding-inline: var(--edge); } .photos > figure { margin: 0; grid-column: span 6; } .photos > figure img { grid-column: auto; } .photos figcaption { padding: .6rem 0 0; font-size: .9375rem; color: var(--muted); }
 
 
-.side > .map, .side > iframe { grid-column: 1 / -1; }
+.side > .map, .side > iframe { grid-column: 1 / -1; } section .photos { padding-inline: 0; }
 /* lists: prices, hours, programme, contact */
 .rows, .rows ul, .columns ul { list-style: none; margin: 0; padding: 0; }
 .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1.5rem; padding: .9rem 0; border-top: 1px solid var(--line); }
 .rows li > :last-child:not(:only-child) { font-variant-numeric: tabular-nums; } .rows b { font-weight: 600; } .rows small { grid-column: 1 / -1; color: var(--muted); font-size: .9375rem; }
 .columns { columns: 2; column-gap: var(--gap); } .columns li { break-inside: avoid; } .columns h3 { break-after: avoid; margin-bottom: .6rem; } .columns ul + h3 { margin-top: 2rem; }
+.columns:has(> div + div) > div { break-inside: avoid; padding-bottom: 2rem; } .columns > div > h3:first-child { margin-top: 0; } p + .columns { margin-top: 2.25rem; }
 .rows + h3, .columns + h3 { margin-top: 2.5rem; } h3 + .rows { margin-top: .75rem; } h3 + form, .rows + form { margin-top: 1.25rem; }
 
 /* forms */
@@ -702,26 +708,26 @@ Když zadání obsahuje `localhost` nebo `server`, kontrola webu jen nepřidá h
 | Jméno | Hodnota | Jednotka | Význam | Kotva |
 |---|---|---|---|---|
 | `MAX_ROUNDS` | 3 | kola | nejvíce výzev z kontroly webu na jedno zadání | `src/guard/webcheck.mjs:13` «export const MAX_ROUNDS = 3;» |
-| timeout kontroly webu | 75000 | ms | limit celé kontroly (`webCheck`) | `src/guard/webcheck.mjs:313` «timeoutMs = 75000» |
-| práh nové stránky | timeout / 2 | ms | po této době se nespustí další stránka | `src/guard/webcheck.mjs:325` «if (Date.now() - t0 > timeoutMs / 2) break;» |
-| stránek na kontrolu | 3 | ks | `pages.slice(0, 3)` | `src/guard/webcheck.mjs:318` «[...builds, ...pagesOf(dir, files)]» |
-| tlačítek na stránku | 12 | ks | `slice(0, 12)` | `src/guard/webcheck.mjs:175` «.slice(0, 12);» |
-| problémů na stránku | 8 | ks | `slice(0, 8)`, zastavení nad 8 | `src/guard/webcheck.mjs:231` «return uniq(problems).slice(0, 8);» |
-| kalkulačka spuštěna pod | 6 | problémů | `problems.length < 6` | `src/guard/webcheck.mjs:183` «problems.length < 6» |
-| čekání po načtení | 900 | ms | `page.wait(900)` | `src/guard/webcheck.mjs:142` «await page.wait(900);» |
-| čekání po reloadu u tlačítka | 350 | ms | | `src/guard/webcheck.mjs:178` «await page.wait(350);» |
-| čekání po kliknutí | 250 | ms | | `src/guard/webcheck.mjs:131` «await page.wait(250);» |
-| formuláře na stránku | 2 | ks | | `src/guard/webcheck.mjs:192` «Math.min(forms, 2)» |
-| čekání po odeslání | 1600 | ms | | `src/guard/webcheck.mjs:196` «await page.wait(1600);» |
-| plocha plátna pro hru | 40000 | px² | | `src/guard/webcheck.mjs:205` «c.width*c.height>40000» |
-| držení kláves | 250 | ms | klávesy w, ArrowUp, d | `src/guard/webcheck.mjs:210` «for (const k of ['w', 'ArrowUp', 'd'])» |
-| počet odstínů plátna | 8 | ks | méně = jednobarevné | `src/guard/webcheck.mjs:215` «if (shades < 8) problems.push(» |
-| kontrast textu (kontrola čitelnosti) | 2 | poměr | `k < 2` | `src/guard/webcheck.mjs:170` «if(k<2)out.push(» |
-| kontrast textu (vzhled) | 2.6 | poměr | `k < 2.6` | `src/guard/webcheck.mjs:297` «if(k<2.6&&!imgs.some(» |
-| šířky mobilu | 375, 320 | px | | `src/guard/webcheck.mjs:223` «for (const viewport of [375, 320]) {» |
-| výška mobilu při měření | 812 | px | | `src/guard/webcheck.mjs:224` «await page.size(viewport, 812, true);» |
-| čekání na scroll (skryté texty) | 15000 | ms | | `src/guard/webcheck.mjs:221` «15000).catch(() => [])» |
-| krok scrollu | 500 | px | | `src/guard/webcheck.mjs:221` «y+=500){scrollTo(0,y);» |
+| timeout kontroly webu | 75000 | ms | limit celé kontroly (`webCheck`) | `src/guard/webcheck.mjs:324` «timeoutMs = 75000» |
+| práh nové stránky | timeout / 2 | ms | po této době se nespustí další stránka | `src/guard/webcheck.mjs:336` «if (Date.now() - t0 > timeoutMs / 2) break;» |
+| stránek na kontrolu | 3 | ks | `pages.slice(0, 3)` | `src/guard/webcheck.mjs:329` «[...builds, ...pagesOf(dir, files)]» |
+| tlačítek na stránku | 12 | ks | `slice(0, 12)` | `src/guard/webcheck.mjs:186` «.slice(0, 12);» |
+| problémů na stránku | 8 | ks | `slice(0, 8)`, zastavení nad 8 | `src/guard/webcheck.mjs:242` «return uniq(problems).slice(0, 8);» |
+| kalkulačka spuštěna pod | 6 | problémů | `problems.length < 6` | `src/guard/webcheck.mjs:194` «problems.length < 6» |
+| čekání po načtení | 900 | ms | `page.wait(900)` | `src/guard/webcheck.mjs:146` «await page.wait(900);» |
+| čekání po reloadu u tlačítka | 350 | ms | | `src/guard/webcheck.mjs:189` «await page.wait(350);» |
+| čekání po kliknutí | 250 | ms | | `src/guard/webcheck.mjs:135` «await page.wait(250);» |
+| formuláře na stránku | 2 | ks | | `src/guard/webcheck.mjs:203` «Math.min(forms, 2)» |
+| čekání po odeslání | 1600 | ms | | `src/guard/webcheck.mjs:207` «await page.wait(1600);» |
+| plocha plátna pro hru | 40000 | px² | | `src/guard/webcheck.mjs:216` «c.width*c.height>40000» |
+| držení kláves | 250 | ms | klávesy w, ArrowUp, d | `src/guard/webcheck.mjs:221` «for (const k of ['w', 'ArrowUp', 'd'])» |
+| počet odstínů plátna | 8 | ks | méně = jednobarevné | `src/guard/webcheck.mjs:226` «if (shades < 8) problems.push(» |
+| kontrast textu (kontrola čitelnosti) | 2 | poměr | `k < 2` | `src/guard/webcheck.mjs:181` «if(k<2)out.push(» |
+| kontrast textu (vzhled) | 2.6 | poměr | `k < 2.6` | `src/guard/webcheck.mjs:308` «if(k<2.6&&!imgs.some(» |
+| šířky mobilu | 375, 320 | px | | `src/guard/webcheck.mjs:234` «for (const viewport of [375, 320]) {» |
+| výška mobilu při měření | 812 | px | | `src/guard/webcheck.mjs:235` «await page.size(viewport, 812, true);» |
+| čekání na scroll (skryté texty) | 15000 | ms | | `src/guard/webcheck.mjs:232` «15000).catch(() => [])» |
+| krok scrollu | 500 | px | | `src/guard/webcheck.mjs:232` «y+=500){scrollTo(0,y);» |
 | rozsah souborů změn | 4000 položek, hloubka 4 | | | `src/guard/webcheck.mjs:18` «export function changedWebFiles» |
 | okno před zprávou uživatele | 1500 | ms | `at` = čas zprávy − 1500 | `src/guard/index.mjs:605` «at: previous?.at ?? Date.now() - 1500» |
 | záznamy kontroly webu | 200 | ks | | `src/guard/index.mjs:606` «if (webTurn.size > 200)» |
@@ -739,28 +745,28 @@ Když zadání obsahuje `localhost` nebo `server`, kontrola webu jen nepřidá h
 | bludiště loops / rooms | 0.1 / 2 | | | `src/guard/gamebase.js:55` «o.loops ?? 0.1» |
 | aréna | 24 × 16, 14 bloků | | | `src/guard/gamebase.js:60` «const arena = (w = 24, h = 16, n = 14)» |
 | tlumení zvuku | heart 600, growl 900, step 220, hurt 300, locked 300 | ms | | `src/guard/gamebase.js:107` «quiet = { heart: 600, growl: 900, step: 220, hurt: 300, locked: 300 }» |
-| fotek na dotaz | 4 | ks | | `src/guard/photos.mjs:90` «Math.min(4, Math.max(1, q.count || 1))» |
-| dotazů na prohledání | 6 | ks | | `src/guard/photos.mjs:89` «for (const q of queries.slice(0, 6))» |
-| rezerva bílých fotek | 5 | ks | `spare` | `src/guard/photos.mjs:90` «spare = 5» |
-| minimální rozměr fotky | 700 | px | oba rozměry | `src/guard/photos.mjs:107` «if (s.w < 700 && s.h < 700) continue;» |
-| minimální šířka kandidáta (všechny zdroje) | 1000 | px | | `src/guard/photos.mjs:91` «r.width >= 1000» |
-| maximální velikost stažení | 25 | MB | | `src/guard/photos.mjs:105` «if (buf.length > 25e6) continue;» |
+| fotek na dotaz | 4 | ks | | `src/guard/photos.mjs:93` «Math.min(4, Math.max(1, q.count || 1))» |
+| dotazů na prohledání | 6 | ks | | `src/guard/photos.mjs:92` «for (const q of queries.slice(0, 6))» |
+| rezerva bílých fotek | 5 | ks | `spare` | `src/guard/photos.mjs:93` «spare = 5» |
+| minimální rozměr fotky | 700 | px | oba rozměry | `src/guard/photos.mjs:110` «if (s.w < 700 && s.h < 700) continue;» |
+| minimální šířka kandidáta (všechny zdroje) | 1000 | px | | `src/guard/photos.mjs:94` «r.width >= 1000» |
+| maximální velikost stažení | 25 | MB | | `src/guard/photos.mjs:108` «if (buf.length > 25e6) continue;» |
 | limit stahování | 20000 | ms | | `src/guard/photos.mjs:21` «signal: both(signal, 20000)» |
-| limit pomalé knihovny | 100000 | ms | | `src/guard/photos.mjs:94` «Date.now() - t0 > 100000» |
-| rozměr zmenšené fotky | 1600 | px | | `src/guard/photos.mjs:82` «max = 1600» |
-| kvalita JPEG | 0.82 | | | `src/guard/photos.mjs:60` «convertToBlob({ type: 'image/jpeg', quality: .82 })» |
-| hledání Openverse | 20 | výsledků | | `src/guard/photos.mjs:33` «page_size: '20'» |
+| limit pomalé knihovny | 100000 | ms | | `src/guard/photos.mjs:97` «Date.now() - t0 > 100000» |
+| rozměr zmenšené fotky | 1600 | px | | `src/guard/photos.mjs:85` «max = 1600» |
+| kvalita JPEG | 0.82 | | | `src/guard/photos.mjs:63` «convertToBlob({ type: 'image/jpeg', quality: .82 })» |
+| hledání Openverse | 20 | výsledků | | `src/guard/photos.mjs:34` «page_size: '20'» |
 | Commons výsledky | 20 | | `gsrlimit` | `src/guard/photos.mjs:19` «gsrlimit: 20» |
-| místní výsledky | 24 | | `max` | `src/guard/photoindex.mjs:35` «export function searchIndex(query, shape, max = 24)» |
-| místní hledání zastaví | 3 | výsledky | `own.length >= 3` | `src/guard/photos.mjs:41` «if (own.length >= 3) return own;» |
-| záloha Openverse | 4 | výsledky | | `src/guard/photos.mjs:43` «if (stock.length >= 4) return stock;» |
-| akcent mimo | 275–345 | ° | výchozí 35 | `src/guard/photos.mjs:69` «h < 275 || h > 345» |
+| místní výsledky | 24 | | `max` | `src/guard/photoindex.mjs:59` «export function searchIndex(query, shape, max = 24)» |
+| místní hledání zastaví | 3 | výsledky | `own.length >= 3` | `src/guard/photos.mjs:44` «if (own.length >= 3 && full >= FULL) return own;» |
+| záloha Openverse | 4 | výsledky | | `src/guard/photos.mjs:46` «if (stock.length + own.length >= 3) return [...stock, ...own];» |
+| akcent mimo | 275–345 | ° | výchozí 35 | `src/guard/photos.mjs:72` «h < 275 || h > 345» |
 | limit 429 u Commons | 2 | pokusy | | `src/guard/photos.mjs:22` «r.status === 429 && go < 2» |
-| opakování po 429 u fotek | 5 | opakování | `go > 4` | `src/guard/photos.mjs:100` «go > 4) break;» |
+| opakování po 429 u fotek | 5 | opakování | `go > 4` | `src/guard/photos.mjs:103` «go > 4) break;» |
 | body písma | 26 | párů | | `src/guard/fontpairs.mjs:2` «export const PAIRS = [» |
 | rozsah slov ve shodě | max(4, n−2) | znaky | | `src/guard/fontpairs.mjs:318` «k = Math.max(4, n - 2)» |
 | rádius základu | 4 | px | `--radius` | `src/guard/sitebase.mjs:35` «--radius: 4px; --gap: clamp(1.25rem, 3vw, 2.5rem);» |
-| zlom mobilu základu | 52 | rem | | `src/guard/sitebase.mjs:110` «@media (max-width: 52rem) {» |
+| zlom mobilu základu | 52 | rem | | `src/guard/sitebase.mjs:111` «@media (max-width: 52rem) {» |
 | výška fotek v mřížce | clamp 14–30 | rem | | `src/guard/sitebase.mjs:86` «height: clamp(14rem, 34vw, 30rem);» |
 | maximální velikost CSS | 512 | KiB | | `src/guard/css-tool.mjs:5` «const LIMIT = 512 * 1024;» |
 | stránka CSS | 10000 | znaků | | `src/guard/css-tool.mjs:27` «const pages = Math.ceil(report.length / 10000);» |

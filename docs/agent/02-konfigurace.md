@@ -222,7 +222,7 @@ Pole `plugin` se skládá v tomto pořadí: cizí položky uživatele, záznam O
 - `NO_DEP_SHIM` (`src/opencode.js:89` «const NO_DEP_SHIM =») je náhradní `tool` funkce bez závislosti na `@opencode-ai/plugin`.
 - Vstup pluginu v `plugin`: `[<cesta k dist/index.js s />, { providerId: "omniroute", baseURL: <omniUrl>, features: { visibleModels: [...] } }]`. `features` se nepíše, když `onlyTiers === false` (`src/opencode.js:863` «...(o.onlyTiers === false ? {} : { features: { visibleModels»).
 - `visibleModels` = `leanVisible(o)` (`src/opencode.js:282` «function leanVisible(o = {}) {»): `auto/coding` a za ním `o.visibleModels`, pokud je to pole (`syncOpencodeConfig` ho nepředává), jinak `provenModelKeys(8)`; prázdné položky a druhé `auto/coding` se vyřadí. `provenModelKeys` vezme `evidence.proven(evidence.load())`, seřadí podle `rank` a ořízne; při výjimce vrátí prázdné pole (`src/opencode.js:280` «catch { return []; }»).
-- `evidence.load` čte `.models` z `CZEK_EVIDENCE_FILE`, jinak ze `src/model-evidence.json`; chyba = `{}` (`src/evidence.js:230` «function load(file = process.env.CZEK_EVIDENCE_FILE»). `proven` bere běhy mladší 45 dnů; běh s `wallS` nad 600 s není úspěch; model projde s podílem úspěchů aspoň 0,5 a aspoň 1 během a 1 úlohou. Řadí se sestupně podle `min(počet různých úspěšných úloh, 3)`, pak vzestupně podle `medián času / podíl úspěchů` (bez času 1e6), pak podle klíče (`src/evidence.js:142` «rows.sort((a, b) => breadth(b) - breadth(a)»). Výsledek proto závisí na datu zápisu.
+- `evidence.load` čte `.models` z `CZEK_EVIDENCE_FILE`, jinak ze `src/model-evidence.json`; chyba = `{}` (`src/evidence.js:233` «function load(file = process.env.CZEK_EVIDENCE_FILE»). `proven` bere běhy mladší 45 dnů; běh s `wallS` nad 600 s není úspěch; model projde s podílem úspěchů aspoň 0,5 a aspoň 1 během a 1 úlohou. Řadí se sestupně podle `min(počet různých úspěšných úloh, 3)`, pak vzestupně podle `medián času / podíl úspěchů` (bez času 1e6), pak podle klíče (`src/evidence.js:145` «rows.sort((a, b) => breadth(b) - breadth(a)»). Výsledek proto závisí na datu zápisu.
 
 ### 5.2 czek-guard
 
@@ -545,7 +545,7 @@ Volání API (`src/ocAccounts.js:20` «const api = async (method, p, body, ms = 
 | `CZEK_LEAN_CATALOG=0` | proměnná prostředí | zapnuto | nezapíše `enabled_providers` ani `LEAN_MARK` | `src/opencode.js:713` «if (process.env.CZEK_LEAN_CATALOG === '0') { delete cfg.enab» |
 | `CZEK_DCP=0` | proměnná prostředí | bez účinku, DCP je vypnuté | DCP se nepřidá ani se `settings.dcp` | `src/opencode.js:958` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0» |
 | `CZEK_LESSONS=0` | proměnná prostředí | zapnuto | proxy nevkládá poučení a nemění effort | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |
-| `CZEK_EVIDENCE_FILE` | proměnná prostředí | `src/model-evidence.json` | jiný soubor měření pro `visibleModels` | `src/evidence.js:230` «process.env.CZEK_EVIDENCE_FILE» |
+| `CZEK_EVIDENCE_FILE` | proměnná prostředí | `src/model-evidence.json` | jiný soubor měření pro `visibleModels` | `src/evidence.js:233` «process.env.CZEK_EVIDENCE_FILE» |
 | `ZDARMA_TEST_PLUGIN_URL` | proměnná prostředí | nenastaveno | jiná `baseURL` pluginu (testy) | `src/main.js:1580` «process.env.ZDARMA_TEST_PLUGIN_URL» |
 | `ZDARMA_OMNIROUTE_ROOT` | proměnná prostředí | nenastaveno | přednostní instalace OmniRoute, ze které se bere plugin | `src/omniroute.js:106` «ZDARMA_OMNIROUTE_ROOT» |
 | `settings.router` | nastavení | `omniroute` | `zdarma` = bez čekání na OmniRoute a bez `warmKey` | `src/main.js:1569` «settings.router !== 'zdarma'» |

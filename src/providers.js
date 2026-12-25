@@ -136,7 +136,9 @@ const PROVIDERS = [
     note: 'Zdarma v AI Studiu (Flash, Flash-Lite, Gemma), velký kontext. Google smí obsah z verze zdarma použít ke zlepšování svých služeb, neposílej přes něj nic citlivého.',
     headers: (key) => bearer(key),
     async listModels(key) {
-      const list = await listOpenAIModels(this, key, (m) => /gemini|gemma/i.test(m.id));
+      // Druhá jména téhož modelu ven (gemini-4-helium = gemini-helium, gemini-3.5-flash = gemini-3.6-flash, …-latest): v závodě by
+      // zabraly dvě místa, dělí se o jeden limit a měření by se rozdělilo na dva modely.
+      const list = (await listOpenAIModels(this, key, (m) => /gemini|gemma/i.test(m.id))).filter((m) => !/(?:^|\/)(?:gemini-4-helium|gemini-3\.5-flash|gemini-[\w-]+-latest)$/i.test(m.id));
       return list.map((m) => ({ ...m, id: m.id.replace(/^models\//, ''), tools: !/gemma/i.test(m.id) }));
     },
   },

@@ -319,6 +319,22 @@ const isTestRow = (r) => /^\/api\/providers(\/|$)/.test(String(r?.path || '')) |
 // Klíč řádku: id z OmniRoute, jinak otisk (řádky bez id se jinak nevejdou do paměti volání)
 const histKey = (r) => (r.id != null ? String(r.id) : [r.timestamp, r.provider, r.model, r.status, r.duration].join('|'));
 
+/**
+ * Jeden dotaz = jeden výsledek. OmniRoute zapíše i každý svůj vnitřní pokus a nakonec souhrn, všechny se stejným
+ * correlationId: jedno „503 high demand“ byly 3 řádky. 25. 12. 2026 tak měl gemini-3.5-flash-lite 5 chyb ze 17 (29 %),
+ * i když selhal 1 dotaz ze 13, a nejlepší model šel za „spolehlivé“. Povedl-li se některý pokus, platí ten, jinak poslední.
+ */
+function oneResult(rows) {
+  const best = new Map(), ok = (r) => Number(r.status) >= 200 && Number(r.status) < 300;
+  for (const r of rows) {
+    const k = r.call ? `${r.call}|${r.model}` : r, old = best.get(k);
+    // „0“ a rychle zrušený dotaz (499) nic neříkají, skutečný výsledek téhož dotazu má přednost
+    const says = (x) => (ok(x) ? 2 : Number(x.status) === 0 || (Number(x.status) === 499 && (Number(x.duration) || 0) < 30000) ? 0 : 1);
+    if (!old || says(r) > says(old) || (says(r) === says(old) && Date.parse(r.timestamp) > Date.parse(old.timestamp))) best.set(k, r);
+  }
+  return [...best.values()];
+}
+
 const comboName = (tierId) => COMBO + String(tierId).replace(/[^a-zA-Z0-9_-]/g, '-');
 /** Otisk zapsaného combo: všechno, co se může za běhu změnit (i kontext, popis a config, nejen pořadí). */
 const comboSig = (list, meta) => JSON.stringify({ list, strategy: meta.strategy, displayName: meta.displayName, description: meta.description, context_length: meta.context_length, config: meta.config });
@@ -1112,7 +1128,7 @@ class OmniRoute {
       const error = typeof r.error === 'string' ? r.error : r.error?.message;
       const routeGone = Number(r.status) === 400 && GONE_RE.test(String(error || ''));
       const partialBalance = Number(r.status) === 403 && PARTIAL_BALANCE_RE.test(String(error || ''));
-      this.callHist.set(k, { id: k, timestamp: r.timestamp, provider: r.provider, model: r.model, status: r.status, duration: r.duration, routeGone, partialBalance });
+      this.callHist.set(k, { id: k, timestamp: r.timestamp, provider: r.provider, model: r.model, status: r.status, duration: r.duration, call: r.correlationId || null, routeGone, partialBalance });
     }
     for (const [id, r] of this.callHist) if (!(now - Date.parse(r.timestamp) <= HANG_HISTORY_MS)) this.callHist.delete(id);
     const hist = [...this.callHist.values()];
@@ -1130,7 +1146,7 @@ class OmniRoute {
     const recent = new Map(); // klíč → { n, fail } za FLAKY_WINDOW_MS
     // diagnostika řádku rebalance: kolik řádků a které poskytovatele nešlo spárovat s uzlem/nativním poskytovatelem
     const diag = { fetched: list.length, tests: list.filter(isTestRow).length, window: 0, byProvider: {}, skipped: {} };
-    for (const r of hist) {
+    for (const r of oneResult(hist)) {
       const t = Date.parse(r.timestamp);
       if (!Number.isFinite(t) || now - t > SPEED_WINDOW_MS) continue;
       if (!r.model) continue; // řádek celého combo

@@ -611,7 +611,7 @@ Po restartu appky se `guard.jsonl` vyprázdní (při zapnutí logu), `CallLog` n
 | `MAX_TRACE_BYTES` | 8388608 | B | rotace `requests.jsonl` | `src/diagnostics.js:9` «const MAX_TRACE_BYTES = 8 * 1024 * 1024;» |
 | rotace `live.jsonl` | 20971520 | B | přejmenování na `.1` | `src/main.js:98` «diag.jsonlWriter(LIVE_FILE(), 20 * 1024 * 1024)» |
 | rotace `full.jsonl` | 62914560 | B | přejmenování na `.1` | `src/main.js:99` «diag.jsonlWriter(FULL_FILE(), 60 * 1024 * 1024)» |
-| retence záznamů OmniRoute | 7 | dny | `CALL_LOG_RETENTION_DAYS` | `src/omniroute.js:415` «CALL_LOG_RETENTION_DAYS: '7',» |
+| retence záznamů OmniRoute | 7 | dny | `CALL_LOG_RETENTION_DAYS` | `src/omniroute.js:431` «CALL_LOG_RETENTION_DAYS: '7',» |
 | obnova seznamu klíčů pro masku | 60000 | ms | `mask` | `src/fullLog.js:102` «if (Date.now() - this.secretAt > 60000) {» |
 | obnova okna Monitor | 2000 | ms | dotaz na snímek | `src/renderer/monitor.js:235` «setInterval(refresh, 2000);» |
 | souhrny po restartu | 8388608 | B | čtení konce dnešního `calls` | `src/callLog.js:172` «const len = Math.min(st.size, 8 * 1024 * 1024);» |

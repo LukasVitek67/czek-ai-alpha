@@ -150,7 +150,7 @@ Po úspěchu: kontrola useknutého streamu a kvality odpovědi (selhání kvalit
 
 Po selhání: `499` ukončí combo; zrušený hedge se ignoruje; plná lokální fronta se vrací hned bez fallbacku; chyba délky kontextu při stejnorodém zbytku sady ukončí combo; některá `400` vázaná na tělo ukončí combo. Chyba `400` vázaná na model u per-model kvót zamkne model na 3 600 000 ms s důvodem `model_capacity`. Selhání se zapíše jističi providera. Za přechodnou se bere stav z `or:open-sse/services/combo/executeTargetAttempt.ts:1135` «[408, 429, 500, 502, 503, 504].includes(result.status)» (mimo readiness, limit tokenů a scoped chyby); stejný model se opakuje, jen když zbývá `retry`, provider není vyčerpaný, model nebyl právě zamčen a `failoverBeforeRetry` nebylo nastaveno explicitně při existujícím dalším cíli. Před dalším cílem se čeká jen u `502/503/504`: `min(cooldownMs, fallbackDelayMs)`, když `fallbackDelayMs > 0` (výchozí 0) a cooldown je nejvýš `or:open-sse/services/combo/comboPredicates.ts:130` «export const MAX_FALLBACK_WAIT_MS = 5000;».
 
-Výchozí konfigurace comba (`DEFAULT_COMBO_CONFIG`, přepisují ji `comboDefaults`, `providerOverrides` a `combo.config`): `strategy priority`, `maxRetries 1`, `retryDelayMs 2000`, `fallbackDelayMs 0`, `concurrencyPerModel` z `COMBO_CONCURRENCY_PER_MODEL`, jinak 3 (1–32), `queueTimeoutMs 120000`, `maxComboDepth 3` (strop 10), `maxGlobalAttempts 30`, `failoverBeforeRetry true`, `maxSetRetries 0`, `setRetryDelayMs 2000`, hedging vypnutý, `hedgeDelayMs 500`. czek-ai vytváří comba s `strategy: 'priority'` nebo `'lkgp'` a `config: { maxRetries: 0 }` (sjednocené modely navíc `failoverBeforeRetry: true`): `src/omniroute.js:874` «config: { maxRetries: 0, failoverBeforeRetry: true },».
+Výchozí konfigurace comba (`DEFAULT_COMBO_CONFIG`, přepisují ji `comboDefaults`, `providerOverrides` a `combo.config`): `strategy priority`, `maxRetries 1`, `retryDelayMs 2000`, `fallbackDelayMs 0`, `concurrencyPerModel` z `COMBO_CONCURRENCY_PER_MODEL`, jinak 3 (1–32), `queueTimeoutMs 120000`, `maxComboDepth 3` (strop 10), `maxGlobalAttempts 30`, `failoverBeforeRetry true`, `maxSetRetries 0`, `setRetryDelayMs 2000`, hedging vypnutý, `hedgeDelayMs 500`. czek-ai vytváří comba s `strategy: 'priority'` nebo `'lkgp'` a `config: { maxRetries: 0 }` (sjednocené modely navíc `failoverBeforeRetry: true`): `src/omniroute.js:890` «config: { maxRetries: 0, failoverBeforeRetry: true },».
 
 ### 3.6 Round-robin (`handleRoundRobinCombo`)
 
@@ -443,14 +443,14 @@ Re-export v `or:open-sse/config/constants.ts:17` «export const FETCH_TIMEOUT_MS
 
 | Proměnná | Hodnota | Kotva |
 |---|---|---|
-| `REQUIRE_API_KEY` | `false` | `src/omniroute.js:400` «REQUIRE_API_KEY: 'false',» |
-| `STREAM_READINESS_TIMEOUT_MS` | 30 000 ms | `src/omniroute.js:404` «STREAM_READINESS_TIMEOUT_MS: '30000',» |
-| `STREAM_READINESS_MAX_TIMEOUT_MS` | 45 000 ms | `src/omniroute.js:405` «STREAM_READINESS_MAX_TIMEOUT_MS: '45000',» |
-| `STREAM_IDLE_TIMEOUT_MS` | 90 000 ms | `src/omniroute.js:406` «STREAM_IDLE_TIMEOUT_MS: '90000',» |
-| `FETCH_TIMEOUT_MS` | 45 000 ms | `src/omniroute.js:410` «FETCH_TIMEOUT_MS: '45000',» |
-| `FETCH_HEADERS_TIMEOUT_MS` | 45 000 ms | `src/omniroute.js:411` «FETCH_HEADERS_TIMEOUT_MS: '45000',» |
-| `FETCH_BODY_TIMEOUT_MS` | 300 000 ms | `src/omniroute.js:412` «FETCH_BODY_TIMEOUT_MS: '300000',» |
-| `CALL_LOG_RETENTION_DAYS` | 7 | `src/omniroute.js:415` «CALL_LOG_RETENTION_DAYS: '7',» |
+| `REQUIRE_API_KEY` | `false` | `src/omniroute.js:416` «REQUIRE_API_KEY: 'false',» |
+| `STREAM_READINESS_TIMEOUT_MS` | 30 000 ms | `src/omniroute.js:420` «STREAM_READINESS_TIMEOUT_MS: '30000',» |
+| `STREAM_READINESS_MAX_TIMEOUT_MS` | 45 000 ms | `src/omniroute.js:421` «STREAM_READINESS_MAX_TIMEOUT_MS: '45000',» |
+| `STREAM_IDLE_TIMEOUT_MS` | 90 000 ms | `src/omniroute.js:422` «STREAM_IDLE_TIMEOUT_MS: '90000',» |
+| `FETCH_TIMEOUT_MS` | 45 000 ms | `src/omniroute.js:426` «FETCH_TIMEOUT_MS: '45000',» |
+| `FETCH_HEADERS_TIMEOUT_MS` | 45 000 ms | `src/omniroute.js:427` «FETCH_HEADERS_TIMEOUT_MS: '45000',» |
+| `FETCH_BODY_TIMEOUT_MS` | 300 000 ms | `src/omniroute.js:428` «FETCH_BODY_TIMEOUT_MS: '300000',» |
+| `CALL_LOG_RETENTION_DAYS` | 7 | `src/omniroute.js:431` «CALL_LOG_RETENTION_DAYS: '7',» |
 
 Po startu czek-ai přes API nastaví `proxyEnabled: false` a s nástěnkou také `setupComplete`, `hideNoThinkVariants` a `blockedProviders`.
 
@@ -601,11 +601,11 @@ Zápis `updateFromHeaders` a `updateFromResponseBody` (rate limit manager) se vo
 
 Nastavení czek-ai, která mění běh OmniRoute (z `src/omniroute.js`):
 
-- `OMNIROUTE_SERVER_HOST: '127.0.0.1'` — bind jen na loopback (`src/omniroute.js:394` «OMNIROUTE_SERVER_HOST: '127.0.0.1',»).
-- `OMNIROUTE_BASE_URL: this.url` (`src/omniroute.js:396` «OMNIROUTE_BASE_URL: this.url,»).
+- `OMNIROUTE_SERVER_HOST: '127.0.0.1'` — bind jen na loopback (`src/omniroute.js:410` «OMNIROUTE_SERVER_HOST: '127.0.0.1',»).
+- `OMNIROUTE_BASE_URL: this.url` (`src/omniroute.js:412` «OMNIROUTE_BASE_URL: this.url,»).
 - `OMNIROUTE_NO_UPDATE_NOTIFIER: '1'` (`src/omniroute.js:378`).
 - `OMNIROUTE_CLI_SKIP_REPO_ENV: '1'` (`src/omniroute.js:379`) — nečíst vzorový `.env` z balíčku.
-- `OMNIROUTE_AGENT_GOAL_POLICY_ENABLED: 'false'` (`src/omniroute.js:416` «OMNIROUTE_AGENT_GOAL_POLICY_ENABLED: 'false',»). Bez toho by heuristika „/goal“ mohla prodloužit čekání až na 600 s.
+- `OMNIROUTE_AGENT_GOAL_POLICY_ENABLED: 'false'` (`src/omniroute.js:432` «OMNIROUTE_AGENT_GOAL_POLICY_ENABLED: 'false',»). Bez toho by heuristika „/goal“ mohla prodloužit čekání až na 600 s.
 
 ## Hranice výkladu
 

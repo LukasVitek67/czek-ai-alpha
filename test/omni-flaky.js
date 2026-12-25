@@ -55,6 +55,15 @@ const order = async (rows) => { const o = mk(); o.api = async () => rows; await 
   assert.deepStrictEqual(r.order, ['zai/glm-4.5-flash', 'z-kilo/nemotron', 'openrouter/nemotron:free', 'zai/glm-4.7-flash'], r.order.join(','));
   assert.strictEqual(r.o.deadModels.size, 0, '2 visení s úspěchem mezi nimi = ne mrtvý');
 
+  // 1b) jeden dotaz = jeden výsledek (řádky z 25. 12. 2026): OmniRoute píše i vnitřní pokusy a souhrn, dotaz 503+503+503
+  // je jedna chyba a 503+200 úspěch. Bez correlationId (starší OmniRoute) se počítá po řádcích jako dřív.
+  const call = (id, m, ...st) => st.map((s, i) => ({ ...row('zai', 'glm-4.7-flash', s, m + (st.length - i) / 100, s === 200 ? 4000 : 800), ...(id ? { correlationId: id } : {}) }));
+  const day = (id) => [...Array.from({ length: 10 }, (_, i) => call(id && 'ok' + i, i + 1, 200)).flat(), ...call(id && 'a', 3, 503, 200), ...call(id && 'b', 4, 503, 200), ...call(id && 'c', 5, 503, 503, 503)];
+  r = await order(day('x')); assert.deepStrictEqual([...r.o.flaky], [], '1 neúspěšný dotaz ze 13 není nespolehlivý model'); assert.strictEqual(r.order[0], 'zai/glm-4.7-flash');
+  r = await order(day('')); assert.deepStrictEqual([...r.o.flaky], ['zai/glm-4.7-flash'], 'bez correlationId po řádcích (5 ze 17)');
+  r = await order([...call('d', 2, 503, 503, 503), ...[4, 5, 6].map((m) => call('e' + m, m, 200)).flat()]); assert.strictEqual(r.o.flaky.size + r.o.slow.size, 0, 'jeden neúspěch ve 3 řádcích neudělá z modelu pomalý');
+  r = await order([...Array.from({ length: 6 }, (_, i) => call('f' + i, i + 1, 200)).flat(), ...Array.from({ length: 4 }, (_, i) => call('g' + i, i + 1, 503, 503)).flat()]); assert.deepStrictEqual([...r.o.flaky], ['zai/glm-4.7-flash'], '4 neúspěšné dotazy z 10 dál rozhodují');
+
   // 2) málo pokusů (5) → zůstává v čele; 1 chyba z 10 (10 %) → taky
   r = await order([...glm47.slice(0, 3), row('zai', 'glm-4.7-flash', 529, 2, 500), row('zai', 'glm-4.7-flash', 529, 6, 500)]);
   assert.strictEqual(r.o.flaky.size, 0, 'pod 6 pokusů se nerozhoduje');

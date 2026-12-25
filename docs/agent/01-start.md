@@ -79,7 +79,7 @@ Handler je `src/main.js:4109`. Běží v tomto pořadí:
 25. Po otevření okna: pokud průvodce zůstal otevřený, pořád chybí klíč a není `ZDARMA_HIDDEN`, přenese se dopředu (`win.show(); win.moveTop(); win.focus()`, `src/main.js:4239-4243`).
 26. `startPublicTier()` (`src/main.js:4244`), `startWebBridge()` (`src/main.js:4245`, chyba do logu).
 27. Vývojová verze: `tick` každých `CZEK_DEV_POLL_MS` (výchozí `10 * 60e3` ms), první po `min(60e3, every)` (`src/main.js:4246-4251`).
-28. Úklid starých rozbalených kopií přenosné verze (`PORTABLE_EXECUTABLE_FILE`, jen zabalené exe): 30 s po startu, `cleanStaleUnpacks()` (`src/main.js:4252-4263`).
+28. Minutu po startu `cleanBrowserProfiles()` (`src/cleanup.js:108` «async function cleanBrowserProfiles(») smaže v dočasné složce `czek-web-`, `czek-app-` a `czek-clone-` + 6 znaků starší než 24 h (profily skrytého prohlížeče po pádu). Úklid starých rozbalených kopií přenosné verze (`PORTABLE_EXECUTABLE_FILE`, jen zabalené exe): 30 s po startu, `cleanStaleUnpacks()` (`src/main.js:4252-4263`).
 29. Diagnostika `ZDARMA_DEBUG_OPEN` (`src/main.js:4265-4276`), jen v testech.
 
 Pozor na pořadí: `await omniReady` a `await startDesign()` jsou před `openMain()`, takže okno OpenCode se neotevře, dokud neskončí instalace OmniRoute (když chyběla). Komentář u průvodce to potvrzuje (`src/main.js:4230-4238`).

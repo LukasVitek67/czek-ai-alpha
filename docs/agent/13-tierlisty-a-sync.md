@@ -88,7 +88,7 @@ Pořadí kroků:
 
 1. Projde `registry.providers()`. Přeskočí se, když je `id` v `SKIP` (`horde`, `omniroute`), není `enabled` nebo nemá žádný model s `usable` (`src/omniroute.js:633` «if (SKIP.has(id) || !prov.enabled»).
 2. Když je `id` v `NATIVE` a poskytovatel má klíč, je to nativní poskytovatel s prefixem `NATIVE[id]` (`src/omniroute.js:634` «if (NATIVE[id] && prov.key) {»). Bez klíče jde cestou vlastního uzlu.
-3. Jinak adresa chatu `chatUrlOf(p, key)` = `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `<baseUrl>/chat/completions` (`src/providers.js:878` «return p.chatUrl || `${p.baseUrl}/chat/completions`;»). Výjimka nebo prázdná adresa = přeskočit.
+3. Jinak adresa chatu `chatUrlOf(p, key)` = `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `<baseUrl>/chat/completions` (`src/providers.js:888` «return p.chatUrl || `${p.baseUrl}/chat/completions`;»). Výjimka nebo prázdná adresa = přeskočit.
 4. Protokol: `anthropic-compatible`, když `p.protocol === 'anthropic'`, nebo je poskytovatel `custom`, má `usable` model s `claude` v id (bez ohledu na velikost) a sonda uspěje (`src/omniroute.js:642` «const useAnthropic = prov.p.protocol === 'anthropic'»). Sonda: `POST <base>/messages` s tělem `{}`, hlavička `content-type: application/json`, timeout 3000 ms, úspěch = stav 401 nebo 403; výsledek se pamatuje pro adresu do konce běhu (`src/omniroute.js:207` «ok = r.status === 401 || r.status === 403;»).
 5. `splitChatUrl`: cesta končící `/chat/completions` (volitelně `/`) → `baseUrl` = origin + zbytek, `chatPath = ''`; jinak `baseUrl` = origin, `chatPath` = celá cesta (`src/omniroute.js:183` «function splitChatUrl(url) {»). `splitAnthropicBase`: z cesty se odstraní koncové `/chat/completions`, `/messages` nebo `/models` a lomítka; prázdný zbytek = `/v1`; `chatPath = '/messages'` (`src/omniroute.js:188` «function splitAnthropicBase(url) {»).
 6. Uzel: `{type, name: 'czek-ai · <jméno>', prefix: 'z-<id>', baseUrl, chatPath, customHeaders}`, u `openai-compatible` navíc `apiType: 'chat'`, u `anthropic-compatible` bez `apiType` a s náhradním `openai-compatible` (`fallbackNode`). `customHeaders` = `p.headers('')` bez `authorization`, `x-api-key`, `api-key`; prázdné = `null` (`src/omniroute.js:214` «function extraHeaders(prov) {»).
@@ -134,7 +134,7 @@ Poznámka k pořadí: `low` na řádku 23 je první pravidlo, takže neověřen�
 
 ### Ověřené modely (`PROVEN`, `src/evidence.js`)
 
-`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:856` «const PROVEN = evidence.matcher(»). `load` čte `src/model-evidence.json` (nebo `CZEK_EVIDENCE_FILE`), vezme `models`; chyba = `{}` (`src/evidence.js:233` «function load(file = process.env.CZEK_EVIDENCE_FILE»).
+`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:855` «const PROVEN = evidence.matcher(»). `load` čte `src/model-evidence.json` (nebo `CZEK_EVIDENCE_FILE`), vezme `models`; chyba = `{}` (`src/evidence.js:233` «function load(file = process.env.CZEK_EVIDENCE_FILE»).
 
 - Klíč modelu `modelKey(id)`: malá písmena, oříznout mezery, odstranit koncové `:free`, vzít část za posledním `/`, pak aliasy (`src/evidence.js:45` «function modelKey(id) {»): `ernie-5-5-flash-preview`→`ernie-5.5-flash-preview`, `nemotron-3-ultra-550b`→`nemotron-3-ultra-550b-a55b`, `glm-4-5-flash`→`glm-4.5-flash`, `glm-4-7-flash`→`glm-4.7-flash`. Dvě jména Googlu pro týž model: `gemini-4-helium` → `gemini-helium`, `gemini-3.5-flash` → `gemini-3.6-flash` (odpověď nese `modelVersion` druhého, ověřeno 25. 12. 2026).
 - Čerstvé běhy: záznam má textové `at` a logické `ok`, `now − 45 dní <= at <= now`, a protože `QUALITY.solo`, jen samostatné: `kind === 'solo'`, nebo bez `kind` jméno souboru v `source` začíná `e2e-` (`czek-` nebo `tier Max` = `routed`, jinak `unknown`) (`src/evidence.js:106` «function runKind(r) {»).
@@ -250,19 +250,19 @@ Používá ji záložní proxy (`src/proxy.js:647` «tiers.routeAuto(messages, t
 
 ### Skóre modelu (`scoreModel`)
 
-`src/providers.js:858` «function scoreModel(m) {»; `id` = `"<m.id> <m.name>"` malými písmeny. Součet od 0:
+`src/providers.js:868` «function scoreModel(m) {»; `id` = `"<m.id> <m.name>"` malými písmeny. Součet od 0:
 
 | podmínka | přírůstek | kotva |
 |---|---|---|
-| `tools === true` / `tools === false` | +20 / −40 | `src/providers.js:861` «if (m.tools === true) s += 20;» |
-| id odpovídá výrazu A | +6 | `src/providers.js:863` «.test(id)) s += 6;» |
-| id odpovídá výrazu B | +8 | `src/providers.js:864` «.test(id)) s += 8;» |
-| id odpovídá výrazu C | −4 | `src/providers.js:865` «.test(id)) s -= 4;» |
-| první shoda `(\d+)b\b` s číslem N | +min(8, log2(N+1)) | `src/providers.js:867` «s += Math.min(8, Math.log2(» |
-| `m.context` | +min(4, log2(context/32000 + 1) × 2) | `src/providers.js:868` «if (m.context) s += Math.min(4,» |
-| `PROVEN.test(m.id)` | +15 | `src/providers.js:869` «if (PROVEN.test(m.id)) s += 15;» |
-| `m.local` | −10 | `src/providers.js:870` «if (m.local) s -= 10;» |
-| `m.eta != null` | +min(5, workers nebo 1) − min(25, eta/10) | `src/providers.js:871` «if (m.eta != null)» |
+| `tools === true` / `tools === false` | +20 / −40 | `src/providers.js:871` «if (m.tools === true) s += 20;» |
+| id odpovídá výrazu A | +6 | `src/providers.js:873` «.test(id)) s += 6;» |
+| id odpovídá výrazu B | +8 | `src/providers.js:874` «.test(id)) s += 8;» |
+| id odpovídá výrazu C | −4 | `src/providers.js:875` «.test(id)) s -= 4;» |
+| první shoda `(\d+)b\b` s číslem N | +min(8, log2(N+1)) | `src/providers.js:877` «s += Math.min(8, Math.log2(» |
+| `m.context` | +min(4, log2(context/32000 + 1) × 2) | `src/providers.js:878` «if (m.context) s += Math.min(4,» |
+| `PROVEN.test(m.id)` | +15 | `src/providers.js:879` «if (PROVEN.test(m.id)) s += 15;» |
+| `m.local` | −10 | `src/providers.js:880` «if (m.local) s -= 10;» |
+| `m.eta != null` | +min(5, workers nebo 1) − min(25, eta/10) | `src/providers.js:881` «if (m.eta != null)» |
 
 ```
 A: coder|code|devstral|codestral

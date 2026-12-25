@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -24,9 +24,13 @@ export async function openBrowser({ bin = findBrowser(), width = 1280, height = 
   child.on('error', () => { dead = true; });
   child.on('exit', () => { dead = true; });
   let ws = null;
+  const gone = (ms) => dead || !child.pid ? Promise.resolve(true) : new Promise((r) => { const t = setTimeout(() => r(false), ms); child.once('exit', () => { clearTimeout(t); r(true); }); });
+  // Zavřít slušně: `taskkill /T` zabil nejdřív síťovou službu, Chrome ji spustil znovu a ta zůstala viset napůl spuštěná i s profilem
+  // 6–18 MB (25. 12. 2026: 69 procesů a 63 složek po jednom dni). Násilím až když do 3 s neskončí, a jen hlavní proces.
   const close = async () => {
+    if (ws?.readyState === 1) { try { ws.send(JSON.stringify({ id: 1e9, method: 'Browser.close' })); } catch {} }
+    if (!(await gone(ws?.readyState === 1 ? 3000 : 0))) { try { child.kill('SIGKILL'); } catch {} await gone(2000); }
     try { ws?.close(); } catch {}
-    if (!dead && child.pid) { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); else { try { child.kill('SIGKILL'); } catch {} } }
     for (let i = 0; i < 15; i++) { try { fs.rmSync(profile, { recursive: true, force: true }); break; } catch { await sleep(200); } }
   };
   try {

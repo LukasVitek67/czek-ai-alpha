@@ -1954,10 +1954,17 @@ async function watchInstances(why = 'timer') {
       // probe-survive IT 68) a pak okno místo blokace zneklidnil. ocServer.busy() tu žádost nezachytí –
       // session.status je při čekání na uživatele 'idle' (IT 61/62), proto signál pendingAsks.
       if (recent.length < 2 && omni?.ready && canHeal() && !(await ocServer.busy().catch(() => true)) && canHeal()) {
+        const typed = await window.webContents.executeJavaScript(`[...document.querySelectorAll('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]')].some((e) => e.textContent.trim())`).catch(() => true);
+        const step = ocWatch.rescue({ fails: watchFails, past: recent, now, ready: true, typed });
         watchFails = 0;
         watchRestarts.splice(0, watchRestarts.length, ...recent, now);
-        logLine('[opencode] catalog unavailable. Manual refresh offered');
-        ocWin?.webContents.send('czek:catalog-stale');
+        if (step === 'restart' && canHeal()) {
+          logLine('[opencode] modely chybí i po obnovení složky → restart OpenCode');
+          await restartOpencode().catch((e) => logLine('[opencode] restart kvůli modelům selhal', e.message));
+        } else {
+          logLine('[opencode] catalog unavailable. Manual refresh offered');
+          ocWin?.webContents.send('czek:catalog-stale');
+        }
       }
     }
   } finally { watchBusy = false; }

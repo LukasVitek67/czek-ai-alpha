@@ -12,30 +12,30 @@ Sousední kapitoly: `01-start.md`, `03-okno-a-odeslani.md`, `04-opencode-smycka.
 | Místo | Volání | Poznámka |
 |---|---|---|
 | `src/main.js:1551` «async function syncOpencodeConfig(so = {}) {» `syncOpencodeConfig(so)` | `opencode.writeConfig(...)` na `src/main.js:1574` «const written = opencode.writeConfig(proxy.port» (OmniRoute je připraven nebo běží `warmKey`), jinak na `src/main.js:1603` «const r = opencode.writeConfig(proxy.port» (záložní `zdarma`) | jediná brána k zápisu |
-| `src/main.js:1983` «const { changed } = await syncOpencodeConfig();» v `createOpencodeWindow` | `syncOpencodeConfig()`, potom `if (changed && ocServer.child) await ocServer.restart()` | `src/main.js:1984` «if (changed && ocServer.child) await ocServer.restart(); //» |
-| `src/main.js:1633` «async function refreshOpencodeModels(manual = false, { fresh = true } = {}) {» `refreshOpencodeModels(manual, { fresh })` | `syncOpencodeConfig({ fresh })` (`fresh: false` = změnilo se jen nastavení: seznam modelů se znovu nestahuje a uložený na disku zůstane), pak restart jen při `manual` | `src/main.js:3231` «await syncOpencodeConfig({ fresh: true });», `src/main.js:1666` «await ocServer.restart();» |
-| `src/main.js:3229` «ipcMain.handle('proxy:opencode', async () => {» IPC `proxy:opencode` | `syncOpencodeConfig({ fresh: true })` | `src/main.js:3231` «const { file } = await syncOpencodeConfig({ fresh: true });» |
-| `src/main.js:2969` «setTimeout(() => refreshOpencodeModels(true, { fresh: false }).catch((e) => logLin» změna `ocFullAuto` v nastavení (restart hned; pracuje-li agent, až skončí), `src/main.js:2961` «setTimeout(() => refreshOpencodeModels().catch(() => {}), 0)» změna jazyka | `refreshOpencodeModels()` přes `setTimeout(…, 0)` | `src/main.js:2961` «setTimeout(() => refreshOpencodeModels()» |
+| `src/main.js:1990` «const { changed } = await syncOpencodeConfig();» v `createOpencodeWindow` | `syncOpencodeConfig()`, potom `if (changed && ocServer.child) await ocServer.restart()` | `src/main.js:1991` «if (changed && ocServer.child) await ocServer.restart(); //» |
+| `src/main.js:1633` «async function refreshOpencodeModels(manual = false, { fresh = true } = {}) {» `refreshOpencodeModels(manual, { fresh })` | `syncOpencodeConfig({ fresh })` (`fresh: false` = změnilo se jen nastavení: seznam modelů se znovu nestahuje a uložený na disku zůstane), pak restart jen při `manual` | `src/main.js:3238` «await syncOpencodeConfig({ fresh: true });», `src/main.js:1666` «await ocServer.restart();» |
+| `src/main.js:3236` «ipcMain.handle('proxy:opencode', async () => {» IPC `proxy:opencode` | `syncOpencodeConfig({ fresh: true })` | `src/main.js:3238` «const { file } = await syncOpencodeConfig({ fresh: true });» |
+| `src/main.js:2976` «setTimeout(() => refreshOpencodeModels(true, { fresh: false }).catch((e) => logLin» změna `ocFullAuto` v nastavení (restart hned; pracuje-li agent, až skončí), `src/main.js:2968` «setTimeout(() => refreshOpencodeModels().catch(() => {}), 0)» změna jazyka | `refreshOpencodeModels()` přes `setTimeout(…, 0)` | `src/main.js:2968` «setTimeout(() => refreshOpencodeModels()» |
 | `src/main.js:1738` «click: (item) => { settings.caveman = item.checked; saveSett» caveman, `src/main.js:1743` «click: (item) => { settings.presets = item.checked; saveSett» presety, `src/main.js:1753` «click: (item) => { settings.ocBuiltinFree = item.checked; sa» Zen, `src/main.js:1766` «click: (item) => { settings.ocAllSkills = item.checked; save» všechny skills (menu) | `refreshOpencodeModels()` | `src/main.js:1738` «settings.caveman = item.checked» |
 | `src/main.js:1710` «{ label: I18N.t('menu.reload'), click: () => refreshOpencode» položka menu pro obnovu modelů | `refreshOpencodeModels(true)` | `src/main.js:1694` «refreshOpencodeModels(true)» |
-| `src/main.js:2574` «refreshOpencodeModels(true, { fresh: false }).catch((err) => logLine('[presety» uložení vlastního presetu (`true`), `src/main.js:2147` «refreshOpencodeModels().catch(() => {});» smazání (stejně, s restartem) | `refreshOpencodeModels` | `src/main.js:3157` «refreshOpencodeModels(true)» |
-| `src/main.js:3157` «onChange: (e) => { if (!e.error) refreshOpencodeModels(true)» přihlášení nebo odhlášení účtu předplatného, `src/main.js:3163` «const ok = await refreshOpencodeModels(true);» změna chat poskytovatelů, `src/main.js:3173` «const updated = await refreshOpencodeModels(true);» start lokálního Strata | `refreshOpencodeModels(true)` | `src/main.js:3163` «await refreshOpencodeModels(true)» |
-| `src/main.js:950` «win.on('closed', () => { win = null; if (ocWin && !ocWin.isD» zavření okna nastavení, `src/main.js:663` «if (now && now !== key) await refreshOpencodeModels();» OmniRoute naběhl na pozadí s jiným klíčem, `src/main.js:4109` «await refreshOpencodeModels().catch((e) => logLine('[install» doinstalovaný OmniRoute | `refreshOpencodeModels()` | `src/main.js:950` «refreshOpencodeModels()» |
+| `src/main.js:2581` «refreshOpencodeModels(true, { fresh: false }).catch((err) => logLine('[presety» uložení vlastního presetu (`true`), `src/main.js:2154` «refreshOpencodeModels().catch(() => {});» smazání (stejně, s restartem) | `refreshOpencodeModels` | `src/main.js:3164` «refreshOpencodeModels(true)» |
+| `src/main.js:3164` «onChange: (e) => { if (!e.error) refreshOpencodeModels(true)» přihlášení nebo odhlášení účtu předplatného, `src/main.js:3170` «const ok = await refreshOpencodeModels(true);» změna chat poskytovatelů, `src/main.js:3180` «const updated = await refreshOpencodeModels(true);» start lokálního Strata | `refreshOpencodeModels(true)` | `src/main.js:3170` «await refreshOpencodeModels(true)» |
+| `src/main.js:950` «win.on('closed', () => { win = null; if (ocWin && !ocWin.isD» zavření okna nastavení, `src/main.js:663` «if (now && now !== key) await refreshOpencodeModels();» OmniRoute naběhl na pozadí s jiným klíčem, `src/main.js:4116` «await refreshOpencodeModels().catch((e) => logLine('[install» doinstalovaný OmniRoute | `refreshOpencodeModels()` | `src/main.js:950` «refreshOpencodeModels()» |
 | `src/main.js:537` «if (s?.status === 'connected' && settings.framer !== true) {» úspěšné přihlášení Frameru, `src/main.js:551` «settings.framer = false; saveSettings(); syncOpencodeConfig(» odhlášení | `syncOpencodeConfig()` bez restartu | `src/main.js:551` «settings.framer = false; saveSettings()» |
 | `src/main.js:1694` «if (reset) refreshOpencodeModels(true).catch(e => logLine('[» vypnutí režimu „obejít oprávnění“ | `refreshOpencodeModels(true)` jen při `reset` | `src/main.js:1694` «if (reset) refreshOpencodeModels(true).catch(e => logLine('[» |
-| `src/main.js:2147` «if (r.some((x) => x.ok)) { syncSkills(); refreshOpencodeMode» po stažení skills na pozadí | `syncSkills()` a `refreshOpencodeModels()` | `src/main.js:2147` «if (r.some((x) => x.ok)) { syncSkills(); refreshOpencodeMode» |
+| `src/main.js:2154` «if (r.some((x) => x.ok)) { syncSkills(); refreshOpencodeMode» po stažení skills na pozadí | `syncSkills()` a `refreshOpencodeModels()` | `src/main.js:2154` «if (r.some((x) => x.ok)) { syncSkills(); refreshOpencodeMode» |
 
-Parametr `fresh: true` nastaví `freshModels` (`src/main.js:1588` «freshModels: !!so.fresh, // změna klíčů/modelů → smazat disk»), `writeConfig` pak smaže diskovou cache katalogu pluginu OmniRoute (`src/opencode.js:854` «if (o.freshModels) clearOmniPluginCache();», funkce `clearOmniPluginCache` na `src/opencode.js:180` «function clearOmniPluginCache() {»).
+Parametr `fresh: true` nastaví `freshModels` (`src/main.js:1588` «freshModels: !!so.fresh, // změna klíčů/modelů → smazat disk»), `writeConfig` pak smaže diskovou cache katalogu pluginu OmniRoute (`src/opencode.js:859` «if (o.freshModels) clearOmniPluginCache();», funkce `clearOmniPluginCache` na `src/opencode.js:185` «function clearOmniPluginCache() {»).
 
 ### 1.1 Restart serveru OpenCode
 
 - `OpencodeServer.restart()` (`src/opencodeServer.js:137` «async restart() {»): zastaví proces (`stop`), počká 400 ms (`src/opencodeServer.js:140` «await new Promise((r) => setTimeout(r, 400));»), potom volá `start(p || 4096, this.cwd)`.
 - `stop()` (`src/opencodeServer.js:126` «stop() {»): na Windows `taskkill /pid <pid> /T /F` (`src/opencodeServer.js:132` «if (IS_WIN) execFileSync('taskkill', ['/pid', String(c.pid),»), jinde `c.kill()`. Ukončí strom procesů serveru.
 - `start()` (`src/opencodeServer.js:96` «async start(preferredPort = 4096, cwd = os.homedir(), attemp»): spustí `opencode serve --port <port> --hostname 127.0.0.1`. Pokud na portu už běží OpenCode, vrátí jeho adresu. Čeká až 120 kroků po 500 ms (`src/opencodeServer.js:114` «for (let i = 0; i < 120; i++)»), tedy 60 s. Při chybě `database is locked` v posledních 600 znacích logu zkusí start znovu, když `attempt < 4` (`src/opencodeServer.js:122` «if (attempt < 4 && /database is locked/i.test(tail)) { await»): pokusy 1 až 3 se opakují, celkem tedy nejvýš 4 starty, před každým opakováním pauza 3000 ms.
-- Port: `Number(process.env.ZDARMA_OC_PORT) || 4096` (`src/main.js:1992` «const url = await ocServer.start(Number(process.env.ZDARMA_O»).
+- Port: `Number(process.env.ZDARMA_OC_PORT) || 4096` (`src/main.js:1999` «const url = await ocServer.start(Number(process.env.ZDARMA_O»).
 - `refreshOpencodeModels` restartuje server jen při `manual === true` a spuštěném serveru (`ocServer.child`); bez parametru `manual` funkce konfiguraci zapíše a vrátí `false`, restart se neplánuje a nová konfigurace čeká na další start serveru (`src/main.js:1636` «if (!manual || !ocServer.child) return false;»). Tak se volá po změně jazyka, zavření okna nastavení, stažení skills a naběhnutí OmniRoute s jiným klíčem. Přepínače v menu (caveman, presety, Zen, všechny skills), vlastní presety a `ocFullAuto` volají s `manual = true`. Pozdější `syncOpencodeConfig` v `createOpencodeWindow` pak pro tytéž hodnoty vrátí `changed: false`, takže ani on server nerestartuje. Při `manual === true` se restart neudělá, když běží agent (`it61AgentBusy`) nebo `ocServer.busy()` vrátí true; místo toho se odloží (`src/main.js:1637` «if (await ocWorking()) { restartWhenIdle(); return false; }»). `restartWhenIdle` (`src/main.js:1647` «function restartWhenIdle(ms») se ptá každé 4 s (`CZEK_RESTART_POLL_MS`), jestli agent ještě pracuje, a po konci práce server restartuje a načte okno na stejné adrese (`src/main.js:1663` «async function restartOpencode() {»). Čeká nejvýš jeden odložený restart; novější ruční restart ho zruší. Hlášku `czek:catalog-stale` posílá už jen hlídač složek, když v OpenCode opravdu nejsou modely (03).
 - Po restartu se okno přesměruje na stejnou cestu, query a hash (`src/main.js:1665` «const old = w && !w.isDestroyed() ? new URL(w.webContents.ge»).
-- Důvod restartu: OpenCode čte konfiguraci jen při startu (komentář u `src/main.js:2968` «OpenCode čte konfiguraci jen při startu»).
+- Důvod restartu: OpenCode čte konfiguraci jen při startu (komentář u `src/main.js:2975` «OpenCode čte konfiguraci jen při startu»).
 
 ## 2. Soubory, které czek-ai zapisuje
 
@@ -43,34 +43,34 @@ Konfigurační složka: `OPENCODE_CONFIG_DIR`, jinak `$XDG_CONFIG_HOME/opencode`
 
 | Soubor | Kdo zapisuje | Obsah | Kdy se mění |
 |---|---|---|---|
-| `<CONFIG>/opencode.json` | `writeConfig` (`src/opencode.js:832` «function writeConfig(port, models, o = {}) {») | hlavní konfigurace (sekce 3) | jen když se JSON liší od načteného (`src/opencode.js:1032` «const changed = JSON.stringify(cfg) !== before») |
-| `<CONFIG>/opencode.json.bak` | `writeConfig` | předchozí verze před přepsáním | při každé změně, pokud soubor existoval a nebyl obnoven ze zálohy (`src/opencode.js:1036` «if (fs.existsSync(file) && !restored) fs.copyFileSync(file,») |
-| `<CONFIG>/opencode.json.broken` | `readConfig` (`src/opencode.js:344` «fs.copyFileSync(file, file + '.broken');») | rozbitý originál při obnově ze `.bak` | jen při chybě parsování |
-| `<CONFIG>/zdarma-agent.md` | `writeConfig` | pracovní pravidla (sekce 6.1) | při rozdílu obsahu, jen když `agentTips !== false` (`src/opencode.js:964` «if (o.agentTips !== false) {») |
-| `<CONFIG>/zdarma-coaching.md` | `writeConfig` | ověřování a coaching (sekce 6.2) | při rozdílu obsahu, vždy (`src/opencode.js:962` «if (savedCoaching !== COACHING) fs.writeFileSync(coaching, C») |
-| `<CONFIG>/czek-system.md` | `writeConfig` | počítač a uživatel (sekce 6.4) | jen když přijde `sysInfo` (`src/opencode.js:976` «if (o.sysInfo) {») |
-| `<CONFIG>/czek-method.md` | `writeConfig` | postup práce a směrovač skills (sekce 6.5) | smaže se, když chybí `methodSkill` nebo `method === false` (`src/opencode.js:996` «try { fs.rmSync(meth, { force: true }); } catch {}») |
-| `<CONFIG>/czek-caveman.md` | `writeConfig` | režim caveman (sekce 6.6) | smaže se, když chybí skill nebo `caveman === false` (`src/opencode.js:1010` «try { fs.rmSync(cave, { force: true }); } catch {}») |
-| `<CONFIG>/opencode.zdarma-permission.json` | `applyFullAuto` (`src/opencode.js:371` «const PERM_BACKUP = () => path.join(CONFIG_DIR(), 'opencode.») | původní `permission` uživatele, pokud zapnul plný režim | při zapnutí/vypnutí |
-| `<CONFIG>/opencode.zdarma-skills.json` | `applySkills` (`src/opencode.js:384` «const SKILLS_FILE = () => path.join(CONFIG_DIR(), 'opencode.») | pravidlo `permission.skill`, které zapsala czek-ai | při změně seznamu |
-| `<CONFIG>/opencode.zdarma-routed.json` | `applyRouted` (`src/opencode.js:649` «const ROUTED_FILE = () => path.join(CONFIG_DIR(), 'opencode.») | seznam poskytovatelů skrytých kvůli OmniRoute | při každém zápisu |
-| `<CONFIG>/opencode.zdarma-snapshot` | `applySnapshot` (`src/opencode.js:505` «const SNAP_MARK = () => path.join(CONFIG_DIR(), 'opencode.zd») | značka, že `snapshot:false` zapsala czek-ai | při zapnutí/vypnutí |
-| `<CONFIG>/plugins/omniroute/` | `installOmniPlugin` (`src/opencode.js:150` «function installOmniPlugin(pluginSrc) {») | upravená kopie pluginu OmniRoute (sekce 5.1) | když se liší verze nebo chybí značky patche |
-| `<CONFIG>/plugins/czek-guard/` | `installGuard` (`src/opencode.js:527` «function installGuard() {») | czek-guard (sekce 5.2) | při každém zápisu, jen když se bajty liší |
-| `<CONFIG>/plugins/czek-guard/teacher.json`, `presets.json`, `preset-extras.json`, `codemode.json` | `writeTeacherState`, `applyPresets`, `writeExtrasState`, `applyCodeMode` | stav pro guard | při každém zápisu; `teacher.json` a `preset-extras.json` navíc hned po přepnutí v okně (`src/main.js:2454` «opencode.writeTeacherState», `src/main.js:2483` «opencode.writeExtrasState») |
-| `<CONFIG>/plugins/czek-guard/output-rules.json` | IPC `presets:rules` | pravidla výstupu po agentech (nejvýš 4000 znaků na klíč) | jen při uložení v okně (`src/main.js:2529` «output-rules.json») |
+| `<CONFIG>/opencode.json` | `writeConfig` (`src/opencode.js:837` «function writeConfig(port, models, o = {}) {») | hlavní konfigurace (sekce 3) | jen když se JSON liší od načteného (`src/opencode.js:1037` «const changed = JSON.stringify(cfg) !== before») |
+| `<CONFIG>/opencode.json.bak` | `writeConfig` | předchozí verze před přepsáním | při každé změně, pokud soubor existoval a nebyl obnoven ze zálohy (`src/opencode.js:1041` «if (fs.existsSync(file) && !restored) fs.copyFileSync(file,») |
+| `<CONFIG>/opencode.json.broken` | `readConfig` (`src/opencode.js:349` «fs.copyFileSync(file, file + '.broken');») | rozbitý originál při obnově ze `.bak` | jen při chybě parsování |
+| `<CONFIG>/zdarma-agent.md` | `writeConfig` | pracovní pravidla (sekce 6.1) | při rozdílu obsahu, jen když `agentTips !== false` (`src/opencode.js:969` «if (o.agentTips !== false) {») |
+| `<CONFIG>/zdarma-coaching.md` | `writeConfig` | ověřování a coaching (sekce 6.2) | při rozdílu obsahu, vždy (`src/opencode.js:967` «if (savedCoaching !== COACHING) fs.writeFileSync(coaching, C») |
+| `<CONFIG>/czek-system.md` | `writeConfig` | počítač a uživatel (sekce 6.4) | jen když přijde `sysInfo` (`src/opencode.js:981` «if (o.sysInfo) {») |
+| `<CONFIG>/czek-method.md` | `writeConfig` | postup práce a směrovač skills (sekce 6.5) | smaže se, když chybí `methodSkill` nebo `method === false` (`src/opencode.js:1001` «try { fs.rmSync(meth, { force: true }); } catch {}») |
+| `<CONFIG>/czek-caveman.md` | `writeConfig` | režim caveman (sekce 6.6) | smaže se, když chybí skill nebo `caveman === false` (`src/opencode.js:1015` «try { fs.rmSync(cave, { force: true }); } catch {}») |
+| `<CONFIG>/opencode.zdarma-permission.json` | `applyFullAuto` (`src/opencode.js:376` «const PERM_BACKUP = () => path.join(CONFIG_DIR(), 'opencode.») | původní `permission` uživatele, pokud zapnul plný režim | při zapnutí/vypnutí |
+| `<CONFIG>/opencode.zdarma-skills.json` | `applySkills` (`src/opencode.js:389` «const SKILLS_FILE = () => path.join(CONFIG_DIR(), 'opencode.») | pravidlo `permission.skill`, které zapsala czek-ai | při změně seznamu |
+| `<CONFIG>/opencode.zdarma-routed.json` | `applyRouted` (`src/opencode.js:654` «const ROUTED_FILE = () => path.join(CONFIG_DIR(), 'opencode.») | seznam poskytovatelů skrytých kvůli OmniRoute | při každém zápisu |
+| `<CONFIG>/opencode.zdarma-snapshot` | `applySnapshot` (`src/opencode.js:510` «const SNAP_MARK = () => path.join(CONFIG_DIR(), 'opencode.zd») | značka, že `snapshot:false` zapsala czek-ai | při zapnutí/vypnutí |
+| `<CONFIG>/plugins/omniroute/` | `installOmniPlugin` (`src/opencode.js:155` «function installOmniPlugin(pluginSrc) {») | upravená kopie pluginu OmniRoute (sekce 5.1) | když se liší verze nebo chybí značky patche |
+| `<CONFIG>/plugins/czek-guard/` | `installGuard` (`src/opencode.js:532` «function installGuard() {») | czek-guard (sekce 5.2) | při každém zápisu, jen když se bajty liší |
+| `<CONFIG>/plugins/czek-guard/teacher.json`, `presets.json`, `preset-extras.json`, `codemode.json` | `writeTeacherState`, `applyPresets`, `writeExtrasState`, `applyCodeMode` | stav pro guard | při každém zápisu; `teacher.json` a `preset-extras.json` navíc hned po přepnutí v okně (`src/main.js:2461` «opencode.writeTeacherState», `src/main.js:2490` «opencode.writeExtrasState») |
+| `<CONFIG>/plugins/czek-guard/output-rules.json` | IPC `presets:rules` | pravidla výstupu po agentech (nejvýš 4000 znaků na klíč) | jen při uložení v okně (`src/main.js:2536` «output-rules.json») |
 | `<CONFIG>/skills/` | `skills.sync` (`src/skills.js:126` «function sync({ bundleDir, targetDir, version: appVersion, e») | nainstalované skills (sekce 8) | při startu a po stažení |
-| `<DATA>/auth.json` | `writeOmniAuth` (`src/opencode.js:196` «function writeOmniAuth(baseURL, apiKey) {») | klíč a adresa OmniRoute pod ids `opencode-omniroute` a `omniroute` | jen při změně |
-| `<DATA>/plugins/omniroute-<id>.json` | `clearOmniPluginCache` (`src/opencode.js:180` «function clearOmniPluginCache() {») | disková cache katalogu pluginu | smaže se při `freshModels` |
+| `<DATA>/auth.json` | `writeOmniAuth` (`src/opencode.js:201` «function writeOmniAuth(baseURL, apiKey) {») | klíč a adresa OmniRoute pod ids `opencode-omniroute` a `omniroute` | jen při změně |
+| `<DATA>/plugins/omniroute-<id>.json` | `clearOmniPluginCache` (`src/opencode.js:185` «function clearOmniPluginCache() {») | disková cache katalogu pluginu | smaže se při `freshModels` |
 
-`installGuard` kopíruje do `plugins/czek-guard` jen soubory s příponou `.mjs`, `.cjs`, `.ps1`, soubory `gamebase.js`, `*.json.gz` a `task-kinds.json`. Regulární výraz doslova: `/\.(mjs|cjs|ps1)$|^gamebase\.js$|\.json\.gz$|^task-kinds\.json$/` (`src/opencode.js:534` «for (const f of fs.readdirSync(src).filter((n) => /\.(mjs»). Kopíruje se bajtově (`Buffer`), jen když se liší.
+`installGuard` kopíruje do `plugins/czek-guard` jen soubory s příponou `.mjs`, `.cjs`, `.ps1`, soubory `gamebase.js`, `*.json.gz` a `task-kinds.json`. Regulární výraz doslova: `/\.(mjs|cjs|ps1)$|^gamebase\.js$|\.json\.gz$|^task-kinds\.json$/` (`src/opencode.js:539` «for (const f of fs.readdirSync(src).filter((n) => /\.(mjs»). Kopíruje se bajtově (`Buffer`), jen když se liší.
 
 ## 3. Výsledný opencode.json
 
 ### 3.1 Dva režimy
 
-- Režim OmniRoute: `o.omniUrl && o.omniKey` (`src/opencode.js:846` «if (o.omniUrl && o.omniKey) {»). Používá se, když je OmniRoute připraven nebo běží záložní cesta `warmKey` (`src/main.js:1569` «const warmKey = !omni?.ready && omniWarming && settings.rout»). Nezapisuje `provider.zdarma`, místo toho přidá plugin OmniRoute.
-- Záložní režim `zdarma`: bez `omniUrl` (`src/opencode.js:905` «} else {»). Zapisuje `provider.zdarma` s proxy na `http://127.0.0.1:<port>/v1` (sekce 3.3).
+- Režim OmniRoute: `o.omniUrl && o.omniKey` (`src/opencode.js:851` «if (o.omniUrl && o.omniKey) {»). Používá se, když je OmniRoute připraven nebo běží záložní cesta `warmKey` (`src/main.js:1569` «const warmKey = !omni?.ready && omniWarming && settings.rout»). Nezapisuje `provider.zdarma`, místo toho přidá plugin OmniRoute.
+- Záložní režim `zdarma`: bez `omniUrl` (`src/opencode.js:910` «} else {»). Zapisuje `provider.zdarma` s proxy na `http://127.0.0.1:<port>/v1` (sekce 3.3).
 
 Společné části obou režimů jsou na konci `writeConfig` (sekce 4). Pořadí kroků je v sekci 3.4.
 
@@ -80,86 +80,86 @@ Hodnoty platí pro výchozí nastavení (`settings` bez úprav). Podmínka je uv
 
 | Klíč | Hodnota | Podmínka a zdůvodnění | Kotva |
 |---|---|---|---|
-| `$schema` | `"https://opencode.ai/config.json"` | pokud chybí | `src/opencode.js:836` «cfg.$schema = cfg.$schema || » |
-| `plugin` | pole, viz 5 | vždy: staré záznamy OmniRoute a czek-guard se odfiltrují a přidají se znovu | `src/opencode.js:865` «plugins.push([entry, plugOpts]);» |
-| `provider.zdarma` | smazán | vždy v tomto režimu | `src/opencode.js:868` «delete cfg.provider.zdarma;» |
-| `provider.<id>` | připojení z chatProviders a localStrata | jen pro vygenerované poskytovatele, kteří jsou připojení (obsah v sekci 3.5) | `src/opencode.js:1014` «for (const id of generated) {» |
-| `enabled_providers` | `["czek-ai-short-list", …LEAN, …klíče z cfg.provider, …klíče z auth.json]` bez duplicit (seznam `LEAN` viz 3.5) | `applyLeanCatalog`: přepíše, když klíč chybí nebo obsahuje značku `czek-ai-short-list`; cizí seznam nechá; při `CZEK_LEAN_CATALOG=0` klíč smaže. OpenCode pustí jen poskytovatele ze seznamu (`oc:packages/opencode/src/provider/provider.ts:1500` «if (enabled && !enabled.has(providerID)) return false»), značka neodpovídá žádnému poskytovateli | `src/opencode.js:711` «cfg.enabled_providers = [LEAN_MARK, » |
-| `enabled_providers` (smazán) | | když byl `["zdarma"]` (jen naše nastavení) | `src/opencode.js:871` «if (onlyZdarma) delete cfg.enabled_providers;» |
-| `disabled_providers` | `"opencode"` se přidá jen při `builtinFree !== true`, jinak se ze seznamu odebere. `syncOpencodeConfig` předává `builtinFree: settings.ocBuiltinFree !== false`, takže ve výchozím stavu je vestavěný poskytovatel Zen viditelný | vypnutý Zen = skrytý | `src/opencode.js:882` «if (o.builtinFree === true) dis.delete('opencode'); else dis» |
-| `disabled_providers` (routed) | + id poskytovatelů OpenCode, pro které má czek-ai uložený klíč: `zai`, `groq`, `mistral`, `openrouter`, `cerebras`, `google`, `nvidia`, `huggingface` | jen režim OmniRoute a `settings.ocDirectProviders !== true` (jinak prázdný seznam). `applyRouted` nejdřív odebere id z minulého zápisu (`opencode.zdarma-routed.json`), id obsahující `omniroute` vynechá; ukazuje-li `model` nebo `small_model` na skrytého, vrátí výchozí | `src/opencode.js:657` «if (dis.size) cfg.disabled_providers = [...dis];», `src/main.js:3244` «const OC_PROVIDER_MAP = » |
-| `model` | `"opencode-omniroute/zdarma-max"` | když je prázdné, odpovídá `/^(zdarma\|omniroute)\//`, při `builtinFree !== true` i `/^opencode\//`, nebo je `opencode-omniroute/auto/fast` či `opencode-omniroute/auto/coding` | `src/opencode.js:887` «if (isOurs(cfg.model)) cfg.model = DEFAULT_MODEL;» |
-| `small_model` | `"opencode-omniroute/zdarma-low"` | když je naše nebo `auto/fast` | `src/opencode.js:891` «if (isOurs(cfg.small_model)» |
-| `agent.compaction.model` (smazán) | | když byl `auto/coding` nebo naše id; ostatní hodnoty zůstanou | `src/opencode.js:894` «if (typeof cm === 'string' && (cm === 'opencode-omniroute/au» |
-| `agent.reviewer`, `agent.reviewer-alt` | viz 7.1 | když `reviewer !== false` (výchozí zapnuto); `opencode-omniroute/zdarma-max` a `opencode-omniroute/zdarma-high` | `src/opencode.js:903` «applyReviewers(cfg, o.reviewer !== false, DEFAULT_MODEL, 'op» |
-| `tools.omniroute_sync_models` | `false` | když není nastaveno; nástroj obnovy katalogu agentovi nedáváme | `src/opencode.js:904` «cfg.tools = { ...(cfg.tools || {}), omniroute_sync_models: f» |
-| `compaction` | `{"auto":true,"prune":true,"preserve_recent_tokens":6000}` | když je `undefined` nebo přesně `{"auto":true,"prune":true}` (dřívější výchozí). Vlastní nastavení se nemění | `src/opencode.js:939` «cfg.compaction = { auto: true, prune: true, preserve_recent_» |
+| `$schema` | `"https://opencode.ai/config.json"` | pokud chybí | `src/opencode.js:841` «cfg.$schema = cfg.$schema || » |
+| `plugin` | pole, viz 5 | vždy: staré záznamy OmniRoute a czek-guard se odfiltrují a přidají se znovu | `src/opencode.js:870` «plugins.push([entry, plugOpts]);» |
+| `provider.zdarma` | smazán | vždy v tomto režimu | `src/opencode.js:873` «delete cfg.provider.zdarma;» |
+| `provider.<id>` | připojení z chatProviders a localStrata | jen pro vygenerované poskytovatele, kteří jsou připojení (obsah v sekci 3.5) | `src/opencode.js:1019` «for (const id of generated) {» |
+| `enabled_providers` | `["czek-ai-short-list", …LEAN, …klíče z cfg.provider, …klíče z auth.json]` bez duplicit (seznam `LEAN` viz 3.5) | `applyLeanCatalog`: přepíše, když klíč chybí nebo obsahuje značku `czek-ai-short-list`; cizí seznam nechá; při `CZEK_LEAN_CATALOG=0` klíč smaže. OpenCode pustí jen poskytovatele ze seznamu (`oc:packages/opencode/src/provider/provider.ts:1500` «if (enabled && !enabled.has(providerID)) return false»), značka neodpovídá žádnému poskytovateli | `src/opencode.js:716` «cfg.enabled_providers = [LEAN_MARK, » |
+| `enabled_providers` (smazán) | | když byl `["zdarma"]` (jen naše nastavení) | `src/opencode.js:876` «if (onlyZdarma) delete cfg.enabled_providers;» |
+| `disabled_providers` | `"opencode"` se přidá jen při `builtinFree !== true`, jinak se ze seznamu odebere. `syncOpencodeConfig` předává `builtinFree: settings.ocBuiltinFree !== false`, takže ve výchozím stavu je vestavěný poskytovatel Zen viditelný | vypnutý Zen = skrytý | `src/opencode.js:887` «if (o.builtinFree === true) dis.delete('opencode'); else dis» |
+| `disabled_providers` (routed) | + id poskytovatelů OpenCode, pro které má czek-ai uložený klíč: `zai`, `groq`, `mistral`, `openrouter`, `cerebras`, `google`, `nvidia`, `huggingface` | jen režim OmniRoute a `settings.ocDirectProviders !== true` (jinak prázdný seznam). `applyRouted` nejdřív odebere id z minulého zápisu (`opencode.zdarma-routed.json`), id obsahující `omniroute` vynechá; ukazuje-li `model` nebo `small_model` na skrytého, vrátí výchozí | `src/opencode.js:662` «if (dis.size) cfg.disabled_providers = [...dis];», `src/main.js:3251` «const OC_PROVIDER_MAP = » |
+| `model` | `"opencode-omniroute/zdarma-max"` | když je prázdné, odpovídá `/^(zdarma\|omniroute)\//`, při `builtinFree !== true` i `/^opencode\//`, nebo je `opencode-omniroute/auto/fast` či `opencode-omniroute/auto/coding` | `src/opencode.js:892` «if (isOurs(cfg.model)) cfg.model = DEFAULT_MODEL;» |
+| `small_model` | `"opencode-omniroute/zdarma-low"` | když je naše nebo `auto/fast` | `src/opencode.js:896` «if (isOurs(cfg.small_model)» |
+| `agent.compaction.model` (smazán) | | když byl `auto/coding` nebo naše id; ostatní hodnoty zůstanou | `src/opencode.js:899` «if (typeof cm === 'string' && (cm === 'opencode-omniroute/au» |
+| `agent.reviewer`, `agent.reviewer-alt` | viz 7.1 | když `reviewer !== false` (výchozí zapnuto); `opencode-omniroute/zdarma-max` a `opencode-omniroute/zdarma-high` | `src/opencode.js:908` «applyReviewers(cfg, o.reviewer !== false, DEFAULT_MODEL, 'op» |
+| `tools.omniroute_sync_models` | `false` | když není nastaveno; nástroj obnovy katalogu agentovi nedáváme | `src/opencode.js:909` «cfg.tools = { ...(cfg.tools || {}), omniroute_sync_models: f» |
+| `compaction` | `{"auto":true,"prune":true,"preserve_recent_tokens":6000}` | když je `undefined` nebo přesně `{"auto":true,"prune":true}` (dřívější výchozí). Vlastní nastavení se nemění | `src/opencode.js:944` «cfg.compaction = { auto: true, prune: true, preserve_recent_» |
 | `agent.title.prompt` | text sekce 7.3 | přes `applyTitleDefaults` (`src/chatTitle.js:7` «function applyTitleDefaults(cfg) {»), pokud `agent.title` není zakázaný ani nemá vlastní `prompt` | `src/chatTitle.js:10` «cfg.agent = { ...agent, title: { ...title, prompt: TITLE_PRO» |
-| `permission` | viz 9 | `applyFullAuto` | `src/opencode.js:941` «applyFullAuto(cfg, !!o.fullAuto, o.todo === true);» |
-| `permission.skill` | viz 8.3 | `applySkills` | `src/opencode.js:942` «applySkills(cfg, o.skillsAllow, o.skillsDeny);» |
-| `snapshot` | `false` | když `dirNeedsNoSnapshot(cwd)` a uživatel nenastavil `snapshot` | `src/opencode.js:943` «applySnapshot(cfg, o.snapshotOff ?? dirNeedsNoSnapshot(o.cwd» |
-| `tools.todowrite` | `false` | když `o.todo !== true` (výchozí `settings.ocTodo` není true) | `src/opencode.js:622` «if (on) { if (t.todowrite === false) delete t.todowrite; } e» |
-| `command` | viz 10 | `applyCommands` (`o.commands !== false`) plus příkazy kitu učitele | `src/opencode.js:952` «applyCommands(cfg, o.commands !== false, { guard: o.guard !=» |
-| `mcp.framer` | viz 11.1 | když `settings.framer === true` | `src/opencode.js:720` «if (on && (!mcp.framer» |
-| `mcp.<název>.enabled` = `false` | viz 11.2 | `applyCodeMode` při `guard !== false && codemode !== false` | `src/opencode.js:743` «s.enabled = false;» |
-| `agent.<preset>` | `mode: "primary"` | presety, viz 7.4 | `src/opencode.js:802` «agents[p.agent] = { mode: 'primary', description:» |
-| `provider.opencode.options.chunkTimeout` | `60000` | `builtinFree === true` (výchozí); při vypnutém Zen se hodnota `60000` smaže (`applyZen`) | `src/opencode.js:674` «if (on) opts.chunkTimeout = ZEN_CHUNK_MS;» |
-| `plugin` (czek-guard) | viz 5.2 | `applyGuard` při `guard !== false` | `src/opencode.js:944` «applyGuard(cfg, o.guard !== false, o.builtinFree === true ?» |
-| `plugin` (DCP) | `"@tarquinen/opencode-dcp@3.2.0"` | `applyDcp` při `dcp !== false` a `CZEK_DCP !== '0'` | `src/opencode.js:609` «const DCP = '@tarquinen/opencode-dcp@3.2.0';» |
-| `instructions` | viz 6 | vždy, až do pořadí v sekci 6 | `src/opencode.js:1012` «if (list.length) cfg.instructions = list; else delete cfg.in» |
+| `permission` | viz 9 | `applyFullAuto` | `src/opencode.js:946` «applyFullAuto(cfg, !!o.fullAuto, o.todo === true);» |
+| `permission.skill` | viz 8.3 | `applySkills` | `src/opencode.js:947` «applySkills(cfg, o.skillsAllow, o.skillsDeny);» |
+| `snapshot` | `false` | když `dirNeedsNoSnapshot(cwd)` a uživatel nenastavil `snapshot` | `src/opencode.js:948` «applySnapshot(cfg, o.snapshotOff ?? dirNeedsNoSnapshot(o.cwd» |
+| `tools.todowrite` | `false` | když `o.todo !== true` (výchozí `settings.ocTodo` není true) | `src/opencode.js:627` «if (on) { if (t.todowrite === false) delete t.todowrite; } e» |
+| `command` | viz 10 | `applyCommands` (`o.commands !== false`) plus příkazy kitu učitele | `src/opencode.js:957` «applyCommands(cfg, o.commands !== false, { guard: o.guard !=» |
+| `mcp.framer` | viz 11.1 | když `settings.framer === true` | `src/opencode.js:725` «if (on && (!mcp.framer» |
+| `mcp.<název>.enabled` = `false` | viz 11.2 | `applyCodeMode` při `guard !== false && codemode !== false` | `src/opencode.js:748` «s.enabled = false;» |
+| `agent.<preset>` | `mode: "primary"` | presety, viz 7.4 | `src/opencode.js:807` «agents[p.agent] = { mode: 'primary', description:» |
+| `provider.opencode.options.chunkTimeout` | `60000` | `builtinFree === true` (výchozí); při vypnutém Zen se hodnota `60000` smaže (`applyZen`) | `src/opencode.js:679` «if (on) opts.chunkTimeout = ZEN_CHUNK_MS;» |
+| `plugin` (czek-guard) | viz 5.2 | `applyGuard` při `guard !== false` | `src/opencode.js:949` «applyGuard(cfg, o.guard !== false, o.builtinFree === true ?» |
+| `plugin` (DCP) | `"@tarquinen/opencode-dcp@3.2.0"` | `applyDcp` při `dcp !== false` a `CZEK_DCP !== '0'` | `src/opencode.js:614` «const DCP = '@tarquinen/opencode-dcp@3.2.0';» |
+| `instructions` | viz 6 | vždy, až do pořadí v sekci 6 | `src/opencode.js:1017` «if (list.length) cfg.instructions = list; else delete cfg.in» |
 
 ### 3.3 Záložní režim `zdarma`
 
-`providerBlock` (`src/opencode.js:287` «function providerBlock(port, models, o = {}) {») zapíše `provider.zdarma`:
+`providerBlock` (`src/opencode.js:292` «function providerBlock(port, models, o = {}) {») zapíše `provider.zdarma`:
 
 | Pole | Hodnota | Kotva |
 |---|---|---|
-| `npm` | `"@ai-sdk/openai-compatible"` | `src/opencode.js:290` «npm: '@ai-sdk/openai-compatible',» |
-| `name` | `"Zdarma"` | `src/opencode.js:291` «name: 'Zdarma',» |
-| `options.baseURL` | `http://127.0.0.1:<port>/v1` | `src/opencode.js:293` «baseURL: `http://127.0.0.1:${port}/v1`,» |
-| `options.apiKey` | `"zdarma"` (proxy klíč nepotřebuje, SDK ho chce) | `src/opencode.js:294` «apiKey: 'zdarma', // proxy klíč nepotřebuje, SDK ho ale chce» |
-| `options.timeout` | `false` | `src/opencode.js:295` «timeout: false, // lokální modely a AI Horde umí generovat d» |
-| `options.chunkTimeout` | `600000` ms | `src/opencode.js:296` «chunkTimeout: 600000,» |
-| `models` | tierlisty, sjednocené modely, `auto`, a při `onlyTiers === false` všechny modely | `src/opencode.js:293-298` «models: {» |
+| `npm` | `"@ai-sdk/openai-compatible"` | `src/opencode.js:295` «npm: '@ai-sdk/openai-compatible',» |
+| `name` | `"Zdarma"` | `src/opencode.js:296` «name: 'Zdarma',» |
+| `options.baseURL` | `http://127.0.0.1:<port>/v1` | `src/opencode.js:298` «baseURL: `http://127.0.0.1:${port}/v1`,» |
+| `options.apiKey` | `"zdarma"` (proxy klíč nepotřebuje, SDK ho chce) | `src/opencode.js:299` «apiKey: 'zdarma', // proxy klíč nepotřebuje, SDK ho ale chce» |
+| `options.timeout` | `false` | `src/opencode.js:300` «timeout: false, // lokální modely a AI Horde umí generovat d» |
+| `options.chunkTimeout` | `600000` ms | `src/opencode.js:301` «chunkTimeout: 600000,» |
+| `models` | tierlisty, sjednocené modely, `auto`, a při `onlyTiers === false` všechny modely | `src/opencode.js:303` «models: {» |
 
-- Volání `writeConfig` v tomto režimu (`src/main.js:1603` «const r = opencode.writeConfig(proxy.port») předává `cwd`, `localProvider`, `connectedProviders`, `tiers`, `onlyTiers`, `ocProviders`, `migrateDefault`, `fullAuto`, `presets`, `teacher`, `teacherState`, `extrasState`, `customPresets`, `framer`, `settings`, `registry` a společný blok `common` (`src/main.js:1558` «const common = {»), který dostává i režim s OmniRoute: `todo`, `dcp`, `reviewer`, `caveman`, `cavemanSkill`, `methodSkill`, `sysInfo`, `skillsAllow`, `skillsDeny`. Z konfigurace se odebere plugin OmniRoute, protože v tomto režimu neběží (`src/opencode.js:909` «if (Array.isArray(cfg.plugin)) cfg.plugin = cfg.plugin.filter((p) =>»).
+- Volání `writeConfig` v tomto režimu (`src/main.js:1603` «const r = opencode.writeConfig(proxy.port») předává `cwd`, `localProvider`, `connectedProviders`, `tiers`, `onlyTiers`, `ocProviders`, `migrateDefault`, `fullAuto`, `presets`, `teacher`, `teacherState`, `extrasState`, `customPresets`, `framer`, `settings`, `registry` a společný blok `common` (`src/main.js:1558` «const common = {»), který dostává i režim s OmniRoute: `todo`, `dcp`, `reviewer`, `caveman`, `cavemanSkill`, `methodSkill`, `sysInfo`, `skillsAllow`, `skillsDeny`. Z konfigurace se odebere plugin OmniRoute, protože v tomto režimu neběží (`src/opencode.js:914` «if (Array.isArray(cfg.plugin)) cfg.plugin = cfg.plugin.filter((p) =>»).
 - Tato větev neodstraňuje záznam pluginu OmniRoute z `plugin`, `disabled_providers` ani `enabled_providers` z dřívějšího zápisu v režimu OmniRoute (maže jen přesně `["zdarma"]`). Po přechodu z OmniRoute tak zůstane seznam `czek-ai-short-list…`, ve kterém id `zdarma` není, a `model` `opencode-omniroute/zdarma-max` zůstane, protože `stale` hodnotí jen prázdnou hodnotu a `zdarma/…`.
 - Tierlisty: `tiers.overview` vrací nejvýš 5 aktivních tierů (`src/tiers.js:128` «const active = new Set([...selected].slice(0, 5));»). Pořadí výběru je `max`, `high`, `low`, tiery s `active: true`, vlastní a upravené, pak ostatní; vypsané jsou v pořadí definic. Vestavěné: `max` (Max), `high` (Code), `mid` (Context), `low` (Fast), `unlimited` (Reserve), `unfiltered` (Unfiltered); bez úprav se tedy nabízejí prvních pět.
-- Položky tierlistů (`tierEntries`, `src/opencode.js:232` «function tierEntries(tierList, models) {»): jméno `<název> · <počet modelů nebo text o prázdném tieru>[ · popis]`, `limit.context` je `contextOverride`, jinak medián známých kontextů prvních 8 modelů omezený na 16000 až 96000 (bez údaje 32000, `src/tiers.js:79` «return Math.max(16000, Math.min(AUTO_CTX_MAX,»), `limit.output` 8192, pro `unfiltered` 2048 (`src/opencode.js:243` «limit: { context: ctx, output: t.id === 'unfiltered' ? 2048»).
-- Sjednocené modely (`unitedEntries`, `src/opencode.js:250` «function unitedEntries(models, o = {}) {»): `limit.output` je `claude55Out(slug)` nebo 8192.
-- Model `auto`: `limit {context: 96000, output: 16000}` (`src/opencode.js:301` «auto: { name: I18N.t('tier.auto'), tool_call: true, limit: {»).
-- Jednotlivé modely (`modelEntries`, `src/opencode.js:215` «function modelEntries(models) {»): kontext `Math.min(knownContext(m) || 32000, 1000000)` (`src/opencode.js:219` «const ctx = Math.min(knownContext(m)»), výstup `claude55Out(m.id) || m.maxLen || Math.min(8192, Math.max(1024, Math.floor(ctx / 4)))` (`src/opencode.js:223` «limit: { context: ctx, output: claude55Out(m.id)»).
-- Výchozí model: `zdarma/max`, pokud tier max existuje, jinak `zdarma/high`, jinak `zdarma/<první>` (`src/opencode.js:916` «const best = 'max' in block.models ? 'zdarma/max' : 'high' i»). Přepíše se prázdná hodnota, `opencode-omniroute/…` (zbytek po režimu s OmniRoute) a `zdarma/…`, které už v nabídce není (`src/opencode.js:914` «const stale = (v) => !v», `stale`). Jednorázová migrace `zdarma/high` → `zdarma/max` jde přes `migrateDefault` (`src/opencode.js:917` «if (stale(cfg.model)»).
-- `small_model`: `zdarma/low`, pokud existuje tier low, jinak totéž co `model` (`src/opencode.js:918` «if (stale(cfg.small_model)) cfg.small_model = 'low' in block»).
-- `enabled_providers = ["zdarma"]` se zapíše jen když `onlyTiers !== false`, tierlisty existují a `ocProviders` není nastaveno (`src/opencode.js:923` «if (o.onlyTiers !== false && Array.isArray(o.tiers) && !o.oc»). Výchozí `ocProviders !== false` je true, takže se nezapisuje.
-- Kompakce: `agent.compaction.model = "zdarma/max"`, pokud tier max existuje a kompakce nemá model nebo míří na OmniRoute, který v tomto režimu neběží (`src/opencode.js:928` «if ('max' in block.models && stale(cfg.agent?.compaction?.model))»).
-- Kontroloví subagenti: `strong` = `zdarma/max`, `alt` = `zdarma/high` (`src/opencode.js:926` «const strong = 'max' in block.models ? 'zdarma/max' : best;»).
+- Položky tierlistů (`tierEntries`, `src/opencode.js:237` «function tierEntries(tierList, models) {»): jméno `<název> · <počet modelů nebo text o prázdném tieru>[ · popis]`, `limit.context` je `contextOverride`, jinak medián známých kontextů prvních 8 modelů omezený na 16000 až 96000 (bez údaje 32000, `src/tiers.js:79` «return Math.max(16000, Math.min(AUTO_CTX_MAX,»), `limit.output` 8192, pro `unfiltered` 2048 (`src/opencode.js:248` «limit: { context: ctx, output: t.id === 'unfiltered' ? 2048»).
+- Sjednocené modely (`unitedEntries`, `src/opencode.js:255` «function unitedEntries(models, o = {}) {»): `limit.output` je `claude55Out(slug)` nebo 8192.
+- Model `auto`: `limit {context: 96000, output: 16000}` (`src/opencode.js:306` «auto: { name: I18N.t('tier.auto'), tool_call: true, limit: {»).
+- Jednotlivé modely (`modelEntries`, `src/opencode.js:220` «function modelEntries(models) {»): kontext `Math.min(knownContext(m) || 32000, 1000000)` (`src/opencode.js:224` «const ctx = Math.min(knownContext(m)»), výstup `claude55Out(m.id) || m.maxLen || Math.min(8192, Math.max(1024, Math.floor(ctx / 4)))` (`src/opencode.js:228` «limit: { context: ctx, output: claude55Out(m.id)»).
+- Výchozí model: `zdarma/max`, pokud tier max existuje, jinak `zdarma/high`, jinak `zdarma/<první>` (`src/opencode.js:921` «const best = 'max' in block.models ? 'zdarma/max' : 'high' i»). Přepíše se prázdná hodnota, `opencode-omniroute/…` (zbytek po režimu s OmniRoute) a `zdarma/…`, které už v nabídce není (`src/opencode.js:919` «const stale = (v) => !v», `stale`). Jednorázová migrace `zdarma/high` → `zdarma/max` jde přes `migrateDefault` (`src/opencode.js:922` «if (stale(cfg.model)»).
+- `small_model`: `zdarma/low`, pokud existuje tier low, jinak totéž co `model` (`src/opencode.js:923` «if (stale(cfg.small_model)) cfg.small_model = 'low' in block»).
+- `enabled_providers = ["zdarma"]` se zapíše jen když `onlyTiers !== false`, tierlisty existují a `ocProviders` není nastaveno (`src/opencode.js:928` «if (o.onlyTiers !== false && Array.isArray(o.tiers) && !o.oc»). Výchozí `ocProviders !== false` je true, takže se nezapisuje.
+- Kompakce: `agent.compaction.model = "zdarma/max"`, pokud tier max existuje a kompakce nemá model nebo míří na OmniRoute, který v tomto režimu neběží (`src/opencode.js:933` «if ('max' in block.models && stale(cfg.agent?.compaction?.model))»).
+- Kontroloví subagenti: `strong` = `zdarma/max`, `alt` = `zdarma/high` (`src/opencode.js:931` «const strong = 'max' in block.models ? 'zdarma/max' : best;»).
 
 ### 3.4 Pořadí kroků v writeConfig
 
-1. Načte `opencode.json` (`readConfig`, `src/opencode.js:337` «function readConfig() {»): JSONC se převede na JSON (`stripJsonc`, `src/opencode.js:308` «function stripJsonc(s) {»). Při chybě se vezme `.bak`, rozbitý soubor se odloží jako `.broken`. Když nejde ani `.bak`, vyhodí chybu s hláškou «není platný JSON a záloha .bak chybí nebo je taky rozbitá».
+1. Načte `opencode.json` (`readConfig`, `src/opencode.js:342` «function readConfig() {»): JSONC se převede na JSON (`stripJsonc`, `src/opencode.js:313` «function stripJsonc(s) {»). Při chybě se vezme `.bak`, rozbitý soubor se odloží jako `.broken`. Když nejde ani `.bak`, vyhodí chybu s hláškou «není platný JSON a záloha .bak chybí nebo je taky rozbitá».
 2. Nastaví `$schema`.
 3. Odstraní z `enabled_providers` položky vygenerovaných poskytovatelů (`localId` a `chatProviders`), pokud je pole prázdné, smaže ho.
 4. Větev OmniRoute nebo záložní `zdarma` (sekce 3.2 a 3.3).
 5. `compaction`, `title` (sekce 7.3).
-6. `applyFullAuto(cfg, !!o.fullAuto, o.todo === true)` (`src/opencode.js:941` «applyFullAuto(cfg, !!o.fullAuto, o.todo === true);»).
-7. `applySkills(cfg, o.skillsAllow, o.skillsDeny)` (`src/opencode.js:942` «applySkills(cfg, o.skillsAllow, o.skillsDeny);»).
-8. `applySnapshot` (`src/opencode.js:943` «applySnapshot(cfg, o.snapshotOff ?? dirNeedsNoSnapshot(o.cwd»).
-9. `applyGuard` (`src/opencode.js:944` «applyGuard(cfg, o.guard !== false, o.builtinFree === true ?»). Zen zachytí `zenTiers`, jen když je `builtinFree`.
-10. `applyFramer` (`src/opencode.js:945` «applyFramer(cfg, o.framer === true);»).
-11. `applyCodeMode` (`src/opencode.js:946` «applyCodeMode(cfg, o.guard !== false && o.codemode !== false»).
-12. `applyPresets` a `writeExtrasState` (`src/opencode.js:948` «applyPresets(cfg, o.guard !== false && o.presets !== false,»).
-13. `applyTeacher` (`src/opencode.js:951` «applyTeacher(cfg, o.guard !== false && o.teacher !== false,»).
-14. `applyCommands` (`src/opencode.js:952` «applyCommands(cfg, o.commands !== false, { guard: o.guard !=»).
-15. `applyDcp` (`src/opencode.js:953` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0»).
-16. `applyTodo` (`src/opencode.js:954` «applyTodo(cfg, o.todo === true);»).
+6. `applyFullAuto(cfg, !!o.fullAuto, o.todo === true)` (`src/opencode.js:946` «applyFullAuto(cfg, !!o.fullAuto, o.todo === true);»).
+7. `applySkills(cfg, o.skillsAllow, o.skillsDeny)` (`src/opencode.js:947` «applySkills(cfg, o.skillsAllow, o.skillsDeny);»).
+8. `applySnapshot` (`src/opencode.js:948` «applySnapshot(cfg, o.snapshotOff ?? dirNeedsNoSnapshot(o.cwd»).
+9. `applyGuard` (`src/opencode.js:949` «applyGuard(cfg, o.guard !== false, o.builtinFree === true ?»). Zen zachytí `zenTiers`, jen když je `builtinFree`.
+10. `applyFramer` (`src/opencode.js:950` «applyFramer(cfg, o.framer === true);»).
+11. `applyCodeMode` (`src/opencode.js:951` «applyCodeMode(cfg, o.guard !== false && o.codemode !== false»).
+12. `applyPresets` a `writeExtrasState` (`src/opencode.js:953` «applyPresets(cfg, o.guard !== false && o.presets !== false,»).
+13. `applyTeacher` (`src/opencode.js:956` «applyTeacher(cfg, o.guard !== false && o.teacher !== false,»).
+14. `applyCommands` (`src/opencode.js:957` «applyCommands(cfg, o.commands !== false, { guard: o.guard !=»).
+15. `applyDcp` (`src/opencode.js:958` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0»).
+16. `applyTodo` (`src/opencode.js:959` «applyTodo(cfg, o.todo === true);»).
 17. Zápis pokynů `instructions` (sekce 6), zapíše soubory jen při změně obsahu.
-18. Pro každé vygenerované id: je-li v `connectedProviders` (u `czek-local` v `localProvider`), zapíše `provider.<id>` a přidá id do existujícího `enabled_providers`, jinak `provider.<id>` smaže. V režimu OmniRoute, a když v konfiguraci zůstal náš krátký seznam z minula, i v záložním režimu potom `applyLeanCatalog` (jinak by v seznamu chyběl poskytovatel `zdarma`) (`src/opencode.js:1021` «if ((o.omniUrl && o.omniKey) || cfg.enabled_providers?.includes?.(LEAN_MARK)) applyLeanCatalog(cfg);»).
-19. Odstraní prázdné `provider`. Když je `localProvider`, smaže `compaction` s modelem `zdarma/max` nebo `opencode-omniroute/zdarma-max` (`src/opencode.js:1023` «if (o.localProvider) {»).
-20. Porovná JSON s originálem. Při rozdílu nebo obnově ze `.bak` zapíše soubor. Před zápisem vytvoří `.bak`, pokud soubor existoval a nebyl obnoven (`src/opencode.js:1033` «if (changed) {»). Odsazení 2 mezery, konec souboru `\n`.
-21. Vrátí `{ file, changed: changed || authChanged }` (`src/opencode.js:1039` «return { file, changed: changed»).
+18. Pro každé vygenerované id: je-li v `connectedProviders` (u `czek-local` v `localProvider`), zapíše `provider.<id>` a přidá id do existujícího `enabled_providers`, jinak `provider.<id>` smaže. V režimu OmniRoute, a když v konfiguraci zůstal náš krátký seznam z minula, i v záložním režimu potom `applyLeanCatalog` (jinak by v seznamu chyběl poskytovatel `zdarma`) (`src/opencode.js:1026` «if ((o.omniUrl && o.omniKey) || cfg.enabled_providers?.includes?.(LEAN_MARK)) applyLeanCatalog(cfg);»).
+19. Odstraní prázdné `provider`. Když je `localProvider`, smaže `compaction` s modelem `zdarma/max` nebo `opencode-omniroute/zdarma-max` (`src/opencode.js:1028` «if (o.localProvider) {»).
+20. Porovná JSON s originálem. Při rozdílu nebo obnově ze `.bak` zapíše soubor. Před zápisem vytvoří `.bak`, pokud soubor existoval a nebyl obnoven (`src/opencode.js:1038` «if (changed) {»). Odsazení 2 mezery, konec souboru `\n`.
+21. Vrátí `{ file, changed: changed || authChanged }` (`src/opencode.js:1044` «return { file, changed: changed»).
 
-Chyby: pokud se zápis nepovede (výjimka v `readConfig` nebo v `fs`), `writeConfig` vyhodí výjimku směrem k volajícímu. Volání v `src/main.js:1983` «const { changed } = await syncOpencodeConfig();» ji nezachytává, `createOpencodeWindow` tedy skončí chybou. Ostatní zapisovače (`writeTeacherState`, `writeExtrasState`, `applyPresets`, `applyCodeMode`, `installGuard` pro teacher kit) mají `try/catch`, který chybu tiše zahodí.
+Chyby: pokud se zápis nepovede (výjimka v `readConfig` nebo v `fs`), `writeConfig` vyhodí výjimku směrem k volajícímu. Volání v `src/main.js:1990` «const { changed } = await syncOpencodeConfig();» ji nezachytává, `createOpencodeWindow` tedy skončí chybou. Ostatní zapisovače (`writeTeacherState`, `writeExtrasState`, `applyPresets`, `applyCodeMode`, `installGuard` pro teacher kit) mají `try/catch`, který chybu tiše zahodí.
 
 ### 3.5 Vygenerovaní poskytovatelé, seznam LEAN, isConfigured
 
@@ -171,9 +171,9 @@ Chyby: pokud se zápis nepovede (výjimka v `readConfig` nebo v `fs`), `writeCon
 
 Klíče se do souboru nezapisují, `chatProviders.configure` a `syncOpencodeConfig` je nastaví do proměnných prostředí procesu (`src/chatProviders.js:39` «env[source.keyEnv] = key;», `src/main.js:1553` «process.env[STRATA_KEY_ENV] = local.key;»).
 
-Seznam `LEAN` (`src/opencode.js:701` «const LEAN = ['opencode', 'opencode-go',»): `opencode`, `opencode-go`, `opencode-omniroute`, `omniroute`, `openai`, `anthropic`, `google`, `github-copilot`, `xai`, `poe`, `gitlab`, `openrouter`, `groq`, `mistral`, `cerebras`, `deepseek`, `zai`, `zai-coding-plan`, `moonshotai`, `kimi-for-coding`, `minimax`, `minimax-coding-plan`, `alibaba`, `alibaba-coding-plan`, `huggingface`, `nvidia`, `togetherai`, `fireworks-ai`, `deepinfra`, `baseten`, `novita-ai`, `siliconflow`, `vercel`, `cloudflare-workers-ai`, `cloudflare-ai-gateway`, `azure`, `amazon-bedrock`, `google-vertex`, `google-vertex-anthropic`, `cohere`, `perplexity`, `github-models`, `ollama-cloud`, `lmstudio`, `digitalocean`, `snowflake-cortex`, `requesty`, `nebius`, `sambanova`, `orcarouter`.
+Seznam `LEAN` (`src/opencode.js:706` «const LEAN = ['opencode', 'opencode-go',»): `opencode`, `opencode-go`, `opencode-omniroute`, `omniroute`, `openai`, `anthropic`, `google`, `github-copilot`, `xai`, `poe`, `gitlab`, `openrouter`, `groq`, `mistral`, `cerebras`, `deepseek`, `zai`, `zai-coding-plan`, `moonshotai`, `kimi-for-coding`, `minimax`, `minimax-coding-plan`, `alibaba`, `alibaba-coding-plan`, `huggingface`, `nvidia`, `togetherai`, `fireworks-ai`, `deepinfra`, `baseten`, `novita-ai`, `siliconflow`, `vercel`, `cloudflare-workers-ai`, `cloudflare-ai-gateway`, `azure`, `amazon-bedrock`, `google-vertex`, `google-vertex-anthropic`, `cohere`, `perplexity`, `github-models`, `ollama-cloud`, `lmstudio`, `digitalocean`, `snowflake-cortex`, `requesty`, `nebius`, `sambanova`, `orcarouter`.
 
-`isConfigured(port, omniUrl)` (`src/opencode.js:1042` «function isConfigured(port, omniUrl) {») jen čte: s `omniUrl` hledá v `plugin` záznam s `providerId: 'omniroute'` a stejným `baseURL`; bez něj vyhoví libovolný záznam OmniRoute nebo `provider.zdarma` s `baseURL` `http://127.0.0.1:<port>/v1`. Při chybě vrací `false`.
+`isConfigured(port, omniUrl)` (`src/opencode.js:1047` «function isConfigured(port, omniUrl) {») jen čte: s `omniUrl` hledá v `plugin` záznam s `providerId: 'omniroute'` a stejným `baseURL`; bez něj vyhoví libovolný záznam OmniRoute nebo `provider.zdarma` s `baseURL` `http://127.0.0.1:<port>/v1`. Při chybě vrací `false`.
 
 ## 4. Společné zápisy (oba režimy)
 
@@ -188,13 +188,13 @@ bash: 'allow', glob: 'allow', grep: 'allow', list: 'allow', task: 'allow', lsp: 
 skill: 'allow', todowrite: 'allow', webfetch: 'allow', websearch: 'allow', doom_loop: 'allow'
 ```
 
-Záměrně bez `"*": "allow"` a bez `edit` (komentář `src/opencode.js:353` «// Úmyslně ne "*" ani edit: uživatelská pravidla se slučují»). Zapnutí (`on`, `src/opencode.js:410` «if (on) {»): pokud neexistuje záloha a `permission` není naše, uloží původní `permission` do `opencode.zdarma-permission.json` (`had`, `permission`). Pak `cfg.permission = { ...FULL_AUTO, todowrite: todo ? 'allow' : 'deny' }`. Vypnutí: pokud je záloha a `permission` je naše (`isOurs`, porovnání bez `todowrite` a `skill`), vrátí původní hodnotu (nebo ji smaže, když `had` není), záložní soubor smaže. Když záloha chybí a `permission` je naše, smaže `permission`.
+Záměrně bez `"*": "allow"` a bez `edit` (komentář `src/opencode.js:358` «// Úmyslně ne "*" ani edit: uživatelská pravidla se slučují»). Zapnutí (`on`, `src/opencode.js:415` «if (on) {»): pokud neexistuje záloha a `permission` není naše, uloží původní `permission` do `opencode.zdarma-permission.json` (`had`, `permission`). Pak `cfg.permission = { ...FULL_AUTO, todowrite: todo ? 'allow' : 'deny' }`. Vypnutí: pokud je záloha a `permission` je naše (`isOurs`, porovnání bez `todowrite` a `skill`), vrátí původní hodnotu (nebo ji smaže, když `had` není), záložní soubor smaže. Když záloha chybí a `permission` je naše, smaže `permission`.
 
-`sansTodo` (`src/opencode.js:375` «const sansTodo = (p) => { if (!p») vyřazuje klíče `todowrite` a `skill` při porovnání.
+`sansTodo` (`src/opencode.js:380` «const sansTodo = (p) => { if (!p») vyřazuje klíče `todowrite` a `skill` při porovnání.
 
 ### 4.2 Oprávnění ke skills
 
-`applySkills` (`src/opencode.js:385` «function applySkills(cfg, allow, deny) {») zapisuje `permission.skill`. Zapíše jen tehdy, když je `permission.skill` nedefinované, `'allow'`, nebo se rovná poslednímu zapsanému pravidlu (`opencode.zdarma-skills.json`). Jinak nechá cizí pravidlo uživatele (`src/opencode.js:390` «const ours = cur === undefined»). Podrobnosti v sekci 8.3.
+`applySkills` (`src/opencode.js:390` «function applySkills(cfg, allow, deny) {») zapisuje `permission.skill`. Zapíše jen tehdy, když je `permission.skill` nedefinované, `'allow'`, nebo se rovná poslednímu zapsanému pravidlu (`opencode.zdarma-skills.json`). Jinak nechá cizí pravidlo uživatele (`src/opencode.js:395` «const ours = cur === undefined»). Podrobnosti v sekci 8.3.
 
 ### 4.3 Snímky složky (`snapshot`)
 
@@ -203,7 +203,7 @@ Záměrně bez `"*": "allow"` a bez `edit` (komentář `src/opencode.js:353` «/
 2. `cwd` obsahuje `.git` a v hloubce nejvýš 2 další složku s `.git` (přeskakuje `.git`, `node_modules`, `target`, `dist`);
 3. `cwd` leží v git repozitáři a má víc než 8000 souborů (procházení nejvýš 700 ms, vynechá `.git`, `node_modules`, `target`, `dist`, `build`, `out`, `.next`, `.venv`, `venv`, `__pycache__`, `.gradle`, `.cache`) a současně `git ls-files --others --exclude-standard` vrátí víc než 8000 neuložených souborů, skončí chybou nebo nestihne 4000 ms.
 
-`applySnapshot` zapíše `snapshot: false` jen když klíč chybí a vytvoří značku `opencode.zdarma-snapshot`; když podmínka neplatí a značka existuje, smaže `snapshot: false` i značku (`src/opencode.js:507` «function applySnapshot(cfg, off) {»).
+`applySnapshot` zapíše `snapshot: false` jen když klíč chybí a vytvoří značku `opencode.zdarma-snapshot`; když podmínka neplatí a značka existuje, smaže `snapshot: false` i značku (`src/opencode.js:512` «function applySnapshot(cfg, off) {»).
 
 ## 5. Pluginy
 
@@ -212,7 +212,7 @@ Pole `plugin` se skládá v tomto pořadí: cizí položky uživatele, záznam O
 ### 5.1 Plugin OmniRoute
 
 - Zdroj: `o.pluginSrc`, jinak `findPlugin()` (`src/omniroute.js:120` «function findPlugin() {»): první instalace OmniRoute s `bin/omniroute.mjs` v pořadí `ZDARMA_OMNIROUTE_ROOT`, `%APPDATA%/npm/node_modules/omniroute`, místní složka appky; v ní `@omniroute/opencode-plugin` s `dist/index.js`. Bez nálezu vyhodí «Oficiální plugin @omniroute/opencode-plugin nebyl v instalaci OmniRoute nalezen.». Cíl: `<CONFIG>/plugins/omniroute` (`src/opencode.js:19` «const PLUGIN_DIR = () => path.join(CONFIG_DIR(), 'plugins',»).
-- `installOmniPlugin` (`src/opencode.js:150` «function installOmniPlugin(pluginSrc) {») kopíruje `package.json` a složku `dist`, když se neshoduje verze nebo v `dist/index.js` chybí značka `/*czek-patches:<12 znaků>*/`. Značka je začátek SHA-1 ze všech dvojic „co hledat / čím nahradit“ (`src/opencode.js:157` «const patches = PLUGIN_PATCHES(), stamp =»), takže se kopie obnoví právě tehdy, když se změní plugin nebo naše úpravy.
+- `installOmniPlugin` (`src/opencode.js:155` «function installOmniPlugin(pluginSrc) {») kopíruje `package.json` a složku `dist`, když se neshoduje verze nebo v `dist/index.js` chybí značka `/*czek-patches:<12 znaků>*/`. Značka je začátek SHA-1 ze všech dvojic „co hledat / čím nahradit“ (`src/opencode.js:162` «const patches = PLUGIN_PATCHES(), stamp =»), takže se kopie obnoví právě tehdy, když se změní plugin nebo naše úpravy.
 - Úpravy jsou tabulka `PLUGIN_PATCHES` `[jméno, co hledat, čím nahradit]` (`src/opencode.js:93` «const PLUGIN_PATCHES = () => [»). Jména úprav, jejichž text se v nové verzi pluginu nenajde, zůstanou v `installOmniPlugin.missed` a `main.js` je zapíše do logu. Navíc proti seznamu níže: `gemini-ref` (sanitizace schémat pro Gemini už nesmaže parametr jménem `ref`, který potřebuje nástroj browser) a `keep-snapshot` (uložený seznam modelů se nepřepíše prázdným ani seznamem bez combo, když předtím combo měl). Seznam: displayName combo (`src/opencode.js:95` «'name: combo.name && combo.name.trim().length > 0 ? combo.na»), labelBase (`src/opencode.js:98` «'const displayName = hasMembers && compressionSuffix ?»), `passesComboAllowlist` (`src/opencode.js:102` «'function passesComboAllowlist(combo, visible) {\n  if (!vis»), `czekClampAuto` u konfigurace a hooku (`src/opencode.js:105` «'      return models;\n    }\n  };\n}\nfunction createOmniRo», `src/opencode.js:108` «'    options: { baseURL, apiKey },\n    models\n  };',»), náhrada importu `@opencode-ai/plugin` za `NO_DEP_SHIM` (`src/opencode.js:112` «['no-dep', 'import { tool } from»), obrázky pro tier combo (`src/opencode.js:115` «'      const key = buildComboKey(combo, usedComboKeys, opts.», `src/opencode.js:119` «() => `  ${VISION_MARK} if (${VISION_RE}.test(String(combo.n»), warm snapshot cache (`src/opencode.js:123` «'        cache.set(cacheKey, {\n          rawModels: localRa»), vypnutí `omniroute_sync_models` (`src/opencode.js:139` «['no-sync-tool', /config: configWithSyncCommand»).
 - Proti OmniRoute 3.8.53 se všechny značky i náhrady v nainstalované kopii najdou (ověřeno spuštěním `installOmniPlugin` do dočasné složky).
 - `czekClampAuto(models)` (`src/opencode.js:52` «const AUTO_CLAMP_FN = ») pro každý model s `limit`: klíč odpovídá `/(^|\/)auto(\/|$)/` nebo `/(^|\/)zdarma-/` a `limit.output` není aspoň 16000 → 16000; klíč odpovídá regulárnímu výrazu Claude 5.5+ → `output` aspoň 32000, `context` aspoň 200000 a konec; jinak jen u `auto/*`: `context` chybějící nebo nad 96000 → 96000, `input` nad 96000 → 96000. Modely `zdarma-*` se kontextem nestropují.
@@ -220,20 +220,20 @@ Pole `plugin` se skládá v tomto pořadí: cizí položky uživatele, záznam O
 - Obrázky: combo se jménem podle `/^(zdarma-|auto\/)/` dostane `attachment: true` a vstup `image` (`src/opencode.js:82` «const VISION_RE = »).
 - Warm hold: když obnova katalogu na pozadí selže (`modelsFetchThrew`) a existuje disková snapshota, cache se naplní ze snapshoty místo prázdného seznamu (`src/opencode.js:123` «'        cache.set(cacheKey, {»).
 - `NO_DEP_SHIM` (`src/opencode.js:89` «const NO_DEP_SHIM =») je náhradní `tool` funkce bez závislosti na `@opencode-ai/plugin`.
-- Vstup pluginu v `plugin`: `[<cesta k dist/index.js s />, { providerId: "omniroute", baseURL: <omniUrl>, features: { visibleModels: [...] } }]`. `features` se nepíše, když `onlyTiers === false` (`src/opencode.js:858` «...(o.onlyTiers === false ? {} : { features: { visibleModels»).
-- `visibleModels` = `leanVisible(o)` (`src/opencode.js:277` «function leanVisible(o = {}) {»): `auto/coding` a za ním `o.visibleModels`, pokud je to pole (`syncOpencodeConfig` ho nepředává), jinak `provenModelKeys(8)`; prázdné položky a druhé `auto/coding` se vyřadí. `provenModelKeys` vezme `evidence.proven(evidence.load())`, seřadí podle `rank` a ořízne; při výjimce vrátí prázdné pole (`src/opencode.js:275` «catch { return []; }»).
+- Vstup pluginu v `plugin`: `[<cesta k dist/index.js s />, { providerId: "omniroute", baseURL: <omniUrl>, features: { visibleModels: [...] } }]`. `features` se nepíše, když `onlyTiers === false` (`src/opencode.js:863` «...(o.onlyTiers === false ? {} : { features: { visibleModels»).
+- `visibleModels` = `leanVisible(o)` (`src/opencode.js:282` «function leanVisible(o = {}) {»): `auto/coding` a za ním `o.visibleModels`, pokud je to pole (`syncOpencodeConfig` ho nepředává), jinak `provenModelKeys(8)`; prázdné položky a druhé `auto/coding` se vyřadí. `provenModelKeys` vezme `evidence.proven(evidence.load())`, seřadí podle `rank` a ořízne; při výjimce vrátí prázdné pole (`src/opencode.js:280` «catch { return []; }»).
 - `evidence.load` čte `.models` z `CZEK_EVIDENCE_FILE`, jinak ze `src/model-evidence.json`; chyba = `{}` (`src/evidence.js:228` «function load(file = process.env.CZEK_EVIDENCE_FILE»). `proven` bere běhy mladší 45 dnů; běh s `wallS` nad 600 s není úspěch; model projde s podílem úspěchů aspoň 0,5 a aspoň 1 během a 1 úlohou. Řadí se sestupně podle `min(počet různých úspěšných úloh, 3)`, pak vzestupně podle `medián času / podíl úspěchů` (bez času 1e6), pak podle klíče (`src/evidence.js:142` «rows.sort((a, b) => breadth(b) - breadth(a)»). Výsledek proto závisí na datu zápisu.
 
 ### 5.2 czek-guard
 
-- Složka `src/guard/` (kopie do `<CONFIG>/plugins/czek-guard`, sekce 2). Vstupní soubor `index.mjs` (`src/opencode.js:541` «return path.join(dst, 'index.mjs').split(path.sep).join('/')»).
-- Zapíše se jako řetězec, nebo jako `[cesta, { zenTiers, zenTierAliases }]`, jen když `zenTiers` není prázdné. `zenTiers` se předává jen při `builtinFree === true` (`src/opencode.js:944` «applyGuard(cfg, o.guard !== false, o.builtinFree === true ?») a obsahuje `auto` plus tiery s `builtIn`, bez `models` a `contextOverride` (`src/main.js:1583` «zenTiers: ['auto', ...tiers.tierDefs(settings).filter((t) =>»).
-- Vypnutí: `o.guard === false` odebere záznam (`applyGuard`, `src/opencode.js:680` «function applyGuard(cfg, on, zenTiers, zenTierAliases) {»). Záznamy jsou poznané podle řetězce `czek-guard`.
-- Při `guard === false` se vypínají i presety, zápis extras, pravidla učitele a příkazy `ralph` (`src/opencode.js:948` «applyPresets(cfg, o.guard !== false && o.presets !== false,», `src/opencode.js:951` «applyTeacher(cfg, o.guard !== false && o.teacher !== false,», `src/commands.js:48` «...(guard ? [»).
+- Složka `src/guard/` (kopie do `<CONFIG>/plugins/czek-guard`, sekce 2). Vstupní soubor `index.mjs` (`src/opencode.js:546` «return path.join(dst, 'index.mjs').split(path.sep).join('/')»).
+- Zapíše se jako řetězec, nebo jako `[cesta, { zenTiers, zenTierAliases }]`, jen když `zenTiers` není prázdné. `zenTiers` se předává jen při `builtinFree === true` (`src/opencode.js:949` «applyGuard(cfg, o.guard !== false, o.builtinFree === true ?») a obsahuje `auto` plus tiery s `builtIn`, bez `models` a `contextOverride` (`src/main.js:1583` «zenTiers: ['auto', ...tiers.tierDefs(settings).filter((t) =>»).
+- Vypnutí: `o.guard === false` odebere záznam (`applyGuard`, `src/opencode.js:685` «function applyGuard(cfg, on, zenTiers, zenTierAliases) {»). Záznamy jsou poznané podle řetězce `czek-guard`.
+- Při `guard === false` se vypínají i presety, zápis extras, pravidla učitele a příkazy `ralph` (`src/opencode.js:953` «applyPresets(cfg, o.guard !== false && o.presets !== false,», `src/opencode.js:956` «applyTeacher(cfg, o.guard !== false && o.teacher !== false,», `src/commands.js:48` «...(guard ? [»).
 
 ### 5.3 DCP (Dynamic Context Pruning)
 
-Výchozí stav je od 24. 12. 2026 **vypnuto**. Jen při `o.dcp === true` (`settings.dcp`) a `CZEK_DCP !== '0'` (`src/opencode.js:953` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0») se přidá `@tarquinen/opencode-dcp@3.2.0` (`src/opencode.js:609` «const DCP = '@tarquinen/opencode-dcp@3.2.0';»). Odstraní se všechny položky obsahující `opencode-dcp` (`src/opencode.js:611` «const isDcp = (p) => String(Array.isArray(p) ? p[0] : p).inc»). Účel: zahazování zastaralých výstupů nástrojů (komentář `src/opencode.js:602` «// Chytré zkracování kontextu: hotový plugin Dynamic Context»).
+Výchozí stav je od 24. 12. 2026 **vypnuto**. Jen při `o.dcp === true` (`settings.dcp`) a `CZEK_DCP !== '0'` (`src/opencode.js:958` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0») se přidá `@tarquinen/opencode-dcp@3.2.0` (`src/opencode.js:614` «const DCP = '@tarquinen/opencode-dcp@3.2.0';»). Odstraní se všechny položky obsahující `opencode-dcp` (`src/opencode.js:616` «const isDcp = (p) => String(Array.isArray(p) ? p[0] : p).inc»). Účel: zahazování zastaralých výstupů nástrojů (komentář `src/opencode.js:607` «// Chytré zkracování kontextu: hotový plugin Dynamic Context»).
 
 ## 6. Pokyny (instructions)
 
@@ -241,19 +241,19 @@ Soubory 4 a 5 vznikají v obou režimech.
 
 Výsledné pole `instructions` (`src/opencode.js:948-1001` «const list = Array.isArray(cfg.instructions) ? cfg.instructi») obsahuje cesty k souborům v tomto pořadí:
 
-1. `zdarma-coaching.md` (vždy, `src/opencode.js:963` «list.push(coaching);»)
-2. `zdarma-agent.md` (jen `agentTips !== false`, `src/opencode.js:970` «list.push(tips);»)
-3. `czek-system.md` (jen když `sysInfo`, `src/opencode.js:982` «list.push(sysf);»)
-4. `czek-method.md` (jen když `method !== false` a `methodSkill` existuje, `src/opencode.js:994` «list.push(meth);»)
-5. `czek-caveman.md` (jen když `caveman !== false` a `cavemanSkill` existuje, `src/opencode.js:1008` «list.push(cave);»)
+1. `zdarma-coaching.md` (vždy, `src/opencode.js:968` «list.push(coaching);»)
+2. `zdarma-agent.md` (jen `agentTips !== false`, `src/opencode.js:975` «list.push(tips);»)
+3. `czek-system.md` (jen když `sysInfo`, `src/opencode.js:987` «list.push(sysf);»)
+4. `czek-method.md` (jen když `method !== false` a `methodSkill` existuje, `src/opencode.js:999` «list.push(meth);»)
+5. `czek-caveman.md` (jen když `caveman !== false` a `cavemanSkill` existuje, `src/opencode.js:1013` «list.push(cave);»)
 
-Cesty dříve přidané czek-ai se z pole před zápisem odstraní, cizí pokyny uživatele zůstanou (`src/opencode.js:958` «const list = Array.isArray(cfg.instructions) ? cfg.instructi», `src/opencode.js:975` «if (si >= 0) list.splice(si, 1);», `src/opencode.js:987` «if (mi >= 0) list.splice(mi, 1);», `src/opencode.js:1001` «if (li >= 0) list.splice(li, 1);»).
+Cesty dříve přidané czek-ai se z pole před zápisem odstraní, cizí pokyny uživatele zůstanou (`src/opencode.js:963` «const list = Array.isArray(cfg.instructions) ? cfg.instructi», `src/opencode.js:980` «if (si >= 0) list.splice(si, 1);», `src/opencode.js:992` «if (mi >= 0) list.splice(mi, 1);», `src/opencode.js:1006` «if (li >= 0) list.splice(li, 1);»).
 
 ### 6.1 zdarma-agent.md (AGENT_TIPS)
 
-Konstanta `AGENT_TIPS` (`src/opencode.js:461` «const AGENT_TIPS =»), délka 4984 znaků, 25 řádků (včetně koncového `\n`). První řádek: «# Working rules (added by Zdarma)». Kotva: `src/opencode.js:461` «const AGENT_TIPS = `# Working rules (added by Zdarma)». Poslední bod: «- A static web page you changed is opened and clicked through automatically after you finish; failures come back to you as a concrete list.» (`src/opencode.js:484` «- A static web page you changed is opened and clicked throug»). Pod ním následuje oddíl «## Second opinion» s jedním bodem o subagentu `reviewer` (`src/opencode.js:483` «- The task tool has a read-only "reviewer" (and "reviewer-al»). Při `reviewer === false` se vynechá odrážka o subagentech `reviewer` a `reviewer-alt`, protože neexistují.
+Konstanta `AGENT_TIPS` (`src/opencode.js:466` «const AGENT_TIPS =»), délka 4984 znaků, 25 řádků (včetně koncového `\n`). První řádek: «# Working rules (added by Zdarma)». Kotva: `src/opencode.js:466` «const AGENT_TIPS = `# Working rules (added by Zdarma)». Poslední bod: «- A static web page you changed is opened and clicked through automatically after you finish; failures come back to you as a concrete list.» (`src/opencode.js:489` «- A static web page you changed is opened and clicked throug»). Pod ním následuje oddíl «## Second opinion» s jedním bodem o subagentu `reviewer` (`src/opencode.js:488` «- The task tool has a read-only "reviewer" (and "reviewer-al»). Při `reviewer === false` se vynechá odrážka o subagentech `reviewer` a `reviewer-alt`, protože neexistují.
 
-Poslední bod oddílu «## Working rules» (`src/opencode.js:480` «- Images the user sends reach you as text: the image is save») začíná «- Images the user sends reach you as text:». Obsah po bodech (věcný souhrn, doslovný text je na uvedených řádcích):
+Poslední bod oddílu «## Working rules» (`src/opencode.js:485` «- Images the user sends reach you as text: the image is save») začíná «- Images the user sends reach you as text:». Obsah po bodech (věcný souhrn, doslovný text je na uvedených řádcích):
 
 | Řádek | Bod |
 |---|---|
@@ -285,33 +285,33 @@ Konstanta v `src/coaching.js:3-6` «module.exports =», délka 809 znaků, 4 ř�
 
 ### 6.3 Zapnutí a vypnutí
 
-`writeConfig` vždy přidá `zdarma-coaching.md` jako první položku `instructions` (`src/opencode.js:963` «list.push(coaching);»). Pro tento soubor neexistuje přepínač.
+`writeConfig` vždy přidá `zdarma-coaching.md` jako první položku `instructions` (`src/opencode.js:968` «list.push(coaching);»). Pro tento soubor neexistuje přepínač.
 
 ### 6.4 czek-system.md (systemContext)
 
 Funkce `systemContext(i)` (`src/opencode.js:486-497` «function systemContext(i) {»). Výstup je vždy tyto řádky, v tomto pořadí, každý začíná `- ` kromě nadpisu:
 
-1. `# This computer and its user (detected by czek-ai)` (nadpis, `src/opencode.js:492` «const L = ['# This computer and its user (detected by czek-a»)
-2. `- OS: <os>. A Windows path like C:\Users\x is /c/Users/x inside the bash tool.`, jen když je `os` (`src/opencode.js:493` «if (i.os) L.push(»)
-3. `- The bash tool runs Git Bash (<shell>): ls, cat, grep, find, sed, curl work. PowerShell and cmd syntax do not.`, jen když je `shell` (`src/opencode.js:494` «if (i.shell) L.push(»)
-4. `- There is no ` + "`ls`" + ` or ` + "`list`" + ` tool. List files with the glob tool or with ` + "`ls`" + ` in the bash tool.` (`src/opencode.js:495` «L.push('- There is no»)
-5. `- User: Windows account "<user>", home <home> (~ in bash).`, jen když je `user` (`src/opencode.js:496` «if (i.user) L.push(»)
-6. `- User folders: Desktop <d>, Documents <d>, Downloads <d>.`, jen neprázdné položky (`src/opencode.js:497` «const dirs = [['Desktop', i.desktop], ['Documents', i.docume»)
-7. `- System language: <locale>. Reply in the language the user writes in.` (`src/opencode.js:499` «if (i.locale) L.push(»)
-8. `- Installed command-line tools: <seznam>.` (`src/opencode.js:500` «if (i.tools?.length) L.push(»)
+1. `# This computer and its user (detected by czek-ai)` (nadpis, `src/opencode.js:497` «const L = ['# This computer and its user (detected by czek-a»)
+2. `- OS: <os>. A Windows path like C:\Users\x is /c/Users/x inside the bash tool.`, jen když je `os` (`src/opencode.js:498` «if (i.os) L.push(»)
+3. `- The bash tool runs Git Bash (<shell>): ls, cat, grep, find, sed, curl work. PowerShell and cmd syntax do not.`, jen když je `shell` (`src/opencode.js:499` «if (i.shell) L.push(»)
+4. `- There is no ` + "`ls`" + ` or ` + "`list`" + ` tool. List files with the glob tool or with ` + "`ls`" + ` in the bash tool.` (`src/opencode.js:500` «L.push('- There is no»)
+5. `- User: Windows account "<user>", home <home> (~ in bash).`, jen když je `user` (`src/opencode.js:501` «if (i.user) L.push(»)
+6. `- User folders: Desktop <d>, Documents <d>, Downloads <d>.`, jen neprázdné položky (`src/opencode.js:502` «const dirs = [['Desktop', i.desktop], ['Documents', i.docume»)
+7. `- System language: <locale>. Reply in the language the user writes in.` (`src/opencode.js:504` «if (i.locale) L.push(»)
+8. `- Installed command-line tools: <seznam>.` (`src/opencode.js:505` «if (i.tools?.length) L.push(»)
 
 Údaje z `sysInfo()` (`src/main.js:1490-1513` «function sysInfo() {»): OS z `os.version()`, na Windows s sestavením ≥ 22000 se «Windows 10» přepíše na «Windows 11». `shell` je cesta Git Bash (`findGitBash`). `tools` je průnik seznamu `node, npm, pnpm, yarn, bun, deno, git, cargo, rustc, python, py, go, java, dotnet, gcc` s PATH (`src/main.js:1528` «tools: ['node', 'npm', 'pnpm', 'yarn', 'bun', 'deno', 'git',»). Pro `python` a `python3` se ignoruje odkaz z `WindowsApps` (`src/main.js:1517` «if (/^python3?$/.test(n) && /WindowsApps/i.test(d)) return f»). `sysInfo` se cachuje, dokud má `shell` (`src/main.js:1509` «if (sysInfoCache?.shell) return sysInfoCache; // bez Git Bas»). Vypnutí přepínačem `settings.sysContext === false` (`src/main.js:1565` «sysInfo: settings.sysContext !== false ? sysInfo() : null,»).
 
 ### 6.5 czek-method.md (methodInstructions)
 
-`methodInstructions(skillFile)` (`src/opencode.js:442` «function methodInstructions(skillFile) {») vezme `skills/czek-method/SKILL.md`, odstraní hlavičku YAML mezi řádky `---` (regulární výraz `/^---\n[\s\S]*?\n---\n/`) a ořízne mezery. Výsledek: 2819 znaků, 39 řádků, začíná «# How you work (always on)» (`skills/czek-method/SKILL.md:6` «# How you work (always on)»), končí «`ROUTER.md` next to this skill (`czek-method`).» (poslední řádek souboru). Obsah: cíl a definice hotovo, pravidla práce (rozumné výchozí volby, webová stránka musí fungovat dvojklikem, bez API klíčů v kódu) a tabulka směrovače úkol → skill. Tabulka odkazuje např. na `site_start`, `game_start`, `clone_site`, `czek-testing`, `czek-security`. Ta část je v SKILL.md, ne v kódu. Směrovač na skills v `ROUTER.md` se do promptu nepřidává; jen se o něm zmiňuje.
+`methodInstructions(skillFile)` (`src/opencode.js:447` «function methodInstructions(skillFile) {») vezme `skills/czek-method/SKILL.md`, odstraní hlavičku YAML mezi řádky `---` (regulární výraz `/^---\n[\s\S]*?\n---\n/`) a ořízne mezery. Výsledek: 2819 znaků, 39 řádků, začíná «# How you work (always on)» (`skills/czek-method/SKILL.md:6` «# How you work (always on)»), končí «`ROUTER.md` next to this skill (`czek-method`).» (poslední řádek souboru). Obsah: cíl a definice hotovo, pravidla práce (rozumné výchozí volby, webová stránka musí fungovat dvojklikem, bez API klíčů v kódu) a tabulka směrovače úkol → skill. Tabulka odkazuje např. na `site_start`, `game_start`, `clone_site`, `czek-testing`, `czek-security`. Ta část je v SKILL.md, ne v kódu. Směrovač na skills v `ROUTER.md` se do promptu nepřidává; jen se o něm zmiňuje.
 
 ### 6.6 czek-caveman.md (cavemanInstructions)
 
 `cavemanInstructions(skillFile)` (`src/opencode.js:442-455` «function cavemanInstructions(skillFile) {»):
 
-1. Odstraní YAML hlavičku a první nadpis `# caveman` (`src/opencode.js:449` «body = body.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^#»).
-2. Odstraní první řádek začínající `` `/caveman ultra` `` (`src/opencode.js:449` «body = body.replace(/^»), protože ultracave a megacave v appce nejsou.
+1. Odstraní YAML hlavičku a první nadpis `# caveman` (`src/opencode.js:454` «body = body.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^#»).
+2. Odstraní první řádek začínající `` `/caveman ultra` `` (`src/opencode.js:454` «body = body.replace(/^»), protože ultracave a megacave v appce nejsou.
 3. Zabalí do:
 
 ```
@@ -323,31 +323,31 @@ The user can switch it off for the session with "stop caveman" or "normal mode",
 <tělo skillu>
 ```
 
-Výsledek má 4126 znaků, 83 řádků. První věta těla je «Respond terse like smart caveman.» (`skills/caveman/SKILL.md:11` «Respond terse like smart caveman.»), poslední «Any sentence with two readings? Make it a full sentence.». První řádek je v kódu na `src/opencode.js:452` «'# Caveman mode: ON by default in czek-ai',». Zdrojový soubor je `skills/caveman/SKILL.md`. Vypnutí: `settings.caveman === false` (`src/main.js:1562` «caveman: settings.caveman !== false, // skill caveman trvale»), potom se soubor smaže.
+Výsledek má 4126 znaků, 83 řádků. První věta těla je «Respond terse like smart caveman.» (`skills/caveman/SKILL.md:11` «Respond terse like smart caveman.»), poslední «Any sentence with two readings? Make it a full sentence.». První řádek je v kódu na `src/opencode.js:457` «'# Caveman mode: ON by default in czek-ai',». Zdrojový soubor je `skills/caveman/SKILL.md`. Vypnutí: `settings.caveman === false` (`src/main.js:1562` «caveman: settings.caveman !== false, // skill caveman trvale»), potom se soubor smaže.
 
 ## 7. Agenti a subagenti
 
 ### 7.1 Kontroloví subagenti reviewer a reviewer-alt
 
-`reviewerAgents(strong, alt)` (`src/opencode.js:624-632` «function reviewerAgents(strong, alt) {») vytvoří:
+`reviewerAgents(strong, alt)` (`src/opencode.js:637` «function reviewerAgents(strong, alt) {») vytvoří:
 
 | Agent | mode | model | steps | permission |
 |---|---|---|---|---|
 | `reviewer` | `subagent` | `strong` (v OmniRoute `opencode-omniroute/zdarma-max`, v záložním `zdarma/max`) | 12 | `{ edit: 'deny', write: 'deny', bash: 'allow' }` |
 | `reviewer-alt` | `subagent` | `alt` (v OmniRoute `opencode-omniroute/zdarma-high`) | 12 | totéž |
 
-Popisy: `reviewer` = «Independent reviewer on a strong model. Use after a non-trivial change or finished feature to verify correctness before saying done.» (`src/opencode.js:637` «reviewer: { mode: 'subagent', description: 'Independent revi»), `reviewer-alt` = «Second independent reviewer on a different model route, for cross-checking important work.» (`src/opencode.js:638` «'reviewer-alt': { mode: 'subagent', description: 'Second ind»).
+Popisy: `reviewer` = «Independent reviewer on a strong model. Use after a non-trivial change or finished feature to verify correctness before saying done.» (`src/opencode.js:642` «reviewer: { mode: 'subagent', description: 'Independent revi»), `reviewer-alt` = «Second independent reviewer on a different model route, for cross-checking important work.» (`src/opencode.js:643` «'reviewer-alt': { mode: 'subagent', description: 'Second ind»).
 
-Systémový prompt (doslova, `src/opencode.js:633` «const prompt = 'You are a strict, independent code reviewer.»), délka 368 znaků:
+Systémový prompt (doslova, `src/opencode.js:638` «const prompt = 'You are a strict, independent code reviewer.»), délka 368 znaků:
 
 «You are a strict, independent code reviewer. You did NOT write this code. Check: does it meet the request, is it correct, will it build/run, are there bugs, unsafe or missed cases, broken edits? Be concise. Reply with "PASS" if it is correct, otherwise "FAIL" and a short numbered list of concrete problems with file:line and the fix. Do not rewrite the code yourself.»
 
-Zapnutí přepínačem `reviewer !== false` (`src/opencode.js:903` «applyReviewers(cfg, o.reviewer !== false, DEFAULT_MODEL, 'op», `src/opencode.js:927` «applyReviewers(cfg, o.reviewer !== false, strong, 'high' in»). Vypnutí smaže klíče `reviewer` a `reviewer-alt` a prázdný `agent` (`src/opencode.js:642` «function applyReviewers(cfg, on, strong, alt) {»).
+Zapnutí přepínačem `reviewer !== false` (`src/opencode.js:908` «applyReviewers(cfg, o.reviewer !== false, DEFAULT_MODEL, 'op», `src/opencode.js:932` «applyReviewers(cfg, o.reviewer !== false, strong, 'high' in»). Vypnutí smaže klíče `reviewer` a `reviewer-alt` a prázdný `agent` (`src/opencode.js:647` «function applyReviewers(cfg, on, strong, alt) {»).
 
 ### 7.2 Agent kompakce
 
 - `agent.compaction` nemá vlastní prompt. V záložním režimu dostane `model: zdarma/max` (sekce 3.3). V režimu OmniRoute se `model` jen maže, pokud byl naše id (sekce 3.2).
-- Při `localProvider` se smaže `agent.compaction`, jejíž jediný klíč je `model` s hodnotou `zdarma/max` nebo `opencode-omniroute/zdarma-max` (`src/opencode.js:1025` «const compaction = cfg.agent?.compaction;»), takže OpenCode kompaktuje se modelem relace.
+- Při `localProvider` se smaže `agent.compaction`, jejíž jediný klíč je `model` s hodnotou `zdarma/max` nebo `opencode-omniroute/zdarma-max` (`src/opencode.js:1030` «const compaction = cfg.agent?.compaction;»), takže OpenCode kompaktuje se modelem relace.
 
 ### 7.3 Agent title (názvy chatů)
 
@@ -359,11 +359,11 @@ Délka 395 znaků (`src/chatTitle.js:2` «const TITLE_PROMPT = "Write only the c
 
 ### 7.4 Primární agenti presetů
 
-- Z `src/presets/presets.json`. Načtou se položky s `id` i `agent` podle `/^[a-z0-9-]+$/`; plán se čte z `src/presets/<id>.md` jen u presetu s neprázdným textovým `goal` (úvodní HTML komentář se odstraní) (`src/opencode.js:779` «if (p.goal) {»). Agenta dostane preset s plánem. Ve výchozím stavu jde o 9 agentů: `web-design`, `ui-design`, `web-app`, `backend`, `bugfix`, `game-3d`, `school`, `refactor`, `architecture`. Preset `general` má `agent: "build"` a nemá `goal`. Zápis používá anglická jména (`presetsData('en', …)`).
-- Záznam v `agent`: `{ mode: "primary", description: "czek-ai preset: <nameEn> – <descEn>" }`, popis začíná značkou `czek-ai preset:` (`src/opencode.js:760` «const PRESET_MARK = 'czek-ai preset:';», `src/opencode.js:802` «agents[p.agent] = { mode: 'primary', description:»). Záznam nemá `prompt`, aby se nenahradil základní prompt OpenCode (komentář `src/opencode.js:755` «// Presety chatu (src/presets, uživatel 26. 11.: na začátku»).
-- Nejdřív se smažou všichni agenti s popisem začínajícím `czek-ai preset:`. Přeskočí se preset bez plánu, agent `build` nebo `plan` a jméno, které už v `cfg.agent` existuje (agent uživatele) (`src/opencode.js:801` «if (!p.plan || p.agent === 'build'»).
-- Do `<CONFIG>/plugins/czek-guard/presets.json` jde `{ agents: { <agent>: { id, name, skills, core?, plan } } }` (`src/opencode.js:803` «data[p.agent] = { id: p.id, name: p.nameEn, skills: p.skills», `src/opencode.js:809` «if (Object.keys(data).length) { fs.mkdirSync(GUARD_DIR(), {»). `skills` se filtruje na `skillsAllow` (je-li pole, sekce 8.3) a na pravidlo `permission.skill` (jinak `permission["*"]`; je-li `permission` řetězec, platí ten): bez pravidla nebo `allow` projde vše, jiný řetězec nic, u objektu rozhodne poslední vzor vyhovující `path.matchesGlob` a musí být `allow`. Když `presets` vypnuto, soubor se smaže (`src/opencode.js:810` «else fs.rmSync(file, { force: true });»).
-- Vlastní presety: id musí odpovídat `/^my-[a-z0-9-]{1,40}$/` (`src/opencode.js:763` «const CUSTOM_ID = /^my-[a-z0-9-]{1,40}$/;»), plán je povinný text, nejvýš 12000 znaků (`src/opencode.js:769` «skills: (Array.isArray(p.skills) ? p.skills : []).filter((x)»), nejvýš 24 presetů (`src/opencode.js:765` «return (Array.isArray(list) ? list : []).filter((p) => p &&»), nejvýš 12 skills, popis nejvýš 160 znaků (`src/opencode.js:767` «name: String(p.name»). Barva musí být `#rrggbb` jinak `#8A8F98` (`src/opencode.js:766` «id: p.id, agent: p.id, color: /^#[0-9a-f]{6}$/i.test(p.color»).
+- Z `src/presets/presets.json`. Načtou se položky s `id` i `agent` podle `/^[a-z0-9-]+$/`; plán se čte z `src/presets/<id>.md` jen u presetu s neprázdným textovým `goal` (úvodní HTML komentář se odstraní) (`src/opencode.js:784` «if (p.goal) {»). Agenta dostane preset s plánem. Ve výchozím stavu jde o 9 agentů: `web-design`, `ui-design`, `web-app`, `backend`, `bugfix`, `game-3d`, `school`, `refactor`, `architecture`. Preset `general` má `agent: "build"` a nemá `goal`. Zápis používá anglická jména (`presetsData('en', …)`).
+- Záznam v `agent`: `{ mode: "primary", description: "czek-ai preset: <nameEn> – <descEn>" }`, popis začíná značkou `czek-ai preset:` (`src/opencode.js:765` «const PRESET_MARK = 'czek-ai preset:';», `src/opencode.js:807` «agents[p.agent] = { mode: 'primary', description:»). Záznam nemá `prompt`, aby se nenahradil základní prompt OpenCode (komentář `src/opencode.js:760` «// Presety chatu (src/presets, uživatel 26. 11.: na začátku»).
+- Nejdřív se smažou všichni agenti s popisem začínajícím `czek-ai preset:`. Přeskočí se preset bez plánu, agent `build` nebo `plan` a jméno, které už v `cfg.agent` existuje (agent uživatele) (`src/opencode.js:806` «if (!p.plan || p.agent === 'build'»).
+- Do `<CONFIG>/plugins/czek-guard/presets.json` jde `{ agents: { <agent>: { id, name, skills, core?, plan } } }` (`src/opencode.js:808` «data[p.agent] = { id: p.id, name: p.nameEn, skills: p.skills», `src/opencode.js:814` «if (Object.keys(data).length) { fs.mkdirSync(GUARD_DIR(), {»). `skills` se filtruje na `skillsAllow` (je-li pole, sekce 8.3) a na pravidlo `permission.skill` (jinak `permission["*"]`; je-li `permission` řetězec, platí ten): bez pravidla nebo `allow` projde vše, jiný řetězec nic, u objektu rozhodne poslední vzor vyhovující `path.matchesGlob` a musí být `allow`. Když `presets` vypnuto, soubor se smaže (`src/opencode.js:815` «else fs.rmSync(file, { force: true });»).
+- Vlastní presety: id musí odpovídat `/^my-[a-z0-9-]{1,40}$/` (`src/opencode.js:768` «const CUSTOM_ID = /^my-[a-z0-9-]{1,40}$/;»), plán je povinný text, nejvýš 12000 znaků (`src/opencode.js:774` «skills: (Array.isArray(p.skills) ? p.skills : []).filter((x)»), nejvýš 24 presetů (`src/opencode.js:770` «return (Array.isArray(list) ? list : []).filter((p) => p &&»), nejvýš 12 skills, popis nejvýš 160 znaků (`src/opencode.js:772` «name: String(p.name»). Barva musí být `#rrggbb` jinak `#8A8F98` (`src/opencode.js:771` «id: p.id, agent: p.id, color: /^#[0-9a-f]{6}$/i.test(p.color»).
 
 Texty plánů presetů nejsou v `opencode.json` ani v `instructions`, guard je přidává do systémového promptu relace. Obsah plánů generuje `tools/presets-generate.js` (`src/presetGen.js:10-41` «const planPrompt = (p) =>», funkce `planPrompt`), kontroly jsou v `checkPlan` (`src/presetGen.js:52-70` «function checkPlan(text, { forbid = [], requireSections = tr»), který odmítá `todowrite`, push, vymyšlené vstupní soubory, globální instalaci a import skillu jako balíčku.
 
@@ -383,7 +383,7 @@ Skills a `core` vestavěných presetů (`src/presets/presets.json`):
 
 #### Plán vlastního presetu napsaný modelem
 
-IPC `presets:generate` (`src/main.js:2607` «ipcMain.handle('presets:generate'») pošle jednu zprávu `user` s `planPrompt` na tier `max` (`max_tokens` 3000, `temperature` 0.3, `stream: false`, limit 180000 ms), nejvýš 2 pokusy; do druhého přidá «A previous draft was rejected for: <důvody>. Avoid that.». `planPrompt` (`src/presetGen.js:10` «const planPrompt = (p) =>») má bez skills a doplňku asi 2600 znaků; první věta «You are writing the operating playbook that an AI coding agent will follow in every response of a chat dedicated to one kind of work.», poslední «Output only the Markdown.». `cleanPlan` odstraní obal trojitých zpětných apostrofů, pomlčky U+2010 až U+2012 nahradí `-`, ořízne. `checkPlan` plán odmítne:
+IPC `presets:generate` (`src/main.js:2614` «ipcMain.handle('presets:generate'») pošle jednu zprávu `user` s `planPrompt` na tier `max` (`max_tokens` 3000, `temperature` 0.3, `stream: false`, limit 180000 ms), nejvýš 2 pokusy; do druhého přidá «A previous draft was rejected for: <důvody>. Avoid that.». `planPrompt` (`src/presetGen.js:10` «const planPrompt = (p) =>») má bez skills a doplňku asi 2600 znaků; první věta «You are writing the operating playbook that an AI coding agent will follow in every response of a chat dedicated to one kind of work.», poslední «Output only the Markdown.». `cleanPlan` odstraní obal trojitých zpětných apostrofů, pomlčky U+2010 až U+2012 nahradí `-`, ořízne. `checkPlan` plán odmítne:
 - chybí některý z oddílů `## Goal of this mode`, `## Plan`, `## Quality bar`, `## Verify before saying done`, `## Avoid`;
 - `/todowrite|todo list tool|task list tool/i`;
 - `/git push|push (it |the code |changes )?to (the )?(repo|remote|github|origin)|deploy (it|to|the)|live preview url|vercel|netlify|gh pr create|open a pull request/i`;
@@ -392,7 +392,7 @@ IPC `presets:generate` (`src/main.js:2607` «ipcMain.handle('presets:generate'»
 - instalace nebo import vlastního skillu jako balíčku (jména podle `/^(czek-|impeccable$|unslop-ui$|modern-web-design$|ui-ux-pro-max$|app-debugging$)/`);
 - skill `czek-…` v apostrofech, který ve složce `skills` není.
 
-Uložení (`presets:save`) vyžaduje jméno a plán aspoň 80 znaků; id je `my-<slug jména>`, při kolizi s příponou `-2`, `-3` (`src/main.js:2561` «if (plan.length < 80)»).
+Uložení (`presets:save`) vyžaduje jméno a plán aspoň 80 znaků; id je `my-<slug jména>`, při kolizi s příponou `-2`, `-3` (`src/main.js:2568` «if (plan.length < 80)»).
 
 ### 7.5 Příkazy jako subagenti
 
@@ -402,15 +402,15 @@ Příkazy `/ralph`, `/unlazy`, režimy a kit učitele nejsou agenti. Jsou to ša
 
 ### 8.1 Přibalené a stažené skills
 
-- Složka `skills/` v appce (`SKILLS_BUNDLE`, `src/main.js:2108` «const SKILLS_BUNDLE = () => (app.isPackaged ? path.join(proc»). Skill je podsložka s `SKILL.md` (`src/skills.js:12` «const hasSkill = (dir, name) => fs.existsSync(path.join(dir,», `hasSkill`). Seznam přibalených skills se čte z disku při každém volání (`bundled`, `src/skills.js:15-19` «function bundled(bundleDir) {»). 25. 12. 2026 jich je 152.
-- Cílová složka: `<CONFIG>/skills` (`src/main.js:2109` «const SKILLS_TARGET = () => path.join(path.dirname(opencode.»).
+- Složka `skills/` v appce (`SKILLS_BUNDLE`, `src/main.js:2115` «const SKILLS_BUNDLE = () => (app.isPackaged ? path.join(proc»). Skill je podsložka s `SKILL.md` (`src/skills.js:12` «const hasSkill = (dir, name) => fs.existsSync(path.join(dir,», `hasSkill`). Seznam přibalených skills se čte z disku při každém volání (`bundled`, `src/skills.js:15-19` «function bundled(bundleDir) {»). 25. 12. 2026 jich je 152.
+- Cílová složka: `<CONFIG>/skills` (`src/main.js:2116` «const SKILLS_TARGET = () => path.join(path.dirname(opencode.»).
 - Stažené skills: `skills/remote.json`, položky s `name`, `repo`, `ref` (40 hex znaků), `path`. Stahuje se tarball `https://codeload.github.com/<repo>/tar.gz/<ref>` (`src/remoteSkills.js:53` «const url =»), rozbalí se systémovým tar do `<DATA>/skills-remote/<name>@<ref[0:12]>` (`src/remoteSkills.js:23` «const dirOf = (root, s) => path.join(root,»). Platí i LICENSE z kořene repa (`src/remoteSkills.js:64` «for (const f of ['LICENSE', 'LICENSE.md', 'LICENSE.txt']) {»). V manifestu jsou dvě položky: `design-taste-frontend` (commit 952435f6…, 36 MB) a `logo-design` (commit e9eaddc0…, 14 MB).
 - Položka manifestu platí jen s `name` podle `/^[a-z0-9][a-z0-9-]{0,63}$/`, `ref` podle `/^[0-9a-f]{40}$/`, `repo` podle `/^[\w.-]+\/[\w.-]+$/` a `path` bez `..` (`src/remoteSkills.js:12` «const REF = /^[0-9a-f]{40}$/;»). Hotový skill = existuje `SKILL.md`. Stahuje se po jednom; limit stahování i `tar` je 600000 ms; na Windows se použije `System32\tar.exe`. V archivu musí být `<path>/SKILL.md`; `LICENSE`, `LICENSE.md`, `LICENSE.txt` z kořene se zkopírují, pokud ve skillu nejsou; starší složky `<name>@…` se smažou. Chyba se jen zaloguje, další pokus při příštím startu.
-- Stahování se přeskočí, když `settings.remoteSkills === false`, nebo `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_REMOTE_SKILLS` (`src/main.js:2142` «if (settings.remoteSkills === false»). Spouští se po nástrojích OpenCode a Git (`src/main.js:4319` «toolsReady.then(() => ensureRemoteSkills()).catch((e) => log»). Po úspěšném stažení se zavolá `syncSkills()` a `refreshOpencodeModels()` bez restartu (`src/main.js:2147` «if (r.some((x) => x.ok)) { syncSkills(); refreshOpencodeMode»).
+- Stahování se přeskočí, když `settings.remoteSkills === false`, nebo `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_REMOTE_SKILLS` (`src/main.js:2149` «if (settings.remoteSkills === false»). Spouští se po nástrojích OpenCode a Git (`src/main.js:4326` «toolsReady.then(() => ensureRemoteSkills()).catch((e) => log»). Po úspěšném stažení se zavolá `syncSkills()` a `refreshOpencodeModels()` bez restartu (`src/main.js:2154` «if (r.some((x) => x.ok)) { syncSkills(); refreshOpencodeMode»).
 
 ### 8.2 Sync do složky skills
 
-`skills.sync({ bundleDir, targetDir, version, extra })` (`src/skills.js:126` «function sync({ bundleDir, targetDir, version: appVersion, e»), `version` je verze appky, u stažených `remote:<ref>`. Volá se při startu (`src/main.js:4149` «syncSkills(); // před startem serveru OpenCode»), při IPC `opencode:open`, z okna skills a po stažení. Pro každý skill:
+`skills.sync({ bundleDir, targetDir, version, extra })` (`src/skills.js:126` «function sync({ bundleDir, targetDir, version: appVersion, e»), `version` je verze appky, u stažených `remote:<ref>`. Volá se při startu (`src/main.js:4156` «syncSkills(); // před startem serveru OpenCode»), při IPC `opencode:open`, z okna skills a po stažení. Pro každý skill:
 
 1. Pokud `~/.claude/skills/<name>/SKILL.md` existuje (`CLAUDE_SKILLS`, přepsatelné `ZDARMA_CLAUDE_SKILLS`, `src/skills.js:11` «const CLAUDE_SKILLS = () => process.env.ZDARMA_CLAUDE_SKILLS»), zapíše status `claude`. Naše kopie se smaže, když existuje (`src/skills.js:136-139` «if (hasSkill(CLAUDE_SKILLS(), name)) {»).
 2. Pokud cíl existuje bez značky `.zdarma-skill.json`, zapíše status `user` a nepřepíše (`src/skills.js:141` «if (fs.existsSync(dst) && !mark) { out.push({ name, status:»).
@@ -428,20 +428,20 @@ Zkrácení popisu v `SKILL.md` (`shortenDescription`, `src/skills.js:64` «funct
 
 `manualOnlySkills()` (`src/main.js:1546` «function manualOnlySkills() {»): cizí skills s `disable-model-invocation: true` v hlavičce, bez přibalených (`src/skills.js:91` «function manualOnly(dirs = [CLAUDE_SKILLS(), path.join(os.ho», `manualOnly`). Hledá se v `~/.claude/skills` a `~/.agents/skills` do hloubky 3, bez `node_modules`.
 
-Zápis (`applySkills`, `src/opencode.js:385` «function applySkills(cfg, allow, deny) {»):
+Zápis (`applySkills`, `src/opencode.js:390` «function applySkills(cfg, allow, deny) {»):
 - seznam povolených (`allow`) neprázdný → `permission.skill = { "*": "deny", <jméno>: "allow", … }` (jména seřazená, bez duplicit);
 - jinak seznam skrytých (`deny`) neprázdný → `{ "*": "allow", <jméno>: "deny", … }`;
 - jinak se pravidlo odstraní a smaže `opencode.zdarma-skills.json`.
 
-Zapsané pravidlo se ukládá do `opencode.zdarma-skills.json` pro pozdější porovnání (`src/opencode.js:398` «if (JSON.stringify(prev) !== JSON.stringify(rule)) { fs.mkdi»).
+Zapsané pravidlo se ukládá do `opencode.zdarma-skills.json` pro pozdější porovnání (`src/opencode.js:403` «if (JSON.stringify(prev) !== JSON.stringify(rule)) { fs.mkdi»).
 
-Při `skillsAllow` se do presetů předá `Set` povolených skills (`src/opencode.js:948` «applyPresets(cfg, o.guard !== false && o.presets !== false,»), záznamy presetů s jiným skillem se vyřadí.
+Při `skillsAllow` se do presetů předá `Set` povolených skills (`src/opencode.js:953` «applyPresets(cfg, o.guard !== false && o.presets !== false,»), záznamy presetů s jiným skillem se vyřadí.
 
 ## 9. Oprávnění (permission)
 
 Viz 4.1 (plný režim) a 4.2 (skills). Další části:
 - `external_directory`, `read` pro `.env` a `doom_loop` jsou v plném režimu povolené (`src/opencode.js:351-363` «read: { '*': 'allow', '*.env': 'allow', '*.env.*': 'allow' }»).
-- Výchozí OpenCode podle komentáře `src/opencode.js:351` «// Plný automatický režim: agent se na nic neptá. Výchozí Op» ptá na soubory mimo projekt, čtení `.env` a opakované volání. Mimo plný režim czek-ai tato pravidla nezapisuje.
+- Výchozí OpenCode podle komentáře `src/opencode.js:356` «// Plný automatický režim: agent se na nic neptá. Výchozí Op» ptá na soubory mimo projekt, čtení `.env` a opakované volání. Mimo plný režim czek-ai tato pravidla nezapisuje.
 - Nastavení: `settings.ocFullAuto` zapisuje pravidlo `FULL_AUTO` do `opencode.json` (`src/main.js:1586` «fullAuto: settings.ocFullAuto === true,»). `settings.ocAutoAllow` do konfigurace OpenCode nezapisuje nic.
 - Upozornění v okně: kanál `oc:bypass-permission-notices` s hodnotou `settings.ocAutoAllow === true || settings.ocFullAuto === true` (`src/main.js:1676` «const bypassPermissionNotices = () => settings.ocAutoAllow =»).
 - `setBypass(true)` (`src/main.js:1682` «function setBypass(on) {») zobrazí potvrzovací dialog; bez potvrzení (`!== 1`) nebo při nastavené `ZDARMA_HIDDEN` skončí. Po potvrzení nastaví jen `ocAutoAllow`, ne `ocFullAuto`. `setBypass(false)` vypne `ocAutoAllow` a případně i `ocFullAuto`; jen v tom druhém případě volá `refreshOpencodeModels(true)`.
@@ -495,25 +495,25 @@ The user stopped the czek-ai loop. Reply with two sentences: what is finished an
 
 Smyčku `/ralph` řídí czek-guard (`src/guard/ralph.mjs`, viz `06-guard-rizeni.md`).
 
-Vstupní příkazy kitu učitele (`applyTeacher`, `src/opencode.js:579` «function applyTeacher(cfg, on, state) {»): soubory `commands/*.md` z `src/teacher-kit` se zapíší jako příkazy s popisem `Pravidla učitele: <popis>`, šablona obsahuje poznámku o umístění kitu. Šablony se čtou z `src/teacher-kit/commands`; veřejný repozitář tuto složku nemá, takže se tam žádný příkaz kitu nezapíše a `teacher.json` dostane prázdné `kitDir` (`src/opencode.js:575` «kitDir: teacherAvailable() ? TEACHER_DIR() : »). Stav po relacích v `teacher.json` (`writeTeacherState`, `src/opencode.js:569` «function writeTeacherState(state, on = true) {»).
+Vstupní příkazy kitu učitele (`applyTeacher`, `src/opencode.js:584` «function applyTeacher(cfg, on, state) {»): soubory `commands/*.md` z `src/teacher-kit` se zapíší jako příkazy s popisem `Pravidla učitele: <popis>`, šablona obsahuje poznámku o umístění kitu. Šablony se čtou z `src/teacher-kit/commands`; veřejný repozitář tuto složku nemá, takže se tam žádný příkaz kitu nezapíše a `teacher.json` dostane prázdné `kitDir` (`src/opencode.js:580` «kitDir: teacherAvailable() ? TEACHER_DIR() : »). Stav po relacích v `teacher.json` (`writeTeacherState`, `src/opencode.js:574` «function writeTeacherState(state, on = true) {»).
 
 ## 11. MCP servery
 
 ### 11.1 Framer
 
 - Záznam `mcp.framer` = `{ type: "remote", url: "https://mcp.framer.com/mcp", oauth: { redirectUri: "http://127.0.0.1:19877/mcp/oauth/callback" } }` (`src/framerMcp.js:16` «const CONFIG = { type: 'remote', url: URL_MCP, oauth: { redi», konstanta `CONFIG`). Port `19877`, přepsatelný `CZEK_FRAMER_PORT` (`src/framerMcp.js:14` «const PORT = Number(process.env.CZEK_FRAMER_PORT)»).
-- Zápis: `applyFramer(cfg, on)` (`src/opencode.js:716` «function applyFramer(cfg, on) {»). Při `on` a bez záznamu, nebo se záznamem se stejnou URL, se záznam zapíše, `enabled` se zachová. Při `!on` a naší URL se smaže.
+- Zápis: `applyFramer(cfg, on)` (`src/opencode.js:721` «function applyFramer(cfg, on) {»). Při `on` a bez záznamu, nebo se záznamem se stejnou URL, se záznam zapíše, `enabled` se zachová. Při `!on` a naší URL se smaže.
 - Přihlášení: `framerMcp` (`src/framerMcp.js:25` «function framerMcp(o) {»). Přidá server přes `POST /mcp` (`src/framerMcp.js:88` «await api('POST', '/mcp', dir, { name: NAME, config: CONFIG»), spustí `POST /mcp/framer/auth` (`src/framerMcp.js:90` «const r = await api('POST',»), otevře adresu v prohlížeči a poslouchá na `127.0.0.1:19877` na cestě `/mcp/oauth/callback`. Ověří `state`, pošle kód přes `POST /mcp/framer/auth/callback` (`src/framerMcp.js:60` «const r = await api('POST',»). Čeká nejvýš 10 minut (`WAIT_MS = 10 * 60e3`, `src/framerMcp.js:17` «const WAIT_MS = 10 * 60e3;»). Po úspěchu nastaví `settings.framer = true` a zapíše konfiguraci (`src/main.js:537` «if (s?.status === 'connected' && settings.framer !== true) {»).
 - Odhlášení: `DELETE /mcp/framer/auth`, `POST /mcp/framer/disconnect`, `settings.framer = false` (`src/main.js:551` «settings.framer = false; saveSettings(); syncOpencodeConfig(»).
 
 ### 11.2 Code Mode (MCP servery přesunuté do guardu)
 
-`applyCodeMode(cfg, on)` (`src/opencode.js:724` «function applyCodeMode(cfg, on) {»), `on = guard !== false && codemode !== false`:
-- Vyjmuté jsou lokální servery (`type: local`, neprázdný `command`) a vzdálené (`type: remote`, neprázdné `url`), které nemají `oauth` ani uložené přihlášení v `<DATA>/mcp-auth.json`, a nejsou vypnuté (`enabled !== false`) (`src/opencode.js:729-737` «for (const [name, s] of Object.entries(mcp)) {»).
-- Vyjmuté servery se v `mcp` označí `enabled: false`. Jejich záznamy (bez `enabled`) jdou do `<CONFIG>/plugins/czek-guard/codemode.json` jako `{ servers, disabled, configDir }` (`src/opencode.js:750` «fs.writeFileSync(CODEMODE_FILE(), JSON.stringify({ servers,»).
-- Před novým výpočtem se vrátí servery z minulého zápisu (`src/opencode.js:729` «for (const name of Array.isArray(prev.disabled) ? prev.disab»).
+`applyCodeMode(cfg, on)` (`src/opencode.js:729` «function applyCodeMode(cfg, on) {»), `on = guard !== false && codemode !== false`:
+- Vyjmuté jsou lokální servery (`type: local`, neprázdný `command`) a vzdálené (`type: remote`, neprázdné `url`), které nemají `oauth` ani uložené přihlášení v `<DATA>/mcp-auth.json`, a nejsou vypnuté (`enabled !== false`) (`src/opencode.js:742` «for (const [name, s] of Object.entries(mcp)) {»).
+- Vyjmuté servery se v `mcp` označí `enabled: false`. Jejich záznamy (bez `enabled`) jdou do `<CONFIG>/plugins/czek-guard/codemode.json` jako `{ servers, disabled, configDir }` (`src/opencode.js:755` «fs.writeFileSync(CODEMODE_FILE(), JSON.stringify({ servers,»).
+- Před novým výpočtem se vrátí servery z minulého zápisu (`src/opencode.js:734` «for (const name of Array.isArray(prev.disabled) ? prev.disab»).
 
-Výsledek v agentovi: místo jednoho nástroje na operaci MCP jsou dva nástroje `mcp_search` a `mcp_execute` (`src/opencode.js:692` «// každou operaci MCP dostane jen 2 (mcp_search + mcp_execut»). Vysvětlení v komentáři: «Code Mode (podle Cloudflare, blog.cloudflare.com/code-mode-mcp)».
+Výsledek v agentovi: místo jednoho nástroje na operaci MCP jsou dva nástroje `mcp_search` a `mcp_execute` (`src/opencode.js:697` «// každou operaci MCP dostane jen 2 (mcp_search + mcp_execut»). Vysvětlení v komentáři: «Code Mode (podle Cloudflare, blog.cloudflare.com/code-mode-mcp)».
 
 ## 12. Účty předplatného (ocAccounts)
 
@@ -542,18 +542,18 @@ Volání API (`src/ocAccounts.js:20` «const api = async (method, p, body, ms = 
 
 | Vypínač | Kde | Výchozí | Účinek | Kotva |
 |---|---|---|---|---|
-| `CZEK_LEAN_CATALOG=0` | proměnná prostředí | zapnuto | nezapíše `enabled_providers` ani `LEAN_MARK` | `src/opencode.js:708` «if (process.env.CZEK_LEAN_CATALOG === '0') { delete cfg.enab» |
-| `CZEK_DCP=0` | proměnná prostředí | bez účinku, DCP je vypnuté | DCP se nepřidá ani se `settings.dcp` | `src/opencode.js:953` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0» |
+| `CZEK_LEAN_CATALOG=0` | proměnná prostředí | zapnuto | nezapíše `enabled_providers` ani `LEAN_MARK` | `src/opencode.js:713` «if (process.env.CZEK_LEAN_CATALOG === '0') { delete cfg.enab» |
+| `CZEK_DCP=0` | proměnná prostředí | bez účinku, DCP je vypnuté | DCP se nepřidá ani se `settings.dcp` | `src/opencode.js:958` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0» |
 | `CZEK_LESSONS=0` | proměnná prostředí | zapnuto | proxy nevkládá poučení a nemění effort | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |
 | `CZEK_EVIDENCE_FILE` | proměnná prostředí | `src/model-evidence.json` | jiný soubor měření pro `visibleModels` | `src/evidence.js:228` «process.env.CZEK_EVIDENCE_FILE» |
 | `ZDARMA_TEST_PLUGIN_URL` | proměnná prostředí | nenastaveno | jiná `baseURL` pluginu (testy) | `src/main.js:1580` «process.env.ZDARMA_TEST_PLUGIN_URL» |
 | `ZDARMA_OMNIROUTE_ROOT` | proměnná prostředí | nenastaveno | přednostní instalace OmniRoute, ze které se bere plugin | `src/omniroute.js:106` «ZDARMA_OMNIROUTE_ROOT» |
 | `settings.router` | nastavení | `omniroute` | `zdarma` = bez čekání na OmniRoute a bez `warmKey` | `src/main.js:1569` «settings.router !== 'zdarma'» |
-| `CZEK_REMOTE_SKILLS` | proměnná prostředí | (vyžadováno v testech) | povolí stahování při `ZDARMA_USER_DATA` | `src/main.js:2142` «if (settings.remoteSkills === false» |
-| `ZDARMA_SKIP_NET` | proměnná prostředí | nenastaveno | přeskočí stahování skills | `src/main.js:2142` «if (settings.remoteSkills === false» |
-| `ZDARMA_OC_PORT` | proměnná prostředí | 4096 | port serveru OpenCode | `src/main.js:1992` «const url = await ocServer.start(Number(process.env.ZDARMA_O» |
+| `CZEK_REMOTE_SKILLS` | proměnná prostředí | (vyžadováno v testech) | povolí stahování při `ZDARMA_USER_DATA` | `src/main.js:2149` «if (settings.remoteSkills === false» |
+| `ZDARMA_SKIP_NET` | proměnná prostředí | nenastaveno | přeskočí stahování skills | `src/main.js:2149` «if (settings.remoteSkills === false» |
+| `ZDARMA_OC_PORT` | proměnná prostředí | 4096 | port serveru OpenCode | `src/main.js:1999` «const url = await ocServer.start(Number(process.env.ZDARMA_O» |
 | `ZDARMA_CLAUDE_SKILLS` | proměnná prostředí | `~/.claude/skills` | složka cizích skills | `src/skills.js:11` «const CLAUDE_SKILLS = () => process.env.ZDARMA_CLAUDE_SKILLS» |
-| `CZEK_REMOTE_SKILLS_BASE` | proměnná prostředí | codeload.github.com | jiný server pro testy | `src/main.js:2146` «const r = await rs.ensureAll(REMOTE_SKILLS(), list, { log: l» |
+| `CZEK_REMOTE_SKILLS_BASE` | proměnná prostředí | codeload.github.com | jiný server pro testy | `src/main.js:2153` «const r = await rs.ensureAll(REMOTE_SKILLS(), list, { log: l» |
 | `CZEK_FRAMER_PORT` | proměnná prostředí | 19877 | port callbacku Framer | `src/framerMcp.js:14` «const PORT = Number(process.env.CZEK_FRAMER_PORT)» |
 | `CZEK_FC_REQLOG` | proměnná prostředí | nenastaveno | ladicí záznam požadavků plátna | `src/figcraft.js:91` «const reqLog = process.env.CZEK_FC_REQLOG ? (m) => { try { f» |
 | `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME` | proměnná prostředí | | konfigurační složka | `src/opencode.js:12-13` «const CONFIG_DIR = () => process.env.OPENCODE_CONFIG_DIR» |
@@ -573,9 +573,9 @@ Volání API (`src/ocAccounts.js:20` «const api = async (method, p, body, ms = 
 | `settings.teacher` | nastavení | zapnuto (`!== false`) | pravidla učitele | `src/main.js:1592` «teacher: settings.teacher !== false, teacherState: teacherSt» |
 | `settings.framer` | nastavení | vypnuto (`=== true`) | `mcp.framer` | `src/main.js:1594` «framer: settings.framer === true, // Framer MCP (přihlášení» |
 | `settings.sysContext` | nastavení | zapnuto (`!== false`) | `czek-system.md` | `src/main.js:1565` «sysInfo: settings.sysContext !== false ? sysInfo() : null,» |
-| `settings.remoteSkills` | nastavení | zapnuto (`!== false`) | stahování skills | `src/main.js:2142` «if (settings.remoteSkills === false» |
+| `settings.remoteSkills` | nastavení | zapnuto (`!== false`) | stahování skills | `src/main.js:2149` «if (settings.remoteSkills === false» |
 | `settings.customPresets` | nastavení | prázdné | vlastní presety | `src/main.js:1593` «customPresets: settings.customPresets, // vlastní presety už» |
-| `o.guard`, `o.commands`, `o.dcp`, `o.method`, `o.agentTips`, `o.codemode` | volby `writeConfig` | nejsou předány, tedy zapnuto | viz sekce 5 a 6 | `src/opencode.js:944` «applyGuard(cfg, o.guard !== false, o.builtinFree === true ?», `src/opencode.js:952` «applyCommands(cfg, o.commands !== false, { guard: o.guard !=», `src/opencode.js:953` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0», `src/opencode.js:946` «applyCodeMode(cfg, o.guard !== false && o.codemode !== false», `src/opencode.js:964` «if (o.agentTips !== false) {» |
+| `o.guard`, `o.commands`, `o.dcp`, `o.method`, `o.agentTips`, `o.codemode` | volby `writeConfig` | nejsou předány, tedy zapnuto | viz sekce 5 a 6 | `src/opencode.js:949` «applyGuard(cfg, o.guard !== false, o.builtinFree === true ?», `src/opencode.js:957` «applyCommands(cfg, o.commands !== false, { guard: o.guard !=», `src/opencode.js:958` «applyDcp(cfg, o.dcp === true && process.env.CZEK_DCP !== '0», `src/opencode.js:951` «applyCodeMode(cfg, o.guard !== false && o.codemode !== false», `src/opencode.js:969` «if (o.agentTips !== false) {» |
 
 Poznámka k vypínačům: `writeConfig` v režimu OmniRoute nedostává `guard`, `commands`, `dcp`, `method`, `agentTips`, `codemode`, takže jsou vždy zapnuté, pokud v kódu není jiná cesta. Nastavení uživatele je v `settings` a pro tyto volby se nepředává.
 
@@ -591,22 +591,22 @@ Poznámka k vypínačům: `writeConfig` v režimu OmniRoute nedostává `guard`,
 | `KEEP_RECENT` | 6000 | tokeny | `preserve_recent_tokens` | `src/opencode.js:45` «const KEEP_RECENT = 6000;» |
 | `SMALL_MODEL` | `opencode-omniroute/zdarma-low` | id | `small_model` | `src/opencode.js:47` «const SMALL_MODEL = 'opencode-omniroute/zdarma-low';» |
 | `DEFAULT_MODEL` | `opencode-omniroute/zdarma-max` | id | výchozí `model` | `src/opencode.js:50` «const DEFAULT_MODEL = 'opencode-omniroute/zdarma-max';» |
-| `PROVEN_VISIBLE` | 8 | modely | počet ověřených modelů ve výchozím výběru | `src/opencode.js:269` «const PROVEN_VISIBLE = 8;» |
-| `ZEN_CHUNK_MS` | 60000 | ms | `chunkTimeout` vestavěného Zen | `src/opencode.js:669` «const ZEN_CHUNK_MS = 60000;» |
-| `chunkTimeout` záložního `zdarma` | 600000 | ms | limit mezi kusy streamu | `src/opencode.js:296` «chunkTimeout: 600000,» |
-| `timeout` záložního `zdarma` | false | | bez limitu celkem | `src/opencode.js:295` «timeout: false, // lokální modely a AI Horde umí generovat d» |
-| výstup tierů | 16000 (`COMBO_OUTPUT`), unfiltered 2048 | tokeny | `limit.output` | `src/opencode.js:243` «limit: { context: ctx, output: t.id === 'unfiltered' ? 2048» |
-| `auto` v záložním režimu | 96000 / 16000 | tokeny | `limit` | `src/opencode.js:301` «auto: { name: I18N.t('tier.auto')» |
-| kontext jednotlivého modelu bez údaje | 32000 | tokeny | `knownContext(m) || 32000` | `src/opencode.js:219` «const ctx = Math.min(knownContext(m) || 32000, 1000000);» |
-| strop kontextu jednotlivého modelu | 1000000 | tokeny | | `src/opencode.js:219` «const ctx = Math.min(knownContext(m)» |
-| výstup jednotlivého modelu | min(8192, max(1024, ctx/4)) | tokeny | záloha | `src/opencode.js:223` «limit: { context: ctx, output: claude55Out(m.id)» |
-| `DCP` | `@tarquinen/opencode-dcp@3.2.0` | verze | plugin | `src/opencode.js:609` «const DCP = '@tarquinen/opencode-dcp@3.2.0';» |
-| `reviewer.steps` | 12 | kroky | | `src/opencode.js:637` «reviewer: { mode: 'subagent', description: 'Independent revi» |
+| `PROVEN_VISIBLE` | 8 | modely | počet ověřených modelů ve výchozím výběru | `src/opencode.js:274` «const PROVEN_VISIBLE = 8;» |
+| `ZEN_CHUNK_MS` | 60000 | ms | `chunkTimeout` vestavěného Zen | `src/opencode.js:674` «const ZEN_CHUNK_MS = 60000;» |
+| `chunkTimeout` záložního `zdarma` | 600000 | ms | limit mezi kusy streamu | `src/opencode.js:301` «chunkTimeout: 600000,» |
+| `timeout` záložního `zdarma` | false | | bez limitu celkem | `src/opencode.js:300` «timeout: false, // lokální modely a AI Horde umí generovat d» |
+| výstup tierů | 16000 (`COMBO_OUTPUT`), unfiltered 2048 | tokeny | `limit.output` | `src/opencode.js:248` «limit: { context: ctx, output: t.id === 'unfiltered' ? 2048» |
+| `auto` v záložním režimu | 96000 / 16000 | tokeny | `limit` | `src/opencode.js:306` «auto: { name: I18N.t('tier.auto')» |
+| kontext jednotlivého modelu bez údaje | 32000 | tokeny | `knownContext(m) || 32000` | `src/opencode.js:224` «const ctx = Math.min(knownContext(m) || 32000, 1000000);» |
+| strop kontextu jednotlivého modelu | 1000000 | tokeny | | `src/opencode.js:224` «const ctx = Math.min(knownContext(m)» |
+| výstup jednotlivého modelu | min(8192, max(1024, ctx/4)) | tokeny | záloha | `src/opencode.js:228` «limit: { context: ctx, output: claude55Out(m.id)» |
+| `DCP` | `@tarquinen/opencode-dcp@3.2.0` | verze | plugin | `src/opencode.js:614` «const DCP = '@tarquinen/opencode-dcp@3.2.0';» |
+| `reviewer.steps` | 12 | kroky | | `src/opencode.js:642` «reviewer: { mode: 'subagent', description: 'Independent revi» |
 | `MAX_FILES` | 8000 | soubory | práh vypnutí snímků | `src/guard/big-dir.cjs:13` «const MAX_FILES = 8000;» |
 | aktivní tiery | 5 | tiery | nejvýš v záložním režimu | `src/tiers.js:128` «slice(0, 5)» |
 | `MAX_AGE_DAYS` / `MIN_RATE` / `SLOW_S` | 45 / 0,5 / 600 | dny / podíl / s | měření pro `visibleModels` | `src/evidence.js:5` «const MAX_AGE_DAYS = 45;» |
-| plán vlastního presetu | 3000 / 180000 / 2 | tokeny / ms / pokusy | `presets:generate` | `src/main.js:2588` «async function modelChat» |
-| platnost `pending` výběru | 15 × 60000 | ms | extras a učitel | `src/main.js:2452` «Date.now() - p.at < 15 * 60e3» |
+| plán vlastního presetu | 3000 / 180000 / 2 | tokeny / ms / pokusy | `presets:generate` | `src/main.js:2595` «async function modelChat» |
+| platnost `pending` výběru | 15 × 60000 | ms | extras a učitel | `src/main.js:2459` «Date.now() - p.at < 15 * 60e3» |
 | `WAIT_MS` (účty) | 10 × 60000 | ms | čekání na přihlášení | `src/ocAccounts.js:13` «const WAIT_MS = 10 * 60000;» |
 | `PORT` (Framer) | 19877 | port | callback | `src/framerMcp.js:14` «const PORT = Number(process.env.CZEK_FRAMER_PORT) || 19877;» |
 | `WAIT_MS` (Framer) | 10 × 60e3 | ms | | `src/framerMcp.js:17` «const WAIT_MS = 10 * 60e3;» |
@@ -617,22 +617,22 @@ Poznámka k vypínačům: `writeConfig` v režimu OmniRoute nedostává `guard`,
 | pauza před restartem | 400 | ms | | `src/opencodeServer.js:140` «await new Promise((r) => setTimeout(r, 400));» |
 | pokusy při `database is locked` | 4 | pokusy | | `src/opencodeServer.js:122` «if (attempt < 4 &&» |
 | pauza při `database is locked` | 3000 | ms | | `src/opencodeServer.js:122` «if (attempt < 4 && /database is locked/i.test(tail)) { await» |
-| port serveru | 4096 | port | výchozí | `src/main.js:1992` «const url = await ocServer.start(Number(process.env.ZDARMA_O» |
+| port serveru | 4096 | port | výchozí | `src/main.js:1999` «const url = await ocServer.start(Number(process.env.ZDARMA_O» |
 | effort podle `lessons.json` | low | úroveň | `glm-5.3-flash`, `glm-4.7-flash`, `glm-4.5-flash` | `src/lessons.json:18` «"glm-5.3-flash": "low",» |
-| limit vlastního presetu | 12000 | znaky | plán | `src/opencode.js:769` «plan: p.plan.trim().slice(0, 12000)» |
-| limit počtu vlastních presetů | 24 | presety | | `src/opencode.js:765` «.slice(0, 24)» |
-| limit počtu skills vlastního presetu | 12 | skills | | `src/opencode.js:769` «skills: (Array.isArray(p.skills) ? p.skills : []).filter((x)» |
-| limit popisu presetu | 160 | znaky | | `src/opencode.js:767` «name: String(p.name» |
+| limit vlastního presetu | 12000 | znaky | plán | `src/opencode.js:774` «plan: p.plan.trim().slice(0, 12000)» |
+| limit počtu vlastních presetů | 24 | presety | | `src/opencode.js:770` «.slice(0, 24)» |
+| limit počtu skills vlastního presetu | 12 | skills | | `src/opencode.js:774` «skills: (Array.isArray(p.skills) ? p.skills : []).filter((x)» |
+| limit popisu presetu | 160 | znaky | | `src/opencode.js:772` «name: String(p.name» |
 | stahování FigCraftu | 10 × 60e3 | ms | | `src/figcraft.js:52` «const r = await fetch(o.url» |
 
 ## 16. Dodatky k zápisu presetů a efektu
 
-- `applyPresets` z `src/opencode.js:788` «function applyPresets(cfg, on, available = null, custom = []» vrací seznam zapsaných agentů a je volaný jednou za zápis.
-- `writeExtrasState` (`src/opencode.js:816` «function writeExtrasState(state, on = true) {») zapíše nebo smaže `preset-extras.json` podle `sessions` a `pending`. Kombinace presetů se ukládají po relacích (`src/opencode.js:820` «const sessions = Object.fromEntries(Object.entries(state?.se»).
+- `applyPresets` z `src/opencode.js:793` «function applyPresets(cfg, on, available = null, custom = []» vrací seznam zapsaných agentů a je volaný jednou za zápis.
+- `writeExtrasState` (`src/opencode.js:821` «function writeExtrasState(state, on = true) {») zapíše nebo smaže `preset-extras.json` podle `sessions` a `pending`. Kombinace presetů se ukládají po relacích (`src/opencode.js:825` «const sessions = Object.fromEntries(Object.entries(state?.se»).
 
 ## 17. Legacy agent (agent.js, tools.js)
 
-- `src/agent.js` definuje třídu `Agent` (`src/agent.js:487` «class Agent {») a `ModelRegistry`. `src/main.js:911` «const agent = new Agent(registry, () => settings);» vytvoří instanci `agent`. Volá ji IPC `agent:send` (`src/main.js:3801` «ipcMain.handle('agent:send', async (_e, { sessionId, newId,»), které spustí `agent.run` (`src/main.js:3834` «await agent.run({ session, text, model, mode, unfiltered: !!»). Pracuje s vlastní smyčkou modelu, zprávy jdou do IPC kanálu `agent:event`.
+- `src/agent.js` definuje třídu `Agent` (`src/agent.js:487` «class Agent {») a `ModelRegistry`. `src/main.js:911` «const agent = new Agent(registry, () => settings);» vytvoří instanci `agent`. Volá ji IPC `agent:send` (`src/main.js:3808` «ipcMain.handle('agent:send', async (_e, { sessionId, newId,»), které spustí `agent.run` (`src/main.js:3841` «await agent.run({ session, text, model, mode, unfiltered: !!»). Pracuje s vlastní smyčkou modelu, zprávy jdou do IPC kanálu `agent:event`.
 - Nástroje z `src/tools.js:16` «const TOOL_DEFS = [» (`TOOL_DEFS`): `read_file` (`src/tools.js:18` «name: 'read_file',»), `write_file` (`src/tools.js:32` «name: 'write_file',»), `edit_file` (`src/tools.js:42` «name: 'edit_file',»), `list_dir` (`src/tools.js:57` «name: 'list_dir',»), `glob` (`src/tools.js:63` «name: 'glob',»), `grep` (`src/tools.js:69` «name: 'grep',»), `run_command` (`src/tools.js:84` «name: 'run_command',»), `fetch_url` (`src/tools.js:99` «name: 'fetch_url',»).
 - Do `opencode.json` a do souborů pokynů se `agent.js` ani `tools.js` nepropisují. Systémový prompt `systemPrompt` (`src/agent.js:255` «function systemPrompt({ cwd, model, textMode, unfiltered, pr») patří této smyčce.
 - Renderer ji volá z původního chatu (`src/renderer/app.js:800` «r = await window.api.send(»). Ten se zobrazí jen s hashem `#chat` (`src/renderer/app.js:62` «if (location.hash === '#chat') {»); `openMain` takové okno vytvoří, když se okno OpenCode nepodaří otevřít (`createWindow('chat')`). Systémový prompt této smyčky obsahuje i text `COACHING` (`src/agent.js:260` «${COACHING}»).

@@ -57,6 +57,20 @@ async function heal(base, dir, providerID, o = {}) {
   }
 }
 
+const RESCUE_MS = 15 * 60000;
+/**
+ * Obnovení složky nepomohlo `fails`× po sobě: co dál. Bez modelů se v okně nedá nic dělat a pomůže jen nový proces OpenCode
+ * (server si pamatuje nepovedené načtení pluginu). Poprvé za čtvrt hodiny ho proto appka restartuje sama, pokud uživatel nemá
+ * rozepsanou zprávu; jinak a podruhé jen nabídne nastavení. 24. 12. 2026: samotná nabídka se objevila 34× a okno bylo 4 hodiny
+ * bez modelů.
+ * @returns {'restart'|'offer'|null}
+ */
+function rescue({ fails, past = [], now = Date.now(), ready, typed }) {
+  if (fails < 3 || !ready) return null;
+  const recent = past.filter((t) => now - t < RESCUE_MS).length;
+  return recent === 0 && !typed ? 'restart' : recent < 2 ? 'offer' : null;
+}
+
 /** Složka projektu z adresy webu OpenCode (první část cesty = base64url složky), nebo null. */
 function dirFromUrl(u) {
   try {
@@ -76,4 +90,4 @@ const providerOf = (model) => (typeof model === 'string' && model.includes('/') 
 const stateText = (r) => (r && r.ok ? `ok ${r.models}` : `bez modelů${r && r.error ? ' (' + r.error + ')' : ''}`);
 const stateKey = (r) => (r && r.ok ? `ok ${r.models}` : 'bez modelů');
 
-module.exports = { heal, modelsIn, dirFromUrl, providerOf, stateText, stateKey };
+module.exports = { heal, modelsIn, dirFromUrl, providerOf, stateText, stateKey, rescue };

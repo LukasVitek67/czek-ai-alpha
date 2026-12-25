@@ -2,7 +2,7 @@
 
 Plugin `CzekGuard` (`src/guard/index.mjs`) je hook-plugin OpenCode 1.19.5. Před každým voláním nástroje (`tool.execute.before`) může upravit argumenty, přepsat příkaz nebo volání zablokovat výjimkou. Po úspěšném volání (`tool.execute.after`) může zkrátit výstup, připsat poznámku pro model nebo nahradit výstup odkazem; neúspěšná volání zachytí hook `event`. Před krokem modelu (`experimental.chat.messages.transform`) doplní tip k neúspěšnému editu a zapamatuje si, co model v historii vidí. Zásahy tvoří moduly v `src/guard/`; z vnějších závislostí používají `@opencode-ai/plugin` se `zod`, `rg`, `git`, kompilátory a Git Bash.
 
-Vstup: volání nástroje od modelu (`input.tool`, `input.sessionID`, `input.callID`, `output.args`), výstup nástroje (`output.output`, `output.metadata`), historie zpráv (`output.messages`), `opts` pluginu a proměnné prostředí `CZEK_*`. czek-ai předává pluginu z voleb jen `zenTiers` a `zenTierAliases` (`src/opencode.js:685` «list.push(zenTiers?.length ? [entry,»), takže všechny volby `opts.*` v této kapitole mají v czek-ai výchozí hodnotu.
+Vstup: volání nástroje od modelu (`input.tool`, `input.sessionID`, `input.callID`, `output.args`), výstup nástroje (`output.output`, `output.metadata`), historie zpráv (`output.messages`), `opts` pluginu a proměnné prostředí `CZEK_*`. czek-ai předává pluginu z voleb jen `zenTiers` a `zenTierAliases` (`src/opencode.js:690` «list.push(zenTiers?.length ? [entry,»), takže všechny volby `opts.*` v této kapitole mají v czek-ai výchozí hodnotu.
 
 Výstup: upravené `output.args`, vyhozená výjimka (volání se neprovede a model dostane text jako chybu nástroje), upravený `output.output`, upravená historie zpráv a soubory `.czek/zaloha/*`, `<tmp>/czek-out/out-*.log`, `<tmp>/czek-run/*`.
 

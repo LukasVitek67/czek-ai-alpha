@@ -12,6 +12,10 @@ const { spawn, execFileSync } = require('child_process');
 const { findOpencode, serveEnv } = require('../src/opencodeServer');
 const ocWatch = require('../src/ocWatch');
 
+{ // obnovení složky nepomohlo: poprvé restart OpenCode, s rozepsanou zprávou nebo podruhé jen nabídka, potřetí za čtvrt hodiny nic
+  const r = (o) => ocWatch.rescue({ fails: 3, ready: true, typed: false, past: [], now: 1e9, ...o });
+  assert.deepStrictEqual([r({}), r({ typed: true }), r({ past: [1e9 - 60000] }), r({ past: [1e9 - 60000, 1e9 - 120000] }), r({ past: [1e9 - 16 * 60000] }), r({ fails: 2 }), r({ ready: false })], ['restart', 'offer', 'offer', null, 'restart', null, null]);
+}
 (async () => {
   const pluginSrc = require('../src/omniroute').findPlugin();
   if (!pluginSrc) { console.log('oc-watch SKIP (OmniRoute plugin není nainstalovaný)'); return; }
@@ -40,6 +44,11 @@ const ocWatch = require('../src/ocWatch');
   const oc = require('../src/opencode');
   oc.writeConfig(0, [], { omniUrl, omniKey: 'test-key', pluginSrc, snapshotOff: true, dcp: false, guard: false });
   const cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
+  // Skutečné nastavení má vždycky i jiné poskytovatele. Objekt provider pak OpenCode drží v paměti pro všechny složky: plugin do
+  // něj zapsal prázdný seznam, příště ho pokládal za nastavený uživatelem a modely už nenačetl (24. 12. 2026: 1718 marných
+  // načtení za 4 hodiny, pomohl jen restart appky). Bez tohoto řádku test chybu neukázal.
+  cfg.provider = { ...cfg.provider, opencode: { ...(cfg.provider?.opencode || {}), options: { timeout: 60000 } } };
+  fs.writeFileSync(oc.CONFIG_FILE(), JSON.stringify(cfg, null, 2));
   const providerID = ocWatch.providerOf(cfg.model);
   assert.strictEqual(providerID, 'opencode-omniroute');
 

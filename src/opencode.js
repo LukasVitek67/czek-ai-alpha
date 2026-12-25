@@ -139,6 +139,11 @@ const PLUGIN_PATCHES = () => [
   ['no-sync-tool', /config: configWithSyncCommand,\s*tool: \{\s*omniroute_sync_models: syncTool\s*\}/, 'config: baseConfigHook'],
   // Gemini: ze schémat se maže klíč `ref` (odkaz ve schématu), ale i PARAMETR jménem ref → nástroj browser neměl čím ukázat na prvek
   ['gemini-ref', '    if (GEMINI_SCHEMA_KEYS_TO_REMOVE.has(key)) {\n      delete schema[key];', '    if (GEMINI_SCHEMA_KEYS_TO_REMOVE.has(key) && !(key === "ref" && isRecord2(schema[key]))) {\n      delete schema[key];'],
+  // Seznam modelů patří jedné složce. OpenCode drží načtené nastavení v paměti a objekt `provider` z něj dává všem složkám
+  // společný; plugin do něj zapisoval, takže první nepovedený (prázdný) seznam zůstal napořád: příště ho pokládal za nastavený
+  // uživatelem („already set by user“) a modely už nenačetl ani po obnovení složky. 24. 12. 2026: 1718 marných obnovení za
+  // 4 hodiny, pomohl jen restart appky. Plugin teď pracuje s vlastní kopií.
+  ['own-provider', '    const existingProviders = input2.provider;\n', '    /*czek-own-provider*/ if (input2.provider) input2.provider = { ...input2.provider };\n    const existingProviders = input2.provider;\n'],
   // Uložený seznam modelů nepřepsat horším: když OmniRoute zrovna neodpoví na combo, další start by neměl tiery zdarma-*
   ['keep-snapshot', '    const file2 = diskSnapshotPath(providerId);\n    await mkdir(', () => `    const file2 = diskSnapshotPath(providerId);
     if (!entry.rawModels?.length) return;

@@ -569,7 +569,7 @@ Algoritmus (`oc:packages/opencode/src/session/compaction.ts:283` «let total = 0
 
 ### 10.4 Co nastavuje czek-ai
 
-czek-ai do konfigurace zapisuje `compaction: {auto: true, prune: true, preserve_recent_tokens: 6000}`, pokud uživatel vlastní nastavení nemá (`src/opencode.js:953` «cfg.compaction = { auto: true, prune: true, preserve_recent_tokens: KEEP_RECENT };», `src/opencode.js:45` «const KEEP_RECENT = 6000;»). Prune je tedy v czek-ai zapnutý a ocas má rozpočet 6000 tokenů. Vedle toho přidává plugin `@tarquinen/opencode-dcp@3.2.0` (`src/opencode.js:623` «const DCP = '@tarquinen/opencode-dcp@3.2.0';»), jehož vnitřek tato kapitola nepopisuje. Podrobně `02-konfigurace.md`.
+czek-ai do konfigurace zapisuje `compaction: {auto: true, prune: true, preserve_recent_tokens: 6000}`, pokud uživatel vlastní nastavení nemá (`src/opencode.js:976` «cfg.compaction = { auto: true, prune: true, preserve_recent_tokens: KEEP_RECENT };», `src/opencode.js:45` «const KEEP_RECENT = 6000;»). Prune je tedy v czek-ai zapnutý a ocas má rozpočet 6000 tokenů. Vedle toho přidává plugin `@tarquinen/opencode-dcp@3.2.0` (`src/opencode.js:623` «const DCP = '@tarquinen/opencode-dcp@3.2.0';»), jehož vnitřek tato kapitola nepopisuje. Podrobně `02-konfigurace.md`.
 
 ## 11. Titulek a souhrn
 
@@ -802,7 +802,7 @@ Do not continue the conversation. Do not respond to any questions in the convers
 | `OPENCODE_EXPERIMENTAL_NATIVE_LLM` | env | vypnuto | nativní runtime místo AI SDK | `oc:packages/opencode/src/effect/runtime-flags.ts:54` «experimentalNativeLlm: bool("OPENCODE_EXPERIMENTAL_NATIVE_LLM"),» |
 | `OPENCODE_EXPERIMENTAL_PLAN_MODE` | env | dle `OPENCODE_EXPERIMENTAL` | připomínky plánu jako uložené části | `oc:packages/opencode/src/effect/runtime-flags.ts:47` «experimentalPlanMode: enabledByExperimental("OPENCODE_EXPERIMENTAL_PLAN_MODE"),» |
 | `OPENCODE_CLIENT` | env | `cli` | hlavička `x-opencode-client` | `oc:packages/opencode/src/effect/runtime-flags.ts:56` «client: Config.string("OPENCODE_CLIENT").pipe(Config.withDefault("cli")),» |
-| `CZEK_DCP` | env | zapnuto | `0` = nepřidá se plugin DCP | `src/opencode.js:967` «process.env.CZEK_DCP !== '0'» |
+| `CZEK_DCP` | env | zapnuto | `0` = nepřidá se plugin DCP | `src/opencode.js:990` «process.env.CZEK_DCP !== '0'» |
 | `CZEK_READ_MANY` | env | zapnuto | `0` vypne `read_many` a počítadla čtení | `src/guard/index.mjs:428` «process.env.CZEK_READ_MANY !== '0'» |
 | `CZEK_SAME_OUTPUT` | env | zapnuto | `0` vypne sledování shodných výstupů | `src/guard/index.mjs:424` «process.env.CZEK_SAME_OUTPUT !== '0'» |
 | `CZEK_BLIND_WRITE` | env | zapnuto | `0` vypne ochranu přepisu neviděného souboru | `src/guard/index.mjs:425` «process.env.CZEK_BLIND_WRITE !== '0'» |

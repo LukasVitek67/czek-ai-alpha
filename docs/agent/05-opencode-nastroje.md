@@ -465,7 +465,7 @@ Nabízí-li některý server zdroje, přibudou nástroje `list_mcp_resources`, `
 
 Úpravy nástrojů `write`, `edit` a `apply_patch` snímky nevolají; snímek zachytí změny až zpracovatel relace.
 
-czek-ai snímky vypíná, když je domovská složka (nebo něco nad ní) git repozitář, když projekt obsahuje vnořené repozitáře (do hloubky 2), nebo když má víc než 8000 neuložených souborů (`src/guard/big-dir.cjs:13` «const MAX_FILES = 8000;»). Dělá to zápisem `snapshot: false` do konfigurace (`src/opencode.js:957` «applySnapshot(cfg, o.snapshotOff») a hookem `config` v czek-guard pro každou otevřenou složku (`src/guard/index.mjs:514` «config: async (cfg) => { try { if (noSnapshot»).
+czek-ai snímky vypíná, když je domovská složka (nebo něco nad ní) git repozitář, když projekt obsahuje vnořené repozitáře (do hloubky 2), nebo když má víc než 8000 neuložených souborů (`src/guard/big-dir.cjs:13` «const MAX_FILES = 8000;»). Dělá to zápisem `snapshot: false` do konfigurace (`src/opencode.js:980` «applySnapshot(cfg, o.snapshotOff») a hookem `config` v czek-guard pro každou otevřenou složku (`src/guard/index.mjs:514` «config: async (cfg) => { try { if (noSnapshot»).
 
 ## 21. Formátování po úpravě (`format/`)
 
@@ -524,11 +524,11 @@ Zapíná se `applyFullAuto(cfg, !!o.fullAuto, o.todo === true)` (`src/opencode.j
 ### 23.2 Seznam úkolů a nástroje vypnuté v konfiguraci
 
 - `todowrite`: `applyTodo` nastaví `tools.todowrite = false`, pokud není `o.todo === true` (`src/opencode.js:634` «function applyTodo(cfg, on)», `src/opencode.js:636` «else t.todowrite = false;»). Klíč `tools` se převede na oprávnění `deny` (kapitola 2.3), takže se nástroj do požadavku na model neposílá.
-- `omniroute_sync_models: false` (`src/opencode.js:918` «omniroute_sync_models: false»). Nástroj z pluginu OmniRoute se tím vypne.
+- `omniroute_sync_models: false` (`src/opencode.js:941` «omniroute_sync_models: false»). Nástroj z pluginu OmniRoute se tím vypne.
 
 ### 23.3 Kontroloví subagenti
 
-`reviewerAgents` (`src/opencode.js:646` «function reviewerAgents(strong, alt)») vytvoří `reviewer` a `reviewer-alt` s režimem `subagent`, `steps: 12` a oprávněními `edit: deny`, `write: deny`, `bash: allow` (`src/opencode.js:649` «const permission = { edit: 'deny', write: 'deny'»). Prompt začíná `You are a strict, independent code reviewer.` a výsledek má být `PASS`, nebo `FAIL` s číslovaným seznamem. Zapíná se, pokud `o.reviewer !== false` (`src/opencode.js:917` «applyReviewers(cfg, o.reviewer !== false»); modely: výchozí a `opencode-omniroute/zdarma-high`.
+`reviewerAgents` (`src/opencode.js:646` «function reviewerAgents(strong, alt)») vytvoří `reviewer` a `reviewer-alt` s režimem `subagent`, `steps: 12` a oprávněními `edit: deny`, `write: deny`, `bash: allow` (`src/opencode.js:649` «const permission = { edit: 'deny', write: 'deny'»). Prompt začíná `You are a strict, independent code reviewer.` a výsledek má být `PASS`, nebo `FAIL` s číslovaným seznamem. Zapíná se, pokud `o.reviewer !== false` (`src/opencode.js:940` «applyReviewers(cfg, o.reviewer !== false»); modely: výchozí a `opencode-omniroute/zdarma-high`.
 
 ### 23.4 Hooky czek-guard
 
@@ -648,8 +648,8 @@ Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního vol
 | `CZEK_EDIT_FIX=0` | zapnuto | vypne opravu `oldString` (czek-guard) | `src/guard/index.mjs:800` «process.env.CZEK_EDIT_FIX !== '0'» |
 | `CZEK_SAME_OUTPUT=0` | zapnuto | vypne zkrácení opakovaného výstupu | `src/guard/index.mjs:424` «process.env.CZEK_SAME_OUTPUT !== '0'» |
 | `CZEK_BLIND_WRITE=0` | zapnuto | vypne hlídání zápisů do neviděných souborů | `src/guard/index.mjs:425` «process.env.CZEK_BLIND_WRITE !== '0'» |
-| `ZDARMA_TOOL_DESC=0` | zapnuto | vypne zkrácené popisy nástrojů | `src/guard/tooldesc.mjs:130` «ZDARMA_TOOL_DESC === '0'» |
-| `ZDARMA_TOOL_SCHEMA=0` | zapnuto | vypne odstranění schématu | `src/guard/tooldesc.mjs:129` «ZDARMA_TOOL_SCHEMA !== '0'» |
+| `ZDARMA_TOOL_DESC=0` | zapnuto | vypne zkrácené popisy nástrojů | `src/guard/tooldesc.mjs:135` «ZDARMA_TOOL_DESC === '0'» |
+| `ZDARMA_TOOL_SCHEMA=0` | zapnuto | vypne odstranění schématu | `src/guard/tooldesc.mjs:134` «ZDARMA_TOOL_SCHEMA !== '0'» |
 | `CZEK_DESIGN_URL` | nenastaveno | zapne nástroj `design` | `src/guard/index.mjs:456` «opts.design !== false && (process.env.CZEK_DESIGN_URL» |
 | `CZEK_BROWSER_URL` | nenastaveno | zapne `browser` a `browser_js` | `src/guard/index.mjs:480` «opts.browser !== false && (process.env.CZEK_BROWSER_URL» |
 | `CZEK_WEBAIL_URL` | nenastaveno | zapne `web_ai` | `src/guard/index.mjs:492` «opts.webai !== false && (process.env.CZEK_WEBAIL_URL» |

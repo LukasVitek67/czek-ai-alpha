@@ -220,7 +220,7 @@ Pozice zásahů: položky 2–3 a 5 (`stripKit`) upravují text uvnitř existuj�
 - `OFF_BLOCK` (476 znaků, `src/guard/teacher.mjs:69` «export const OFF_BLOCK = '# Teacher\'s rules: OFF\»): začíná `# Teacher's rules: OFF`, končí `Work normally by the user's requests.`.
 - `CLAUDE_55_PROFILE` (1457 znaků, `src/guard/claude55.mjs:57` «export const CLAUDE_55_PROFILE = `# Claude 5.5+ pr»): začíná `# Claude 5.5+ profile (czek-ai)`, končí `preserve everything that is not marked for change.`. Má 10 odrážek: jasná gramatika a stručnost; před prvním voláním nástroje jedna věta o plánu, průběžně jen důležité, závěr začíná výsledkem; testy změněného jednou, celá sada jednou na konci, bez benchmarků a opakování; dodat v zadaném rozsahu, ptát se jen když by výklady vedly k jiné práci, ostatní zlepšení jen vyjmenovat; myslet samostatně; subagent jen pro velké nezávislé úkoly, ne pro kontrolu; přednost vestavěných read/edit/glob/grep před `cat`, `sed`, `head`, `tail`, `grep` a paralelní dávky; po nalezení příčiny hned upravit a jednou cíleně ověřit; přiložené snímky a náčrty číst přímo a při změně požadavků zachovat neoznačené.
 - `stripLegacyForClaude55` (jen modely Claude 5.5+, `src/guard/claude55.mjs:34` «export function stripLegacyForClaude55(text)»):
-  1. Blok od `# Caveman mode: ON by default in czek-ai` po první další řádek začínající jedním `#` a mezerou, jinak po konec řetězce (`src/guard/claude55.mjs:42` «const next = out.replace(/#»). Nadpisy `##` blok neukončují. Caveman je v `instructions` přidán jako poslední (`src/opencode.js:1022` «list.push(cave);») a jeho tělo další nadpis `# ` nemá, takže se s ním z jediného systémového řetězce smaže i všechno za ním, co takový řádek neobsahuje: MCP instrukce, seznam skills a `user.system`.
+  1. Blok od `# Caveman mode: ON by default in czek-ai` po první další řádek začínající jedním `#` a mezerou, jinak po konec řetězce (`src/guard/claude55.mjs:42` «const next = out.replace(/#»). Nadpisy `##` blok neukončují. Caveman je v `instructions` přidán jako poslední (`src/opencode.js:1045` «list.push(cave);») a jeho tělo další nadpis `# ` nemá, takže se s ním z jediného systémového řetězce smaže i všechno za ním, co takový řádek neobsahuje: MCP instrukce, seznam skills a `user.system`.
   2. Každý řádek celého řetězce (i z instrukcí projektu a uživatele), který odpovídá některému vzoru `LEGACY_LINE_PATTERNS`, se vypustí.
   3. Konce řádků se sjednotí na `\n`, tři a víc prázdných řádků na dva a text se ořízne. Položka se přepíše, jen když se něco odstranilo.
 - Poznámka o původu `originNote` (`src/guard/origin.mjs:10` «return [»): `NOTE: earlier messages of this conversation were made on ANOTHER computer ("<jméno>", id <id>, <platforma>). You are now on "<zde>" (id <id>). The project folder there was <cesta>. Files, paths, installed programs and running processes mentioned earlier may not exist here. Check before you rely on them.` (cesta jen pokud je známa). Vrací se jen když se `device.id` liší od `CZEK_DEVICE_ID`.
@@ -245,7 +245,7 @@ Pozice zásahů: položky 2–3 a 5 (`stripKit`) upravují text uvnitř existuj�
 
 ## 7. `tool.definition`
 
-`toolDescHook(input, output)` (`src/guard/tooldesc.mjs:127` «export function toolDescHook(input, output) {»):
+`toolDescHook(input, output)` (`src/guard/tooldesc.mjs:129` «export function toolDescHook(input, output) {»):
 1. Pokud `ZDARMA_TOOL_SCHEMA !== '0'`, odstraní se klíč `$schema` z `output.parameters` a `output.jsonSchema` (`stripSchema`, `tooldesc.mjs:112–121`).
 2. Pokud `ZDARMA_TOOL_DESC === '0'` nebo `description` není řetězec, konec.
 3. `s = SHORT[input.toolID]`. Pokud neexistuje, nebo `description` nezačíná `s.marker` (doslovná první věta OpenCode), konec. Popis se tak nahradí jen tehdy, když OpenCode neměnil text.
@@ -271,7 +271,7 @@ Nahrazené nástroje a délky nového textu (znaky):
 
 Texty do 700 znaků jsou doslova v kapitole 16.4. Text `bash` obsahuje výzvu `Git: commit/amend/push/PR only when explicitly requested.` a přesměrování `workdir` místo `cd dir && cmd`. Text `read` obsahuje `Lines longer than 2000 characters are truncated.`. Text `task` obsahuje `Do NOT use it when:`.
 
-Kompletní texty jsou ve `SHORT` (`src/guard/tooldesc.mjs:9` «const SHORT = {»).
+Kompletní texty jsou ve `SHORT` (`src/guard/tooldesc.mjs:11` «const SHORT = {»).
 
 ---
 
@@ -668,8 +668,8 @@ Popis je podle kódu. Předpona = části dotazu, které se posílají beze změ
 | Proměnná / volba | Výchozí | Co vypne | Kotva |
 |---|---|---|---|
 | `ZDARMA_BASE_PROMPT=0` | zapnuto | zkrácení základního promptu OpenCode | `src/guard/baseprompt.mjs:85` «ZDARMA_BASE_PROMPT === '0'» |
-| `ZDARMA_TOOL_DESC=0` | zapnuto | zkrácení popisů nástrojů | `src/guard/tooldesc.mjs:130` «process.env.ZDARMA_TOOL_DESC === '0'» |
-| `ZDARMA_TOOL_SCHEMA=0` | zapnuto | odstranění `$schema` | `src/guard/tooldesc.mjs:129` «process.env.ZDARMA_TOOL_SCHEMA !== '0'» |
+| `ZDARMA_TOOL_DESC=0` | zapnuto | zkrácení popisů nástrojů | `src/guard/tooldesc.mjs:135` «process.env.ZDARMA_TOOL_DESC === '0'» |
+| `ZDARMA_TOOL_SCHEMA=0` | zapnuto | odstranění `$schema` | `src/guard/tooldesc.mjs:134` «process.env.ZDARMA_TOOL_SCHEMA !== '0'» |
 | `ZDARMA_SKILL_LIST=full` | name-only | úprava seznamu skills (`full` = původní) | `src/guard/skilllist.mjs:78` «process.env.ZDARMA_SKILL_LIST === 'full'» |
 | `ZDARMA_SKILL_LIST=desc` | name-only | přidá popis skillu zkrácený na 60 znaků | `src/guard/skilllist.mjs:95` «const withDesc = process.env.ZDARMA_SKILL_LIST» |
 | `CZEK_TOOLGATE=0` | zapnuto | skupiny nástrojů (vše dostupné) | `src/guard/toolgate.mjs:56` «process.env.CZEK_TOOLGATE === '0'» |
@@ -954,7 +954,7 @@ czek-guard: <n> messages in a row with a single edit. If you already know the ne
 
 ### 16.4 Krátké popisy nástrojů (do 700 znaků)
 
-**edit** (700 znaků, `src/guard/tooldesc.mjs:54` «marker: 'Performs exact string replaceme»)
+**edit** (700 znaků, `src/guard/tooldesc.mjs:56` «marker: 'Performs exact string replaceme»)
 
 ```text
 Performs exact string replacements in files.
@@ -965,7 +965,7 @@ Performs exact string replacements in files.
 - The edit FAILS when `oldString` is not found ("oldString not found in content"), or when it matches multiple times ("Found multiple matches for oldString") — then add surrounding lines to make the match unique, or use `replaceAll` (also for renaming a string across the file).
 ```
 
-**grep** (409 znaků, `src/guard/tooldesc.mjs:72` «marker: '- Fast content search tool that»)
+**grep** (409 znaků, `src/guard/tooldesc.mjs:74` «marker: '- Fast content search tool that»)
 
 ```text
 - Fast content search tool that works with any codebase size
@@ -973,14 +973,14 @@ Performs exact string replacements in files.
 - Use to find files containing specific patterns; to count matches use Bash with `rg` directly (NOT `grep`). For open-ended searches that may need multiple rounds, use the Task tool.
 ```
 
-**glob** (341 znaků, `src/guard/tooldesc.mjs:78` «marker: '- Fast file pattern matching to»)
+**glob** (341 znaků, `src/guard/tooldesc.mjs:80` «marker: '- Fast file pattern matching to»)
 
 ```text
 - Fast file pattern matching tool that works with any codebase size; supports patterns like "**/*.js" or "src/**/*.ts" and returns matching file paths.
 - Use to find files by name patterns. For open-ended searches that may need multiple rounds of globbing and grepping, use the Task tool. Batch multiple speculative searches in one response.
 ```
 
-**write** (381 znaků, `src/guard/tooldesc.mjs:82` «write: {»)
+**write** (381 znaků, `src/guard/tooldesc.mjs:84` «write: {»)
 
 ```text
 Writes a file to the local filesystem.
@@ -990,7 +990,7 @@ Writes a file to the local filesystem.
 - Never proactively create documentation (*.md) or README files — only when explicitly requested. No emojis unless asked.
 ```
 
-**webfetch** (329 znaků, `src/guard/tooldesc.mjs:90` «webfetch: {»)
+**webfetch** (329 znaků, `src/guard/tooldesc.mjs:92` «webfetch: {»)
 
 ```text
 - Fetches content from a specified URL and returns it (format: "markdown" default, "text", or "html"); read-only, does not modify files.
@@ -998,7 +998,7 @@ Writes a file to the local filesystem.
 - If another tool offers better or less restricted web fetching for the task, prefer that tool.
 ```
 
-**skill** (283 znaků, `src/guard/tooldesc.mjs:96` «skill: {»)
+**skill** (283 znaků, `src/guard/tooldesc.mjs:98` «skill: {»)
 
 ```text
 Load a specialized skill when the task at hand matches one of the skills listed in the system prompt — injects the skill's instructions and resources (workflow guidance, scripts, files in the skill directory) into the conversation. The skill name must match one of the listed skills.
@@ -1008,11 +1008,11 @@ Popisy nad 700 znaků (první a poslední věta):
 
 | Nástroj | Délka | První věta | Poslední věta | Kotva |
 |---|---|---|---|---|
-| `bash` | 1523 (+ řádek `Be aware: OS: …`) | `Executes a bash command in a persistent shell session.` | ``Use `gh` for GitHub tasks (PRs, issues, checks, releases) and return the PR URL.`` | `src/guard/tooldesc.mjs:11` «marker: 'Executes a given bash command in a» |
-| `compress` | 1404 | `Collapse a range in the conversation into a detailed summary.` | `Format: { topic: string (short 3-5 word label), content: [{ startId: string, endId: string, summary: string }] }` | `src/guard/tooldesc.mjs:23` «marker: 'Collapse a range in the conversation» |
-| `task` | 1027 | `Launch a new agent to handle complex, multistep tasks autonomously.` | `If an agent description says to use it proactively, use it without waiting to be asked.` | `src/guard/tooldesc.mjs:37` «marker: 'Launch a new agent to handle complex» |
-| `read` | 708 | `Read a file or directory from the local filesystem; if the path does not exist, an error is returned.` | `Can read image files and PDFs as attachments.` | `src/guard/tooldesc.mjs:63` «marker: 'Read a file or directory from the» |
-| `clone_site` | 890 | `Make a faithful local copy of a live website as a design reference (1:1 layout, typography, colors, spacing).` | `Only for study and sites the user owns or may copy; keep the user's own text and images in the result.` | `src/guard/tooldesc.mjs:101` «marker: 'Make a faithful local copy of a live» |
+| `bash` | 1523 (+ řádek `Be aware: OS: …`) | `Executes a bash command in a persistent shell session.` | ``Use `gh` for GitHub tasks (PRs, issues, checks, releases) and return the PR URL.`` | `src/guard/tooldesc.mjs:13` «marker: 'Executes a given bash command in a» |
+| `compress` | 1404 | `Collapse a range in the conversation into a detailed summary.` | `Format: { topic: string (short 3-5 word label), content: [{ startId: string, endId: string, summary: string }] }` | `src/guard/tooldesc.mjs:25` «marker: 'Collapse a range in the conversation» |
+| `task` | 1027 | `Launch a new agent to handle complex, multistep tasks autonomously.` | `If an agent description says to use it proactively, use it without waiting to be asked.` | `src/guard/tooldesc.mjs:39` «marker: 'Launch a new agent to handle complex» |
+| `read` | 708 | `Read a file or directory from the local filesystem; if the path does not exist, an error is returned.` | `Can read image files and PDFs as attachments.` | `src/guard/tooldesc.mjs:65` «marker: 'Read a file or directory from the» |
+| `clone_site` | 890 | `Make a faithful local copy of a live website as a design reference (1:1 layout, typography, colors, spacing).` | `Only for study and sites the user owns or may copy; keep the user's own text and images in the result.` | `src/guard/tooldesc.mjs:103` «marker: 'Make a faithful local copy of a live» |
 
 ### 16.5 Poučení (`lessons.json`, jen přes proxy)
 

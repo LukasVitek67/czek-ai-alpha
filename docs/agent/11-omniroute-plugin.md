@@ -507,9 +507,9 @@ Pokud je k dispozici URL a klíč OmniRoute (`o.omniUrl && o.omniKey`, `src/open
 - `enabled_providers` se maže jen když je to jen `['zdarma']` (`src/opencode.js:863`),
 - vestavěný poskytovatel `opencode` (Zen) se skryje, pokud `builtinFree !== true` (`src/opencode.js:874`), a volá se `applyZen` (`src/opencode.js:876`),
 - výchozí model `DEFAULT_MODEL` a malý model `SMALL_MODEL` (`src/opencode.js:879`, `src/opencode.js:883`); modely `auto/fast` a `auto/coding` se přepíší (`src/opencode.js:882`),
-- `isOurs(v)` = prázdná hodnota, nebo `/^(zdarma|omniroute)\//`, nebo (když `builtinFree !== true`) `/^opencode\//` (`src/opencode.js:900` «const isOurs = (v) => !v ||»),
+- `isOurs(v)` = prázdná hodnota, nebo `/^(zdarma|omniroute)\//`, nebo (když `builtinFree !== true`) `/^opencode\//` (`src/opencode.js:923` «const isOurs = (v) => !v ||»),
 - odstranění `agent.compaction.model`, pokud je to `opencode-omniroute/auto/coding` nebo `isOurs` (`src/opencode.js:886-891`),
-- `compaction` = `{ auto: true, prune: true, preserve_recent_tokens: 6000 }`, když chybí nebo je `{"auto":true,"prune":true}` (`src/opencode.js:953` «if (cfg.compaction === undefined ||»),
+- `compaction` = `{ auto: true, prune: true, preserve_recent_tokens: 6000 }`, když chybí nebo je `{"auto":true,"prune":true}` (`src/opencode.js:976` «if (cfg.compaction === undefined ||»),
 - `applyReviewers` s výchozím `opencode-omniroute/zdarma-high` (`src/opencode.js:895`),
 - `applyLeanCatalog` (`src/opencode.js:1009`).
 
@@ -608,7 +608,7 @@ Konstanty pluginu (`or:` = `@omniroute/opencode-plugin`):
 | KEEP_RECENT | 6000 | tokeny | `compaction.preserve_recent_tokens` ve výchozím nastavení czek-ai | `src/opencode.js:45` «const KEEP_RECENT = 6000;» |
 | SMALL_MODEL | opencode-omniroute/zdarma-low | model | model titulků a drobností | `src/opencode.js:47` «const SMALL_MODEL = 'opencode-omniroute/zdarma-low';» |
 | DEFAULT_MODEL | opencode-omniroute/zdarma-max | model | výchozí model nových relací | `src/opencode.js:50` «const DEFAULT_MODEL = 'opencode-omniroute/zdarma-max';» |
-| doporučený model kontrolního subagenta | opencode-omniroute/zdarma-high | model | `applyReviewers` | `src/opencode.js:917` «applyReviewers(cfg, o.reviewer !== false» |
+| doporučený model kontrolního subagenta | opencode-omniroute/zdarma-high | model | `applyReviewers` | `src/opencode.js:940` «applyReviewers(cfg, o.reviewer !== false» |
 | značka lehkého katalogu | czek-ai-short-list | text | značka v `enabled_providers` | `src/opencode.js:714` «const LEAN_MARK = 'czek-ai-short-list';» |
 | timeout čekání na katalog (main) | 60000 | ms | `waitOmniCatalog` smyčka | `src/main.js:1836` «while (Date.now() - t0 < 60000) {» |
 | dotaz na katalog (main) | 10000 | ms | `AbortSignal.timeout` | `src/main.js:1838` «AbortSignal.timeout(10000)» |
@@ -635,10 +635,10 @@ Konstanty pluginu (`or:` = `@omniroute/opencode-plugin`):
 | `features.logLevel` | volba pluginu | warn | úroveň logu | `or:@omniroute/opencode-plugin/src/index.ts:1093` «resolved.features?.startupDebug ? "debug" : (resolved.features?.logLevel ?? "warn")» |
 | `autoSyncIntervalMs` | volba pluginu | 300000 | `0` vypne automatickou synchronizaci | `or:@omniroute/opencode-plugin/src/index.ts:1038` «if (!intervalMs» |
 | `CZEK_LEAN_CATALOG=0` | proměnná prostředí | zapnuto | vypne `enabled_providers` lehkého katalogu | `src/opencode.js:722` «process.env.CZEK_LEAN_CATALOG === '0'» |
-| `o.onlyTiers === false` | `writeConfig` | zapnuto | vynechá `visibleModels` | `src/opencode.js:872` «features: { visibleModels: leanVisible(o) }» |
-| `o.builtinFree` / `ocBuiltinFree` | `writeConfig`, main | zapnuto (main) | jen `false` v nastavení (tedy `builtinFree !== true`) skryje vestavěného poskytovatele `opencode` | `src/opencode.js:896` «if (o.builtinFree === true) dis.delete('opencode')» |
-| `o.reviewer === false` | `writeConfig` | zapnuto | vypne kontrolní subagenty | `src/opencode.js:917` «applyReviewers(cfg, o.reviewer !== false» |
-| `o.freshModels` | `writeConfig` | vypnuto | smaže disková cache katalogu | `src/opencode.js:868` «if (o.freshModels) clearOmniPluginCache();» |
+| `o.onlyTiers === false` | `writeConfig` | zapnuto | vynechá `visibleModels` | `src/opencode.js:895` «features: { visibleModels: leanVisible(o) }» |
+| `o.builtinFree` / `ocBuiltinFree` | `writeConfig`, main | zapnuto (main) | jen `false` v nastavení (tedy `builtinFree !== true`) skryje vestavěného poskytovatele `opencode` | `src/opencode.js:919` «if (o.builtinFree === true) dis.delete('opencode')» |
+| `o.reviewer === false` | `writeConfig` | zapnuto | vypne kontrolní subagenty | `src/opencode.js:940` «applyReviewers(cfg, o.reviewer !== false» |
+| `o.freshModels` | `writeConfig` | vypnuto | smaže disková cache katalogu | `src/opencode.js:891` «if (o.freshModels) clearOmniPluginCache();» |
 | `settings.fastStart` | main | zapnuto | `false` vypne start okna před OmniRoute | `src/main.js:661` «settings.fastStart !== false» |
 | `ZDARMA_TEST_PLUGIN_URL` | main | nenastaveno | testovací adresa pluginu místo proxy | `src/main.js:1590` «process.env.ZDARMA_TEST_PLUGIN_URL» |
 | `settings.ocOnlyTiers === false` | main | zapnuto | do voleb pluginu se nezapíše `visibleModels` | `src/main.js:1595` «onlyTiers: settings.ocOnlyTiers !== false» |

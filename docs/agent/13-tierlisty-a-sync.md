@@ -134,7 +134,7 @@ Poznámka k pořadí: `low` na řádku 23 je první pravidlo, takže neověřen�
 
 ### Ověřené modely (`PROVEN`, `src/evidence.js`)
 
-`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:854` «const PROVEN = evidence.matcher(»). `load` čte `src/model-evidence.json` (nebo `CZEK_EVIDENCE_FILE`), vezme `models`; chyba = `{}` (`src/evidence.js:228` «function load(file = process.env.CZEK_EVIDENCE_FILE»).
+`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:854` «const PROVEN = evidence.matcher(»). `load` čte `src/model-evidence.json` (nebo `CZEK_EVIDENCE_FILE`), vezme `models`; chyba = `{}` (`src/evidence.js:230` «function load(file = process.env.CZEK_EVIDENCE_FILE»).
 
 - Klíč modelu `modelKey(id)`: malá písmena, oříznout mezery, odstranit koncové `:free`, vzít část za posledním `/`, pak aliasy (`src/evidence.js:42` «function modelKey(id) {»): `ernie-5-5-flash-preview`→`ernie-5.5-flash-preview`, `nemotron-3-ultra-550b`→`nemotron-3-ultra-550b-a55b`, `glm-4-5-flash`→`glm-4.5-flash`, `glm-4-7-flash`→`glm-4.7-flash`.
 - Čerstvé běhy: záznam má textové `at` a logické `ok`, `now − 45 dní <= at <= now`, a protože `QUALITY.solo`, jen samostatné: `kind === 'solo'`, nebo bez `kind` jméno souboru v `source` začíná `e2e-` (`czek-` nebo `tier Max` = `routed`, jinak `unknown`) (`src/evidence.js:103` «function runKind(r) {»).
@@ -801,7 +801,7 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | ZDARMA_SHARE_URL | DEFAULT_URL | přepíše adresu veřejného tierlistu | `src/publicTier.js:104` «process.env.ZDARMA_SHARE_URL» |
 | CZEK_SKILL_ORDER | zapnuto | `0` = pořadí podle oboru vypnuto | `src/modelSkills.js:29` «process.env.CZEK_SKILL_ORDER !== '0'» |
 | CZEK_SKILL_FILE | src/skill-scores.json | jiný soubor měření oborů | `src/modelSkills.js:18` «process.env.CZEK_SKILL_FILE» |
-| CZEK_EVIDENCE_FILE | src/model-evidence.json | jiný soubor měření (testy) | `src/evidence.js:228` «process.env.CZEK_EVIDENCE_FILE» |
+| CZEK_EVIDENCE_FILE | src/model-evidence.json | jiný soubor měření (testy) | `src/evidence.js:230` «process.env.CZEK_EVIDENCE_FILE» |
 | ZDARMA_PROBE_SHARED_MAX | 2 | dotazů na poskytovatele bez klíče za kolo | `src/omniroute.js:18` «const PROBE_SHARED_MAX» |
 | ZDARMA_PROBE_TIMEOUT_PAUSE_MS | 60 000 | pauza po timeoutu | `src/omniroute.js:304` «const TIMEOUT_PAUSE_MS» |
 | ZDARMA_PROBE_SLOW_MS | 7 200 000 | délka odsunu pomalého | `src/omniroute.js:305` «const PROBE_SLOW_MS» |

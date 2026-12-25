@@ -39,7 +39,7 @@ const target = `http://127.0.0.1:${srv.address().port}`;
 try {
   const proxy = createRaceProxy({
     target: () => target, n: () => 2, graceMs: 20, hedgeMs: 0,
-    candidates: () => Object.assign(['openrouter/recursive/flint-v1.1:free', 'z-kilo/ok'], { racers: 1 }),
+    candidates: () => Object.assign(['openrouter/firma/smycka:free', 'z-kilo/ok'], { racers: 1 }),
   });
   const url = await proxy.listen(0);
   const r = await fetch(url + '/v1/chat/completions', {
@@ -49,7 +49,7 @@ try {
   const txt = await r.text();
   assert.match(txt, /doom_loop/, 'stream must terminate with doom_loop error');
   assert.equal(proxy.stats.doomLoops, 1, 'doomLoops stat incremented');
-  const cd = proxy.cool.get('openrouter/recursive/flint-v1.1:free');
+  const cd = proxy.cool.get('openrouter/firma/smycka:free');
   assert.ok(cd && cd.until > Date.now() + 5 * 60000, 'looping model must be cooled down for 10 min');
   await new Promise((r2) => setTimeout(r2, 40));
   assert.equal(aborted, true, 'upstream streaming request must be aborted');

@@ -199,13 +199,13 @@ function matcher(models, now, options) {
   let p = live ? null : proven(models, now, options);
   let seen = -Infinity;
   let next = Infinity;
-  let eff = null;
+  let eff = null, bad = null;
   const snapshot = () => {
     if (!live) return p;
     const time = Date.now();
     if (!Number.isFinite(time)) return {};
     if (!p || time < seen || time >= next) {
-      p = proven(models, time, options); eff = null;
+      p = proven(models, time, options); eff = bad = null;
       next = nextEvidenceChange(models, time);
     }
     seen = time;
@@ -219,6 +219,8 @@ function matcher(models, now, options) {
     test: (text) => keyOf(snapshot(), text) != null,
     rank: (text) => { const p = snapshot(); const k = keyOf(p, text); return k == null ? Infinity : p[k].rank; },
     list: snapshot,
+    /** Sám na úlohách agenta vždycky selhal (aspoň jeden čerstvý běh, žádný úspěch). Neměřený model = false. */
+    failed: (id) => { snapshot(); bad ||= new Set(evidenceRows(models, live ? Date.now() : now, { solo: true, slowS: Infinity }).filter((x) => !x.ok).map((x) => x.key)); return bad.has(modelKey(id)); },
     /** Poměr počtu kroků proti ostatním (efforts výš), neměřený = null. */
     effort: (id) => { snapshot(); eff ||= efforts(models, live ? Date.now() : now); return eff[modelKey(id)] ?? null; },
   };

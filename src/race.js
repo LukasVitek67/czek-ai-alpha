@@ -225,6 +225,9 @@ const MUTE_MAX_MS = 6 * 3600000;
 // Další modely se přitom spustí až po WORK_BACKUP_MS jako záloha. ZDARMA_RACE_WORKING=0 vypne.
 const WORK_GAP_MS = 12000;
 const WORK_MAX_MS = 60000;
+// Hotovou odpověď má jen neověřený model: na pracujícího ověřeného se čeká déle. Bez Gemini (25. 12. 2026) po 80 s vyhrál
+// codestral, tři moduly rozbil (9 z 15 testů) a napsal, že všechno prošlo; Nemotron Super VL přitom psal dál.
+const WORK_WEAK_MS = 150000;
 const WORK_BACKUP_MS = 20000;
 const HEDGE_DEFAULT_MS = 3000;
 const HEDGE_MIN_MS = 2000;
@@ -526,6 +529,7 @@ function createRaceProxy(o) {
   };
   // Kdo úkol nejspíš dokončí dřív: kolik kroků na úkoly potřebuje (evidence.effort, změřeno po jednom modelu na
   // stejném zadání) × jak dlouho mu teď trvá krok. Neměřený model (null) zůstane na svém místě. ZDARMA_RACE_EFFORT=0 vypne.
+  const failedAgent = o.failedAgent || ((m) => !!require('./providers').PROVEN.failed?.(m)); // na skutečných úlohách vždycky selhal → v Max a Code jen záchrana
   const effortOf = process.env.ZDARMA_RACE_EFFORT === '0' ? () => null : o.effort || ((m) => require('./providers').PROVEN.effort(m));
   // Čekání na první slovo z posledních startů včetně zrušených: kdo se do zrušení neozval, čekal by aspoň tak dlouho.
   // Medián jen z odpovědí tohle neviděl: qwen4 u NVIDIE 25. 12. dopoledne vedl kroky dál, i když z 18 startů odpověděl 3×.
@@ -534,7 +538,7 @@ function createRaceProxy(o) {
   const KEEP_RATIO = 2.5; // vedoucí konverzace končí, až když by ho jiný dokončil víc než 2,5× dřív
   const taskCost = (m) => { const e = effortOf(m); return e == null ? null : e * (waitOf(m) + 2000); };
   const heard = new Map(); // model → { r: [[čekal ms, 1 = ozval se], …], until, k = kolikrát po sobě odložen }
-  const WORKING = process.env.ZDARMA_RACE_WORKING !== '0', WORK_GAP = o.workGapMs ?? WORK_GAP_MS, WORK_MAX = o.workMaxMs ?? WORK_MAX_MS, WORK_BACKUP = o.workBackupMs ?? WORK_BACKUP_MS;
+  const WORKING = process.env.ZDARMA_RACE_WORKING !== '0', WORK_GAP = o.workGapMs ?? WORK_GAP_MS, WORK_MAX = o.workMaxMs ?? WORK_MAX_MS, WORK_WEAK = o.workWeakMs ?? WORK_WEAK_MS, WORK_BACKUP = o.workBackupMs ?? WORK_BACKUP_MS;
   const MUTE = process.env.ZDARMA_RACE_MUTE !== '0';
   const muted = (m) => MUTE && (heard.get(m)?.until || 0) > Date.now();
   const MU = { s: MUTE_S, ms: MUTE_MS, prior: 8, ...o.mute };
@@ -735,7 +739,7 @@ function createRaceProxy(o) {
     // runner s nástrojem jako textem se nekommituje ani po dlouhém streamu → po limitu vypadne s tím důvodem
     const lateWhy = (why) => (r.toolText ? 'odpověď: volání nástroje jako text' : why);
     let timer = setTimeout(() => { if (!got) { fail(lateWhy('bez odpovědi do ' + FIRST / 1000 + ' s')); } }, FIRST);
-    const reasonDeadline = r.tStart + MAX_REASONING;
+    const reasonDeadline = r.tStart + (WORKING && provenAgent(model) ? Math.max(MAX_REASONING, o.maxReasoningMs ? 0 : WORK_WEAK) : MAX_REASONING);
     // TASK C16: delta uvažování drží runnera živého, ale jen do tvrdého stropu MAX_REASONING (žádné nekonečné „myšlení“)
     const armFirst = () => {
       const left = reasonDeadline - Date.now();
@@ -998,8 +1002,9 @@ function createRaceProxy(o) {
     };
     const launch = (m, i) => { runners.push(String(m).startsWith('webai/') ? webaiRunner(req, body, m.slice(6), i, cb) : runner(req, body, m, i, cb)); setRunner(tr, m, i, 'čeká'); stats.calls++; if (LITE_RE.test(String(m))) { const n = liteDay(); n[m] = (n[m] || 0) + 1; } const x = runners[runners.length - 1]; x.rescue = m === rescuer; return x; };
     const hasLiveApi = () => runners.some((x) => !x.failed && !String(x.model).startsWith('webai/')) || pending.some(([m]) => !String(m).startsWith('webai/'));
-    const working = (r) => WORKING && !r.failed && !emitted.has(r) && r.alive && Date.now() - r.alive < WORK_GAP && Date.now() - r.tStart < WORK_MAX && provenAgent(r.model);
-    const early = () => Date.now() - t0 < WORK_BACKUP && runners.some(working); // vedoucí píše → další zatím nespouštět
+    const working = (r, max = WORK_WEAK) => WORKING && !r.failed && !emitted.has(r) && r.alive && Date.now() - r.alive < WORK_GAP && Date.now() - r.tStart < max && provenAgent(r.model);
+    const awaited = (b) => runners.some((x) => x.rank < b.rank && working(x, provenAgent(b.model) ? WORK_MAX : WORK_WEAK)); // výš postavený ověřený model právě píše
+    const early = () => Date.now() - t0 < WORK_BACKUP && runners.some((r) => working(r)); // vedoucí píše → další zatím nespouštět
     const escalate = () => {
       escTimer = null;
       if (!committed && !finished && early()) { escTimer = setTimeout(escalate, Math.min(1000, ESCALATE)); return; }
@@ -1194,7 +1199,7 @@ function createRaceProxy(o) {
       const waiting = runners.filter((x) => !x.failed && !emitted.has(x));
       if (b) {
         // výš postavený ověřený model právě píše → hotová odpověď slabšího počká v bufferu (viz WORK_GAP_MS)
-        if (runners.some((x) => x.rank < b.rank && working(x))) {
+        if (awaited(b)) {
           if (!waited) { waited = true; stats.held = (stats.held || 0) + 1; }
           clearTimeout(graceTimer); graceAt = Date.now() + 500; graceTimer = setTimeout(() => { graceTimer = null; decide(); }, 500);
           return;
@@ -1215,7 +1220,7 @@ function createRaceProxy(o) {
         // kratší čekání (ozval se silný model po malém) zkrátí i už běžící časovač; delší ho neprodlužuje
         if (!graceTimer || Date.now() + wait < graceAt) {
           clearTimeout(graceTimer); graceAt = Date.now() + wait;
-          graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2 && !runners.some((x) => x.rank < b2.rank && working(x))) commit(b2); else decide(); }, wait);
+          graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2 && !awaited(b2)) commit(b2); else decide(); }, wait);
         }
         return;
       }
@@ -1518,7 +1523,7 @@ function createRaceProxy(o) {
       // Co uživatel právě dělá → které modely mají přednost (src/modelSkills.js). Jmenovitě zvolený model se nemění.
       const taskSkill = canRace && !united ? skills.skill(body.messages) : null;
       // malý jen podle jména; v oboru (nebo celkově), kde změřeně patří k nejlepším, se za malý nepočítá
-      const smallFor = (m) => isSmall(m) && !(taskSkill ? skills.proven(m, taskSkill) : skills.proven(m)) && !provenAgent(m);
+      const smallFor = (m) => failedAgent(m) || isSmall(m) && !(taskSkill ? skills.proven(m, taskSkill) : skills.proven(m)) && !provenAgent(m);
       const bandOf = taskSkill ? (m) => skills.band(m, taskSkill) : () => 0;
       const cand = canRace ? (o.candidates(String(body.model || ''), n + RESERVE, n, inputTokens, taskSkill) || []) : [];
       // cand.racers (OmniRoute.raceCandidates) = kolik prvních smí závodit (spolehliví); další jen náhradníci

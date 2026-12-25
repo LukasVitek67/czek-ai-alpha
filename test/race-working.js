@@ -19,7 +19,7 @@ async function lab(plan, opts = {}) {
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
   const pool = Object.keys(plan);
   const px = createRaceProxy({ target: () => 'http://127.0.0.1:' + up.address().port, candidates: () => Object.assign([...pool], { racers: 2 }), n: () => 2, escalateMs: 300, graceMs: 40, firstOutputMs: 8000, qualityFirst: () => true, qualityHeadStartMs: 100,
-    provenAgent: (m) => m.startsWith('silny'), workGapMs: 700, workMaxMs: 3000, workBackupMs: 1200, log: (...a) => logs.push(a), ...opts });
+    provenAgent: (m) => m.startsWith('silny'), workGapMs: 700, workMaxMs: 1800, workWeakMs: 3000, workBackupMs: 1200, log: (...a) => logs.push(a), ...opts });
   const url = await px.listen(0);
   const step = async (user = 'a') => {
     started = []; const t = Date.now(); const r = await fetch(url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' }, body: JSON.stringify({ model: 'zdarma-max', stream: true, tools: [{ type: 'function', function: { name: 'write', parameters: { type: 'object', properties: {} } } }], messages: [{ role: 'user', content: user }] }) });
@@ -34,9 +34,12 @@ async function lab(plan, opts = {}) {
   // píše dlouho: po workBackupMs se spustí záloha, její hotová odpověď ale čeká
   l = await lab({ 'silny/pise': { think: 2000, args: 9000 }, 'slaby/hned': 20 }); r = await l.step();
   assert.strictEqual(r.winner, 'silny/pise'); const b = r.started.find(([m]) => m === 'slaby/hned'); assert.ok(b && b[1] >= 1150, 'záloha až po chvíli: ' + JSON.stringify(r.started)); await l.end();
-  // zmlkne uprostřed: po workGapMs vyhraje záloha; píše přes workMaxMs: taky
+  // zmlkne uprostřed: po workGapMs vyhraje záloha; píše přes workWeakMs: taky, a je-li záloha stejně ověřená, už po workMaxMs
   l = await lab({ 'silny/zmlkne': { think: 400 }, 'slaby/hned': 20 }); r = await l.step(); assert.strictEqual(r.winner, 'slaby/hned'); assert.ok(r.ms > 1000 && r.ms < 2600, r.ms + ' ms'); await l.end();
   l = await lab({ 'silny/vecne': { think: 7000, args: 10 }, 'slaby/hned': 20 }); r = await l.step(); assert.strictEqual(r.winner, 'slaby/hned'); assert.ok(r.ms > 2900 && r.ms < 4200, r.ms + ' ms'); await l.end();
+  l = await lab({ 'silny/vecne': { think: 7000, args: 10 }, 'silny/hned': 20 }); r = await l.step(); assert.strictEqual(r.winner, 'silny/hned'); assert.ok(r.ms > 1700 && r.ms < 2700, r.ms + ' ms'); await l.end();
+  // kdo na úlohách agenta vždycky selhal, je v Max jen záchrana, i když ho pořadí tieru má první
+  l = await lab({ 'jiny/selhal': 20, 'jiny/novy': 60 }, { failedAgent: (m) => m === 'jiny/selhal' }); r = await l.step(); assert.deepStrictEqual([r.winner, r.started[0][0]], ['jiny/novy', 'jiny/novy']); await l.end();
   // neověřený model přednost nemá, vypínač vrátí staré chování
   l = await lab({ 'jiny/pise': { think: 900, args: 6000 }, 'slaby/hned': 20 }); assert.strictEqual((await l.step()).winner, 'slaby/hned'); await l.end();
   process.env.ZDARMA_RACE_WORKING = '0'; l = await lab({ 'silny/pise': { think: 900, args: 6000 }, 'slaby/hned': 20 }); assert.strictEqual((await l.step()).winner, 'slaby/hned'); await l.end(); delete process.env.ZDARMA_RACE_WORKING;

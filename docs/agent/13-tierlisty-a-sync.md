@@ -148,8 +148,9 @@ Poznámka k pořadí: `low` na řádku 23 je první pravidlo, takže neověřen�
 
 - Načtení (`src/modelSkills.js:18` «function load(file = process.env.CZEK_SKILL_FILE»): pro každý obor `family[<klíč bez koncového -free a -NNNN>]` = nejvyšší skóre sourozenců; `best` = nejvyšší skóre, jen když je `>= 0.2`, jinak 0.
 - `skill(messages)` (`src/modelSkills.js:37` «function skill(messages) {»): `null` při `CZEK_SKILL_ORDER=0` nebo bez pole. Posledních 30 zpráv `user` od nejnovější, první rozpoznaná `taskKind(text).skill`. Jinak název postupu ze systémových zpráv regulárem `^# czek-ai preset: ([^\r\n]{1,60})\r?$` (příznak `m`) nebo `This chat uses the "([^"]{1,60})" playbook`; jméno (nebo id) z `src/presets/presets.json` se převede tabulkou `web-design`, `ui-design` → `web`; `web-app`, `backend`, `bugfix`, `school`, `refactor` → `code`; `game-3d` → `game`; `architecture` → `reverse` (`src/modelSkills.js:14` «const PRESET_SKILL = {»).
-- `value(id, obor)`: `null` bez `best`; skóre `models[modelKey]`, jinak `family[...]`; neměřený = 0,8 (přímo, nedělí se `best`), měřený = skóre/`best` (`src/modelSkills.js:51` «return v === undefined ? UNKNOWN : v / s.best;»).
-- `band(id, obor)` = 0 při `null`, jinak `floor((1 − value) / 0.12 + 1e-9)`. `order(list, obor)` stabilně řadí podle `band`; bez oboru, při vypnutí nebo bez `best` vrací seznam beze změny (`src/modelSkills.js:64` «function order(list, sk, idOf = (x) => x.id) {»).
+- `value(id, obor)`: `null` bez `best`; skóre `models[modelKey]`, jinak `family[...]`; neměřený = 0,8 (přímo, nedělí se `best`), měřený = skóre/`best` (`src/modelSkills.js:59` «return v === undefined ? UNKNOWN : v / s.best;»).
+- `band(id, obor)` = 0 při `null`, jinak `floor((1 − value) / 0.12 + 1e-9)`. `order(list, obor)` stabilně řadí podle `band`; bez oboru, při vypnutí nebo bez `best` vrací seznam beze změny (`src/modelSkills.js:72` «function order(list, sk, idOf = (x) => x.id) {»).
+- Obor `code`: model ověřený na skutečných úlohách agenta (`PROVEN`) má hodnotu 1 (první skupina) a `proven` pravdu bez ohledu na skóre jednorázových testů `src/modelSkills.js:52` «const agentProven = (id, sk) =>». Vypínač `CZEK_AGENT_PROVEN=0`.
 - `proven(id, obor?)`: `false` při vypnutí; pravda, když v daném (bez argumentu v kterémkoli) oboru s `best` má model skóre `>= 0.7 × best` (neměřený = 0).
 
 `taskKind(text)` (`src/guard/task-kind.cjs:34` «function taskKind(text) {»): z textu vezme prvních 4000 znaků, odstraní diakritiku, malá písmena. Vrací `null` pro prázdný text, pro otázku (`^\s*(?:(?:please|prosim)[,\s]+)?(?:co|jak|proc|kdo|kdy|kde|kolik|ktery|ktera|ktere|vysvetli(?:te)?|what|how|why|who|when|where|which|is|are|does|explain|can you explain)\b`) a pro vnitřní výzvy guardu (regulár `internal`, `src/guard/task-kind.cjs:30` «const internal = /^(?:czek-ai:», zkouší se na prvních 200 znacích). Pravidlo s `early` platí jen do té pozice shody a má pak přednost (pozice −1); jinak vyhrává shoda nejblíž začátku. Vadné pravidlo se přeskočí s varováním. Pravidla (`src/guard/task-kinds.json`):
@@ -725,7 +726,7 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | BAND | 0,12 | podíl | šířka skupiny v oboru (rovnocenné modely) | `src/modelSkills.js:11` «const BAND = 0.12;» |
 | MIN_BEST | 0,2 | podíl | nejlepší v oboru musí aspoň tolik, jinak se obor nepoužije | `src/modelSkills.js:12` «const MIN_BEST = 0.2;» |
 | UNKNOWN | 0,8 | podíl | skóre neměřeného modelu v oboru | `src/modelSkills.js:13` «const UNKNOWN = 0.8;» |
-| PROVEN (oboru) | 0,7 | podíl | model je v oboru prokázaně silný od 70 % nejlepšího | `src/modelSkills.js:53` «const PROVEN = 0.7;» |
+| PROVEN (oboru) | 0,7 | podíl | model je v oboru prokázaně silný od 70 % nejlepšího | `src/modelSkills.js:61` «const PROVEN = 0.7;» |
 | MAX_AGE_DAYS | 45 | dní | stáří měření, po kterém vyprší | `src/evidence.js:5` «const MAX_AGE_DAYS = 45;» |
 | MIN_RATE | 0,5 | podíl | minimální úspěšnost pro ověřený model | `src/evidence.js:8` «const MIN_RATE = 0.5;» |
 | QUALITY.minRuns | 3 | běhů | minimum běhů pro ověření | `src/evidence.js:9` «const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };» |

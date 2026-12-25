@@ -532,7 +532,7 @@ Volání API (`src/ocAccounts.js:20` «const api = async (method, p, body, ms = 
 ## 13. Poučení, úsilí a ostatní zdroje mimo opencode.json
 
 `src/lessons.js` do konfigurace OpenCode nic nezapisuje. Používá ho proxy závodu a záložní proxy při každém požadavku (`src/race.js:22` «const { withLessons, effortFor }», `src/proxy.js:12` «const { withLessons, effortFor } = require('./lessons');»):
-- `lessonsFor(model, obor)`: prázdný text při `CZEK_LESSONS=0`, neznámém oboru nebo když model není silný. Silný = průměr poměru naměřeného skóre k nejlepšímu přes obory, kde má měření on nebo jeho rodina, je aspoň 0,5 (`src/modelSkills.js:73` «return r.length > 0 && r.reduce»). Jinak «Known pitfalls for this kind of task, check them before you finish:» a řádky `- …` z `lessons.json` (obor `web` 5 vět, `cad` 3 věty).
+- `lessonsFor(model, obor)`: prázdný text při `CZEK_LESSONS=0`, neznámém oboru nebo když model není silný. Silný = průměr poměru naměřeného skóre k nejlepšímu přes obory, kde má měření on nebo jeho rodina, je aspoň 0,5 (`src/modelSkills.js:81` «return r.length > 0 && r.reduce»). Jinak «Known pitfalls for this kind of task, check them before you finish:» a řádky `- …` z `lessons.json` (obor `web` 5 vět, `cad` 3 věty).
 - `withLessons` text připojí na konec první zprávy `system`, bez ní vloží novou na začátek.
 - `effortFor(model, nyní)`: když `nyní` je prázdné nebo `medium` a rodina modelu (klíč bez `-free` a bez koncového `-RRRR`) je v `lessons.json` `effort`, vrátí `low` (`src/lessons.js:23` «(now == null || now === 'medium')»).
 

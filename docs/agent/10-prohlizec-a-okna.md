@@ -21,7 +21,7 @@ Konvence kotev: `cesta:řádek» «kus řádku»` ukazuje na řádek, na kterém
 3. `run` vezme URL z `CZEK_BROWSER_URL` (`src/guard/browser.mjs:68` «const url = (o.browserUrl ||»). Není-li nastavena, vrátí text o nedostupnosti (`src/guard/browser.mjs:69` «The czek-ai browser is not available»).
 4. `run` spočítá `sid` (ID relace), `dir` (složka projektu), `key` (nástroj + argumenty bez `dir`) a zavolá brzdu `budget.before` (`src/guard/browser.mjs:73` «const pre = budget.before(sid»).
 5. `callBrowser` pošle `POST <url>/<akce>` s tělem `{...args, dir}` a časovým limitem (sekce 7).
-6. Race proxy přijme `POST /czek/browser/<akce>`, tělo parsuje jako JSON a volá `o.browser.call(action, b)` (`src/race.js:1323` «const r = await o.browser.call(action, b);»). Bez prohlížeče vrací 501 (`src/race.js:1320` «if (!o.browser) return json(res, 501»), výjimku vrací jako HTTP 200 s `{error}` (`src/race.js:1326` «json(res, 200, { error: e.message })»).
+6. Race proxy přijme `POST /czek/browser/<akce>`, tělo parsuje jako JSON a volá `o.browser.call(action, b)` (`src/race.js:1324` «const r = await o.browser.call(action, b);»). Bez prohlížeče vrací 501 (`src/race.js:1321` «if (!o.browser) return json(res, 501»), výjimku vrací jako HTTP 200 s `{error}` (`src/race.js:1327` «json(res, 200, { error: e.message })»).
 7. `o.browser` je `browserControl()` z `src/main.js` (`src/main.js:607` «browser: settings.browser === false»). Ten vytvoří `initBrowser` z `src/browserMain.js` (`src/main.js:500` «browserCtl = require('./browserMain').initBrowser(»).
 8. `call` ve `browserMain.js` zařadí akci do fronty a provede ji (sekce 6).
 9. Výsledek se vrátí přes proxy do `callBrowser`. U `shot` s otázkou guard pošle PNG modelu s viděním (sekce 9). `budget.after` zapíše volání do historie a případně připojí poznámku brzdy.
@@ -630,7 +630,7 @@ Titulek jde modelu jen u cílového okna; z ostatních oken jdou v chybě jen n�
 
 ### 9.4 Popis přes `/czek/vision`
 
-Trasa `POST /czek/vision` (`src/race.js:1271`–`1285`): tělo `{images: [data URL], prompt}`. Filtr `x.startsWith('data:image/')` (`src/race.js:1398` «const imgs = (Array.isArray(b.images) ? b.images»), bez obrázku 400 `chybí obrázek (data:image/…)`. Výchozí prompt `Describe this image precisely.` (`src/race.js:1400` «const r = await o.vision(imgs, String(b.prompt |»). Chyba → 502.
+Trasa `POST /czek/vision` (`src/race.js:1271`–`1285`): tělo `{images: [data URL], prompt}`. Filtr `x.startsWith('data:image/')` (`src/race.js:1399` «const imgs = (Array.isArray(b.images) ? b.images»), bez obrázku 400 `chybí obrázek (data:image/…)`. Výchozí prompt `Describe this image precisely.` (`src/race.js:1401` «const r = await o.vision(imgs, String(b.prompt |»). Chyba → 502.
 
 `visionDescribe` (`src/main.js:425`–`449`):
 
@@ -813,7 +813,7 @@ Podporované platformy (`src/agentBrowser.js:12` «const PLATFORM_PKG = { 'win32
 | situace | odpověď nástroje | kotva |
 |---|---|---|
 | nedostupný prohlížeč (`CZEK_BROWSER_URL` chybí) | `The czek-ai browser is not available (this OpenCode is not running inside czek-ai). Use webfetch or agent-browser instead.` | `src/guard/browser.mjs:69` «if (!url) return 'The czek-ai browser is not ava» |
-| 501 z proxy | výjimka `prohlížeč není k dispozici` → `browser <akce> failed: …` | `src/race.js:1320` «if (!o.browser) return json(res, 501, { error: '» |
+| 501 z proxy | výjimka `prohlížeč není k dispozici` → `browser <akce> failed: …` | `src/race.js:1321` «if (!o.browser) return json(res, 501, { error: '» |
 | odmítnuté spojení po retry | `… czek-ai's browser is not running right now (connection refused) …` | `src/guard/browser.mjs:91` «text = e.refused ?» |
 | `browser <akce> failed: <chyba>` | text chyby z `callBrowser` nebo akce | `src/guard/browser.mjs:91` «text = e.refused ?» |
 | `No page is open. Start with browser open url="https://…".` | akce bez stránky | `src/browserMain.js:318` «if (!['open'].includes(action) && /^about:blank/» |
@@ -1008,7 +1008,7 @@ Pozn.: regulární výrazy v `src/browserDesign.js` (`DESIGN_JS`) a v `FR_JS` (`
 | vision: chlazení po výjimce | 5 | min | | `src/main.js:447` «visionCool.set(id, Date.now() + 5 * 60000)» |
 | vision: timeout dotazu | 30 | s | | `src/main.js:439` «AbortSignal.timeout(30000)» |
 | vision: `max_tokens` | 2000 | tokenů | | `src/main.js:438` «max_tokens: 2000» |
-| vision: výchozí prompt trasy | „Describe this image precisely.“ | | | `src/race.js:1400` «Describe this image precisely.» |
+| vision: výchozí prompt trasy | „Describe this image precisely.“ | | | `src/race.js:1401` «Describe this image precisely.» |
 | obrázky: cache | 500 | položek | | `src/vision.js:91` «if (cache.size > 500)» |
 | obrázky: délka hashe | 12 | hex znaků | | `src/vision.js:67` «.digest('hex').slice(0, 12)» |
 | agent-browser verze | 0.45.0 | | | `src/agentBrowser.js:11` «const VERSION = '0.45.0';» |

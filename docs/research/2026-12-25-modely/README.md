@@ -26,11 +26,11 @@ Stejné tři úlohy, model si vybírá appka (závod přes OmniRoute, všechny k
 
 | Úloha | stará verze | nová verze |
 |---|---|---|
-| repo (29 testů) | 27/29 za 208 s, 28/29 za 184 s, 22/29 a vypršel čas (422 s) | 29/29 za 75, 81 a 119 s |
-| feature (15 testů) | 15/15 za 129 a 170 s | 15/15 za 57 a 65 s |
-| bugfix (8 testů) | 8/8 za 81 s, 256 s | 8/8 za 22 a 31 s |
+| repo (29 testů) | 27/29 za 208 s, 28/29 za 184 s, 22/29 a vypršel čas (422 s) | 29/29 za 75, 81 a 119 s, 28/29 za 120 s |
+| feature (15 testů) | 15/15 za 129 a 170 s | 15/15 za 57, 65, 91 a 99 s |
+| bugfix (8 testů) | 8/8 za 81 s, 256 s | 8/8 za 22, 31 a 31 s |
 
-Kroky na úlohu: repo 31–55 → 21–26, feature 23 → 11–13. Několik běhů na úlohu je málo na přesná procenta a volné modely se během dne mění; rozdíl je ale ve všech úlohách stejným směrem a obě poslední řady běžely těsně po sobě.
+Kroky na úlohu: repo 31–55 → 21–30, feature 23 → 11–22, bugfix 7 → 7–11. Poslední běh v každém řádku (u feature dva) je z konečného kódu kolem poledne, kdy Gemini odpovídal dvakrát pomaleji než dopoledne. Několik běhů na úlohu je málo na přesná procenta a volné modely se během dne mění; rozdíl je ale ve všech úlohách stejným směrem.
 
 Co běhy zdržovalo (záznam závodu a volání OmniRoute, krok po kroku):
 

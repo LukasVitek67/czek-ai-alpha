@@ -196,7 +196,7 @@ Tvar `rec` skládá `newTrace` a `finishTrace` v `src/race.js`:
 | `upstream` | `{ status, model, provider? }` |
 | `error` | text chyby, např. `OmniRoute neběží`, `HTTP <status> <300 znaků>`, `přerušeno: …`, `zrušeno klientem (OpenCode)`, `spojení přerušeno` |
 
-Kotvy: `src/race.js:616` «const newTrace = (req, body, tools) => {», `src/race.js:619` «for (const k of ['authorization', 'cookie', 'x-api-key', 'api-key']) delete headers[k];», `src/race.js:1080` «const runnersInfo = (w) => runners.map((r) => {». Místní shrnutí historie se zapisuje také, s `upstream.model` `czek-ai/shrnuti`.
+Kotvy: `src/race.js:619` «const newTrace = (req, body, tools) => {», `src/race.js:622` «for (const k of ['authorization', 'cookie', 'x-api-key', 'api-key']) delete headers[k];», `src/race.js:1083` «const runnersInfo = (w) => runners.map((r) => {». Místní shrnutí historie se zapisuje také, s `upstream.model` `czek-ai/shrnuti`.
 
 `chatModels.record(rec)` do souborů nepíše: drží v paměti poslední úspěšnou odpověď pro nejvýš 100 relací, pro štítek modelu v okně (`src/modelStatus.js:9` «if (completed.size > 100)»). Přeskočí záznam bez `x-czek-session`, s chybou, bez `upstream.model`, s modelem `czek-ai/shrnuti` nebo se statusem mimo 200–299.
 
@@ -615,7 +615,7 @@ Po restartu appky se `guard.jsonl` vyprázdní (při zapnutí logu), `CallLog` n
 | obnova seznamu klíčů pro masku | 60000 | ms | `mask` | `src/fullLog.js:102` «if (Date.now() - this.secretAt > 60000) {» |
 | obnova okna Monitor | 2000 | ms | dotaz na snímek | `src/renderer/monitor.js:235` «setInterval(refresh, 2000);» |
 | souhrny po restartu | 8388608 | B | čtení konce dnešního `calls` | `src/callLog.js:172` «const len = Math.min(st.size, 8 * 1024 * 1024);» |
-| poražený v `runners.partial` | 1500 | znaky | text a úvahy | `src/race.js:1084` «text: part.text.slice(0, 1500)» |
+| poražený v `runners.partial` | 1500 | znaky | text a úvahy | `src/race.js:1087` «text: part.text.slice(0, 1500)» |
 | limit call-logs pro logování | 200 | řádky | `fullLog` interval | `src/main.js:1878` «/api/usage/call-logs?limit=200» |
 | limit call-logs pro dnešní využití | 2000 | řádky | `omniToday` | `src/main.js:3086` «/api/usage/call-logs?limit=2000» |
 | rotace zdarma.log | 1048576 | B (1 MB) | přejmenování na `.old` | `src/main.js:157` «if (fs.statSync(f).size > 1024 * 1024)» |

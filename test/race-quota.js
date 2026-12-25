@@ -138,6 +138,9 @@ assert.ok(!/Průvodce klíči|Key setup guide|free models/i.test(p403.error.mess
   up2.closeAllConnections?.();
   await proxy2.close();
   up2.close();
+  { const f = require('../src/race').friendlyNoQuota, I = require('../src/i18n'), raw = (m) => JSON.stringify({ error: { message: `Unable to determine provider for model '${m}'. Use a provider/model prefix (e.g. openai/${m})` } });
+    assert.match(JSON.parse(f(400, raw('zdarma-unfiltered'), 'zdarma-unfiltered', 1, I.t)).error.message, /Necenzurované modely teď žádná|None of the connected services/, 'prázdný tier Unfiltered → rada');
+    assert.match(JSON.parse(f(400, raw('zdarma-mid'), 'zdarma-mid', 1, I.t)).error.message, /nemá žádný model|has no model/); assert.strictEqual(f(400, raw('nejaky-model'), 'nejaky-model', 1, I.t), null, 'cizí model beze změny'); }
   audit.pass = true;
   console.log('race-quota OK (hláška s průvodcem klíči, status 429/402 zachován, 402 → 72 h pauza kreditů, free-models-per-day ≠ kredity, jiné chyby beze změny)');
 })().catch((e) => { audit.error = String((e && e.message) || e); console.error('race-quota FAILED:', e.message); process.exit(1); });

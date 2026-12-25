@@ -13,6 +13,7 @@ const net = require('net');
 const crypto = require('crypto');
 const fs = require('fs');
 const { patchBundle, isMainBundle } = require('./ocPatch');
+const { note } = require('./ocGet');
 
 const BRIDGE_SENDER = Object.freeze({ czekBridge: true });
 
@@ -111,6 +112,7 @@ function createBridge(o) {
     const base = o.ocUrl();
     if (!base) { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('czek-ai: OpenCode ještě startuje…'); }
     const target = new URL(req.url, base);
+    note(target, (n) => req.headers[n]);
     const wantsHtml = /text\/html/.test(String(req.headers.accept || ''));
     const headers = { ...req.headers, host: target.host };
     // stejná úprava rozhraní jako v okně appky: bez ní OpenCode vynutí rozvržení s taby a úvodní obrazovka czek-ai se neukáže

@@ -10,6 +10,7 @@
 // Zrušit se ale smí jen proud událostí. Dotaz na data, na který server ještě neodpověděl, musí doběhnout: OpenCode si jinak
 // zapamatuje přerušení a složka zůstane bez modelů, agentů nebo nástrojů (src/ocGet.js, test/oc-cancel.js). Data proto jdou
 // přes fetch z Node.js, který nemá strop 6 spojení na adresu, takže opuštěný dotaz nové stránce nepřekáží.
+const { note } = require('./ocGet');
 const live = new Set();
 let leaving = null; // během odchodu: slib → true = stará stránka je pryč, false = nikam se nešlo
 let held = null; // během restartu serveru: stará stránka se ho nesmí ptát, zrušený první dotaz by mu pokazil nastavení (serverStatus)
@@ -31,6 +32,7 @@ function finish(req, signal) {
 }
 
 async function ocFetch(ses, req) {
+  note(req.url, (n) => req.headers.get(n));
   if (req.method !== 'GET') return ses.fetch(req, { bypassCustomProtocolHandlers: true });
   // stránka sama a její soubory patří i té nové → nikdy nerušit ani nezdržovat
   const accept = req.headers.get('accept') || '', at = new URL(req.url).pathname, own = /text\/html/i.test(accept) || at.startsWith('/assets/');

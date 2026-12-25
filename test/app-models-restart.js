@@ -133,7 +133,11 @@ async function run(rep, label, maxS, logName, postRenderS) {
         out.items = pick.items; // IT 88: počet položek výběru v prvním okamžiku (determinismus FAKE_CACHE_ONLY)
         if (postRenderS > 0) { postDeadline = s() + postRenderS; out.lines.push(`${label} ${s()} s: firstOk – sleduji pickér ještě ${postRenderS} s (otráva cache až po firstOk, IT 58)`); }
       }
-      if (out.firstOk && (!postDeadline || s() >= postDeadline)) break;
+      if (out.firstOk && (!postDeadline || s() >= postDeadline)) {
+        // plugin ukládá seznam modelů až 10–15 s po otevření okna; ukončit appku dřív by zkoušelo jen vypnutí hned po prvním startu
+        if (/^1\./.test(label)) { const dir = path.join(rep.base, 'data', 'opencode', 'plugins'), t = Date.now(), have = () => { try { return fs.readdirSync(dir).some((f) => /^omniroute-.*\.json$/.test(f)); } catch { return false; } }; while (!have() && Date.now() - t < 60000) await wait(500); out.lines.push(`${label} ${s()} s: seznam modelů uložený ${have() ? Math.round((Date.now() - t) / 1000) + ' s po zobrazení modelů' : 'NENÍ ani po 60 s'}`); }
+        break;
+      }
     }
   } finally {
     killTree(child);

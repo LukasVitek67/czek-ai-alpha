@@ -231,7 +231,7 @@ Abort: `will-quit` volá `omniInstall.abort?.abort()` (`src/main.js:4100`). Cont
 
 ## 6. Závodní proxy (`startRace`, `src/main.js:578-639`)
 
-- Port `RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139` (`src/main.js:399`). `startRace` je idempotentní (`raceUrl`). Když je port obsazený, proxy poslouchá na libovolném volném (`src/race.js:1654` «if (port && e.code === 'EADDRINUSE')»); pak se adresa liší od `settings.warmUrl` a rychlý start se nepoužije. Volá ji `startOmniOrWarm` (jen když projdou předchozí podmínky) a `startOmni` po startu OmniRoute. Na čisté instalaci tedy vzniká až po instalaci OmniRoute; při `router = 'zdarma'` nebo selhání OmniRoute nevznikne a proměnné `CZEK_*_URL` z ní nejsou nastavené.
+- Port `RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139` (`src/main.js:399`). `startRace` je idempotentní (`raceUrl`). Když je port obsazený, proxy poslouchá na libovolném volném (`src/race.js:1657` «if (port && e.code === 'EADDRINUSE')»); pak se adresa liší od `settings.warmUrl` a rychlý start se nepoužije. Volá ji `startOmniOrWarm` (jen když projdou předchozí podmínky) a `startOmni` po startu OmniRoute. Na čisté instalaci tedy vzniká až po instalaci OmniRoute; při `router = 'zdarma'` nebo selhání OmniRoute nevznikne a proměnné `CZEK_*_URL` z ní nejsou nastavené.
 - `createRaceProxy({...})` (`src/main.js:580-625`) dostává callbacky. Klíčové:
   - `gatewayReady(tier)`: true, když combo tieru existuje, OmniRoute je `ready` a alespoň jeden kandidát z `omni.raceCandidates(name, 8, max(2, raceN()), 0)` má poskytovatele s klíčem nebo lokální model (`provId !== 'opencode'`, `enabled`, `key` nebo `p.local` nebo `freellmapi`).
   - `target`: `omni.url` pokud je `ready`, jinak `null`.
@@ -317,7 +317,7 @@ Adresa okna OpenCode: `ocServer.url` = `http://127.0.0.1:<port>/`. Pracovní slo
 
 - `stop()` (`src/opencodeServer.js:126-135`): na Windows `taskkill /pid <pid> /T /F` (strom procesů), jinak `kill()`. Vynuluje `child` a `port`.
 - `restart()` (`src/opencodeServer.js:137-142`): jeden po druhém (`lastRestart`), čekající se spojí (`nextRestart`); `stop()`, 400 ms a pak až 6 s, než se port uvolní, potom `start(this.home, this.cwd)` na stejném portu (okno má podle adresy uložený stav). Po naběhnutí appka jako první načte `/global/config` dotazem, který se neruší (`serverStatus`): OpenCode si výsledek prvního načtení nastavení pamatuje, i když ho přerušil zrušený dotaz, a pak vrací na všechno 499. Server se stavem 499 se vymění (nejvýš 4 pokusy). Stará stránka během restartu na data čeká (`ocFetch.hold`); 499 za běhu nahlásí `ocFetch.whenBroken` a main server vymění.
-- `busy()` (`src/opencodeServer.js:72-93`): dotazuje `GET /project` a pro každý projekt (kromě kořene disku nebo `/`) a pro výchozí instanci `GET /session/status`. Když je některá relace `type !== 'idle'`, vrací `true`. Každý dotaz má timeout 3000 ms. Při chybě vrací `true` (raději počkat).
+- `busy()` (`src/opencodeServer.js:72-93`): `GET /session/status` pro výchozí instanci a pro složky otevřené od startu serveru (`opened` v `src/ocGet.js`: zapisují je dotazy okna, appky, mostu a události serveru; kromě kořene disku). Dotaz na složku ji totiž v OpenCode otevře i s pluginy a MCP servery, takže všech projektů z historie (`GET /project`) se ptá jen u cizího běžícího serveru. Když je některá relace `type !== 'idle'`, vrací `true`. Každý dotaz má timeout 3000 ms. Při chybě vrací `true` (raději počkat).
 - `will-quit` volá `ocServer.stop()` (`src/main.js:4100`).
 
 ### 8.5 Proměnné prostředí, které proces OpenCode dostane
@@ -335,7 +335,7 @@ Adresa okna OpenCode: `ocServer.url` = `http://127.0.0.1:<port>/`. Pracovní slo
 | `CZEK_STRATA_LOCAL_KEY` | místní poskytovatel Strata, v `syncOpencodeConfig` | `src/main.js:1563` «process.env[STRATA_KEY_ENV]» |
 | proměnné klíčů chat poskytovatelů | `chatProviders.configure` v `syncOpencodeConfig` | `src/chatProviders.js:39` «env[source.keyEnv] = key;» |
 | `PATH` (agent-browser, rea), `AGENT_BROWSER_EXECUTABLE_PATH`, `AGENT_BROWSER_SKILLS_DIR` | `setLocalToolDirs` | `src/agentBrowser.js:49` «env[key] = [d» |
-| `SHELL`, `OPENCODE_DATA_DIR` | `serveEnv` (sekce 4.4) | `src/opencodeServer.js:48` «env.SHELL = b;» |
+| `SHELL`, `OPENCODE_DATA_DIR` | `serveEnv` (sekce 4.4) | `src/opencodeServer.js:49` «env.SHELL = b;» |
 
 ## 9. Úpravy webu OpenCode (`src/ocPatch.js`)
 
@@ -408,7 +408,7 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | dev fetch při startu | 6000 | ms | limit git fetch | `src/devUpdate.js:101` «fetchMs = 6000» |
 | stáří index.lock | 5 | min | mazání zámků | `src/cleanup.js:72` «minAgeMs = 5 * 60e3» |
 | stáří rozbalené kopie | 10 | min | mazání kopií | `src/cleanup.js:34` «minAgeMs = 10 * 60e3» |
-| pojistka ocFetch | 20000 | ms | uvolnění pozdržených dotazů | `src/ocFetch.js:81` «timer = setTimeout(end, 20000, false);» |
+| pojistka ocFetch | 20000 | ms | uvolnění pozdržených dotazů | `src/ocFetch.js:83` «timer = setTimeout(end, 20000, false);» |
 | zmrazení: počet timeoutů | 3 | pokusy | po sobě jdoucí | `src/blankRecovery.js:38` «const FROZEN_STREAK_MAX = 3;» |
 | zmrazení: odstup obnov | 3 | min | ochrana proti smyčce | `src/blankRecovery.js:39` «const FROZEN_RETRY_MS = 3 * 60000;» |
 | zdravá stránka | 60000 | ms | reset eskalace | `src/blankRecovery.js:19` «const HEALTHY_RESET_MS = 60000;» |
@@ -439,11 +439,11 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | limit načítání | 90 / 60 | s | isLoading strop (60 po neúspěšném reloadu) | `src/main.js:1420` «const loadLimit = it32ReloadDidntHelp(ocLastFix) ? 60 : 90;» |
 | blank obnova | 3 za 10 | pokusy / min | strop obnov prázdného okna | `src/main.js:1193` «if (recent.length >= 3)» |
 | probe serveru | 15000 | ms | ocServerAlive timeout | `src/main.js:1166` «async function ocServerAlive(ms = 15000)» |
-| restart serveru OpenCode | 400 + až 24 × 250 | ms | čekání na uvolnění portu | `src/opencodeServer.js:164` «setTimeout(r, i ? 250 : 400)» |
-| čekání na start serveru | 60 000 | ms | prvních 10 s po 100 ms, pak po 500 ms | `src/opencodeServer.js:128` «for (const t0 = Date.now(); Date.now() - t0 < 60000;) {» |
-| database is locked retry | 4 pokusy, 3000 | pokusy / ms | opakování startu | `src/opencodeServer.js:139` «if (attempt < 4 && /database is locked/i» |
-| zdraví OpenCode (isOpencodeAt) | 1500 | ms | timeout GET / | `src/opencodeServer.js:61` «signal: AbortSignal.timeout(1500)» |
-| busy() dotaz | 3000 | ms | timeout dotazů na server | `src/opencodeServer.js:89` «setTimeout(no, 3000, new Error('timeout'))» |
+| restart serveru OpenCode | 400 + až 24 × 250 | ms | čekání na uvolnění portu | `src/opencodeServer.js:166` «setTimeout(r, i ? 250 : 400)» |
+| čekání na start serveru | 60 000 | ms | prvních 10 s po 100 ms, pak po 500 ms | `src/opencodeServer.js:130` «for (const t0 = Date.now(); Date.now() - t0 < 60000;) {» |
+| database is locked retry | 4 pokusy, 3000 | pokusy / ms | opakování startu | `src/opencodeServer.js:141` «if (attempt < 4 && /database is locked/i» |
+| zdraví OpenCode (isOpencodeAt) | 1500 | ms | timeout GET / | `src/opencodeServer.js:62` «signal: AbortSignal.timeout(1500)» |
+| busy() dotaz | 3000 | ms | timeout dotazů na server | `src/opencodeServer.js:90` «setTimeout(no, 3000, new Error('timeout'))» |
 | pre-warm bootstrapu | 120000 | ms | jak dlouho se čeká, dotaz se neruší | `src/main.js:2037` «/session/status?directory=${encodeURIComponent(dir)}`, 120000)» |
 | offline opakování | 10000 / 30 | ms / min | perioda a celkový čas | `src/main.js:4071` «ZDARMA_OFFLINE_RETRY_MS) || 10000» |
 | ripgrep | 8000 | ms | strop čekání před serverem | `src/main.js:4209` «new Promise((r) => setTimeout(r, 8000)),» |
@@ -460,7 +460,7 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | ping záložní proxy | 2000 | ms | timeout /health | `src/main.js:1006` «AbortSignal.timeout(2000)» |
 | nový pokus záložní proxy | 0 | port | náhodný volný port při obsazení | `src/main.js:1058` «proxy.port = await listen(server, 0);» |
 | log proxy | 200 | položek | max záznamů v paměti | `src/main.js:1040` «if (proxy.log.length > 200)» |
-| log serveru OpenCode | 200 | položek | max řádků výstupu | `src/opencodeServer.js:122` «if (this.log.length > 200)» |
+| log serveru OpenCode | 200 | položek | max řádků výstupu | `src/opencodeServer.js:124` «if (this.log.length > 200)» |
 | zachycení závodu | 8 | kandidátů | strop v gatewayReady | `src/main.js:594` «omni.raceCandidates(name, 8,» |
 | vidění: cache seznamu | 10 | min | obnova seznamu modelů s viděním | `src/main.js:423` «Date.now() - visionList.at < 10 * 60000» |
 | vidění: pauza po chybě | 10 / 5 | min | pauza modelu po HTTP chybě / výjimce | `src/main.js:455` «visionCool.set(id, Date.now() + 10 * 60000)» |

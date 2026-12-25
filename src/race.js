@@ -434,6 +434,9 @@ function friendlyNoQuota(status, raw, combo, keyed, t) {
   let msg = raw;
   try { const j = JSON.parse(raw); msg = j?.error?.message || j?.message || raw; } catch {}
   msg = String(msg || '').replace(/\s+/g, ' ').trim();
+  // tier, pro který teď není ani jeden model (Unfiltered bez služby s necenzurovanými modely): OmniRoute combo nezná a radí předponu poskytovatele
+  const empty = /Unable to determine provider for model '(zdarma-[\w-]+)'/.exec(msg);
+  if (empty) return JSON.stringify({ error: { message: t(empty[1] === 'zdarma-unfiltered' ? 'race.emptyUnfiltered' : 'race.emptyTier', { combo: empty[1].replace('zdarma-', '') }), type: 'czek_empty_tier', code: status } });
   if ((status === 403 || status === 402) && PAID_BALANCE_RE.test(msg)) {
     const { remain, need } = parsePaidAmounts(msg);
     const amounts = remain != null || need != null

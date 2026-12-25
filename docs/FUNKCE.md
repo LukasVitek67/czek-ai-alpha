@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 19:13.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 19:24.
 
-**197 funkcí:** ok 134, omezeně 8, zčásti 6, chyba 3, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**197 funkcí:** ok 140, omezeně 9, zčásti 1, chyba 1, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -13,7 +13,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A3 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-25 15:16 |
 | A4 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-25 14:45 |
 | A5 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2026-12-25 15:17 |
-| A6 | Server OpenCode: spuštění, vlastnictví, ukončení | ok | 7/7 testů | 2026-12-25 18:46 |
+| A6 | Server OpenCode: spuštění, vlastnictví, ukončení | zčásti | 7/8 testů; nespuštěno: oc-busy-projects | 2026-12-25 18:46 |
 | A7 | Rychlý start okna bez čekání na modely | ok | 3/3 testů | 2026-12-25 19:13 |
 | A8 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů | 2026-12-25 14:45 |
 | A9 | Přechod na novější exe z plochy | ok | 1/1 testů | 2026-12-25 14:44 |
@@ -38,7 +38,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-25 15:32 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-25 15:16 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-25 14:45 |
-| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 3/3 testů | 2026-12-25 18:57 |
+| B13 | Vlastní výběr modelu a agenta u zprávy | chyba | 2/3 testů; neprošlo: app-models-restart | 2026-12-25 19:20 |
 | B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-25 19:04 |
 | B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 19:01 |
 | B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 15:32 |
@@ -55,10 +55,10 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | chyba | 2/3 testů; neprošlo: app-settings | 2026-12-25 19:07 |
+| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-25 19:14 |
 | C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-25 18:24 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-25 14:46 |
-| C4 | Přehled využití (dnes, po limitu) | chyba | 2/3 testů; neprošlo: app-settings | 2026-12-25 19:07 |
+| C4 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-25 19:14 |
 | C5 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-25 14:46 |
 | C6 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-25 14:46 |
 | C7 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-25 14:46 |
@@ -68,7 +68,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| D1 | Zkouška klíče hned po vložení, výsledek lidsky | chyba | 2/3 testů; neprošlo: app-settings | 2026-12-25 19:07 |
+| D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2026-12-25 19:14 |
 | D2 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2026-12-25 14:46 |
 | D3 | Stejné klíče na víc počítačích přes kód | ok | 2/2 testů | 2026-12-25 15:50 |
 | D4 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2026-12-25 15:17 |
@@ -158,12 +158,12 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| H1 | Tier Max (max) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
-| H2 | Tier Code (high) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
-| H3 | Tier Context (mid) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
-| H4 | Tier Fast (low) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
-| H5 | Tier Reserve (unlimited) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
-| H6 | Tier Unfiltered (unfiltered) | zčásti | 1/1 testů; naživo zatím ne | 2026-12-25 14:46 |
+| H1 | Tier Max (max) | ok | 1/1 testů; zavolal nástroj za 8,3 s | 2026-12-25 19:23 |
+| H2 | Tier Code (high) | ok | 1/1 testů; zavolal nástroj za 29,1 s | 2026-12-25 19:23 |
+| H3 | Tier Context (mid) | ok | 1/1 testů; zavolal nástroj za 7,7 s | 2026-12-25 19:23 |
+| H4 | Tier Fast (low) | ok | 1/1 testů; zavolal nástroj za 2,3 s | 2026-12-25 19:23 |
+| H5 | Tier Reserve (unlimited) | ok | 1/1 testů; glm-4.5-flash zavolal nástroj za 15,4 s | 2026-12-25 19:23 |
+| H6 | Tier Unfiltered (unfiltered) | omezeně | 1/1 testů; žádná připojená služba teď necenzurované modely nenabízí; appka to nově řekne česky a poradí | 2026-12-25 19:23 |
 | H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | ok | 16/16 testů | 2026-12-25 15:21 |
 | H8 | Věrnost vítězi, záchrana kroku a náhradníci | ok | 6/6 testů | 2026-12-25 14:49 |
 | H9 | Paměť vyřazených modelů, limity a kredit | ok | 8/8 testů | 2026-12-25 14:50 |

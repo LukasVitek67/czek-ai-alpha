@@ -529,7 +529,7 @@ Code Mode pro MCP (`src/guard/index.mjs:502` «if (opts.codemode !== false) {»)
 - `vm.createContext` (`src/guard/codemode.mjs:137` «const sandbox = vm.createContext({ ...BASE, ...glo») s `codeGeneration: { strings: false, wasm: false }`, bez `require`, `process`, `fs`, `fetch`.
 
 ### 11.14 `reasoning.js` (proxy, ne hook)
-Používá se v `src/race.js:651` «if (chat && body != null && !bare && t === o.targe» (`carryReasoning(j.messages, j.model)`) a `src/race.js:734` «const data = Buffer.from(JSON.stringify({ ...body,». Nemění `index.mjs`.
+Používá se v `src/race.js:654` «if (chat && body != null && !bare && t === o.targe» (`carryReasoning(j.messages, j.model)`) a `src/race.js:737` «const data = Buffer.from(JSON.stringify({ ...body,». Nemění `index.mjs`.
 - `wayFor(model)` (`src/reasoning.js:20` «function wayFor(model) {»): `null` (nic) pro `CZEK_REASONING_BACK=0`, pro modely odmítnuté dříve (`refused`), a pro `OMNI_KEEPS` (`deepseek|kimi|qwq|qwen.*think|glm.*think|mimo[-.]?v\d`). Pro `openrouter/`, `kilo/`, `z-openrouter/`, `z-kilo/` → `details`, pokud není uzavřený model (`CLOSED`). Pro `nvidia/…nemotron-3` → `think`. Pro `zai/` → `block`. Jinak `null`.
 - `carryReasoning` (`src/reasoning.js:30` «function carryReasoning(messages, model) {»): u každé zprávy `assistant` bez `reasoning_details`, která má `reasoning_content` nebo `reasoning`, se úvaha přesune:
   - `details`: `reasoning_details: [{ type: 'reasoning.text', text, index: 0 }]`.
@@ -540,8 +540,8 @@ Používá se v `src/race.js:651` «if (chat && body != null && !bare && t === o
 ### 11.15 `lessons.js` (proxy, ne hook)
 - `lessonsFor(id, sk)` (`src/lessons.js:7` «function lessonsFor(id, sk) {»): nic, pokud `CZEK_LESSONS=0`, nebo `L.skills[sk]` neexistuje, nebo `skills.strong(id)` je false. Jinak text `Known pitfalls for this kind of task, check them before you finish:` + řádky `- <poučení>` (data v `src/lessons.json`, obory `web` a `cad`).
 - `withLessons(messages, id, sk)` (`src/lessons.js:12` «function withLessons(messages, id, sk) {»): text připojí na konec první zprávy `system`; když žádná není, vloží novou `system` zprávu na začátek. Zprávy na místě nemění (vrací kopii).
-- Volá se na dvou různých cestách: `src/proxy.js:300` «const told = withLessons(body.messages» (vlastní proxy volá poskytovatele) a `src/race.js:734` «const data = Buffer.from(JSON.stringify(» (závodník posílá na OmniRoute, jen když `cb.skill`). Závodník jde na adresu `o.target()`, takže obě cesty se na tomtéž dotazu nepotkají. Texty poučení jsou v kapitole 16.5.
-- `effortFor(id, now)` (`src/lessons.js:22` «function effortFor(id, now) {»): když `now` je `null` nebo `'medium'` a `L.effort[family(id)]` existuje, vrátí jeho hodnotu, jinak `now`. Data: `src/lessons.json` → `effort`: `glm-5.3-flash`, `glm-4.7-flash`, `glm-4.5-flash` = `low`. Volá se v `src/race.js:733` «const effort = body.reasoning == null ? effortFor(», `src/proxy.js:706` «registry, prov, model, body: effortInjected && !EF».
+- Volá se na dvou různých cestách: `src/proxy.js:300` «const told = withLessons(body.messages» (vlastní proxy volá poskytovatele) a `src/race.js:737` «const data = Buffer.from(JSON.stringify(» (závodník posílá na OmniRoute, jen když `cb.skill`). Závodník jde na adresu `o.target()`, takže obě cesty se na tomtéž dotazu nepotkají. Texty poučení jsou v kapitole 16.5.
+- `effortFor(id, now)` (`src/lessons.js:22` «function effortFor(id, now) {»): když `now` je `null` nebo `'medium'` a `L.effort[family(id)]` existuje, vrátí jeho hodnotu, jinak `now`. Data: `src/lessons.json` → `effort`: `glm-5.3-flash`, `glm-4.7-flash`, `glm-4.5-flash` = `low`. Volá se v `src/race.js:736` «const effort = body.reasoning == null ? effortFor(», `src/proxy.js:706` «registry, prov, model, body: effortInjected && !EF».
 
 ### 11.16 `toolgate.mjs` (které nástroje model dostane)
 

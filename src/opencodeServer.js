@@ -6,6 +6,7 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
+const { opened } = require('./ocGet');
 
 const IS_WIN = process.platform === 'win32';
 const EXE = IS_WIN ? 'opencode.exe' : 'opencode';
@@ -88,7 +89,8 @@ class OpencodeServer {
     // bez rušení: zrušený dotaz může serveru pokazit nastavení (serverStatus); 499 = server nefunguje, ne že agent pracuje
     const get = async (p) => { const r = await Promise.race([fetch(base + p), new Promise((_, no) => { setTimeout(no, 3000, new Error('timeout')).unref?.(); })]); if (r.status === 499) throw new Poisoned(); return r.json(); };
     try {
-      const projects = await get('/project');
+      // server spuštěný appkou: jen složky otevřené od jeho startu; cizí běžící server: všechny projekty z historie
+      const projects = this.child ? [...opened].map((worktree) => ({ worktree })) : await get('/project');
       // IT 43: kořenový worktree ('/' a kořeny disků Windows) z dotazu vynecháme – GET
       // /session/status?directory=/ na serveru instanci s directory=/ VYTVOŘÍ a rozběhne její
       // bootstrap (sken celého filesystemu, 1–2 jádra CPU), který blokuje vydávání dokumentů →
@@ -123,7 +125,7 @@ class OpencodeServer {
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
     child.on('exit', () => { if (this.child === child) { this.child = null; this.port = null; } });
-    this.child = child;
+    this.child = child; opened.clear();
     this.port = port;
     for (const t0 = Date.now(); Date.now() - t0 < 60000;) { // až 60 s (první start si stahuje balíčky poskytovatelů)
       if (await isOpencodeAt(port)) {

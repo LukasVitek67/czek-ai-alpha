@@ -121,9 +121,9 @@
    "verze": "0.15.139"
   },
   "app-models-restart": {
-   "ok": true,
-   "s": 187,
-   "kdy": "2026-12-25 18:38",
+   "ok": false,
+   "s": 387,
+   "kdy": "2026-12-25 19:20",
    "verze": "0.15.139"
   },
   "app-monitor": {
@@ -157,9 +157,9 @@
    "verze": "0.15.139"
   },
   "app-settings": {
-   "ok": false,
-   "s": 43,
-   "kdy": "2026-12-25 19:07",
+   "ok": true,
+   "s": 23,
+   "kdy": "2026-12-25 19:14",
    "verze": "0.15.139"
   },
   "app-sidebar": {
@@ -2370,6 +2370,42 @@
    "stav": "ok",
    "pozn": "11/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
    "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "tier:high": {
+   "stav": "ok",
+   "pozn": "zavolal nástroj za 29,1 s",
+   "kdy": "2026-12-25 19:23",
+   "verze": "0.15.139"
+  },
+  "tier:low": {
+   "stav": "ok",
+   "pozn": "zavolal nástroj za 2,3 s",
+   "kdy": "2026-12-25 19:23",
+   "verze": "0.15.139"
+  },
+  "tier:max": {
+   "stav": "ok",
+   "pozn": "zavolal nástroj za 8,3 s",
+   "kdy": "2026-12-25 19:23",
+   "verze": "0.15.139"
+  },
+  "tier:mid": {
+   "stav": "ok",
+   "pozn": "zavolal nástroj za 7,7 s",
+   "kdy": "2026-12-25 19:23",
+   "verze": "0.15.139"
+  },
+  "tier:unfiltered": {
+   "stav": "omezeně",
+   "pozn": "žádná připojená služba teď necenzurované modely nenabízí; appka to nově řekne česky a poradí",
+   "kdy": "2026-12-25 19:23",
+   "verze": "0.15.139"
+  },
+  "tier:unlimited": {
+   "stav": "ok",
+   "pozn": "glm-4.5-flash zavolal nástroj za 15,4 s",
+   "kdy": "2026-12-25 19:23",
    "verze": "0.15.139"
   },
   "webai:chatgpt": {

@@ -82,21 +82,21 @@ Upozornění stránky jsou v okně vypnutá `src/main.js:2377` «ses.setPermissi
 
 Nenajde-li se vzor výběru složky, zapíše se `console.warn` s textem `[opencode] Vzor pro výběr složky v této verzi OpenCode nenalezen, zůstává původní výběr.` `src/main.js:2403` «if (!patched) console.warn(».
 
-`ocFetch(ses, req)` `src/ocFetch.js:33` «async function ocFetch(ses, req) {»:
+`ocFetch(ses, req)` `src/ocFetch.js:34` «async function ocFetch(ses, req) {»:
 
-- Ne-GET jde rovnou `ses.fetch(req, { bypassCustomProtocolHandlers: true })` `src/ocFetch.js:34` «if (req.method !== 'GET') return ses.fetch(»: nemění se, neeviduje se, neruší se.
-- `own` = `Accept` obsahuje `text/html` nebo cesta začíná `/assets/` `src/ocFetch.js:36` «own = /text\/html/i.test(accept)». Takový GET se nezdržuje ani neruší při odchodu.
-- Ostatní GET: ve smyčce se nejdřív počká na slib `leaving`; vrátí-li `true`, odpověď je `Response.error()` `src/ocFetch.js:40` «if (!own && leaving && await leaving) return Response.error(». Jinak dostane `AbortController`, zapíše se do množiny `live` a pošle se se signálem spojeným se signálem požadavku `src/ocFetch.js:46` «AbortSignal.any([stop.signal, req.signal])».
-- Chyba, kterou nezpůsobil vlastní `abort`, se propaguje. Vlastní zrušení během odchodu → nové kolo smyčky (`continue`), jinak `Response.error()` `src/ocFetch.js:52` «if (leaving) continue;».
-- Data (GET mimo stránku, `/assets/` a proud událostí) jdou přes `finish` `src/ocFetch.js:22` «function finish(req, signal) {»: fetch z Node.js bez stropu 6 spojení. Když se stránka přestane ptát, dostane chybu, ale dotaz na serveru **doběhne**. OpenCode si stav složky (modely, agenti, příkazy, MCP, dovednosti) připraví při prvním dotazu a zrušený dotaz si pamatuje jako přerušení: tahle část složky pak napořád vrací 499. Ze stejného důvodu appka svoje dotazy na OpenCode posílá přes `ocGet` (`src/ocGet.js`), po vypršení času na ně jen přestane čekat.
+- Ne-GET jde rovnou `ses.fetch(req, { bypassCustomProtocolHandlers: true })` `src/ocFetch.js:36` «if (req.method !== 'GET') return ses.fetch(»: nemění se, neeviduje se, neruší se.
+- `own` = `Accept` obsahuje `text/html` nebo cesta začíná `/assets/` `src/ocFetch.js:38` «own = /text\/html/i.test(accept)». Takový GET se nezdržuje ani neruší při odchodu.
+- Ostatní GET: ve smyčce se nejdřív počká na slib `leaving`; vrátí-li `true`, odpověď je `Response.error()` `src/ocFetch.js:42` «if (!own && leaving && await leaving) return Response.error(». Jinak dostane `AbortController`, zapíše se do množiny `live` a pošle se se signálem spojeným se signálem požadavku `src/ocFetch.js:48` «AbortSignal.any([stop.signal, req.signal])».
+- Chyba, kterou nezpůsobil vlastní `abort`, se propaguje. Vlastní zrušení během odchodu → nové kolo smyčky (`continue`), jinak `Response.error()` `src/ocFetch.js:54` «if (leaving) continue;».
+- Data (GET mimo stránku, `/assets/` a proud událostí) jdou přes `finish` `src/ocFetch.js:23` «function finish(req, signal) {»: fetch z Node.js bez stropu 6 spojení. Když se stránka přestane ptát, dostane chybu, ale dotaz na serveru **doběhne**. OpenCode si stav složky (modely, agenti, příkazy, MCP, dovednosti) připraví při prvním dotazu a zrušený dotaz si pamatuje jako přerušení: tahle část složky pak napořád vrací 499. Ze stejného důvodu appka svoje dotazy na OpenCode posílá přes `ocGet` (`src/ocGet.js`), po vypršení času na ně jen přestane čekat.
 - Stav 499 z dat → `whenBroken(url)`: když 499 vrací celý server, vymění se; když jen složka, `repair` (`src/ocWatch.js`) počká, až v ní nic nepoběží, a zavolá `POST /instance/dispose`. Hlídač modelů (`heal`) bere 499 jako složku bez modelů a taky ji načte znovu. Test: `test/oc-cancel.js`.
-- Odpověď s tělem se přebalí do `ReadableStream`; konec, chyba i `cancel` odstraní záznam z `live` `src/ocFetch.js:66` «cancel() { end(); stop.abort(); },».
+- Odpověď s tělem se přebalí do `ReadableStream`; konec, chyba i `cancel` odstraní záznam z `live` `src/ocFetch.js:68` «cancel() { end(); stop.abort(); },».
 
-`dropOnLeave(webContents)` `src/ocFetch.js:73` «function dropOnLeave(webContents) {»:
+`dropOnLeave(webContents)` `src/ocFetch.js:75` «function dropOnLeave(webContents) {»:
 
-- `did-start-navigation` hlavního rámce, ne v rámci téhož dokumentu: vytvoří `leaving` (pokud není), nastaví pojistku 20000 ms s výsledkem `false` `src/ocFetch.js:81` «timer = setTimeout(end, 20000, false);» a zruší všechny `live`.
-- `did-navigate` → `true` `src/ocFetch.js:84` «webContents.on('did-navigate', () => end(true));»; `did-stop-loading` → `false` `src/ocFetch.js:85` «webContents.on('did-stop-loading', () => end(false));».
-- `render-process-gone`, `destroyed` → zrušit vše a `true` `src/ocFetch.js:86` «for (const ev of ['render-process-gone', 'destroyed'])».
+- `did-start-navigation` hlavního rámce, ne v rámci téhož dokumentu: vytvoří `leaving` (pokud není), nastaví pojistku 20000 ms s výsledkem `false` `src/ocFetch.js:83` «timer = setTimeout(end, 20000, false);» a zruší všechny `live`.
+- `did-navigate` → `true` `src/ocFetch.js:86` «webContents.on('did-navigate', () => end(true));»; `did-stop-loading` → `false` `src/ocFetch.js:87` «webContents.on('did-stop-loading', () => end(false));».
+- `render-process-gone`, `destroyed` → zrušit vše a `true` `src/ocFetch.js:88` «for (const ev of ['render-process-gone', 'destroyed'])».
 
 ## 3. Preload a skripty ve stránce
 
@@ -199,7 +199,7 @@ Texty štítku: `oc.selecting` (čeká se na vítěze), `oc.mlNow: model · posk
 
 ### 6.1 Obrázky
 
-OpenCode pošle obrázek jako data URL v částech zprávy (sekce 4). Aby ho server modelu nenahradil chybovou větou, czek-ai upravuje plugin OmniRoute: combo odpovídající `/^(zdarma-|auto\/)/` hlásí vstup `image` `src/opencode.js:82` «const VISION_RE =». Proxy závodu pak u `chat/completions` s obrázky volá `rewriteImages` `src/race.js:1481` «if (body && o.vision && hasImages(body.messages)) {»; při chybě se tělo pošle bez přepsání.
+OpenCode pošle obrázek jako data URL v částech zprávy (sekce 4). Aby ho server modelu nenahradil chybovou větou, czek-ai upravuje plugin OmniRoute: combo odpovídající `/^(zdarma-|auto\/)/` hlásí vstup `image` `src/opencode.js:82` «const VISION_RE =». Proxy závodu pak u `chat/completions` s obrázky volá `rewriteImages` `src/race.js:1484` «if (body && o.vision && hasImages(body.messages)) {»; při chybě se tělo pošle bez přepsání.
 
 `rewriteImages` `src/vision.js:51` «async function rewriteImages(body, o) {»:
 
@@ -223,12 +223,12 @@ Nástroj `brainstorm` v pluginu guard `src/guard/brainstorm.mjs:48` «const via 
 
 | Cesta | Chování | Kotva |
 |---|---|---|
-| `POST /czek/brainstorm/api {question, dir}` | silný model, odpověď `{text, file, via, who, chars}`; limit na straně nástroje 5 min | `src/race.js:1410` «if (req.method === 'POST' && path === '/czek/brainstorm/api'» |
-| `POST /czek/brainstorm/web {question, dir, site}` | zadání do schránky, otevře web (`site` výchozí `deepseek`), vrací `{id, site, siteName}` | `src/race.js:1417` «if (req.method === 'POST' && path === '/czek/brainstorm/web'» |
-| `GET /czek/brainstorm/web/bsN?wait=25` | čeká nejvýš `min(30000, wait*1000)` ms, vrací `{status, site}`, u `done` i text a soubor | `src/race.js:1428` «const ms = Math.min(30000,» |
-| `POST …/bsN/cancel` | zruší | `src/race.js:1426` «bsRoute.web.cancel(m[1]);» |
+| `POST /czek/brainstorm/api {question, dir}` | silný model, odpověď `{text, file, via, who, chars}`; limit na straně nástroje 5 min | `src/race.js:1413` «if (req.method === 'POST' && path === '/czek/brainstorm/api'» |
+| `POST /czek/brainstorm/web {question, dir, site}` | zadání do schránky, otevře web (`site` výchozí `deepseek`), vrací `{id, site, siteName}` | `src/race.js:1420` «if (req.method === 'POST' && path === '/czek/brainstorm/web'» |
+| `GET /czek/brainstorm/web/bsN?wait=25` | čeká nejvýš `min(30000, wait*1000)` ms, vrací `{status, site}`, u `done` i text a soubor | `src/race.js:1431` «const ms = Math.min(30000,» |
+| `POST …/bsN/cancel` | zruší | `src/race.js:1429` «bsRoute.web.cancel(m[1]);» |
 
-Chyba začínající `busy` nebo `unknown site` → HTTP 409, jiná 502; vypnutý brainstorm → 501 `src/race.js:1437` «json(res, /^(busy|unknown site)/.test(e.message) ? 409 : 502».
+Chyba začínající `busy` nebo `unknown site` → HTTP 409, jiná 502; vypnutý brainstorm → 501 `src/race.js:1440` «json(res, /^(busy|unknown site)/.test(e.message) ? 409 : 502».
 
 **Cesta api** `src/main.js:466` «async function brainstormApi(question) {»: bez OmniRoute chyba `OmniRoute neběží`; modely z `/v1/models` (15000 ms) ze základních seznamů; `brainCandidates` vyřadí `zdarma-*`, `auto/*` a malé modely (regulární výraz `SMALL` `src/brainstorm.js:79` «const SMALL =») a řadí podle `BRAIN_PREF` `src/brainstorm.js:74` «const BRAIN_PREF = [»; na konec se přidá `zdarma-max`. `tries: 3`, limit 90000 ms, `max_tokens: 2500` `src/main.js:482` «tries: 3, timeoutMs: 90000». Odpověď kratší než 20 znaků vyřadí model na 10 min, chyba na 5 min `src/brainstorm.js:106` «if (text.length >= 20) return».
 
@@ -428,7 +428,7 @@ Stavový řádek (`busy`, `guard`, `nabíhá`, `neodezva`, `zdravá`, `prázdná
 | okno | 1400 × 920, min 720 × 500 | px | rozměry | `src/main.js:2048` «width: 1400, height: 920,» |
 | port serveru | 4096 | — | výchozí | `src/main.js:2025` «const url = await ocServer.start(» |
 | `RACE_PORT` | 20139 | — | proxy závodu | `src/main.js:406` «const RACE_PORT =» |
-| pojistka odchodu | 20000 | ms | `dropOnLeave` | `src/ocFetch.js:81` «timer = setTimeout(end, 20000, false);» |
+| pojistka odchodu | 20000 | ms | `dropOnLeave` | `src/ocFetch.js:83` «timer = setTimeout(end, 20000, false);» |
 | předehřátí složky | 120000 | ms | limit čekání | `src/main.js:2037` «ocGet(`http://127.0.0.1:${ocServer.port}/session/status» |
 | detekce protokolu | 5000 | ms | limit sondy | `oc:packages/app/src/utils/server-protocol.ts:16` «signal: AbortSignal.timeout(5_000),» |
 | čekání na worktree | 300000 | ms | OpenCode | `oc:packages/app/src/components/prompt-input/submit.ts:594` «const timeoutMs = 5 * 60 * 1000» |

@@ -6,6 +6,7 @@
 // Snímky jdou do dočasného profilu (aby test nepřepisoval sledované důkazy); pro evidence: FIGCRAFT_SHOT_OUT=<adresář>.
 //   OPENCODE_BIN=<opencode> [FIGCRAFT_WEB=<rozbalené figcraft-web-0.19.0>] [FIGCRAFT_SHOT_OUT=<adresář>] node test/app-design.js
 'use strict';
+if (process.env.APP_EXE === 'none') delete process.env.APP_EXE; // „none“ = ze zdrojáků, jako u ostatních testů
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

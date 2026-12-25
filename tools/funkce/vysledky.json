@@ -48,6 +48,192 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "app-asks": {
+   "ok": true,
+   "s": 140,
+   "kdy": "2026-12-25 15:37",
+   "verze": "0.15.139"
+  },
+  "app-blank": {
+   "ok": true,
+   "s": 112,
+   "kdy": "2026-12-25 15:39",
+   "verze": "0.15.139"
+  },
+  "app-brainstorm": {
+   "ok": true,
+   "s": 71,
+   "kdy": "2026-12-25 15:51",
+   "verze": "0.15.139"
+  },
+  "app-browser": {
+   "ok": false,
+   "s": 328,
+   "kdy": "2026-12-25 15:59",
+   "verze": "0.15.139"
+  },
+  "app-design": {
+   "ok": false,
+   "s": 0,
+   "kdy": "2026-12-25 15:59",
+   "verze": "0.15.139"
+  },
+  "app-dev-update": {
+   "ok": true,
+   "s": 133,
+   "kdy": "2026-12-25 16:08",
+   "verze": "0.15.139"
+  },
+  "app-fast-start": {
+   "ok": true,
+   "s": 213,
+   "kdy": "2026-12-25 16:17",
+   "verze": "0.15.139"
+  },
+  "app-folder-trust": {
+   "ok": true,
+   "s": 87,
+   "kdy": "2026-12-25 15:34",
+   "verze": "0.15.139"
+  },
+  "app-frame": {
+   "ok": true,
+   "s": 96,
+   "kdy": "2026-12-25 15:28",
+   "verze": "0.15.139"
+  },
+  "app-fulllog": {
+   "ok": false,
+   "s": 107,
+   "kdy": "2026-12-25 16:03",
+   "verze": "0.15.139"
+  },
+  "app-klik": {
+   "ok": true,
+   "s": 221,
+   "kdy": "2026-12-25 16:14",
+   "verze": "0.15.139"
+  },
+  "app-models": {
+   "ok": true,
+   "s": 195,
+   "kdy": "2026-12-25 15:43",
+   "verze": "0.15.139"
+  },
+  "app-models-restart": {
+   "ok": false,
+   "s": 356,
+   "kdy": "2026-12-25 15:49",
+   "verze": "0.15.139"
+  },
+  "app-monitor": {
+   "ok": true,
+   "s": 135,
+   "kdy": "2026-12-25 16:01",
+   "verze": "0.15.139"
+  },
+  "app-okna": {
+   "ok": true,
+   "s": 159,
+   "kdy": "2026-12-25 16:10",
+   "verze": "0.15.139"
+  },
+  "app-omni-start": {
+   "ok": true,
+   "s": 121,
+   "kdy": "2026-12-25 16:05",
+   "verze": "0.15.139"
+  },
+  "app-presets": {
+   "ok": false,
+   "s": 0,
+   "kdy": "2026-12-25 15:59",
+   "verze": "0.15.139"
+  },
+  "app-result": {
+   "ok": true,
+   "s": 45,
+   "kdy": "2026-12-25 15:35",
+   "verze": "0.15.139"
+  },
+  "app-settings": {
+   "ok": true,
+   "s": 30,
+   "kdy": "2026-12-25 15:33",
+   "verze": "0.15.139"
+  },
+  "app-sidebar": {
+   "ok": true,
+   "s": 43,
+   "kdy": "2026-12-25 15:32",
+   "verze": "0.15.139"
+  },
+  "app-splash": {
+   "ok": false,
+   "s": 0,
+   "kdy": "2026-12-25 16:08",
+   "verze": "0.15.139"
+  },
+  "app-start-time": {
+   "ok": true,
+   "s": 93,
+   "kdy": "2026-12-25 16:19",
+   "verze": "0.15.139"
+  },
+  "app-studio": {
+   "ok": false,
+   "s": 58,
+   "kdy": "2026-12-25 18:25",
+   "verze": "0.15.139"
+  },
+  "app-ui": {
+   "ok": true,
+   "s": 211,
+   "kdy": "2026-12-25 15:32",
+   "verze": "0.15.139"
+  },
+  "app-update-notify": {
+   "ok": true,
+   "s": 108,
+   "kdy": "2026-12-25 18:27",
+   "verze": "0.15.139"
+  },
+  "app-vault": {
+   "ok": true,
+   "s": 38,
+   "kdy": "2026-12-25 15:50",
+   "verze": "0.15.139"
+  },
+  "app-vision": {
+   "ok": true,
+   "s": 124,
+   "kdy": "2026-12-25 15:53",
+   "verze": "0.15.139"
+  },
+  "app-vscode-bridge": {
+   "ok": true,
+   "s": 23,
+   "kdy": "2026-12-25 16:03",
+   "verze": "0.15.139"
+  },
+  "app-webai": {
+   "ok": false,
+   "s": 79,
+   "kdy": "2026-12-25 18:23",
+   "verze": "0.15.139"
+  },
+  "app-wizard": {
+   "ok": true,
+   "s": 31,
+   "kdy": "2026-12-25 18:24",
+   "verze": "0.15.139"
+  },
+  "app-wizard-menu": {
+   "ok": true,
+   "s": 33,
+   "kdy": "2026-12-25 15:40",
+   "verze": "0.15.139"
+  },
   "auto-workflow": {
    "ok": true,
    "s": 1,
@@ -85,15 +271,15 @@
    "verze": "0.15.139"
   },
   "browser-core": {
-   "ok": false,
-   "s": 46,
-   "kdy": "2026-12-25 14:38",
+   "ok": true,
+   "s": 58,
+   "kdy": "2026-12-25 15:29",
    "verze": "0.15.139"
   },
   "browser-google": {
-   "ok": false,
-   "s": 0,
-   "kdy": "2026-12-25 15:04",
+   "ok": true,
+   "s": 37,
+   "kdy": "2026-12-25 15:28",
    "verze": "0.15.139"
   },
   "browser-queue": {
@@ -535,9 +721,9 @@
    "verze": "0.15.139"
   },
   "html-render": {
-   "ok": false,
-   "s": 0,
-   "kdy": "2026-12-25 14:38",
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 15:28",
    "verze": "0.15.139"
   },
   "i18n": {
@@ -556,6 +742,12 @@
    "ok": true,
    "s": 823,
    "kdy": "2026-12-25 15:16",
+   "verze": "0.15.139"
+  },
+  "key-test": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 18:24",
    "verze": "0.15.139"
   },
   "key-vault": {
@@ -654,6 +846,12 @@
    "kdy": "2026-12-25 15:09",
    "verze": "0.15.139"
   },
+  "oc-acceptance": {
+   "ok": true,
+   "s": 29,
+   "kdy": "2026-12-25 15:27",
+   "verze": "0.15.139"
+  },
   "oc-accounts": {
    "ok": true,
    "s": 7,
@@ -664,6 +862,12 @@
    "ok": true,
    "s": 38,
    "kdy": "2026-12-25 15:23",
+   "verze": "0.15.139"
+  },
+  "oc-agent-tips": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:34",
    "verze": "0.15.139"
   },
   "oc-args": {
@@ -690,6 +894,12 @@
    "kdy": "2026-12-25 15:17",
    "verze": "0.15.139"
   },
+  "oc-autocheck": {
+   "ok": true,
+   "s": 38,
+   "kdy": "2026-12-25 15:27",
+   "verze": "0.15.139"
+  },
   "oc-blob-start": {
    "ok": true,
    "s": 5,
@@ -708,6 +918,12 @@
    "kdy": "2026-12-25 15:25",
    "verze": "0.15.139"
   },
+  "oc-busy-root": {
+   "ok": true,
+   "s": 8,
+   "kdy": "2026-12-25 15:36",
+   "verze": "0.15.139"
+  },
   "oc-bypass-notifications": {
    "ok": true,
    "s": 0,
@@ -718,6 +934,12 @@
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-caveman": {
+   "ok": true,
+   "s": 36,
+   "kdy": "2026-12-25 15:35",
    "verze": "0.15.139"
   },
   "oc-chats-busy": {
@@ -780,6 +1002,36 @@
    "kdy": "2026-12-25 15:26",
    "verze": "0.15.139"
   },
+  "oc-guard": {
+   "ok": true,
+   "s": 30,
+   "kdy": "2026-12-25 15:28",
+   "verze": "0.15.139"
+  },
+  "oc-guard-fail": {
+   "ok": true,
+   "s": 29,
+   "kdy": "2026-12-25 15:28",
+   "verze": "0.15.139"
+  },
+  "oc-guard-resume": {
+   "ok": true,
+   "s": 36,
+   "kdy": "2026-12-25 15:29",
+   "verze": "0.15.139"
+  },
+  "oc-guard-retry": {
+   "ok": true,
+   "s": 39,
+   "kdy": "2026-12-25 15:29",
+   "verze": "0.15.139"
+  },
+  "oc-guard-widen": {
+   "ok": true,
+   "s": 34,
+   "kdy": "2026-12-25 15:29",
+   "verze": "0.15.139"
+  },
   "oc-harness": {
    "ok": true,
    "s": 32,
@@ -798,6 +1050,24 @@
    "kdy": "2026-12-25 15:17",
    "verze": "0.15.139"
   },
+  "oc-length": {
+   "ok": true,
+   "s": 190,
+   "kdy": "2026-12-25 15:33",
+   "verze": "0.15.139"
+  },
+  "oc-loop-stop": {
+   "ok": true,
+   "s": 40,
+   "kdy": "2026-12-25 15:30",
+   "verze": "0.15.139"
+  },
+  "oc-method": {
+   "ok": true,
+   "s": 45,
+   "kdy": "2026-12-25 15:36",
+   "verze": "0.15.139"
+  },
   "oc-overflow": {
    "ok": true,
    "s": 24,
@@ -810,6 +1080,18 @@
    "kdy": "2026-12-25 15:02",
    "verze": "0.15.139"
   },
+  "oc-preset": {
+   "ok": true,
+   "s": 36,
+   "kdy": "2026-12-25 15:35",
+   "verze": "0.15.139"
+  },
+  "oc-promised": {
+   "ok": true,
+   "s": 262,
+   "kdy": "2026-12-25 15:34",
+   "verze": "0.15.139"
+  },
   "oc-providers": {
    "ok": true,
    "s": 1,
@@ -820,6 +1102,12 @@
    "ok": true,
    "s": 115,
    "kdy": "2026-12-25 15:21",
+   "verze": "0.15.139"
+  },
+  "oc-ralph": {
+   "ok": true,
+   "s": 93,
+   "kdy": "2026-12-25 15:37",
    "verze": "0.15.139"
   },
   "oc-reasoning": {
@@ -840,6 +1128,18 @@
    "kdy": "2026-12-25 15:02",
    "verze": "0.15.139"
   },
+  "oc-review": {
+   "ok": true,
+   "s": 148,
+   "kdy": "2026-12-25 15:29",
+   "verze": "0.15.139"
+  },
+  "oc-reviewer": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 15:35",
+   "verze": "0.15.139"
+  },
   "oc-search": {
    "ok": true,
    "s": 46,
@@ -856,6 +1156,12 @@
    "ok": true,
    "s": 59,
    "kdy": "2026-12-25 15:23",
+   "verze": "0.15.139"
+  },
+  "oc-signals": {
+   "ok": true,
+   "s": 51,
+   "kdy": "2026-12-25 15:34",
    "verze": "0.15.139"
   },
   "oc-snapshot": {
@@ -880,6 +1186,30 @@
    "ok": true,
    "s": 25,
    "kdy": "2026-12-25 15:17",
+   "verze": "0.15.139"
+  },
+  "oc-system": {
+   "ok": true,
+   "s": 16,
+   "kdy": "2026-12-25 15:35",
+   "verze": "0.15.139"
+  },
+  "oc-teacher": {
+   "ok": false,
+   "s": 0,
+   "kdy": "2026-12-25 15:35",
+   "verze": "0.15.139"
+  },
+  "oc-toolgate": {
+   "ok": true,
+   "s": 23,
+   "kdy": "2026-12-25 15:34",
+   "verze": "0.15.139"
+  },
+  "oc-toolval": {
+   "ok": true,
+   "s": 34,
+   "kdy": "2026-12-25 15:33",
    "verze": "0.15.139"
   },
   "oc-visible": {
@@ -1027,9 +1357,9 @@
    "verze": "0.15.139"
   },
   "omni-probe-gate-safety": {
-   "ok": false,
-   "s": 151,
-   "kdy": "2026-12-25 14:44",
+   "ok": true,
+   "s": 324,
+   "kdy": "2026-12-25 18:24",
    "verze": "0.15.139"
   },
   "omni-probe-pause": {
@@ -1661,7 +1991,7 @@
   "poskytovatel:airforce": {
    "stav": "nelze",
    "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 0 modelů zdarma",
-   "kdy": "2026-12-25 14:35",
+   "kdy": "2026-12-25 15:27",
    "verze": "0.15.139"
   },
   "poskytovatel:anyapi": {
@@ -1727,7 +2057,7 @@
   "poskytovatel:fireworks": {
    "stav": "nelze",
    "pozn": "bez klíče neověřeno, služba odpovídá (401)",
-   "kdy": "2026-12-25 14:34",
+   "kdy": "2026-12-25 15:27",
    "verze": "0.15.139"
   },
   "poskytovatel:freellmapi": {
@@ -1773,9 +2103,9 @@
    "verze": "0.15.139"
   },
   "poskytovatel:llm7": {
-   "stav": "chyba",
-   "pozn": "4 modelů, ale žádný z 2 neodpověděl: gemma4:31b 429, gpt-oss:20b 429 – {\"error\":{\"message\":\"Your free token allowance has been reached. Please retry in 60 seconds. To continue with pay-as-you-go, add funds to your account",
-   "kdy": "2026-12-25 14:32",
+   "stav": "omezeně",
+   "pozn": "4 modelů, teď je vyčerpaný limit (429): {\"error\":{\"message\":\"Your free token allowance has been reached. Please retry in 60 seconds. To continue with pay-as-you-go, add funds to your account",
+   "kdy": "2026-12-25 15:27",
    "verze": "0.15.139"
   },
   "poskytovatel:lmstudio": {
@@ -1817,7 +2147,7 @@
   "poskytovatel:navy": {
    "stav": "nelze",
    "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 0 modelů zdarma",
-   "kdy": "2026-12-25 14:35",
+   "kdy": "2026-12-25 15:27",
    "verze": "0.15.139"
   },
   "poskytovatel:novita": {
@@ -1863,9 +2193,9 @@
    "verze": "0.15.139"
   },
   "poskytovatel:ovh": {
-   "stav": "chyba",
-   "pozn": "18 modelů, ale žádný z 4 neodpověděl: gpt-oss-120b 429, Qwen3.5-397B-A17B 429, qwen3.6-35b-a3b 429, Qwen3.6-27B 429 – { \"message\":\"API rate limit exceeded\", \"request_id\":\"4f842d7fa4d31d64cdd3460f84cb3308\" }",
-   "kdy": "2026-12-25 14:32",
+   "stav": "omezeně",
+   "pozn": "18 modelů, teď je vyčerpaný limit (429): { \"message\":\"API rate limit exceeded\", \"request_id\":\"e01b3d559d3e2800cc3a5635cde2a034\" }",
+   "kdy": "2026-12-25 15:27",
    "verze": "0.15.139"
   },
   "poskytovatel:pollinations": {

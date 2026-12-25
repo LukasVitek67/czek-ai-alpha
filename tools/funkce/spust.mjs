@@ -1,11 +1,10 @@
 // Spustí testy z registru se vším, co který potřebuje, a výsledky rovnou zapíše (tools/funkce/vysledky.json, docs/FUNKCE.md).
 // OPENCODE_BIN=<opencode> ZDARMA_OMNIROUTE_ROOT=<omniroute> [FIGCRAFT_WEB=<rozbalené>] node tools/funkce/spust.mjs [oblast A–M | test… | --chybi | --neproslo] [--soubezne 3]
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawn, execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
-import { OBLASTI } from './seznam.mjs';
+import { OBLASTI, POMOCNE } from './seznam.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), require = createRequire(import.meta.url), W = (s) => String(s || '').split(/\s+/).filter(Boolean);
-export const POMOCNE = /^(all|run|app-cdp|cdp-console|capture-opencode|bench-.*|.*-main|.*-mock|repair-live-combos|grade-local-qwen|app-replica|omni-probe-restart|oc-search-realmodel|html-festival|acceptance-live)$/; // nástroje a měření, ne testy
-const ELECTRON = new Set(['html-render', 'design-html', 'browser-google']), LONG = { 'oc-length': 300, 'oc-promised': 400, 'oc-race': 300, 'oc-ralph': 300, 'omni-probe-gate-safety': 400, 'omni-probe-gate': 300, 'omni-probe-restart': 400, 'guard-webcheck': 300, 'browser-core': 240, 'installer-tools': 900, 'app-klik': 2400, 'app-okna': 900, 'app-start-time': 900, 'app-fast-start': 600, 'figcraft': 200, 'strata-core-tests': 300 };
-const CDP = ['DEVUPD', 'DESIGN', 'OMNISTART', 'SETTINGS', 'KLIK', 'PRESETS', 'REPLICA'];
+const ELECTRON = new Set(['html-render', 'design-html', 'browser-google']), LONG = { 'oc-length': 300, 'oc-promised': 400, 'oc-race': 300, 'oc-ralph': 300, 'omni-probe-gate-safety': 900, 'omni-probe-gate': 300, 'omni-probe-restart': 400, 'guard-webcheck': 300, 'browser-core': 240, 'installer-tools': 900, 'app-klik': 2400, 'app-okna': 900, 'app-start-time': 900, 'app-fast-start': 600, 'figcraft': 200, 'strata-core-tests': 300 };
+const CDP = ['BROWSER', 'DESIGN', 'DEVUPD', 'FAST', 'KLIK', 'OMNISTART', 'PRESETS', 'REPLICA', 'SETTINGS', 'SIDEBAR', 'SPLASH', 'STARTTIME', 'VAULT', 'WEBAIL', 'WIZ', 'WIZMENU'];
 const args = process.argv.slice(2), ci = args.indexOf('--soubezne'), par = ci >= 0 ? +args.splice(ci, 2)[1] : 3;
 const db = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/funkce/vysledky.json'), 'utf8')).testy, all = [...new Set(OBLASTI.flatMap(([, , l]) => l.flatMap((i) => W(i[2]))))].filter((t) => !POMOCNE.test(t));
 let want = args.length ? [] : all; for (const a of args) { if (a === '--chybi') want.push(...all.filter((t) => !db[t])); else if (a === '--neproslo') want.push(...all.filter((t) => db[t] && !db[t].ok)); else if (/^[A-Z]$/.test(a)) want.push(...OBLASTI.filter(([x]) => x === a).flatMap(([, , l]) => l.flatMap((i) => W(i[2]))).filter((t) => !POMOCNE.test(t))); else want.push(a); }

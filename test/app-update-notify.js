@@ -6,6 +6,7 @@
 // 3) restart: známá novější verze → kontrola hned (ne až za 6 h), karta znovu; zápis „karta v okně“ jen jednou za verzi.
 //   OPENCODE_BIN=<opencode> node test/app-update-notify.js
 'use strict';
+if (process.env.APP_EXE === 'none') delete process.env.APP_EXE; // „none“ = ze zdrojáků, jako u ostatních testů
 const assert = require('assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http'); const crypto = require('crypto'); const net = require('net');
 const { spawn, execFileSync } = require('child_process');

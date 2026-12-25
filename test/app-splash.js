@@ -4,6 +4,7 @@
 // Bez OmniRoute (izolované APPDATA) úvodní okno počká na jeho instalaci a ukáže průběh (počet balíčků);
 // okno OpenCode se pak otevře rovnou s OmniRoute (~3–10 min, npm cache zrychlí). ZDARMA_OMNIROUTE_ROOT = přeskočit.
 'use strict';
+if (process.env.APP_EXE === 'none') delete process.env.APP_EXE; // „none“ = ze zdrojáků, jako u ostatních testů
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

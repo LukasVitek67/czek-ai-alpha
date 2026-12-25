@@ -3,6 +3,7 @@
 // (nativní menu) výběr srovná, v logu žádné chyby. Snímek: docs/research/2026-11-26-presets/app-presets.png.
 //   OPENCODE_BIN=<opencode> node test/app-presets.js
 'use strict';
+if (process.env.APP_EXE === 'none') delete process.env.APP_EXE; // „none“ = ze zdrojáků, jako u ostatních testů
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -214,6 +215,7 @@ const state = () => ev(`(() => {
     const tsw = () => ev(`(() => { const b = document.querySelector('[data-czek-teacher]'); const p = document.querySelector('[data-czek-presets]'); if (!b) return null;
       const r = b.getBoundingClientRect(), q = p ? p.getBoundingClientRect() : null;
       return { shown: getComputedStyle(b).display !== 'none' && r.width > 0, text: b.innerText, checked: b.getAttribute('aria-checked'), inPicker: !!b.closest('[data-czek-presets] .cp-head'), overlap: !b.closest('[data-czek-presets]') && !!(q && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) }; })()`);
+    if (!require('../src/opencode').teacherAvailable()) { await wait(1500); assert.ok(!(await tsw())?.shown, 'bez souborů učitele (veřejná verze) se přepínač neukazuje'); console.log('pravidla učitele: ve veřejné verzi skrytá'); } else {
     let t1 = null;
     for (let i = 0; i < 20; i++) { t1 = await tsw(); if (t1?.shown) break; await wait(300); }
     console.log('pravidla učitele:', JSON.stringify(t1));
@@ -228,6 +230,7 @@ const state = () => ev(`(() => {
     const tj = JSON.parse(fs.readFileSync(path.join(env.XDG_CONFIG_HOME, 'opencode', 'plugins', 'czek-guard', 'teacher.json'), 'utf8'));
     console.log('teacher.json:', JSON.stringify({ default: tj.default, pending: tj.pending?.on, kit: fs.existsSync(path.join(tj.kitDir, 'templates', 'agentic', 'AGENTS.md')) }));
     assert.strictEqual(tj.pending?.on, true, 'rozepsaný chat: pending zapnuto pro guard');
+    }
     // vlastní preset: „+ Vlastní preset“ → dialog → plán od modelu → uložit → po obnovení OpenCode ve výběru → zvolit
     await ev(`document.querySelector('[data-czek-presets] .cp-add').click()`);
     let dlg = null;

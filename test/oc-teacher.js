@@ -7,6 +7,7 @@
 //  - příkazy kitu (/bootstrap-agentic-environment …) v OpenCode, kit zkopírovaný vedle pluginu; vypnutí funkce uklidí.
 //   OPENCODE_BIN=<opencode> node test/oc-teacher.js
 'use strict';
+if (!require('../src/opencode').teacherAvailable()) { console.log('oc-teacher přeskočeno: veřejná verze soubory učitele nemá (src/teacher-kit), přepínač se v ní neukazuje'); process.exit(0); }
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

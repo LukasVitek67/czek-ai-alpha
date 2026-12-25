@@ -5,7 +5,7 @@
 // node tools/funkce.mjs co [oblast]             testy, které k oblasti patří (pro spuštění)
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OBLASTI } from './funkce/seznam.mjs';
+import { OBLASTI, POMOCNE } from './funkce/seznam.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => path.join(ROOT, ...p);
 const DATA = at('tools/funkce/vysledky.json'), words = (s) => String(s || '').split(/\s+/).filter(Boolean);
@@ -41,15 +41,16 @@ const holes = {
 let bad = 0; for (const [k, l] of Object.entries(holes)) if (l.length) { bad += l.length; console.log(`${k} (${l.length}): ${l.join(' ')}`); }
 
 // ---- stav položky: neprošlý test nebo živá zkouška rozhoduje, bez výsledku je neověřená
-const state = (it) => {
+const state = (all) => {
+  const it = { ...all, tests: all.tests.filter((x) => !POMOCNE.test(x)) }; // měřidla a pomocné skripty se nepočítají
   const t = it.tests.map((x) => db.testy[x]), k = liveKey(it), z = (k && db.zive[k]) || db.zive[it.id], fail = it.tests.filter((x) => db.testy[x] && !db.testy[x].ok), miss = it.tests.filter((x) => !db.testy[x]);
-  const s = z?.stav === 'chyba' || fail.length ? 'chyba' : z?.stav === 'nelze' && !t.length ? 'nelze' : z?.stav === 'omezeně' ? 'omezeně' : miss.length === it.tests.length && !z ? 'neověřeno' : miss.length || (k && !z) ? 'zčásti' : 'ok';
-  return { s, z, fail, miss, kdy: [z?.kdy, ...t.map((x) => x?.kdy)].filter(Boolean).sort().pop() || '' };
+  const s = z?.stav === 'chyba' || fail.length ? 'chyba' : z?.stav === 'nelze' ? 'nelze' : z?.stav === 'omezeně' ? 'omezeně' : miss.length === it.tests.length && !z ? 'neověřeno' : miss.length || (k && !z) ? 'zčásti' : 'ok';
+  return { s, z, fail, miss, n: it.tests.length, kdy: [z?.kdy, ...t.map((x) => x?.kdy)].filter(Boolean).sort().pop() || '' };
 };
 const sum = {}, out = ['# Funkce czek-ai a jejich ověření', '', `Vytváří \`node tools/funkce.mjs\` ze seznamu \`tools/funkce/seznam.mjs\` a výsledků \`tools/funkce/vysledky.json\`. Verze ${version}, ${now()}.`, '', '@@', ''];
 for (const [a, area] of OBLASTI) {
   out.push(`## ${a}. ${area}`, '', '| č. | funkce | stav | ověření | naposled |', '|---|---|---|---|---|');
-  for (const it of items.filter((i) => i.a === a)) { const r = state(it); sum[r.s] = (sum[r.s] || 0) + 1; const how = [it.tests.length ? `${it.tests.length - r.miss.length - r.fail.length}/${it.tests.length} testů` : '', r.fail.length ? 'neprošlo: ' + r.fail.join(', ') : '', r.miss.length && r.miss.length < 6 ? 'nespuštěno: ' + r.miss.join(', ') : '', r.z ? (r.z.pozn || r.z.stav) : liveKey(it) ? 'naživo zatím ne' : ''].filter(Boolean).join('; ').replace(/\|/g, '/'); out.push(`| ${it.id} | ${it.name} | ${r.s} | ${how} | ${r.kdy} |`); }
+  for (const it of items.filter((i) => i.a === a)) { const r = state(it); sum[r.s] = (sum[r.s] || 0) + 1; const how = [r.n ? `${r.n - r.miss.length - r.fail.length}/${r.n} testů` : '', r.fail.length ? 'neprošlo: ' + r.fail.join(', ') : '', r.miss.length && r.miss.length < 6 ? 'nespuštěno: ' + r.miss.join(', ') : '', r.z ? (r.z.pozn || r.z.stav) : liveKey(it) ? 'naživo zatím ne' : ''].filter(Boolean).join('; ').replace(/\|/g, '/'); out.push(`| ${it.id} | ${it.name} | ${r.s} | ${how} | ${r.kdy} |`); }
   out.push('');
 }
 out[out.indexOf('@@')] = `**${items.length} funkcí:** ` + ['ok', 'omezeně', 'zčásti', 'chyba', 'nelze', 'neověřeno'].filter((k) => sum[k]).map((k) => `${k} ${sum[k]}`).join(', ') + '. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.';

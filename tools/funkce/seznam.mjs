@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const { PROVIDERS } = require('../../src/providers'), { ACCOUNTS } = require('../../src/ocAccounts'), CHAT = require('../../src/chatProviders').PROVIDERS, { BUILTIN } = require('../../src/tiers');
 const PRESETS = require('../../src/presets/presets.json').presets;
 
+export const POMOCNE = /^(all|run|app-cdp|cdp-console|capture-opencode|bench-.*|.*-main|.*-mock|repair-live-combos|grade-local-qwen|app-replica|omni-probe-restart|oc-search-realmodel|html-festival|acceptance-live)$/; // nástroje a měření, ne testy
 export const OBLASTI = [
   ['A', 'Instalace, start a aktualizace', [
     ['Instalátor setup.exe a přenosná verze', '', '', '', 'sestavit, zkontrolovat obsah, SHA-256 na GitHubu'],
@@ -59,6 +60,7 @@ export const OBLASTI = [
     ['Povolit vše bez ptaní', 'autoAllow.js', 'fullauto oc-autoallow oc-bypass-transport', 'oc:bypass'],
   ]],
   ['D', 'Klíče, synchronizace a zálohy', [
+    ['Zkouška klíče hned po vložení, výsledek lidsky', 'keyTest.js', 'key-test app-settings app-wizard'],
     ['Klíče šifrované účtem Windows, soubor s klíči', 'keysync.js', 'keysync', 'keysfile:*'],
     ['Stejné klíče na víc počítačích přes kód', 'keyVault.js', 'key-vault app-vault', 'vault:*'],
     ['Synchronizace chatů přes soukromý GitHub', 'sync.js', 'sync oc-sync'],
@@ -138,7 +140,7 @@ export const OBLASTI = [
     ...PRESETS.map((p) => [`Postup ${typeof p.name === 'string' ? p.name : p.name?.cs || p.id} (${p.id})`, 'guard/presets.mjs', 'presets guard-presets oc-preset', '', 'postup:' + p.id]),
     ['Výběr postupu v okně, vlastní postup', 'presetGen.js', 'app-presets', 'presets:*'],
     ['Postup podle zprávy se zvolí sám', 'guard/task-kind.mjs guard/task-kind.cjs', 'auto-workflow'],
-    ['Pravidla učitele', 'guard/teacher.mjs', 'oc-teacher', 'teacher:*'],
+    ['Pravidla učitele (jen soukromá verze, veřejná je skrývá)', 'guard/teacher.mjs', 'oc-teacher app-presets', 'teacher:*'],
     ['Dovednosti přibalené k appce (skills)', 'skills.js skillsPreload.js', 'skills skills-loading skills-renderer craft-anything', 'skills:*'],
     ['Dovednosti stahované na pozadí', 'remoteSkills.js', 'remote-skills'],
     ['Stručný styl (caveman) a pracovní postup (czek-method)', 'opencode.js', 'oc-caveman oc-method'],

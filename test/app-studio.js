@@ -1,5 +1,6 @@
 // Hidden isolated Windows app smoke test. Set OPENCODE_BIN and optionally APP_EXE.
 'use strict';
+if (process.env.APP_EXE === 'none') delete process.env.APP_EXE; // „none“ = ze zdrojáků, jako u ostatních testů
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -75,10 +76,13 @@ const state = () => ev(`(() => {
     assert.strictEqual(await ev("document.querySelectorAll('[data-czek-presets] .mark path').length"),2);
     assert.strictEqual(await ev("!document.body.innerText.includes('Build anything')"),true);
     await shown('[data-czek-bypass]');
+    const kit = require('../src/opencode').teacherAvailable(); // veřejná verze přepínač pravidel učitele neukazuje
+    if (kit) {
     await shown('[data-czek-teacher]');
     assert.strictEqual(await query("const r=s=>q(s).getBoundingClientRect();return r('[data-czek-teacher]').left>r('[data-czek-bypass]').right && r('[data-czek-bypass]').top>r('form [contenteditable]').bottom"),true); // oprávnění a pravidla učitele pod kartou promptu
     await click('[data-czek-teacher]');
     await shown('[data-czek-teacher][aria-checked=true]');
+    } else assert.strictEqual(await query("const r=s=>q(s).getBoundingClientRect();return !q('[data-czek-teacher]') && r('[data-czek-bypass]').top>r('form [contenteditable]').bottom"),true);
     await click('[data-agent=web-design]');
     await shown('.ws textarea');
     await until(async()=> (await state())?.agent==='web-design','native web agent');
@@ -126,7 +130,7 @@ const state = () => ev(`(() => {
     await click('.cp-head .ws-link');
     await shown('[data-profile-name]');
     await query("const i=q('[data-main] [data-lang-select]');i.value='cs';i.dispatchEvent(new Event('change'))");
-    await until(()=>ev("document.querySelector('[data-czek-teacher]')?.innerText.includes('Pravidla učitele')"),'Czech language',60000);
+    await until(()=>ev(kit ? "document.querySelector('[data-czek-teacher]')?.innerText.includes('Pravidla učitele')" : "/Ptát se|Povolovat/.test(document.querySelector('[data-czek-bypass]')?.innerText || '')"),'Czech language',60000);
     // stránka se po změně jazyka načte znovu; hlavička se kreslí až po přepínači pravidel
     await until(()=>query("return q('.cp-head button')?.textContent==='Nastavení'").then((v)=>v===true),'Czech header',20000);
     console.log('PASS fresh English → Czech');

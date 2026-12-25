@@ -101,6 +101,21 @@ function isDoomLoop(text) {
   const meaningfulChars = unit.replace(/[\s\-_=|*#.:`~+,;:/\\()[\]{}]+/g, '');
   return meaningfulChars.length >= 4 && /[\p{L}\p{N}]/u.test(meaningfulChars);
 }
+// Dlouhý blok dokola: codestral 25. 12. 2026 psal do chatu tytéž ukázky kódu (blok přes tisíc znaků) 160 s, až do stropu výstupu.
+// Přesně stejný blok za sebou: v textu aspoň 3× a 4 000 znaků, v obsahu volání nástroje 6× a 12 000 (tabulky a mřížky se opakují i právem).
+const BLOCK_TEXT = [3, 4000]; const BLOCK_ARGS = [6, 12000]; const BLOCK_KEEP = 48000; const BLOCK_EVERY = 1000;
+/** Délka bloku, který konec textu opakuje aspoň `times`× za sebou v délce aspoň `min` znaků; jinak 0. */
+function repeatedBlock(text, [times, min]) {
+  const n = text.length; if (n < min) return 0;
+  const end = text.slice(-80); let at = n - 80;
+  for (let i = 0; i < 8; i++) { // nejbližší dřívější výskyty konce textu = možné délky bloku
+    at = at > 0 ? text.lastIndexOf(end, at - 1) : -1; if (at < 0) return 0;
+    const p = n - 80 - at, k = Math.max(times, Math.ceil(min / p)); if (p * k > n) return 0;
+    const block = text.slice(n - p); let same = 1; while (same < k && text.slice(n - p * (same + 1), n - p * same) === block) same++;
+    if (same >= k) return p;
+  }
+  return 0;
+}
 const COOL_SIGNUP_MS = 2 * 3600000;
 const COOL_ZEN_OMNI_MS = 6 * 3600000;
 const CLASS_OR_FREE = 'openrouter:free';
@@ -202,6 +217,14 @@ const HEARD_FRESH_MS = 2 * 3600 * 1000; // rychlost poskytovatele se během dne 
 const MUTE_S = 30;
 const MUTE_MS = 30 * 60000;
 const MUTE_MAX_MS = 6 * 3600000;
+// Model, od kterého chodí úvahy, pracuje: Gemini pošle volání nástroje až celé najednou, takže než dopíše velký soubor nebo
+// jich několik, je 10–30 s vidět jen přemýšlení. Závod to bral jako mlčení: dal krok slabšímu, 17 000 napsaných tokenů
+// zahodil a po třech takových krocích vedoucího na 10 min odsunul (25. 12. 2026). Na ověřený model výš v pořadí se proto
+// čeká, dokud se ozývá: mezi dvěma známkami nejvýš WORK_GAP_MS (změřeno do 5 s, 20kB soubor ~10 s), celkem WORK_MAX_MS.
+// Další modely se přitom spustí až po WORK_BACKUP_MS jako záloha. ZDARMA_RACE_WORKING=0 vypne.
+const WORK_GAP_MS = 12000;
+const WORK_MAX_MS = 60000;
+const WORK_BACKUP_MS = 20000;
 const HEDGE_DEFAULT_MS = 3000;
 const HEDGE_MIN_MS = 2000;
 const HEDGE_MAX_MS = 6000;
@@ -510,9 +533,12 @@ function createRaceProxy(o) {
   const KEEP_RATIO = 2.5; // vedoucí konverzace končí, až když by ho jiný dokončil víc než 2,5× dřív
   const taskCost = (m) => { const e = effortOf(m); return e == null ? null : e * (waitOf(m) + 2000); };
   const heard = new Map(); // model → { r: [[čekal ms, 1 = ozval se], …], until, k = kolikrát po sobě odložen }
+  const WORKING = process.env.ZDARMA_RACE_WORKING !== '0', WORK_GAP = o.workGapMs ?? WORK_GAP_MS, WORK_MAX = o.workMaxMs ?? WORK_MAX_MS, WORK_BACKUP = o.workBackupMs ?? WORK_BACKUP_MS;
   const MUTE = process.env.ZDARMA_RACE_MUTE !== '0';
   const muted = (m) => MUTE && (heard.get(m)?.until || 0) > Date.now();
   const MU = { s: MUTE_S, ms: MUTE_MS, prior: 8, ...o.mute };
+  // Volání, které přišlo celé najednou (Gemini): psaní není čekání (~1 500 znaků/s), jinak by psaní velkých souborů vypadalo jako pomalost.
+  const waitMs = (r) => { const ms = r.tFirst - r.tStart; return Math.max(ms / 5, ms - (r.whole > 500 ? r.whole / 1.5 : 0)); };
   const perAnswer = (h) => (MU.prior + h.r.reduce((a, [ms]) => a + ms, 0) / 1000) / (1 + h.r.reduce((a, [, ok]) => a + ok, 0));
   const hear = (m, ms, ok) => {
     if (!MUTE || !(ms >= 0) || String(m).startsWith('webai/')) return;
@@ -752,7 +778,7 @@ function createRaceProxy(o) {
                   }
                 }
               }
-              r.reasoning = true; armFirst(); continue;
+              r.reasoning = true; r.alive = Date.now(); armFirst(); continue;
             }
             if (TOOLTEXT) {
               if (typeof d.content === 'string') r.txt = (r.txt || '') + d.content;
@@ -769,7 +795,7 @@ function createRaceProxy(o) {
                 continue;
               }
             }
-            got = true; r.tFirst = Date.now(); clearTimeout(timer); cb.onOutput(r); committedHere = !!r.onEvent;
+            got = true; r.tFirst = Date.now(); r.whole = (d.tool_calls || []).reduce((a, t) => a + String(t.function?.arguments || '').length, 0); clearTimeout(timer); cb.onOutput(r); committedHere = !!r.onEvent;
           }
           // Když onOutput spustil commit synchronně, commit() už tuto událost poslal z bufferu (events) → neposílat
           // ji přes onEvent znovu, jinak se první smysluplný kus odpovědi vítěze zdvojí („Done.Done.“).
@@ -959,7 +985,7 @@ function createRaceProxy(o) {
     // preferHead = kvalitní režim NEBO návrat modelu z čela po pauze limitu: čelo dostane náskok a přednost
     const saveScarce = preferHead && pool.slice(1, n).some(scarce);
     let pending = []; let hedgeTimer = null; // odstupňovaný start: [model, pořadí] čekající na HEDGE
-    let escTimer = null; let escalated = 0;
+    let escTimer = null; let escalated = 0; let waited = false;
     const size = JSON.stringify(body.messages || []).length + JSON.stringify(body.tools || []).length;
     // webai/<služba> nejde přes OmniRoute (je to web chat v okně appky) → jiný runner, stejná smlouva
     let rescuer = null; // model ze záchranářů, který v tomhle kroku startuje s ostatními čekajícími
@@ -971,8 +997,11 @@ function createRaceProxy(o) {
     };
     const launch = (m, i) => { runners.push(String(m).startsWith('webai/') ? webaiRunner(req, body, m.slice(6), i, cb) : runner(req, body, m, i, cb)); setRunner(tr, m, i, 'čeká'); stats.calls++; if (LITE_RE.test(String(m))) { const n = liteDay(); n[m] = (n[m] || 0) + 1; } const x = runners[runners.length - 1]; x.rescue = m === rescuer; return x; };
     const hasLiveApi = () => runners.some((x) => !x.failed && !String(x.model).startsWith('webai/')) || pending.some(([m]) => !String(m).startsWith('webai/'));
+    const working = (r) => WORKING && !r.failed && !emitted.has(r) && r.alive && Date.now() - r.alive < WORK_GAP && Date.now() - r.tStart < WORK_MAX && provenAgent(r.model);
+    const early = () => Date.now() - t0 < WORK_BACKUP && runners.some(working); // vedoucí píše → další zatím nespouštět
     const escalate = () => {
       escTimer = null;
+      if (!committed && !finished && early()) { escTimer = setTimeout(escalate, Math.min(1000, ESCALATE)); return; }
       // Zbyl jen model, který mlčí: zkusit ty, které jsou v krátké pauze (limit za minutu, nápor), místo čekání do 45 s.
       // Skutečný krok 25. 12.: všichni ostatní odmítli do 2 s a na jediný zaseknutý model se čekalo 42 s.
       if (!committed && !finished && !emitted.size && !reserve.length && !pending.length && escalated < ESCALATE_MAX + SPARE_MAX) {
@@ -994,6 +1023,7 @@ function createRaceProxy(o) {
       launch(m, pool.indexOf(m)).esc = true;
       escTimer = setTimeout(escalate, ESCALATE);
     };
+    const hedgeStart = () => { if (!committed && !finished && early()) hedgeTimer = setTimeout(hedgeStart, 500); else launchPending(); };
     const launchPending = () => {
       clearTimeout(hedgeTimer); hedgeTimer = null;
       // když už někdo odpovídá, záchranář není potřeba
@@ -1077,7 +1107,7 @@ function createRaceProxy(o) {
         sticky.delete(conv); sticky.set(conv, { model: w.model, at: Date.now() });
         if (sticky.size > STICKY_MAX) sticky.delete(sticky.keys().next().value);
       }
-      for (const r of runners) if (!r.failed) hear(r.model, (emitted.has(r) ? r.tFirst || Date.now() : Date.now()) - r.tStart, emitted.has(r));
+      for (const r of runners) if (!r.failed && (emitted.has(r) || !working(r))) hear(r.model, emitted.has(r) && r.tFirst ? waitMs(r) : Date.now() - r.tStart, emitted.has(r));
       for (const r of runners) {
         if (r === w || r.rank > w.rank || r.failed || emitted.has(r)) continue;
         // po vypršení pauzy limitu dostal šanci v čele a nestihl to → dál ho neprotěžovat (recovered)
@@ -1111,7 +1141,7 @@ function createRaceProxy(o) {
         }, STALL);
       };
       const DOOMLOOP = process.env.ZDARMA_RACE_DOOMLOOP !== '0';
-      let contentTail = '';
+      let contentTail = ''; const written = { text: '', args: '', next: BLOCK_EVERY, len: 0 };
       arm();
       w.onEvent = (ev) => {
         if (finished) return;
@@ -1120,9 +1150,14 @@ function createRaceProxy(o) {
           if (DOOMLOOP) {
             const j = parseData(ev);
             const d = j && j !== SSE_DONE ? (j.choices?.[0]?.delta || j.choices?.[0]?.message || null) : null;
-            if (typeof d?.content === 'string' && d.content) {
-              contentTail = (contentTail + d.content).slice(-600);
-              if (isDoomLoop(contentTail)) {
+            const args = (d?.tool_calls || []).map((t) => t.function?.arguments || '').join('');
+            if ((typeof d?.content === 'string' && d.content) || args) {
+              const text = typeof d.content === 'string' ? d.content : '';
+              contentTail = (contentTail + text).slice(-600);
+              written.text = (written.text + text).slice(-BLOCK_KEEP); written.args = (written.args + args).slice(-BLOCK_KEEP); written.len += text.length + args.length;
+              let block = 0;
+              if (written.len >= written.next) { written.next = written.len + BLOCK_EVERY; block = repeatedBlock(written.text, BLOCK_TEXT) || repeatedBlock(written.args, BLOCK_ARGS); }
+              if (block || (text && isDoomLoop(contentTail))) {
                 clearTimeout(stall);
                 finished = true; stats.doomLoops++; stats.stalls++;
                 cool.set(w.model, { until: Date.now() + COOL_DOOMLOOP_MS, why: 'opakování textu (doomloop)' });
@@ -1157,6 +1192,12 @@ function createRaceProxy(o) {
       const b = best();
       const waiting = runners.filter((x) => !x.failed && !emitted.has(x));
       if (b) {
+        // výš postavený ověřený model právě píše → hotová odpověď slabšího počká v bufferu (viz WORK_GAP_MS)
+        if (runners.some((x) => x.rank < b.rank && working(x))) {
+          if (!waited) { waited = true; stats.held = (stats.held || 0) + 1; }
+          clearTimeout(graceTimer); graceAt = Date.now() + 500; graceTimer = setTimeout(() => { graceTimer = null; decide(); }, 500);
+          return;
+        }
         // IT 23: naměřený odpovědětel (TTFTORD a ≥3 TTFT) se commitne hned i když čeká výš postavený závodník –
         // GRACE přednost zůstává jen neměřeným (rozehřátí, pořadí tieru). Viz GRACEWARM výše.
         const measured = GRACEWARM && TTFTORD && Number.isFinite(ttftMedian(b.model));
@@ -1173,7 +1214,7 @@ function createRaceProxy(o) {
         // kratší čekání (ozval se silný model po malém) zkrátí i už běžící časovač; delší ho neprodlužuje
         if (!graceTimer || Date.now() + wait < graceAt) {
           clearTimeout(graceTimer); graceAt = Date.now() + wait;
-          graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2) commit(b2); else decide(); }, wait);
+          graceTimer = setTimeout(() => { graceTimer = null; const b2 = best(); if (b2 && !runners.some((x) => x.rank < b2.rank && working(x))) commit(b2); else decide(); }, wait);
         }
         return;
       }
@@ -1184,7 +1225,7 @@ function createRaceProxy(o) {
       onOutput: (r) => {
         // A4: čas do první odpovědi každého závodníka (tFirst nastaví runner při prvním smysluplném kusu) →
         // podklad pro řazení čela podle naměřené rychlosti (ttftMedian) a pro odstupňovaný start (hedgeFor)
-        if (r.tFirst && TTFTORD) { const h = ttftHist.get(r.model) || []; h.push(r.tFirst - r.tStart); if (h.length > 10) h.shift(); ttftHist.set(r.model, h); saveTtft(); }
+        if (r.tFirst && TTFTORD) { const h = ttftHist.get(r.model) || []; h.push(waitMs(r)); if (h.length > 10) h.shift(); ttftHist.set(r.model, h); saveTtft(); }
         emitted.add(r); setRunner(tr, r.model, r.rank, 'odpovídá'); decide();
       },
       onFail: (r, why) => {
@@ -1282,7 +1323,7 @@ function createRaceProxy(o) {
     if (hedge > 0) {
       launch(...start[0]);
       pending = start.slice(1);
-      hedgeTimer = setTimeout(launchPending, hedge);
+      hedgeTimer = setTimeout(hedgeStart, hedge);
     } else start.forEach(([m, i]) => launch(m, i));
     // vzácní čekají na typický čas vedoucího; bez historie jako dřív první eskalace
     if (ESCALATE > 0) escTimer = setTimeout(escalate, saveScarce ? Math.max(ESCALATE, hedgeFor(pool[0])) : ESCALATE);
@@ -1612,4 +1653,4 @@ function createRaceProxy(o) {
   };
 }
 
-module.exports = { friendlyNoQuota, createRaceProxy, repeatedToolResult, meaningful, startsAsToolText, cooldownResetMs, lastUserText, GRACE_MS, isSmall, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec, isDoomLoop };
+module.exports = { friendlyNoQuota, createRaceProxy, repeatedToolResult, meaningful, startsAsToolText, cooldownResetMs, lastUserText, GRACE_MS, isSmall, isGone, GONE_RE, COOL_GONE_MS, nextUtcMidnight, FREE_QUOTA_RE, CLASS_OR_FREE, classOf, coolSpec, isDoomLoop, repeatedBlock, BLOCK_TEXT, BLOCK_ARGS };

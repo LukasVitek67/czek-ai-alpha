@@ -4,6 +4,9 @@
 const assert = require('assert');
 const { stateKey, stateText } = require('../src/ocWatch');
 
+// při trvalém výpadku se složka neobnovuje pořád dokola: za 4 hodiny nejvýš stovky, ne 1718 (24. 12. 2026)
+{ const { nextCheck } = require('../src/ocWatch'); assert.strictEqual(nextCheck(0), 30000); assert.strictEqual(nextCheck(1), 5000); assert.ok(nextCheck(7) >= 15000 && nextCheck(50) === 60000);
+  let t = 0, n = 0; while (t < 4 * 3600e3) { n++; t += nextCheck(n) + 2000; } assert.ok(n < 260, `za 4 hodiny ${n}×`); }
 // stabilní klíč ignoruje text chyby
 assert.strictEqual(stateKey({ ok: false, error: 'ENOTFOUND api.z.ai' }), 'bez modelů');
 assert.strictEqual(stateKey({ ok: false, error: 'ENOTFOUND api.groq.com' }), 'bez modelů');

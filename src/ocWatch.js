@@ -77,6 +77,12 @@ async function heal(base, dir, providerID, o = {}) {
   }
 }
 
+/**
+ * Za jak dlouho složku zkontrolovat znovu. Obnovení ji v OpenCode zavře a otevře (pluginy, MCP servery), takže při delším výpadku
+ * jen zatěžuje počítač, který právě nestíhá: 24. 12. 2026 to bylo 1718× za 4 hodiny. První půlminuta po 5 s, pak řidčeji.
+ */
+const nextCheck = (bad) => (bad === 0 ? 30000 : bad <= 6 ? 5000 : bad <= 12 ? 15000 : 60000);
+
 const RESCUE_MS = 15 * 60000;
 /**
  * Obnovení složky nepomohlo `fails`× po sobě: co dál. Bez modelů se v okně nedá nic dělat a pomůže jen nový proces OpenCode
@@ -110,4 +116,4 @@ const providerOf = (model) => (typeof model === 'string' && model.includes('/') 
 const stateText = (r) => (r && r.ok ? `ok ${r.models}` : `bez modelů${r && r.error ? ' (' + r.error + ')' : ''}`);
 const stateKey = (r) => (r && r.ok ? `ok ${r.models}` : 'bez modelů');
 
-module.exports = { heal, repair, modelsIn, dirFromUrl, providerOf, stateText, stateKey, rescue };
+module.exports = { heal, repair, nextCheck, modelsIn, dirFromUrl, providerOf, stateText, stateKey, rescue };

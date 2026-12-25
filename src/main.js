@@ -2058,7 +2058,6 @@ async function createOpencodeWindow() {
   watchWindow(ocWin, 'opencode');
   watchRendererCdp(ocWin, 'opencode');
   require('./ocFetch').dropOnLeave(ocWin.webContents);
-  ocWin.webContents.on('did-navigate', () => { if (panelOpen) setPanelOpen(false); }); // nová stránka nastavení nemá: bez tohohle by se změny odkládaly napořád
   require('./ocFetch').whenBroken(async (url) => {
     const port = ocServer.port; if (!port || quitting) return;
     if (await require('./opencodeServer').serverStatus(port) !== 499) { // server je v pořádku, rozbitá je jen složka
@@ -2094,12 +2093,13 @@ async function createOpencodeWindow() {
   // Hlídání instancí: složka bez modelů („No model results“) → instance znovu načtená (viz ocWatch.js)
   // Kontrola každých 30 s, když je vše v pořádku; když nějaká instance nemá modely, každých 5 s (měřeno
   // test/app-models.js INDUCE=startup: s 30 s intervalem a 10 s čekáním trvalo zotavení 56 s).
-  let watchTimer = null;
+  let watchTimer = null, badRuns = 0;
   const watchLoop = async (delay) => {
     clearTimeout(watchTimer);
     watchTimer = setTimeout(async () => {
       const bad = await watchInstances().catch(() => true);
-      if (ocWin && !ocWin.isDestroyed()) watchLoop(bad ? 5000 : 30000);
+      badRuns = bad ? badRuns + 1 : 0;
+      if (ocWin && !ocWin.isDestroyed()) watchLoop(ocWatch.nextCheck(badRuns));
     }, delay);
   };
   watchLoop(5000);

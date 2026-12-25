@@ -185,12 +185,12 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 | poskytovatel | limit podle popisku |
 |---|---|
 | openrouter | asi 50 požadavků/den, po dobití 10 $ 1000/den |
-| groq | asi 30/min, 1000/den na model |
-| cerebras | asi 1M tokenů/den |
-| mistral | nízké limity za sekundu (plán Experiment) |
+| groq | asi 8 000 tokenů/min (krok agenta se nevejde) |
+| cerebras | bez trvalého použití zdarma, 5 $ na 30 dní na zkoušku |
+| mistral | účet zdarma nemá API (402); starší klíče můžou fungovat |
 | nvidia | asi 40/min |
-| huggingface | malý měsíční kredit |
-| sambanova | jednorázový kredit 5 $ na 3 měsíce, pak 402 |
+| huggingface | účet zdarma bez kreditu (402) |
+| sambanova | 20 požadavků a 200 000 tokenů za den |
 | modelscope | asi 125 volání/den; vyžaduje čínský účet |
 | anyapi / navy | 100k / 150k tokenů za den; navy 20/min |
 | sealion | 10/min |
@@ -589,7 +589,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 
 ### 6.5 Shrnutí historie bez modelu (`src/localSummary.js`)
 
-Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:558` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1396` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
+Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:559` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1397` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
 
 **Rozpoznání:** aspoň 2 zprávy, žádné nástroje, v prvních 400 znacích první zprávy `You are a context summarization agent` (`src/localSummary.js:32` «function isSummaryRequest(body) {»).
 
@@ -843,9 +843,9 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `CZEK_RACE_PORT` | port závodní proxy (testy; výchozí 20139) | `src/main.js:397` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 2013» |
 | `ZDARMA_LIST_WAIT_MS` | čekání registru na pomalého poskytovatele (2500 ms) | `src/agent.js:28` «process.env.ZDARMA_LIST_WAIT_MS» |
 | `<ID>_API_KEY` | klíč poskytovatele, když není v nastavení | `src/agent.js:42` «${p.id.toUpperCase()}_API_KEY» |
-| `ZDARMA_SUMMARY=model` | shrnutí historie dělá model | `src/race.js:558` «process.env.ZDARMA_SUMMARY !== 'model'» |
+| `ZDARMA_SUMMARY=model` | shrnutí historie dělá model | `src/race.js:559` «process.env.ZDARMA_SUMMARY !== 'model'» |
 | `CZEK_LESSONS=0` | bez poučení a bez snížené úrovně přemýšlení | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |
-| `CZEK_EVIDENCE_FILE` | jiný soubor měření pro `PROVEN` | `src/evidence.js:221` «process.env.CZEK_EVIDENCE_FILE» |
+| `CZEK_EVIDENCE_FILE` | jiný soubor měření pro `PROVEN` | `src/evidence.js:228` «process.env.CZEK_EVIDENCE_FILE» |
 | `CZEK_KEYS_FILE`, `--keys-file=` | cesta k souboru klíčů | `src/main.js:3382` «process.env.CZEK_KEYS_FILE» |
 | `ZDARMA_USER_DATA` | testovací profil: nehledá soubor klíčů, trezor jen s `CZEK_VAULT_URL` | `src/main.js:3295` «const vaultAllowed = () =>» |
 | `ZDARMA_SKIP_NET` | stav FreeLLMAPI bez dotazu na síť | `src/main.js:3159` «offline: !!process.env.ZDARMA_SKIP_NET» |

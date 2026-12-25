@@ -154,9 +154,12 @@ function autoKeys(def, models, registry) {
   }
   // Specializované seznamy se překrývají, order odstraní duplicity.
   if (def.id === 'high') {
-    const code = models.filter((m) => /coder|codestral|devstral|coding|codegen/i.test(m.id));
+    // Napřed modely ověřené na skutečném opravování kódu, pak specialisté podle jména. 25. 12. 2026 v čele Code stál
+    // starcoder2-15b (starý model bez rozhovoru a nástrojů) a Codestral, který úlohu vzdal po jednom kroku (0 z 9 bodů).
+    const done = models.filter((m) => isProven(m.id));
+    const code = models.filter((m) => /coder|codestral|devstral|coding|codegen/i.test(m.id) && !/starcoder|santacoder/i.test(m.id));
     const strong = models.filter((m) => ['max', 'high'].includes(classify(m)));
-    return [...new Set([...registry.autoOrder(code), ...registry.autoOrder(strong)].map((m) => m.key))];
+    return [...new Set([...registry.autoOrder(done), ...registry.autoOrder(code), ...registry.autoOrder(strong)].map((m) => m.key))];
   }
   if (def.id === 'mid') {
     const large = registry.autoOrder(models.filter((m) => knownContext(m) >= 128000));

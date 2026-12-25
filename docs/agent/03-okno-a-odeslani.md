@@ -197,7 +197,7 @@ Texty štítku: `oc.selecting` (čeká se na vítěze), `oc.mlNow: model · posk
 
 ### 6.1 Obrázky
 
-OpenCode pošle obrázek jako data URL v částech zprávy (sekce 4). Aby ho server modelu nenahradil chybovou větou, czek-ai upravuje plugin OmniRoute: combo odpovídající `/^(zdarma-|auto\/)/` hlásí vstup `image` `src/opencode.js:82` «const VISION_RE =». Proxy závodu pak u `chat/completions` s obrázky volá `rewriteImages` `src/race.js:1410` «if (body && o.vision && hasImages(body.messages)) {»; při chybě se tělo pošle bez přepsání.
+OpenCode pošle obrázek jako data URL v částech zprávy (sekce 4). Aby ho server modelu nenahradil chybovou větou, czek-ai upravuje plugin OmniRoute: combo odpovídající `/^(zdarma-|auto\/)/` hlásí vstup `image` `src/opencode.js:82` «const VISION_RE =». Proxy závodu pak u `chat/completions` s obrázky volá `rewriteImages` `src/race.js:1411` «if (body && o.vision && hasImages(body.messages)) {»; při chybě se tělo pošle bez přepsání.
 
 `rewriteImages` `src/vision.js:51` «async function rewriteImages(body, o) {»:
 
@@ -221,12 +221,12 @@ Nástroj `brainstorm` v pluginu guard `src/guard/brainstorm.mjs:48` «const via 
 
 | Cesta | Chování | Kotva |
 |---|---|---|
-| `POST /czek/brainstorm/api {question, dir}` | silný model, odpověď `{text, file, via, who, chars}`; limit na straně nástroje 5 min | `src/race.js:1339` «if (req.method === 'POST' && path === '/czek/brainstorm/api'» |
-| `POST /czek/brainstorm/web {question, dir, site}` | zadání do schránky, otevře web (`site` výchozí `deepseek`), vrací `{id, site, siteName}` | `src/race.js:1346` «if (req.method === 'POST' && path === '/czek/brainstorm/web'» |
-| `GET /czek/brainstorm/web/bsN?wait=25` | čeká nejvýš `min(30000, wait*1000)` ms, vrací `{status, site}`, u `done` i text a soubor | `src/race.js:1357` «const ms = Math.min(30000,» |
-| `POST …/bsN/cancel` | zruší | `src/race.js:1355` «bsRoute.web.cancel(m[1]);» |
+| `POST /czek/brainstorm/api {question, dir}` | silný model, odpověď `{text, file, via, who, chars}`; limit na straně nástroje 5 min | `src/race.js:1340` «if (req.method === 'POST' && path === '/czek/brainstorm/api'» |
+| `POST /czek/brainstorm/web {question, dir, site}` | zadání do schránky, otevře web (`site` výchozí `deepseek`), vrací `{id, site, siteName}` | `src/race.js:1347` «if (req.method === 'POST' && path === '/czek/brainstorm/web'» |
+| `GET /czek/brainstorm/web/bsN?wait=25` | čeká nejvýš `min(30000, wait*1000)` ms, vrací `{status, site}`, u `done` i text a soubor | `src/race.js:1358` «const ms = Math.min(30000,» |
+| `POST …/bsN/cancel` | zruší | `src/race.js:1356` «bsRoute.web.cancel(m[1]);» |
 
-Chyba začínající `busy` nebo `unknown site` → HTTP 409, jiná 502; vypnutý brainstorm → 501 `src/race.js:1366` «json(res, /^(busy|unknown site)/.test(e.message) ? 409 : 502».
+Chyba začínající `busy` nebo `unknown site` → HTTP 409, jiná 502; vypnutý brainstorm → 501 `src/race.js:1367` «json(res, /^(busy|unknown site)/.test(e.message) ? 409 : 502».
 
 **Cesta api** `src/main.js:457` «async function brainstormApi(question) {»: bez OmniRoute chyba `OmniRoute neběží`; modely z `/v1/models` (15000 ms) ze základních seznamů; `brainCandidates` vyřadí `zdarma-*`, `auto/*` a malé modely (regulární výraz `SMALL` `src/brainstorm.js:79` «const SMALL =») a řadí podle `BRAIN_PREF` `src/brainstorm.js:74` «const BRAIN_PREF = [»; na konec se přidá `zdarma-max`. `tries: 3`, limit 90000 ms, `max_tokens: 2500` `src/main.js:473` «tries: 3, timeoutMs: 90000». Odpověď kratší než 20 znaků vyřadí model na 10 min, chyba na 5 min `src/brainstorm.js:106` «if (text.length >= 20) return».
 

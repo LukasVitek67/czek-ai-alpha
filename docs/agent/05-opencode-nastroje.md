@@ -560,7 +560,7 @@ Při volání `task` nebo `web_ai` na modelu `czek-local` se volání zablokuje 
 
 ### 23.6 Textový protokol pro modely bez nativních nástrojů
 
-Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního volání nástrojů textový protokol. Instrukce (`textToolPrompt`, `src/proxy.js:145` «function textToolPrompt(tools) {») začíná větou `This model has no native function calling.` a žádá blok `<tool_call>{"name": "TOOL_NAME", "arguments": {…}}</tool_call>` (`src/proxy.js:148` «<tool_call>{"name": "TOOL_NAME"»). Seznam nástrojů se vkládá jako `- <jméno>: <popis, nejvýš 800 znaků>` a JSON schéma parametrů. Končí větou `When you need no more tools, answer normally without any block.`. Historie se převádí na `<tool_result>` (`toTextProtocol`, `src/proxy.js:153`). V závodu se odpověď, která vypadá jako text volání nástroje (`src/race.js:321` «/^<\s*(?:tool_call|tool|function|invoke»), zahodí jako špatný formát, a odpověď ve formátu `TOOL: {json}` se převede na `tool_calls` (`src/race.js:826` «tool_calls: [{ index»). Podrobnosti závodu jsou mimo tuto kapitolu.
+Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního volání nástrojů textový protokol. Instrukce (`textToolPrompt`, `src/proxy.js:145` «function textToolPrompt(tools) {») začíná větou `This model has no native function calling.` a žádá blok `<tool_call>{"name": "TOOL_NAME", "arguments": {…}}</tool_call>` (`src/proxy.js:148` «<tool_call>{"name": "TOOL_NAME"»). Seznam nástrojů se vkládá jako `- <jméno>: <popis, nejvýš 800 znaků>` a JSON schéma parametrů. Končí větou `When you need no more tools, answer normally without any block.`. Historie se převádí na `<tool_result>` (`toTextProtocol`, `src/proxy.js:153`). V závodu se odpověď, která vypadá jako text volání nástroje (`src/race.js:322` «/^<\s*(?:tool_call|tool|function|invoke»), zahodí jako špatný formát, a odpověď ve formátu `TOOL: {json}` se převede na `tool_calls` (`src/race.js:827` «tool_calls: [{ index»). Podrobnosti závodu jsou mimo tuto kapitolu.
 
 ## 24. Konstanty
 
@@ -648,8 +648,8 @@ Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního vol
 | `CZEK_EDIT_FIX=0` | zapnuto | vypne opravu `oldString` (czek-guard) | `src/guard/index.mjs:797` «process.env.CZEK_EDIT_FIX !== '0'» |
 | `CZEK_SAME_OUTPUT=0` | zapnuto | vypne zkrácení opakovaného výstupu | `src/guard/index.mjs:421` «process.env.CZEK_SAME_OUTPUT !== '0'» |
 | `CZEK_BLIND_WRITE=0` | zapnuto | vypne hlídání zápisů do neviděných souborů | `src/guard/index.mjs:422` «process.env.CZEK_BLIND_WRITE !== '0'» |
-| `ZDARMA_TOOL_DESC=0` | zapnuto | vypne zkrácené popisy nástrojů | `src/guard/tooldesc.mjs:127` «ZDARMA_TOOL_DESC === '0'» |
-| `ZDARMA_TOOL_SCHEMA=0` | zapnuto | vypne odstranění schématu | `src/guard/tooldesc.mjs:126` «ZDARMA_TOOL_SCHEMA !== '0'» |
+| `ZDARMA_TOOL_DESC=0` | zapnuto | vypne zkrácené popisy nástrojů | `src/guard/tooldesc.mjs:130` «ZDARMA_TOOL_DESC === '0'» |
+| `ZDARMA_TOOL_SCHEMA=0` | zapnuto | vypne odstranění schématu | `src/guard/tooldesc.mjs:129` «ZDARMA_TOOL_SCHEMA !== '0'» |
 | `CZEK_DESIGN_URL` | nenastaveno | zapne nástroj `design` | `src/guard/index.mjs:453` «opts.design !== false && (process.env.CZEK_DESIGN_URL» |
 | `CZEK_BROWSER_URL` | nenastaveno | zapne `browser` a `browser_js` | `src/guard/index.mjs:477` «opts.browser !== false && (process.env.CZEK_BROWSER_URL» |
 | `CZEK_WEBAIL_URL` | nenastaveno | zapne `web_ai` | `src/guard/index.mjs:489` «opts.webai !== false && (process.env.CZEK_WEBAIL_URL» |

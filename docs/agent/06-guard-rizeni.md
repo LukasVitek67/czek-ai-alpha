@@ -766,8 +766,8 @@ Pozn.: `search: false` vynechá jen glob a grep; `read_many` a `css_*` se regist
 | `ZDARMA_TRIM_SKILL` | `src/guard/trim.mjs:134` «process.env.ZDARMA_TRIM_SKILL !== '0'» | `0` nezkracuje výstupy skillů |
 | `ZDARMA_BASE_PROMPT` | `src/guard/baseprompt.mjs:85` «process.env.ZDARMA_BASE_PROMPT === '0'» | `0` nechá původní základní prompt |
 | `ZDARMA_SKILL_LIST` | `src/guard/skilllist.mjs:95` «process.env.ZDARMA_SKILL_LIST === 'desc'» | `full` původní seznam, `desc` jméno a začátek popisu |
-| `ZDARMA_TOOL_DESC` | `src/guard/tooldesc.mjs:127` «process.env.ZDARMA_TOOL_DESC === '0'» | `0` nechá původní popisy nástrojů |
-| `ZDARMA_TOOL_SCHEMA` | `src/guard/tooldesc.mjs:126` «process.env.ZDARMA_TOOL_SCHEMA !== '0'» | `0` neupravuje schémata nástrojů |
+| `ZDARMA_TOOL_DESC` | `src/guard/tooldesc.mjs:130` «process.env.ZDARMA_TOOL_DESC === '0'» | `0` nechá původní popisy nástrojů |
+| `ZDARMA_TOOL_SCHEMA` | `src/guard/tooldesc.mjs:129` «process.env.ZDARMA_TOOL_SCHEMA !== '0'» | `0` neupravuje schémata nástrojů |
 | `ZDARMA_CLAUDE_SKILLS` | `src/guard/presets.mjs:30` «process.env.ZDARMA_CLAUDE_SKILLS» | složka skills pro presety |
 | `CZEK_VISION_URL` | `src/guard/look.mjs:73` «process.env.CZEK_VISION_URL» | adresa popisu obrázků (look, browser, design) |
 | `CZEK_DEVICE_ID, CZEK_DEVICE_NAME` | `src/guard/origin.mjs:5` «process.env.CZEK_DEVICE_ID» | toto zařízení pro poznámku o původu |

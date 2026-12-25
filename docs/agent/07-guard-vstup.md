@@ -245,7 +245,7 @@ Pozice zásahů: položky 2–3 a 5 (`stripKit`) upravují text uvnitř existuj�
 
 ## 7. `tool.definition`
 
-`toolDescHook(input, output)` (`src/guard/tooldesc.mjs:124` «export function toolDescHook(input, output) {»):
+`toolDescHook(input, output)` (`src/guard/tooldesc.mjs:127` «export function toolDescHook(input, output) {»):
 1. Pokud `ZDARMA_TOOL_SCHEMA !== '0'`, odstraní se klíč `$schema` z `output.parameters` a `output.jsonSchema` (`stripSchema`, `tooldesc.mjs:112–121`).
 2. Pokud `ZDARMA_TOOL_DESC === '0'` nebo `description` není řetězec, konec.
 3. `s = SHORT[input.toolID]`. Pokud neexistuje, nebo `description` nezačíná `s.marker` (doslovná první věta OpenCode), konec. Popis se tak nahradí jen tehdy, když OpenCode neměnil text.
@@ -529,7 +529,7 @@ Code Mode pro MCP (`src/guard/index.mjs:499` «if (opts.codemode !== false) {»)
 - `vm.createContext` (`src/guard/codemode.mjs:137` «const sandbox = vm.createContext({ ...BASE, ...glo») s `codeGeneration: { strings: false, wasm: false }`, bez `require`, `process`, `fs`, `fetch`.
 
 ### 11.14 `reasoning.js` (proxy, ne hook)
-Používá se v `src/race.js:605` «if (chat && body != null && !bare && t === o.targe» (`carryReasoning(j.messages, j.model)`) a `src/race.js:688` «const data = Buffer.from(JSON.stringify({ ...body,». Nemění `index.mjs`.
+Používá se v `src/race.js:606` «if (chat && body != null && !bare && t === o.targe» (`carryReasoning(j.messages, j.model)`) a `src/race.js:689` «const data = Buffer.from(JSON.stringify({ ...body,». Nemění `index.mjs`.
 - `wayFor(model)` (`src/reasoning.js:20` «function wayFor(model) {»): `null` (nic) pro `CZEK_REASONING_BACK=0`, pro modely odmítnuté dříve (`refused`), a pro `OMNI_KEEPS` (`deepseek|kimi|qwq|qwen.*think|glm.*think|mimo[-.]?v\d`). Pro `openrouter/`, `kilo/`, `z-openrouter/`, `z-kilo/` → `details`, pokud není uzavřený model (`CLOSED`). Pro `nvidia/…nemotron-3` → `think`. Pro `zai/` → `block`. Jinak `null`.
 - `carryReasoning` (`src/reasoning.js:30` «function carryReasoning(messages, model) {»): u každé zprávy `assistant` bez `reasoning_details`, která má `reasoning_content` nebo `reasoning`, se úvaha přesune:
   - `details`: `reasoning_details: [{ type: 'reasoning.text', text, index: 0 }]`.
@@ -540,8 +540,8 @@ Používá se v `src/race.js:605` «if (chat && body != null && !bare && t === o
 ### 11.15 `lessons.js` (proxy, ne hook)
 - `lessonsFor(id, sk)` (`src/lessons.js:7` «function lessonsFor(id, sk) {»): nic, pokud `CZEK_LESSONS=0`, nebo `L.skills[sk]` neexistuje, nebo `skills.strong(id)` je false. Jinak text `Known pitfalls for this kind of task, check them before you finish:` + řádky `- <poučení>` (data v `src/lessons.json`, obory `web` a `cad`).
 - `withLessons(messages, id, sk)` (`src/lessons.js:12` «function withLessons(messages, id, sk) {»): text připojí na konec první zprávy `system`; když žádná není, vloží novou `system` zprávu na začátek. Zprávy na místě nemění (vrací kopii).
-- Volá se na dvou různých cestách: `src/proxy.js:300` «const told = withLessons(body.messages» (vlastní proxy volá poskytovatele) a `src/race.js:688` «const data = Buffer.from(JSON.stringify(» (závodník posílá na OmniRoute, jen když `cb.skill`). Závodník jde na adresu `o.target()`, takže obě cesty se na tomtéž dotazu nepotkají. Texty poučení jsou v kapitole 16.5.
-- `effortFor(id, now)` (`src/lessons.js:22` «function effortFor(id, now) {»): když `now` je `null` nebo `'medium'` a `L.effort[family(id)]` existuje, vrátí jeho hodnotu, jinak `now`. Data: `src/lessons.json` → `effort`: `glm-5.3-flash`, `glm-4.7-flash`, `glm-4.5-flash` = `low`. Volá se v `src/race.js:687` «const effort = body.reasoning == null ? effortFor(», `src/proxy.js:706` «registry, prov, model, body: effortInjected && !EF».
+- Volá se na dvou různých cestách: `src/proxy.js:300` «const told = withLessons(body.messages» (vlastní proxy volá poskytovatele) a `src/race.js:689` «const data = Buffer.from(JSON.stringify(» (závodník posílá na OmniRoute, jen když `cb.skill`). Závodník jde na adresu `o.target()`, takže obě cesty se na tomtéž dotazu nepotkají. Texty poučení jsou v kapitole 16.5.
+- `effortFor(id, now)` (`src/lessons.js:22` «function effortFor(id, now) {»): když `now` je `null` nebo `'medium'` a `L.effort[family(id)]` existuje, vrátí jeho hodnotu, jinak `now`. Data: `src/lessons.json` → `effort`: `glm-5.3-flash`, `glm-4.7-flash`, `glm-4.5-flash` = `low`. Volá se v `src/race.js:688` «const effort = body.reasoning == null ? effortFor(», `src/proxy.js:706` «registry, prov, model, body: effortInjected && !EF».
 
 ### 11.16 `toolgate.mjs` (které nástroje model dostane)
 
@@ -668,8 +668,8 @@ Popis je podle kódu. Předpona = části dotazu, které se posílají beze změ
 | Proměnná / volba | Výchozí | Co vypne | Kotva |
 |---|---|---|---|
 | `ZDARMA_BASE_PROMPT=0` | zapnuto | zkrácení základního promptu OpenCode | `src/guard/baseprompt.mjs:85` «ZDARMA_BASE_PROMPT === '0'» |
-| `ZDARMA_TOOL_DESC=0` | zapnuto | zkrácení popisů nástrojů | `src/guard/tooldesc.mjs:127` «process.env.ZDARMA_TOOL_DESC === '0'» |
-| `ZDARMA_TOOL_SCHEMA=0` | zapnuto | odstranění `$schema` | `src/guard/tooldesc.mjs:126` «process.env.ZDARMA_TOOL_SCHEMA !== '0'» |
+| `ZDARMA_TOOL_DESC=0` | zapnuto | zkrácení popisů nástrojů | `src/guard/tooldesc.mjs:130` «process.env.ZDARMA_TOOL_DESC === '0'» |
+| `ZDARMA_TOOL_SCHEMA=0` | zapnuto | odstranění `$schema` | `src/guard/tooldesc.mjs:129` «process.env.ZDARMA_TOOL_SCHEMA !== '0'» |
 | `ZDARMA_SKILL_LIST=full` | name-only | úprava seznamu skills (`full` = původní) | `src/guard/skilllist.mjs:78` «process.env.ZDARMA_SKILL_LIST === 'full'» |
 | `ZDARMA_SKILL_LIST=desc` | name-only | přidá popis skillu zkrácený na 60 znaků | `src/guard/skilllist.mjs:95` «const withDesc = process.env.ZDARMA_SKILL_LIST» |
 | `CZEK_TOOLGATE=0` | zapnuto | skupiny nástrojů (vše dostupné) | `src/guard/toolgate.mjs:56` «process.env.CZEK_TOOLGATE === '0'» |
@@ -954,7 +954,7 @@ czek-guard: <n> messages in a row with a single edit. If you already know the ne
 
 ### 16.4 Krátké popisy nástrojů (do 700 znaků)
 
-**edit** (700 znaků, `src/guard/tooldesc.mjs:51` «marker: 'Performs exact string replaceme»)
+**edit** (700 znaků, `src/guard/tooldesc.mjs:54` «marker: 'Performs exact string replaceme»)
 
 ```text
 Performs exact string replacements in files.
@@ -965,7 +965,7 @@ Performs exact string replacements in files.
 - The edit FAILS when `oldString` is not found ("oldString not found in content"), or when it matches multiple times ("Found multiple matches for oldString") — then add surrounding lines to make the match unique, or use `replaceAll` (also for renaming a string across the file).
 ```
 
-**grep** (409 znaků, `src/guard/tooldesc.mjs:69` «marker: '- Fast content search tool that»)
+**grep** (409 znaků, `src/guard/tooldesc.mjs:72` «marker: '- Fast content search tool that»)
 
 ```text
 - Fast content search tool that works with any codebase size
@@ -973,14 +973,14 @@ Performs exact string replacements in files.
 - Use to find files containing specific patterns; to count matches use Bash with `rg` directly (NOT `grep`). For open-ended searches that may need multiple rounds, use the Task tool.
 ```
 
-**glob** (341 znaků, `src/guard/tooldesc.mjs:75` «marker: '- Fast file pattern matching to»)
+**glob** (341 znaků, `src/guard/tooldesc.mjs:78` «marker: '- Fast file pattern matching to»)
 
 ```text
 - Fast file pattern matching tool that works with any codebase size; supports patterns like "**/*.js" or "src/**/*.ts" and returns matching file paths.
 - Use to find files by name patterns. For open-ended searches that may need multiple rounds of globbing and grepping, use the Task tool. Batch multiple speculative searches in one response.
 ```
 
-**write** (381 znaků, `src/guard/tooldesc.mjs:79` «write: {»)
+**write** (381 znaků, `src/guard/tooldesc.mjs:82` «write: {»)
 
 ```text
 Writes a file to the local filesystem.
@@ -990,7 +990,7 @@ Writes a file to the local filesystem.
 - Never proactively create documentation (*.md) or README files — only when explicitly requested. No emojis unless asked.
 ```
 
-**webfetch** (329 znaků, `src/guard/tooldesc.mjs:87` «webfetch: {»)
+**webfetch** (329 znaků, `src/guard/tooldesc.mjs:90` «webfetch: {»)
 
 ```text
 - Fetches content from a specified URL and returns it (format: "markdown" default, "text", or "html"); read-only, does not modify files.
@@ -998,7 +998,7 @@ Writes a file to the local filesystem.
 - If another tool offers better or less restricted web fetching for the task, prefer that tool.
 ```
 
-**skill** (283 znaků, `src/guard/tooldesc.mjs:93` «skill: {»)
+**skill** (283 znaků, `src/guard/tooldesc.mjs:96` «skill: {»)
 
 ```text
 Load a specialized skill when the task at hand matches one of the skills listed in the system prompt — injects the skill's instructions and resources (workflow guidance, scripts, files in the skill directory) into the conversation. The skill name must match one of the listed skills.
@@ -1011,8 +1011,8 @@ Popisy nad 700 znaků (první a poslední věta):
 | `bash` | 1523 (+ řádek `Be aware: OS: …`) | `Executes a bash command in a persistent shell session.` | ``Use `gh` for GitHub tasks (PRs, issues, checks, releases) and return the PR URL.`` | `src/guard/tooldesc.mjs:11` «marker: 'Executes a given bash command in a» |
 | `compress` | 1404 | `Collapse a range in the conversation into a detailed summary.` | `Format: { topic: string (short 3-5 word label), content: [{ startId: string, endId: string, summary: string }] }` | `src/guard/tooldesc.mjs:23` «marker: 'Collapse a range in the conversation» |
 | `task` | 1027 | `Launch a new agent to handle complex, multistep tasks autonomously.` | `If an agent description says to use it proactively, use it without waiting to be asked.` | `src/guard/tooldesc.mjs:37` «marker: 'Launch a new agent to handle complex» |
-| `read` | 708 | `Read a file or directory from the local filesystem; if the path does not exist, an error is returned.` | `Can read image files and PDFs as attachments.` | `src/guard/tooldesc.mjs:60` «marker: 'Read a file or directory from the» |
-| `clone_site` | 890 | `Make a faithful local copy of a live website as a design reference (1:1 layout, typography, colors, spacing).` | `Only for study and sites the user owns or may copy; keep the user's own text and images in the result.` | `src/guard/tooldesc.mjs:98` «marker: 'Make a faithful local copy of a live» |
+| `read` | 708 | `Read a file or directory from the local filesystem; if the path does not exist, an error is returned.` | `Can read image files and PDFs as attachments.` | `src/guard/tooldesc.mjs:63` «marker: 'Read a file or directory from the» |
+| `clone_site` | 890 | `Make a faithful local copy of a live website as a design reference (1:1 layout, typography, colors, spacing).` | `Only for study and sites the user owns or may copy; keep the user's own text and images in the result.` | `src/guard/tooldesc.mjs:101` «marker: 'Make a faithful local copy of a live» |
 
 ### 16.5 Poučení (`lessons.json`, jen přes proxy)
 

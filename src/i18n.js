@@ -721,6 +721,8 @@
     'oc.cpErrPlan': ["Plán postupu je moc krátký – napiš ho, nebo ho nech napsat modelem.", "The playbook is too short – write it or let a model write it."],
     'oc.cpErrMax': ["Vlastních presetů může být nejvýš 24.", "There can be at most 24 custom presets."],
     'oc.cpErrGen': ["Plán se nepodařilo napsat: {why}", "Could not write the playbook: {why}"],
+    'oc.waitModels': ['Připravuji modely, zpráva se odešle sama.', 'Getting the models ready, your message will send itself.'],
+    'oc.waitModelsLong': ['Modely se zatím nenačetly. Zpráva zůstala v poli, zkus ji odeslat za chvíli.', 'The models have not loaded yet. Your message is still in the box, try sending it in a while.'],
     'oc.blankTitle': ["OpenCode se načítá… {s} s", "OpenCode is loading… {s} s"],
     'oc.blankHint': ["První otevření velké složky nebo start po probuzení počítače trvá déle. Když se nic nezmění, czek-ai to za chvíli zkusí opravit sama.", "Opening a large folder for the first time or starting after the computer wakes up takes longer. If nothing changes, czek-ai will try to fix it on its own shortly."],
     'oc.blankReload': ["Načíst znovu", "Reload"],

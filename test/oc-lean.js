@@ -58,7 +58,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const code = fs.readFileSync(entry, 'utf8');
   assert.ok(!/from "@opencode-ai\/plugin"/.test(code), 'plugin copy must not import @opencode-ai/plugin');
   assert.ok(!/omniroute_sync_models: syncTool/.test(code), 'unused sync tool is not registered');
-  assert.ok(!fs.existsSync(path.join(cfgDir, 'node_modules')), 'fresh profile: nothing installed yet');
+  // OpenCode by před prvním pluginem instalovalo z npm @opencode-ai/plugin a čekalo na něj (10–60 s bez modelů) → připravený zámek
+  const nm = path.join(cfgDir, 'node_modules'), dep = (n) => path.join(cfgDir, n);
+  assert.deepStrictEqual(fs.readdirSync(nm), [], 'fresh profile: nothing installed yet'); assert.ok(JSON.parse(fs.readFileSync(dep('package-lock.json'), 'utf8')).packages[''].dependencies['@opencode-ai/plugin']);
+  // vlastní plugin nebo nástroj uživatele balíček potřebuje → zámek zmizí a OpenCode ho nainstaluje; po odebrání zase nečeká
+  fs.mkdirSync(dep('tool'), { recursive: true }); fs.writeFileSync(dep('tool/muj.ts'), 'export default {}'); write(allow); assert.ok(!fs.existsSync(dep('package-lock.json')) && !fs.existsSync(nm) && !fs.existsSync(dep('opencode.zdarma-deps')), 'vlastní nástroj → bez zámku');
+  fs.rmSync(dep('tool'), { recursive: true }); write(allow); assert.ok(fs.existsSync(dep('package-lock.json')) && fs.existsSync(nm));
   const cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
   assert.strictEqual(cfg.permission.skill['*'], 'deny');
   assert.strictEqual(cfg.permission.skill['app-debugging'], 'allow');
@@ -93,6 +98,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const a = await ask();
     assert.strictEqual(a.chat.max_tokens, oc.COMBO_OUTPUT, 'max_tokens sent to the model');
     assert.ok(!a.chat.tools.some((t) => t.function?.name === 'omniroute_sync_models'), 'no sync tool in the request');
+    assert.deepStrictEqual(fs.readdirSync(nm), [], 'OpenCode nic z npm neinstalovalo');
+    const req = (n) => a.chat.tools.find((t) => t.function?.name === n)?.function.parameters; assert.deepStrictEqual(req('glob').required, ['pattern'], 'nepovinná složka u glob není povinná'); assert.ok(!req('grep').required.includes('path') && req('grep').required.includes('pattern'));
     // 3) jen povolené skills
     const foreign = a.names.filter((n) => !allow.includes(n));
     assert.deepStrictEqual(foreign, [], 'only allowed skills listed, extra: ' + foreign.join(','));

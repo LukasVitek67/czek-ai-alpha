@@ -17,11 +17,17 @@ const dirOf = (p) => Buffer.from(p.split('/')[1] || '', 'base64url').toString('u
     await until(BOX, 'pole pro zprávu bez jediného kliknutí', 90); const s = ((Date.now() - t0) / 1000).toFixed(1), at = await ev('location.pathname');
     assert.strictEqual(fs.realpathSync.native(dirOf(at)), path.join(docs, 'czek-ai'), 'nový chat ve vlastní složce, ne v celých Dokumentech'); assert.match(at, /\/session$/);
     assert.match(await ev('document.body.innerText'), /Co má být hotové\?/); if (process.env.FIRST_SHOT) await cdp.shot(CDP, OC, process.env.FIRST_SHOT);
+    // zpráva odeslaná hned, dřív než jsou modely: žádné „Vyberte agenta a model“, odešle se sama
+    const early = !(await ev(`!!document.querySelector('[data-action="prompt-model"]')`));
+    await ev(`(()=>{const b=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');b.focus();document.execCommand('insertText',false,'Napiš jen slovo ahoj.')})()`); await wait(250);
+    await ev(`document.querySelector('[data-component="prompt-input"],form [contenteditable=true]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`); await wait(400);
+    if (early) { const now = await ev('document.body.innerText'); assert.match(now, /Připravuji modely, zpráva se odešle sama/); assert.ok(!/Vyberte agenta a model/.test(now), 'bez hlášky, která nejde splnit'); if (process.env.WAIT_SHOT) await cdp.shot(CDP, OC, process.env.WAIT_SHOT); }
+    await until('/\\/session\\/ses/.test(location.pathname)', 'zpráva se odeslala sama a vznikl chat', 90); const sentAfter = ((Date.now() - t0) / 1000).toFixed(1); assert.match(await ev('document.body.innerText'), /Napiš jen slovo ahoj/);
     // uložený projekt = uživatel, který appku už používá: úvodní stránka patří OpenCode, výchozí složku mu appka nevnucuje
     const own = x('muj-projekt'); await ev(`(()=>{localStorage.setItem('opencode.global.dat:server', ${JSON.stringify(JSON.stringify({ list: [], projects: { local: [{ worktree: own, expanded: true }] }, lastProject: { local: own }, recentlyClosed: {} }))}); location.href='/'; return 1})()`);
     await wait(1500); await until('location.pathname !== "/" || /Nedávné projekty/.test(document.body.innerText)', 'okno s projektem', 40); const after = dirOf(await ev('location.pathname'));
     assert.notStrictEqual(after && fs.existsSync(after) ? fs.realpathSync.native(after) : after, path.join(docs, 'czek-ai'), 'uživatele s projektem appka nepřesměruje do výchozí složky');
-    console.log(`app-first-chat OK (kam psát za ${s} s od spuštění; s vlastním projektem → ${after ? path.basename(after) : 'seznam projektů'})`);
+    console.log(`app-first-chat OK (kam psát za ${s} s od spuštění; zpráva odeslaná ${early ? 'před načtením modelů' : 'po načtení modelů'} odešla sama v ${sentAfter} s; s vlastním projektem → ${after ? path.basename(after) : 'seznam projektů'})`);
   } finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); } await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch { /* zamčené */ } }
   process.exit(0);
 })().catch((e) => { console.error('app-first-chat FAILED:', e.message); process.exit(1); });

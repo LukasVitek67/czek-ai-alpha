@@ -6,6 +6,8 @@
 // jen vynechají opakované příklady a verbose odstavce.
 // Pojistky: ZDARMA_TOOL_DESC=0 vypne (staré popisy); přepisuje se jen, když popis začíná doslova
 // známou větou OpenCode — když upgrade OpenCode popisy změní, marker nesedne a zůstanou originální.
+import { optionalField } from './search.mjs';
+
 const SHORT = {
   bash: {
     marker: 'Executes a given bash command in a persistent shell session',
@@ -126,6 +128,9 @@ function stripSchema(output) {
 /** Hook tool.definition: odebere $schema ze schémat (inertní metadata) a zkrátí verbose popisy. */
 export function toolDescHook(input, output) {
   if (!output || typeof output !== 'object') return;
+  // náhradní schéma bez zod (search.mjs): OpenCode označí jako povinné všechno, i nepovinné parametry
+  const js = output.jsonSchema;
+  if (Array.isArray(js?.required) && js.properties && js.required.some((k) => js.properties[k]?.[optionalField])) output.jsonSchema = { ...js, required: js.required.filter((k) => !js.properties[k]?.[optionalField]) };
   if (process.env.ZDARMA_TOOL_SCHEMA !== '0') stripSchema(output);
   if (process.env.ZDARMA_TOOL_DESC === '0' || typeof output.description !== 'string') return;
   const s = SHORT[input?.toolID];

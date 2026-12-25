@@ -215,6 +215,33 @@ function initActive() {
 // ------------------------------------------------------------ Hlídání prázdného výběru modelu
 // „No model results“ při prázdném hledání = web nemá žádné modely (instance vznikla, když OmniRoute ještě
 // neodpovídal, 13. 11.). Nahlásí to appce, ta instanci / stránku znovu načte (main.js watchInstances).
+// Zpráva odeslaná dřív, než se načetly modely (první desítky sekund po startu). OpenCode ji neodeslalo a radilo „Vyberte agenta
+// a model“, i když nebylo z čeho vybírat. Teď počká pod polem s vysvětlením a odešle se sama; úprava textu nebo odchod čekání zruší.
+function initSendWhenReady() {
+  const box = () => document.querySelector('[data-component="prompt-input"]') || document.querySelector('form [contenteditable="true"]');
+  const ready = () => !!document.querySelector('[data-action="prompt-model"]'), text = () => (box()?.innerText || '').trim();
+  let wait = null;
+  const stop = () => { if (!wait) return; clearInterval(wait.timer); wait.note.remove(); wait = null; };
+  const hold = (e) => {
+    const form = box()?.closest('form');
+    if (!form || ready() || !text()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (wait) return;
+    const note = el('div', 'czek-wait', T('oc.waitModels')); note.setAttribute('role', 'status'); note.setAttribute('data-czek-wait', '');
+    form.parentElement.after(note);
+    const at = location.pathname, sent = text(), until = Date.now() + 3 * 60000;
+    wait = { note, timer: setInterval(() => {
+      if (location.pathname !== at || text() !== sent) return stop();
+      if (Date.now() > until) { note.textContent = T('oc.waitModelsLong'); clearInterval(wait.timer); setTimeout(stop, 20000); return; }
+      if (!ready()) return;
+      stop(); setTimeout(() => { if (text() === sent) document.querySelector('[data-action="prompt-submit"]')?.click(); }, 300);
+    }, 250) };
+  };
+  window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.isComposing && box()?.contains(e.target)) hold(e); }, true);
+  window.addEventListener('click', (e) => { if (e.target?.closest?.('[data-action="prompt-submit"]')) hold(e); }, true);
+  window.addEventListener('submit', hold, true);
+}
+
 function initNoModelsWatch() {
   let sent = 0;
   const check = () => {
@@ -641,6 +668,7 @@ const PRESET_CSS = `
 [data-czek-presets] :is(.ws-note:empty,.ws-links:not(:has(button:not([hidden])))){display:none}
 @container(max-width:600px){[data-czek-presets] :is(.cp-grid,.ws-choices){grid-template-columns:minmax(0,1fr)}[data-czek-presets] .ws-row{flex-wrap:wrap}}
 /* stavový řádek pod kartou promptu: oprávnění, model, pravidla učitele */
+[data-czek-wait]{margin:6px 14px 0;font-size:12px;line-height:20px;color:var(--text-base,#a0a0a0)}
 [data-zdarma-active]{display:flex;align-items:center;gap:4px;min-width:0;min-height:26px;margin:4px 2px 0;font-size:12px;line-height:20px;color:var(--text-weak,#a0a0a0)}
 [data-zdarma-active]>[data-czek-now]{flex:1;min-width:0;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 [data-zdarma-active]>button{flex:none;height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:var(--text-weak,#a0a0a0);font:inherit;font-weight:400;cursor:pointer}
@@ -2146,7 +2174,7 @@ function initActivities() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initTrustCard, initAutoMessages, initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

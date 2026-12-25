@@ -117,9 +117,9 @@ function runRg(rg, args, cwd, abort, onLine, budgetMs = TIME_BUDGET_MS) {
 // Schéma nástrojů bez balíčku na disku: tool() v @opencode-ai/plugin je identita (dist/tool.js: `return input`),
 // jediná reálná závislost je zod kvůli schématům. Shim je nahrazuje prostými JSON Schema objekty – OpenCode
 // (1.19.5, ToolRegistry) pole bez `_zod` vloží do parametrů nástroje jako jsou (ověřeno na skutečném OpenCode:
-// nástroj se nastaví, execute doběhne, popisky zůstanou). Jediná ztráta: optional se nevyjádří → všechna pole
-// dostanou `required` (pro model jen advisory, vstup se nevaliduje – execute už toleruje chybějící hodnoty).
-const optionalField = Symbol('optional');
+// nástroj se nastaví, execute doběhne, popisky zůstanou). OpenCode by označilo všechna pole jako
+// `required`; nepovinná z toho vyjme hook tool.definition (tooldesc.mjs) podle značky optionalField.
+export const optionalField = Symbol('optional');
 const shimField = (schema) => {
   const f = { ...schema };
   f.describe = (d) => { f.description = d; return f; };

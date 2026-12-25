@@ -843,6 +843,29 @@ function writeExtrasState(state, on = true) {
  * Sloučí blok do existující konfigurace (ostatní obsah zachová, zálohu uloží jako .bak).
  * @returns {{file: string, changed: boolean}}
  */
+// OpenCode před prvním pluginem nainstaluje do složky s nastavením balíček @opencode-ai/plugin z npm (62 MB) a čeká na něj: na nové
+// instalaci 10–60 s po otevření okna bez modelů, ve škole i déle (změřeno 25. 12. 2026). Pluginy czek-ai ho nepotřebují (schémata
+// nástrojů si umí sestavit samy, src/guard/search.mjs). Instalaci OpenCode přeskočí, když je tu node_modules a zámek, který balíček
+// uvádí. Jakmile si uživatel přidá vlastní plugin nebo nástroj, zámek zmizí a OpenCode balíček nainstaluje. CZEK_PLUGIN_NPM=1 = postaru.
+function skipPluginInstall(cfg) {
+  const at = (f) => path.join(CONFIG_DIR(), f), mark = at('opencode.zdarma-deps'), mine = fs.existsSync(mark);
+  const ours = (p) => /[\\/]plugins[\\/](?:czek-guard|omniroute)[\\/]/.test(String(Array.isArray(p) ? p[0] : p));
+  const scripts = (d) => { try { return fs.readdirSync(at(d)).some((f) => /\.[cm]?[jt]s$/.test(f)); } catch { return false; } };
+  const own = (Array.isArray(cfg.plugin) ? cfg.plugin : []).some((p) => !ours(p)) || ['plugin', 'plugins', 'tool', 'tools'].some(scripts);
+  try {
+    if (mine && (own || process.env.CZEK_PLUGIN_NPM === '1')) {
+      for (const f of ['package-lock.json', 'package.json', 'opencode.zdarma-deps']) fs.rmSync(at(f), { force: true });
+      try { fs.rmdirSync(at('node_modules')); } catch { /* není prázdná → něco už v ní je, nechat */ }
+    }
+    if (mine || own || process.env.CZEK_PLUGIN_NPM === '1' || ['node_modules', 'package.json', 'package-lock.json'].some((f) => fs.existsSync(at(f)))) return;
+    const dependencies = { '@opencode-ai/plugin': '*' };
+    fs.mkdirSync(at('node_modules'), { recursive: true });
+    fs.writeFileSync(at('package.json'), JSON.stringify({ dependencies }, null, 2) + '\n');
+    fs.writeFileSync(at('package-lock.json'), JSON.stringify({ name: 'opencode', lockfileVersion: 3, requires: true, packages: { '': { dependencies } } }, null, 2) + '\n');
+    fs.writeFileSync(mark, 'Balíček @opencode-ai/plugin czek-ai nepotřebuje. Smaž tenhle soubor i package-lock.json, když ho chceš.\n');
+  } catch { /* jen zrychlení prvního startu */ }
+}
+
 function writeConfig(port, models, o = {}) {
   const file = CONFIG_FILE();
   const cfg = readConfig();
@@ -1043,6 +1066,7 @@ function writeConfig(port, models, o = {}) {
   }
   const restored = readConfig.restored;
   readConfig.restored = null;
+  skipPluginInstall(cfg);
   const changed = JSON.stringify(cfg) !== before || !!restored;
   if (changed) {
     fs.mkdirSync(CONFIG_DIR(), { recursive: true });

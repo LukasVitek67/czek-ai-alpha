@@ -1,6 +1,6 @@
 // Průvodce klíči v CELÉ appce (ze zdrojáků, skrytě, čistý dočasný profil bez klíčů), přes CDP jako uživatel:
 //  1) appka bez klíčů otevře průvodce sama, začne krokem 1 (NVIDIA) s odkazem a postupem;
-//  2) vložený klíč se uloží a hned ověří dotazem na model; falešný klíč → hláška „zkouška selhala“, krok ukazuje
+//  2) vložený klíč se uloží a hned ověří dotazem na model; falešný klíč → hláška „Služba klíč neuznala“, krok ukazuje
 //     uložený klíč a tlačítko „Další“; klíč je v settings.json zašifrovaný (ne čitelný text);
 //  3) „Přeskočit“ až na konec → souhrn podle počtu klíčů → „Hotovo“ zapíše wizardDone a okno zavře;
 //  4) druhý start s wizardDone průvodce neotevře.
@@ -81,7 +81,7 @@ const ev = (js) => cdp.evaluate(CDP, 'index.html', js);
     console.log('po vložení:', JSON.stringify(after));
     assert.ok(after, 'test result shown');
     assert.match(after.cls, /bad/, 'fake key → test fails');
-    assert.match(after.text, /zkouška selhala/);
+    assert.match(after.text, /neuznala/);
     assert.ok(after.saved, 'key shown as saved');
     assert.strictEqual(after.next, 'Další', 'skip button becomes Next once a key is saved');
     assert.match(after.progress, new RegExp(`1 z ${N}`));

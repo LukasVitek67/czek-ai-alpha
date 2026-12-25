@@ -1390,7 +1390,7 @@ function renderWizard() {
     // A key save remains valid, but its result belongs only to the view that started it.
     if (view !== wiz.view) { loadModels(true); return; }
     const moved = target !== s.id ? t('wiz.moved', { name: wizDef(target)?.name || target, here: p.name }) + ' ' : '';
-    wiz.msg = r.ok ? { cls: 'ok', text: moved + t('wiz.ok', { model: r.model, s: (r.ms / 1000).toFixed(1) }) } : { cls: 'bad', text: moved + t('wiz.bad', { err: r.error }) };
+    wiz.msg = r.ok ? { cls: 'ok', text: moved + t('wiz.ok', { model: r.model, s: (r.ms / 1000).toFixed(1) }) } : { cls: r.verdict?.good ? 'ok' : 'bad', text: moved + (r.verdict?.text || t('wiz.bad', { err: r.error })) };
     loadModels(true);
     renderWizard();
   };

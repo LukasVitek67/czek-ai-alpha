@@ -117,6 +117,7 @@ function page(T) {
     if (r && r.error) message = T.failed + r.error;
     else { message = (r && r.message) || ''; if (r && r.state) state = r.state; }
     draw();
+    return r;
   };
   // položka nabídky okna: přepínač, nebo tlačítko
   const menuRow = (key) => {
@@ -129,12 +130,26 @@ function page(T) {
       : button(T.open, () => act('menu', key)));
   };
 
+  // Zkouška klíče: výsledek se mění jen ve svém řádku, ať se nesmaže klíč rozepsaný u jiné služby
+  const showTest = (id, test) => {
+    const p = state?.providers?.find((x) => x.id === id); if (p) p.test = test;
+    const r = root && [...root.querySelectorAll('[data-provider]')].find((e) => e.dataset.provider === id); if (!r) return;
+    const line = r.querySelector('[data-keytest]'), dot = r.querySelector('[data-ok]');
+    line.textContent = test ? test.text : ''; line.hidden = !test; line.toggleAttribute('data-bad', !!test && !test.good && !test.busy);
+    dot?.toggleAttribute('data-bad', test?.kind === 'bad');
+  };
+  const testKey = async (id) => {
+    showTest(id, { busy: true, text: tx('Testing the key…', 'Zkouším klíč…') });
+    const r = await ask('keyTest', id);
+    showTest(id, (r && r.test) || null);
+  };
   const providerRow = (p) => {
     const input = el('input', { type: 'password', placeholder: p.hasKey ? T.saved : T.paste, 'aria-label': p.name, autocomplete: 'off', spellcheck: 'false' });
-    const save = () => {
+    const save = async () => {
       if (!input.value.trim()) return;
       if (p.explicit) connectionChanged = true;
-      return act('key', { id: p.id, key: input.value });
+      const r = await act('key', { id: p.id, key: input.value });
+      if (r && r.keyFor) testKey(r.keyFor); // hned říct, jestli klíč funguje
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     const steps = Array.isArray(p.steps) && p.steps.length
@@ -150,9 +165,10 @@ function page(T) {
       p.gateway.managed ? button(tx('Stop', 'Zastavit'), () => act('freellmStop')) : null,
       toggle(tx('Auto-start in background', 'Spouštět na pozadí při startu'), !!p.gateway.autoStart, () => act('freellmAutoStart', !p.gateway.autoStart))) : null;
     return el('div', { 'data-row': '', 'data-provider': p.id },
-      el('div', { 'data-text': '' }, el('b', {}, p.name, p.hasKey ? el('span', { 'data-ok': '' }) : null),
-        p.note ? el('p', {}, p.note) : p.needsKey ? null : el('p', {}, T.noKeyNeeded)),
-      el('div', { 'data-keyline': '' }, gwBar, steps, input, button(T.save, save), p.keyUrl ? button(p.id==='freellmapi' ? tx('Dashboard','Panel brány') : p.id==='czek-free-llm-router' ? tx('Setup guide','Návod k nastavení') : T.getKey, () => ask('keyUrl', p.id)) : null));
+      el('div', { 'data-text': '' }, el('b', {}, p.name, p.hasKey ? el('span', { 'data-ok': '', ...(p.test?.kind === 'bad' ? { 'data-bad': '' } : {}) }) : null),
+        p.note ? el('p', {}, p.note) : p.needsKey ? null : el('p', {}, T.noKeyNeeded),
+        el('p', { 'data-keytest': '', role: 'status', ...(p.test ? {} : { hidden: '' }), ...(p.test && !p.test.good && !p.test.busy ? { 'data-bad': '' } : {}) }, p.test ? p.test.text : '')),
+      el('div', { 'data-keyline': '' }, gwBar, steps, input, button(T.save, save), p.hasKey && !p.explicit && !p.gateway ? button(tx('Test', 'Vyzkoušet'), () => testKey(p.id)) : null, p.keyUrl ? button(p.id==='freellmapi' ? tx('Dashboard','Panel brány') : p.id==='czek-free-llm-router' ? tx('Setup guide','Návod k nastavení') : T.getKey, () => ask('keyUrl', p.id)) : null));
   };
 
   const tx = (en, cs) => T.title === 'Settings' ? en : cs;
@@ -583,6 +599,9 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-text] b { color: var(--text-strong); font-weight: 500; }
 [data-czek-settings] [data-text] p { max-width: 62ch; margin: 2px 0 0; color: var(--text-weak); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
 [data-czek-settings] [data-ok] { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--icon-success-base, #5fae6e); }
+[data-czek-settings] [data-ok][data-bad] { background: var(--icon-critical-base, #d5544a); }
+[data-czek-settings] [data-keytest] { color: var(--text-strong); }
+[data-czek-settings] [data-keytest][data-bad] { color: var(--text-on-critical-base, #d5544a); }
 [data-czek-settings] :is([data-btn], select, input) { height: 32px; padding: 0 12px; border: 1px solid var(--v2-border-border-base); border-radius: 6px; background: transparent; color: var(--text-strong); font: inherit; font-size: 13px; }
 [data-czek-settings] input { background: var(--surface-base); }
 [data-czek-settings] input::placeholder { color: var(--text-weak); }

@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { PROVIDERS } = require('./providers');
 const chatProviders = require('./chatProviders');
 const CONNECTIONS = [...PROVIDERS, ...chatProviders.PROVIDERS];
+const WIZARD = require('./wizard');
 const webaiProviders = require('./webai/providers'); // registry služeb Web AI (src/webai/providers.js)
 const keysync = require('./keysync');
 const sync = require('./sync');
@@ -20,6 +21,7 @@ const EVERY = 5 * 60e3;
 function createPanel(app) {
   const S = () => app.settings();
   let running = null;
+  const tested = new Map(), saved = new Map(); // výsledky zkoušek klíčů a kdy se klíč uložil (id poskytovatele)
   let last = { at: 0, error: '', summary: '' };
   let ghReady = null;
   // testy: místní repozitář místo GitHubu; bez něj se z dočasného profilu na GitHub nikdy nesahá
@@ -114,7 +116,7 @@ function createPanel(app) {
 
   function menuItems() {
     const all = app.menu().items.flatMap((m) => m.submenu.items);
-    return Object.fromEntries(MENU_KEYS.map((k) => [k, all.find((i) => i.label === app.I18N.t(k))]).filter(([, i]) => i));
+    return Object.fromEntries(MENU_KEYS.map((k) => [k, all.find((i) => i.label === app.I18N.t(k) && i.visible !== false)]).filter(([, i]) => i));
   }
 
   const PROVIDER_GUIDES = {
@@ -242,6 +244,7 @@ function createPanel(app) {
     const flmGw = typeof app.freellmStatus === 'function'
       ? await app.freellmStatus().catch(() => null)
       : { installed: false, running: flmRunning, managed: false, port: 31415 };
+    const bad = app.badKeys?.() || { at: 0, ids: [] };
     const en = app.I18N.lang === 'en';
     return {
       partial, profile: { ...(me || { auto: accountName(), picture: '' }), name: s.profileName || accountName(), custom: s.profileName || '' }, modelTiers: app.modelTiers?.() || [],
@@ -270,6 +273,7 @@ function createPanel(app) {
             autoStart: s.providers?.freellmapi?.autoStart === true || (!!s.providers?.freellmapi?.key && s.providers?.freellmapi?.autoStart !== false),
           } : null,
           explicit: !!p.keyEnv,
+          test: s.providers?.[p.id]?.key ? tested.get(p.id) || (bad.ids.includes(p.id) && !(saved.get(p.id) > bad.at) ? { kind: 'bad', good: false, text: app.I18N.t('keytest.last') } : null) : null,
         };
       }),
       // Web AI (fáze 4): hlavní přepínač + přepínače služeb a jejich poslední stav z enginu ( stavů nezná,
@@ -293,7 +297,7 @@ function createPanel(app) {
   const tx = (en, cs) => (app.I18N.lang === 'en' ? en : cs);
   async function handle(op, arg) {
     try {
-      let message = '';
+      let message = '', keyFor = '';
       if (op === 'checkUpdate') return await app.checkUpdate();
     if (op === 'applyUpdate') return typeof app.applyUpdate === 'function' ? app.applyUpdate() : { ok: false };
       // účty s předplatným (ChatGPT, GitHub Copilot…): přihlašuje OpenCode v prohlížeči uživatele, src/ocAccounts.js
@@ -331,9 +335,16 @@ function createPanel(app) {
         for (let i = 0; i < 8 && !app.restartHeld?.(); i++) await new Promise((r) => setTimeout(r, 60));
         if (app.restartHeld?.()) message = tx('The change applies when you close the settings.', 'Změna začne platit, až nastavení zavřeš.');
       } else if (op === 'key') {
-        const p = CONNECTIONS.find((x) => x.id === arg?.id);
+        let p = CONNECTIONS.find((x) => x.id === arg?.id);
         const key = app.cleanKey(String(arg?.key || ''));
         if (!p || !key) return { error: 'prázdný klíč' };
+        if (!p.keyEnv && !p.gateway && p.id !== 'freellmapi') {
+          const wrong = WIZARD.notKey(key); // odkaz, e-mail nebo kus klíče
+          if (wrong) return { error: app.I18N.t('wiz.notKey.' + wrong) };
+          const owner = WIZARD.ownerOf(key), real = owner && owner !== p.id && CONNECTIONS.find((x) => x.id === owner);
+          if (real) { message = app.I18N.t('wiz.moved', { name: real.name, here: p.name }); p = real; } // klíč jiné služby patří k ní
+          tested.delete(p.id); saved.set(p.id, Date.now()); keyFor = p.id;
+        }
         if (p.keyEnv) {
           await chatProviders.validate(p, key);
           message = app.I18N.lang === 'en'
@@ -356,6 +367,13 @@ function createPanel(app) {
         S().providers[p.id] = { ...S().providers[p.id], key, enabled: true };
         if (!p.keyEnv) app.keysChanged();
         app.saveSettings();
+      } else if (op === 'keyTest') {
+        const id = String(arg || '');
+        if (!S().providers?.[id]?.key || !app.testKey) return {};
+        const r = await Promise.race([app.testKey(id), new Promise((ok) => setTimeout(ok, 60000, null))]);
+        const v = r?.verdict || { kind: 'down', good: false, text: app.I18N.t('keytest.down') };
+        tested.set(id, { kind: v.kind, good: v.good, text: v.text });
+        return { test: tested.get(id) };
       } else if (op === 'disconnectChatProvider') {
         if (!chatProviders.sourceFor(arg)) return { error: 'Invalid connection.' };
         delete S().providers[arg];
@@ -452,7 +470,7 @@ function createPanel(app) {
         }
       } else if (op !== 'get') return { error: 'neznámý požadavek' };
       const st = await state();
-      return op === 'get' ? st : { state: st, message };
+      return op === 'get' ? st : { state: st, message, ...(keyFor ? { keyFor } : {}) };
     } catch (e) {
       return { error: e.message };
     }

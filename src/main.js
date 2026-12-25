@@ -13,6 +13,7 @@ const path = require('path');
 const { ModelRegistry, Agent } = require('./agent');
 const { PROVIDERS, scoreModel, chatUrlOf } = require('./providers');
 const { streamChat } = require('./llm');
+const { keyKind, keyVerdict } = require('./keyTest');
 const horde = require('./horde');
 const { createProxy, listen } = require('./proxy');
 const opencode = require('./opencode');
@@ -1767,7 +1768,7 @@ function opencodeMenu() {
         },
         {
           // přepínač u promptu (po relacích); tady jen výchozí stav pro nové chaty – živě přes teacher.json
-          label: I18N.t('menu.teacherDefault'), type: 'checkbox', checked: settings.teacherDefault === true,
+          label: I18N.t('menu.teacherDefault'), visible: opencode.teacherAvailable(), type: 'checkbox', checked: settings.teacherDefault === true,
           click: (item) => { settings.teacherDefault = item.checked; saveTeacher(); logLine('[učitel] výchozí stav pro nové chaty', item.checked ? 'zapnuto' : 'vypnuto'); },
         },
         {
@@ -2476,7 +2477,7 @@ ipcMain.on('oc:prefs', (e) => {
 
 
       presets: settings.presets !== false ? uiPresets() : [],
-      teacher: settings.teacher !== false,
+      teacher: settings.teacher !== false && opencode.teacherAvailable(), // veřejná verze soubory učitele nemá → přepínač se neukáže
     }
     : {};
 });
@@ -3173,6 +3174,7 @@ const panel = require('./panelMain').createPanel({
   nativeTheme,
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
   dataDir: () => DATA(), checkUpdate: () => releaseCheck(true), panelOpen: setPanelOpen, restartHeld: () => heldRestart,
+  testKey: (id) => testProvider(id), badKeys: () => ({ at: keyHealth.at, ids: keyHealth.items.filter((i) => !i.ok && keyKind(i) === 'bad').map((i) => i.provider) }),
   pendingUpdate: () => (relPending ? { version: relPending.version, ready: true } : relAvail ? { version: relAvail.version, page: relAvail.page, ready: false } : null),
   applyUpdate: () => {
     if (INSTALLED) {
@@ -3565,14 +3567,20 @@ ipcMain.handle('wizard:smoke', async () => {
   }
 });
 
-ipcMain.handle('provider:test', async (_e, id, modelId) => {
+// zkouška klíče: průvodce, okno Poskytovatelé i Nastavení (src/keyTest.js řekne výsledek lidsky)
+async function testProvider(id, modelId) {
+  const r = await tryProvider(id, modelId);
+  return { ...r, verdict: keyVerdict(r, (k, p) => I18N.t(k, p)) };
+}
+ipcMain.handle('provider:test', (_e, id, modelId) => testProvider(id, modelId));
+async function tryProvider(id, modelId) {
   const prov = registry.provider(id);
   if (!prov) return { ok: false, error: I18N.t('main.unknownProvider') };
   try {
     let mid = modelId;
     if (!mid) {
       const list = await prov.p.listModels(prov.key);
-      if (!list.length) return { ok: false, error: I18N.t('main.noFree') };
+      if (!list.length) return { ok: false, none: true, error: I18N.t('main.noFree') };
       mid = (list.find((m) => m.tools) || list[0]).id;
     }
     const t0 = Date.now();
@@ -3620,7 +3628,7 @@ ipcMain.handle('provider:test', async (_e, id, modelId) => {
   } catch (e) {
     return { ok: false, error: e.message };
   }
-});
+}
 
 ipcMain.handle('sessions:list', () => listSessions());
 ipcMain.handle('sessions:get', (_e, id) => { try { return loadSession(id); } catch { return null; } });

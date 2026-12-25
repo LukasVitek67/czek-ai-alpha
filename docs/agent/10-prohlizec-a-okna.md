@@ -22,7 +22,7 @@ Konvence kotev: `cesta:řádek» «kus řádku»` ukazuje na řádek, na kterém
 4. `run` spočítá `sid` (ID relace), `dir` (složka projektu), `key` (nástroj + argumenty bez `dir`) a zavolá brzdu `budget.before` (`src/guard/browser.mjs:73` «const pre = budget.before(sid»).
 5. `callBrowser` pošle `POST <url>/<akce>` s tělem `{...args, dir}` a časovým limitem (sekce 7).
 6. Race proxy přijme `POST /czek/browser/<akce>`, tělo parsuje jako JSON a volá `o.browser.call(action, b)` (`src/race.js:1373` «const r = await o.browser.call(action, b);»). Bez prohlížeče vrací 501 (`src/race.js:1370` «if (!o.browser) return json(res, 501»), výjimku vrací jako HTTP 200 s `{error}` (`src/race.js:1376` «json(res, 200, { error: e.message })»).
-7. `o.browser` je `browserControl()` z `src/main.js` (`src/main.js:614` «browser: settings.browser === false»). Ten vytvoří `initBrowser` z `src/browserMain.js` (`src/main.js:507` «browserCtl = require('./browserMain').initBrowser(»).
+7. `o.browser` je `browserControl()` z `src/main.js` (`src/main.js:615` «browser: settings.browser === false»). Ten vytvoří `initBrowser` z `src/browserMain.js` (`src/main.js:508` «browserCtl = require('./browserMain').initBrowser(»).
 8. `call` ve `browserMain.js` zařadí akci do fronty a provede ji (sekce 6).
 9. Výsledek se vrátí přes proxy do `callBrowser`. U `shot` s otázkou guard pošle PNG modelu s viděním (sekce 9). `budget.after` zapíše volání do historie a případně připojí poznámku brzdy.
 
@@ -204,7 +204,7 @@ Akce `status` není v enum nástroje `browser`, takže ji model nezavolá. `hand
 | `design` | `design` |
 | `scripts`, `source`, `search`, `listeners`, `framework`, `break`, `paused`, `step`, `resume`, `js_eval` | `jsScripts`, `jsSource`, `jsSearch`, `jsListeners`, `jsFramework`, `jsBreak`, `jsPaused`, `jsStep`, `jsResume`, `jsEval` |
 
-Automatické zobrazení panelu: po `open` se panel ukáže, pokud `settings.browserAutoShow !== false`, od posledního zobrazení uplynula více než 60 s (`src/browserMain.js:285` «Date.now() - lastShowAt > 60000») a panel není otevřený. Výchozí `browserAutoShow: true` (`src/main.js:273` «browserAutoShow: true, // první browser open za»).
+Automatické zobrazení panelu: po `open` se panel ukáže, pokud `settings.browserAutoShow !== false`, od posledního zobrazení uplynula více než 60 s (`src/browserMain.js:285` «Date.now() - lastShowAt > 60000») a panel není otevřený. Výchozí `browserAutoShow: true` (`src/main.js:274` «browserAutoShow: true, // první browser open za»).
 
 ---
 
@@ -635,13 +635,13 @@ Trasa `POST /czek/vision` (`src/race.js:1271`–`1285`): tělo `{images: [data U
 `visionDescribe` (`src/main.js:425`–`449`):
 
 1. Vyžaduje `omni.ready`, jinak `OmniRoute neběží`; bez kandidátů chyba `v OmniRoute není žádný model s viděním`.
-2. `visionCandidates()` (`src/main.js:415`–`424`): `GET <omni>/v1/models` (limit 15 s), filtr: `input_modalities` obsahuje `image`, model je v `omni.baseLists`, id nezačíná `zdarma-` ani `auto/`. Seřazeno podle `VISION_PREF` (`src/main.js:417` «const VISION_PREF = [/^gemini-3(-\d)?-flash(?!-l») a neznámé na konec. Seznam se drží 10 minut (`src/main.js:421` «if (Date.now() - visionList.at < 10 * 60000 && v»).
-3. Pro každý kandidát: přeskočí se, je-li v chlazení (`visionCool`), nebo v pauze OmniRoute (`omni.comboPaused`). Nejvýše 5 pokusů (`src/main.js:441` «if (++tried > 5) break;»).
-4. `POST <omni>/v1/chat/completions` s `stream: false`, `max_tokens: 2000`, zpráva z textu a `image_url` obrázků, 30 s (`src/main.js:446` «AbortSignal.timeout(30000)»).
-5. Úspěch: text z `content` nebo `reasoning_content`. Chyba HTTP: chlazení 10 minut (`src/main.js:453` «visionCool.set(id, Date.now() + 10 * 60000);»). Výjimka: chlazení 5 minut (`src/main.js:454` «} catch (e) { errors.push(»).
+2. `visionCandidates()` (`src/main.js:415`–`424`): `GET <omni>/v1/models` (limit 15 s), filtr: `input_modalities` obsahuje `image`, model je v `omni.baseLists`, id nezačíná `zdarma-` ani `auto/`. Seřazeno podle `VISION_PREF` (`src/main.js:418` «const VISION_PREF = [/^gemini-3(-\d)?-flash(?!-l») a neznámé na konec. Seznam se drží 10 minut (`src/main.js:422` «if (Date.now() - visionList.at < 10 * 60000 && v»).
+3. Pro každý kandidát: přeskočí se, je-li v chlazení (`visionCool`), nebo v pauze OmniRoute (`omni.comboPaused`). Nejvýše 5 pokusů (`src/main.js:442` «if (++tried > 5) break;»).
+4. `POST <omni>/v1/chat/completions` s `stream: false`, `max_tokens: 2000`, zpráva z textu a `image_url` obrázků, 30 s (`src/main.js:447` «AbortSignal.timeout(30000)»).
+5. Úspěch: text z `content` nebo `reasoning_content`. Chyba HTTP: chlazení 10 minut (`src/main.js:454` «visionCool.set(id, Date.now() + 10 * 60000);»). Výjimka: chlazení 5 minut (`src/main.js:455` «} catch (e) { errors.push(»).
 6. Úspěch vyžaduje HTTP OK a neprázdný text. Nic neodpovědělo: chyba `žádný model s viděním neodpověděl: <chyby spojené „; “, nejvýše 500 znaků>`. Model v pauze OmniRoute se zapíše jako `<id>: pauza OmniRoute` a do 5 pokusů se nepočítá.
 
-Pořadí `VISION_PREF` (doslova, `src/main.js:417` «const VISION_PREF = [/^gemini-3(-\d)?-flash(?!-l»): `/^gemini-3(-\d)?-flash(?!-lite)/`, `/^gemini-2-5-flash(?!-lite)/`, `/qwen3-vl/`, `/qwen2-5-vl/`, `/flash-lite/`, `/nemotron-3-5-super-vl/`, `/gemma-4/`, `/mistral-medium|pixtral/`, `/glm-4-6v/`.
+Pořadí `VISION_PREF` (doslova, `src/main.js:418` «const VISION_PREF = [/^gemini-3(-\d)?-flash(?!-l»): `/^gemini-3(-\d)?-flash(?!-lite)/`, `/^gemini-2-5-flash(?!-lite)/`, `/qwen3-vl/`, `/qwen2-5-vl/`, `/flash-lite/`, `/nemotron-3-5-super-vl/`, `/gemma-4/`, `/mistral-medium|pixtral/`, `/glm-4-6v/`.
 
 Limit guardu pro tuto trasu je 180 s (`src/guard/look.mjs:34` «timeoutMs = 180000»), tedy delší než nejhorší případ `visionDescribe` (5 pokusů po 30 s a seznam modelů 15 s).
 
@@ -651,7 +651,7 @@ Trasa chat/completions (`src/race.js:1310`–`1315`): je-li v `body.messages` ob
 
 `rewriteImages` (`src/vision.js:50`–`112`):
 
-1. Složka: `<pracovní složka>/.czek/obrazky`, je-li v systémové zprávě řádek `Working directory:` a složka existuje (`src/vision.js:56` «const dir = cwd && fs.existsSync(cwd)»); jinak `o.fallbackDir()` = `o.imageDir` z race proxy (v appce `<userData>/obrazky`, `src/main.js:616` «imageDir: () => path.join(DATA(), 'obrazky')»), bez něj dočasná složka systému.
+1. Složka: `<pracovní složka>/.czek/obrazky`, je-li v systémové zprávě řádek `Working directory:` a složka existuje (`src/vision.js:56` «const dir = cwd && fs.existsSync(cwd)»); jinak `o.fallbackDir()` = `o.imageDir` z race proxy (v appce `<userData>/obrazky`, `src/main.js:617` «imageDir: () => path.join(DATA(), 'obrazky')»), bez něj dočasná složka systému.
 2. Hash: SHA-1 URL, prvních 12 hex znaků (`src/vision.js:67` «const h = crypto.createHash('sha1').update(url).»).
 3. Data URL (`data:image/<typ>;base64,…`, `src/vision.js:38`–`43`) se uloží jako `obrazek-<hash>.<ext>` (jpeg→jpg, svg+xml→svg), jen pokud soubor ještě neexistuje.
 4. Popis se bere z paměti (`cache`, nejvýše 500 položek, klíč hash), nebo ze souboru `<soubor>.txt` (JSON `{text, model}`), jinak se volá `describe([url], USER_IMAGE_PROMPT)`. Souběžné dotazy se stejným hashem sdílí jednu promisu (`inflight`). Neúspěch se pamatuje 5 minut (`src/vision.js:18` «const RETRY_MS = 5 * 60000;»), do té doby další kroky na nový pokus nečekají. Obrázky se zpracují po jednom.
@@ -751,7 +751,7 @@ Před každým příkazem `bash` odpovídajícím `/\b(?:build|cargo|cp|copy|mv|
 - Stav (`state()`, `src/browserMain.js:72` «const state = () => ({ framer: view && !view.web»): URL a titulek aktivního pohledu, `loading`, `handoff` (důvod), `framer` (jen na šabloně Framer).
 - Při `ZDARMA_HIDDEN` se panel neotevírá, pokud není `CZEK_BROWSER_PANEL=1` (`src/browserMain.js:162` «if (!w || w.isDestroyed() || process.env.ZDARMA_»). Okno OpenCode je v té době `null` nebo skryté.
 
-Otevření panelu z kódu mimo agenta: `webaiLogin` a Framer (`src/main.js:3096`–`3099`, `src/main.js:540` «const s = await browserControl().ensure(); brows»).
+Otevření panelu z kódu mimo agenta: `webaiLogin` a Framer (`src/main.js:3096`–`3099`, `src/main.js:541` «const s = await browserControl().ensure(); brows»).
 
 Renderer (`initBrowserDock`, `src/ocPreload.js:1597` «function initBrowserDock()»): ve webovém mostu (`window.__CZEK_WEB__`) se panel netvoří. Panel je vpravo, šířka výchozí 48 % okna, v mezích 360 px až `innerWidth − 360`, mění se tažením okraje a ukládá do `localStorage` `czek-br-w`; během tažení posílá `open: false` (nativní pohled zmizí). Obsahuje tlačítka zpět, obnovit, zavřít, adresní řádek (bez schématu doplní `https://`, `src/ocPreload.js:1775` «if (!/^https?:\/\//i.test(u)) u = 'https://' + u;»), proužek předání s tlačítkem Hotovo a proužek Framer. Panel a plátno FigCraft se navzájem zavírají. `br:show` panel otevře, `br:state` překreslí stav.
 
@@ -759,7 +759,7 @@ Renderer (`initBrowserDock`, `src/ocPreload.js:1597` «function initBrowserDock(
 
 | událost | efekt | kotva |
 |---|---|---|
-| start aplikace (okno OpenCode) | `browserControl()` se vytvoří hned, pokud není `settings.browser === false` | `src/main.js:2040` «settings.browser !== false) { try { browserControl()» |
+| start aplikace (okno OpenCode) | `browserControl()` se vytvoří hned, pokud není `settings.browser === false` | `src/main.js:2044` «settings.browser !== false) { try { browserControl()» |
 | první `ensure()` | vytvoří skryté okno, pohled, `BrowserSession`, UA | `src/browserMain.js:117` «if (ready) return ready;» |
 | 30 min bez akce, panel zavřený, žádný handoff | `destroy()` (cookies zůstávají) | `src/browserMain.js:198` «if (!panel.open && !handoff)» |
 | zavření posledního jiného okna | `destroy()` skrytého okna | `src/browserMain.js:157` «if (!BrowserWindow.getAllWindows()» |
@@ -805,7 +805,7 @@ Podporované platformy (`src/agentBrowser.js:12` «const PLATFORM_PKG = { 'win32
 
 `applyEnv` (`src/agentBrowser.js:44`–`57`) přidá do `PATH` složku s binárkou, nastaví `AGENT_BROWSER_EXECUTABLE_PATH` na nalezený Chrome nebo Edge (jen pokud není nastaveno) a `AGENT_BROWSER_SKILLS_DIR` na `<data>/tools/agent-browser/node_modules/agent-browser/skill-data`.
 
-`ensureAgentBrowser` (`src/main.js:2553`–`2560`): přeskočí se, je-li `settings.agentBrowser === false`, `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER`. Volá se po `toolsReady` (`src/main.js:4351` «toolsReady.then(() => ensureAgentBrowser()).catc»). `applyEnv` se volá při startu (`src/main.js:3953` «if (settings.agentBrowser !== false) try { requi»).
+`ensureAgentBrowser` (`src/main.js:2553`–`2560`): přeskočí se, je-li `settings.agentBrowser === false`, `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER`. Volá se po `toolsReady` (`src/main.js:4363` «toolsReady.then(() => ensureAgentBrowser()).catc»). `applyEnv` se volá při startu (`src/main.js:3965` «if (settings.agentBrowser !== false) try { requi»).
 
 ---
 
@@ -880,8 +880,8 @@ Podporované platformy (`src/agentBrowser.js:12` «const PLATFORM_PKG = { 'win32
 | `src/vision.js:13` «const IMAGE_UNSUPPORTED = /^ERROR: Cannot read "» | `/^ERROR: Cannot read "([^"\r\n\u2028\u2029]+)" \(this model does not support image input\)\. Inform the user\.$/` |
 | `src/vision.js:32` «const x = /Working directory:\s*(.+)/.exec(s);» | `/Working directory:\s*(.+)/` |
 | `src/vision.js:40` «const m = /^data:image\/([a-z0-9.+-]+);base64,(.» | `/^data:image\/([a-z0-9.+-]+);base64,(.+)$/is` |
-| `src/main.js:426` «const ids = (j.data \|\| []).filter((m) => (m.inpu» | `/^zdarma-\|^auto\//` |
-| `src/main.js:417` «const VISION_PREF = [/^gemini-3(-\d)?-flash(?!-l» | `VISION_PREF`: viz sekce 9.4 |
+| `src/main.js:427` «const ids = (j.data \|\| []).filter((m) => (m.inpu» | `/^zdarma-\|^auto\//` |
+| `src/main.js:418` «const VISION_PREF = [/^gemini-3(-\d)?-flash(?!-l» | `VISION_PREF`: viz sekce 9.4 |
 
 | `src/guard/desktop.mjs:126` «const ACTION_Q = /^\s*(?:(?:please\|now\|then\|firs» | `ACTION_Q` (sekce 9.2) |
 | `src/guard/index.mjs:854` «if (releaseBrowserApp && /\b(?:build\|cargo\|cp\|co» | `/\b(?:build\|cargo\|cp\|copy\|mv\|move\|Copy-Item\|electron-builder\|dist)\b/` |
@@ -1003,12 +1003,12 @@ Pozn.: regulární výrazy v `src/browserDesign.js` (`DESIGN_JS`) a v `FR_JS` (`
 | look.ps1: minimální rozměr výřezu | 16 | px | | `src/guard/look.ps1:45` «if (w < 16 \|\| h < 16 \|\|» |
 | look.ps1: pauza po obnovení okna | 500 | ms | | `src/guard/look.ps1:67` «ShowWindow(best, 9)» |
 | look.ps1: pauza před kopií z obrazovky | 500 | ms | | `src/guard/look.ps1:76` «SetForegroundWindow(best); System» |
-| vision: pokusy kandidátů | 5 | modelů | | `src/main.js:441` «if (++tried > 5) break;» |
-| vision: seznam modelů v paměti | 10 | min | | `src/main.js:421` «visionList.at < 10 * 60000» |
-| vision: chlazení po chybě HTTP | 10 | min | | `src/main.js:453` «visionCool.set(id, Date.now() + 10 * 60000);» |
-| vision: chlazení po výjimce | 5 | min | | `src/main.js:454` «visionCool.set(id, Date.now() + 5 * 60000)» |
-| vision: timeout dotazu | 30 | s | | `src/main.js:446` «AbortSignal.timeout(30000)» |
-| vision: `max_tokens` | 2000 | tokenů | | `src/main.js:445` «max_tokens: 2000» |
+| vision: pokusy kandidátů | 5 | modelů | | `src/main.js:442` «if (++tried > 5) break;» |
+| vision: seznam modelů v paměti | 10 | min | | `src/main.js:422` «visionList.at < 10 * 60000» |
+| vision: chlazení po chybě HTTP | 10 | min | | `src/main.js:454` «visionCool.set(id, Date.now() + 10 * 60000);» |
+| vision: chlazení po výjimce | 5 | min | | `src/main.js:455` «visionCool.set(id, Date.now() + 5 * 60000)» |
+| vision: timeout dotazu | 30 | s | | `src/main.js:447` «AbortSignal.timeout(30000)» |
+| vision: `max_tokens` | 2000 | tokenů | | `src/main.js:446` «max_tokens: 2000» |
 | vision: výchozí prompt trasy | „Describe this image precisely.“ | | | `src/race.js:1450` «Describe this image precisely.» |
 | obrázky: cache | 500 | položek | | `src/vision.js:91` «if (cache.size > 500)» |
 | obrázky: délka hashe | 12 | hex znaků | | `src/vision.js:67` «.digest('hex').slice(0, 12)» |
@@ -1033,23 +1033,23 @@ Pozn.: regulární výrazy v `src/browserDesign.js` (`DESIGN_JS`) a v `FR_JS` (`
 
 | vypínač | efekt | kotva |
 |---|---|---|
-| `settings.browser === false` | nevytvoří se `browserControl`, `CZEK_BROWSER_URL` se nenastaví, nástroje `browser`/`browser_js` se neregistrují | `src/main.js:614` «browser: settings.browser === false» |
+| `settings.browser === false` | nevytvoří se `browserControl`, `CZEK_BROWSER_URL` se nenastaví, nástroje `browser`/`browser_js` se neregistrují | `src/main.js:615` «browser: settings.browser === false» |
 | `CZEK_BROWSER_URL` nenastaveno | nástroje `browser`/`browser_js` se neregistrují | `src/guard/index.mjs:480` «if (opts.browser !== false && (process.env.CZEK_BROWSER_URL» |
 | `opts.browser === false` (plugin) | nástroje se neregistrují | `src/guard/index.mjs:480` «if (opts.browser !== false && (process.env.CZEK_» |
 | `settings.browserAutoShow === false` | `open` už panel automaticky neukáže | `src/browserMain.js:285` «o.settings().browserAutoShow !== false» |
 | `ZDARMA_HIDDEN` (bez `CZEK_BROWSER_PANEL=1`) | panel se neukáže; okno OpenCode je `null` | `src/browserMain.js:162` «process.env.CZEK_BROWSER_PANEL !== '1'» |
 | `ZDARMA_HIDDEN` | desktopová appka se spustí s `windowsHide` | `src/browserApp.js:93` «windowsHide: hidden» |
-| `ZDARMA_HIDDEN` | `openUrl` Framer v testech bez okna | `src/main.js:539` «if (!process.env.ZDARMA_HIDDEN) return shell.openExternal(url)» |
+| `ZDARMA_HIDDEN` | `openUrl` Framer v testech bez okna | `src/main.js:540` «if (!process.env.ZDARMA_HIDDEN) return shell.openExternal(url)» |
 | `CZEK_DESKTOP=0` nebo `opts.desktop === false` | vypne desktopová upozornění guardu (`hint`, `drag`, `port`, `start`, `build`, výzva vyzkoušet okno); nástroje `browser` a `look` se nemění | `src/guard/index.mjs:95` «process.env.CZEK_DESKTOP !== '0'» |
 | `opts.look === false` | nástroj `look` se neregistruje | `src/guard/index.mjs:451` «if (opts.look !== false && process.platform» |
 | `process.platform !== 'win32'` | `look` se neregistruje; Tauri se nespustí (chyba) | `src/guard/index.mjs:451` «if (opts.look !== false && process.platform ===»; `src/browserApp.js:55` «if (process.platform !== 'win32') return { error» |
-| `settings.agentBrowser === false` | agent-browser se neinstaluje a `applyEnv` se nevolá | `src/main.js:2666` «if (settings.agentBrowser === false» |
-| `ZDARMA_SKIP_NET` | agent-browser se neinstaluje | `src/main.js:2666` «process.env.ZDARMA_SKIP_NET» |
-| `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER` | agent-browser se neinstaluje (testy) | `src/main.js:2666` «process.env.ZDARMA_USER_DATA && !process.env.CZEK_AGENT_BROWSER» |
+| `settings.agentBrowser === false` | agent-browser se neinstaluje a `applyEnv` se nevolá | `src/main.js:2671` «if (settings.agentBrowser === false» |
+| `ZDARMA_SKIP_NET` | agent-browser se neinstaluje | `src/main.js:2671` «process.env.ZDARMA_SKIP_NET» |
+| `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER` | agent-browser se neinstaluje (testy) | `src/main.js:2671` «process.env.ZDARMA_USER_DATA && !process.env.CZEK_AGENT_BROWSER» |
 | `CZEK_BROWSER` | přepíše cestu k Chrome v `cdp.mjs` | `src/guard/cdp.mjs:15` «return [env.CZEK_BROWSER, env.CZEK_CLONE_BROWSER» |
 | `AGENT_BROWSER_EXECUTABLE_PATH` | přepíše Chrome pro agent-browser (nastaví se jen když chybí) | `src/agentBrowser.js:51` «env.AGENT_BROWSER_EXECUTABLE_PATH = br;» |
-| `CZEK_VISION_URL` | bez něj `look` hlásí, že vidění není; `shot` s otázkou nepřipojí k výstupu nic | `src/main.js:635` «process.env.CZEK_VISION_URL = raceUrl» |
+| `CZEK_VISION_URL` | bez něj `look` hlásí, že vidění není; `shot` s otázkou nepřipojí k výstupu nic | `src/main.js:636` «process.env.CZEK_VISION_URL = raceUrl» |
 | `CZEK_RENDER_CHECK=0` | vypne `render_check` | `src/guard/render-check.mjs:6` «process.env.CZEK_RENDER_CHECK==='0'» |
 | `opts.background === false` | `bash` se nepřepisuje na pozadí, takže `look` nemá `lastApp` | `src/guard/index.mjs:856` «opts.background !== false) {» |
 
-Nastavení `settings.browser` a `settings.browserAutoShow` se čtou z `settings` v `src/main.js` (výchozí `browserAutoShow: true` na `src/main.js:273` «browserAutoShow: true, // první browser open za»).
+Nastavení `settings.browser` a `settings.browserAutoShow` se čtou z `settings` v `src/main.js` (výchozí `browserAutoShow: true` na `src/main.js:274` «browserAutoShow: true, // první browser open za»).

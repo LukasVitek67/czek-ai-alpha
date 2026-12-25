@@ -58,6 +58,17 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
     assert.ok(saved().providers.groq.key, 'klíč v settings.json');
     console.log('klíč se uložil');
 
+    // co klíč umí, řekne řádek sám: odkaz a klíč jiné služby se poznají, špatný klíč služba odmítne (skutečný dotaz s vymyšleným klíčem)
+    const R = (id) => `[...document.querySelectorAll("[data-czek-settings] [data-provider]")].find((e) => e.dataset.provider === "${id}")`;
+    const put = (id, key) => ev(`(() => { const r = ${R(id)}; r.querySelector("[aria-expanded=false]")?.click(); r.querySelector("input").value = ${JSON.stringify(key)}; [...r.querySelectorAll("[data-btn]")].find((b) => /^Uložit$/.test(b.textContent)).click(); })()`);
+    await put('mistral', 'https://console.mistral.ai/api-keys'); await until('/Tohle je odkaz, ne klíč/.test(document.querySelector("[data-czek-settings]").innerText)', 'odkaz místo klíče', 20); assert.ok(!saved().providers.mistral?.key, 'odkaz se neuložil');
+    const cizi = 'nv' + 'api-' + 'vymysleny0klic0pro0test'; await put('mistral', cizi); await until('/klíč pro NVIDIA/.test(document.querySelector("[data-czek-settings]").innerText)', 'klíč jiné služby', 20); assert.ok(saved().providers.nvidia?.key && !saved().providers.mistral?.key, 'klíč patří NVIDII');
+    await put('groq', 'vymysleny-klic-pro-test-0123456789'); await until(`!!${R('groq')}?.querySelector("[data-keytest]:not([hidden])")`, 'zkouška klíče začala', 20);
+    await ev(`${R('mistral')}.querySelector("input").value = "rozepsano"`);
+    await until(`/neuznala|neodpovídá|odmítla/.test(${R('groq')}.querySelector("[data-keytest]").textContent)`, 'výsledek zkoušky', 90);
+    console.log('špatný klíč:', await ev(`${R('groq')}.querySelector("[data-keytest]").textContent`)); assert.strictEqual(await ev(`${R('mistral')}.querySelector("input").value`), 'rozepsano', 'výsledek nesmí smazat rozepsaný klíč');
+    assert.ok(await ev(`${R('groq')}.querySelector("[data-keytest]").hasAttribute("data-bad")`), 'špatný výsledek je vidět'); if (process.env.SETTINGS_SHOT) await cdp.shot(CDP, OC, process.env.SETTINGS_SHOT);
+
     await ev('window.__czekOpenSettings("sync")');
     await until('!!document.querySelector("[data-czek-settings] [role=switch]")', 'synchronizace');
     await ev('document.querySelector("[data-czek-settings] [role=switch]").click()');

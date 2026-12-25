@@ -10,6 +10,14 @@ const isUncensored = (m) => UNCENSORED.test(`${m.id} ${m.name || ''} ${m.desc ||
 
 const NOT_CHAT = /orpheus|playai|-image|image-|nano-banana|-live|live-|robotics|computer-use|translate|customtools|embed|rerank|whisper|tts|speech|transcri|guard|safety|moderation|reward|imagen|veo|lyria|image-gen|dall-e|audio|aqa|clip|ocr|parse|retriever|nv-embed|bge|e5-|\/toolcall(:free)?$/i; // toolcall = směrovač nástrojů s ~128 tokeny výstupu (živý test 10. 12.)
 
+// Jedna vadná položka v seznamu modelů (null, id číslem) nesmí shodit celého poskytovatele.
+const tidy = (j) => {
+  const clean = (l) => l.filter((m) => m && typeof m === 'object' && (typeof m.id === 'string' || m.id === undefined || typeof m.name === 'string'));
+  if (Array.isArray(j)) return clean(j);
+  if (!j || typeof j !== 'object') return {};
+  for (const k of ['data', 'models', 'result']) if (Array.isArray(j[k])) j[k] = clean(j[k]);
+  return j;
+};
 async function getJson(url, headers = {}, timeoutMs = 12000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -23,7 +31,7 @@ async function getJson(url, headers = {}, timeoutMs = 12000) {
       e.status = r.status;
       throw e;
     }
-    return JSON.parse(text);
+    return tidy(JSON.parse(text));
   } catch (e) {
     if (e.name === 'AbortError') throw new Error('Vypršel čas (server neodpovídá)');
     throw e;
@@ -395,7 +403,7 @@ const PROVIDERS = [
     async listModels() {
       const j = await getJson(`${this.baseUrl}/models`, {});
       return (j.data || [])
-        .filter((m) => String(m.tier).toLowerCase() !== 'pro' && (m.model_type || 'chat') === 'chat' && !NOT_CHAT.test(m.id))
+        .filter((m) => String(m.tier).toLowerCase() !== 'pro' && (m.model_type || 'chat') === 'chat' && m.id && !NOT_CHAT.test(m.id))
         .map((m) => ({ id: m.id, context: (typeof m.context_window === 'object' ? m.context_window?.tokens : m.context_window) || null, tools: m.tools_calling ?? null }));
     },
   },

@@ -186,11 +186,11 @@ Vlastní start (`OmniRoute.start`, `src/omniroute.js:408-466`):
 
 1. Bez instalace nebo bez vhodného Node chyba. Instalace se hledá v `ZDARMA_OMNIROUTE_ROOT`, `%APPDATA%\npm\node_modules\omniroute`, pak `userData/omniroute-app`.
 2. Port: chtěný (`lastOmniPort`), když na něm jde poslouchat, jinak volný (`src/omniroute.js:416`).
-3. Nástěnka: `omniroute setup --non-interactive` přes asynchronní `runAsync` s limitem 25 s (`src/omniroute.js:488` «stdio: 'ignore', timeout: 25000,»), při každém startu. Hlavní proces během něj nestojí (dřív `spawnSync` zastavil i záložní proxy).
+3. Nástěnka: `omniroute setup --non-interactive` přes asynchronní `runAsync` s limitem 25 s (`src/omniroute.js:492` «stdio: 'ignore', timeout: 25000,»), při každém startu. Hlavní proces během něj nestojí (dřív `spawnSync` zastavil i záložní proxy).
 4. `spawn(node, [bin, 'serve', '--no-open', '--no-tray', '--port', port])` (bez nástěnky `--headless`), `cwd` = `userData/omniroute`, stdout i stderr do `zdarma-omniroute.log` (připojování).
 5. Čekání na `GET /api/monitoring/health` (limit 3 s) po 700 ms, nejdéle 90 s (`src/omniroute.js:456` «while (Date.now() - t0 < 90000)»).
 6. CLI token: `runAsync` Node s `bin/cli/utils/cliToken.mjs`, limit 30 s, musí být 64 hex znaků.
-7. `PUT /api/settings {proxyEnabled:false}`; s nástěnkou `POST /api/settings/require-login {requireLogin:false}`, `PATCH /api/settings {setupComplete:true, hideNoThinkVariants:true, blockedProviders:[...]}` a `ensureKey()`. Zakázaní poskytovatelé: `cloudflare-playground`, `duckduckgo-web`, `uncloseai`, `devin-cli-agentic`, `auggie`, `zcode`, `codex-app-server`, `aihorde`, `veoaifree-web`.
+7. `PUT /api/settings {proxyEnabled:false}`, `PATCH /api/resilience {waitForCooldown:{enabled:false}}` (odmítnutý dotaz vrátit hned); s nástěnkou `POST /api/settings/require-login {requireLogin:false}`, `PATCH /api/settings {setupComplete:true, hideNoThinkVariants:true, blockedProviders:[...]}` a `ensureKey()`. Zakázaní poskytovatelé: `cloudflare-playground`, `duckduckgo-web`, `uncloseai`, `devin-cli-agentic`, `auggie`, `zcode`, `codex-app-server`, `aihorde`, `veoaifree-web`.
 8. `ensureKey()`: klíč ze souboru `userData/omniroute/zdarma-opencode.key` (`{id, key}`) platí, jen když `GET /api/keys` obsahuje stejné `id`; jinak `POST /api/keys {name:'czek-ai (OpenCode)'}` a zápis souboru.
 
 `stop()` ukončí strom procesu (Windows `taskkill /T /F`). `onExit` (a tím `omniCrashed`) se volá jen u procesu, který už byl `ready`.
@@ -397,7 +397,7 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | Jméno | Hodnota | Jednotka | Význam | Kotva |
 |---|---|---|---|---|
 | start OmniRoute: health | 90 / 700 | s / ms | strop a perioda čekání | `src/omniroute.js:456` «while (Date.now() - t0 < 90000)» |
-| omniroute setup | 25000 | ms | synchronní příprava nástěnky | `src/omniroute.js:488` «stdio: 'ignore', timeout: 25000,» |
+| omniroute setup | 25000 | ms | synchronní příprava nástěnky | `src/omniroute.js:492` «stdio: 'ignore', timeout: 25000,» |
 | npm install OmniRoute | 40 | min | strop instalace | `src/installer.js:426` «setTimeout(killTree, 40 * 60000);» |
 | rozbalení Git | 10 | min | strop samorozbalení | `src/installer.js:331` «}, 10 * 60000);» |
 | rozbalení Node | 300000 | ms | strop tar | `src/installer.js:283` «const r = spawnSync(TAR(), ['-xf', zip» |

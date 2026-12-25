@@ -40,7 +40,7 @@ Spouštění (`src/main.js:671` «async function startOmni() {»): `registry.lis
 
 ### syncInner
 
-Zdroj: `src/omniroute.js:608` «async syncInner({ registry, models, settings }) {». Volání `sync()` jdou frontou `syncQueue`; `runSync` vyhodí chybu `OmniRoute neběží`, když `ready` není pravda, a na konci zapíše do logu počet požadavků a šest nejdražších cest.
+Zdroj: `src/omniroute.js:612` «async syncInner({ registry, models, settings }) {». Volání `sync()` jdou frontou `syncQueue`; `runSync` vyhodí chybu `OmniRoute neběží`, když `ready` není pravda, a na konci zapíše do logu počet požadavků a šest nejdražších cest.
 
 Mapa nativních poskytovatelů `NATIVE` (id czek-ai → id OmniRoute), celá:
 
@@ -86,29 +86,29 @@ const NATIVE = {
 
 Pořadí kroků:
 
-1. Projde `registry.providers()`. Přeskočí se, když je `id` v `SKIP` (`horde`, `omniroute`), není `enabled` nebo nemá žádný model s `usable` (`src/omniroute.js:613` «if (SKIP.has(id) || !prov.enabled»).
-2. Když je `id` v `NATIVE` a poskytovatel má klíč, je to nativní poskytovatel s prefixem `NATIVE[id]` (`src/omniroute.js:614` «if (NATIVE[id] && prov.key) {»). Bez klíče jde cestou vlastního uzlu.
+1. Projde `registry.providers()`. Přeskočí se, když je `id` v `SKIP` (`horde`, `omniroute`), není `enabled` nebo nemá žádný model s `usable` (`src/omniroute.js:617` «if (SKIP.has(id) || !prov.enabled»).
+2. Když je `id` v `NATIVE` a poskytovatel má klíč, je to nativní poskytovatel s prefixem `NATIVE[id]` (`src/omniroute.js:618` «if (NATIVE[id] && prov.key) {»). Bez klíče jde cestou vlastního uzlu.
 3. Jinak adresa chatu `chatUrlOf(p, key)` = `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `<baseUrl>/chat/completions` (`src/providers.js:876` «return p.chatUrl || `${p.baseUrl}/chat/completions`;»). Výjimka nebo prázdná adresa = přeskočit.
-4. Protokol: `anthropic-compatible`, když `p.protocol === 'anthropic'`, nebo je poskytovatel `custom`, má `usable` model s `claude` v id (bez ohledu na velikost) a sonda uspěje (`src/omniroute.js:622` «const useAnthropic = prov.p.protocol === 'anthropic'»). Sonda: `POST <base>/messages` s tělem `{}`, hlavička `content-type: application/json`, timeout 3000 ms, úspěch = stav 401 nebo 403; výsledek se pamatuje pro adresu do konce běhu (`src/omniroute.js:207` «ok = r.status === 401 || r.status === 403;»).
+4. Protokol: `anthropic-compatible`, když `p.protocol === 'anthropic'`, nebo je poskytovatel `custom`, má `usable` model s `claude` v id (bez ohledu na velikost) a sonda uspěje (`src/omniroute.js:626` «const useAnthropic = prov.p.protocol === 'anthropic'»). Sonda: `POST <base>/messages` s tělem `{}`, hlavička `content-type: application/json`, timeout 3000 ms, úspěch = stav 401 nebo 403; výsledek se pamatuje pro adresu do konce běhu (`src/omniroute.js:207` «ok = r.status === 401 || r.status === 403;»).
 5. `splitChatUrl`: cesta končící `/chat/completions` (volitelně `/`) → `baseUrl` = origin + zbytek, `chatPath = ''`; jinak `baseUrl` = origin, `chatPath` = celá cesta (`src/omniroute.js:183` «function splitChatUrl(url) {»). `splitAnthropicBase`: z cesty se odstraní koncové `/chat/completions`, `/messages` nebo `/models` a lomítka; prázdný zbytek = `/v1`; `chatPath = '/messages'` (`src/omniroute.js:188` «function splitAnthropicBase(url) {»).
 6. Uzel: `{type, name: 'czek-ai · <jméno>', prefix: 'z-<id>', baseUrl, chatPath, customHeaders}`, u `openai-compatible` navíc `apiType: 'chat'`, u `anthropic-compatible` bez `apiType` a s náhradním `openai-compatible` (`fallbackNode`). `customHeaders` = `p.headers('')` bez `authorization`, `x-api-key`, `api-key`; prázdné = `null` (`src/omniroute.js:214` «function extraHeaders(prov) {»).
-7. Ochrana proti výpadku: když `lastSync.providers >= 3` a teď je poskytovatelů `<= 1`, sync skončí bez zápisu a vrátí `lastSync` (`src/omniroute.js:641` «process.env.ZDARMA_SYNC_OFFLINE_GUARD !== '0'»). Vypnutí: `ZDARMA_SYNC_OFFLINE_GUARD=0`.
-8. `GET /api/provider-nodes` a `GET /api/providers`, načtení `zdarma-sync.json` (`loadHashes`), vyčištění `nodeToProvider`, naplnění `customProviders`. Uzly s prefixem `z-`, které nejsou potřeba, se smažou (chyba jen do logu); nativní připojení se jménem `zdarma` u poskytovatelů, kteří nejsou v seznamu, se smažou (chyba se spolkne) (`src/omniroute.js:658` «if (want.has(zid)) continue;»).
-9. Nativní poskytovatel: `nodeToProvider[NATIVE[id]] = id`; chybí-li připojení `zdarma`, `POST /api/providers` `{provider, apiKey, name: 'zdarma', proxyEnabled: false, providerSpecificData: {importFreeModelsOnly: true, autoSync: true}}` (`src/omniroute.js:670` «providerSpecificData: { importFreeModelsOnly: true, autoSync»); pak `putConn` (se stejným `providerSpecificData`) a, má-li poskytovatel `extraModels`, `syncProviderModels(native, extraModels)`. Ostatní modely nativního poskytovatele se v tomto kroku nezapisují.
-10. Vlastní uzel: hledá se podle `prefix`. Má-li jiný `type` (chybějící = `openai-compatible`), smaže se a založí znovu (`src/omniroute.js:682` «const typeChanged = node && nodeType !== w.node.type;»). `PUT /api/provider-nodes/<id>` se pošle, když se liší `baseUrl`, `chatPath` nebo `customHeaders` (jméno se neporovnává); nový uzel `POST`. Selže-li `POST` a existuje `fallbackNode`, pošle se ten.
-11. Připojení uzlu (první s `provider === node.id`, na jménu nezáleží), jinak `POST /api/providers` `{provider: node.id, apiKey, name: 'zdarma', proxyEnabled: false}`; `putConn`; `syncProviderModels(node.id, modely)` s modely `usable` a `tools !== false` (`src/omniroute.js:663` «const provModels = models.filter((m) => m.usable»).
+7. Ochrana proti výpadku: když `lastSync.providers >= 3` a teď je poskytovatelů `<= 1`, sync skončí bez zápisu a vrátí `lastSync` (`src/omniroute.js:645` «process.env.ZDARMA_SYNC_OFFLINE_GUARD !== '0'»). Vypnutí: `ZDARMA_SYNC_OFFLINE_GUARD=0`.
+8. `GET /api/provider-nodes` a `GET /api/providers`, načtení `zdarma-sync.json` (`loadHashes`), vyčištění `nodeToProvider`, naplnění `customProviders`. Uzly s prefixem `z-`, které nejsou potřeba, se smažou (chyba jen do logu); nativní připojení se jménem `zdarma` u poskytovatelů, kteří nejsou v seznamu, se smažou (chyba se spolkne) (`src/omniroute.js:662` «if (want.has(zid)) continue;»).
+9. Nativní poskytovatel: `nodeToProvider[NATIVE[id]] = id`; chybí-li připojení `zdarma`, `POST /api/providers` `{provider, apiKey, name: 'zdarma', proxyEnabled: false, providerSpecificData: {importFreeModelsOnly: true, autoSync: true}}` (`src/omniroute.js:674` «providerSpecificData: { importFreeModelsOnly: true, autoSync»); pak `putConn` (se stejným `providerSpecificData`) a, má-li poskytovatel `extraModels`, `syncProviderModels(native, extraModels)`. Ostatní modely nativního poskytovatele se v tomto kroku nezapisují.
+10. Vlastní uzel: hledá se podle `prefix`. Má-li jiný `type` (chybějící = `openai-compatible`), smaže se a založí znovu (`src/omniroute.js:686` «const typeChanged = node && nodeType !== w.node.type;»). `PUT /api/provider-nodes/<id>` se pošle, když se liší `baseUrl`, `chatPath` nebo `customHeaders` (jméno se neporovnává); nový uzel `POST`. Selže-li `POST` a existuje `fallbackNode`, pošle se ten.
+11. Připojení uzlu (první s `provider === node.id`, na jménu nezáleží), jinak `POST /api/providers` `{provider: node.id, apiKey, name: 'zdarma', proxyEnabled: false}`; `putConn`; `syncProviderModels(node.id, modely)` s modely `usable` a `tools !== false` (`src/omniroute.js:667` «const provModels = models.filter((m) => m.usable»).
 12. `saveHashes()`.
 
 Chyby z `POST`/`PUT` uzlů (bez náhrady) a připojení nejsou zachyceny a ukončí celý sync.
 
 ### putConn a klíče
 
-`putConn` (`src/omniroute.js:919` «async putConn(conn, key, providerSpecificData) {»): když je SHA-256 klíče stejný jako uložený pro `conn.id` a `conn.isActive !== false`, nic. Jinak `PUT /api/providers/<id>` `{apiKey, isActive: true, proxyEnabled: false, providerSpecificData?}`, otisk se uloží (persistuje se v `zdarma-sync.json`) a do `keyChangedAt[<poskytovatel>]` (jen v paměti) se dá čas. Starší 401/402/403 pak poskytovatele neoznačí za mrtvého.
+`putConn` (`src/omniroute.js:923` «async putConn(conn, key, providerSpecificData) {»): když je SHA-256 klíče stejný jako uložený pro `conn.id` a `conn.isActive !== false`, nic. Jinak `PUT /api/providers/<id>` `{apiKey, isActive: true, proxyEnabled: false, providerSpecificData?}`, otisk se uloží (persistuje se v `zdarma-sync.json`) a do `keyChangedAt[<poskytovatel>]` (jen v paměti) se dá čas. Starší 401/402/403 pak poskytovatele neoznačí za mrtvého.
 
 ### syncProviderModels a addMissingNative
 
-- `syncProviderModels(omniId, modely, hashKey = omniId)` (`src/omniroute.js:972` «async syncProviderModels(omniProviderId, provModels, hashKey»): bez nástěnky nebo s prázdným seznamem nic. Signatura = seřazená id spojená novým řádkem; shoda s `modelHashes[hashKey]` = nic. `GET /api/provider-models?provider=<id>` (chyba se spolkne). Pro prvních 60 modelů: `ctx` = `m.context`, jinak `knownContext(m)`, jinak 128000; `out` = `m.maxLen`, jinak `min(8192, max(1024, floor(ctx/4)))` (`src/omniroute.js:986` «const out = m.maxLen ||»). Shodné `inputTokenLimit` i `outputTokenLimit` = neposílat; jinak `POST /api/provider-models` `{provider, modelId, modelName: name nebo id, isFree: true, max_input_tokens: ctx, max_output_tokens: out}`, chyba se spolkne. Signatura se uloží vždy, když `hashKey === omniId`; u jiného klíče jen když prošly všechny. Vrací množinu hotových id.
-- `addMissingNative` (`src/omniroute.js:1004` «async addMissingNative(nativeLive, want, models, settings = »): jen s nástěnkou a bez `CZEK_NATIVE_MODELS=0`; jen nativní poskytovatelé, pro něž živý katalog (`nativeLive`) obsahuje aspoň jeden model; `opencode` se vynechává. `missingNative` (`src/omniroute.js:86` «function missingNative(known, ref, provider, models, chosen ») bere modely `usable`, `tools !== false`, které katalog nezná a jsou buď v `chosenKeys` (všechny ruční seznamy `settings.tiers[*].models` a `favorites`), nebo `modelSkills.proven(id)` či `PROVEN.test(id)`. `maxLen` = `m.maxLen`, jinak 65536 pro `gemini`, 16384 pro ostatní. Zapíší se s `hashKey` `<native>+klíč` a úspěšné (všechny, když funkce nic nevrátila) se přidají do `nativeLive`.
+- `syncProviderModels(omniId, modely, hashKey = omniId)` (`src/omniroute.js:976` «async syncProviderModels(omniProviderId, provModels, hashKey»): bez nástěnky nebo s prázdným seznamem nic. Signatura = seřazená id spojená novým řádkem; shoda s `modelHashes[hashKey]` = nic. `GET /api/provider-models?provider=<id>` (chyba se spolkne). Pro prvních 60 modelů: `ctx` = `m.context`, jinak `knownContext(m)`, jinak 128000; `out` = `m.maxLen`, jinak `min(8192, max(1024, floor(ctx/4)))` (`src/omniroute.js:990` «const out = m.maxLen ||»). Shodné `inputTokenLimit` i `outputTokenLimit` = neposílat; jinak `POST /api/provider-models` `{provider, modelId, modelName: name nebo id, isFree: true, max_input_tokens: ctx, max_output_tokens: out}`, chyba se spolkne. Signatura se uloží vždy, když `hashKey === omniId`; u jiného klíče jen když prošly všechny. Vrací množinu hotových id.
+- `addMissingNative` (`src/omniroute.js:1008` «async addMissingNative(nativeLive, want, models, settings = »): jen s nástěnkou a bez `CZEK_NATIVE_MODELS=0`; jen nativní poskytovatelé, pro něž živý katalog (`nativeLive`) obsahuje aspoň jeden model; `opencode` se vynechává. `missingNative` (`src/omniroute.js:86` «function missingNative(known, ref, provider, models, chosen ») bere modely `usable`, `tools !== false`, které katalog nezná a jsou buď v `chosenKeys` (všechny ruční seznamy `settings.tiers[*].models` a `favorites`), nebo `modelSkills.proven(id)` či `PROVEN.test(id)`. `maxLen` = `m.maxLen`, jinak 65536 pro `gemini`, 16384 pro ostatní. Zapíší se s `hashKey` `<native>+klíč` a úspěšné (všechny, když funkce nic nevrátila) se přidají do `nativeLive`.
 
 ## 2. Klasifikace modelu do tieru
 
@@ -386,7 +386,7 @@ Smyčka `for (const tid of defs)` v `syncInner` (`src/omniroute.js:769-802`), kd
 
 Před smyčkou: `GET /api/combos`; má-li sync nativní poskytovatele, `GET /v1/models` (timeout 3500 ms, chyba = `null`), z něj `nativeCatalogIndex` (záznamy s `owned_by === 'combo'` se vynechají) a `addMissingNative`. Pak se vymažou `combos`, `comboModels`, `comboMeta`.
 
-1. `order` = `registry.autoOrder(models)` pro `auto`, jinak `tiers.order(tid, …)` (`src/omniroute.js:789` «const order = tid === 'auto' ? registry.autoOrder(models)»).
+1. `order` = `registry.autoOrder(models)` pro `auto`, jinak `tiers.order(tid, …)` (`src/omniroute.js:793` «const order = tid === 'auto' ? registry.autoOrder(models)»).
 2. Vyřadí se: model, jehož provider není v `want`; `tools === false`; vlastní poskytovatel (`custom`), který není v ručním seznamu tierlistu nebo ho model v seznamu nemá (`src/omniroute.js:780`); `opencode` s id končícím `-free` nebo `big-pickle` (`src/omniroute.js:783`); nativní model, který katalog OmniRoute nezná. Když katalog pro daný prefix žádný záznam nemá, model projde (`src/omniroute.js:94` «return index.get(prefix)?.has(ref) ?? true;»).
 3. Duplicity podle `ref` = `<prefix>/<id>` (`src/omniroute.js:786-787`).
 4. `base = picked.slice(0, 60)` (`src/omniroute.js:790`). Prázdný `base` = combo se nezapíše.
@@ -399,12 +399,12 @@ Smyčka `for (const u of unitedList)` (`src/omniroute.js:822-855`):
 
 - Přeskočí se, když `name` (slug) už je jako tierlist (`wanted.has(name)`, `src/omniroute.js:842`). Tierlisty mají přednost.
 - Model bez `usable` poskytovatele se přeskočí. `picked` = členové `u.usable`, jejichž poskytovatel je v `want`, `tools !== false`, ne `opencode` `-free`/`big-pickle`, známí nativnímu katalogu, bez duplicit refů, bez stropu počtu; prázdný = přeskočit.
-- U slugu `nemotron-3-ultra-550b` se `picked` stabilně přeřadí: `nvidia` a `openrouter` napřed (`src/omniroute.js:857` «const verified = (p) => p.provider === 'nvidia' || p.provide»).
+- U slugu `nemotron-3-ultra-550b` se `picked` stabilně přeřadí: `nvidia` a `openrouter` napřed (`src/omniroute.js:861` «const verified = (p) => p.provider === 'nvidia' || p.provide»).
 - Do `combos` se zapíše `<slug>` i `united:<slug>`; `context_length` = `u.context`; `rawModelIds` = refy všech `usable` modelů známých OmniRoute.
 - `strategy`: `lkgp`, výjimka `nemotron-3-ultra-550b` → `priority` (`src/omniroute.js:848`). `lkgp` = drží se poskytovatele, který naposledy fungoval, dokud nevyčerpá limit (podle komentáře v `src/omniroute.js:805-806`).
 - `config: {maxRetries: 0, failoverBeforeRetry: true}` (`src/omniroute.js:852`), `description: 'zdarma-united'`, `displayName` = `<title> · <n>× (<jména poskytovatelů>)`, max 180 znaků.
 
-Po sestavení se zavolá `loadSpeed()` (chyba jen do logu). Sjednocené combo, jehož všichni členové jsou mrtví (`deadX`), se vyřadí ze všech map, nezapíše se a existující se smaže v úklidu (`src/omniroute.js:883` «if (meta.description !== 'zdarma-united' || !base.length || »).
+Po sestavení se zavolá `loadSpeed()` (chyba jen do logu). Sjednocené combo, jehož všichni členové jsou mrtví (`deadX`), se vyřadí ze všech map, nezapíše se a existující se smaže v úklidu (`src/omniroute.js:887` «if (meta.description !== 'zdarma-united' || !base.length || »).
 
 ### Kdy se co zapisuje (`placeCombo`, `importCombos`, úklid)
 
@@ -413,7 +413,7 @@ Po sestavení se zavolá `loadSpeed()` (chyba jen do logu). Sjednocené combo, j
 - `importCombos` (`src/omniroute.js:1584-1598`): u dvou a více nových combo se jednou zavolá `POST /api/combos/import` s `{combos, mode: 'merge'}`. Combo, která import nevytvořil, se zapíšou jako `POST /api/combos` po jednom. Vypnutí: `ZDARMA_COMBO_IMPORT=0`.
 - Zápisy běží přes `runPool(writes, SYNC_POOL)` s `SYNC_POOL = 6` (`src/omniroute.js:237`, `src/omniroute.js:876`).
 - Úklid (`src/omniroute.js:886-888`): combo, jejichž jméno začíná `zdarma-` nebo mají `description` `zdarma-united`/`zdarma-tier`, a nejsou v `wanted`, se smažou `DELETE /api/combos/<id>` (pool 6).
-- `diffInOmni` porovnává název až po seřazení jmen v závorce na konci (`src/omniroute.js:739` «const dn = (s) => String(s || '').replace(»). První chyba zápisu z `runPool` se vyhodí až po doběhnutí ostatních a přeskočí úklid i `lastSync`.
+- `diffInOmni` porovnává název až po seřazení jmen v závorce na konci (`src/omniroute.js:743` «const dn = (s) => String(s || '').replace(»). První chyba zápisu z `runPool` se vyhodí až po doběhnutí ostatních a přeskočí úklid i `lastSync`.
 - Po importu nových tier combo se znovu načte `comboIdName` (id → název). Výsledek `lastSync` = `{at, providers, combos, united}`.
 - Serializace: `sync()` řadí volání do `syncQueue` (`src/omniroute.js:566-572`), takže dva syncy neběží souběžně.
 
@@ -424,18 +424,19 @@ Všechna volání jsou na `http://127.0.0.1:<port>` s hlavičkou `x-omniroute-cl
 | kdy | volání | co se mění | kotva |
 |---|---|---|---|
 | po startu | `PUT /api/settings` `{proxyEnabled: false}` | vypne cizí proxy | `src/omniroute.js:464` «PUT', '/api/settings', { proxyEnabled: false }» |
-| po startu (nástěnka) | `POST /api/settings/require-login` `{requireLogin: false}` | přihlášení na loopbacku se nevyžaduje | `src/omniroute.js:469` «require-login», { requireLogin: false }» |
-| po startu (nástěnka) | `PATCH /api/settings` | `setupComplete: true`, `hideNoThinkVariants: true`, `blockedProviders`: `cloudflare-playground`, `duckduckgo-web`, `uncloseai`, `devin-cli-agentic`, `auggie`, `zcode`, `codex-app-server`, `aihorde`, `veoaifree-web` | `src/omniroute.js:472` «hideNoThinkVariants: true» |
-| po startu | `POST /api/keys` nebo `GET /api/keys` | lokální klíč pro plugin OpenCode, uložen v `zdarma-opencode.key` | `src/omniroute.js:495` «zdarma-opencode.key» |
+| po startu | `PATCH /api/resilience` `{waitForCooldown: {enabled: false}}` | odmítnutý dotaz (429) se vrátí hned, OmniRoute ho nedrží až 90 s | `src/omniroute.js:468` «'/api/resilience', { waitForCooldown: { enabled: false } }» |
+| po startu (nástěnka) | `POST /api/settings/require-login` `{requireLogin: false}` | přihlášení na loopbacku se nevyžaduje | `src/omniroute.js:473` «require-login», { requireLogin: false }» |
+| po startu (nástěnka) | `PATCH /api/settings` | `setupComplete: true`, `hideNoThinkVariants: true`, `blockedProviders`: `cloudflare-playground`, `duckduckgo-web`, `uncloseai`, `devin-cli-agentic`, `auggie`, `zcode`, `codex-app-server`, `aihorde`, `veoaifree-web` | `src/omniroute.js:476` «hideNoThinkVariants: true» |
+| po startu | `POST /api/keys` nebo `GET /api/keys` | lokální klíč pro plugin OpenCode, uložen v `zdarma-opencode.key` | `src/omniroute.js:499` «zdarma-opencode.key» |
 | spuštění procesu (`serve`, `setup`, výpočet tokenu) | env procesu OmniRoute | `STREAM_READINESS_TIMEOUT_MS=30000`, `STREAM_READINESS_MAX_TIMEOUT_MS=45000`, `STREAM_IDLE_TIMEOUT_MS=90000`, `FETCH_TIMEOUT_MS=45000`, `FETCH_HEADERS_TIMEOUT_MS=45000`, `FETCH_BODY_TIMEOUT_MS=300000`, `CALL_LOG_RETENTION_DAYS=7` | `src/omniroute.js:404` «STREAM_READINESS_TIMEOUT_MS: '30000'» |
 | spuštění procesu | env procesu | `OMNIROUTE_AGENT_GOAL_POLICY_ENABLED=false` | `src/omniroute.js:416` «OMNIROUTE_AGENT_GOAL_POLICY_ENABLED» |
-| sync | `POST/PUT/DELETE /api/provider-nodes` | uzly `z-<id>` | `src/omniroute.js:654` «await this.api('DELETE', `/api/provider-nodes/» |
-| sync | `POST/PUT /api/providers` | připojení `zdarma` s klíčem | `src/omniroute.js:668` «conn = (await this.api('POST', '/api/providers'» |
-| sync | `POST /api/provider-models` | modely a limity | `src/omniroute.js:989` «await this.api('POST', '/api/provider-models', {» |
-| sync | `POST /api/combos/import`, `POST/PUT/DELETE /api/combos` | combo | `src/omniroute.js:1622` «this.api('POST', '/api/combos/import'» |
-| rebalance | `PUT /api/combos/<id>` | změněné pořadí | `src/omniroute.js:1324` «await this.api('PUT', `/api/combos/» |
-| kontrola zdraví | `DELETE /api/resilience/model-cooldowns` | smazání pauzy starší než REPROBE_MS | `src/omniroute.js:1827` «await this.api('DELETE', '/api/resilience/model-cooldowns'» |
-| kontrola klíčů | `POST /api/providers/<id>/test` | test připojení | `src/omniroute.js:1273` «+ '/test', {}).catch» |
+| sync | `POST/PUT/DELETE /api/provider-nodes` | uzly `z-<id>` | `src/omniroute.js:658` «await this.api('DELETE', `/api/provider-nodes/» |
+| sync | `POST/PUT /api/providers` | připojení `zdarma` s klíčem | `src/omniroute.js:672` «conn = (await this.api('POST', '/api/providers'» |
+| sync | `POST /api/provider-models` | modely a limity | `src/omniroute.js:993` «await this.api('POST', '/api/provider-models', {» |
+| sync | `POST /api/combos/import`, `POST/PUT/DELETE /api/combos` | combo | `src/omniroute.js:1628` «this.api('POST', '/api/combos/import'» |
+| rebalance | `PUT /api/combos/<id>` | změněné pořadí | `src/omniroute.js:1328` «await this.api('PUT', `/api/combos/» |
+| kontrola zdraví | `DELETE /api/resilience/model-cooldowns` | smazání pauzy starší než REPROBE_MS | `src/omniroute.js:1833` «await this.api('DELETE', '/api/resilience/model-cooldowns'» |
+| kontrola klíčů | `POST /api/providers/<id>/test` | test připojení | `src/omniroute.js:1277` «+ '/test', {}).catch» |
 
 ## 7. Měření: rychlost, visení, limit, nespolehlivost
 
@@ -446,9 +447,9 @@ Zdroj: `speedStats` (`src/omniroute.js:1065-1171`). Vstupem je `GET /api/usage/c
 1. Testovací řádky (`isTestRow`, `src/omniroute.js:301`: cesta `/api/providers…` nebo model `connection…`/`model-sync`) se vyřadí.
 2. Řádky se ukládají do `callHist` s klíčem `histKey` (id, jinak `timestamp|provider|model|status|duration`) a drží se `HANG_HISTORY_MS` = 24 h (`src/omniroute.js:215`, `src/omniroute.js:1082`).
 3. Řádky bez `model` (celé combo) se pro měření přeskočí (`src/omniroute.js:1100`).
-   Do `callHist` se ukládá jen `{id, timestamp, provider, model, status, duration, routeGone, partialBalance}`, text chyby ne (jen příznak, že šlo o nedostatečný zůstatek pro jeden velký dotaz) (`src/omniroute.js:1111` «this.callHist.set(k, { id: k,»). Řádky z aktuální odpovědi starší 24 h jdou navíc jen do `deadFrom`.
+   Do `callHist` se ukládá jen `{id, timestamp, provider, model, status, duration, routeGone, partialBalance}`, text chyby ne (jen příznak, že šlo o nedostatečný zůstatek pro jeden velký dotaz) (`src/omniroute.js:1115` «this.callHist.set(k, { id: k,»). Řádky z aktuální odpovědi starší 24 h jdou navíc jen do `deadFrom`.
 4. Poskytovatel se najde přes `providerOf` nebo `providerOfModel` (jméno modelu, když je jednoznačné). Nenalezený se počítá do `skipped` (`src/omniroute.js:1103-1105`).
-   `providerOf(uzel)`: `nodeToProvider`, pak zpětně `NATIVE`, pak id, které je klíčem `NATIVE`, pak id poskytovatele z některého `baseList`. `providerOfModel(model)` (vypnutí `ZDARMA_MODEL_FALLBACK=0`): porovná id (i bez přípony `:[a-z0-9-]+` a jako koncovku za `/`) s modely všech `baseList`; jen jediný poskytovatel, jinak `null` (`src/omniroute.js:1238` «return hits.size === 1 ? [...hits][0] : null;»). `matchKey(prov/model)`: v `baseList` hledá stejného poskytovatele a id shodné nebo končící `/model` (bez velikosti písmen), pak totéž bez přípony `:…`; jinak klíč beze změny (`src/omniroute.js:1241` «matchKey(key) {»).
+   `providerOf(uzel)`: `nodeToProvider`, pak zpětně `NATIVE`, pak id, které je klíčem `NATIVE`, pak id poskytovatele z některého `baseList`. `providerOfModel(model)` (vypnutí `ZDARMA_MODEL_FALLBACK=0`): porovná id (i bez přípony `:[a-z0-9-]+` a jako koncovku za `/`) s modely všech `baseList`; jen jediný poskytovatel, jinak `null` (`src/omniroute.js:1242` «return hits.size === 1 ? [...hits][0] : null;»). `matchKey(prov/model)`: v `baseList` hledá stejného poskytovatele a id shodné nebo končící `/model` (bez velikosti písmen), pak totéž bez přípony `:…`; jinak klíč beze změny (`src/omniroute.js:1245` «matchKey(key) {»).
 5. Stav 0 a doba pod 30 s se přeskočí (rozpracovaný záznam, `src/omniroute.js:1112`). Stav 499 pod 30 s se přeskočí (prohraný závod nebo zrušení klientem, `src/omniroute.js:1115`).
 6. Okno `SPEED_WINDOW_MS` = 2 h (`src/omniroute.js:206`, `src/omniroute.js:1099`).
 7. Okno nespolehlivosti `FLAKY_WINDOW_MS` = 30 min (`src/omniroute.js:244`). Stav 0 a 400/413/422 se do něj nepočítají (`src/omniroute.js:1118`). Selhání v něm je vše mimo 2xx, tedy i 429. Klíčuje se přes `matchKey`.
@@ -466,7 +467,7 @@ Zdroj: `speedStats` (`src/omniroute.js:1065-1171`). Vstupem je `GET /api/usage/c
 - Nejdřív se ze zapamatovaných řad převezmou ty s `n >= 2` a stářím do 7 dní (`seen` = jejich `last`; starší řádky se znovu nepočítají). Řádky se zpracují vzestupně podle času.
 - 2xx: smaže `deadModels` a `deadProviders` pro daný klíč a řadu visení (pokud úspěch není starší než zapamatovaná řada) (`src/omniroute.js:1032-1034`).
 - 401, 402, 403 → `deadProviders` (celý účet), pokud je řádek „recent“ a nevznikl před `keyChangedAt` (`src/omniroute.js:1043`). „Recent“ je do `DEAD_WINDOW_MS` = 6 h, pro 402 do `CREDIT_WINDOW_MS` = 72 h (`src/omniroute.js:1037`). Čas posledního 402 si `creditMemo` pamatuje i na disku (`zdarma-sync.json`, `credit`) celých 72 h nebo do úspěchu či změny klíče, takže restart ani vypadnutí řádku z historie účet bez kreditu nevrátí.
-- 403, jehož `error`/`error_summary` obsahuje `token quota is not enough` nebo `token remain quota`, se ignoruje (`src/omniroute.js:1066` «const partialBalance = st === 403»). U řádků z `callHist` rozhoduje uložený příznak `partialBalance`.
+- 403, jehož `error`/`error_summary` obsahuje `token quota is not enough` nebo `token remain quota`, se ignoruje (`src/omniroute.js:1070` «const partialBalance = st === 403»). U řádků z `callHist` rozhoduje uložený příznak `partialBalance`.
 - 404, nebo 400 s `routeGone === true` → `deadModels` (`src/omniroute.js:1044-1046`). `routeGone` = 400 a text odpovídá `GONE_RE` (`src/omniroute.js:1079`).
 - Visení: stavy `[0, 408, 499, 504, 524]` s dobou ≥ 30 000 ms zvyšují řadu `hangs` (`src/omniroute.js:1050-1052`).
 - Po průchodu: řada `n ≥ 2` s `now - last ≤ hangDeadMs(n)` je mrtvý model (`src/omniroute.js:1055`).
@@ -512,14 +513,14 @@ Kroky výběru:
 
 ### Dotaz (`probeOnce`, `probeModel`)
 
-Proud, který skončí bez obsahu, je neúspěch (vrací se stav 502, `src/omniroute.js:1685` «prázdná odpověď (stream skončil bez obsahu)»); výjimkou je `finish_reason: length`, kdy strop kontroly spotřebovalo skryté uvažování a model žije.
+Proud, který skončí bez obsahu, je neúspěch (vrací se stav 502, `src/omniroute.js:1691` «prázdná odpověď (stream skončil bez obsahu)»); výjimkou je `finish_reason: length`, kdy strop kontroly spotřebovalo skryté uvažování a model žije.
 
 `probeOnce` (`src/omniroute.js:1606-1650`) pošle `POST <url>/v1/chat/completions` s hlavičkou `authorization: Bearer <lokální klíč>` a tělem:
 
 `{"model": "<ref>", "messages": [{"role": "user", "content": "Reply with OK."}], "max_tokens": 16, "stream": true}`
 
 - Výchozí `content` je `Reply with OK.`, výchozí `max_tokens` je `PROBE_MAX_TOKENS` = 16 (`src/omniroute.js:264`, `src/omniroute.js:1606`).
-- Stream: jako úspěch (status 200) se počítá první delta s `tool_calls` nebo neprázdným `content`, `reasoning_content` nebo `reasoning`. Pak se spojení zruší (`src/omniroute.js:1643-1645`). Delta se čte z `choices[0].delta`, `choices[0].message`, `delta` nebo celého objektu. Skončí-li proud bez obsahu, vrací se stav odpovědi (200) s `firstToken: false` a kontrola to počítá jako úspěch (`src/omniroute.js:1659` «return { status, ms: Date.now() - t, body: null, firstToken:»). Odpověď 200 bez `event-stream` je také úspěch. U stavu jiného než 200 se uloží prvních 300 znaků těla. Chyba v SSE dá status `error.code` nebo 502 (`src/omniroute.js:1640`).
+- Stream: jako úspěch (status 200) se počítá první delta s `tool_calls` nebo neprázdným `content`, `reasoning_content` nebo `reasoning`. Pak se spojení zruší (`src/omniroute.js:1643-1645`). Delta se čte z `choices[0].delta`, `choices[0].message`, `delta` nebo celého objektu. Skončí-li proud bez obsahu, vrací se stav odpovědi (200) s `firstToken: false` a kontrola to počítá jako úspěch (`src/omniroute.js:1662` «return { status, ms: Date.now() - t, body: null, firstToken:»). Odpověď 200 bez `event-stream` je také úspěch. U stavu jiného než 200 se uloží prvních 300 znaků těla. Chyba v SSE dá status `error.code` nebo 502 (`src/omniroute.js:1640`).
 - Vypnutí streamu: `ZDARMA_PROBE_STREAM=0`.
 - Výjimka nebo timeout dá status 0 (`src/omniroute.js:1649`).
 - `probeModel` (`src/omniroute.js:1659-1664`): když první dotaz vrátí 400 a tělo neodpovídá regulárnímu výrazu `not available in the active live catalog|model[_ ]not[_ ]found|does not exist|no such model` (`src/omniroute.js:1661`), pošle druhý dotaz s `max_tokens: 64` a `content: 'OK'` (`src/omniroute.js:1662`).
@@ -529,26 +530,26 @@ Proud, který skončí bez obsahu, je neúspěch (vrací se stav 502, `src/omnir
 - 200: `okAt`, `skipStreak` = 0, smaže `overloadMemo` a `limited` (i `limitedAt`) (`src/omniroute.js:1480`). Jinak `failAt`.
 - Offline pojistka: aspoň 4 dotazy, všechny selhaly a aspoň 80 % stavem 0 → žádné pauzy ani druhé kolo, návrat `{checked, ok: 0, bad, spanMs, local: 0, offline: true}` (`src/omniroute.js:1488-1491`). Vypnutí: `ZDARMA_PROBE_OFFLINE_GUARD=0`.
 - `ZDARMA_PROBE_PAUSE=0` vypne všechny pauzy tohoto kola (druhé kolo běží dál).
-- Stav 0 u modelu, který je v `slow` nebo má `slowSeen` mladší 24 h: místo pauzy se `probeSlow` prodlouží na teď + 2 h (`src/omniroute.js:1537` «process.env.ZDARMA_PROBE_SLOW_RENEW !== '0'»). Vypnutí: `ZDARMA_PROBE_SLOW_RENEW=0`.
+- Stav 0 u modelu, který je v `slow` nebo má `slowSeen` mladší 24 h: místo pauzy se `probeSlow` prodlouží na teď + 2 h (`src/omniroute.js:1543` «process.env.ZDARMA_PROBE_SLOW_RENEW !== '0'»). Vypnutí: `ZDARMA_PROBE_SLOW_RENEW=0`.
 
 Délka pauzy (první platná řádka):
 
 | stav | pauza | kotva |
 |---|---|---|
-| 400 a tělo odpovídá `GONE_RE` | 12 h (`PROBE_GONE_MS`) | `src/omniroute.js:1546` «const gone = status === 400 && GONE_RE.test» |
-| 0 | 60 s (`TIMEOUT_PAUSE_MS`) | `src/omniroute.js:1553` «let pauseMs = gone ? PROBE_GONE_MS» |
+| 400 a tělo odpovídá `GONE_RE` | 12 h (`PROBE_GONE_MS`) | `src/omniroute.js:1552` «const gone = status === 400 && GONE_RE.test» |
+| 0 | 60 s (`TIMEOUT_PAUSE_MS`) | `src/omniroute.js:1559` «let pauseMs = gone ? PROBE_GONE_MS» |
 | 429, 529 | 20 min | `src/omniroute.js:291` «const PROBE_PAUSE_MS = {» |
 | 401, 402, 404 | 30 min (`REPROBE_MS`) | `src/omniroute.js:291` «const PROBE_PAUSE_MS = {» |
 | 502, 503, 504 | 5 min | `src/omniroute.js:291` «const PROBE_PAUSE_MS = {» |
-| cokoli jiného | 5 min | `src/omniroute.js:1553` «?? 5 * 60 * 1000);» |
+| cokoli jiného | 5 min | `src/omniroute.js:1559` «?? 5 * 60 * 1000);» |
 
 Hodnota 5 min pro stav 0 v `PROBE_PAUSE_MS` se použije jen ve druhém kole.
 
 - `GONE_RE`: `not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))` (příznak `i`, `src/race.js:66` «const GONE_RE =»).
-- Eskalace 429/529 (ne u `gone`, ne u denní kvóty): řada pokračuje, když od poslední uplynulo nejvýš 24 h a mezitím nebyl úspěch (`okAt`); 1. = 20 min, 2. = 2 h, 3. a další = 12 h; do `overloadMemo` se uloží `{n, last}` (`src/omniroute.js:1559` «nOver = alive ? m.n + 1 : 1;»). Vypnutí: `ZDARMA_PROBE_429_ESCALATE=0`.
+- Eskalace 429/529 (ne u `gone`, ne u denní kvóty): řada pokračuje, když od poslední uplynulo nejvýš 24 h a mezitím nebyl úspěch (`okAt`); 1. = 20 min, 2. = 2 h, 3. a další = 12 h; do `overloadMemo` se uloží `{n, last}` (`src/omniroute.js:1565` «nOver = alive ? m.n + 1 : 1;»). Vypnutí: `ZDARMA_PROBE_429_ESCALATE=0`.
 - Příznak `upstream`: 429/529, ne denní kvóta a tělo odpovídá `rate.?limited upstream|upstream_provider`.
 - Existující pauza, která končí stejně nebo později, se nemění (`src/omniroute.js:1536`). Záznam: `{until, status, ref, since, gone?, over?, upstream?}`.
-- Denní kvóta: když některý dotaz dostal 429 s `free-models-per-day`, všechny modely `openrouter` s koncovkou `:free` ze všech `baseList` dostanou pauzu do nejbližší 00:00 UTC `{…, status: 429, freeQuota: true}` (`src/omniroute.js:1577` «process.env.ZDARMA_PROBE_FREE_PAUSE !== '0'»). Vypnutí: `ZDARMA_PROBE_FREE_PAUSE=0`.
+- Denní kvóta: když některý dotaz dostal 429 s `free-models-per-day`, všechny modely `openrouter` s koncovkou `:free` ze všech `baseList` dostanou pauzu do nejbližší 00:00 UTC `{…, status: 429, freeQuota: true}` (`src/omniroute.js:1583` «process.env.ZDARMA_PROBE_FREE_PAUSE !== '0'»). Vypnutí: `ZDARMA_PROBE_FREE_PAUSE=0`.
 - Uložení do `zdarma-sync.json`, když vznikla pauza, obnovení odsunu nebo denní kvóta. Soubor: `{keyHashes, hangs, overload (jen n >= 2), probePaused (platné), probeSlow (platné), slowSeen}` (`src/omniroute.js:938-948`). Čte se jednou za běh (`loadHashes`, `src/omniroute.js:919-936`); obnovené odsuny dostanou `restored: true`.
 - Funkce vrací `{probed, spanMs, results, probePaused, renewed, skipped, timedOut}`.
 
@@ -560,14 +561,14 @@ Běží na pozadí (`src/omniroute.js:1566-1568`). Zkouší jen modely, které v
 
 ### Ovlivnění řazení a závodu
 
-`arrange` pauzované modely nevyřazuje; vynechává je jen výběr ke kontrole a `raceCandidates` (`isPaused`: `paused` nebo `probePaused` s `until > now`, `src/omniroute.js:1750` «isPaused(x, now = Date.now()) {»). `comboPaused(name)` = všechny modely combo jsou v pauze.
+`arrange` pauzované modely nevyřazuje; vynechává je jen výběr ke kontrole a `raceCandidates` (`isPaused`: `paused` nebo `probePaused` s `until > now`, `src/omniroute.js:1756` «isPaused(x, now = Date.now()) {»). `comboPaused(name)` = všechny modely combo jsou v pauze.
 
-`raceCandidates(comboName, n, racers = n, inputTokens = 0, skill = null)` (`src/omniroute.js:1365` «raceCandidates(comboName, n, racers = n,»):
+`raceCandidates(comboName, n, racers = n, inputTokens = 0, skill = null)` (`src/omniroute.js:1369` «raceCandidates(comboName, n, racers = n,»):
 
 1. `baseList` podle názvu nebo id combo (`comboIdName`); bez něj nebo `n < 2` → `[]`.
 2. `arranged` = `arrange(base)` bez pauzovaných, bez id končících `/toolcall` nebo `/toolcall:free`, a bez modelů se známým `context < inputTokens + 1024`; pak `modelSkills.order(…, skill)`.
-3. `bad` = v `flaky`, `crowd`, `limited` nebo `isSlow`. Rodina = poslední část id bez koncového `:[a-z-]+`. Vždy nejvýš jeden model na poskytovatele.
-4. První výběr: z prvních 6 jen spolehlivé, nejvýš `min(n, racers)`; průchody: nová rodina, pak libovolná (`src/omniroute.js:1392` «pick(arranged.slice(0, RACE_TOP), Math.min(n, racers), true)»).
+3. `bad` = v `flaky`, `crowd`, `limited` nebo `isSlow`. Rodina = poslední část id bez koncového `:[a-z-]+`. Vždy nejvýš jeden model na poskytovatele, jen Gemini Flash-Lite se počítají každý zvlášť: Google má limity na model, takže druhý Flash-Lite je nejlepší náhradník, když první vyčerpá tokeny za minutu `src/omniroute.js:1382` «const lane = (x) =>».
+4. První výběr: z prvních 6 jen spolehlivé, nejvýš `min(n, racers)`; průchody: nová rodina, pak libovolná (`src/omniroute.js:1398` «pick(arranged.slice(0, RACE_TOP), Math.min(n, racers), true)»).
 5. Druhý výběr: z celého seznamu do `n`; průchody: spolehlivý+nová rodina, spolehlivý, nespolehlivý+nová rodina, ostatní.
 6. Spolehliví z prvních 6 se přesunou dopředu; `out.racers` = jejich počet, jinak `min(racers, počet)`.
 7. Náhradníci navíc: z `arranged` bez již vybraných a bez `zai`, do `n`, nejvýš 2 další na poskytovatele. S `ZDARMA_RACE_DEEPRES=0`: do `min(n, 3)`, jen spolehlivé, 1 další na poskytovatele.
@@ -586,7 +587,7 @@ Přeskočí se modely, které už mají platnou `probePaused`. Úspěch testu (`
 
 ### Kontrola klíčů (`keyHealth`)
 
-`src/omniroute.js:1268` «async keyHealth({ test = false } = {}) {»: připojení z `GET /api/providers?limit=500` mimo `authType === 'oauth'`, jejichž poskytovatel je v `nodeToProvider`. S `test` se každé postupně otestuje `POST /api/providers/<id>/test` a seznam se načte znovu. Využití za 24 h z `call-logs?limit=1000`. Špatný klíč: stav odpovídá `unauthor|invalid|expired|forbidden|error|fail` nebo poslední chyba `\b(401|403)\b|invalid api key|unauthorized` (bez ohledu na velikost). Vrací `{provider, name, ok, status, error, lastTested, limitedUntil, calls24h, ok24h, limited24h}`. Výsledek jde do logu, do UI (`keys:health`) a monitoru.
+`src/omniroute.js:1272` «async keyHealth({ test = false } = {}) {»: připojení z `GET /api/providers?limit=500` mimo `authType === 'oauth'`, jejichž poskytovatel je v `nodeToProvider`. S `test` se každé postupně otestuje `POST /api/providers/<id>/test` a seznam se načte znovu. Využití za 24 h z `call-logs?limit=1000`. Špatný klíč: stav odpovídá `unauthor|invalid|expired|forbidden|error|fail` nebo poslední chyba `\b(401|403)\b|invalid api key|unauthorized` (bez ohledu na velikost). Vrací `{provider, name, ok, status, error, lastTested, limitedUntil, calls24h, ok24h, limited24h}`. Výsledek jde do logu, do UI (`keys:health`) a monitoru.
 
 ## 10. Veřejný tierlist (`src/publicTier.js`)
 
@@ -646,7 +647,7 @@ Odesílá souhrn volání (jen id modelu, počty a medián doby) na `<url>/api/r
 
 Restart OmniRoute: po pádu se spustí znovu za 3 s, nejvýš 5× za 10 min (`OMNI_RESTARTS = 5`, `src/main.js:777`; `src/main.js:779-796`). Chyba startu: nový pokus za 15 s, nejvýš 3× (`src/main.js:716-725`).
 
-`stopOmni` ruší všechny časovače tierů. `rebalance()` pošle `PUT` jen u combo, které v OmniRoute existuje a jehož otisk se změnil; bez `applied` se otisk porovnává jako seznam refů spojený novým řádkem (`src/omniroute.js:1317` «const sig = this.applied.get(name)?.startsWith('{')»).
+`stopOmni` ruší všechny časovače tierů. `rebalance()` pošle `PUT` jen u combo, které v OmniRoute existuje a jehož otisk se změnil; bez `applied` se otisk porovnává jako seznam refů spojený novým řádkem (`src/omniroute.js:1321` «const sig = this.applied.get(name)?.startsWith('{')»).
 
 Rebalance: `runRebalance` nepouští dva najednou (`rebalancing`, `src/main.js:811-819`).
 
@@ -717,10 +718,10 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | CLAUDE_55_CTX_MAX | 200 000 | tokenů | strop kontextu Claude 5.5+ | `src/tiers.js:73` «const CLAUDE_55_CTX_MAX = 200000;» |
 | tierContext výchozí | 32 000 | tokenů | když není znám kontext žádného modelu | `src/tiers.js:78` «if (!ctxs.length) return 32000;» |
 | tierContext dolní mez | 16 000 | tokenů | nejmenší kontext tierlistu | `src/tiers.js:79` «return Math.max(16000, Math.min(AUTO_CTX_MAX» |
-| výstupní strop bez maxLen | 8 192 | tokenů | strop výstupu modelu zapsaného do OmniRoute (když není maxLen) | `src/omniroute.js:986` «Math.min(8192, Math.max(1024, Math.floor(ctx / 4)))» |
+| výstupní strop bez maxLen | 8 192 | tokenů | strop výstupu modelu zapsaného do OmniRoute (když není maxLen) | `src/omniroute.js:990` «Math.min(8192, Math.max(1024, Math.floor(ctx / 4)))» |
 | maxLen Gemini | 65 536 | tokenů | výstup nativního Gemini | `src/omniroute.js:90` «provider === 'gemini' ? 65536 : 16384» |
 | maxLen ostatní | 16 384 | tokenů | výstup ostatních nativních modelů | `src/omniroute.js:90` «provider === 'gemini' ? 65536 : 16384» |
-| strop combo tierlistu | 60 | modelů | strop combo tierlistu | `src/omniroute.js:807` «const base = picked.slice(0, 60);» |
+| strop combo tierlistu | 60 | modelů | strop combo tierlistu | `src/omniroute.js:811` «const base = picked.slice(0, 60);» |
 | hlava pořadí | 8 | modelů | prvních N v `order` bez opakování poskytovatele | `src/tiers.js:222` «if (defs.find((d) => d.id === id)?.models» |
 | aktivních tierlistů | 5 | tierlistů | strop aktivních tierlistů | `src/tiers.js:128` «const active = new Set([...selected].slice(0, 5));» |
 | BAND | 0,12 | podíl | šířka skupiny v oboru (rovnocenné modely) | `src/modelSkills.js:11` «const BAND = 0.12;» |
@@ -755,13 +756,13 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | GONE_RE | viz zdroj | regulár | model už není v katalogu poskytovatele | `src/race.js:66` «const GONE_RE = /not available in the active live catalog» |
 | UPSTREAM_LIMIT_RE | /rate.?limited upstream\|upstream_provider/i | regulár | limit sdíleného poolu poskytovatele (jen příznak) | `src/omniroute.js:290` «const UPSTREAM_LIMIT_RE» |
 | SIGN_IN_RE | /sign in to use this model\|log ?in to use this model/i | regulár | model vyžaduje přihlášení | `src/omniroute.js:276` «const SIGN_IN_RE» |
-| probe 400 retry regulár | viz oddíl 8 | regulár | „model není v katalogu“ (bez druhého pokusu) | `src/omniroute.js:1698` «not available in the active live catalog» |
+| probe 400 retry regulár | viz oddíl 8 | regulár | „model není v katalogu“ (bez druhého pokusu) | `src/omniroute.js:1704` «not available in the active live catalog» |
 
 | SKILL_LAST_USERS | 30 | zpráv | kolik zpráv uživatele se prohledá na obor | `src/modelSkills.js:39` «.slice(-30);» |
 | Wilson z | 1,96 | — | dolní mez spolehlivosti ověření | `src/evidence.js:126` «const z = 1.96,» |
 | registr cache | 10 | min | platnost seznamu modelů | `src/agent.js:71` «this.cacheAt < 10 * 60 * 1000» |
 | sonda Anthropic | 3 000 | ms | timeout | `src/omniroute.js:203` «setTimeout(() => ctrl.abort(), 3000);» |
-| živý katalog | 3 500 | ms | timeout `GET /v1/models` | `src/omniroute.js:716` «'/v1/models', undefined, 3500)» |
+| živý katalog | 3 500 | ms | timeout `GET /v1/models` | `src/omniroute.js:720` «'/v1/models', undefined, 3500)» |
 | zůstatky | 4 000 | ms | timeout dotazu na zůstatek | `src/billing.js:25` «timeoutMs = 4000)» |
 | MAX_RESERVES | gemini/gemini-3.1-flash-lite | — | rezerva tieru Max | `src/tiers.js:18` «const MAX_RESERVES» |
 | TAIL_PROVIDERS | huggingface, groq | — | vždy na konci `autoOrder` | `src/agent.js:7` «const TAIL_PROVIDERS» |
@@ -771,27 +772,28 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | proměnná | výchozí | efekt | kotva |
 |---|---|---|---|
 | ZDARMA_AUTO_ANTHROPIC | zapnuto | `0` = nezkoušet nativní Anthropic endpoint | `src/omniroute.js:197` «if (process.env.ZDARMA_AUTO_ANTHROPIC === '0'» |
-| ZDARMA_SYNC_OFFLINE_GUARD | zapnuto | `0` = zapsat i při náhlém poklesu poskytovatelů | `src/omniroute.js:641` «process.env.ZDARMA_SYNC_OFFLINE_GUARD !== '0'» |
+| ZDARMA_SYNC_OFFLINE_GUARD | zapnuto | `0` = zapsat i při náhlém poklesu poskytovatelů | `src/omniroute.js:645` «process.env.ZDARMA_SYNC_OFFLINE_GUARD !== '0'» |
 | ZDARMA_SYNC_POOL | 6 | souběžnost zápisů combo | `src/omniroute.js:256` «Number(process.env.ZDARMA_SYNC_POOL)» |
-| ZDARMA_COMBO_IMPORT | zapnuto | `0` = combo jen po jednom | `src/omniroute.js:1619` «process.env.ZDARMA_COMBO_IMPORT === '0'» |
-| CZEK_NATIVE_MODELS | zapnuto | `0` = nedoplňovat modely nativních poskytovatelů | `src/omniroute.js:1005` «process.env.CZEK_NATIVE_MODELS === '0'» |
-| ZDARMA_PROBE_OFFLINE_GUARD | zapnuto | `0` = pauzovat i při výpadku sítě | `src/omniroute.js:1520` «process.env.ZDARMA_PROBE_OFFLINE_GUARD !== '0'» |
-| ZDARMA_PROBE_PAUSE | zapnuto | `0` = kontrola bez lokálních pauz | `src/omniroute.js:1530` «if (process.env.ZDARMA_PROBE_PAUSE !== '0') {» |
-| ZDARMA_PROBE_SLOW_RENEW | zapnuto | `0` = timeout znovu pauzovat i u pomalého | `src/omniroute.js:1537` «process.env.ZDARMA_PROBE_SLOW_RENEW !== '0'» |
-| ZDARMA_PROBE_429_ESCALATE | zapnuto | `0` = bez eskalace řady 429/529 | `src/omniroute.js:1555` «process.env.ZDARMA_PROBE_429_ESCALATE !== '0'» |
-| ZDARMA_PROBE_FREE_PAUSE | zapnuto | `0` = bez pauzy denní free kvóty OpenRouter | `src/omniroute.js:1577` «process.env.ZDARMA_PROBE_FREE_PAUSE !== '0'» |
-| ZDARMA_PROBE_STREAM | zapnuto | `0` = kontrola na celou odpověď | `src/omniroute.js:1640` «String(process.env.ZDARMA_PROBE_STREAM ?? '1') !== '0'» |
+| ZDARMA_COMBO_IMPORT | zapnuto | `0` = combo jen po jednom | `src/omniroute.js:1625` «process.env.ZDARMA_COMBO_IMPORT === '0'» |
+| CZEK_NATIVE_MODELS | zapnuto | `0` = nedoplňovat modely nativních poskytovatelů | `src/omniroute.js:1009` «process.env.CZEK_NATIVE_MODELS === '0'» |
+| ZDARMA_PROBE_OFFLINE_GUARD | zapnuto | `0` = pauzovat i při výpadku sítě | `src/omniroute.js:1526` «process.env.ZDARMA_PROBE_OFFLINE_GUARD !== '0'» |
+| ZDARMA_PROBE_PAUSE | zapnuto | `0` = kontrola bez lokálních pauz | `src/omniroute.js:1536` «if (process.env.ZDARMA_PROBE_PAUSE !== '0') {» |
+| ZDARMA_PROBE_SLOW_RENEW | zapnuto | `0` = timeout znovu pauzovat i u pomalého | `src/omniroute.js:1543` «process.env.ZDARMA_PROBE_SLOW_RENEW !== '0'» |
+| ZDARMA_PROBE_429_ESCALATE | zapnuto | `0` = bez eskalace řady 429/529 | `src/omniroute.js:1561` «process.env.ZDARMA_PROBE_429_ESCALATE !== '0'» |
+| ZDARMA_PROBE_FREE_PAUSE | zapnuto | `0` = bez pauzy denní free kvóty OpenRouter | `src/omniroute.js:1583` «process.env.ZDARMA_PROBE_FREE_PAUSE !== '0'» |
+| ZDARMA_PROBE_STREAM | zapnuto | `0` = kontrola na celou odpověď | `src/omniroute.js:1646` «String(process.env.ZDARMA_PROBE_STREAM ?? '1') !== '0'» |
 | ZDARMA_PROBE_FRESH_MS | 7 200 000 | doba čerstvého dokladu (gating) | `src/omniroute.js:313` «Number(process.env.ZDARMA_PROBE_FRESH_MS» |
 | ZDARMA_PROBE_SKIP_MAX | 3 | kol vynechání za sebou | `src/omniroute.js:314` «const PROBE_SKIP_MAX = Number(» |
-| ZDARMA_PROBE_TIMEOUT_MS | 10 000 | timeout kontroly | `src/omniroute.js:1446` «process.env.ZDARMA_PROBE_TIMEOUT_MS» |
-| ZDARMA_PROBE_SLOW_TIMEOUT_MS | 25 000 | timeout druhého kola | `src/omniroute.js:1447` «process.env.ZDARMA_PROBE_SLOW_TIMEOUT_MS» |
-| ZDARMA_PROBE_POOL | 12 | souběžnost kontroly | `src/omniroute.js:1448` «concurrency = Number(process.env.ZDARMA_PROBE_POOL» |
+| ZDARMA_PROBE_TIMEOUT_MS | 10 000 | timeout kontroly | `src/omniroute.js:1452` «process.env.ZDARMA_PROBE_TIMEOUT_MS» |
+| ZDARMA_PROBE_SLOW_TIMEOUT_MS | 25 000 | timeout druhého kola | `src/omniroute.js:1453` «process.env.ZDARMA_PROBE_SLOW_TIMEOUT_MS» |
+| ZDARMA_PROBE_POOL | 12 | souběžnost kontroly | `src/omniroute.js:1454` «concurrency = Number(process.env.ZDARMA_PROBE_POOL» |
 | ZDARMA_PROBE_MAX_TOKENS | 16 | výstup kontroly | `src/omniroute.js:283` «const PROBE_MAX_TOKENS» |
 | ZDARMA_PROBE_GONE_MS | 43 200 000 | pauza zmizelého modelu | `src/omniroute.js:284` «Number(process.env.ZDARMA_PROBE_GONE_MS» |
 | ZDARMA_LIMIT_REPROBE_MS | 600 000 | doba kontroly modelu v limitu | `src/omniroute.js:243` «Number(process.env.ZDARMA_LIMIT_REPROBE_MS» |
 | ZDARMA_LIMIT_PROBE_MAX | 6 | modelů v limitu na kolo | `src/omniroute.js:244` «Number(process.env.ZDARMA_LIMIT_PROBE_MAX ?? 6)» |
-| ZDARMA_MODEL_FALLBACK | zapnuto | `0` = nehádat poskytovatele podle jména modelu | `src/omniroute.js:1227` «process.env.ZDARMA_MODEL_FALLBACK === '0'» |
-| ZDARMA_RACE_DEEPRES | zapnuto | `0` = staré výběr závodníků | `src/omniroute.js:1407` «process.env.ZDARMA_RACE_DEEPRES !== '0'» |
+| ZDARMA_MODEL_FALLBACK | zapnuto | `0` = nehádat poskytovatele podle jména modelu | `src/omniroute.js:1231` «process.env.ZDARMA_MODEL_FALLBACK === '0'» |
+| ZDARMA_OMNI_WAIT | vypnuto | `1` = OmniRoute odmítnutý dotaz sám drží a zkouší znovu (výchozí chování OmniRoute) | `src/omniroute.js:468` «process.env.ZDARMA_OMNI_WAIT !== '1'» |
+| ZDARMA_RACE_DEEPRES | zapnuto | `0` = staré výběr závodníků | `src/omniroute.js:1413` «process.env.ZDARMA_RACE_DEEPRES !== '0'» |
 | ZDARMA_BENCH_K | 15 | modelů na tier v benchmarku | `src/main.js:3456` «process.env.ZDARMA_BENCH_K» |
 | ZDARMA_PUBLIC_TIER_MS | 600 000 | interval veřejného tierlistu | `src/main.js:139` «process.env.ZDARMA_PUBLIC_TIER_MS» |
 | ZDARMA_NO_SHARE | vypnuto | `1` = neodesílat souhrn | `src/publicTier.js:108` «if (process.env.ZDARMA_NO_SHARE) return false;» |

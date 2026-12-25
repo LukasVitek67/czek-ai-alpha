@@ -559,7 +559,7 @@ Obohacení (`or:@omniroute/opencode-plugin/src/index.ts:1815-2015`) volá tři e
 ### 13.7 Neověřeno
 
 - Zda katalog models.dev nebo jeho místní kopie neobsahuje poskytovatele `opencode-omniroute` (na tom stojí závěr v 4.1, že `provider.models` se nevolá). Neověřeno za běhu.
-- Zda klíč, který czek-ai vytvoří v OmniRoute jen se jménem (`src/omniroute.js:507` «this.api('POST', '/api/keys'»), smí číst všechny cesty `/api/*`, které plugin volá.
+- Zda klíč, který czek-ai vytvoří v OmniRoute jen se jménem (`src/omniroute.js:511` «this.api('POST', '/api/keys'»), smí číst všechny cesty `/api/*`, které plugin volá.
 
 ---
 

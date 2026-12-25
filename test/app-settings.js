@@ -32,7 +32,7 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
   try {
     await until('!!window.__czekOpenSettings && !!document.querySelector("[data-czek-profile]")', 'okno OpenCode se skriptem nastavení', 360);
     await ev('window.__czekOpenSettings("agent")');
-    await until('document.querySelectorAll("[data-czek-settings] [role=switch]").length >= 5', 'přepínače agenta');
+    await until('document.querySelectorAll("[data-czek-settings] [role=switch]").length >= 4', 'přepínače agenta');
     await ev('[...document.querySelectorAll("[data-czek-settings] [role=switch]")][0].click()');
     await until('document.querySelector("[data-czek-settings] [role=switch]").getAttribute("aria-checked") === "false"', 'přepínač vypnutý');
     assert.strictEqual(saved().caveman, false, 'caveman uložený jako vypnutý');

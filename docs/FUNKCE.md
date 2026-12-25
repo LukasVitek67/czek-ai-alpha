@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 19:07.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 19:13.
 
 **197 funkcí:** ok 134, omezeně 8, zčásti 6, chyba 3, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -14,7 +14,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A4 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-25 14:45 |
 | A5 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2026-12-25 15:17 |
 | A6 | Server OpenCode: spuštění, vlastnictví, ukončení | ok | 7/7 testů | 2026-12-25 18:46 |
-| A7 | Rychlý start okna bez čekání na modely | ok | 3/3 testů | 2026-12-25 16:19 |
+| A7 | Rychlý start okna bez čekání na modely | ok | 3/3 testů | 2026-12-25 19:13 |
 | A8 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů | 2026-12-25 14:45 |
 | A9 | Přechod na novější exe z plochy | ok | 1/1 testů | 2026-12-25 14:44 |
 | A10 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-25 18:27 |
@@ -167,7 +167,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | ok | 16/16 testů | 2026-12-25 15:21 |
 | H8 | Věrnost vítězi, záchrana kroku a náhradníci | ok | 6/6 testů | 2026-12-25 14:49 |
 | H9 | Paměť vyřazených modelů, limity a kredit | ok | 8/8 testů | 2026-12-25 14:50 |
-| H10 | OmniRoute: start, připojení klíčů, pořadí modelů | ok | 9/9 testů | 2026-12-25 16:05 |
+| H10 | OmniRoute: start, připojení klíčů, pořadí modelů | ok | 9/9 testů | 2026-12-25 19:10 |
 | H11 | Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu) | ok | 18/18 testů | 2026-12-25 18:24 |
 | H12 | Proud odpovědi a chyby z OmniRoute | ok | 3/3 testů | 2026-12-25 15:03 |
 | H13 | Pořadí modelů podle druhu práce | ok | 1/1 testů | 2026-12-25 15:03 |

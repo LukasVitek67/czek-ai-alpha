@@ -732,11 +732,16 @@ class OmniRoute {
     // OmniRoute can reject a model from its native provider even while our upstream cache still lists it.
     // A provider with an absent/empty live catalog can still be synchronizing. Only reconcile families with evidence.
     const nativePrefixes = new Set([...want.values()].filter((w) => w.native).map((w) => w.ref));
+    // Když katalog do 3,5 s nepřijde, platí ten z minula (i přes restart). Dřív se pak bralo, že OmniRoute umí všechno: nabídka
+    // skákala mezi 78 a 180 modely, každý skok smazal nebo založil 26 combo a 23 přepsal (20–68 s práce OmniRoute), celý den
+    // každých 5–20 minut (záznamy z 24. 12. 2026). Napoprvé se počká déle.
+    const known = this.lastCatalog || (this.lastCatalog = this.readCatalog());
     const liveCatalog = nativePrefixes.size
-      ? await this.api('GET', '/v1/models', undefined, 3500).catch(() => null)
+      ? await this.api('GET', '/v1/models', undefined, known.size ? 3500 : 15000).catch(() => null)
       : null;
     const nativeLive = nativeCatalogIndex(liveCatalog, nativePrefixes);
-    await this.addMissingNative(nativeLive, want, models, settings);
+    if (nativeLive.size) { await this.addMissingNative(nativeLive, want, models, settings); this.saveCatalog(nativeLive); }
+    else for (const [p, refs] of known) if (nativePrefixes.has(p)) nativeLive.set(p, refs);
     // id combo (UUID) → název: dynamický katalog pluginu posílá jako model id combo, statický název (závod modelů)
     this.comboIdName = new Map(combosNow.filter((c) => c?.id && c?.name).map((c) => [c.id, c.name]));
     const defs = [...tiers.activeTiers(settings).map((d) => d.id), 'auto'];
@@ -1021,6 +1026,18 @@ class OmniRoute {
    * nám poskytovatel k tomuto klíči opravdu vypsal, se proto zapíšou jako vlastní; OmniRoute je ke svému seznamu přidá.
    * CZEK_NATIVE_MODELS=0 vypne.
    */
+  catalogFile() { return this.dataDir && path.isAbsolute(this.dataDir) && fs.existsSync(this.dataDir) ? path.join(this.dataDir, 'omni-catalog.json') : null; }
+  /** Poslední katalog nativních poskytovatelů (předpona → množina modelů), prázdný, když ještě žádný není. */
+  readCatalog() {
+    try { return new Map(Object.entries(JSON.parse(fs.readFileSync(this.catalogFile(), 'utf8'))).map(([p, l]) => [p, new Set(l)])); } catch { return new Map(); }
+  }
+  saveCatalog(index) {
+    this.lastCatalog = new Map([...index].map(([p, refs]) => [p, new Set(refs)]));
+    const text = JSON.stringify(Object.fromEntries([...index].sort().map(([p, refs]) => [p, [...refs].sort()])));
+    if (text === this.catalogText || !this.catalogFile()) return;
+    try { fs.writeFileSync(this.catalogFile(), text); this.catalogText = text; } catch { /* jen zrychlení příštího startu */ }
+  }
+
   async addMissingNative(nativeLive, want, models, settings = {}) {
     if (process.env.CZEK_NATIVE_MODELS === '0' || !this.dashboard) return; // bez dashboardu OmniRoute zápis modelů nemá
     const added = [];

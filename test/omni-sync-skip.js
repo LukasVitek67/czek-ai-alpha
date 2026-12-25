@@ -289,6 +289,18 @@ function engine(st, dataDir = 'x') {
   await eP.sync({ registry, models, settings });
   assert.ok(eP.crowd?.has(bad), 'odsunutí platí hned po startu instance');
 
+  // 14) katalog OmniRoute občas nepřijde do 3,5 s → platí ten z minula, i po restartu. Dřív se bralo, že OmniRoute umí všechno,
+  //     a každé zpoždění smazalo nebo založilo desítky combo (24. 12. 2026 celý den dokola)
+  const kDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-katalog-')), kStore = [], half = models.filter((m, i) => m.provider === 'groq' && i % 2 === 0), waits = [];
+  const kat = () => { const st = fakeOmni(kStore), api = st.api; st.late = false; st.api = (m, p, b, ms) => { if (p !== '/v1/models') return api(m, p, b, ms); waits.push(ms); if (st.late) return Promise.reject(new Error('timeout')); return Promise.resolve({ data: half.map((x) => ({ id: 'groq/' + x.id })) }); }; return st; };
+  const k1 = kat(), eK = engine(k1, kDir); await eK.sync({ registry, models, settings });
+  const groqIn = () => new Set(kStore.flatMap((c) => c.models.map((m) => m.model)).filter((x) => x.startsWith('groq/'))).size, had = groqIn();
+  assert.equal(had, half.length, 'v combo jen modely, které OmniRoute zná'); k1.comboWrites.length = 0; k1.late = true;
+  await eK.sync({ registry, models, settings }); assert.deepEqual(k1.comboWrites, [], 'opožděný katalog nic nepřepíše');
+  const k2 = kat(); k2.late = true; await engine(k2, kDir).sync({ registry, models, settings }); assert.deepEqual(k2.comboWrites, [], 'ani po restartu appky'); assert.equal(groqIn(), had);
+  assert.deepEqual(waits, [15000, 3500, 3500], 'napoprvé se na katalog počká déle');
+  assert.ok(new Set(kStore.flatMap((c) => c.models.map((m) => m.model)).filter((x) => x.startsWith('cerebras/'))).size > 0, 'poskytovatel, kterého katalog ještě nezná, zůstává'); fs.rmSync(kDir, { recursive: true, force: true });
+
   audit.pass = true;
   audit.nums = {
     imported: first.imported, fallbackPosts: firstB.posts, maxInflight: firstB.maxInflight, rebalanceChanged: r3.changed,

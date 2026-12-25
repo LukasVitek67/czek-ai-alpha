@@ -39,6 +39,9 @@ async function lab(answer, pool, opts) {
   const same = () => 1, speed = { 'm/a': 900, 'm/b': 30 };
   l = await lab(speed, ['m/a', 'm/b'], { effort: same, qualityHeadStartMs: 20 }); for (let i = 0; i < 4; i++) await l.step('x' + i); // obě mají měření (b vyhrává, a se ruší → měří jen výherce)
   assert.strictEqual((await l.step('y')).lead, 'm/b', 'rychlejší vede'); await l.end();
+  // bystrý, který se teď neozývá včas: vede jen, dokud se to vyplatí, pak ho vystřídá pohotový (měří se i zrušené starty)
+  l = await lab({ 'm/bystry': 4000, 'm/dlouhy': 20 }, ['m/bystry', 'm/dlouhy'], { effort }); const leads = []; for (let i = 0; i < 7; i++) leads.push((await l.step('v' + i)).lead);
+  assert.strictEqual(leads[0], 'm/bystry'); assert.strictEqual(leads.at(-1), 'm/dlouhy', leads.join()); await l.end();
   // plný zdroj: i po mnoha odmítnutích za sebou nejvýš 10 min; opravdový limit roste dál
   const realNow = Date.now; let shift = 0; Date.now = () => realNow() + shift;
   for (const [text, max] of [['[429]: Provider returned error', 10], ['Rate limit exceeded', 1e9]]) {

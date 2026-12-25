@@ -191,6 +191,7 @@ const LITE_PER_DAY = 300;
 // MUTE_S jde model na MUTE_MS až za náhradníky (podruhé dvakrát déle, nejvýš MUTE_MAX_MS); ozve-li se, začíná znovu.
 // ZDARMA_RACE_MUTE=0 vypne.
 const HEARD_MAX = 20;
+const HEARD_FRESH_MS = 2 * 3600 * 1000; // rychlost poskytovatele se během dne mění, starší měření pořadí neurčuje
 const MUTE_S = 30;
 const MUTE_MS = 30 * 60000;
 const MUTE_MAX_MS = 6 * 3600000;
@@ -495,7 +496,10 @@ function createRaceProxy(o) {
   // Kdo úkol nejspíš dokončí dřív: kolik kroků na úkoly potřebuje (evidence.effort, změřeno po jednom modelu na
   // stejném zadání) × jak dlouho mu teď trvá krok. Neměřený model (null) zůstane na svém místě. ZDARMA_RACE_EFFORT=0 vypne.
   const effortOf = process.env.ZDARMA_RACE_EFFORT === '0' ? () => null : o.effort || ((m) => require('./providers').PROVEN.effort(m));
-  const taskCost = (m) => { const e = effortOf(m); if (e == null) return null; const t = ttftMedian(m); return e * ((Number.isFinite(t) ? t : 3000) + 2000); };
+  // Čekání na první slovo z posledních startů včetně zrušených: kdo se do zrušení neozval, čekal by aspoň tak dlouho.
+  // Medián jen z odpovědí tohle neviděl: qwen4 u NVIDIE 25. 12. dopoledne vedl kroky dál, i když z 18 startů odpověděl 3×.
+  const waitOf = (m) => { const h = heard.get(m), r = h && Date.now() - (h.at || 0) < HEARD_FRESH_MS ? h.r : []; return (3000 + r.reduce((a, [ms]) => a + ms, 0)) / (1 + r.reduce((a, [, ok]) => a + ok, 0)); };
+  const taskCost = (m) => { const e = effortOf(m); return e == null ? null : e * (waitOf(m) + 2000); };
   const heard = new Map(); // model → { r: [[čekal ms, 1 = ozval se], …], until, k = kolikrát po sobě odložen }
   const MUTE = process.env.ZDARMA_RACE_MUTE !== '0';
   const muted = (m) => MUTE && (heard.get(m)?.until || 0) > Date.now();
@@ -505,6 +509,7 @@ function createRaceProxy(o) {
     if (!MUTE || !(ms >= 0) || String(m).startsWith('webai/')) return;
     const h = heard.get(m) || { r: [], until: 0, k: 0 };
     h.r.push([Math.round(ms), ok ? 1 : 0]); if (h.r.length > HEARD_MAX) h.r.shift();
+    h.at = Date.now();
     if (ok) { h.until = 0; h.k = 0; } else if (h.until <= Date.now() && perAnswer(h) > MU.s) {
       const ms2 = Math.min(MUTE_MAX_MS, MU.ms * 2 ** h.k++); h.until = Date.now() + ms2;
       log(`závod: ${m} se neozývá (${h.r.length} startů, ${h.r.filter((x) => x[1]).length} odpovědí) → ${Math.round(ms2 / 60000)} min až za náhradníky`, { model: m });
@@ -541,7 +546,7 @@ function createRaceProxy(o) {
         const vals = h.map(Number).filter((x) => Number.isFinite(x) && x > 0).slice(-10);
         if (vals.length) ttftHist.set(m, vals);
       }
-      for (const [m, h] of Object.entries(j.heard || {})) if (Array.isArray(h?.r)) heard.set(m, { r: h.r.filter((x) => Array.isArray(x) && x[0] >= 0).slice(-HEARD_MAX), until: Number(h.until) || 0, k: Number(h.k) || 0 });
+      for (const [m, h] of Object.entries(j.heard || {})) if (Array.isArray(h?.r)) heard.set(m, { r: h.r.filter((x) => Array.isArray(x) && x[0] >= 0).slice(-HEARD_MAX), until: Number(h.until) || 0, k: Number(h.k) || 0, at: Number(h.at) || 0 });
       if (j.lite?.day && j.lite.n) lite = j.lite;
     } catch {}
   }

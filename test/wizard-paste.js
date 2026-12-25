@@ -24,7 +24,7 @@ const CASES = [
   ['openrouter', gm, 'gemini', gm],
   ['gemini', `GEMINI_API_KEY=${gm}`, 'gemini', gm],
   ['zai', gh, 'zai', gh], // GitHub Models mrtvý od 30. 7. 2026 (odebráno 5. 12., F1) → token nemá kam patřit, zůstane u kroku a test klíče ho odmítne
-  ['mistral', gq, 'groq', gq],
+  ['zai', gq, 'groq', gq],
   ['zai', zai, 'zai', zai], // bez prefixu → zůstane u kroku
   ['nvidia', 'https://build.nvidia.com/settings/api-keys', 'nvidia', null],
   ['nvidia', 'student@skola.cz', 'nvidia', null],

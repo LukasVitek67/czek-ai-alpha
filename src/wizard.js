@@ -17,9 +17,8 @@
     { id: 'openrouter' },
     { id: 'gemini', adult: true },
     { id: 'zai' },
-    { id: 'mistral' },
     { id: 'opencode' },
-  ]; // GitHub Models odebrán 5. 12. 2026 (F1): služba mrtvá od 30. 7. 2026, klíč v průvodci by sliboval fungujícího poskytovatele
+  ]; // GitHub Models odebrán 5. 12. 2026 (F1): služba mrtvá od 30. 7. 2026, klíč v průvodci by sliboval fungujícího poskytovatele; Mistral 25. 12. 2026: účet zdarma už nemá API (402)
   // Od kolika klíčů je appka spolehlivá: jeden poskytovatel s limitem (40/min, 50/den) v půlce úlohy dojde,
   // závod modelů potřebuje aspoň dva různé poskytovatele.
   const ENOUGH = 3;

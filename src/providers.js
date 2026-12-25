@@ -123,7 +123,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.groq.com/openai/v1',
     needsKey: true,
     keyUrl: 'https://console.groq.com/keys',
-    note: 'Velmi rychlé. Free tier bez karty (~30 req/min, ~1000 req/den na model).',
+    note: 'Velmi rychlé, bez karty. Limit je asi 8 000 tokenů za minutu, takže krok agenta se do něj nevejde; hodí se na krátké dotazy.',
     headers: (key) => bearer(key),
     listModels(key) { return listOpenAIModels(this, key, (m) => m.raw.active !== false); },
   },
@@ -133,7 +133,7 @@ const PROVIDERS = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     needsKey: true,
     keyUrl: 'https://aistudio.google.com/apikey',
-    note: 'Free tier v AI Studio (Flash, Flash-Lite, Gemma). Velký kontext.',
+    note: 'Zdarma v AI Studiu (Flash, Flash-Lite, Gemma), velký kontext. Google smí obsah z verze zdarma použít ke zlepšování svých služeb, neposílej přes něj nic citlivého.',
     headers: (key) => bearer(key),
     async listModels(key) {
       const list = await listOpenAIModels(this, key, (m) => /gemini|gemma/i.test(m.id));
@@ -146,7 +146,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.cerebras.ai/v1',
     needsKey: true,
     keyUrl: 'https://cloud.cerebras.ai',
-    note: 'Extrémně rychlé. Free tier ~1M tokenů/den, menší kontext.',
+    note: 'Extrémně rychlé, ale trvalé použití zdarma skončilo: jen 5 $ na zkoušku na 30 dní a s platební metodou.',
     headers: (key) => bearer(key),
     listModels(key) { return listOpenAIModels(this, key); },
   },
@@ -156,7 +156,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.mistral.ai/v1',
     needsKey: true,
     keyUrl: 'https://console.mistral.ai/api-keys',
-    note: 'Plán „Experiment“ zdarma (Devstral, Codestral, Mistral Large…), nízké limity za sekundu.',
+    note: 'POZOR: účet zdarma už nemá přístup k API (chyba 402), je potřeba platit podle spotřeby nebo mít předplatné. Starší klíče můžou fungovat dál.',
     headers: (key) => bearer(key),
     async listModels(key) {
       const list = await listOpenAIModels(this, key, (m) => m.raw.capabilities?.completion_chat !== false);
@@ -196,7 +196,7 @@ const PROVIDERS = [
     baseUrl: 'https://router.huggingface.co/v1',
     needsKey: true,
     keyUrl: 'https://huggingface.co/settings/tokens',
-    note: 'Router přes desítky inference poskytovatelů. Free účet má malý měsíční kredit.',
+    note: 'Router přes desítky inference poskytovatelů. Účet zdarma už žádný kredit nemá (chyba 402), musí se koupit nebo mít PRO.',
     headers: (key) => bearer(key),
     async listModels(key) {
       const list = await listOpenAIModels(this, key);
@@ -209,7 +209,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.sambanova.ai/v1',
     needsKey: true,
     keyUrl: 'https://cloud.sambanova.ai/apis',
-    note: 'POZOR: trvalý free tier skončil – jen jednorázový kredit 5 $ (vyprší po 3 měsících), pak vyžaduje platbu (402).',
+    note: 'Zdarma bez karty gpt-oss-120b a Gemma 4 31B, ale jen 20 požadavků a 200 000 tokenů za den. Malá záloha.',
     headers: (key) => bearer(key),
     listModels(key) { return listOpenAIModels(this, key).then((l) => l.map((m) => ({ ...m, tools: true }))); },
   },
@@ -340,7 +340,7 @@ const PROVIDERS = [
     baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
     needsKey: true,
     keyUrl: 'https://modelstudio.console.alibabacloud.com/?tab=model#/api-key',
-    note: 'Oficiální mezinárodní endpoint (Singapur) s free trial kvótou tokenů pro nové účty (Qwen 3.8 Flash/Max, Qwen 3.7 Plus, Qwen 4 Max) a silným voláním nástrojů.',
+    note: 'Oficiální mezinárodní endpoint (Singapur). Nový účet dostane 1M tokenů na model, jen na 90 dní, a hodně modelů už zdarma není.',
     headers: (key) => bearer(key),
     listModels(key) {
       return keyedList(this, key, (m) => /qwen|deepseek|glm|kimi/i.test(m.id) && !NOT_LLM.test(m.id), [
@@ -674,7 +674,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.together.xyz/v1',
     needsKey: true,
     keyUrl: 'https://api.together.ai/settings/api-keys',
-    note: 'Jednorázový kredit po registraci (dřív 5 $), pak placené. DeepSeek, Qwen3 Coder, Kimi, GLM, Llama…',
+    note: 'Bez nabídky zdarma, platí se za tokeny. DeepSeek, Qwen3 Coder, Kimi, GLM, Llama…',
     headers: (key) => bearer(key),
     listModels(key) {
       return listOpenAIModels(this, key, (m) => (m.raw?.type || 'chat') === 'chat' && CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id));
@@ -686,7 +686,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.fireworks.ai/inference/v1',
     needsKey: true,
     keyUrl: 'https://fireworks.ai/account/api-keys',
-    note: 'Jednorázový kredit po registraci (1 $), pak placené. Rychlé DeepSeek, Kimi, Qwen3 Coder, GLM.',
+    note: 'Bez nabídky zdarma, platí se za tokeny. Rychlé DeepSeek, Kimi, Qwen3 Coder, GLM.',
     headers: (key) => bearer(key),
     listModels(key) {
       return listOpenAIModels(this, key, (m) => CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id));
@@ -698,7 +698,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.deepinfra.com/v1/openai',
     needsKey: true,
     keyUrl: 'https://deepinfra.com/dash/api_keys',
-    note: 'Kredit zdarma po registraci, pak placené (levné). Veřejný seznam modelů.',
+    note: 'Bez nabídky zdarma: chce kartu nebo předplacený kredit, pak levné. Veřejný seznam modelů.',
     headers: (key) => bearer(key),
     listModels(key) {
       return listOpenAIModels(this, key, (m) => CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id));
@@ -710,7 +710,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.novita.ai/openai',
     needsKey: true,
     keyUrl: 'https://novita.ai/settings/key-management',
-    note: 'Jednorázový kredit po registraci (0,50 $), pak placené.',
+    note: 'Zkušební kredit jen pro některé účty, pak placené.',
     headers: (key) => bearer(key),
     listModels(key) {
       return listOpenAIModels(this, key, (m) => CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id));
@@ -881,13 +881,13 @@ const EN = {
   opencode: ['Free OpenCode models (DeepSeek Flash, MiMo, Nemotron…). OpenCode uses them without a key in automatically managed tiers. On failure, czek-ai continues through the selected tier.'],
   openrouter: ['Models with the :free suffix. About 50 requests/day free, 1000/day after a $10 top-up.'],
   pollinations: ['Works without a key or sign-up (anonymous tier). Slower, smaller models; a good backup.'],
-  groq: ['Very fast. Free tier without a card (~30 req/min, ~1000 req/day per model).'],
-  gemini: ['Free tier in AI Studio (Flash, Flash-Lite, Gemma). Large context.'],
-  cerebras: ['Extremely fast. Free tier ~1M tokens/day, smaller context.'],
-  mistral: ['Free “Experiment” plan (Devstral, Codestral, Mistral Large…), low per-second limits.'],
+  groq: ['Very fast, no card. The limit is about 8,000 tokens per minute, so an agent step does not fit; good for short questions.'],
+  gemini: ['Free in AI Studio (Flash, Flash-Lite, Gemma), large context. Google may use content from the free tier to improve its products, so do not send anything sensitive.'],
+  cerebras: ['Extremely fast, but the lasting free tier is gone: only a $5 trial for 30 days, with a payment method.'],
+  mistral: ['NOTE: free accounts no longer have API access (error 402); it needs pay-as-you-go or a subscription. Older keys may keep working.'],
   nvidia: ['Free for developers (~40 req/min). Dozens of open models: Kimi K3.1 Pro, DeepSeek V4.1, GLM 5.3, Qwen, Nemotron…'],
-  huggingface: ['Router across dozens of inference providers. A free account has a small monthly credit.'],
-  sambanova: ['NOTE: always-free tier retired – one-time $5 trial credit (expires in 3 months), then requires payment (402).'],
+  huggingface: ['Router across dozens of inference providers. A free account no longer has any credit (error 402); buy credits or get PRO.'],
+  sambanova: ['Free without a card: gpt-oss-120b and Gemma 4 31B, but only 20 requests and 200,000 tokens per day. A small backup.'],
   modelscope: ['About ~125 free requests/day (~250 daily magic-grain quota), DeepSeek/Qwen/GLM. NOTE: requires an Alibaba Cloud CHINA-site (cn) account with Chinese real-name verification; unbound tokens return 401.'],
   cheapllm: ['Free host for DeepSeek V4.1 Flash (deepseek-v4.1-flash-1017). Email sign-up, no card. Queues under load instead of returning 429.'],
   longcat: ['Daily free quota from Meituan. Accepts email sign-up from outside mainland China (no Chinese ID verification required).'],
@@ -897,7 +897,7 @@ const EN = {
   sealion: ['Official AI Singapore API. Google sign-in, no card, no region wall, recurring 10 req/min free tier.'],
   radeon: ['AMD shared public Model API – free without consuming GPU credits. Experimental lineup.'],
   tokenreply: ['OpenAI-compatible relay with free reasoning models (some require linking Discord).'],
-  dashscope: ['Official international endpoint (Singapore) with a free trial token quota for new accounts (Qwen 3.8 Flash/Max, Qwen 3.7 Plus, Qwen 4 Max) and strong tool calling.'],
+  dashscope: ['Official international endpoint (Singapore). A new account gets 1M tokens per model for 90 days only, and many models are no longer free.'],
   siliconflow: ['International OpenAI-compatible gateway. Selected free/promo models (DeepSeek, Qwen) and sign-up credits; the free lineup rotates periodically.'],
   ovh: ['European provider, works without a key or sign-up: gpt-oss-120b, Qwen3.5 397B, Llama 3.3 70B… Without a key, since November 2026 only 1 request per model and IP per year (measured 20 Nov: header x-ratelimit-limit-year: 1, then 429 until 1 Jan) – practically a fallback only. With a key you pay for tokens.'],
   llm7: ['Works without a key (anonymously). A free token from llm7.io gives higher limits (~60 req/min, ~100k tokens/day). Only “turbo” tier models are free (gpt-oss 20B, Codestral, Nemotron 3 Nano…); “pro” models are paid.'],
@@ -917,10 +917,10 @@ const EN = {
   agnes: ['Free forever, no card: own models Agnes 2.0 / 2.5 / 3.0 Flash. Rather weak for coding, useful as a backup.'],
   arcee: ['Free Trinity Large Thinking model (262k context), no card. The model list appears only with a key.'],
   vercel: ['$0 free models (Nemotron 3.5 Lightning, Beam, Glyph Cluster) plus $5 per month for selected paid models. NOTE: the free credit works only after adding a payment card to the team; buying credit ends the monthly free credit.'],
-  together: ['One-time credit after sign-up (used to be $5), then paid. DeepSeek, Qwen3 Coder, Kimi, GLM, Llama…'],
-  fireworks: ['One-time credit after sign-up ($1), then paid. Fast DeepSeek, Kimi, Qwen3 Coder, GLM.'],
-  deepinfra: ['Free credit after sign-up, then paid (cheap). Public model list.'],
-  novita: ['One-time credit after sign-up ($0.50), then paid.'],
+  together: ['No free offer, you pay for tokens. DeepSeek, Qwen3 Coder, Kimi, GLM, Llama…'],
+  fireworks: ['No free offer, you pay for tokens. Fast DeepSeek, Kimi, Qwen3 Coder, GLM.'],
+  deepinfra: ['No free offer: needs a card or prepaid credit, then cheap. Public model list.'],
+  novita: ['Trial credit for some accounts only, then paid.'],
   hyperbolic: ['Free tier / credit after sign-up (limits not stated), then paid.'],
   aimlapi: ['Aggregator, a “free playground tier” with limited use (no numbers given), otherwise paid.'],
   deepseek: ['NOTE: paid (cheap), no free tier; use only with your own credit. Official DeepSeek API.', 'DeepSeek (own account)'],

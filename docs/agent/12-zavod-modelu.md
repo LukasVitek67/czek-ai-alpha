@@ -309,7 +309,7 @@ Navíc od 25. 12. 2026: u modelů `gemini/` znamená 429 s textem „You exceede
 
 ### 8.4 Kdo se neozývá (`heard`)
 
-U každého modelu se pamatuje posledních 20 startů: jak dlouho čekal a jestli se ozval (vypadlí s jinou chybou se nepočítají). Průměrné čekání na jednu odpověď `(8 + součet s) / (1 + odpovědi)` nad 30 s → model je na 30 min odložený, při opakování dvojnásobek, nejvýš 6 h `src/race.js:511` «const heard = new Map();». Odložený model neztratí místo v tieru, ale nezávodí, nečeká se na něj a ve frontě je až za ostatními (`lagging` ho zahrnuje). Změna klíčů paměť smaže. Důvod (záznam 20.–24. 12. 2026): `nvidia/z-ai/glm-5.3-flash` 75 startů a žádná odpověď, `zai/glm-4.7-flash` 55 a 2. Vypínač `ZDARMA_RACE_MUTE=0`.
+U každého modelu se pamatuje posledních 20 startů: jak dlouho čekal a jestli se ozval (vypadlí s jinou chybou se nepočítají). Průměrné čekání na jednu odpověď `(8 + součet s) / (1 + odpovědi)` nad 30 s a aspoň 3 starty → model je na 30 min odložený, při opakování dvojnásobek, nejvýš 6 h `src/race.js:511` «const heard = new Map();». Odložený model neztratí místo v tieru, ale nezávodí, nečeká se na něj a ve frontě je až za ostatními (`lagging` ho zahrnuje). Změna klíčů paměť smaže. Důvod (záznam 20.–24. 12. 2026): `nvidia/z-ai/glm-5.3-flash` 75 startů a žádná odpověď, `zai/glm-4.7-flash` 55 a 2. Vypínač `ZDARMA_RACE_MUTE=0`.
 
 ### 8.3 Pauzy OmniRoute
 

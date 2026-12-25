@@ -197,6 +197,7 @@ const LITE_PER_DAY = 300;
 // MUTE_S jde model na MUTE_MS až za náhradníky (podruhé dvakrát déle, nejvýš MUTE_MAX_MS); ozve-li se, začíná znovu.
 // ZDARMA_RACE_MUTE=0 vypne.
 const HEARD_MAX = 20;
+const MUTE_MIN = 3; // poprvé až po 3 startech: dva pomalé kroky po startu appky (OmniRoute se teprve rozjíždí) nic nedokazují
 const HEARD_FRESH_MS = 2 * 3600 * 1000; // rychlost poskytovatele se během dne mění, starší měření pořadí neurčuje
 const MUTE_S = 30;
 const MUTE_MS = 30 * 60000;
@@ -518,7 +519,7 @@ function createRaceProxy(o) {
     const h = heard.get(m) || { r: [], until: 0, k: 0 };
     h.r.push([Math.round(ms), ok ? 1 : 0]); if (h.r.length > HEARD_MAX) h.r.shift();
     h.at = Date.now();
-    if (ok) { h.until = 0; h.k = 0; } else if (h.until <= Date.now() && perAnswer(h) > MU.s) {
+    if (ok) { h.until = 0; h.k = 0; } else if (h.until <= Date.now() && perAnswer(h) > MU.s && (h.k > 0 || h.r.length >= MUTE_MIN)) {
       const ms2 = Math.min(MUTE_MAX_MS, MU.ms * 2 ** h.k++); h.until = Date.now() + ms2;
       log(`závod: ${m} se neozývá (${h.r.length} startů, ${h.r.filter((x) => x[1]).length} odpovědí) → ${Math.round(ms2 / 60000)} min až za náhradníky`, { model: m });
       h.r = [[Math.max(0, MU.s - MU.prior - 2) * 1000, 0]]; // po návratu stačí pár vteřin mlčení a je zpátky mimo závod

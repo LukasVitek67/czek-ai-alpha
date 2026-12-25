@@ -46,8 +46,8 @@ async function lab(answer, pool, opts = {}) {
   assert.strictEqual(k, 5, 'vypínač = závodí pořád'); await l.end(); delete process.env.ZDARMA_RACE_MUTE;
 
   // 2) malý odpověděl hned: na silného, který mlčí pořád, se nečeká; na silného, který to obvykle stihne, ano
-  l = await lab({ 'm/tiny-3b': 30 }, ['m/strong', 'm/tiny-3b'], { graceSmallMs: 6000 }); const w = []; for (let i = 0; i < 3; i++) w.push((await l.step('y' + i)).ms); await l.end();
-  assert.ok(w[2] < 700, 'na mlčícího se nečeká s hotovou odpovědí: ' + w);
+  l = await lab({ 'm/tiny-3b': 30 }, ['m/strong', 'm/tiny-3b'], { graceSmallMs: 6000 }); const w = []; for (let i = 0; i < 4; i++) w.push((await l.step('y' + i)).ms); await l.end();
+  assert.ok(w[3] < 700, 'na mlčícího se nečeká s hotovou odpovědí: ' + w);
   l = await lab({ 'm/tiny-3b': 30, 'm/strong': 500 }, ['m/strong', 'm/tiny-3b'], { graceSmallMs: 6000 }); const s = await l.step(); await l.end();
   assert.strictEqual(s.winner, 'm/strong', 'na silného, který odpovídá, se počká');
 
@@ -55,6 +55,6 @@ async function lab(answer, pool, opts = {}) {
   l = await lab({ 'gemini/gemini-3.1-flash-lite': 30 }, ['m/lead', 'gemini/gemini-3.1-flash-lite'], { litePerDay: 1, mute: { s: 99 }, graceSmallMs: 100 });
   const g1 = await l.step('z1'), g2 = await l.step('z2'); await l.end();
   assert.ok(g1.ms < 2200 && g2.ms >= 2400, `v dílu hned, nad ním až po eskalaci: ${g1.ms}, ${g2.ms} ms`);
-  console.log(`race-mute OK (mlčící vyřazen po ${seen.findIndex((x) => !x.includes('m/dumb'))} krocích; hotová odpověď čekala ${w[0]} → ${w[2]} ms)`);
+  console.log(`race-mute OK (mlčící vyřazen po ${seen.findIndex((x) => !x.includes('m/dumb'))} krocích; hotová odpověď čekala ${w[0]} → ${w[3]} ms)`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

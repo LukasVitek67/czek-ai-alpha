@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 19:24.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 19:31.
 
-**197 funkcí:** ok 140, omezeně 9, zčásti 1, chyba 1, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**197 funkcí:** ok 140, omezeně 9, chyba 2, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -13,7 +13,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A3 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-25 15:16 |
 | A4 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-25 14:45 |
 | A5 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2026-12-25 15:17 |
-| A6 | Server OpenCode: spuštění, vlastnictví, ukončení | zčásti | 7/8 testů; nespuštěno: oc-busy-projects | 2026-12-25 18:46 |
+| A6 | Server OpenCode: spuštění, vlastnictví, ukončení | chyba | 7/8 testů; neprošlo: opencode-server-ownership | 2026-12-25 19:31 |
 | A7 | Rychlý start okna bez čekání na modely | ok | 3/3 testů | 2026-12-25 19:13 |
 | A8 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů | 2026-12-25 14:45 |
 | A9 | Přechod na novější exe z plochy | ok | 1/1 testů | 2026-12-25 14:44 |
@@ -28,7 +28,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 1/1 testů | 2026-12-25 15:28 |
 | B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | ok | 3/3 testů | 2026-12-25 19:01 |
-| B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 3/3 testů | 2026-12-25 19:01 |
+| B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 3/3 testů | 2026-12-25 19:31 |
 | B4 | Názvy chatů | ok | 1/1 testů | 2026-12-25 14:45 |
 | B5 | Jméno a fotka profilu | ok | 1/1 testů | 2026-12-25 19:01 |
 | B6 | Výběr složky projektu (připnuté, nedávné, zapomenout) | ok | 3/3 testů | 2026-12-25 14:45 |
@@ -38,7 +38,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-25 15:32 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-25 15:16 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-25 14:45 |
-| B13 | Vlastní výběr modelu a agenta u zprávy | chyba | 2/3 testů; neprošlo: app-models-restart | 2026-12-25 19:20 |
+| B13 | Vlastní výběr modelu a agenta u zprávy | chyba | 2/3 testů; neprošlo: app-models-restart | 2026-12-25 19:30 |
 | B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-25 19:04 |
 | B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 19:01 |
 | B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 15:32 |
@@ -164,9 +164,9 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H4 | Tier Fast (low) | ok | 1/1 testů; zavolal nástroj za 2,3 s | 2026-12-25 19:23 |
 | H5 | Tier Reserve (unlimited) | ok | 1/1 testů; glm-4.5-flash zavolal nástroj za 15,4 s | 2026-12-25 19:23 |
 | H6 | Tier Unfiltered (unfiltered) | omezeně | 1/1 testů; žádná připojená služba teď necenzurované modely nenabízí; appka to nově řekne česky a poradí | 2026-12-25 19:23 |
-| H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | ok | 16/16 testů | 2026-12-25 15:21 |
+| H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | ok | 16/16 testů | 2026-12-25 19:30 |
 | H8 | Věrnost vítězi, záchrana kroku a náhradníci | ok | 6/6 testů | 2026-12-25 14:49 |
-| H9 | Paměť vyřazených modelů, limity a kredit | ok | 8/8 testů | 2026-12-25 14:50 |
+| H9 | Paměť vyřazených modelů, limity a kredit | ok | 8/8 testů | 2026-12-25 19:30 |
 | H10 | OmniRoute: start, připojení klíčů, pořadí modelů | ok | 9/9 testů | 2026-12-25 19:10 |
 | H11 | Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu) | ok | 18/18 testů | 2026-12-25 18:24 |
 | H12 | Proud odpovědi a chyby z OmniRoute | ok | 3/3 testů | 2026-12-25 15:03 |
@@ -255,7 +255,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
 | L1 | Monitor: součásti, modely, volání, upozornění | ok | 5/5 testů | 2026-12-25 16:01 |
-| L2 | Úplný záznam volání a log | ok | 6/6 testů | 2026-12-25 18:43 |
+| L2 | Úplný záznam volání a log | ok | 6/6 testů | 2026-12-25 19:30 |
 | L3 | Diagnostika a zpráva o výkonu | ok | 2/2 testů | 2026-12-25 15:09 |
 | L4 | Veřejný žebříček modelů a sdílení statistik | ok | 1/1 testů | 2026-12-25 15:09 |
 

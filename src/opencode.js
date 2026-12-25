@@ -145,9 +145,12 @@ const PLUGIN_PATCHES = () => [
   // 4 hodiny, pomohl jen restart appky. Plugin teď pracuje s vlastní kopií.
   ['own-provider', '    const existingProviders = input2.provider;\n', '    /*czek-own-provider*/ if (input2.provider) input2.provider = { ...input2.provider };\n    const existingProviders = input2.provider;\n'],
   // Uložený seznam modelů nepřepsat horším: když OmniRoute zrovna neodpoví na combo, další start by neměl tiery zdarma-*
+  // Uloží se i jen jedna z částí: OmniRoute pod zátěží startu vrátí na /v1/models 503, ale tiery ano, a bez uloženého seznamu
+  // by příští start neměl z čeho číst (25. 12. 2026, app-models-restart)
   ['keep-snapshot', '    const file2 = diskSnapshotPath(providerId);\n    await mkdir(', () => `    const file2 = diskSnapshotPath(providerId);
-    if (!entry.rawModels?.length) return;
-    if (!entry.rawCombos?.length) { try { if (JSON.parse(await readFile(file2, "utf8")).rawCombos?.length) return; } catch {} }
+    const parts2 = [entry.rawModels, entry.rawCombos].map((l) => l?.length || 0);
+    if (!parts2[0] && !parts2[1]) return;
+    if (!parts2[0] || !parts2[1]) { try { const old2 = JSON.parse(await readFile(file2, "utf8")); if ((!parts2[0] && old2.rawModels?.length) || (!parts2[1] && old2.rawCombos?.length)) return; } catch {} }
     await mkdir(`],
 ];
 

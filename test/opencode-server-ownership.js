@@ -49,6 +49,7 @@ function fixture(externalTitle) {
     };
     if (id === 'os') return { homedir: () => path.dirname(fakeBin) };
     if (id === 'path') return path;
+    if (id === './ocGet') return { opened: new Set() };
     throw new Error('Unexpected dependency: ' + id);
   };
   vm.runInNewContext(source, {
@@ -59,7 +60,7 @@ function fixture(externalTitle) {
       const port = Number(new URL(url).port);
       requests.push(port);
       const title = port === preferred ? externalTitle : 'OpenCode';
-      return { ok: true, text: async () => '<title>' + title + '</title>' };
+      return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0), text: async () => '<title>' + title + '</title>' };
     },
   });
   return { server: new module.exports.OpencodeServer(), preferred, alternate, fakeBin, spawned, killed, binds, requests };

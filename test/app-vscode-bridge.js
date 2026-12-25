@@ -111,6 +111,7 @@ const findChrome = () => {
     let prompt = '';
     for (let i = 0; i < 20 && !/z VS Code/.test(prompt); i++) { await wait(300); prompt = (await ev(`(document.querySelector('[aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.innerText || ''`)) || ''; }
     console.log('prompt:', JSON.stringify(prompt.slice(0, 80)));
+    if (!prompt) console.log('pole zprávy:', JSON.stringify(await ev(`({ pole: [...document.querySelectorAll('[data-component="prompt-input"],[aria-label="Prompt"],form [contenteditable="true"],textarea')].map((e) => e.outerHTML.replace(/class="[^"]*"/g, '').slice(0, 160) + ' | ' + (e.innerText || e.value || '').slice(0, 40)), cesta: location.pathname, viditelnost: document.visibilityState, sse: performance.getEntriesByType('resource').filter((e) => /events/.test(e.name)).length, chyba: window.__czekErr || '' })`)), 'odebírá', ins.pages);
     assert.match(prompt, /Vysvětli tenhle kód z VS Code/, 'text z VS Code v promptu');
     await cdp.shot(CHROME_CDP, page, path.join(root, 'docs', 'research', '2026-11-26-presets', 'vscode-bridge-chrome.png')).catch(() => {});
     console.log('app-vscode-bridge OK (token, HTML se skriptem, IPC přes most, výběr + přepínač v Chrome, vložení z VS Code, modely /__czek/v1)');

@@ -56,6 +56,8 @@ function createBridge(o) {
   const tokenOk = (t) => { const a = Buffer.from(String(t || '')); const b = Buffer.from(o.token); return a.length === b.length && crypto.timingSafeEqual(a, b); };
   const hostOk = (req, port) => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(String(req.headers.host || '')) && (!port || String(req.headers.host).endsWith(':' + port));
   const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+  // C:\Users\JMENO~1 a C:\Users\jmeno.prijmeni je táž složka; okno má v adrese plný tvar
+  const realDir = (d) => { try { return d ? require('fs').realpathSync.native(String(d)) : ''; } catch { return ''; } };
   const readBody = (req, max = 2_000_000) => new Promise((resolve, reject) => { let b = ''; req.setEncoding('utf8'); req.on('data', (c) => { b += c; if (b.length > max) { reject(new Error('too big')); req.destroy(); } }); req.on('end', () => resolve(b)); req.on('error', reject); });
   const fakeEvent = () => ({ sender: BRIDGE_SENDER, returnValue: undefined, reply() {} });
 
@@ -96,7 +98,7 @@ function createBridge(o) {
       } catch (e) { return json(res, 500, { ok: false, error: e.message }); }
     }
     if (p === '/__czek/vscode/insert' && req.method === 'POST') {
-      try { const d = JSON.parse(await readBody(req, 200000)); broadcast('vscode:insert', { text: String(d.text || '').slice(0, 100000), dir: String(d.dir || ''), send: !!d.send }); return json(res, 200, { ok: true, pages: clients.size }); } catch (e) { return json(res, 400, { ok: false, error: e.message }); }
+      try { const d = JSON.parse(await readBody(req, 200000)); broadcast('vscode:insert', { text: String(d.text || '').slice(0, 100000), dir: String(d.dir || ''), real: realDir(d.dir), send: !!d.send }); return json(res, 200, { ok: true, pages: clients.size }); } catch (e) { return json(res, 400, { ok: false, error: e.message }); }
     }
     if (p.startsWith('/__czek/v1/') && o.onModels) return o.onModels(req, res, p.slice('/__czek'.length));
     if (p === '/__czek/ping') return json(res, 200, { ok: true, oc: !!o.ocUrl(), pages: clients.size, ...(process.env.CZEK_BRIDGE_DEBUG ? { active: [...active].map((a) => a.url + ' ' + Math.round((Date.now() - a.at) / 1000) + 's ' + (a.ua || '')) } : {}) });

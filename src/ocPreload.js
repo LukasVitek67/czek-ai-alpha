@@ -1833,7 +1833,7 @@ function initVscodeInsert() {
   let waiting = null; // text čekající na pole promptu (okno se zrovna načítá / přechází do projektu – plátno, 2. 12.)
   const insert = (d) => {
     const here = dirOfPage();
-    if (d.dir && here && norm(d.dir) !== norm(here)) return false;
+    if (d.dir && here && norm(d.dir) !== norm(here) && norm(d.real) !== norm(here)) return false;
     const box = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]') || document.querySelector('textarea');
     if (!box) return false;
     box.focus();

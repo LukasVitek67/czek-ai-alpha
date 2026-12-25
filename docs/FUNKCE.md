@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 18:49.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 19:07.
 
 **197 funkcí:** ok 134, omezeně 8, zčásti 6, chyba 3, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -20,29 +20,29 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A10 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-25 18:27 |
 | A11 | Dev verze, která se aktualizuje z repozitáře | ok | 2/2 testů | 2026-12-25 16:08 |
 | A12 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2026-12-25 14:45 |
-| A13 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-25 16:14 |
+| A13 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-25 19:00 |
 
 ## B. Okno a chat
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
 | B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 1/1 testů | 2026-12-25 15:28 |
-| B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | ok | 3/3 testů | 2026-12-25 15:32 |
-| B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 3/3 testů | 2026-12-25 15:32 |
+| B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | ok | 3/3 testů | 2026-12-25 19:01 |
+| B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 3/3 testů | 2026-12-25 19:01 |
 | B4 | Názvy chatů | ok | 1/1 testů | 2026-12-25 14:45 |
-| B5 | Jméno a fotka profilu | ok | 1/1 testů | 2026-12-25 15:32 |
+| B5 | Jméno a fotka profilu | ok | 1/1 testů | 2026-12-25 19:01 |
 | B6 | Výběr složky projektu (připnuté, nedávné, zapomenout) | ok | 3/3 testů | 2026-12-25 14:45 |
-| B7 | Dotaz, jestli věříš cizí složce | ok | 2/2 testů | 2026-12-25 15:34 |
-| B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | ok | 2/2 testů | 2026-12-25 15:35 |
-| B9 | Automatické zprávy agentovi jako jeden řádek | ok | 2/2 testů | 2026-12-25 15:35 |
+| B7 | Dotaz, jestli věříš cizí složce | ok | 2/2 testů | 2026-12-25 19:01 |
+| B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | ok | 2/2 testů | 2026-12-25 19:02 |
+| B9 | Automatické zprávy agentovi jako jeden řádek | ok | 2/2 testů | 2026-12-25 19:02 |
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-25 15:32 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-25 15:16 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-25 14:45 |
-| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 3/3 testů | 2026-12-25 18:38 |
-| B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-25 15:37 |
-| B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 15:32 |
+| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 3/3 testů | 2026-12-25 18:57 |
+| B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-25 19:04 |
+| B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 19:01 |
 | B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 15:32 |
-| B17 | Prázdné okno se samo obnoví | ok | 4/4 testů | 2026-12-25 15:39 |
+| B17 | Prázdné okno se samo obnoví | ok | 4/4 testů | 2026-12-25 18:54 |
 | B18 | Hlídání, že chat má modely | ok | 3/3 testů | 2026-12-25 18:45 |
 | B19 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2026-12-25 18:45 |
 | B20 | Čeština a angličtina | ok | 2/2 testů | 2026-12-25 15:17 |
@@ -55,10 +55,10 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-25 16:14 |
+| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | chyba | 2/3 testů; neprošlo: app-settings | 2026-12-25 19:07 |
 | C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-25 18:24 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-25 14:46 |
-| C4 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-25 15:33 |
+| C4 | Přehled využití (dnes, po limitu) | chyba | 2/3 testů; neprošlo: app-settings | 2026-12-25 19:07 |
 | C5 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-25 14:46 |
 | C6 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-25 14:46 |
 | C7 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-25 14:46 |
@@ -68,7 +68,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2026-12-25 18:24 |
+| D1 | Zkouška klíče hned po vložení, výsledek lidsky | chyba | 2/3 testů; neprošlo: app-settings | 2026-12-25 19:07 |
 | D2 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2026-12-25 14:46 |
 | D3 | Stejné klíče na víc počítačích přes kód | ok | 2/2 testů | 2026-12-25 15:50 |
 | D4 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2026-12-25 15:17 |
@@ -150,7 +150,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | G1 | ChatGPT na webu | omezeně | 2/2 testů; chybějící přihlášení pozná za 1 s (dřív 127 s čekání); odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
 | G2 | DeepSeek na webu | omezeně | 2/2 testů; přihlašovací stránku pozná za 4 s; odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
 | G3 | Kimi na webu | omezeně | 2/2 testů; chybějící přihlášení pozná za 8 s (dřív 131 s čekání); odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
-| G4 | Fronta, přihlášení a vyzkoušení služeb | chyba | 2/3 testů; neprošlo: app-webai | 2026-12-25 18:48 |
+| G4 | Fronta, přihlášení a vyzkoušení služeb | ok | 3/3 testů | 2026-12-25 19:05 |
 | G5 | Nástroj web_ai pro agenta a web AI v závodě modelů | ok | 3/3 testů | 2026-12-25 15:18 |
 | G6 | Brainstorm: silný model poradí slabšímu | ok | 3/3 testů | 2026-12-25 15:51 |
 
@@ -197,7 +197,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I8 | game_start: základ hry | ok | 1/1 testů | 2026-12-25 15:04 |
 | I9 | clone_site: kopie cizího webu | ok | 2/2 testů | 2026-12-25 15:24 |
 | I10 | css_find, css_inspect, css_conditions | ok | 1/1 testů | 2026-12-25 14:38 |
-| I11 | browser: prohlížeč agenta | ok | 6/6 testů | 2026-12-25 18:40 |
+| I11 | browser: prohlížeč agenta | ok | 6/6 testů | 2026-12-25 19:07 |
 | I12 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2026-12-25 15:29 |
 | I13 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-25 15:25 |
 | I14 | design: plátno FigCraft | ok | 6/6 testů | 2026-12-25 18:29 |
@@ -243,7 +243,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | K10 | Postup Podle zadání (general) | ok | 3/3 testů; bez pevného plánu, postup se vybírá podle zprávy (auto-workflow) | 2026-12-25 15:35 |
 | K11 | Výběr postupu v okně, vlastní postup | ok | 1/1 testů | 2026-12-25 18:28 |
 | K12 | Postup podle zprávy se zvolí sám | ok | 1/1 testů | 2026-12-25 15:09 |
-| K13 | Pravidla učitele (jen soukromá verze, veřejná je skrývá) | chyba | 1/2 testů; neprošlo: oc-teacher | 2026-12-25 18:28 |
+| K13 | Pravidla učitele (jen soukromá verze, veřejná je skrývá) | ok | 2/2 testů | 2026-12-25 18:53 |
 | K14 | Dovednosti přibalené k appce (skills) | ok | 4/4 testů | 2026-12-25 15:09 |
 | K15 | Dovednosti stahované na pozadí | ok | 1/1 testů | 2026-12-25 15:09 |
 | K16 | Stručný styl (caveman) a pracovní postup (czek-method) | ok | 2/2 testů | 2026-12-25 15:36 |
@@ -263,5 +263,5 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| M1 | Rozšíření pro VS Code a webový most | chyba | 1/2 testů; neprošlo: app-vscode-bridge | 2026-12-25 18:49 |
+| M1 | Rozšíření pro VS Code a webový most | ok | 2/2 testů | 2026-12-25 19:07 |
 | M2 | Měření agenta a celé testy najednou | ok | 2/2 testů; 25. 12.: 7 webů skutečnými modely, vzhled 123 ze 126 bodů | 2026-12-25 18:29 |

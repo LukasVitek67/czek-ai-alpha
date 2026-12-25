@@ -29,6 +29,12 @@ function archiveRun(name, payload) {
   } catch {}
 }
 
+{ // Gemini má limity na model: oba Flash-Lite smějí závodit spolu, jinak platí jeden model na poskytovatele
+  const o = new OmniRoute({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'czek-racecands-')), log: () => {} }); const M = (provider, id) => ({ ref: `${provider}/${id}`, provider, id });
+  o.baseLists.set('zdarma-max', [M('gemini', 'gemini-3.5-flash-lite'), M('gemini', 'gemini-3.6-flash'), M('gemini', 'gemini-3.1-flash-lite'), M('nvidia', 'qwen/qwen4-35b-a3b'), M('nvidia', 'nvidia/nemotron-3.5-super-vl-120b-a12b'), M('z-kilo', 'particle-ai/particle-1:free')]);
+  const c = o.raceCandidates('zdarma-max', 4, 3); assert.deepStrictEqual(c.slice(0, 4), ['gemini/gemini-3.5-flash-lite', 'gemini/gemini-3.1-flash-lite', 'nvidia/qwen/qwen4-35b-a3b', 'z-kilo/particle-ai/particle-1:free']); assert.ok(c.racers >= 3);
+}
+
 // Degraded combo built from the 26 models that really raced (zavod-steps.json) + states from the TASK table.
 // Only 3 providers stay live (Z.ai, NVIDIA, Kilo) – the rest dead / paused / limited, like 66 % of real races.
 function buildOmni() {

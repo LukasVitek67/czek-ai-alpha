@@ -462,6 +462,10 @@ class OmniRoute {
     this.tokenValue = await this.token();
     if (!this.tokenValue) { this.stop(); throw new Error('Nepodařilo se získat přístup k OmniRoute (CLI token)'); }
     await this.api('PUT', '/api/settings', { proxyEnabled: false }).catch(() => {}); // žádné cizí proxy
+    // Odmítnutý dotaz (429, limit za minutu) vrátit hned. OmniRoute jinak drží spojení až 90 s, 5× za sebou, a potichu to
+    // zkouší znovu: závod to viděl jako mlčící model a místo náhradníka čekal (25. 12. 2026: krok 62 s, protože Gemini
+    // vyčerpal tokeny za minutu). ZDARMA_OMNI_WAIT=1 nechá čekání zapnuté.
+    if (process.env.ZDARMA_OMNI_WAIT !== '1') await this.api('PATCH', '/api/resilience', { waitForCooldown: { enabled: false } }).catch((e) => this.log('čekání na limit: ' + e.message));
     // Nástěnka na loopbacku: úvodní průvodce a přihlášení přeskočit (OmniRoute poslouchá jen na 127.0.0.1),
     // ať se uživatel dostane rovnou ke správě poskytovatelů – jako po `omniroute setup` bez hesla.
     // Vypnout rozbité no-auth poskytovatele (Cloudflare/DDG chtějí Playwright, UncloseAI zavřelo veřejnou betu).
@@ -1374,12 +1378,14 @@ class OmniRoute {
     // stejný model u různých poskytovatelů: „nvidia/nemotron-3-ultra-550b-a55b:free“ = „nemotron-3-ultra-550b-a55b“
     const fam = (x) => String(x.id).toLowerCase().split('/').pop().replace(/:[a-z-]+$/, '');
     const out = []; const provs = new Set(); const fams = new Set();
+    // Gemini má limity na model, ne na účet: druhý Flash-Lite je nejlepší náhradník, když první vyčerpá tokeny za minutu
+    const lane = (x) => (x.provider === 'gemini' && /flash-lite/i.test(String(x.id)) ? x.ref : x.provider);
     const pick = (list, max, reliableOnly = false) => {
       for (const [reliable, newModel] of reliableOnly ? [[true, true], [true, false]] : [[true, true], [true, false], [false, true], [false, false]]) {
         for (const x of list) {
           if (out.length >= max) return;
-          if (provs.has(x.provider) || bad(x) === reliable || (newModel && fams.has(fam(x)))) continue;
-          provs.add(x.provider); fams.add(fam(x)); out.push(x.ref);
+          if (provs.has(lane(x)) || bad(x) === reliable || (newModel && fams.has(fam(x)))) continue;
+          provs.add(x.provider); provs.add(lane(x)); fams.add(fam(x)); out.push(x.ref);
         }
       }
     };

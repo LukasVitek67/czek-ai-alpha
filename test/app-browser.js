@@ -89,6 +89,16 @@ const PAGE = '<!doctype html><title>Panel test</title><h1>Ahoj z testu</h1><butt
     await wait(800);
     st = await api('status');
     assert.match(st.text, /panel: shown/, 'tlačítko panel znovu otevře');
+    // Web AI v nastavení: agent dostane nástroj web_ai sám po zavření nastavení (dřív až po ručním restartu okna), po vypnutí o něj přijde
+    const until = async (fn, why, n = 120) => { for (let i = 0; i < n; i++) { const v = await Promise.resolve(fn()).catch(() => null); if (v && !v.err) return v; await wait(700); } throw new Error('nedočkal jsem se: ' + why); };
+    const sw = `document.querySelector('[data-czek-settings] [data-main] [role=switch]')`;
+    for (const want of [true, false]) {
+      await until(() => evAt(OC, '!!window.__czekOpenSettings'), 'okno'); await evAt(OC, 'window.__czekOpenSettings("webai"); 1'); await until(() => evAt(OC, `!!${sw}`), 'přepínač Web AI');
+      if ((await evAt(OC, `${sw}.getAttribute('aria-checked')`)) !== String(want)) await evAt(OC, `${sw}.click()`); await until(() => evAt(OC, `${sw}.getAttribute('aria-checked') === '${want}'`), 'přepnuto');
+      await wait(1500); await evAt(OC, `document.querySelector('[data-czek-settings] [data-back]').click()`);
+      await until(() => fetch(`http://${OC}/experimental/tool/ids?directory=${encodeURIComponent(proj)}`).then((r) => r.json()).then((l) => l.length > 5 && l.includes('web_ai') === want), want ? 'web_ai u agenta po zavření nastavení' : 'web_ai pryč po vypnutí');
+      console.log(want ? 'Web AI zapnuté: agent má web_ai po zavření nastavení' : 'Web AI vypnuté: agent ho nemá');
+    }
     const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|TypeError|ReferenceError|initBrowserDock/i.test(l));
     console.log('chyby v logu:', errs.length); for (const e of errs.slice(0, 8)) console.log('  ', e.slice(0, 300));
     assert.deepStrictEqual(errs, [], 'žádné chyby v logu');

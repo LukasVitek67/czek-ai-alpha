@@ -1848,10 +1848,22 @@ function initVscodeInsert() {
   };
   ipcRenderer.on('vscode:insert', (_e, d) => {
     if (!d || typeof d.text !== 'string') return;
-    if (insert(d)) return;
+    // Stránka, která se teprve dokresluje, pole zprávy vymění a vložený text zmizí → vložit znovu, dokud uživatel na nic nesáhl
+    let touched = false; const touch = (e) => { if (e.isTrusted) touched = true; }, kinds = ['keydown', 'pointerdown'];
+    const put = () => {
+      if (!insert(d)) return false;
+      for (const k of kinds) window.addEventListener(k, touch, true);
+      for (const ms of [500, 1200, 2500, 4500]) setTimeout(() => {
+        const box = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]');
+        if (!touched && box && !(box.isContentEditable ? box.innerText : box.value || '').trim()) insert(d);
+        if (ms === 4500) for (const k of kinds) window.removeEventListener(k, touch, true);
+      }, ms);
+      return true;
+    };
+    if (put()) return;
     if (waiting) clearInterval(waiting.timer);
     const until = Date.now() + 60000;
-    waiting = { d, timer: setInterval(() => { if (insert(waiting.d) || Date.now() > until) { clearInterval(waiting.timer); waiting = null; } }, 300) };
+    waiting = { put, timer: setInterval(() => { if (waiting.put() || Date.now() > until) { clearInterval(waiting.timer); waiting = null; } }, 300) };
   });
 }
 

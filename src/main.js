@@ -1345,6 +1345,7 @@ setInterval(async () => {
   ocWatchBusy = true;
   const resetProbeState = () => { ocBlankSince = 0; ocLoadSince = 0; ocNoReplySince = 0; ocHealthySince = 0; ocFrozenStreak = 0; };
   try {
+    if (!settings) return; // appka teprve startuje (čeká třeba na ukončení staré verze), nastavení ještě nejsou
     if (quitting || settings.ocAutoRecover === false || !ocWin || ocWin.isDestroyed()) {
       ocWatchLog('guard', quitting ? 'app končí' : (settings.ocAutoRecover === false ? 'ocAutoRecover=false' : (!ocWin ? 'bez okna' : 'okno zničeno')));
       resetProbeState();

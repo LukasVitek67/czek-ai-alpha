@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 18:46.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 18:49.
 
 **197 funkcí:** ok 134, omezeně 8, zčásti 6, chyba 3, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -150,7 +150,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | G1 | ChatGPT na webu | omezeně | 2/2 testů; chybějící přihlášení pozná za 1 s (dřív 127 s čekání); odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
 | G2 | DeepSeek na webu | omezeně | 2/2 testů; přihlašovací stránku pozná za 4 s; odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
 | G3 | Kimi na webu | omezeně | 2/2 testů; chybějící přihlášení pozná za 8 s (dřív 131 s čekání); odpověď vyžaduje účet uživatele | 2026-12-25 15:24 |
-| G4 | Fronta, přihlášení a vyzkoušení služeb | chyba | 2/3 testů; neprošlo: app-webai | 2026-12-25 18:34 |
+| G4 | Fronta, přihlášení a vyzkoušení služeb | chyba | 2/3 testů; neprošlo: app-webai | 2026-12-25 18:48 |
 | G5 | Nástroj web_ai pro agenta a web AI v závodě modelů | ok | 3/3 testů | 2026-12-25 15:18 |
 | G6 | Brainstorm: silný model poradí slabšímu | ok | 3/3 testů | 2026-12-25 15:51 |
 
@@ -172,8 +172,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H12 | Proud odpovědi a chyby z OmniRoute | ok | 3/3 testů | 2026-12-25 15:03 |
 | H13 | Pořadí modelů podle druhu práce | ok | 1/1 testů | 2026-12-25 15:03 |
 | H14 | Ověřené modely z měření | ok | 2/2 testů | 2026-12-25 15:03 |
-| H15 | Záložní proxy bez OmniRoute | ok | 5/5 testů | 2026-12-25 15:19 |
-| H16 | Free modely OpenCode Zen | ok | 2/2 testů | 2026-12-25 15:19 |
+| H15 | Záložní proxy bez OmniRoute | ok | 5/5 testů | 2026-12-25 18:46 |
+| H16 | Free modely OpenCode Zen | ok | 2/2 testů | 2026-12-25 18:47 |
 | H17 | Víc úprav jedním voláním (edit_many) | ok | 1/1 testů | 2026-12-25 15:03 |
 | H18 | Celá historie pro Gemini | ok | 1/1 testů | 2026-12-25 15:03 |
 | H19 | Předchozí úvahy a míra přemýšlení | ok | 2/2 testů | 2026-12-25 15:20 |
@@ -202,7 +202,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I13 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-25 15:25 |
 | I14 | design: plátno FigCraft | ok | 6/6 testů | 2026-12-25 18:29 |
 | I15 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2026-12-25 15:26 |
-| I16 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-25 15:26 |
+| I16 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-25 18:46 |
 | I17 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2026-12-25 15:06 |
 | I18 | REA: zpětná analýza programů | ok | 1/1 testů | 2026-12-25 15:06 |
 
@@ -263,5 +263,5 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| M1 | Rozšíření pro VS Code a webový most | chyba | 1/2 testů; neprošlo: app-vscode-bridge | 2026-12-25 18:38 |
+| M1 | Rozšíření pro VS Code a webový most | chyba | 1/2 testů; neprošlo: app-vscode-bridge | 2026-12-25 18:49 |
 | M2 | Měření agenta a celé testy najednou | ok | 2/2 testů; 25. 12.: 7 webů skutečnými modely, vzhled 123 ze 126 bodů | 2026-12-25 18:29 |

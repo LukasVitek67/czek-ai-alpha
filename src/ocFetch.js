@@ -55,6 +55,7 @@ async function ocFetch(ses, req) {
     if (res.status === 499 && !stop.signal.aborted && onBroken && Date.now() - brokenAt > 20000) { brokenAt = Date.now(); onBroken(req.url); }
     if (!res.body) { end(); return res; }
     const reader = res.body.getReader();
+    if (data) stop.signal.addEventListener('abort', () => { reader.cancel().catch(() => {}); }, { once: true }); // hotová odpověď, kterou nikdo nedočte, nesmí držet spojení
     const body = new ReadableStream({
       async pull(c) {
         try {

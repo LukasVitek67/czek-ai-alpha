@@ -138,7 +138,7 @@ export const CzekGuard = async (ctx, options) => {
       if (!bad.length) { oneFile(); return; }
       if (sig === w.last) { oneFile(); glog('webcheck-stop', `relace ${id}: stejné chyby i po opravě → dál nevyzývám`, { session: id }); return; }
       w.last = sig; w.rounds++;
-      const text = webText(r.pages, w.rounds);
+      const text = webText(r.pages, w.rounds); skipReview(id); // opravy podle téhle kontroly už další kontrolu nespustí
       remember(id, text);
       await sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], ...(la.providerID && la.modelID ? { model: { providerID: la.providerID, modelID: la.modelID } } : {}), ...(la.agent ? { agent: la.agent } : {}) } });
     } catch (e) { glog('webcheck-error', `kontrola webu relace ${id} selhala: ${e?.message || e}`, { session: id }); } finally { w.running = false; }
@@ -327,6 +327,7 @@ export const CzekGuard = async (ctx, options) => {
   const extrasSeen = new Map(); // sessionID → naposledy zalogovaná kombinace
   // Kontrola proti zadání (review.mjs): jednou na zadání, ne u podagenta (jeho výsledek posoudí nadřízená relace)
   const REVIEW = opts.review !== false && process.env.CZEK_FINISH_REVIEW !== '0';
+  const skipReview = (id) => { const a = askOf.get(id); if (a && !a.reviewed) a.reviewed = { writes: a.writes?.size || 0, calls: a.calls?.size || 0 }; };
   const finishReview = async (id, la, ask, see) => {
     if (!la?.providerID || !la.modelID) return false;
     const request = webTurn.get(id)?.text || userSaid.get(id) || '';
@@ -1107,8 +1108,8 @@ export const CzekGuard = async (ctx, options) => {
               const see = desk && tools.browser ? desk.turn.due(id, ctx?.directory) : '';
               if (ask?.reviewed) glog('review-result', `relace ${id}: po kontrole proti zadání ${(ask.writes?.size || 0) - ask.reviewed.writes} úprav`, { session: id, writes: (ask.writes?.size || 0) - ask.reviewed.writes, calls: (ask.calls?.size || 0) - ask.reviewed.calls });
               const review = text != null && REVIEW && reviewDue(ask);
-              if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) autoContinue(id, { ...la, deskText: see }, 'desktop'); else finishWeb(id, la); } });
-              else if (see) autoContinue(id, { ...la, deskText: see }, 'desktop'); else finishWeb(id, la);
+              if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishWeb(id, la); } });
+              else if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishWeb(id, la);
             }
           }
           // Falešné přetečení (IT 12): kompresi guard podstoupil, ale syntetickou zprávu „media attachments“

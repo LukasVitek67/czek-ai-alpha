@@ -463,7 +463,7 @@ Stav v paměti proxy: `stats` (`src/race.js:487` «const stats = { races: 0»), 
 | HEDGE_DEFAULT_MS | 3000 | ms | odstup, když je vypnuto studené párování (`COLDPAR=0`) | `src/race.js:198` «const HEDGE_DEFAULT_MS = 3000;» |
 | HEDGE_MIN_MS | 2000 | ms | nejmenší odstup druhého závodníka | `src/race.js:199` «const HEDGE_MIN_MS = 2000;» |
 | HEDGE_MAX_MS | 6000 | ms | největší odstup druhého závodníka | `src/race.js:200` «const HEDGE_MAX_MS = 6000;» |
-| qualityHeadStartMs (výchozí) | 1500 | ms | odstup závodníků u kvalitního režimu (`qualityFirst`/`preferHead`) | `src/race.js:1249` «const hedge = n >= 2 ? (preferHead» |
+| qualityHeadStartMs (výchozí) | 1500 | ms | odstup závodníků u kvalitního režimu (`qualityFirst`/`preferHead`) | `src/race.js:1249` «const hedge = n >= 2 ? (kept ?» |
 | ESCALATE_MS | 4000 | ms | po této době bez odpovědi přibude náhradník | `src/race.js:209` «const ESCALATE_MS = 4000;» |
 | ESCALATE_MAX | 3 | tahy | nejvýš přidaných náhradníků | `src/race.js:210` «const ESCALATE_MAX = 3;» |
 | WAVE2_N_DEFAULT | 6 | modely | počet modelů druhé vlny | `src/race.js:219` «const WAVE2_N_DEFAULT = 6;» |

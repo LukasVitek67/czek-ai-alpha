@@ -4383,6 +4383,7 @@ app.whenReady().then(async () => {
       } catch (e) { logLine('[cleanup] chyba', e.message); }
     }, 30000);
   }
+  setTimeout(() => { require('./cleanup').cleanBrowserProfiles().then((r) => { if (r.removed.length) logLine('[cleanup] smazány staré profily skrytého prohlížeče:', r.removed.length); }, () => {}); }, 60000).unref?.();
   // Diagnostika: otevřít okna tak, jak to dělá menu okna OpenCode (jen se ZDARMA_DEBUG_OPEN).
   if (process.env.ZDARMA_DEBUG_OPEN) {
     setTimeout(() => { logLine('[debug] open', process.env.ZDARMA_DEBUG_OPEN); if (/skills/.test(process.env.ZDARMA_DEBUG_OPEN)) openSkillsWindow(); if (/settings/.test(process.env.ZDARMA_DEBUG_OPEN)) openZdarma('settings');

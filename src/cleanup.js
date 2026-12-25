@@ -104,4 +104,16 @@ function cleanStaleSnapshotLocks({ dirs, minAgeMs = 5 * 60e3, now = Date.now() }
   return { removed };
 }
 
-module.exports = { cleanStaleUnpacks, cleanStaleSnapshotLocks, isZdarmaUnpack };
+/** Profily skrytého prohlížeče a zkoušených appek (6–18 MB každý), které po pádu nebo viselém procesu zůstaly v dočasné složce. */
+async function cleanBrowserProfiles({ tmp = os.tmpdir(), minAgeMs = 24 * 3600e3, now = Date.now() } = {}) {
+  const removed = []; let names = [];
+  try { names = await fs.promises.readdir(tmp); } catch { return { removed }; }
+  for (const n of names) {
+    if (!/^czek-(?:web|app|clone)-[A-Za-z0-9]{6}$/.test(n)) continue;
+    const dir = path.join(tmp, n);
+    try { const st = await fs.promises.lstat(dir); if (!st.isDirectory() || now - st.mtimeMs < minAgeMs) continue; await fs.promises.rm(dir, { recursive: true, force: true }); removed.push(n); } catch { /* drží ho ještě proces: příště */ }
+  }
+  return { removed };
+}
+
+module.exports = { cleanBrowserProfiles, cleanStaleUnpacks, cleanStaleSnapshotLocks, isZdarmaUnpack };

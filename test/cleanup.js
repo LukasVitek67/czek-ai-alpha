@@ -46,3 +46,13 @@ setTimeout(() => {
   if (child) child.kill();
   setTimeout(() => fs.rmSync(tmp, { recursive: true, force: true }), 1000);
 }, 1500);
+
+// profily skrytého prohlížeče: jen naše, jen starší než den
+(async () => {
+  const t2 = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cisteni-')), old = new Date(Date.now() - 30 * 3600e3);
+  for (const n of ['czek-web-AbC123', 'czek-app-q1w2e3', 'czek-clone-zzzzzz', 'czek-web-Novy01', 'czek-web-cache', 'jina-slozka']) { fs.mkdirSync(path.join(t2, n)); fs.writeFileSync(path.join(t2, n, 'a'), 'x'); if (n !== 'czek-web-Novy01') fs.utimesSync(path.join(t2, n), old, old); }
+  const r = await require('../src/cleanup').cleanBrowserProfiles({ tmp: t2 });
+  assert.deepStrictEqual(r.removed.sort(), ['czek-app-q1w2e3', 'czek-clone-zzzzzz', 'czek-web-AbC123']);
+  assert.deepStrictEqual(fs.readdirSync(t2).sort(), ['czek-web-Novy01', 'czek-web-cache', 'jina-slozka']);
+  fs.rmSync(t2, { recursive: true, force: true }); console.log('cleanup profilů OK');
+})().catch((e) => { console.error(e); process.exitCode = 1; });

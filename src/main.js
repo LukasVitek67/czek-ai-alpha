@@ -2049,7 +2049,8 @@ async function createOpencodeWindow() {
   // ZDARMA_OC_PORT jen pro testy (ať se nepřipojí k OpenCode, které má uživatel zrovna otevřené)
   // IT 52: 2. start (warm cache) — plugin warm-startuje katalog z diskové cache, čekat na /v1/models není
   // třeba; waitOmniCatalog tu zdržoval okno ~3 s. 1. start (bez cache) čeká jako dřív.
-  if (omni?.ready && !opencode.omniPluginCacheExists()) await waitOmniCatalog();
+  // seznam od jiné adresy nebo klíče plugin zahodí → neplatí jako uložený, jinak by se okno otevřelo bez tierů
+  if (omni?.ready && !opencode.omniPluginCacheExists(raceUrl || omni.url, omni.apiKey || savedOmniKey())) await waitOmniCatalog();
   else if (omni?.ready) logLine('[omniroute] waitOmniCatalog vynechán — plugin má diskovou cache katalogu');
   const firstTrust = settings.trustedFolders === undefined; if (firstTrust) folderTrust.seed([settings.lastCwd, ...(settings.recentCwds || [])].filter((d) => d && isDir(d)));
   // server startuje ve složce, kterou hned načte → nepovolená počká na odpověď v okně

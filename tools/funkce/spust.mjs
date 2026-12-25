@@ -24,7 +24,10 @@ async function run(t) {
 }
 // celá appka a skutečné OpenCode berou hodně paměti: appka po jedné, OpenCode po dvou, ostatní souběžně
 const miss = want.filter((t) => !file(t)); if (miss.length) { console.error('neznámý test: ' + miss.join(' ')); process.exit(2); }
+// Test nesmí sáhnout na skutečný profil: uložený seznam modelů uživatele musí i potom patřit jeho appce (25. 12. 2026 ho přepsalo měření a appka pak startovala bez modelů)
+const owner = () => { try { return JSON.parse(fs.readFileSync(path.join(os.homedir(), '.local/share/opencode/plugins/omniroute-opencode-omniroute.json'), 'utf8')).identityFingerprint || ''; } catch { return ''; } }, mine = owner();
 let good = 0; const pool = async (list, n) => { const q = [...list]; await Promise.all(Array.from({ length: n }, async () => { for (let t; (t = q.shift());) if (await run(t)) good++; })); };
 const app = want.filter((t) => t.startsWith('app-')), oc = want.filter((t) => t.startsWith('oc-')), rest = want.filter((t) => !app.includes(t) && !oc.includes(t));
 await pool(rest, par); await pool(oc, Math.min(par, 2)); await pool(app, 1);
-console.log(`hotovo: ${good} z ${want.length} prošlo, výpisy v ${logs}`); process.exit(good === want.length ? 0 : 1);
+const touched = owner() !== mine; if (touched) console.log('POZOR: některý test přepsal seznam modelů ve skutečném profilu (~/.local/share/opencode/plugins)');
+console.log(`hotovo: ${good} z ${want.length} prošlo, výpisy v ${logs}`); process.exit(good === want.length && !touched ? 0 : 1);

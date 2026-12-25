@@ -451,7 +451,7 @@ Patch czek-ai automatickou synchronizaci neruší. Tik obnoví jen cache pluginu
 
 ### 9.3 Čekání na katalog v czek-ai (main.js)
 
-Na straně czek-ai `waitOmniCatalog` (`src/main.js:1745`) čeká, až `/v1/models` vrátí aspoň jeden model: smyčka až 60 s (`src/main.js:1759`), každé dotazování s `AbortSignal.timeout(10000)` (`src/main.js:1761`), mezi pokusy pauza 2 s (`src/main.js:1767`). Čekání se přeskočí jen při nule povolených poskytovatelů (`src/blankRecovery.js:197` «return enabledProviders > 0;»); počítají se `PROVIDERS` a vlastní poskytovatelé s `id` a `baseUrl`, u kterých `enabled !== false` (`src/main.js:1750`). Vrací `true` po prvním neprázdném seznamu, `false` po 60 s nebo při přeskočení. Volá ji jen otevírání okna OpenCode, když je OmniRoute připravený a disková cache pluginu neexistuje (`src/main.js:2052` «!opencode.omniPluginCacheExists()) await waitOmniCatalog();»).
+Na straně czek-ai `waitOmniCatalog` (`src/main.js:1745`) čeká, až `/v1/models` vrátí aspoň jeden model: smyčka až 60 s (`src/main.js:1759`), každé dotazování s `AbortSignal.timeout(10000)` (`src/main.js:1761`), mezi pokusy pauza 2 s (`src/main.js:1767`). Čekání se přeskočí jen při nule povolených poskytovatelů (`src/blankRecovery.js:197` «return enabledProviders > 0;»); počítají se `PROVIDERS` a vlastní poskytovatelé s `id` a `baseUrl`, u kterých `enabled !== false` (`src/main.js:1750`). Vrací `true` po prvním neprázdném seznamu, `false` po 60 s nebo při přeskočení. Volá ji jen otevírání okna OpenCode, když je OmniRoute připravený a disková cache pluginu neexistuje (`src/main.js:2053` «omni.apiKey || savedOmniKey())) await waitOmniCatalog();»).
 
 ---
 

@@ -220,7 +220,8 @@ function initActive() {
 // a model“, i když nebylo z čeho vybírat. Teď počká pod polem s vysvětlením a odešle se sama; úprava textu nebo odchod čekání zruší.
 function initSendWhenReady() {
   const box = () => document.querySelector('[data-component="prompt-input"]') || document.querySelector('form [contenteditable="true"]');
-  const ready = () => !!document.querySelector('[data-action="prompt-model"]'), text = () => (box()?.innerText || '').trim();
+  // <div data-action="prompt-model"> = zatím jen výchozí modely OpenCode, tiery teprve přijdou → nejvýš 45 s počkat, ať zpráva nejde na slabší model
+  const born = Date.now(), ready = () => !!document.querySelector('button[data-action="prompt-model"]') || (!!document.querySelector('[data-action="prompt-model"]') && Date.now() - Math.max(born, wait?.since || 0) > 45000), text = () => (box()?.innerText || '').trim();
   let wait = null;
   const stop = () => { if (!wait) return; clearInterval(wait.timer); wait.note.remove(); wait = null; };
   const hold = (e) => {
@@ -231,7 +232,7 @@ function initSendWhenReady() {
     const note = el('div', 'czek-wait', T('oc.waitModels')); note.setAttribute('role', 'status'); note.setAttribute('data-czek-wait', '');
     form.parentElement.after(note);
     const at = location.pathname, sent = text(), until = Date.now() + 3 * 60000;
-    wait = { note, timer: setInterval(() => {
+    wait = { note, since: 0, timer: setInterval(() => {
       if (location.pathname !== at || text() !== sent) return stop();
       if (Date.now() > until) { note.textContent = T('oc.waitModelsLong'); clearInterval(wait.timer); setTimeout(stop, 20000); return; }
       if (!ready()) return;

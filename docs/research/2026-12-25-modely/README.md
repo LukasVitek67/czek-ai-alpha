@@ -19,3 +19,24 @@ Každý model sám, stejné zadání, stejný agent: `BENCH_FIXTURE=repo|feature
 - **Gemini Flash-Lite** narazí na 250 000 tokenů za minutu; s 25–40 tisíci na krok to je 6–10 kroků za minutu. Každý ušetřený krok je znát.
 - **Jedna úprava na krok:** Flash-Lite a Lightning posílaly každou úpravu zvlášť, až 9 zbytečných kroků na úlohu. Proto `edit_many` (`src/editMany.js`).
 - **Opakované čtení:** popis nástroje `edit` tvrdil, že bez předchozího `read` úprava selže. V OpenCode 1.19 to neplatí. Flash-Lite kvůli tomu četl pět souborů podruhé.
+
+## Celá appka v režimu Max
+
+Stejné tři úlohy, model si vybírá appka (závod přes OmniRoute, všechny klíče, sítě a limity toho dne). Stará verze = 0.15.137.
+
+| Úloha | stará verze | nová verze |
+|---|---|---|
+| repo (29 testů) | 27/29 za 208 s, 28/29 za 184 s, 22/29 a vypršel čas (422 s) | 29/29 za 75, 81 a 119 s |
+| feature (15 testů) | 15/15 za 129 a 170 s | 15/15 za 57 a 65 s |
+| bugfix (8 testů) | 8/8 za 81 s, 256 s | 8/8 za 22 a 31 s |
+
+Kroky na úlohu: repo 31–55 → 21–26, feature 23 → 11–13. Několik běhů na úlohu je málo na přesná procenta a volné modely se během dne mění; rozdíl je ale ve všech úlohách stejným směrem a obě poslední řady běžely těsně po sobě.
+
+Co běhy zdržovalo (záznam závodu a volání OmniRoute, krok po kroku):
+
+- **Závod zahazoval rozdělanou práci.** Gemini pošle volání nástroje až celé, takže psaní několika souborů vypadá 10–30 s jen jako přemýšlení. Krok pak dostal slabší model, i když měl Gemini napsaných 17 000 tokenů. Teď závod na ověřený model, který se ozývá, počká (`WORK_GAP_MS` v `src/race.js`).
+- **Skryté čekání v OmniRoute.** Odmítnutý dotaz (limit za minutu) drželo spojení až 90 s a zkoušelo se to potichu znovu. Závod viděl mlčící model a čekal: jeden krok 62 s. Vypnuto (`waitForCooldown`), odmítnutí dojde hned.
+- **Druhý Flash-Lite se nenabízel**, i když má u Googlu vlastní limit: vybíral se jeden model na poskytovatele.
+- **Gemini neviděl část historie.** OmniRoute z ní vynechá volání bez podpisu: druhé a další v kroku, rozepsané úpravy z `edit_many` a všechno, co udělal jiný model. Na zachyceném dotazu poslal 3.1 Flash-Lite hotové úpravy znovu v 7 z 9 pokusů, po opravě v 0 ze 7. Který z předchozích příkazů dopadl nejlépe, nevěděl ani jednou ze 6, po opravě vždycky.
+- **Smyčka v odpovědi.** Codestral psal 160 s dokola stejné ukázky kódu (84 000 znaků). Hlídač znal jen opakování do 80 znaků, teď pozná i dlouhý blok, tuhle smyčku po 6 000 znacích. Na 3 083 běžných souborech žádný planý poplach.
+- **„Oprav chybu“ vedly neměřené modely.** Obor kód se řadil podle jednorázových testů algoritmů, ve kterých jsou Flash-Lite a qwen4 slabé, a první místa měly modely, které skoro neodpovídají.

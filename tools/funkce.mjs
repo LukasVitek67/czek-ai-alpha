@@ -10,7 +10,7 @@ import { OBLASTI } from './funkce/seznam.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => path.join(ROOT, ...p);
 const DATA = at('tools/funkce/vysledky.json'), words = (s) => String(s || '').split(/\s+/).filter(Boolean);
 const db = fs.existsSync(DATA) ? JSON.parse(fs.readFileSync(DATA, 'utf8')) : { testy: {}, zive: {} };
-const save = () => fs.writeFileSync(DATA, JSON.stringify({ testy: Object.fromEntries(Object.entries(db.testy).sort()), zive: Object.fromEntries(Object.entries(db.zive).sort()) }, null, 1) + '\n');
+const save = () => { fs.writeFileSync(DATA + '.tmp', JSON.stringify({ testy: Object.fromEntries(Object.entries(db.testy).sort()), zive: Object.fromEntries(Object.entries(db.zive).sort()) }, null, 1) + '\n'); fs.renameSync(DATA + '.tmp', DATA); };
 const now = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
 const version = JSON.parse(fs.readFileSync(at('package.json'), 'utf8')).version;
 
@@ -55,4 +55,4 @@ for (const [a, area] of OBLASTI) {
 out[out.indexOf('@@')] = `**${items.length} funkcí:** ` + ['ok', 'omezeně', 'zčásti', 'chyba', 'nelze', 'neověřeno'].filter((k) => sum[k]).map((k) => `${k} ${sum[k]}`).join(', ') + '. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.';
 fs.writeFileSync(at('docs/FUNKCE.md'), out.join('\n'));
 console.log(`${items.length} funkcí · ` + Object.entries(sum).map(([k, v]) => `${k} ${v}`).join(' · ') + (bad ? ` · NEZAŘAZENO ${bad}` : ' · vše zařazené'));
-if (bad) process.exit(1);
+if (bad && !cmd) process.exit(1); // zápis výsledku kvůli díře v seznamu neselže

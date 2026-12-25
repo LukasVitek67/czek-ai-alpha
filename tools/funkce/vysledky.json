@@ -174,6 +174,12 @@
    "kdy": "2026-12-25 14:46",
    "verze": "0.15.139"
   },
+  "gemini-sig": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
   "guard-rg": {
    "ok": true,
    "s": 0,
@@ -270,6 +276,18 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "oc-poison": {
+   "ok": true,
+   "s": 45,
+   "kdy": "2026-12-25 15:02",
+   "verze": "0.15.139"
+  },
+  "oc-restart-port": {
+   "ok": true,
+   "s": 20,
+   "kdy": "2026-12-25 15:02",
+   "verze": "0.15.139"
+  },
   "ocpatch": {
    "ok": true,
    "s": 0,
@@ -282,10 +300,88 @@
    "kdy": "2026-12-25 14:44",
    "verze": "0.15.139"
   },
+  "omni-cooldowns": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-dead": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-flaky": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-hang-memo": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-limit-recover": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-limited": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-native-models": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-offline-wake": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:00",
+   "verze": "0.15.139"
+  },
+  "omni-pause-live": {
+   "ok": true,
+   "s": 53,
+   "kdy": "2026-12-25 14:53",
+   "verze": "0.15.139"
+  },
+  "omni-pause-persist": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
   "omni-probe-400": {
    "ok": true,
    "s": 11,
    "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omni-probe-429": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:53",
+   "verze": "0.15.139"
+  },
+  "omni-probe-empty": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:53",
+   "verze": "0.15.139"
+  },
+  "omni-probe-free-quota": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:53",
    "verze": "0.15.139"
   },
   "omni-probe-gate": {
@@ -306,16 +402,70 @@
    "kdy": "2026-12-25 14:44",
    "verze": "0.15.139"
   },
+  "omni-probe-restart": {
+   "ok": false,
+   "s": 400,
+   "kdy": "2026-12-25 15:00",
+   "verze": "0.15.139"
+  },
+  "omni-probe-shared": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:00",
+   "verze": "0.15.139"
+  },
   "omni-probe-slowpass": {
    "ok": true,
    "s": 143,
    "kdy": "2026-12-25 14:44",
    "verze": "0.15.139"
   },
+  "omni-rebalance": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
   "omni-restart": {
    "ok": true,
    "s": 63,
    "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omni-stream": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 15:00",
+   "verze": "0.15.139"
+  },
+  "omni-stream-error": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:00",
+   "verze": "0.15.139"
+  },
+  "omni-sync-parallel": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-sync-skip": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-timeout": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
+  "omni-warmhold": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
    "verze": "0.15.139"
   },
   "omniroute-live": {
@@ -438,6 +588,12 @@
    "kdy": "2026-12-25 14:49",
    "verze": "0.15.139"
   },
+  "race-free-quota": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
   "race-gracewarm": {
    "ok": true,
    "s": 5,
@@ -450,10 +606,22 @@
    "kdy": "2026-12-25 14:47",
    "verze": "0.15.139"
   },
+  "race-hf402": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
   "race-keys": {
    "ok": true,
    "s": 3,
    "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "race-mute": {
+   "ok": true,
+   "s": 27,
+   "kdy": "2026-12-25 14:49",
    "verze": "0.15.139"
   },
   "race-nalezy": {
@@ -462,10 +630,22 @@
    "kdy": "2026-12-25 14:48",
    "verze": "0.15.139"
   },
+  "race-noreason": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
   "race-quality-first": {
    "ok": true,
    "s": 4,
    "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-quota": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
    "verze": "0.15.139"
   },
   "race-rescue": {
@@ -492,10 +672,22 @@
    "kdy": "2026-12-25 14:49",
    "verze": "0.15.139"
   },
+  "race-sse-framing": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:50",
+   "verze": "0.15.139"
+  },
   "race-sticky": {
    "ok": true,
    "s": 3,
    "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-tooltext": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 14:50",
    "verze": "0.15.139"
   },
   "race-ttft": {
@@ -520,6 +712,12 @@
    "ok": true,
    "s": 4,
    "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "race-working": {
+   "ok": true,
+   "s": 15,
+   "kdy": "2026-12-25 14:49",
    "verze": "0.15.139"
   },
   "registry-cache": {
@@ -698,6 +896,18 @@
   }
  },
  "zive": {
+  "A1": {
+   "stav": "ok",
+   "pozn": "0.15.139 sestavena, obsah bez klíčů, okno i monitor ze sestavené exe, SHA-256 na GitHubu sedí",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "A10": {
+   "stav": "ok",
+   "pozn": "na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
   "poskytovatel:agnes": {
    "stav": "nelze",
    "pozn": "bez klíče neověřeno, služba odpovídá (401)",
@@ -1008,6 +1218,66 @@
    "stav": "ok",
    "pozn": "3 modelů; glm-4.7-flash zavolal nástroj za 5.1 s",
    "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "postup:architecture": {
+   "stav": "ok",
+   "pozn": "3/3 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:backend": {
+   "stav": "ok",
+   "pozn": "6/6 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:bugfix": {
+   "stav": "ok",
+   "pozn": "5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:game-3d": {
+   "stav": "ok",
+   "pozn": "7/7 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:general": {
+   "stav": "ok",
+   "pozn": "bez pevného plánu, postup se vybírá podle zprávy (auto-workflow)",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:refactor": {
+   "stav": "ok",
+   "pozn": "5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:school": {
+   "stav": "ok",
+   "pozn": "4/4 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:ui-design": {
+   "stav": "ok",
+   "pozn": "8/9 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:web-app": {
+   "stav": "ok",
+   "pozn": "12/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
+   "verze": "0.15.139"
+  },
+  "postup:web-design": {
+   "stav": "ok",
+   "pozn": "11/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode",
+   "kdy": "2026-12-25 14:52",
    "verze": "0.15.139"
   }
  }

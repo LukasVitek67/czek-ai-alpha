@@ -13,7 +13,7 @@ export const OBLASTI = [
     ['Instalace Gitu, Node.js a OmniRoute na pozadí', 'installer.js', 'installer-tools rename-retry'],
     ['Nástroj ripgrep pro hledání v projektu', 'guard/search.mjs', 'ripgrep-install guard-rg'],
     ['Najití a oprava OpenCode, čistý profil', 'opencode.js', 'opencode-bin oc-config-repair oc-lean electron-args'],
-    ['Server OpenCode: spuštění, vlastnictví, ukončení', 'opencodeServer.js', 'opencode-server-ownership oc-blob-start oc-asks-busy oc-restart-port', 'opencode:open'],
+    ['Server OpenCode: spuštění, vlastnictví, ukončení', 'opencodeServer.js', 'opencode-server-ownership oc-blob-start oc-asks-busy oc-restart-port oc-poison', 'opencode:open'],
     ['Rychlý start okna bez čekání na modely', 'main.js', 'app-fast-start app-start-time first-byte'],
     ['Složka pro třídu (instalace bez internetu)', 'installer.js', 'class-cache'],
     ['Přechod na novější exe z plochy', 'upgrade.js', 'upgrade', 'app:upgrade'],
@@ -49,7 +49,7 @@ export const OBLASTI = [
     ['Starší okno se seznamem relací a vlastním agentem', 'agent.js tools.js llm.js', 'run coerce agent-outcap agent-provider-disabled outcap tools-grep-path tools-read-file-lines cdp-console app-cdp', 'agent:* sessions:*'],
   ]],
   ['C', 'Nastavení a průvodce', [
-    ['Nastavení přes celé okno: všechny stránky, přepínače a tlačítka', 'ocSettings.js panelMain.js', 'app-settings app-klik', 'settings:get settings:set oc:openSettings'],
+    ['Nastavení přes celé okno: všechny stránky, přepínače a tlačítka', 'ocSettings.js panelMain.js', 'app-settings app-klik app-okna', 'settings:get settings:set oc:openSettings'],
     ['Průvodce klíči', 'wizard.js', 'wizard wizard-paste wizard-links wizard-smoke wizard-step-result app-wizard app-wizard-menu', 'wizard:smoke'],
     ['Vyzkoušet klíč a stav klíčů', 'panelMain.js', 'race-keys', 'provider:test keys:health'],
     ['Přehled využití (dnes, po limitu)', 'usage.js usageView.js', 'usage-view usage-flush app-settings'],

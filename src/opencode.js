@@ -144,13 +144,19 @@ const PLUGIN_PATCHES = () => [
   // uživatelem („already set by user“) a modely už nenačetl ani po obnovení složky. 24. 12. 2026: 1718 marných obnovení za
   // 4 hodiny, pomohl jen restart appky. Plugin teď pracuje s vlastní kopií.
   ['own-provider', '    const existingProviders = input2.provider;\n', '    /*czek-own-provider*/ if (input2.provider) input2.provider = { ...input2.provider };\n    const existingProviders = input2.provider;\n'],
+  // Ve startovní špičce OmniRoute odpoví na /v1/models jednou 503 a za vteřinu už normálně. Plugin se neptal znovu: složka zůstala
+  // jen s tiery a pro příští start se neuložilo nic (25. 12. 2026, app-models-restart)
+  ['models-retry', '            localRawModels = await fetcher(baseURL, apiKey, 3e4);\n', `            for (let try2 = 0; ; try2++) {
+              try { localRawModels = await fetcher(baseURL, apiKey, 3e4); break; } catch (e2) {
+                if (try2 >= 3 || !/ 50[234]\\b/.test(String(e2?.message))) throw e2;
+                await new Promise((r) => setTimeout(r, 700 * (try2 + 1)));
+              }
+            }
+`],
   // Uložený seznam modelů nepřepsat horším: když OmniRoute zrovna neodpoví na combo, další start by neměl tiery zdarma-*
-  // Uloží se i jen jedna z částí: OmniRoute pod zátěží startu vrátí na /v1/models 503, ale tiery ano, a bez uloženého seznamu
-  // by příští start neměl z čeho číst (25. 12. 2026, app-models-restart)
   ['keep-snapshot', '    const file2 = diskSnapshotPath(providerId);\n    await mkdir(', () => `    const file2 = diskSnapshotPath(providerId);
-    const parts2 = [entry.rawModels, entry.rawCombos].map((l) => l?.length || 0);
-    if (!parts2[0] && !parts2[1]) return;
-    if (!parts2[0] || !parts2[1]) { try { const old2 = JSON.parse(await readFile(file2, "utf8")); if ((!parts2[0] && old2.rawModels?.length) || (!parts2[1] && old2.rawCombos?.length)) return; } catch {} }
+    if (!entry.rawModels?.length) return;
+    if (!entry.rawCombos?.length) { try { if (JSON.parse(await readFile(file2, "utf8")).rawCombos?.length) return; } catch {} }
     await mkdir(`],
 ];
 

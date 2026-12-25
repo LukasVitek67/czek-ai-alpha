@@ -82,7 +82,7 @@ export const OBLASTI = [
     ['Závod modelů: víc modelů na krok, vyhraje první dobrý', 'race.js', 'race race-cands race-hedge race-coldpar race-wave2 race-backfill race-ttft race-ttftswap race-gracewarm race-depth race-quality-first race-small race-effort race-scarce race-nalezy bench-race oc-race'],
     ['Věrnost vítězi, záchrana kroku a náhradníci', 'race.js', 'race-sticky race-rescue race-spare race-escalate race-mute race-working'],
     ['Paměť vyřazených modelů, limity a kredit', 'race.js', 'race-deadmem race-quota race-free-quota race-hf402 race-noreason race-tooltext race-sse-framing gemini-sig'],
-    ['OmniRoute: start, připojení klíčů, pořadí modelů', 'omniroute.js', 'omni-sync-skip omni-sync-parallel omni-native-models omni-rebalance omni-restart omni-async-spawn omni-warmhold app-omni-start omni-timeout repair-live-combos', 'omni:open'],
+    ['OmniRoute: start, připojení klíčů, pořadí modelů', 'omniroute.js', 'omni-sync-skip omni-sync-parallel omni-native-models omni-rebalance omni-restart omni-async-spawn omni-warmhold omni-models-retry app-omni-start omni-timeout repair-live-combos', 'omni:open'],
     ['Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu)', 'omniroute.js', 'omni-dead omni-flaky omni-limited omni-limit-recover omni-hang-memo omni-cooldowns omni-pause-persist omni-pause-live omni-probe-400 omni-probe-429 omni-probe-empty omni-probe-free-quota omni-probe-gate omni-probe-gate-safety omni-probe-pause omni-probe-restart omni-probe-shared omni-probe-slowpass omni-offline-wake'],
     ['Proud odpovědi a chyby z OmniRoute', 'omniroute.js', 'omni-stream omni-stream-error omni-reasoning-live'],
     ['Pořadí modelů podle druhu práce', 'modelSkills.js taskKind.js', 'model-skills'],

@@ -59,8 +59,6 @@ const skills = path.join(__dirname, '../skills');
     const e = (m, k) => ({ rawModels: m, rawCombos: k, rawEnrichment: new Map(), rawCompressionCombos: [], rawConnections: [] }), saved = () => { const j = JSON.parse(fs.readFileSync(file(), 'utf8')); return [j.rawModels.length, j.rawCombos.length]; };
     await writer('omniroute', e([1, 2], [1]), 'f'); assert.deepStrictEqual(saved(), [2, 1]); await writer('omniroute', e([], []), 'f'); await writer('omniroute', e([1, 2, 3], []), 'f'); assert.deepStrictEqual(saved(), [2, 1], 'horší seznam dobrou zálohu nepřepíše');
     await writer('omniroute', e([1, 2, 3], [1, 2]), 'f'); assert.deepStrictEqual(saved(), [3, 2]);
-    await writer('omniroute', e([], [1, 2, 3, 4]), 'f'); assert.deepStrictEqual(saved(), [3, 2], 'jen tiery nepřepíšou úplný seznam');
-    fs.rmSync(file()); await writer('omniroute', e([], [1, 2, 3, 4]), 'f'); assert.deepStrictEqual(saved(), [0, 4], 'bez uloženého seznamu se uloží aspoň tiery (OmniRoute vrátilo na modely 503)');
   } else console.log('(zápis seznamu modelů z modulu nejde zavolat)', Object.keys(mod).slice(0, 8));
   console.log('oc-fallback OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} });

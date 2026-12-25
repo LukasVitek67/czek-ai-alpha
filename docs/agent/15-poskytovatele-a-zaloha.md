@@ -532,12 +532,12 @@ Available tools (JSON Schema of parameters):
 Stav C (OmniRoute není připraven):
 
 1. Start: `startProxy` nastaví `proxy.server` a `proxy.port` (`src/main.js:1038`).
-2. `syncOpencodeConfig` zapíše přes `writeConfig` (`src/opencode.js:898`, `providerBlock`) do konfigurace provider `zdarma` s `baseURL = http://127.0.0.1:<proxy.port>/v1` a `apiKey = 'zdarma'` (`src/opencode.js:288–289`) a modely z `registry.list()` (`src/main.js:1576–1577`). Blok dále obsahuje `timeout: false`, `chunkTimeout: 600000`, položky tierlistů a sjednocených modelů, `auto` s kontextem 96 000 a výstupem 16 000 a jednotlivé modely jen s `onlyTiers === false` (`src/opencode.js:303` «timeout: false,», `src/opencode.js:309` «limit: { context: 96000, output: COMBO_OUTPUT }»).
+2. `syncOpencodeConfig` zapíše přes `writeConfig` (`src/opencode.js:898`, `providerBlock`) do konfigurace provider `zdarma` s `baseURL = http://127.0.0.1:<proxy.port>/v1` a `apiKey = 'zdarma'` (`src/opencode.js:288–289`) a modely z `registry.list()` (`src/main.js:1576–1577`). Blok dále obsahuje `timeout: false`, `chunkTimeout: 600000`, položky tierlistů a sjednocených modelů, `auto` s kontextem 96 000 a výstupem 16 000 a jednotlivé modely jen s `onlyTiers === false` (`src/opencode.js:309` «timeout: false,», `src/opencode.js:315` «limit: { context: 96000, output: COMBO_OUTPUT }»).
 3. OpenCode posílá `POST /v1/chat/completions` s `model` = tierlist (např. `zdarma-max`), `auto` nebo `provider/model`.
 4. `chatInner` (oddíl 4.4): `viaOmni` se nespustí (`eng` je `null`), `candidates` z registru, smyčka pokusů, chlazení, textový režim, cap učení.
 5. Odpověď OpenCode. Nic se neposílá na OmniRoute.
 
-Zápis do konfigurace předem odstraní z `enabled_providers` identifikátory `czek-local`, `czek-puter` a `czek-free-llm-router` (`src/opencode.js:846` «const generated = new Set([localId,»).
+Zápis do konfigurace předem odstraní z `enabled_providers` identifikátory `czek-local`, `czek-puter` a `czek-free-llm-router` (`src/opencode.js:852` «const generated = new Set([localId,»).
 
 Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závodní proxy posílá dotazy na `proxy.js`, dokud OmniRoute nenaběhne (`src/main.js:603` «warm: () => (omniWarming && proxy.port ?»). Po naběhnutí se konfigurace přepíše jen tehdy, když se změnil klíč (`src/main.js:672` «if (now && now !== key) await refreshOpencodeModels();»).
 
@@ -678,7 +678,7 @@ Rozdělení podle skutečného volání v kódu. „Proxy“ = `src/proxy.js`; �
 | `src/llm.js` | `streamChat`, `ProviderError`, klasifikace | ano (`proxy.js:7`) | `src/proxy.js:7` «const { streamChat, ProviderError, addToolCallDeltas, finish» |
 | `src/horde.js` | AI Horde (seznam i chat) | ano, jen pro `kind: 'horde'` | `src/proxy.js:303` «if (isHorde) {» |
 | `src/chatProviders.js` | Puter a Free-LLM Router v chatu | ne přes proxy: přímo z OpenCode | `src/main.js:1566` «const connectedProviders = chatProviders.configure(settings)» |
-| `src/localStrata.js` | lokální Strata, provider `czek-local` | ne přes proxy: přímo z OpenCode | `src/opencode.js:845` «const localId = require('./localStrata').PROVIDER;» |
+| `src/localStrata.js` | lokální Strata, provider `czek-local` | ne přes proxy: přímo z OpenCode | `src/opencode.js:851` «const localId = require('./localStrata').PROVIDER;» |
 | `src/freellmGateway.js` | spuštění binárky FreeLLMAPI | jen spuštění; požadavky jdou přes registr | `src/main.js:3178` «const freellmGateway = require('./freellmGateway');» |
 | `src/localQwen.js` | lokální Qwen v nastavení | ne (IPC z okna nastavení) | `src/main.js:2972` «return await require('./localQwen').askLocalQwen(runtime, mo» |
 | `src/localQwenPresets.js` | předvolby portů a ID modelů | ne (jen `localQwen.js`) | `src/localQwen.js:4` «const { forRuntime, requestTimeoutMs } = require('./localQwe» |
@@ -812,7 +812,7 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | prodleva synchronizace trezoru | 2 500 | ms | po změně klíčů | `src/main.js:3345` «runVaultSync('změna klíčů')» |
 | kontrola klíčů | 2, pak každých 30 | min | `runKeyHealth` | `src/main.js:3328` «runKeyHealth(true), 2 * 60e3» |
 | timeout stažení Strata | 900 000 | ms | `download` | `src/releaseUpdate.js:115` «AbortSignal.timeout(15 * 60000)» |
-| `chunkTimeout` provideru `zdarma` | 600 000 | ms | konfigurace OpenCode | `src/opencode.js:304` «chunkTimeout: 600000,» |
+| `chunkTimeout` provideru `zdarma` | 600 000 | ms | konfigurace OpenCode | `src/opencode.js:310` «chunkTimeout: 600000,» |
 
 ---
 

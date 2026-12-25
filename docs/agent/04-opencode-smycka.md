@@ -477,7 +477,7 @@ Interní retry smyčka v `processor` při každém pokusu resetuje `currentText`
 
 - Konstanta `DOOM_LOOP_THRESHOLD = 3` (`oc:packages/opencode/src/session/processor.ts:29` «const DOOM_LOOP_THRESHOLD = 3»).
 - Při každém `tool-call` (po jeho uložení) se načte posledních 3 části asistentské zprávy (`oc:packages/opencode/src/session/processor.ts:356` «const recentParts = parts.slice(-DOOM_LOOP_THRESHOLD)»). Podmínka: přesně 3 části, všechny typu `tool`, stejný `tool` jako aktuální volání, stav není `pending`, a `JSON.stringify(part.state.input)` se rovná vstupu aktuálního volání (`oc:packages/opencode/src/session/processor.ts:359` «recentParts.length !== DOOM_LOOP_THRESHOLD»). Části `step-start` a `text` mezi nimi podmínku přerušují.
-- Když platí, `permission.ask` s `permission: "doom_loop"`, `patterns: [name]`, `always: [name]`, `ruleset: agent.permission` «permission: "doom_loop",» (`oc:packages/opencode/src/session/processor.ts:371` «const agent = yield* agents.get(ctx.assistantMessage.agent)»). Výchozí pravidlo v agentovi je `doom_loop: "ask"` (`oc:packages/opencode/src/agent/agent.ts:121` «doom_loop: "ask",»), takže je potřeba odpověď uživatele. Dotaz běží uvnitř zpracování události `tool-call`, takže po dobu čekání se stream nečte. Zamítnutí zde neprochází `failToolCall`: chyba shodí stream, projde politikou opakování (neopakuje se) do `halt`, zpráva dostane `error` a smyčka skončí. `ruleset` je jen `agent.permission`, pravidla session se nepřidávají. V czek-ai při zapnutém plném automatu (`ocFullAuto`) se zapisuje `doom_loop: "allow"` (`src/opencode.js:376` «doom_loop: 'allow',»).
+- Když platí, `permission.ask` s `permission: "doom_loop"`, `patterns: [name]`, `always: [name]`, `ruleset: agent.permission` «permission: "doom_loop",» (`oc:packages/opencode/src/session/processor.ts:371` «const agent = yield* agents.get(ctx.assistantMessage.agent)»). Výchozí pravidlo v agentovi je `doom_loop: "ask"` (`oc:packages/opencode/src/agent/agent.ts:121` «doom_loop: "ask",»), takže je potřeba odpověď uživatele. Dotaz běží uvnitř zpracování události `tool-call`, takže po dobu čekání se stream nečte. Zamítnutí zde neprochází `failToolCall`: chyba shodí stream, projde politikou opakování (neopakuje se) do `halt`, zpráva dostane `error` a smyčka skončí. `ruleset` je jen `agent.permission`, pravidla session se nepřidávají. V czek-ai při zapnutém plném automatu (`ocFullAuto`) se zapisuje `doom_loop: "allow"` (`src/opencode.js:382` «doom_loop: 'allow',»).
 
 ---
 
@@ -569,7 +569,7 @@ Algoritmus (`oc:packages/opencode/src/session/compaction.ts:283` «let total = 0
 
 ### 10.4 Co nastavuje czek-ai
 
-czek-ai do konfigurace zapisuje `compaction: {auto: true, prune: true, preserve_recent_tokens: 6000}`, pokud uživatel vlastní nastavení nemá (`src/opencode.js:947` «cfg.compaction = { auto: true, prune: true, preserve_recent_tokens: KEEP_RECENT };», `src/opencode.js:45` «const KEEP_RECENT = 6000;»). Prune je tedy v czek-ai zapnutý a ocas má rozpočet 6000 tokenů. Vedle toho přidává plugin `@tarquinen/opencode-dcp@3.2.0` (`src/opencode.js:617` «const DCP = '@tarquinen/opencode-dcp@3.2.0';»), jehož vnitřek tato kapitola nepopisuje. Podrobně `02-konfigurace.md`.
+czek-ai do konfigurace zapisuje `compaction: {auto: true, prune: true, preserve_recent_tokens: 6000}`, pokud uživatel vlastní nastavení nemá (`src/opencode.js:953` «cfg.compaction = { auto: true, prune: true, preserve_recent_tokens: KEEP_RECENT };», `src/opencode.js:45` «const KEEP_RECENT = 6000;»). Prune je tedy v czek-ai zapnutý a ocas má rozpočet 6000 tokenů. Vedle toho přidává plugin `@tarquinen/opencode-dcp@3.2.0` (`src/opencode.js:623` «const DCP = '@tarquinen/opencode-dcp@3.2.0';»), jehož vnitřek tato kapitola nepopisuje. Podrobně `02-konfigurace.md`.
 
 ## 11. Titulek a souhrn
 
@@ -611,7 +611,7 @@ Agent `summary` s promptem `summary.txt` (648 znaků, «Summarize what was done 
 - Vestavěné pluginy (přihlášení poskytovatelů: Codex, Copilot, Modal, GitLab, Poe, Cloudflare, Azure, DigitalOcean, Snowflake, xAI, Cerebras) se registrují před externími, takže jejich háčky běží dřív (`oc:packages/opencode/src/plugin/index.ts:67` «function internalPlugins(flags: RuntimeFlags.Info)»). Pořadí externích v czek-ai popisuje `02-konfigurace.md`.
 - `experimental.chat.system.transform` se volá i při generování agenta (jen `{model}`, bez `sessionID`, `oc:packages/opencode/src/agent/agent.ts:381` «yield* plugin.trigger("experimental.chat.system.transform", { model: resolved }, { system })»); `tool.execute.before/after` i z code mode (`oc:packages/opencode/src/tool/code-mode.ts:142` «"tool.execute.before",»); `experimental.provider.small_model` z `getSmallModel`.
 - `event` se volá pro každou událost instance bez čekání (`oc:packages/opencode/src/plugin/index.ts:259` «void hook["event"]?.(»).
-- Plugin se načítá jako `CzekGuard` z adresáře pluginů OpenCode (`src/opencode.js:534` «const GUARD_DIR = () =>»). Soubor exportuje jedinou funkci (`src/guard/index.mjs:88` «export const CzekGuard = async (ctx, options) => {»); komentář na začátku souboru říká, že OpenCode volá každý export jako plugin (`src/guard/index.mjs:4` «// Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako»).
+- Plugin se načítá jako `CzekGuard` z adresáře pluginů OpenCode (`src/opencode.js:540` «const GUARD_DIR = () =>»). Soubor exportuje jedinou funkci (`src/guard/index.mjs:88` «export const CzekGuard = async (ctx, options) => {»); komentář na začátku souboru říká, že OpenCode volá každý export jako plugin (`src/guard/index.mjs:4` «// Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako»).
 
 ### 12.2 Tabulka míst volání
 
@@ -802,7 +802,7 @@ Do not continue the conversation. Do not respond to any questions in the convers
 | `OPENCODE_EXPERIMENTAL_NATIVE_LLM` | env | vypnuto | nativní runtime místo AI SDK | `oc:packages/opencode/src/effect/runtime-flags.ts:54` «experimentalNativeLlm: bool("OPENCODE_EXPERIMENTAL_NATIVE_LLM"),» |
 | `OPENCODE_EXPERIMENTAL_PLAN_MODE` | env | dle `OPENCODE_EXPERIMENTAL` | připomínky plánu jako uložené části | `oc:packages/opencode/src/effect/runtime-flags.ts:47` «experimentalPlanMode: enabledByExperimental("OPENCODE_EXPERIMENTAL_PLAN_MODE"),» |
 | `OPENCODE_CLIENT` | env | `cli` | hlavička `x-opencode-client` | `oc:packages/opencode/src/effect/runtime-flags.ts:56` «client: Config.string("OPENCODE_CLIENT").pipe(Config.withDefault("cli")),» |
-| `CZEK_DCP` | env | zapnuto | `0` = nepřidá se plugin DCP | `src/opencode.js:961` «process.env.CZEK_DCP !== '0'» |
+| `CZEK_DCP` | env | zapnuto | `0` = nepřidá se plugin DCP | `src/opencode.js:967` «process.env.CZEK_DCP !== '0'» |
 | `CZEK_READ_MANY` | env | zapnuto | `0` vypne `read_many` a počítadla čtení | `src/guard/index.mjs:428` «process.env.CZEK_READ_MANY !== '0'» |
 | `CZEK_SAME_OUTPUT` | env | zapnuto | `0` vypne sledování shodných výstupů | `src/guard/index.mjs:424` «process.env.CZEK_SAME_OUTPUT !== '0'» |
 | `CZEK_BLIND_WRITE` | env | zapnuto | `0` vypne ochranu přepisu neviděného souboru | `src/guard/index.mjs:425` «process.env.CZEK_BLIND_WRITE !== '0'» |

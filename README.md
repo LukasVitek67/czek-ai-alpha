@@ -21,7 +21,7 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
 - **Závod modelů** (`src/race.js`): krok agenta jde nejdřív vedoucímu modelu; když mlčí nebo vypadne, hned nastoupí další.
 - **Kontrola zdraví**: modely, které zrovna nefungují (vyčerpaný limit, výpadek), jdou z čela pořadí pryč dřív, než na
   ně agent narazí.
-- **Průvodce klíči**: provede tě založením free účtů (NVIDIA, OpenRouter, Gemini, Z.ai, GitHub, Mistral, OpenCode Zen),
+- **Průvodce klíči**: provede tě založením free účtů (Gemini, OpenRouter, NVIDIA, Z.ai, OpenCode Zen),
   každý klíč hned ověří a na konci vyzkouší, že appka opravdu odpovídá.
 - **Pojistky proti smyčkám** v OpenCode jsou plugin `src/guard/`.
 

@@ -1,0 +1,1014 @@
+{
+ "testy": {
+  "active-model-epoch": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "agent-outcap": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "agent-provider-disabled": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "agent-tool-grounding": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "billing": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "blank-recovery": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "brainstorm": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "browser-app": {
+   "ok": true,
+   "s": 44,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "browser-core": {
+   "ok": false,
+   "s": 46,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "chat-activity-ui": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "chat-providers": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "chat-title-short": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "class-cache": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "cleanup": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "cleanup-locks-and-race422": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "codemode": {
+   "ok": true,
+   "s": 10,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "coerce": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "craft-anything": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "css-course": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "design-fix": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "dev-update": {
+   "ok": true,
+   "s": 40,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "done-notice": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "electron-args": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "first-byte": {
+   "ok": true,
+   "s": 8,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "fixture-testguard": {
+   "ok": false,
+   "s": 1,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "folder-trust": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "freellm-gateway": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "freellmapi": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "fullauto": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "guard-rg": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "guard-snapshots": {
+   "ok": true,
+   "s": 9,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "horde": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "html-festival": {
+   "ok": false,
+   "s": 1,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "html-render": {
+   "ok": false,
+   "s": 0,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "i18n": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "installer": {
+   "ok": true,
+   "s": 11,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "key-vault": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "keysync": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "kilo-catalog-price": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "last-call": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "layout-fix-guard": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "local-qwen": {
+   "ok": true,
+   "s": 9,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "local-strata": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "logo": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "model-status": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "ocpatch": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "omni-async-spawn": {
+   "ok": true,
+   "s": 32,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omni-probe-400": {
+   "ok": true,
+   "s": 11,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omni-probe-gate": {
+   "ok": true,
+   "s": 118,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omni-probe-gate-safety": {
+   "ok": false,
+   "s": 151,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omni-probe-pause": {
+   "ok": true,
+   "s": 122,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omni-probe-slowpass": {
+   "ok": true,
+   "s": 143,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omni-restart": {
+   "ok": true,
+   "s": 63,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "omniroute-live": {
+   "ok": true,
+   "s": 64,
+   "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "opencode-bin": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "opencode-server-ownership": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "openrouter-catalog-price": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "outcap": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "own-selector": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "picker-js": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "picker-keyboard": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "picker-projects": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "poll-cadence": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "project-backup": {
+   "ok": true,
+   "s": 10,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "providers-new": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "race": {
+   "ok": true,
+   "s": 8,
+   "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "race-backfill": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-cands": {
+   "ok": true,
+   "s": 5,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "race-coldpar": {
+   "ok": true,
+   "s": 7,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-deadmem": {
+   "ok": true,
+   "s": 74,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "race-depth": {
+   "ok": true,
+   "s": 5,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "race-effort": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-escalate": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 14:49",
+   "verze": "0.15.139"
+  },
+  "race-gracewarm": {
+   "ok": true,
+   "s": 5,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-hedge": {
+   "ok": true,
+   "s": 5,
+   "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "race-keys": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "race-nalezy": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-quality-first": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-rescue": {
+   "ok": true,
+   "s": 9,
+   "kdy": "2026-12-25 14:49",
+   "verze": "0.15.139"
+  },
+  "race-scarce": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-small": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-spare": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 14:49",
+   "verze": "0.15.139"
+  },
+  "race-sticky": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-ttft": {
+   "ok": true,
+   "s": 6,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-ttftswap": {
+   "ok": true,
+   "s": 14,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-wave2": {
+   "ok": true,
+   "s": 3,
+   "kdy": "2026-12-25 14:48",
+   "verze": "0.15.139"
+  },
+  "race-webai": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "registry-cache": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "release-update": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "rename-retry": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "renderer-live-frame": {
+   "ok": true,
+   "s": 5,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "result": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "ripgrep-install": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "site-studio": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "skills": {
+   "ok": true,
+   "s": 21,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "skills-loading": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "strata-core-tests": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "studio-rules": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "sync": {
+   "ok": true,
+   "s": 21,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "tiers": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "tools-grep-path": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "tools-read-file-lines": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "upgrade": {
+   "ok": true,
+   "s": 11,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "usage-flush": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "usage-view": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "verification-quality": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "vision-warning-context": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "webai-control": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "webai-dom-answer": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "webai-engine": {
+   "ok": true,
+   "s": 41,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "webai-prompt": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:47",
+   "verze": "0.15.139"
+  },
+  "wizard": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "wizard-links": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "wizard-paste": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "wizard-smoke": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "wizard-step-result": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  }
+ },
+ "zive": {
+  "poskytovatel:agnes": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:aimlapi": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 125 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:airforce": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 0 modelů zdarma",
+   "kdy": "2026-12-25 14:35",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:anyapi": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:arcee": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:bazaarlink": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 6 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:cerebras": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (403)",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:cheapllm": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 1 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:cloudflare": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (404)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:cohere": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:dashscope": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:deepinfra": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 66 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:deepseek": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:fireworks": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:freellmapi": {
+   "stav": "nelze",
+   "pozn": "na tomto počítači neběží",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:gemini": {
+   "stav": "ok",
+   "pozn": "26 modelů; gemini-3.1-flash-lite zavolal nástroj za 0.7 s",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:groq": {
+   "stav": "ok",
+   "pozn": "4 modelů; openai/gpt-oss-120b zavolal nástroj za 0.3 s",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:horde": {
+   "stav": "ok",
+   "pozn": "36 modelů od dobrovolníků (dotaz čeká ve frontě, měří test horde)",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:huggingface": {
+   "stav": "omezeně",
+   "pozn": "107 modelů, účet zdarma nemá kredit (402)",
+   "kdy": "2026-12-25 14:35",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:hyperbolic": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:kilo": {
+   "stav": "ok",
+   "pozn": "15 modelů; nvidia/nemotron-3.5-super-vl:free zavolal nástroj za 1.4 s; předtím particle-ai/particle-1:free 429",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:llm7": {
+   "stav": "chyba",
+   "pozn": "4 modelů, ale žádný z 2 neodpověděl: gemma4:31b 429, gpt-oss:20b 429 – {\"error\":{\"message\":\"Your free token allowance has been reached. Please retry in 60 seconds. To continue with pay-as-you-go, add funds to your account",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:lmstudio": {
+   "stav": "nelze",
+   "pozn": "na tomto počítači neběží",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:longcat": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:mistral": {
+   "stav": "ok",
+   "pozn": "7 modelů; codestral-2508 zavolal nástroj za 0.3 s",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:modelscope": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 5 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:munito": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 3 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:nara": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 8 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:navy": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 0 modelů zdarma",
+   "kdy": "2026-12-25 14:35",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:novita": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 29 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:nvidia": {
+   "stav": "ok",
+   "pozn": "14 modelů; qwen/qwen4-35b-a3b zavolal nástroj za 37.3 s",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:ollama": {
+   "stav": "nelze",
+   "pozn": "na tomto počítači neběží",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:omniroute": {
+   "stav": "nelze",
+   "pozn": "na tomto počítači neběží",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:opencode": {
+   "stav": "omezeně",
+   "pozn": "8 modelů, teď je vyčerpaný limit (429): {\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscri",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:openrouter": {
+   "stav": "omezeně",
+   "pozn": "14 modelů, teď je vyčerpaný limit (429): {\"error\":{\"message\":\"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settin",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:orcarouter": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 3 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:ovh": {
+   "stav": "chyba",
+   "pozn": "18 modelů, ale žádný z 4 neodpověděl: gpt-oss-120b 429, Qwen3.5-397B-A17B 429, qwen3.6-35b-a3b 429, Qwen3.6-27B 429 – { \"message\":\"API rate limit exceeded\", \"request_id\":\"4f842d7fa4d31d64cdd3460f84cb3308\" }",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:pollinations": {
+   "stav": "ok",
+   "pozn": "1 modelů; openai-fast zavolal nástroj za 0.1 s",
+   "kdy": "2026-12-25 14:35",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:powertokens": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:radeon": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:requesty": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 4 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:routeway": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 6 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:sambanova": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 4 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:sealion": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:siliconflow": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:together": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:32",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:tokenharbor": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:tokenreply": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (401)",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:unorouter": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 68 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:vercel": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 4 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:xkiro": {
+   "stav": "nelze",
+   "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 39 zdarma",
+   "kdy": "2026-12-25 14:34",
+   "verze": "0.15.139"
+  },
+  "poskytovatel:zai": {
+   "stav": "ok",
+   "pozn": "3 modelů; glm-4.7-flash zavolal nástroj za 5.1 s",
+   "kdy": "2026-12-25 14:33",
+   "verze": "0.15.139"
+  }
+ }
+}

@@ -14,7 +14,7 @@ const os = require('os');
 const K = 20; // zrychlení
 const count = Number(process.argv[2]) || 200;
 const DEEP_OK = Number(process.argv[3]) || 30; // úspěšnost hlubokých modelů v %
-const steps = JSON.parse(fs.readFileSync(path.join(__dirname, '../docs/research/2026-12-10-rychlost/zavod-steps.json'), 'utf8'));
+const steps = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/zavod-steps.json'), 'utf8'));
 const TOOLCALL = /\/toolcall(:free)?$/i; // ven z kandidátů (živý test 10. 12.: ~128 tokenů výstupu, 3/5 e2e)
 
 let seed = 12345;

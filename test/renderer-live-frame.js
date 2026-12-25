@@ -930,7 +930,7 @@ const savedChat = (cwd, text) => ({ cwd, messages: [{ role: 'user', content: tex
     assert.equal(f.input.value, blank);
   });
 
-  await checkSend('main derives the same 70-character title but passes raw text to the runner', async () => {
+  await checkSend('main derives a short chat title but passes raw text to the runner', async () => {
     const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
     const first = main.indexOf("ipcMain.handle('agent:send'");
     const last = main.indexOf("ipcMain.handle('agent:stop'", first);
@@ -951,8 +951,7 @@ const savedChat = (cwd, text) => ({ cwd, messages: [{ role: 'user', content: tex
     const ack = await handlers['agent:send']({}, { newId: 'fixture92', text: raw, cwd: '/fixture' });
     await terminal.promise;
     assert.equal(ack.sessionId, 'fixture92');
-    assert.equal(saved[0].title, ('Příliš žluťoučký kůň ' + 'x'.repeat(90)).slice(0, 70));
-    assert.equal(saved[0].title.length, 70);
+    assert.equal(saved[0].title, require('../src/chatTitle').shortChatTitle(raw)); assert.equal(saved[0].title, 'Příliš žluťoučký kůň');
     assert.deepEqual(saved.at(-1).messages, [{ role: 'user', content: raw }]);
   });
 

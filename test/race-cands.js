@@ -85,7 +85,7 @@ function measure(o, raceN) {
 
 // Real-data cross-check: pool size == provider count, and how often races had ≤3 models (zavod-steps.json).
 function realDataStats() {
-  const file = path.join(__dirname, '..', 'docs/research/2026-12-10-rychlost/zavod-steps.json');
+  const file = path.join(__dirname, 'fixtures/zavod-steps.json');
   if (!fs.existsSync(file)) return { available: false };
   let steps;
   try { steps = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { available: false }; }

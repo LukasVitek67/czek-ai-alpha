@@ -33,7 +33,7 @@ const re = (k) => new RegExp(T(k).split(/\{\w+\}/).map((p) => p.replace(/[.*+?^$
     let ok = false;
     for (let i = 0; i < 300 && !ok; i++) { ok = !!(await cdp.page(rep.cdpPort, OC).catch(() => null)); if (!ok) await wait(1000); }
     assert.ok(ok, 'OpenCode window did not appear');
-    await waitForModel(u, q); // okno je dřív než OmniRoute
+    await waitForModel(u, work); // okno je dřív než OmniRoute
     await wait(3000);
     const prompt = 'Reply with exactly the text MONITOR-TEST-OK and nothing else. Do not use any tools.';
     const s = await (await fetch(u + '/session' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();

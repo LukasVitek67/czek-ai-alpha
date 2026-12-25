@@ -162,13 +162,11 @@ function launch(rep, exe = process.env.APP_EXE || path.join(root, 'dist', 'win-u
   return child;
 }
 
-/** Počká, až složka v OpenCode zná model tieru: okno se otevře dřív, než naběhne OmniRoute, a dotaz by skončil „Model not found“. */
-async function waitForModel(url, query, id = 'zdarma-max', seconds = 180) {
-  for (let i = 0; i < seconds; i++) {
-    const t = await fetch(url + '/config/providers' + query, { signal: AbortSignal.timeout(10000) }).then((r) => r.text()).catch(() => '');
-    if (t.includes(`"${id}"`)) return true;
-    await new Promise((r) => setTimeout(r, 1000));
-  }
+/** Počká, až složka v OpenCode zná modely OmniRoute. Okno se otevře dřív, než OmniRoute naběhne, a otevřenou složku pak obnoví
+ *  hlídač appky; zkušební složku nehlídá nikdo, proto se tu obnovuje stejně (src/ocWatch.js). */
+async function waitForModel(url, dir, seconds = 180) {
+  const { heal } = require('../src/ocWatch');
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((r) => setTimeout(r, 3000))) if ((await heal(url, dir, 'opencode-omniroute', { tries: 1 })).ok) return true;
   return false;
 }
 

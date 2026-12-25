@@ -946,10 +946,10 @@ Text v závorce za `what they describe` má čtyři podoby (`src/guard/user-sign
 czek-guard: <n> messages in a row with a single read or search. If you already know other files, line ranges or names you need, get them all now with one read_many call ({"files":["a.js","b.js:100-180"],"searches":["name"]}).
 ```
 
-**EDIT_STREAK_NOTE(n)** (216 znaků, `src/guard/readmany.mjs:127` «export const EDIT_STREAK_NOTE = (n) => `czek-guard»)
+**EDIT_STREAK_NOTE(n)** (216 znaků, `src/guard/readmany.mjs:128` «export const EDIT_STREAK_NOTE = (n, many = false) => `czek-guard»)
 
 ```text
-czek-guard: <n> messages in a row with a single edit. If you already know the next changes, send them all in one message as separate edit/write calls, also several for one file. Each message costs a whole round trip.
+czek-guard: <n> messages in a row with a single edit. If you already know the next changes, send them all in one message as separate edit/write calls (or, when the race proxy offers it, `now in one edit_many call ({"edits":[…]})`), also several for one file. Each message costs a whole round trip.
 ```
 
 ### 16.4 Krátké popisy nástrojů (do 700 znaků)

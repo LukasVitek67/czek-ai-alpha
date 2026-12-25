@@ -194,7 +194,7 @@ Duplicity: stejný klíč (cesta, od, do) se čte jen jednou (`src/guard/readman
 
 Poznámky k sérii (`src/guard/readmany.mjs:126` «export const STREAK_NOTE = (n) => `czek-guard: ${n»):
 - `STREAK_NOTE(n)`: `czek-guard: N messages in a row with a single read or search. If you already know other files, line ranges or names you need, get them all now with one read_many call ({"files":["a.js","b.js:100-180"],"searches":["name"]}).`
-- `EDIT_STREAK_NOTE(n)`: `czek-guard: N messages in a row with a single edit. If you already know the next changes, send them all in one message as separate edit/write calls, also several for one file. Each message costs a whole round trip.`
+- `EDIT_STREAK_NOTE(n)`: `czek-guard: N messages in a row with a single edit. If you already know the next changes, send them all in one message as separate edit/write calls (or, when the race proxy offers it, `now in one edit_many call ({"edits":[…]})`), also several for one file. Each message costs a whole round trip.`
 
 Klasifikace (`readOnly`, `isEdit`, `src/guard/readmany.mjs:109-112` «const READ_CMD = /^\s*(?:cd\s+(?:"[^"]+"»):
 - `readOnly(tool, input)`: `/^(read|grep|glob|list)$/` nebo `bash`, jehož `command` odpovídá `READ_CMD` = `/^\s*(?:cd\s+(?:"[^"]+"|'[^']+'|\S+)\s*(?:&&|;)\s*)?(?:cat|sed\s+-n|head|tail|grep|rg|ls|find)\b[^>]*$/` (bez přesměrování `>`).

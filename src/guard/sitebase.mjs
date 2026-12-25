@@ -8,7 +8,7 @@ export const CHARACTERS = {
 /* character: frame */
 .top { flex-direction: column; justify-content: center; text-align: center; padding-block: 1.75rem 1.1rem; position: static; } .name { font-size: 2.4rem; } .top nav { justify-content: center; }
 .open-photo { margin: 0 var(--edge); } .open-photo > div { margin: 0 auto; max-width: 44rem; border-radius: var(--radius) var(--radius) 0 0; }
-.side { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } .side > h2 { border-bottom: 3px solid var(--ink); padding-bottom: .8rem; margin: 0; } .tint { margin-inline: var(--edge); padding-inline: clamp(1.25rem, 4vw, 4rem); }
+.side { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } .side > h2 { border-bottom: 3px solid var(--ink); padding-bottom: .8rem; margin: 0; } .tint { margin-inline: var(--edge); padding-inline: clamp(1.25rem, 4vw, 4rem); } .tint + .tint:not(.tint + .tint + .tint) { background: var(--surface); margin-top: 1rem; }
 .photos { padding-inline: var(--edge); } .photos img:nth-child(n of img) { grid-column: span 6; } .photos img:only-of-type { grid-column: 1 / -1; } .photos > :not(img, figure) { padding-inline: 0; }
 ` },
   poster: { opening: 'open-type', css: `
@@ -22,7 +22,7 @@ export const CHARACTERS = {
 /* character: soft */
 :root { --radius: 18px; } .top { border: 0; padding-block: 1.4rem; } .button { border-radius: 999px; padding-inline: 1.8rem; } input, select, textarea { border-radius: 10px; }
 .open-split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); padding: 0 var(--edge); min-height: min(74vh, 42rem); } .open-split > div { align-self: center; padding: 2rem clamp(1.5rem, 4vw, 4rem) 2rem 0; } .open-split > img { border-radius: var(--radius); } .open-split > img:first-child { order: 2; }
-.tint, .strong { margin-inline: var(--edge); border-radius: calc(var(--radius) * 1.5); padding-inline: clamp(1.25rem, 4vw, 4rem); } .tint + .strong, .strong + .tint { margin-top: 1rem; }
+.tint, .strong { margin-inline: var(--edge); border-radius: calc(var(--radius) * 1.5); padding-inline: clamp(1.25rem, 4vw, 4rem); } .tint + .strong, .strong + .tint { margin-top: 1rem; } .tint + .tint:not(.tint + .tint + .tint) { background: var(--surface); margin-top: 1rem; }
 .photos { padding-inline: var(--edge); } .photos > :not(img, figure) { padding-inline: 0; } .photos img { border-radius: var(--radius); } .side { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 ` },
 };
@@ -75,7 +75,7 @@ h1 + p { margin-top: 1.25rem; }
 
 /* sections: change the kind from one to the next */
 section { padding: var(--space) var(--edge); }
-.open-split, .open-photo { padding: 0; } .tint { background: var(--surface); }
+.open-split, .open-photo { padding: 0; } .tint { background: var(--surface); } .tint + .tint:not(.tint + .tint + .tint) { background: var(--bg); }
 :is(body, main):not(:has(.tint, .strong)) > section:nth-of-type(3n):not(.photos, [class*=open-]) { background: var(--surface); }
 .strong { background: var(--ink); color: var(--bg); } .strong .small, .strong .lead, .strong small { color: inherit; opacity: .8; } .strong .button { background: var(--bg); color: var(--ink); border-color: var(--bg); }
 .side { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--gap); }
@@ -88,12 +88,13 @@ section { padding: var(--space) var(--edge); }
 .photos > :not(img, figure) { grid-column: 1 / -1; padding-inline: var(--edge); } .photos > figure { margin: 0; grid-column: span 6; } .photos > figure img { grid-column: auto; } .photos figcaption { padding: .6rem 0 0; font-size: .9375rem; color: var(--muted); }
 
 
-.side > .map, .side > iframe { grid-column: 1 / -1; }
+.side > .map, .side > iframe { grid-column: 1 / -1; } section .photos { padding-inline: 0; }
 /* lists: prices, hours, programme, contact */
 .rows, .rows ul, .columns ul { list-style: none; margin: 0; padding: 0; }
 .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1.5rem; padding: .9rem 0; border-top: 1px solid var(--line); }
 .rows li > :last-child:not(:only-child) { font-variant-numeric: tabular-nums; } .rows b { font-weight: 600; } .rows small { grid-column: 1 / -1; color: var(--muted); font-size: .9375rem; }
 .columns { columns: 2; column-gap: var(--gap); } .columns li { break-inside: avoid; } .columns h3 { break-after: avoid; margin-bottom: .6rem; } .columns ul + h3 { margin-top: 2rem; }
+.columns:has(> div + div) > div { break-inside: avoid; padding-bottom: 2rem; } .columns > div > h3:first-child { margin-top: 0; } p + .columns { margin-top: 2.25rem; }
 .rows + h3, .columns + h3 { margin-top: 2.5rem; } h3 + .rows { margin-top: .75rem; } h3 + form, .rows + form { margin-top: 1.25rem; }
 
 /* forms */

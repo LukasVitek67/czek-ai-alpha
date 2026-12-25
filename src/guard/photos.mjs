@@ -4,7 +4,7 @@
 // Generování přes Pollinations zkoušeno: rozmazané a s vodoznakem → nepoužito.
 import fs from 'node:fs';
 import path from 'node:path';
-import { searchIndex, fits } from './photoindex.mjs';
+import { searchIndex, coverage, toEnglish, fits } from './photoindex.mjs';
 import { openBrowser, findBrowser } from './cdp.mjs';
 
 const COMMONS = 'https://commons.wikimedia.org/w/api.php', OPENVERSE = 'https://api.openverse.org/v1/images/';
@@ -27,7 +27,8 @@ async function commons(query, signal) {
       .map(({ i, title }) => ({ url: i.thumburl, title, width: i.width, height: i.height }));
   }
 }
-// Openverse (fotobanky StockSnap, rawpixel): hezčí fotky, ale bez registrace jen 10 hledání denně → jen první fotka webu.
+// Openverse (fotobanky StockSnap, rawpixel): přesnější fotky, ale bez registrace jen 10 hledání denně → jen když místní rejstřík
+// nemá aspoň FULL plných shod (kuchyní má 31 z 30 460 fotek). Hledá všechna slova najednou, proto nejvýš 3 a jen ta, která rejstřík zná.
 async function openverse(query, shape, signal) {
   const u = new URL(OPENVERSE);
   for (const [k, v] of Object.entries({ q: query, license: 'cc0,pdm', page_size: '20', mature: 'false', source: 'stocksnap,rawpixel', ...(shape ? { aspect_ratio: shape } : {}) })) u.searchParams.set(k, v);
@@ -37,10 +38,12 @@ async function openverse(query, shape, signal) {
 // muzejní sbírky, archiv, mapy, lidé na schůzích: na web firmy nepatří
 const ODD = /\b(museum|MET|LCCN\w*|NARA|DP\d+|class|meeting|conference|president|minister|signs?|map|plan|diagram|chart|logo|poster|portrait|painting|drawing|engraving|design for|century|statue|stamp|coin|ruins?|damage|war|army|navy|1[5-9]\d\d|16-17c|IMG|DSC\w*)\b/i;
 export const tidy = (hits) => [...hits.filter((r) => !ODD.test(r.title)), ...hits.filter((r) => ODD.test(r.title))];
+const FULL = 8;
 export async function search(query, shape, signal, first) {
-  const own = searchIndex(query, shape); if (own.length >= 3) return own; // místní rejstřík: bez limitu a hezčí než běžné hledání
-  const stock = first ? await openverse(query, shape, signal).catch(() => []) : [];
-  if (stock.length >= 4) return stock;
+  query = toEnglish(query);
+  const own = searchIndex(query, shape), { known, full } = coverage(query); if (own.length >= 3 && full >= FULL) return own; // místní rejstřík: bez limitu a hezčí než běžné hledání
+  const stock = first || known.length ? await openverse((known.length ? known.slice(0, 3) : query.trim().split(/\s+/).slice(0, 3)).join(' '), shape, signal).catch(() => []) : [];
+  if (stock.length + own.length >= 3) return [...stock, ...own];
   let more = await commons(query, signal); const words = query.trim().split(/\s+/);
   if (more.length < 3 && words.length > 2) more = [...more, ...await commons(words.slice(0, 2).join(' '), signal)]; // hledá všechna slova najednou → zkusit kratší
   const ok = fits[shape] || (() => true); more = tidy(more);

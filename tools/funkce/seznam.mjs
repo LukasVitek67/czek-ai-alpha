@@ -43,7 +43,7 @@ export const OBLASTI = [
     ['Přehrávač videa vedle chatu', 'ocPreload.js', 'app-ui app-sidebar'],
     ['Terminál v okně', 'ocPreload.js', 'app-ui'],
     ['Prázdné okno se samo obnoví', 'blankRecovery.js ocRecover.js layoutFixGuard.js', 'blank-recovery app-blank oc-recover layout-fix-guard oc-bootstrap-recovery oc-hang-recovery oc-page-watch oc-resume-recovery', 'oc:blank'],
-    ['Hlídání, že chat má modely', 'ocWatch.js pollCadence.js', 'oc-watch oc-watch-log poll-cadence'],
+    ['Hlídání, že chat má modely', 'ocWatch.js pollCadence.js', 'oc-watch oc-watch-log oc-catalog-refresh poll-cadence'],
     ['Úpravy webového rozhraní OpenCode a proudy událostí', 'ocPatch.js ocFetch.js', 'ocpatch oc-stream-leak oc-event-framing renderer-live-frame'],
     ['Čeština a angličtina', 'i18n.js', 'i18n oc-visible'],
     ['Nabídka appky, zvětšení, celá obrazovka', 'main.js', 'app-wizard-menu', 'oc:menu clipboard:write open:external'],

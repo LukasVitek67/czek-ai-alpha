@@ -158,6 +158,11 @@ const PLUGIN_PATCHES = () => [
     if (!entry.rawModels?.length) return;
     if (!entry.rawCombos?.length) { try { if (JSON.parse(await readFile(file2, "utf8")).rawCombos?.length) return; } catch {} }
     await mkdir(`],
+  // Izolované profily a testy nastavují XDG_DATA_HOME (stejně jako OpenCode i DATA_DIR() výše); bez toho plugin zapisoval
+  // do ~/.local/share/opencode/plugins uživatele a přepisoval mu otisk adresy/klíče pro rychlý start (25. 12. 2026).
+  ['xdg-data-dir',
+    '  const dir = process.env.OPENCODE_DATA_DIR ?? path.join(os.homedir(), ".local/share/opencode");',
+    '  const dir = process.env.OPENCODE_DATA_DIR ?? (process.env.XDG_DATA_HOME ? path.join(process.env.XDG_DATA_HOME, "opencode") : path.join(os.homedir(), ".local/share/opencode"));'],
 ];
 
 /** Nainstaluje oficiální @omniroute/opencode-plugin do <CONFIG_DIR>/plugins/omniroute (jako `omniroute setup opencode`). */
@@ -197,11 +202,33 @@ function clearOmniPluginCache() {
   }
 }
 
-/** Existuje disková cache katalogu pluginu OmniRoute? Z ní plugin warm-startuje instanci, takže u ní
- *  není třeba čekat, než OmniRoute /v1/models odpoví (IT 52: 2. start mohl otevřít okno dřív). */
-function omniPluginCacheExists() {
+/** Otisk (baseURL, apiKey) shodný s `diskSnapshotIdentityFingerprint` v `@omniroute/opencode-plugin`. */
+function omniSnapshotFingerprint(baseURL, apiKey) {
+  let norm = String(baseURL || '').replace(/\/+$/, '');
+  try {
+    const u = new URL(String(baseURL));
+    u.hash = '';
+    u.pathname = u.pathname.replace(/\/+$/, '') || '/';
+    norm = u.toString();
+  } catch {}
+  return crypto.createHash('sha256').update(JSON.stringify([norm, apiKey, apiKey])).digest('hex');
+}
+
+/** Existuje platná disková cache katalogu pluginu OmniRoute (včetně modelů, combo a volitelně shody otisku
+ *  adresy/klíče)? Z ní plugin warm-startuje instanci; při neshodě otisku nebo prázdném souboru ji plugin zahodí
+ *  a rychlý start před naběhnutím OmniRoute by otevřel okno s 0 modely (25. 12. 2026). */
+function omniPluginCacheExists(baseURL, apiKey) {
+  const fp = baseURL && apiKey ? omniSnapshotFingerprint(baseURL, apiKey) : null;
   for (const id of ['opencode-omniroute', 'omniroute']) {
-    try { if (fs.existsSync(path.join(DATA_DIR(), 'plugins', `omniroute-${id}.json`))) return true; } catch {}
+    try {
+      const f = path.join(DATA_DIR(), 'plugins', `omniroute-${id}.json`);
+      if (!fs.existsSync(f)) continue;
+      const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+      if (!j || j.v !== 2 || !Array.isArray(j.rawModels) || !j.rawModels.length) continue;
+      if (!Array.isArray(j.rawCombos) || !j.rawCombos.length) continue;
+      if (fp && j.identityFingerprint !== fp) continue;
+      return true;
+    } catch {}
   }
   return false;
 }
@@ -1087,4 +1114,4 @@ function isConfigured(port, omniUrl) {
   } catch { return false; }
 }
 
-module.exports = { parseJsonc, installOmniPlugin, applyCodeMode, applyFramer, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, installOmniPlugin, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, hasEmbeddedGitRepos, dirNeedsNoSnapshot, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };
+module.exports = { parseJsonc, installOmniPlugin, applyCodeMode, applyFramer, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, omniSnapshotFingerprint, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, hasEmbeddedGitRepos, dirNeedsNoSnapshot, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };

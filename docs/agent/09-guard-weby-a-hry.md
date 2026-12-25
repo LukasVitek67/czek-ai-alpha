@@ -793,7 +793,7 @@ Když zadání obsahuje `localhost` nebo `server`, kontrola webu jen nepřidá h
 | interval synchronizace | 3000 | ms | | `src/designMain.js:212` «}), 3000);» |
 | limit sondy | 8 MiB | | `maxProbeBytes` | `src/designMain.js:241` «const maxProbeBytes = 8 * 1024 * 1024;» |
 | odklad opakování zápisu | 30000 | ms | | `src/designMain.js:285` «prior.retryAt = performance.now() + 30_000;» |
-| dávka obrázků | 12 | ks | | `src/designMain.js:492` «k += 12» |
+| dávka obrázků | 12 | ks | | `src/designMain.js:500` «k += 12» |
 | vrstvy HTML na plátno | 1500 | ks | `MAX_LAYERS` | `src/designHtml.js:8` «const MAX_LAYERS = 1500, MAX_IMAGES = 60;» |
 | obrázky HTML | 60 | ks | `MAX_IMAGES` | `src/designHtml.js:8` «MAX_IMAGES = 60» |
 | výška stránky HTML | 30000 | px | | `src/designHtml.js:107` «Math.min(Math.ceil(H), 30000)» |

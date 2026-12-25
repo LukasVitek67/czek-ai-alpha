@@ -12,10 +12,10 @@ for(const kind of ['landing','portfolio','blog','docs']) for(const suffix of [''
 assert.match(html, /<button[^>]+id="siteSave"[^>]+disabled/, 'manual HTML save reachable in Settings');
 const title={},settingsView={classList:{toggle(k,v){assert.equal(k,'studio');assert.equal(v,true);}}};
 const nav={dataset:{page:'sites'},classList:{toggle(){}}}, card={dataset:{page:'sites'},hidden:true};
-vm.runInNewContext(app.match(/const PAGES = \[[^\]]+\];/)[0]+'\nlet setPage, diagTimer;\n'+
+vm.runInNewContext(app.match(/const PAGES = \[[^\]]+\];/)[0]+'\nlet setPage, diagTimer, wizAlone = false;\n'+
   app.slice(app.indexOf('function showPage('),app.indexOf('function openSettings('))+
   '\ndocument.querySelectorAll("#setNav button")[0].onclick()', {
-  document:{querySelectorAll:s=>s==='#setNav button'?[nav]:[card]},$:s=>s==='#settingsView'?settingsView:title,resetLocalQwenCard(){},clearInterval(){}});
+  document:{querySelectorAll:s=>s==='#setNav button'?[nav]:[card]},$:s=>s==='#settingsView'?settingsView:s==='#settingsView .bar strong'?title:({}),resetLocalQwenCard(){},clearInterval(){},t:k=>I18N.t(k)});
 assert.equal(card.hidden,false);
 assert.equal(title.textContent,'Web Studio');
 class Field {

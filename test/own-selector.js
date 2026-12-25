@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Kanonický OWN – prvky, které NESMÍ počítat jako text stránky relace. Držet synchronně v obou souborech.
-const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
+const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
 
 // Schválené výjimky – preload atribut sice renderuje, ale na stránce relace OWN pokrytí nepotřebuje:
 // - data-czek-presets: výběr presetu jen na /new-session (isNew() v initPresets); na stránce relace host odstraněn.

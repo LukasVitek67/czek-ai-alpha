@@ -246,10 +246,15 @@ function initSendWhenReady() {
 function initNoModelsWatch() {
   let sent = 0;
   const check = () => {
-    const empty = [...document.querySelectorAll('[data-slot="model-selector-scroll"], [role="dialog"]')].some((el) => /No model results/i.test(el.textContent || ''));
+    // OpenCode 1.19.5 bez katalogu OmniRoute (`providers.paid().length === 0`) přepne tlačítko modelu na `div[data-action="prompt-model"]`
+    // a po kliknutí otevře `DialogSelectModelUnpaid` (`[data-section="free-models"]`), kde jsou jen výchozí free modely OpenCode bez tierů.
+    const unpaidOnly = !!document.querySelector('div[data-action="prompt-model"], [data-section="free-models"]');
+    const empty = unpaidOnly || [...document.querySelectorAll('[data-slot="model-selector-scroll"], [role="dialog"]')].some((el) => /No model results/i.test(el.textContent || ''));
     if (!empty) return;
-    const search = document.querySelector('[role="dialog"] input, [data-slot="model-selector-scroll"] input, input[placeholder*="Search models" i]');
-    if (search && search.value) return; // prázdné kvůli hledání, ne kvůli chybě
+    if (!unpaidOnly) {
+      const search = document.querySelector('[role="dialog"] input, [data-slot="model-selector-scroll"] input, input[placeholder*="Search models" i]');
+      if (search && search.value) return; // prázdné kvůli hledání, ne kvůli chybě
+    }
     if (Date.now() - sent < 20000) return;
     sent = Date.now();
     ipcRenderer.send('oc:noModels');
@@ -1928,7 +1933,7 @@ function initBlankWatch() {
   let card = null; let auto = false; let busy = false;
   // obsah OpenCode bez vlastních prvků czek-ai (tento stav, přehrávač, lišty) – jinak by se stav sám „vyplnil“ a blikal
   // noscript: jeho text („You need to enable JavaScript…“) innerText vrací, i když se nekreslí → prázdná stránka by nebyla prázdná
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
   const empty = () => {
     const b = document.body;
     if (!b) return true;

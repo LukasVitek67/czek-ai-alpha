@@ -12,6 +12,22 @@
 // přes fetch z Node.js, který nemá strop 6 spojení na adresu, takže opuštěný dotaz nové stránce nepřekáží.
 const { note } = require('./ocGet');
 const live = new Set();
+const streams = new Set(); // otevřené SSE proudy (/global/event, /event) okna OpenCode pro živé obnovení katalogu
+const REFRESH_PROVIDERS_SSE = new TextEncoder().encode(
+  'data: {"directory":"global","payload":{"type":"integration.connection.updated","properties":{}}}\n\n',
+);
+/**
+ * Pošle oknu OpenCode událost `integration.connection.updated`, na kterou `server-sync.tsx` přenačte všechny
+ * dotazy `providers` (globální `null` i otevřené složky `C:/…`) na místě bez reloadu a bez ztráty rozepsané zprávy.
+ * Obchází chybu OpenCode 1.19.5 na Windows, kde `server.instance.disposed` obnoví klíč `C:\…`, zatímco UI čte `C:/…`.
+ */
+function refreshProviders() {
+  let n = 0;
+  for (const c of [...streams]) {
+    try { c.enqueue(REFRESH_PROVIDERS_SSE); n++; } catch { streams.delete(c); }
+  }
+  return n;
+}
 let leaving = null; // během odchodu: slib → true = stará stránka je pryč, false = nikam se nešlo
 let held = null; // během restartu serveru: stará stránka se ho nesmí ptát, zrušený první dotaz by mu pokazil nastavení (serverStatus)
 let onBroken = null, brokenAt = 0; // server vrací 499 na všechno → main.js ho vymění
@@ -58,14 +74,17 @@ async function ocFetch(ses, req) {
     if (!res.body) { end(); return res; }
     const reader = res.body.getReader();
     if (data) stop.signal.addEventListener('abort', () => { reader.cancel().catch(() => {}); }, { once: true }); // hotová odpověď, kterou nikdo nedočte, nesmí držet spojení
+    let streamCtrl = null;
+    const closeStream = () => { if (streamCtrl) { streams.delete(streamCtrl); streamCtrl = null; } end(); };
     const body = new ReadableStream({
+      start(c) { if (!data && !own) { streamCtrl = c; streams.add(c); } },
       async pull(c) {
         try {
           const { done, value } = await reader.read();
-          if (done) { end(); c.close(); } else c.enqueue(value);
-        } catch (e) { end(); try { c.error(e); } catch { /* proud už zavřený */ } }
+          if (done) { closeStream(); c.close(); } else c.enqueue(value);
+        } catch (e) { closeStream(); try { c.error(e); } catch { /* proud už zavřený */ } }
       },
-      cancel() { end(); stop.abort(); },
+      cancel() { closeStream(); stop.abort(); },
     });
     return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
   }
@@ -88,4 +107,4 @@ function dropOnLeave(webContents) {
   for (const ev of ['render-process-gone', 'destroyed']) webContents.on(ev, () => { drop(); end(true); });
 }
 
-module.exports = { ocFetch, dropOnLeave, hold, whenBroken };
+module.exports = { ocFetch, dropOnLeave, hold, whenBroken, refreshProviders };

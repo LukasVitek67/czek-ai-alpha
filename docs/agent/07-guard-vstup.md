@@ -8,19 +8,19 @@ Model nevidí zdrojáky pluginu, vidí jen výsledek hooků. Každý zásah prot
 
 - Hooky OpenCode 1.19.5 volané pluginem: `config`, `chat.headers`, `chat.params`, `chat.message`, `experimental.chat.messages.transform`, `experimental.chat.system.transform`, `experimental.compaction.autocontinue`, `tool.definition`, `tool.execute.before`, `tool.execute.after`, `event`, `shell.env` (`src/guard/index.mjs:511` «return {»).
 - Stav relace: `guards` (instance `Guard` po `sessionID`, max 50), `askOf`, `guardSent`, `presetOf`, `autoPreset`, `continued`, `broken`, `ralph` a další `Map` v uzavření `CzekGuard`, všechny omezené na 200 nebo 300 položek.
-- Soubory vedle pluginu (složka `plugins/czek-guard` v konfiguraci OpenCode, `src/opencode.js:540` «const GUARD_DIR = () => path.join(CONFIG_DIR()»):
+- Soubory vedle pluginu (složka `plugins/czek-guard` v konfiguraci OpenCode, `src/opencode.js:567` «const GUARD_DIR = () => path.join(CONFIG_DIR()»):
 
 | Soubor | Zapisuje | Tvar |
 |---|---|---|
-| `teacher.json` | `src/opencode.js:583` «function writeTeacherState(state, on = true)» | `{ kitDir, default: bool, sessions: { <id>: bool }, pending: { on, at } nebo null }`; nejvýš 500 relací; funkce vypnuta = soubor smazán |
-| `presets.json` | `src/opencode.js:802` «function applyPresets(cfg, on, available = null» | `{ agents: { <agent>: { id, name, skills: [..], core?: [..], plan } } }` |
-| `preset-extras.json` | `src/opencode.js:830` «function writeExtrasState(state, on = true)» | `{ sessions: { <id>: [agent…] }, pending: { extras, at } nebo null }`; nejvýš 4 agenti |
-| `output-rules.json` | `src/main.js:2595` «const rulesPath = () => path.join(» | `{ "*"?: text, "<agent>"?: text }`; text nejvýš 4000 znaků |
-| `codemode.json` | `src/opencode.js:764` «fs.writeFileSync(CODEMODE_FILE()» | `{ servers, disabled: [jméno…], configDir }` |
+| `teacher.json` | `src/opencode.js:610` «function writeTeacherState(state, on = true)» | `{ kitDir, default: bool, sessions: { <id>: bool }, pending: { on, at } nebo null }`; nejvýš 500 relací; funkce vypnuta = soubor smazán |
+| `presets.json` | `src/opencode.js:829` «function applyPresets(cfg, on, available = null» | `{ agents: { <agent>: { id, name, skills: [..], core?: [..], plan } } }` |
+| `preset-extras.json` | `src/opencode.js:857` «function writeExtrasState(state, on = true)» | `{ sessions: { <id>: [agent…] }, pending: { extras, at } nebo null }`; nejvýš 4 agenti |
+| `output-rules.json` | `src/main.js:2604` «const rulesPath = () => path.join(» | `{ "*"?: text, "<agent>"?: text }`; text nejvýš 4000 znaků |
+| `codemode.json` | `src/opencode.js:791` «fs.writeFileSync(CODEMODE_FILE()» | `{ servers, disabled: [jméno…], configDir }` |
 | `toolgate.json` | sám plugin, `src/guard/toolgate.mjs:63` «fs.writeFileSync(file, JSON.stringify(» | `{ <sessionID>: ["game","web",…] }` |
 | původy chatů (`CZEK_ORIGINS_FILE`) | `src/sync.js:122` «if (o.originsFile) writeJson(» | `{ <sessionID>: { device: { id, name, platform }, directory, at } }` |
 
-- Volby pluginu: czek-ai předává jen `zenTiers` a `zenTierAliases`, a to jen když jsou tiery neprázdné (`src/opencode.js:699` «list.push(zenTiers?.length ? [entry, { zenTiers»). Všechny ostatní `opts.*` mají v appce výchozí hodnoty.
+- Volby pluginu: czek-ai předává jen `zenTiers` a `zenTierAliases`, a to jen když jsou tiery neprázdné (`src/opencode.js:726` «list.push(zenTiers?.length ? [entry, { zenTiers»). Všechny ostatní `opts.*` mají v appce výchozí hodnoty.
 - Proměnné prostředí a přepínače viz kapitola níže («Vypínače»).
 
 ## Výstup
@@ -220,7 +220,7 @@ Pozice zásahů: položky 2–3 a 5 (`stripKit`) upravují text uvnitř existuj�
 - `OFF_BLOCK` (476 znaků, `src/guard/teacher.mjs:69` «export const OFF_BLOCK = '# Teacher\'s rules: OFF\»): začíná `# Teacher's rules: OFF`, končí `Work normally by the user's requests.`.
 - `CLAUDE_55_PROFILE` (1457 znaků, `src/guard/claude55.mjs:57` «export const CLAUDE_55_PROFILE = `# Claude 5.5+ pr»): začíná `# Claude 5.5+ profile (czek-ai)`, končí `preserve everything that is not marked for change.`. Má 10 odrážek: jasná gramatika a stručnost; před prvním voláním nástroje jedna věta o plánu, průběžně jen důležité, závěr začíná výsledkem; testy změněného jednou, celá sada jednou na konci, bez benchmarků a opakování; dodat v zadaném rozsahu, ptát se jen když by výklady vedly k jiné práci, ostatní zlepšení jen vyjmenovat; myslet samostatně; subagent jen pro velké nezávislé úkoly, ne pro kontrolu; přednost vestavěných read/edit/glob/grep před `cat`, `sed`, `head`, `tail`, `grep` a paralelní dávky; po nalezení příčiny hned upravit a jednou cíleně ověřit; přiložené snímky a náčrty číst přímo a při změně požadavků zachovat neoznačené.
 - `stripLegacyForClaude55` (jen modely Claude 5.5+, `src/guard/claude55.mjs:34` «export function stripLegacyForClaude55(text)»):
-  1. Blok od `# Caveman mode: ON by default in czek-ai` po první další řádek začínající jedním `#` a mezerou, jinak po konec řetězce (`src/guard/claude55.mjs:42` «const next = out.replace(/#»). Nadpisy `##` blok neukončují. Caveman je v `instructions` přidán jako poslední (`src/opencode.js:1046` «list.push(cave);») a jeho tělo další nadpis `# ` nemá, takže se s ním z jediného systémového řetězce smaže i všechno za ním, co takový řádek neobsahuje: MCP instrukce, seznam skills a `user.system`.
+  1. Blok od `# Caveman mode: ON by default in czek-ai` po první další řádek začínající jedním `#` a mezerou, jinak po konec řetězce (`src/guard/claude55.mjs:42` «const next = out.replace(/#»). Nadpisy `##` blok neukončují. Caveman je v `instructions` přidán jako poslední (`src/opencode.js:1073` «list.push(cave);») a jeho tělo další nadpis `# ` nemá, takže se s ním z jediného systémového řetězce smaže i všechno za ním, co takový řádek neobsahuje: MCP instrukce, seznam skills a `user.system`.
   2. Každý řádek celého řetězce (i z instrukcí projektu a uživatele), který odpovídá některému vzoru `LEGACY_LINE_PATTERNS`, se vypustí.
   3. Konce řádků se sjednotí na `\n`, tři a víc prázdných řádků na dva a text se ořízne. Položka se přepíše, jen když se něco odstranilo.
 - Poznámka o původu `originNote` (`src/guard/origin.mjs:10` «return [»): `NOTE: earlier messages of this conversation were made on ANOTHER computer ("<jméno>", id <id>, <platforma>). You are now on "<zde>" (id <id>). The project folder there was <cesta>. Files, paths, installed programs and running processes mentioned earlier may not exist here. Check before you rely on them.` (cesta jen pokud je známa). Vrací se jen když se `device.id` liší od `CZEK_DEVICE_ID`.

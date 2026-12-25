@@ -674,8 +674,8 @@ async function switchToOmni() {
 async function startOmniOrWarm() {
   if (omni?.ready || omniWarming) return;
   const key = savedOmniKey();
-  // plugin OmniRoute použije uložený seznam modelů jen pro stejnou adresu a klíč jako minule → jiný port (obsazený) = čekat
-  if (settings.fastStart !== false && key && findOmni() && opencode.omniPluginCacheExists() && await startRace() === settings.warmUrl) {
+  // plugin OmniRoute použije uložený seznam modelů jen pro stejnou adresu a klíč jako minule → jiný port (obsazený) nebo cizí otisk = čekat
+  if (settings.fastStart !== false && key && findOmni() && settings.warmUrl && opencode.omniPluginCacheExists(settings.warmUrl, key) && await startRace() === settings.warmUrl) {
     const st = await startProxy({ fallbackPort: true });
     if (st.running || proxy.portBusy) {
       omniWarming = true;
@@ -723,6 +723,7 @@ async function startOmni() {
       // otevřít okno OpenCode. ProbeHeads musí zůstat za sync (jinak „tierlisty ještě nejsou složeny“).
       omniSync()
         .then(() => runRebalance())
+        .then(() => { if (omniWarming) { omniWarming = false; watchInstances('omni-ready').catch(() => {}); } })
         .then(() => omni.probeHeads())
         .then(() => omni.syncCooldowns())
         .then(() => runRebalance())
@@ -1152,7 +1153,7 @@ let ocHealthySince = 0; // kdy stránka naposledy poprvé objevila obsah v kuse 
 const OC_TEXT_PROBE_JS = `(() => {
   const b = document.body;
   if (!b) return 0;
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
   const vis = (e) => (typeof e.checkVisibility === 'function' ? e.checkVisibility({ checkVisibilityCSS: true }) : !!e.getClientRects().length);
   const pb = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]');
   if (pb && vis(pb)) return 1;
@@ -1983,9 +1984,17 @@ async function watchInstances(why = 'timer') {
         logLine(`[opencode] hlídač (${why}): ${dir}${dir === current ? ' [otevřená]' : ''} → ${state}${r.healed ? ', instance znovu načtena' : ''}`);
         watchLast.set(dir, key);
       }
-      if (r.ok && r.healed && dir === current && canHeal()) {
-        logLine('[opencode] catalog recovered without navigation');
-        // The catalog has recovered. Keep the current chat and editor mounted.
+    }
+    const anyHealed = results.some((r) => r.ok && r.healed);
+    if (anyHealed || (why === 'ui' && results.some((r) => r.ok))) {
+      // Na Windows OpenCode 1.19.5 po `server.instance.disposed` obnoví v TanStack Query klíč `C:\…`, zatímco UI
+      // čte `C:/…` a zůstalo by jen s výchozími free modely OpenCode (25. 12. 2026). SSE událost přenačte oba klíče na místě.
+      const pushed = require('./ocFetch').refreshProviders();
+      logLine(`[opencode] catalog recovered without navigation (sse=${pushed})`);
+      const curRes = results[dirs.indexOf(current)];
+      if (!pushed && curRes?.ok && curRes?.healed && canHeal()) {
+        const typed = await window.webContents.executeJavaScript(`[...document.querySelectorAll('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]')].some((e) => e.textContent.trim())`).catch(() => true);
+        if (!typed && canHeal()) window.webContents.reload();
       }
     }
     // Zahození instance nepomohlo 3× po sobě = chyba není v instanci (15. 11.: plugin OmniRoute se nenačetl a server
@@ -2084,7 +2093,7 @@ async function createOpencodeWindow() {
     const port = ocServer.port; if (!port || quitting) return;
     if (await require('./opencodeServer').serverStatus(port) !== 499) { // server je v pořádku, rozbitá je jen složka
       const dir = new URL(url).searchParams.get('directory'), part = new URL(url).pathname; if (!dir) return;
-      const r = await require('./ocWatch').repair(ocServer.url.replace(/\/$/, ''), dir, () => !quitting && ocServer.port === port); logLine(`[opencode] ${part} vrací 499 (zapamatované přerušení) v ${dir} → ${r ? 'složka znovu načtena' : 'složku se nepodařilo obnovit'}`); return;
+      const r = await require('./ocWatch').repair(ocServer.url.replace(/\/$/, ''), dir, () => !quitting && ocServer.port === port); if (r) require('./ocFetch').refreshProviders(); logLine(`[opencode] ${part} vrací 499 (zapamatované přerušení) v ${dir} → ${r ? 'složka znovu načtena' : 'složku se nepodařilo obnovit'}`); return;
     }
     logLine('[opencode] server vrací na všechno 499 (zapamatoval si přerušené načtení nastavení) → výměna'); await restartOpencode().catch((e) => logLine('[opencode] výměna serveru selhala', e.message));
   });

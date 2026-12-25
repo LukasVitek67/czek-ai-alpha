@@ -14,6 +14,8 @@ const port = () => new Promise((r) => { const s = require('net').createServer().
 async function run(t) {
   const f = file(t), log = path.join(logs, t + '.log'), out = fs.openSync(log, 'w'), t0 = Date.now(), env = { ...process.env, ...(t.startsWith('app-') ? { APP_EXE: process.env.APP_EXE || 'none' } : {}) };
   for (const c of CDP) env[c + '_CDP_PORT'] ||= String(await port()); // pevný port občas drží mrtvý proces
+  for (const c of ['REPLICA', 'OMNISTART', 'DESIGN']) env[c + '_OC_PORT'] ||= String(await port()); // nekolidovat s běžící appkou na 4096
+  if (!env.CZEK_TEST_KEYS) { for (const rel of ['../private/keys.json', '../../private/keys.json']) { const kp = path.resolve(ROOT, rel); if (fs.existsSync(kp)) { env.CZEK_TEST_KEYS = kp; break; } } }
   if (ELECTRON.has(t)) delete env.ELECTRON_RUN_AS_NODE; if (process.env.ZDARMA_OMNIROUTE_ROOT) env.OMNI_PLUGIN_DIR ||= path.join(process.env.ZDARMA_OMNIROUTE_ROOT, '@omniroute/opencode-plugin');
   const code = await new Promise((r) => { const c = spawn(ELECTRON.has(t) ? require('electron') : process.execPath, [f], { cwd: ROOT, env, stdio: ['ignore', out, out], windowsHide: true }); const k = setTimeout(() => { try { if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); else c.kill('SIGKILL'); } catch { /* už skončil */ } r(124); }, (LONG[t] || (t.startsWith('app-') ? 420 : 180)) * 1000); c.on('exit', (x) => { clearTimeout(k); r(x ?? 1); }); c.on('error', () => { clearTimeout(k); r(1); }); });
   fs.closeSync(out); const s = Math.round((Date.now() - t0) / 1000), line = `${code} ${s}s ${f.replace(/\\/g, '/')}`; fs.appendFileSync(path.join(logs, 'vysledky.txt'), line + '\n');

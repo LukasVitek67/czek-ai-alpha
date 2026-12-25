@@ -4,8 +4,8 @@
 // Proč (docs/SCORECARD.md, „Bez registrace“ 3/10): profil úplně bez klíčů měl v bench-czek.js 0/15 testů.
 // Poskytovatelé bez klíče (Kilo, Pollinations, OVH, LLM7) mají limit na IP adresu a ve škole sdílí jednu IP celá
 // třída. Kilo má i s účtem 200 dotazů/h na IP (docs kilo.ai/docs/gateway/usage-and-billing), proto v průvodci
-// není. Pořadí: poskytovatelé s limitem na klíč/účet, nejdřív ti, jejichž modely v měřeních vyhrávaly kroky agenta
-// (Nemotron 3 Ultra, Kimi, DeepSeek přes NVIDIA; Nemotron, particle-1, ERNIE přes OpenRouter; Gemini 3 Flash).
+// není. Pořadí podle toho, co klíč přinese, protože mnoho lidí udělá jen první krok: s klíčem od Googlu agent opravil šest chyb
+// za 22–31 s, bez něj za 59–79 s (25. 12. 2026, docs/research). NVIDIA má víc modelů, ale ve špičce odpovídá i půl minuty.
 (function (root) {
   'use strict';
   /**
@@ -13,9 +13,9 @@
    * `wiz.<id>.how` (kroky oddělené „|“). adult = podmínky služby omezují uživatele mladší 18 let.
    */
   const STEPS = [
-    { id: 'nvidia' },
-    { id: 'openrouter' },
     { id: 'gemini', adult: true },
+    { id: 'openrouter' },
+    { id: 'nvidia' },
     { id: 'zai' },
     { id: 'opencode' },
   ]; // GitHub Models odebrán 5. 12. 2026 (F1): služba mrtvá od 30. 7. 2026, klíč v průvodci by sliboval fungujícího poskytovatele; Mistral 25. 12. 2026: účet zdarma už nemá API (402)
@@ -26,8 +26,8 @@
   const hasKey = (settings, id) => !!settings?.providers?.[id]?.key || !!settings?.providers?.[id]?.hasKey;
   /** Kolik poskytovatelů z průvodce má klíč. */
   function keyed(settings) { return STEPS.filter((s) => hasKey(settings, s.id)).length; }
-  /** Otevřít průvodce sám při startu? Jen dokud uživatel nemá žádný klíč z průvodce a průvodce nezavřel. */
-  function needsWizard(settings) { return !settings?.wizardDone && keyed(settings) === 0; }
+  /** Otevřít průvodce sám při startu? Jen dokud uživatel nemá žádný klíč z průvodce, nedokončil ho a neodložil ho dvakrát. */
+  function needsWizard(settings) { return !settings?.wizardDone && (settings?.wizardSkips || 0) < 2 && keyed(settings) === 0; }
   /** První krok bez klíče (odtud průvodce začne), jinak konec. */
   function firstOpen(settings) {
     const i = STEPS.findIndex((s) => !hasKey(settings, s.id));

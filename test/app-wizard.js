@@ -63,11 +63,16 @@ const ev = (js) => cdp.evaluate(CDP, 'index.html', js);
     console.log('krok 1:', JSON.stringify(st));
     assert.ok(st, 'wizard page visible');
     assert.match(st.step, new RegExp(`Krok 1 z ${N}`));
-    assert.match(st.step, /NVIDIA/);
+    assert.match(st.step, /Gemini/, 'první krok = klíč, který appku nejvíc zrychlí');
     assert.strictEqual(st.how, 3, 'three how-to steps');
     assert.strictEqual(st.dots, N, 'one dot per provider in the guide');
     assert.match(st.progress, new RegExp(`0 z ${N}`));
     assert.ok(st.open, 'button that opens the sign-up page');
+    // první spuštění: jen průvodce, bez technických oddílů vlevo, a jde rovnou psát
+    const alone = await ev(`({ nav: document.querySelector('#setNav').getClientRects().length, back: document.querySelector('#closeSettings').textContent })`);
+    assert.deepStrictEqual(alone, { nav: 0, back: 'Teď ne, chci psát' });
+    if (process.env.WIZ_SHOT) await cdp.shot(CDP, 'index.html', process.env.WIZ_SHOT);
+    await ev(`[...document.querySelectorAll('#wizDots button')].find((b) => /NVIDIA/.test(b.textContent)).click(); 1`); await wait(200);
     res.opened = true;
 
     // 2) vložit falešný klíč → uložit a ověřit

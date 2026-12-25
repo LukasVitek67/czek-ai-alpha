@@ -11,6 +11,7 @@ export const OBLASTI = [
   ['A', 'Instalace, start a aktualizace', [
     ['Instalátor setup.exe a přenosná verze', '', '', '', 'sestavit, zkontrolovat obsah, SHA-256 na GitHubu'],
     ['Úvodní okno a stažení OpenCode při prvním startu', 'installer.js splashPreload.js', 'installer app-splash'],
+    ['První spuštění: hned kam psát, vlastní složka Dokumenty\\czek-ai', 'main.js', 'app-first-chat'],
     ['Instalace Gitu, Node.js a OmniRoute na pozadí', 'installer.js', 'installer-tools rename-retry'],
     ['Nástroj ripgrep pro hledání v projektu', 'guard/search.mjs', 'ripgrep-install guard-rg'],
     ['Najití a oprava OpenCode, čistý profil', 'opencode.js', 'opencode-bin oc-config-repair oc-lean electron-args'],

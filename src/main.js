@@ -1631,11 +1631,15 @@ async function syncOpencodeConfig(so = {}) {
 }
 
 const ocOrigin = () => (ocServer.url ? new URL(ocServer.url).origin : 'http://127.0.0.1:0');
+const DOCS = () => process.env.ZDARMA_DOCS || app.getPath('documents'); // ZDARMA_DOCS jen pro testy
 const ocCwd = () => {
   const c = settings.lastCwd;
   if (c && fs.existsSync(c)) return c;
-  const docs = path.join(app.getPath('documents'), 'Claude code');
-  return fs.existsSync(docs) ? docs : app.getPath('documents');
+  const docs = path.join(DOCS(), 'Claude code');
+  if (fs.existsSync(docs)) return docs;
+  // Nový uživatel: vlastní složka, ne celé Dokumenty (agent by soubory rozházel mezi osobní věci a procházel by je všechny)
+  const own = path.join(DOCS(), 'czek-ai');
+  try { fs.mkdirSync(own, { recursive: true }); return own; } catch { return DOCS(); }
 };
 
 // A background registry refresh must never navigate away from an active document.
@@ -2483,6 +2487,7 @@ ipcMain.on('oc:prefs', (e) => {
 
 
       presets: settings.presets !== false ? uiPresets() : [],
+      startDir: e.sender === ocWin?.webContents && folderTrust.ready(ocCwd()) ? ocCwd() : '', // okno bez projektu → rovnou nový chat tady
       teacher: settings.teacher !== false && opencode.teacherAvailable(), // veřejná verze soubory učitele nemá → přepínač se neukáže
     }
     : {};
@@ -2993,6 +2998,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
     settings.preferFamilies = p.preferFamilies.map((s) => String(s).trim()).filter((s) => s && s.length <= 60).slice(0, 20);
   }
   if ('wizardDone' in p) settings.wizardDone = !!p.wizardDone;
+  if (p.wizardSkip) settings.wizardSkips = (settings.wizardSkips || 0) + 1; // „Teď ne, chci psát“
   if ('benchSkipped' in p) settings.benchSkipped = !!p.benchSkipped; // nabídka benchmarku po průvodci: Přeskočit
   if ('ocOnlyTiers' in p) settings.ocOnlyTiers = !!p.ocOnlyTiers;
   if ('ocProviders' in p) settings.ocProviders = !!p.ocProviders;

@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.139, 2026-12-25 20:36.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.140, 2026-12-25 20:59.
 
-**197 funkcí:** ok 142, omezeně 9, nelze 46. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**198 funkcí:** ok 142, omezeně 9, nelze 46, neověřeno 1. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -10,17 +10,18 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | A1 | Instalátor setup.exe a přenosná verze | ok | 0.15.139 sestavena, obsah bez klíčů, okno i monitor ze sestavené exe, SHA-256 na GitHubu sedí | 2026-12-25 14:52 |
 | A2 | Úvodní okno a stažení OpenCode při prvním startu | ok | 2/2 testů | 2026-12-25 19:42 |
-| A3 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-25 19:42 |
-| A4 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-25 19:42 |
-| A5 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2026-12-25 19:54 |
-| A6 | Server OpenCode: spuštění, vlastnictví, ukončení | ok | 8/8 testů | 2026-12-25 19:55 |
-| A7 | Rychlý start okna bez čekání na modely | ok | 3/3 testů | 2026-12-25 19:42 |
-| A8 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů | 2026-12-25 19:42 |
-| A9 | Přechod na novější exe z plochy | ok | 1/1 testů | 2026-12-25 19:42 |
-| A10 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-25 19:42 |
-| A11 | Dev verze, která se aktualizuje z repozitáře | ok | 2/2 testů | 2026-12-25 19:43 |
-| A12 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2026-12-25 19:42 |
-| A13 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-25 20:35 |
+| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | neověřeno | 0/1 testů; nespuštěno: app-first-chat |  |
+| A4 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-25 19:42 |
+| A5 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-25 19:42 |
+| A6 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2026-12-25 19:54 |
+| A7 | Server OpenCode: spuštění, vlastnictví, ukončení | ok | 8/8 testů | 2026-12-25 19:55 |
+| A8 | Rychlý start okna bez čekání na modely | ok | 3/3 testů | 2026-12-25 19:42 |
+| A9 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů | 2026-12-25 19:42 |
+| A10 | Přechod na novější exe z plochy | ok | 1/1 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-25 19:42 |
+| A11 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů | 2026-12-25 19:42 |
+| A12 | Dev verze, která se aktualizuje z repozitáře | ok | 2/2 testů | 2026-12-25 19:43 |
+| A13 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2026-12-25 19:42 |
+| A14 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-25 20:35 |
 
 ## B. Okno a chat
 

@@ -871,11 +871,15 @@ const PAGES = ['wizard', 'providers', 'models', 'tiers', 'opencode', 'sites', 'c
 let setPage = 'providers';
 
 let resetLocalQwenCard = () => {};
+let wizAlone = false;
 function showPage(name) {
   setPage = PAGES.includes(name) ? name : 'providers';
-  const standalone = ['sites','craft'].includes(setPage);
+  // první spuštění: průvodce sám, bez devíti technických oddílů vlevo
+  if (setPage === 'wizard' && WIZARD.needsWizard(S.settings)) wizAlone = true; else if (setPage !== 'wizard') wizAlone = false;
+  const standalone = ['sites','craft'].includes(setPage) || wizAlone;
   $('#settingsView').classList.toggle('studio', standalone);
-  $('#settingsView .bar strong').textContent = standalone ? 'Web Studio' : t('set.presetTitle');
+  $('#settingsView .bar strong').textContent = wizAlone ? 'czek-ai' : standalone ? 'Web Studio' : t('set.presetTitle');
+  $('#closeSettings').textContent = t(wizAlone ? 'wiz.toChat' : 'set.back');
   if (setPage !== 'providers') resetLocalQwenCard();
   if (setPage !== 'sites') globalThis.window?.CzekSiteStudio?.leave();
   document.querySelectorAll('#setNav button').forEach((b) => b.classList.toggle('on', b.dataset.page === setPage));
@@ -919,6 +923,7 @@ $('#openOpencode').onclick = async () => {
   if (!r.ok) { $('#freeCount').textContent = r.error; $('#freeCount').classList.add('bad'); }
 };
 $('#closeSettings').onclick = async () => {
+  if (wizAlone && WIZARD.needsWizard(S.settings)) S.settings = await window.api.setSettings({ wizardSkip: true });
   if (document.body.classList.contains('preset-only')) {
     resetLocalQwenCard();
     globalThis.window?.CzekSiteStudio?.leave();

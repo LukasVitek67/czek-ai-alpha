@@ -21,6 +21,16 @@ try {
     s.general = { ...(s.general || {}), newLayoutDesigns: false, shouldDisplayTabsToast: false };
     localStorage.setItem(KEY, JSON.stringify(s));
   }
+  // Okno bez projektu (první spuštění): OpenCode ukáže jen seznam „Nedávné projekty“ a není kam napsat, co chci. Rovnou nový chat.
+  if (prefs.startDir && location.pathname === '/') {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('opencode.global.dat:server') || 'null'); } catch {}
+    const some = (o) => Object.values(o || {}).some((v) => (Array.isArray(v) ? v.length : v));
+    if (!some(saved?.projects) && !some(saved?.lastProject)) {
+      const slug = btoa(String.fromCharCode(...new TextEncoder().encode(prefs.startDir))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      location.replace('/' + slug + '/session');
+    }
+  }
   // Jazyk rozhraní OpenCode podle Zdarmy (Nastavení → Obecné). Jen když si uživatel v OpenCode nevybral
   // jiný jazyk sám: přepíše se hodnota, kterou tam minule dala Zdarma, nebo prázdná.
   if (prefs.lang === 'cs' || prefs.lang === 'en') {

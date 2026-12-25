@@ -26,6 +26,8 @@ assert.strictEqual(W.needsWizard({ providers: { nvidia: { key: 'k' } } }), false
 assert.strictEqual(W.needsWizard({ providers: { groq: { key: 'k' } } }), true, 'only a key outside the guide → still opens');
 assert.strictEqual(W.needsWizard({ providers: {}, wizardDone: true }), false, 'closed with Done → never again');
 assert.strictEqual(W.keyed({ providers: { nvidia: { hasKey: true }, gemini: { key: 'k' }, groq: { key: 'k' } } }), 2, 'counts guide keys (masked or real)');
-assert.strictEqual(W.firstOpen({ providers: { nvidia: { key: 'k' } } }), 1, 'starts at the first step without a key');
+assert.strictEqual(W.firstOpen({ providers: { [ids[0]]: { key: 'k' } } }), 1, 'starts at the first step without a key');
+assert.strictEqual(ids[0], 'gemini', 'první krok je klíč, který appku nejvíc zrychlí');
+assert.strictEqual(W.needsWizard({ providers: {}, wizardSkips: 1 }), true, 'po jednom „Teď ne“ se ještě jednou zeptá'); assert.strictEqual(W.needsWizard({ providers: {}, wizardSkips: 2 }), false, 'podruhé odložený už sám nevyskakuje');
 assert.strictEqual(W.firstOpen({ providers: Object.fromEntries(ids.map((i) => [i, { key: 'k' }])) }), ids.length, 'all keys → summary');
 console.log(`wizard OK (${ids.length} kroků: ${ids.join(', ')})`);

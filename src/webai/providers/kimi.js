@@ -14,14 +14,16 @@ module.exports = {
   url: 'https://www.kimi.com/',
   // Přihlašovací zeď: Kimi přihlašuje e-mail/heslo nebo telefon+kód; zeď zachytí výchozí input[type="password"]
   // jádra. Kód-only přihlášení bez password pole může zeď uniknout → engine skončí u „výběry zastaraly“.
-  loginSelectors: ['input[type="password"]'],
+  // bez účtu Kimi po odeslání jen otevře přihlášení (ověřeno 25. 12. 2026) → hlásit hned, nic neposílat
+  loginSelectors: ['.next-sidebar-history-list__login', '.not-login-icon', 'input[type="password"]'],
   inputSelectors: [
     '.chat-input-editor',
     '[contenteditable="true"]',
     'textarea',
   ],
   // Primární tlačítko composeru; container nese třídu .disabled během generování/prázdného vstupu.
-  sendSelectors: ['.send-button-container:not(.disabled) .send-button'],
+  // 25. 12. 2026: vnitřní .send-button už není, tlačítko je celý obal (dřív se text napsal, neodeslal a čekalo se 2 minuty)
+  sendSelectors: ['.send-button-container:not(.disabled) .send-button', '.send-button-container:not(.disabled)'],
   // Zpráva asistenta: segmentové třídy viděné v userscriptu „kimi css“; přesné znění neověřeno na živém
   // webu → primární cesta je proud (stream), DOM je záloha.
   messageSelectors: ['.segment-assistant', '[class*="segment-assistant"]', '[class*="markdown-body"]'],

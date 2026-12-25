@@ -298,7 +298,7 @@ class Page {
       return false;
     })()`);
   }
-  // Cookie/consent banner (fáze 6): klik na tlačítko přijetí = běžný souhlas uživatele, ne obcházení ochrany.
+  // Cookie/consent banner (fáze 6): nejdřív odmítnutí nepovinných, přijetí jen když jinou možnost web nedá.
   // Primární výběry adapéra (consentSelectors), záložně kontenery „cookie/consent/gdpr" – ale jen když
   // tlačítko zní jako souhlas (accept/agree/souhlas/přijm…), ať se neklikne náhodný tlačítko.
   async consent(adapter) {
@@ -306,12 +306,16 @@ class Page {
     try {
       return await this.js(`(function(){
         var sels=${sels}; var n=0;
-        for (var i=0;i<sels.length;i++){
-          var els=document.querySelectorAll(sels[i]);
-          for (var j=0;j<els.length && j<3;j++){
-            var b=els[j]; if (b.disabled) continue;
-            if (!/accept|agree|souhlas|přijm|allow|povolen|beru/i.test(String(b.textContent||''))) continue;
-            try { b.click(); n++; } catch (e) {}
+        var no=/reject|decline|odm[ií]t|nesouhlas|necessary only|only necessary|essential only|jen nezbytn|pouze nezbytn/i, yes=/accept|agree|souhlas|přijm|allow|povolen|beru/i;
+        for (var k=0;k<2 && !n;k++){
+          for (var i=0;i<sels.length;i++){
+            var els=document.querySelectorAll(sels[i]);
+            for (var j=0;j<els.length && j<6;j++){
+              var b=els[j], t=String(b.textContent||''); if (b.disabled) continue;
+              if (k ? (!yes.test(t) || no.test(t)) : !no.test(t)) continue;
+              try { b.click(); n++; } catch (e) {}
+              if (!k) return n;
+            }
           }
         }
         return n;
@@ -651,12 +655,19 @@ async function ask(o) {
         }
         await wait(350);
         input = await page.findInput(adapter);
+        // přihlašovací stránka se často vykreslí až po chvíli (DeepSeek přesměruje na /sign_in): je to chybějící přihlášení, ne změna webu
+        const late = input ? null : await page.guardState(adapter);
+        if (late?.login) return done('login-required', { detail: 'stránka vyžaduje přihlášení (handoff v panelu prohlížeče)' });
+        if (late?.captcha) return done('captcha', { detail: 'stránka vyžaduje člověka (CAPTCHA/challenge) – neobcházíme' });
       }
     }
     if (!input) return done('stale-selectors', { detail: 'nenašel jsem prompt pole (' + (adapter.inputSelectors || []).join(', ') + ') – výběry zastaraly?' });
     // Fáze 6 (kolo 19): vložení s opakováním mezi kandidáty – dřív se psalo do prvního matche v DOM a při
     // selhání ověření rovnou stale-selectors; teď se po neúspěchu pole vyčistí a zkusí další kandidát.
     const ins = await page.insertPrompt(adapter, prompt);
+    if (!ins) { // DeepSeek: pole zmizí, protože stránka mezitím přešla na přihlášení
+      for (let i = 0; i < 6; i++) { if ((await page.guardState(adapter).catch(() => null))?.login) return done('login-required', { detail: 'stránka vyžaduje přihlášení (handoff v panelu prohlížeče)' }); await wait(500); }
+    }
     if (!ins) return done('stale-selectors', { detail: 'prompt se do pole („' + (adapter.inputSelectors || []).join(', ') + '" + záloha) nevložil celých – výběr/změna vzhledu?' });
     const insertedMs = Date.now() - t0; // režie: předání → vložení promptu do pole (cíl ≤ 2 s)
 
@@ -681,11 +692,19 @@ async function ask(o) {
     let lastText = null; let stableSince = 0; let streamNoted = false;
     let popupResends = 0; // kolo 18: resend po blokovém okni/ztedi nejvýš 2× (quota)
     const parts = []; const processed = new Set(); let awaitingMore = false; let recNoted = false;
+    let guardAt = tSend + 700;
     while (Date.now() < deadline) {
       // Odmítnutí kvůli délce promptu (fáze 6, kolo 16): služba vrátila 413/400/422 s hláškou o délce →
       // stav prompt-too-long hned (ne čekat do timeoutu); vina je v promptu, race službu nepauzuje.
       const rej = await page.rejectedPost();
       if (rej) return done('prompt-too-long', { detail: rej, stale });
+      // Přihlášení nebo ověření, které web ukáže až po odeslání (Kimi): říct to hned, nečekat do timeoutu
+      if (Date.now() >= guardAt && !parts.length && !page.anyPost()) {
+        guardAt = Date.now() + 2000;
+        const g = await page.guardState(adapter).catch(() => null);
+        if (g?.login) return done('login-required', { detail: 'služba po odeslání chce přihlášení (handoff v panelu prohlížeče)', stale });
+        if (g?.captcha) return done('captcha', { detail: 'stránka vyžaduje člověka (CAPTCHA/challenge) – neobcházíme', stale });
+      }
       // Vyskakovací okno (kolo 13) + interstitial po odeslání (kolo 18): žádné POSTy → web dotaz blokoval.
       // Dřív jen JEDEN pokus v 1,5 s od odeslání – zakázané tlačítko („Zavřít"/„Přeskočit za 3 s") povolené
       // později se už nezavřelo (timeout). Teď se pokusy o zavření/proíchod opakují po popupRetryMs, jen do

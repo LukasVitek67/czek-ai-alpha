@@ -66,6 +66,11 @@ app.whenReady().then(async () => {
     // --- 5) přihlašovací zeď → login-required, žádný dotaz
     r = await ask({ adapter: A('fake-login', fake.origin + '/login'), prompt: 'ahoj', wc, opts });
     ok('login: login-required bez odeslání', r.status === 'login-required' && !r.ok, JSON.stringify({ status: r.status, detail: r.detail }));
+    let tl = Date.now(); r = await ask({ adapter: A('fake-login-after', fake.origin + '/login-after'), prompt: 'ahoj', wc, opts });
+    ok('login po odeslání: hned login-required, ne čekání do timeoutu', r.status === 'login-required' && Date.now() - tl < 6000, JSON.stringify({ status: r.status, ms: Date.now() - tl }));
+    ok('cookies: nepovinné odmítnuté', wc.getTitle() === 'cookies:odmitnuto', wc.getTitle());
+    tl = Date.now(); r = await ask({ adapter: A('fake-login-late', fake.origin + '/login-late'), prompt: 'ahoj', wc, opts });
+    ok('pozdní přihlašovací stránka: login-required, ne „stránka se změnila“', r.status === 'login-required', JSON.stringify({ status: r.status, ms: Date.now() - tl }));
 
     // --- 6) CAPTCHA zeď → captcha, neobcházel
     r = await ask({ adapter: A('fake-captcha', fake.origin + '/captcha'), prompt: 'ahoj', wc, opts });

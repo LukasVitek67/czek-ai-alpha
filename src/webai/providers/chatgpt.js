@@ -17,7 +17,8 @@ module.exports = {
   url: 'https://chatgpt.com/',
   // Zeď přihlášení: primární public evidence je [data-testid="login-button"]; password pole jako záloha
   // (risk: kdyby atribut existoval i na přihlášené stránce, služba se hlásí jako login-required – viditelné v Monitoru).
-  loginSelectors: ['[data-testid="login-button"]', 'input[type="password"]'],
+  // form[data-logged-out] = stránka pro nepřihlášené; v prohlížeči appky je služba odmítá (401, ověřeno 25. 12. 2026)
+  loginSelectors: ['[data-testid="login-button"]', 'form[data-logged-out]', 'input[type="password"]'],
   inputSelectors: [
     'textarea[name="prompt-textarea"]',
     '#prompt-textarea',
@@ -28,6 +29,7 @@ module.exports = {
   sendSelectors: [
     'button[data-testid="send-button"]',
     'button[aria-label*="Send" i]',
+    'form button[type="submit"][aria-label*="Odeslat" i]',
     'button[data-testid*="send"]',
   ],
   messageSelectors: [

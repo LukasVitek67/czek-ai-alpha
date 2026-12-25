@@ -705,6 +705,11 @@ const PAGES = {
 <h1>Přihlásit se</h1><input type="email" id="email" placeholder="E-mail"><input type="password" id="pw" placeholder="Heslo"><button id="login">Přihlásit</button></body></html>`,
   '/deepseek-login': `<!doctype html><html><head><meta charset="utf-8"><title>DeepSeek – přihlášení</title></head><body>
 <h1>Přihlásit se</h1><input type="email" id="email" placeholder="E-mail"><input type="password" id="pw" placeholder="Heslo"><button id="login">Přihlásit</button></body></html>`,
+  // přihlášení až po odeslání (skutečná Kimi bez účtu) + cookies, kde jde nepovinné odmítnout
+  '/login-after': `<!doctype html><html><head><meta charset="utf-8"><title>Fake</title></head><body><div id="cookie-bar"><button onclick="window.__cookies='prijato';this.parentNode.remove()">Přijmout všechny</button><button onclick="window.__cookies='odmitnuto';this.parentNode.remove()">Odmítnout nepovinné</button></div>
+<textarea id="prompt"></textarea><button id="send" onclick="setTimeout(function(){document.title='cookies:'+window.__cookies;document.body.insertAdjacentHTML('beforeend','<div role=dialog><input type=password><button>Přihlásit</button></div>')},400)">Odeslat</button></body></html>`,
+  // stránka se až po chvíli změní na přihlášení (skutečný DeepSeek)
+  '/login-late': `<!doctype html><html><head><meta charset="utf-8"><title>Fake</title></head><body><div id="nic"></div><script>setTimeout(function(){document.body.innerHTML='<input type="text" readonly><input type="password">'},900)</script></body></html>`,
   '/login': `<!doctype html><html><head><meta charset="utf-8"><title>Fake Chat – přihlášení</title></head><body>
 <h1>Přihlásit se</h1><input type="password" id="pw" placeholder="Heslo"><button id="login">Přihlásit</button></body></html>`,
   '/captcha': `<!doctype html><html><head><meta charset="utf-8"><title>Fake Chat</title></head><body>

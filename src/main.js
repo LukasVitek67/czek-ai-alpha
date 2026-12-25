@@ -2430,6 +2430,7 @@ ipcMain.on('oc:prefs', (e) => {
   e.returnValue = fromOcOrBridge(e)
     ? {
       classicLayout: true,
+      autoRe: require('./guard/task-kind.cjs').internal.source, // zprávy, které agentovi posílá czek-guard (initAutoMessages)
       bypassPermissionNotices: bypassPermissionNotices(),
       videoDock: settings.videoDock !== false,
       lang: I18N.lang,
@@ -3201,14 +3202,14 @@ ipcMain.handle('oc:panel', (e, op, arg) => (ocWin && !ocWin.isDestroyed() && e.s
 // co odsud okno dostalo.
 const resultPaths = new Map(); // cesta → druh
 ipcMain.handle('oc:result', async (e, sid, dir) => {
-  if (!fromOcOrBridge(e) || !/^ses_\w+$/.test(String(sid || '')) || !dir || !ocServer.url) return [];
+  if (!fromOcOrBridge(e) || !/^ses_\w+$/.test(String(sid || '')) || !dir || !ocServer.url) return { list: [], tests: null };
   try {
     const r = await fetch(`${ocServer.url.replace(/\/$/, '')}/session/${sid}/message?limit=120&directory=${encodeURIComponent(dir)}`, { signal: AbortSignal.timeout(20000) });
     if (!r.ok) return null;
-    const list = await require('./result').results(await r.json(), dir);
+    const msgs = await r.json(), list = await require('./result').results(msgs, dir), tests = await require('./result').testState(msgs).catch(() => null);
     for (const x of list) { resultPaths.delete(x.path); resultPaths.set(x.path, x.kind); }
     while (resultPaths.size > 200) resultPaths.delete(resultPaths.keys().next().value);
-    return list;
+    return { list, tests };
   } catch (err) { logLine('[result]', err.message); return null; } // OpenCode ještě startuje → okno se zeptá znovu
 });
 ipcMain.handle('oc:resultAct', async (e, op, p) => {

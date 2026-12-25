@@ -24,9 +24,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ],
   });
   const A = 'ses_00000000000000000000000001', B = 'ses_00000000000000000000000002';
+  // po výsledku ještě testy a kontrola, kterou agentovi poslala czek-ai sama
+  const more = (s) => {
+    const id = s.info.id, k = id.slice(4), a = s.messages[1], q = structuredClone(s.messages[0]), z = structuredClone(a);
+    a.parts.splice(-1, 0, { ...structuredClone(a.parts[0]), id: `prt_${k}bz`, callID: 'cz', tool: 'bash', state: { status: 'completed', input: { command: 'npm test', description: 'testy' }, output: 'ℹ tests 29\nℹ pass 29\nℹ fail 0\n', title: 'testy', metadata: { exit: 0, output: '' }, time: { start: now - 20000, end: now - 19000 } } });
+    q.info.id = `msg_${k}a3`; q.info.time = { created: now - 9000 }; q.parts = [{ ...q.parts[0], id: `prt_${k}a3`, messageID: q.info.id, text: 'czek-ai: before you finish, check your work once against the request. It asked for:\nudělej mi prohlížeč' }];
+    z.info.id = `msg_${k}a4`; z.info.parentID = q.info.id; z.info.time = { created: now - 8000, completed: now - 7000 }; z.parts = [{ id: `prt_${k}c4`, messageID: z.info.id, sessionID: id, type: 'text', text: 'Zkontrolováno, všechno sedí. Program je `ddg-gui/Hledej.exe`, návod `navod.html`.' }];
+    s.messages.push(q, z); return s;
+  };
   // vlastní config a state: import po sobě nechá zámek instalace pluginů a OpenCode appky by na něj čekalo minutu
   const imp = (s) => { const f = path.join(rep.base, s.info.id + '.json'); fs.writeFileSync(f, JSON.stringify(s)); const r = spawnSync(process.env.OPENCODE_BIN, ['import', f], { cwd, env: { ...env, PWD: cwd, XDG_CONFIG_HOME: path.join(rep.base, 'imp'), XDG_STATE_HOME: path.join(rep.base, 'imp') }, encoding: 'utf8', windowsHide: true, timeout: 60000 }); assert.strictEqual(r.status, 0, (r.stderr || r.stdout || '').slice(-400)); };
-  imp(session(A, 'Prohlizec', 'Hotovo. Spusť `ddg-gui/Hledej.exe`, návod je v `navod.html`.', [path.join(cwd, 'navod.html')])); imp(session(B, 'Dotaz', 'Ahoj, nic jsem neměnil.', []));
+  imp(more(session(A, 'Prohlizec', 'Hotovo. Spusť `ddg-gui/Hledej.exe`, návod je v `navod.html`.', [path.join(cwd, 'navod.html')]))); imp(session(B, 'Dotaz', 'Ahoj, nic jsem neměnil.', []));
   const app = launch(rep, process.env.APP_EXE || 'none');
   const ev = (x) => evaluate(rep.cdpPort, String(rep.ocPort), x);
   const until = async (x, what, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(300)) { try { if (await ev(x)) return; } catch {} } throw new Error('nedočkal se: ' + what); };
@@ -37,8 +45,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await until(`document.readyState === 'complete' && !!document.querySelector('header')`, 'okno OpenCode', 100000); step('okno');
     await go(A); await until(`document.querySelectorAll('[data-czek-result] .cr-row').length === 2`, 'řádky s výsledky', 70000); step('řádky');
     assert.deepStrictEqual(await ev(bar), [['Hledej.exe', 'ddg-gui', 'Spustit', 'Otevřít složku', 'Kopírovat cestu', '×'], ['navod.html', '', 'Otevřít', 'Otevřít složku', 'Kopírovat cestu', '×']]);
+    assert.strictEqual(await ev(`document.querySelector('[data-czek-result] .cr-tests').textContent`), 'Testy prošly: 29npm test');
+    const auto = `[...document.querySelectorAll('[data-component="user-message"]')].map((m) => [m.querySelector('[data-czek-auto-btn]')?.textContent || '', m.querySelector('[data-slot="user-message-body"]').getBoundingClientRect().height > 0])`;
+    await until(`document.querySelectorAll('[data-czek-auto-btn]').length === 1`, 'automatická zpráva jako řádek'); assert.deepStrictEqual(await ev(auto), [['', true], ['czek-ai: kontrola proti zadání', false]], 'zpráva uživatele zůstala, automatická je sbalená');
+    await ev(`document.querySelector('[data-czek-auto-btn]').click()`); assert.strictEqual((await ev(auto))[1][1], true, 'klik ji ukáže'); await ev(`document.querySelector('[data-czek-auto-btn]').click()`);
     const g = await ev(`(() => { const b = document.querySelector('[data-czek-result]').getBoundingClientRect(), f = document.querySelector('[data-czek-result]').nextElementSibling.getBoundingClientRect(); return { left: Math.abs(b.left - f.left), width: Math.abs(b.width - f.width), gap: f.top - b.bottom, h: b.height }; })()`);
-    assert.ok(g.left <= 4 && g.width <= 8 && g.gap >= 0 && g.gap <= 12 && g.h <= 64, 'řádky sedí nad polem: ' + JSON.stringify(g));
+    assert.ok(g.left <= 4 && g.width <= 8 && g.gap >= 0 && g.gap <= 12 && g.h <= 90, 'řádky sedí nad polem: ' + JSON.stringify(g));
     await until(`!!document.querySelector('[data-session-title][data-czek-title-lift]')`, 'název chatu v hlavičce'); await wait(300);
     const mid = await ev(`(() => { const c = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }; return [c(document.querySelector('[data-session-title]')), c(document.querySelector('header'))]; })()`);
     assert.ok(Math.abs(mid[0] - mid[1]) <= 2, 'název chatu uprostřed hlavičky: ' + mid);
@@ -50,6 +62,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     fs.rmSync(path.join(cwd, 'ddg-gui', 'Hledej.exe')); await ev(`document.querySelector('[data-czek-result] .cr-go').click()`); await until(`document.querySelector('[data-czek-result] .cr-go').textContent === 'Soubor už tam není'`, 'hláška o smazaném souboru', 5000);
     await go(B); await until(`document.body.innerText.includes('nic jsem neměnil')`, 'druhý chat'); await wait(2500);
     assert.strictEqual(await ev(`document.querySelectorAll('[data-czek-result]').length`), 0, 'chat bez výsledku nemá nic navíc');
-    console.log('app-result OK (řádek s výsledkem nad polem promptu, tlačítka, skrytí, smazaný soubor, chat bez výsledku)');
+    console.log('app-result OK (řádek s výsledkem nad polem promptu, testy, automatická zpráva, tlačítka, skrytí, smazaný soubor, chat bez výsledku)');
   } catch (e) { console.error(e); process.exitCode = 1; try { console.error(await ev('location.href + "\\n" + document.body.innerText.slice(0, 600)'), fs.readFileSync(path.join(rep.ud, 'zdarma.log'), 'utf8').slice(-1800)); } catch {} } finally { killTree(app); rep.catalog?.close(); await wait(1500); for (const d of [rep.base, cwd]) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch {} }
 })();

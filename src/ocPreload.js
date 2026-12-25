@@ -443,11 +443,46 @@ function initTrustCard() {
   ipcRenderer.invoke('oc:trust').then(show).catch(() => {});
 }
 
+// ------------------------------------------------------------ Zprávy, které agentovi posílá sama czek-ai
+// (kontrola proti zadání, chyby na stránce, pokračování po výpadku…). V datech jsou to anglické zprávy uživatele; v chatu
+// je místo nich jeden řádek česky, který jde rozbalit. Bez toho vypadaly, jako by je napsal uživatel.
+const AUTO_CSS = `
+[data-czek-auto-btn]{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:28px;margin-inline-start:-6px;padding:0 6px;border-radius:6px;cursor:pointer;font-size:13px;line-height:18px;color:var(--text-weak,#a0a0a0)}
+[data-czek-auto-btn]:hover{color:var(--text-strong,#ededed);background:var(--surface-base-hover,rgba(127,127,127,.12))}
+[data-czek-auto-btn]:focus-visible{outline:2px solid var(--czek-accent,#f2b632);outline-offset:1px}
+[data-czek-auto-btn]::after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+[data-czek-auto-btn][aria-expanded="true"]::after{transform:rotate(225deg) translate(-1px,-1px)}
+[data-czek-auto="0"] > :is([data-slot="user-message-body"],[data-slot="user-message-copy-wrapper"]){display:none!important}
+`;
+function initAutoMessages() {
+  if (!PREFS.autoRe) return;
+  const re = new RegExp(PREFS.autoRe), MSG = '[data-component="user-message"]';
+  const labels = [[/^czek-ai: before you finish/, T('oc.autoReview')], [/^czek-ai: you changed the window/, T('oc.autoWindow')], [/^czek-ai opened your page/, T('oc.autoPage')], [/^(?:czek-ai stopped a loop)/, T('oc.autoLoop')], [/./, T('oc.autoGoOn')]];
+  const st = el('style'); st.textContent = AUTO_CSS; document.head.append(st);
+  const sync = () => {
+    for (const m of document.querySelectorAll(MSG)) {
+      const text = (m.querySelector('[data-slot="user-message-text"]')?.textContent || '').trimStart().slice(0, 200), auto = !!text && re.test(text), btn = m.querySelector(':scope > [data-czek-auto-btn]');
+      if (!auto) { if (btn) { btn.remove(); m.removeAttribute('data-czek-auto'); } continue; }
+      if (btn) continue;
+      const b = el('button', null, labels.find(([r]) => r.test(text))[1]); b.type = 'button'; b.setAttribute('data-czek-auto-btn', ''); b.setAttribute('aria-expanded', 'false'); b.title = T('oc.autoHint');
+      b.onclick = () => { const open = m.getAttribute('data-czek-auto') === '0'; m.setAttribute('data-czek-auto', open ? '1' : '0'); b.setAttribute('aria-expanded', String(open)); };
+      m.setAttribute('data-czek-auto', '0'); m.prepend(b);
+    }
+  };
+  let queued = false; const has = (n) => n.nodeType === 1 && (n.matches(MSG) || n.closest(MSG) || n.querySelector(MSG));
+  new MutationObserver((rs) => { if (!queued && rs.some((r) => [...r.addedNodes].some(has))) { queued = true; requestAnimationFrame(() => { queued = false; sync(); }); } }).observe(document.body, { childList: true, subtree: true });
+  sync();
+}
+
 // ------------------------------------------------------------ Výsledek práce → řádek nad polem promptu (src/result.js)
 // „path?“, „path to the .exe“ – 12× za prosinec. Jméno souboru, složka a tlačítka; nic, když není co otevřít.
 const RES_CSS = `
 [data-czek-result]{display:flex;flex-direction:column;margin:0 2px 6px;font-size:13px;line-height:18px;color:var(--text-weak,#8a8a8a)}
 [data-czek-result] .cr-row{display:flex;align-items:center;gap:4px;min-height:30px}
+[data-czek-result] .cr-tests{display:flex;gap:8px;align-items:baseline;min-height:24px;padding:0 6px}
+[data-czek-result] .cr-tests b{font-weight:600;color:var(--text-strong,#ededed)}
+[data-czek-result] .cr-tests.cr-fail b{color:var(--syntax-critical,#f29b96)}
+[data-czek-result] .cr-tests span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono,monospace);font-size:12px}
 [data-czek-result] .cr-file{flex:1 1 auto;min-width:0;display:flex;gap:8px;align-items:baseline;padding:0 6px}
 [data-czek-result] .cr-name{flex:0 1 auto;font-weight:600;color:var(--text-strong,#ededed);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-czek-result] .cr-dir{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -461,7 +496,7 @@ const RES_CSS = `
 `;
 function initResultBar() {
   const style = el('style'); style.textContent = RES_CSS; document.head.append(style);
-  let sid = null, items = [], bar = null, asked = 0;
+  let sid = null, items = [], tests = null, bar = null, asked = 0;
   const hidden = new Set();
   const boxOf = () => (document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form')?.parentElement || null;
   const short = (d) => { const base = (currentDir() || '').replace(/[\\/]+$/, ''); const n = (x) => x.replace(/\\/g, '/').toLowerCase(); return base && n(d).startsWith(n(base)) ? d.slice(base.length).replace(/^[\\/]/, '') : d; };
@@ -490,8 +525,9 @@ function initResultBar() {
   const draw = () => {
     bar?.remove(); bar = null;
     const show = items.filter((r) => !hidden.has(r.path));
-    if (!show.length) return;
+    if (!show.length && !tests) return;
     bar = el('div'); bar.setAttribute('data-czek-result', ''); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', T('oc.resLabel'));
+    if (tests) { const t = el('div', `cr-tests${tests.state === 'fail' ? ' cr-fail' : ''}`), n = tests.n; t.append(el('b', null, tests.state === 'fail' ? T('oc.testsFail') : n ? T('oc.testsOkN', { n }) : T('oc.testsOk')), el('span', null, tests.what)); t.title = T('oc.testsHint'); bar.append(t); }
     bar.append(...show.map(row));
     place();
   };
@@ -500,8 +536,8 @@ function initResultBar() {
     let list = null;
     if (id) { try { list = await ipcRenderer.invoke('oc:result', id, currentDir()); } catch {} }
     if (n !== asked || id !== currentSession()) return;
-    if (!Array.isArray(list)) { if (id && tries < 8) setTimeout(() => { if (n === asked) load(tries + 1); }, 2500); return; }
-    if (JSON.stringify(list) !== JSON.stringify(items)) { items = list; draw(); }
+    if (!Array.isArray(list?.list)) { if (id && tries < 8) setTimeout(() => { if (n === asked) load(tries + 1); }, 2500); else if (!id && (items.length || tests)) { items = []; tests = null; draw(); } return; }
+    if (JSON.stringify([list.list, list.tests]) !== JSON.stringify([items, tests])) { items = list.list; tests = list.tests; draw(); }
   };
   const tick = () => {
     if (document.hidden) return;
@@ -2088,7 +2124,7 @@ function initActivities() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initTrustCard, initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initTrustCard, initAutoMessages, initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

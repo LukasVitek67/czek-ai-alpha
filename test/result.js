@@ -1,7 +1,7 @@
 // Co z chatu vzešlo a dá se otevřít (src/result.js). Tvary příkazů a odpovědí ze skutečných chatů.   node test/result.js
 'use strict';
 const assert = require('assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
-const { results, pathsIn, toPath } = require('../src/result');
+const { results, testState, pathsIn, toPath } = require('../src/result');
 
 (async () => {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'czek-res-')));
@@ -10,6 +10,15 @@ const { results, pathsIn, toPath } = require('../src/result');
   const tool = (t, input, output = '', status = 'completed') => ({ type: 'tool', tool: t, state: { status, input, output } });
   const ai = (...parts) => ({ info: { role: 'assistant' }, parts: parts.map((p) => (typeof p === 'string' ? { type: 'text', text: p } : p)) });
   const get = async (msgs, live = async () => false) => (await results(msgs, base, { live })).map((r) => (r.kind === 'url' ? r.path : `${r.kind}:${path.relative(base, r.path).replace(/\\/g, '/')}`));
+  { // jak dopadly testy po poslední změně: jen skutečný výstup, změna po testech je zneplatní, dokumentace ne
+    const w = (f = 'src/a.js') => tool('edit', { filePath: path.join(base, f) }, 'ok'), run = (command, output, exit = 0) => ({ ...tool('bash', { command }, output), state: { status: 'completed', input: { command }, output, metadata: { exit } } });
+    const NODE = 'ℹ tests 29\nℹ pass 29\nℹ fail 0\n', st = async (...parts) => { const r = await testState([user('oprav to'), ai(...parts), user('czek-ai: before you finish, check your work once against the request.'), ai('Hotovo.')]); return r && `${r.state} ${r.what} ${r.n}`; };
+    assert.strictEqual(await st(w(), run('cd app && npm test 2>&1 | tail -20', NODE)), 'ok npm test 29'); assert.strictEqual(await st(w(), run('python -m pytest -q', '12 passed in 0.31s')), 'ok python -m pytest 12');
+    assert.strictEqual(await st(w(), run('npm test', 'ℹ pass 26\nℹ fail 3\n', 1)), 'fail npm test 0'); assert.strictEqual(await st(w(), run('npm test', NODE, 1)), 'fail npm test 0', 'nenulový konec');
+    assert.strictEqual(await st(run('npm test', NODE), w()), null, 'po testech se ještě měnilo'); assert.strictEqual(await st(w(), run('npm test', NODE), w('README.md')), 'ok npm test 29', 'dokumentace testy neruší');
+    assert.strictEqual(await st(run('npm test', NODE)), null, 'nic se neměnilo'); assert.strictEqual(await st(w(), run('npm test', 'no test files found')), null); assert.strictEqual(await st(w(), run('grep -n "npm test" README.md', 'npm test')), null);
+    assert.strictEqual(await testState([user('a'), ai(w(), run('npm test', NODE)), user('díky'), ai('Rádo se stalo.')]), null, 'jen poslední zadání'); assert.strictEqual(await testState([]), null); assert.strictEqual(await testState(null), null);
+  }
   try {
     const exe = put('ddg-gui/Hledej.exe'); put('ddg-gui/src-tauri/target/release/ddg-gui.exe'); put('ddg-gui/src/styles.css');
     put('web/index.html', '<h1>web</h1><script src="app.js"></script>'); put('web/css/a.css'); put('web/assets/icon.svg');

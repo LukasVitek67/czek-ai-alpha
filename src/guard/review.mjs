@@ -2,7 +2,7 @@
 // s pěti body, Nemotron 3.5 Lightning skončil s 26 z 29 skrytých testů). Nejlepší agenti v žebříčku Terminal-Bench 2 před
 // koncem vrátí modelu původní zadání a chtějí důkaz ke každému bodu (KIRA „double confirmation“, LangChain kontrola před
 // dokončením, AHE „mirror the evaluator“; docs/research/2026-12-25-pruzkum). Jednou na zadání, jen po větší práci.
-// CZEK_REVIEW=0 nebo volba review: false vypne.
+// CZEK_FINISH_REVIEW=0 nebo volba review: false vypne.
 import fs from 'node:fs';
 import path from 'node:path';
 

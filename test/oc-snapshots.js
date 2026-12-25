@@ -1,6 +1,7 @@
 // Skutečný OpenCode + plugin + falešný model: snímky složky na pozadí (src/guard/snapshots.mjs) proti původnímu chování
 // OpenCode (CZEK_LAZY_SNAP=0), obojí najednou na stejném projektu. Stejné musí být: otisk snímku, seznam změn u zprávy,
-// „vrátit zpět“ i „obnovit“ (úprava, nový soubor s diakritikou, smazání a vytvoření příkazem, soubor mimo git). Jiná je
+// „vrátit zpět“ i „obnovit“ (úprava, nový soubor s diakritikou, smazání a vytvoření příkazem, soubor mimo git, řádky
+// zakončené CRLF s gitem nastaveným jako po instalaci na Windows, core.autocrlf=true). Jiná je
 // jen doba kroku. Zpráva, která jen čte, nezapíše nic.
 //   OPENCODE_BIN=<opencode> node test/oc-snapshots.js
 'use strict';
@@ -14,7 +15,7 @@ const { findOpencode, serveEnv } = require('../src/opencodeServer');
 require('./opencode-bin').requireOpencode();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
-const NEW = 'přidaný soubor.txt';
+const NEW = 'přidaný soubor.txt', CRLF = 'řádky z Windows.txt';
 const DOLLAR = "kill $$ && echo $& $` $' $1"; // OpenCode by $$ a $& při replaceAll tiše vyložil jako náhradní vzory (guard je zdvojí)
 
 async function run(lazy) {
@@ -22,17 +23,17 @@ async function run(lazy) {
   const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: path.join(os.tmpdir(), 'czek-real-cache'), OPENCODE_DATA_DIR: '' });
   delete env.OPENCODE_CONFIG_DIR; delete env.OPENCODE_DATA_DIR;
-  env.CZEK_GUARD_LOG = path.join(base, 'guard.jsonl'); if (!lazy) env.CZEK_LAZY_SNAP = '0';
+  env.CZEK_GUARD_LOG = path.join(base, 'guard.jsonl'); env.CZEK_FINISH_REVIEW = '0'; /* zpráva s kontrolou by byla další zpráva uživatele */ env.GIT_CONFIG_GLOBAL = path.join(base, 'gitconfig'); fs.writeFileSync(env.GIT_CONFIG_GLOBAL, '[core]\n\tautocrlf = true\n'); if (!lazy) env.CZEK_LAZY_SNAP = '0';
   const proj = path.join(base, 'projekt'); fs.cpSync(path.join(__dirname, 'fixtures/repo'), proj, { recursive: true });
   fs.writeFileSync(path.join(proj, '.gitignore'), '*.log\n');
   const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.autocrlf=false', ...a], { cwd: proj, windowsHide: true });
-  git('init', '-q'); git('config', 'core.autocrlf', 'false'); git('add', '.'); git('commit', '-qm', 'start');
+  fs.writeFileSync(path.join(proj, CRLF), 'první\r\ndruhý\r\ntřetí\r\n'); git('init', '-q'); git('add', '.'); git('commit', '-qm', 'start');
   fs.writeFileSync(path.join(proj, 'rozdělané.txt'), 'uživatelova neuložená práce\n'); // soubor, který git projektu ještě nemá
   const at = (f) => path.join(proj, f), readme = fs.readFileSync(at('README.md'), 'utf8'), line = readme.split('\n').find((l) => l.trim().length > 5);
   const state = () => { const out = {}; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name === '.git') continue; const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else out[path.relative(proj, f).replace(/\\/g, '/')] = fs.readFileSync(f, 'utf8'); } }; walk(proj); return out; };
   const start = state();
   const say = [
-    [['read', { filePath: at('package.json') }], ['write', { filePath: at(NEW), content: 'verze 1\n' }], ['edit', { filePath: at('README.md'), oldString: line, newString: line + ' UPRAVENO' }],
+    [['read', { filePath: at('package.json') }], ['write', { filePath: at(NEW), content: 'verze 1\n' }], ['edit', { filePath: at('README.md'), oldString: line, newString: line + ' UPRAVENO' }], ['edit', { filePath: at(CRLF), oldString: 'druhý', newString: 'DRUHÝ' }],
       ['bash', { command: 'rm docs/ISSUE-42.md && printf ahoj > "z bashe.txt" && echo 1 > ladeni.log', description: 'soubory' }], ['read', { filePath: at('package.json') }]],
     [['write', { filePath: at(NEW), content: 'verze 2\n' }], ['write', { filePath: at('skript.sh'), content: 'A\nA\n' }], ['edit', { filePath: at('skript.sh'), oldString: 'A', newString: DOLLAR, replaceAll: true }]],
     [['read', { filePath: at('README.md') }], ['read', { filePath: at('package.json') }], ['read', { filePath: at('README.md'), limit: 3 }]],
@@ -96,7 +97,8 @@ async function run(lazy) {
   assert.deepStrictEqual(a.sum.slice(0, 2).map((s) => s.first), b.sum.slice(0, 2).map((s) => s.first), 'otisk snímku je stejný jako od OpenCode');
   assert.deepStrictEqual(a.sum.map((s) => s.diffs), b.sum.map((s) => s.diffs), 'seznam změn u zprávy');
   assert.deepStrictEqual(a.sum.map((s) => s.patch), b.sum.map((s) => s.patch), 'soubory k vrácení');
-  assert.deepStrictEqual(a.sum[0].patch, ['README.md', 'docs/ISSUE-42.md', NEW, 'z bashe.txt'].sort());
+  assert.deepStrictEqual(a.sum[0].patch, ['README.md', 'docs/ISSUE-42.md', NEW, CRLF, 'z bashe.txt'].sort());
+  for (const r of [a, b]) { assert.strictEqual(r.after[CRLF], 'první\r\nDRUHÝ\r\ntřetí\r\n', 'úprava nechala konce řádků'); assert.strictEqual(r.back1[CRLF], r.start[CRLF], 'i po vrácení'); }
   for (const [k, r] of [['na pozadí', a], ['původní', b]]) {
     assert.strictEqual(r.back2[NEW], 'verze 1\n', k + ': vrácení druhé zprávy'); assert.deepStrictEqual(r.again, r.after, k + ': obnovení');
     const { 'ladeni.log': _, ...clean } = r.back1; assert.deepStrictEqual(clean, r.start, k + ': vrácení první zprávy = stav před agentem');

@@ -20,7 +20,7 @@ function reviewSegments(output) {
 }
 
 /** Shrnutí běhu + `passed` = výstup opravdu dokládá aspoň jeden provedený test. */
-function runSummary(command, output) {
+export function runSummary(command, output) {
   const r = summarize(command, output);
   const seen = !r.failed && !r.empty && reviewSegments(output).text.some(t => /(?:\b[1-9]\d* (?:passed|passing)\b|^Ran [1-9]\d* tests?\b|^[ \t]*[#ℹ] pass [1-9]|^ok\s+\S+|\bPassed:\s*[1-9])/mi.test(t.replace(/\x1b\[[0-9;]*m/g, '')));
   return { ...r, passed: seen };

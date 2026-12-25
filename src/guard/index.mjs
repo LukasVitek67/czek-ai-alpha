@@ -326,7 +326,7 @@ export const CzekGuard = async (ctx, options) => {
   const extrasAdopted = new Map(); // sessionID → přidané presety z rozepsaného chatu (pending)
   const extrasSeen = new Map(); // sessionID → naposledy zalogovaná kombinace
   // Kontrola proti zadání (review.mjs): jednou na zadání, ne u podagenta (jeho výsledek posoudí nadřízená relace)
-  const REVIEW = opts.review !== false && process.env.CZEK_REVIEW !== '0';
+  const REVIEW = opts.review !== false && process.env.CZEK_FINISH_REVIEW !== '0';
   const finishReview = async (id, la, ask, see) => {
     if (!la?.providerID || !la.modelID) return false;
     const request = webTurn.get(id)?.text || userSaid.get(id) || '';

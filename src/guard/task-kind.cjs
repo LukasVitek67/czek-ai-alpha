@@ -44,4 +44,4 @@ function taskKind(text) {
   return best && { id: best.id, preset: best.preset, skill: best.skill };
 }
 
-module.exports = { kinds, plain, taskKind, isQuestion, isInternalPrompt };
+module.exports = { internal, kinds, plain, taskKind, isQuestion, isInternalPrompt };

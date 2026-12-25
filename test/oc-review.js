@@ -1,5 +1,5 @@
 // Skutečný OpenCode (izolované XDG) + falešný model: než agent po větší práci skončí, dostane jednou zpátky zadání (i soubor,
-// na který odkazuje) a zkontroluje ho bod po bodu (src/guard/review.mjs). Malá úprava, otázka ani CZEK_REVIEW=0 kontrolu nespustí.
+// na který odkazuje) a zkontroluje ho bod po bodu (src/guard/review.mjs). Malá úprava, otázka ani CZEK_FINISH_REVIEW=0 kontrolu nespustí.
 //   OPENCODE_BIN=<opencode> node test/oc-review.js
 'use strict';
 const assert = require('assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http'); const net = require('net');
@@ -49,6 +49,6 @@ const W = (f) => ['write', { filePath: f, content: f + '\n' }];
   assert.match(a.prompt, /udělej prosím docs\/UKOL\.md/, 'zadání doslova'); assert.match(a.prompt, /requirements are in docs\/UKOL\.md: read it again/, 'soubor se zadáním');
   const small = await scenario('malá úprava', 'oprav překlep v a.txt', (n) => (n === 1 ? [W('a.txt')] : 'Opraveno.'), { waitMs: 3500 }); assert.strictEqual(small.reviews, 0, 'malá úprava bez kontroly');
   const ask = await scenario('končí otázkou', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Jakou chceš barvu?'), { waitMs: 3500 }); assert.strictEqual(ask.reviews, 0, 'na otázku odpoví uživatel');
-  const off = await scenario('vypnuto', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Hotovo.'), { waitMs: 3500, env: { CZEK_REVIEW: '0' } }); assert.strictEqual(off.reviews, 0, 'vypínač');
+  const off = await scenario('vypnuto', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Hotovo.'), { waitMs: 3500, env: { CZEK_FINISH_REVIEW: '0' } }); assert.strictEqual(off.reviews, 0, 'vypínač');
   console.log('oc-review OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

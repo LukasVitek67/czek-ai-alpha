@@ -6,6 +6,12 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "agent-browser": {
+   "ok": true,
+   "s": 19,
+   "kdy": "2026-12-25 15:06",
+   "verze": "0.15.139"
+  },
   "agent-outcap": {
    "ok": true,
    "s": 4,
@@ -52,6 +58,18 @@
    "ok": false,
    "s": 46,
    "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "browser-google": {
+   "ok": false,
+   "s": 0,
+   "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "browser-queue": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:04",
    "verze": "0.15.139"
   },
   "chat-activity-ui": {
@@ -120,6 +138,18 @@
    "kdy": "2026-12-25 14:38",
    "verze": "0.15.139"
   },
+  "design-html": {
+   "ok": true,
+   "s": 44,
+   "kdy": "2026-12-25 15:05",
+   "verze": "0.15.139"
+  },
+  "design-screenshot": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:05",
+   "verze": "0.15.139"
+  },
   "dev-update": {
    "ok": true,
    "s": 40,
@@ -132,10 +162,28 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "edit-many": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
   "electron-args": {
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 14:38",
+   "verze": "0.15.139"
+  },
+  "evidence": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
+  "figcraft": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:04",
    "verze": "0.15.139"
   },
   "first-byte": {
@@ -156,6 +204,12 @@
    "kdy": "2026-12-25 14:45",
    "verze": "0.15.139"
   },
+  "framer-mcp": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:05",
+   "verze": "0.15.139"
+  },
   "freellm-gateway": {
    "ok": true,
    "s": 0,
@@ -174,16 +228,88 @@
    "kdy": "2026-12-25 14:46",
    "verze": "0.15.139"
   },
+  "gemini-history": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
   "gemini-sig": {
    "ok": true,
    "s": 1,
    "kdy": "2026-12-25 14:50",
    "verze": "0.15.139"
   },
+  "guard-browser": {
+   "ok": true,
+   "s": 4,
+   "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "guard-clonesite": {
+   "ok": true,
+   "s": 9,
+   "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "guard-desktop": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "guard-game": {
+   "ok": true,
+   "s": 21,
+   "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "guard-launch": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
+  "guard-look": {
+   "ok": true,
+   "s": 20,
+   "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "guard-photos": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "guard-readmany": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
   "guard-rg": {
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "guard-search": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
+  "guard-shape": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:04",
+   "verze": "0.15.139"
+  },
+  "guard-site": {
+   "ok": true,
+   "s": 6,
+   "kdy": "2026-12-25 15:04",
    "verze": "0.15.139"
   },
   "guard-snapshots": {
@@ -264,10 +390,22 @@
    "kdy": "2026-12-25 14:38",
    "verze": "0.15.139"
   },
+  "local-summary": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
   "logo": {
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 14:45",
+   "verze": "0.15.139"
+  },
+  "model-skills": {
+   "ok": true,
+   "s": 7,
+   "kdy": "2026-12-25 15:03",
    "verze": "0.15.139"
   },
   "model-status": {
@@ -420,6 +558,12 @@
    "kdy": "2026-12-25 14:44",
    "verze": "0.15.139"
   },
+  "omni-reasoning-live": {
+   "ok": true,
+   "s": 53,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
   "omni-rebalance": {
    "ok": true,
    "s": 0,
@@ -538,6 +682,30 @@
    "ok": true,
    "s": 1,
    "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "proxy": {
+   "ok": true,
+   "s": 2,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
+  "proxy-effort": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
+  "proxy-finish": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
+  "proxy-skip": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:03",
    "verze": "0.15.139"
   },
   "race": {
@@ -720,6 +888,18 @@
    "kdy": "2026-12-25 14:49",
    "verze": "0.15.139"
   },
+  "rea": {
+   "ok": true,
+   "s": 5,
+   "kdy": "2026-12-25 15:06",
+   "verze": "0.15.139"
+  },
+  "reasoning-back": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
   "registry-cache": {
    "ok": true,
    "s": 4,
@@ -798,6 +978,12 @@
    "kdy": "2026-12-25 14:46",
    "verze": "0.15.139"
   },
+  "tool-desc": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:03",
+   "verze": "0.15.139"
+  },
   "tools-grep-path": {
    "ok": true,
    "s": 0,
@@ -832,6 +1018,12 @@
    "ok": true,
    "s": 1,
    "kdy": "2026-12-25 14:44",
+   "verze": "0.15.139"
+  },
+  "vision": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-25 15:03",
    "verze": "0.15.139"
   },
   "vision-warning-context": {
@@ -892,6 +1084,12 @@
    "ok": true,
    "s": 0,
    "kdy": "2026-12-25 14:46",
+   "verze": "0.15.139"
+  },
+  "zen-canvas": {
+   "ok": true,
+   "s": 1,
+   "kdy": "2026-12-25 15:03",
    "verze": "0.15.139"
   }
  },

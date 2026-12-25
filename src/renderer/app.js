@@ -38,6 +38,7 @@ async function init() {
   S.settings = await window.api.getSettings();
   I18N.setLang(S.settings.lang);
   I18N.apply();
+  window.api.vault('get').then((st) => renderVault(st)).catch(() => {}); // až po nastavení jazyka, jinak zůstane česky
   S.cwd = S.settings.lastCwd || '';
   $('#modeSel').value = S.settings.mode || 'ask';
   renderCwd();
@@ -1282,7 +1283,6 @@ function renderVault(st, msg) {
   status.setAttribute('aria-live', 'polite');
   box.append(status);
 }
-window.api.vault('get').then((st) => renderVault(st)).catch(() => {});
 $('#wizVault')?.addEventListener('click', () => { showPage('providers'); $('#vaultSection')?.scrollIntoView({ block: 'start' }); setTimeout(() => $('#vaultBox input')?.focus(), 50); });
 window.api.onKeysChanged?.(async () => { S.settings = await window.api.getSettings(); renderProviders(); renderCustom(); renderVault(await window.api.vault('get')); });
 $('#kfPick').onclick = async () => { showKeysFile(await window.api.keysFilePick()); S.settings = await window.api.getSettings(); renderProviders(); renderCustom(); };

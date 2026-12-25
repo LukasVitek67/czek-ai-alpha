@@ -12,7 +12,7 @@ const freePort = () => Number(execFileSync(process.execPath, ['-e', 'const s=req
 const CDP = Number(process.env.KLIK_CDP_PORT) || freePort(), OC_PORT = Number(process.env.KLIK_OC_PORT) || freePort();
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-klik-')), x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; }, ud = x('userdata');
 const bare = path.join(base, 'sync.git'); execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
-fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true }));
+fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true, lastCwd: x('projekt') }));
 const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
   ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_BRIDGE_PORT: String(freePort()), ZDARMA_HIDDEN: '1', ZDARMA_SKIP_NET: '1', CZEK_NO_AUTO_UPDATE: '1', CZEK_SYNC_URL: bare, CZEK_KEYS_FILE: path.join(base, 'keys.json') };
 delete env.OPENCODE_CONFIG_DIR;
@@ -49,12 +49,14 @@ const open = async (id) => { await until('!!window.__czekOpenSettings', 'okno', 
           const same = `(()=>{const e=${NTH(i)};return e&&(e.getAttribute('aria-label')||e.innerText||'').trim().replace(/\\s+/g,' ').slice(0,60)===${JSON.stringify(c.label)}})()`;
           if (!(await ev(same).catch(() => false))) { await open(id); await wait(500); if (!(await ev(same).catch(() => false))) { skipped++; n--; continue; } }
           if (c.kind === 'switch') {
-            const now = () => ev(`${NTH(i)}?.getAttribute('aria-checked')`).catch(() => null), flip = async (from) => { await ev(`${NTH(i)}.click()`); for (const t = Date.now(); Date.now() - t < 12000; await wait(250)) { const v = await now(); if (v && v !== from) return true; if (!v && Date.now() - t > 3000) await open(id).catch(() => {}); } return false; };
+            const now = () => ev(`${NTH(i)}?.getAttribute('aria-checked')`).catch(() => null), flip = async (from) => { await ev(`${NTH(i)}.click()`).catch(async () => { await open(id); await wait(600); await ev(`${NTH(i)}.click()`); }); // okno se mezitím mohlo načíst znovu (Obnovit seznam modelů)
+              for (const t = Date.now(); Date.now() - t < 12000; await wait(250)) { const v = await now(); if (v && v !== from) return true; if (!v && Date.now() - t > 3000) await open(id).catch(() => {}); } return false; };
             const first = await now(); if (!(await flip(first))) note(`${name} se nepřepnul`); else { await wait(400); if (!(await flip(await now()))) note(`${name} se nevrátil zpátky`); }
           } else if (c.kind === 'select') {
             const r = await ev(`(async()=>{const s=${NTH(i)},v0=s.value,o=[...s.options].map(x=>x.value);if(s.matches('[data-lang-select]'))return 'ok';for(const v of [...o,v0]){const e=${NTH(i)};if(!e)return 'zmizel po '+v;e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,350))}return 'ok'})()`).catch((e) => e.message); if (r !== 'ok') note(`${name}: ${r}`);
           } else {
             await ev(`${NTH(i)}.click()`).catch((e) => note(`${name}: ${e.message}`)); await wait(900);
+            if (/Obnovit seznam modelů|Refresh model list|Načíst znovu|Reload/i.test(c.label + c.row)) { for (const t = Date.now(); Date.now() - t < 25000 && await ev('!!document.querySelector("[data-czek-settings]")').catch(() => false);) await wait(300); await wait(1500); }
             if (!(await ev(`!!document.querySelector('[data-czek-settings]')`).catch(() => false))) { await wait(1500); await open(id); }
           }
           const e2 = await ev('window.__errs||[]').catch(() => []); if (e2.length > errs) note(`${name}: chyba na stránce ${e2.slice(errs).join(' | ').slice(0, 160)}`);

@@ -3770,7 +3770,7 @@ async function diagData(sessionId) {
   const stats = diag.modelStats(records);
   let models = { models: [], status: {} };
   try { models = await registry.list(); } catch {}
-  const provStatus = Object.entries(models.status || {}).map(([id, s]) => ({ id, name: registry.provider(id)?.p?.name || id, state: s.state, count: s.count || 0, error: s.error || '' }));
+  const provStatus = Object.entries(models.status || {}).map(([id, s]) => ({ id, name: provName(id), state: s.state, count: s.count || 0, error: s.state === 'offline' ? I18N.t('diag.down') : s.error || '' }));
   let omniAttempts = [];
   if (omni?.ready) {
     try {
@@ -3807,6 +3807,7 @@ async function diagData(sessionId) {
     findings: diag.findings({ stats, detail, sessionsList: ses.list, sizes, health }),
   };
 }
+const provName = (id) => { const p = registry.provider(id)?.p; return (I18N.lang === 'en' && p?.nameEn) || p?.name || id; };
 ipcMain.handle('diag:data', (_e, sessionId) => diagData(sessionId));
 ipcMain.handle('diag:export', async () => {
   const d = await diagData();

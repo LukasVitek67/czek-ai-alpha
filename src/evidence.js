@@ -134,9 +134,13 @@ function evidenceRows(models, now, { maxAgeDays = MAX_AGE_DAYS, slowS = SLOW_S, 
 function proven(models, now = Date.now(), { minRate = MIN_RATE, minRuns = 1, minFixtures = 1, ...options } = {}) {
   const breadth = x => Math.min(x.fixtures, BROAD);
   const expected = x => (x.medianS ?? 1e6) / x.rate;
+  // Samostatné běhy: rychlost proti ostatním na STEJNÉ úloze děleno jistotou. Dřív rozhodoval jen počet běhů (6 z 6 před
+  // 5 z 5) a medián přes různé úlohy znevýhodnil model, který měl víc běhů té dlouhé.
+  const speed = options.solo ? ratios(models, now, 'wallS', options.maxAgeDays) : {};
+  const worth = x => (speed[x.key] ?? 1) / x.confidence;
   const rows = evidenceRows(models, now, options).filter(x => x.runs >= minRuns && x.fixtures >= minFixtures && x.rate >= minRate);
   rows.sort((a, b) => breadth(b) - breadth(a)
-    || (options.solo ? b.confidence - a.confidence : 0)
+    || (options.solo ? worth(a) - worth(b) : 0)
     || expected(a) - expected(b) || a.key.localeCompare(b.key));
   return Object.fromEntries(rows.map((x, i) => [x.key, { rank: i, ...x }]));
 }
@@ -146,21 +150,24 @@ function proven(models, now = Date.now(), { minRate = MIN_RATE, minRuns = 1, min
  * jednoho modelu, každá úloha zvlášť vůči svému mediánu. 25. 12. 2026 (stejné zadání, 29 testů): particle-1 7 kroků,
  * qwen4-35b 19, Gemini Flash-Lite 27–33. Závod z toho a z právě naměřené rychlosti odhaduje, kdo úkol dokončí dřív.
  */
-function efforts(models, now = Date.now(), maxAgeDays = MAX_AGE_DAYS) {
+const efforts = (models, now = Date.now(), maxAgeDays = MAX_AGE_DAYS) => ratios(models, now, 'steps', maxAgeDays);
+
+/** Poměr pole (steps, wallS) proti mediánu ostatních modelů na téže úloze, průměr přes úlohy: { klíč: poměr }. */
+function ratios(models, now, field, maxAgeDays = MAX_AGE_DAYS) {
   const byFixture = new Map(), since = now - maxAgeDays * DAY_MS;
   for (const [key, runs] of Object.entries(models || {})) for (const r of Array.isArray(runs) ? runs : []) {
     const at = measuredAt(r);
-    if (!r.ok || !(r.steps > 0) || runKind(r) !== 'solo' || !(at >= since && at <= now)) continue;
+    if (!r.ok || !(r[field] > 0) || runKind(r) !== 'solo' || !(at >= since && at <= now)) continue;
     const f = byFixture.get(r.fixture) || byFixture.set(r.fixture, new Map()).get(r.fixture);
-    f.set(key, [...(f.get(key) || []), r.steps]);
+    f.set(key, [...(f.get(key) || []), r[field]]);
   }
-  const ratios = {};
+  const out = {};
   for (const per of byFixture.values()) {
     if (per.size < 3) continue; // z jednoho nebo dvou modelů není proti čemu srovnávat
     const own = [...per].map(([k, a]) => [k, median(a)]), mid = median(own.map(([, v]) => v));
-    for (const [k, v] of own) (ratios[k] ||= []).push(v / mid);
+    for (const [k, v] of own) (out[k] ||= []).push(v / mid);
   }
-  return Object.fromEntries(Object.entries(ratios).map(([k, a]) => [k, +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2)]));
+  return Object.fromEntries(Object.entries(out).map(([k, a]) => [k, +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2)]));
 }
 
 function qualityReport(models, now = Date.now()) {

@@ -1,0 +1,24 @@
+{
+ "at": "2026-12-25T05:15:49.892Z",
+ "fixture": "bugfix",
+ "model": "gemini/gemini-3.1-flash-lite",
+ "success": true,
+ "wallS": 83,
+ "steps": 14,
+ "testsPass": 8,
+ "testsTotal": 8,
+ "done": true,
+ "tokensIn": 253267,
+ "tokensCached": 208523,
+ "tokensOut": 2813,
+ "tools": {
+  "bash": 2,
+  "read_many": 1,
+  "read": 2,
+  "edit": 8
+ },
+ "errors": [
+  "{\"name\":\"UnknownError\",\"data\":{\"message\":\"{\\\"message\\\":\\\"No active credentials for provider: gemini.\\\",\\\"type\\\":\\\"authentication_error\\\",\\\"code\\\":\\\"provider_not_configured\\\"}\"}}"
+ ],
+ "arm": "alpha-wt-solo"
+}

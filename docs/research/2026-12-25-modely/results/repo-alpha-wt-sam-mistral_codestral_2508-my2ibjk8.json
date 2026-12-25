@@ -1,0 +1,19 @@
+{
+ "at": "2026-12-25T04:45:13Z",
+ "fixture": "repo",
+ "model": "mistral/codestral-2508",
+ "success": false,
+ "wallS": 24,
+ "steps": 2,
+ "testsPass": 20,
+ "testsTotal": 29,
+ "done": true,
+ "tokensIn": 24842,
+ "tokensCached": 11648,
+ "tokensOut": 21,
+ "tools": {
+  "bash": 1
+ },
+ "errors": [],
+ "arm": "alpha-wt-sam"
+}

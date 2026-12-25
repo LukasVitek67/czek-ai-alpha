@@ -1,0 +1,22 @@
+{
+ "at": "2026-12-25T05:01:51Z",
+ "fixture": "repo",
+ "model": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+ "success": true,
+ "wallS": 218,
+ "steps": 21,
+ "testsPass": 29,
+ "testsTotal": 29,
+ "done": true,
+ "tokensIn": 579464,
+ "tokensCached": 472624,
+ "tokensOut": 15307,
+ "tools": {
+  "read": 35,
+  "bash": 3,
+  "edit": 6,
+  "write": 2
+ },
+ "errors": [],
+ "arm": "alpha-wt-skontrolou"
+}

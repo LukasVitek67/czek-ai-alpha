@@ -1,0 +1,22 @@
+{
+ "at": "2026-12-25T05:04:21.436Z",
+ "fixture": "feature",
+ "model": "nvidia/qwen/qwen4-35b-a3b",
+ "success": true,
+ "wallS": 107,
+ "steps": 7,
+ "testsPass": 15,
+ "testsTotal": 15,
+ "done": true,
+ "tokensIn": 101686,
+ "tokensCached": 78144,
+ "tokensOut": 5488,
+ "tools": {
+  "bash": 3,
+  "read": 1,
+  "read_many": 1,
+  "write": 3
+ },
+ "errors": [],
+ "arm": "alpha-wt-solo"
+}

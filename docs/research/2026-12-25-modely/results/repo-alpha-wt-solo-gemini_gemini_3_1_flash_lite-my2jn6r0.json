@@ -1,0 +1,23 @@
+{
+ "at": "2026-12-25T05:22:16.427Z",
+ "fixture": "repo",
+ "model": "gemini/gemini-3.1-flash-lite",
+ "success": false,
+ "wallS": 361,
+ "steps": 38,
+ "testsPass": 28,
+ "testsTotal": 29,
+ "done": false,
+ "tokensIn": 1093790,
+ "tokensCached": 955135,
+ "tokensOut": 12333,
+ "tools": {
+  "bash": 8,
+  "read_many": 3,
+  "write": 2,
+  "edit": 14,
+  "read": 9
+ },
+ "errors": [],
+ "arm": "alpha-wt-solo"
+}

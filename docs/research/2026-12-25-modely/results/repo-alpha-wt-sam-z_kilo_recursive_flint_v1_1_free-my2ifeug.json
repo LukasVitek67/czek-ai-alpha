@@ -1,0 +1,21 @@
+{
+ "at": "2026-12-25T04:48:14Z",
+ "fixture": "repo",
+ "model": "z-kilo/recursive/flint-v1.1:free",
+ "success": false,
+ "wallS": 361,
+ "steps": 8,
+ "testsPass": 20,
+ "testsTotal": 29,
+ "done": false,
+ "tokensIn": 114900,
+ "tokensCached": 93056,
+ "tokensOut": 1313,
+ "tools": {
+  "bash": 8,
+  "glob": 1,
+  "read": 2
+ },
+ "errors": [],
+ "arm": "alpha-wt-sam"
+}

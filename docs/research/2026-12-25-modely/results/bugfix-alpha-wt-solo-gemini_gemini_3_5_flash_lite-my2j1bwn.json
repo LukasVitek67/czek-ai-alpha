@@ -1,0 +1,22 @@
+{
+ "at": "2026-12-25T05:05:16.678Z",
+ "fixture": "bugfix",
+ "model": "gemini/gemini-3.5-flash-lite",
+ "success": true,
+ "wallS": 24,
+ "steps": 7,
+ "testsPass": 8,
+ "testsTotal": 8,
+ "done": true,
+ "tokensIn": 123647,
+ "tokensCached": 94312,
+ "tokensOut": 1372,
+ "tools": {
+  "bash": 2,
+  "glob": 1,
+  "read_many": 1,
+  "edit": 5
+ },
+ "errors": [],
+ "arm": "alpha-wt-solo"
+}

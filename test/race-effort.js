@@ -10,6 +10,9 @@ const sse = (o) => `data: ${typeof o === 'string' ? o : JSON.stringify(o)}\n\n`,
   const m = { bystry: [run(8), run(4, 'feature')], bezny: [run(20), run(8, 'feature')], pomaly: [run(40), run(16, 'feature')], jenjeden: [run(5, 'bugfix')], neuspech: [run(9, 'repo', { ok: false })], zavod: [run(9, 'repo', { kind: 'routed' })], stary: [run(9, 'repo', { at: '2026-01-01T00:00:00Z' })] };
   assert.deepStrictEqual(E.efforts(m), { bystry: 0.45, bezny: 1, pomaly: 2 });
   const x = E.matcher(m, Date.now()); assert.strictEqual(x.effort('z-kilo/firma/bystry:free'), 0.45); assert.strictEqual(x.effort('neznámý'), null);
+  // pořadí ověřených: rychlost na stejné úloze má přednost před tím, že někdo má o běh víc (dřív rozhodoval jen počet běhů)
+  const t = (wallS, fixture) => ({ ok: true, wallS, steps: 10, fixture, at, kind: 'solo' }), q = { svizny: [t(100, 'repo'), t(40, 'feature'), t(50, 'repo')], volny: [t(300, 'repo'), t(120, 'feature'), t(300, 'repo'), t(290, 'repo')], stred: [t(200, 'repo'), t(80, 'feature'), t(200, 'repo')] };
+  assert.deepStrictEqual(Object.keys(E.proven(q, Date.now(), E.QUALITY)), ['svizny', 'stred', 'volny']);
   assert.strictEqual(E.recordsFrom({ model: 'a/b', fixture: 'repo', at, success: true, wallS: 90, steps: 12 })[0].steps, 12);
   assert.deepStrictEqual(Object.keys(E.summarize([{ key: 'b', ...run(12), source: 's' }]).b[0]).includes('steps'), true);
 }

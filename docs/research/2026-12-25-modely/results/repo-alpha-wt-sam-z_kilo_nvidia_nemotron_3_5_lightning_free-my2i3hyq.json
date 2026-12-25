@@ -1,0 +1,23 @@
+{
+ "at": "2026-12-25T04:38:58Z",
+ "fixture": "repo",
+ "model": "z-kilo/nvidia/nemotron-3.5-lightning:free",
+ "success": false,
+ "wallS": 297,
+ "steps": 41,
+ "testsPass": 26,
+ "testsTotal": 29,
+ "done": true,
+ "tokensIn": 1202720,
+ "tokensCached": 1096128,
+ "tokensOut": 16100,
+ "tools": {
+  "read": 27,
+  "glob": 2,
+  "bash": 11,
+  "edit": 15,
+  "write": 1
+ },
+ "errors": [],
+ "arm": "alpha-wt-sam"
+}

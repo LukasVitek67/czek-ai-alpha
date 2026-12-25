@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-20T21:37:08.978Z",
+  "asOf": "2026-12-25T07:22:52.139Z",
   "maxAgeDays": 45,
   "minRate": 0.5,
   "minRuns": 3,
@@ -18,13 +18,63 @@
     },
     {
       "key": "particle-1",
-      "runs": 3,
-      "ok": 3,
+      "runs": 4,
+      "ok": 4,
+      "rate": 1,
+      "fixtures": 4,
+      "medianS": 40.1,
+      "lastOk": "2026-12-25T04:41:16Z",
+      "rank": 1
+    },
+    {
+      "key": "qwen4-35b-a3b",
+      "runs": 5,
+      "ok": 5,
       "rate": 1,
       "fixtures": 3,
-      "medianS": 40.1,
-      "lastOk": "2026-12-01T13:19:44.164Z",
-      "rank": 1
+      "medianS": 184,
+      "lastOk": "2026-12-25T05:24:54.721Z",
+      "rank": 2
+    },
+    {
+      "key": "gemini-3.5-flash-lite",
+      "runs": 4,
+      "ok": 4,
+      "rate": 1,
+      "fixtures": 3,
+      "medianS": 105,
+      "lastOk": "2026-12-25T05:11:20.977Z",
+      "rank": 3
+    },
+    {
+      "key": "nemotron-3.5-super-vl",
+      "runs": 6,
+      "ok": 6,
+      "rate": 1,
+      "fixtures": 3,
+      "medianS": 95,
+      "lastOk": "2026-12-25T05:17:38.870Z",
+      "rank": 4
+    },
+    {
+      "key": "nemotron-3.5-lightning",
+      "runs": 7,
+      "ok": 5,
+      "rate": 0.7142857142857143,
+      "fixtures": 3,
+      "medianS": 90.2,
+      "lastOk": "2026-12-20T17:40:26.855Z",
+      "rank": 5
+    },
+    {
+      "key": "gemini-3.1-flash-lite",
+      "runs": 4,
+      "ok": 3,
+      "rate": 0.75,
+      "fixtures": 3,
+      "medianS": 121,
+      "lastOk": "2026-12-25T05:15:49.892Z",
+      "rank": 6
     },
     {
       "key": "nemotron-3-ultra-550b-a55b",
@@ -34,17 +84,7 @@
       "fixtures": 2,
       "medianS": 115.7,
       "lastOk": "2026-12-13T04:08:14.579Z",
-      "rank": 2
-    },
-    {
-      "key": "nemotron-3.5-lightning",
-      "runs": 3,
-      "ok": 2,
-      "rate": 0.6666666666666666,
-      "fixtures": 2,
-      "medianS": 58,
-      "lastOk": "2026-12-20T17:40:26.855Z",
-      "rank": 3
+      "rank": 7
     },
     {
       "key": "glm-4.5-flash",
@@ -54,6 +94,16 @@
       "fixtures": 1,
       "medianS": 150.8,
       "lastOk": "2026-12-07T09:24:34.131Z",
+      "rank": null
+    },
+    {
+      "key": "glm-4.7-flash",
+      "runs": 5,
+      "ok": 2,
+      "rate": 0.4,
+      "fixtures": 1,
+      "medianS": 161.2,
+      "lastOk": "2026-12-09T02:23:43.189Z",
       "rank": null
     },
     {
@@ -67,6 +117,16 @@
       "rank": null
     },
     {
+      "key": "kimi-k3.1-pro",
+      "runs": 5,
+      "ok": 1,
+      "rate": 0.2,
+      "fixtures": 1,
+      "medianS": 591.2,
+      "lastOk": "2026-12-01T13:22:53.024Z",
+      "rank": null
+    },
+    {
       "key": "tinsel-alpha",
       "runs": 5,
       "ok": 3,
@@ -77,23 +137,13 @@
       "rank": null
     },
     {
-      "key": "glm-4.7-flash",
-      "runs": 4,
-      "ok": 2,
-      "rate": 0.5,
-      "fixtures": 1,
-      "medianS": 161.2,
-      "lastOk": "2026-12-09T02:23:43.189Z",
-      "rank": null
-    },
-    {
-      "key": "kimi-k3.1-pro",
+      "key": "inkling-2-mini",
       "runs": 4,
       "ok": 1,
       "rate": 0.25,
       "fixtures": 1,
-      "medianS": 591.2,
-      "lastOk": "2026-12-01T13:22:53.024Z",
+      "medianS": 315,
+      "lastOk": "2026-12-25T05:36:06.262Z",
       "rank": null
     },
     {
@@ -144,26 +194,6 @@
       "fixtures": 1,
       "medianS": 35.6,
       "lastOk": "2026-12-05T11:22:12.940Z",
-      "rank": null
-    },
-    {
-      "key": "nemotron-3-5-lightning",
-      "runs": 2,
-      "ok": 2,
-      "rate": 1,
-      "fixtures": 1,
-      "medianS": 90.2,
-      "lastOk": "2026-12-05T13:26:17.155Z",
-      "rank": null
-    },
-    {
-      "key": "nemotron-3-5-super-vl",
-      "runs": 2,
-      "ok": 2,
-      "rate": 1,
-      "fixtures": 1,
-      "medianS": 55.4,
-      "lastOk": "2026-12-05T20:44:42.016Z",
       "rank": null
     },
     {
@@ -227,18 +257,8 @@
       "rank": null
     },
     {
-      "key": "nemotron-3.5-lightning-30b-a3b",
-      "runs": 1,
-      "ok": 1,
-      "rate": 1,
-      "fixtures": 1,
-      "medianS": 55.4,
-      "lastOk": "2026-12-05T02:03:59.833Z",
-      "rank": null
-    },
-    {
       "key": "glm-5.3-flash",
-      "runs": 3,
+      "runs": 4,
       "ok": 0,
       "rate": 0,
       "fixtures": 0,
@@ -249,6 +269,26 @@
     {
       "key": "nemotron-3.5-bolt-e4b",
       "runs": 2,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
+      "key": "codestral-2508",
+      "runs": 1,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
+      "key": "flint-v1.1",
+      "runs": 1,
       "ok": 0,
       "rate": 0,
       "fixtures": 0,

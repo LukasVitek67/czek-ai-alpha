@@ -1,0 +1,21 @@
+{
+ "at": "2026-12-25T05:30:15.720Z",
+ "fixture": "repo",
+ "model": "nvidia/thinkingmachines/inkling-2-mini",
+ "success": false,
+ "wallS": 361,
+ "steps": 16,
+ "testsPass": 20,
+ "testsTotal": 29,
+ "done": false,
+ "tokensIn": 312870,
+ "tokensCached": 255744,
+ "tokensOut": 22347,
+ "tools": {
+  "bash": 7,
+  "read_many": 7,
+  "grep": 1
+ },
+ "errors": [],
+ "arm": "alpha-wt-bez"
+}

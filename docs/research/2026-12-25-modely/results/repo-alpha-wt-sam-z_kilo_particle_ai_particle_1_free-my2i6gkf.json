@@ -1,0 +1,20 @@
+{
+ "at": "2026-12-25T04:41:16Z",
+ "fixture": "repo",
+ "model": "z-kilo/particle-ai/particle-1:free",
+ "success": true,
+ "wallS": 101,
+ "steps": 7,
+ "testsPass": 29,
+ "testsTotal": 29,
+ "done": true,
+ "tokensIn": 119836,
+ "tokensCached": 98560,
+ "tokensOut": 3530,
+ "tools": {
+  "bash": 9,
+  "read": 1
+ },
+ "errors": [],
+ "arm": "alpha-wt-sam"
+}

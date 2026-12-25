@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-20T17:40:26.855Z",
+ "updated": "2026-12-25T07:22:15.399Z",
  "maxAgeDays": 45,
  "minRate": 0.5,
  "models": {
@@ -410,6 +410,15 @@
     "fixture": "bugfix",
     "at": "2026-12-01T13:19:44.164Z",
     "source": "docs/research/model-evidence-runs/2026-12-01/e2e-bugfix-openrouter-particle-ai_particle-1_free.json"
+   },
+   {
+    "ok": true,
+    "wallS": 101,
+    "fixture": "repo",
+    "at": "2026-12-25T04:41:16Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-sam-z_kilo_particle_ai_particle_1_free-my2i6gkf.json",
+    "kind": "solo",
+    "steps": 7
    }
   ],
   "qwen3.8-27b": [
@@ -715,13 +724,60 @@
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-nvidia-nvidia_nemotron-3.5-bolt-e4b-IT30-run2.json"
    }
   ],
-  "nemotron-3.5-lightning-30b-a3b": [
+  "nemotron-3.5-lightning": [
    {
     "ok": true,
     "wallS": 55.4,
     "fixture": "bugfix",
     "at": "2026-12-05T02:03:59.833Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-nvidia-nvidia_nemotron-3.5-lightning-30b-a3b.json"
+   },
+   {
+    "ok": true,
+    "wallS": 111.5,
+    "fixture": "bugfix",
+    "at": "2026-12-05T13:23:17.349Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-nemotron-3-5-lightning-run1.json"
+   },
+   {
+    "ok": true,
+    "wallS": 90.2,
+    "fixture": "bugfix",
+    "at": "2026-12-05T13:26:17.155Z",
+    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-nemotron-3-5-lightning-run2.json"
+   },
+   {
+    "ok": false,
+    "wallS": 136,
+    "fixture": "web-kalkulacka",
+    "at": "2026-12-20T17:29:18.548Z",
+    "source": "docs/research/2026-12-20-strata-routing.md",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": 58,
+    "fixture": "web-bludiste",
+    "at": "2026-12-20T17:34:03.957Z",
+    "source": "docs/research/2026-12-20-strata-routing.md",
+    "kind": "solo"
+   },
+   {
+    "ok": true,
+    "wallS": 182,
+    "fixture": "web-kavarna",
+    "at": "2026-12-20T17:40:26.855Z",
+    "source": "docs/research/2026-12-20-strata-routing.md",
+    "kind": "solo"
+   },
+   {
+    "ok": false,
+    "wallS": 297,
+    "fixture": "repo",
+    "at": "2026-12-25T04:38:58Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-sam-z_kilo_nvidia_nemotron_3_5_lightning_free-my2i3hyq.json",
+    "kind": "solo",
+    "steps": 41
    }
   ],
   "minimax-m3.1-flash": [
@@ -868,22 +924,6 @@
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-nvidia-thinkingmachines_inkling-2-small-IT30-run5.json"
    }
   ],
-  "nemotron-3-5-lightning": [
-   {
-    "ok": true,
-    "wallS": 111.5,
-    "fixture": "bugfix",
-    "at": "2026-12-05T13:23:17.349Z",
-    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-nemotron-3-5-lightning-run1.json"
-   },
-   {
-    "ok": true,
-    "wallS": 90.2,
-    "fixture": "bugfix",
-    "at": "2026-12-05T13:26:17.155Z",
-    "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-nemotron-3-5-lightning-run2.json"
-   }
-  ],
   "tinsel-alpha": [
    {
     "ok": false,
@@ -967,7 +1007,7 @@
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-flint-run2.json"
    }
   ],
-  "nemotron-3-5-super-vl": [
+  "nemotron-3.5-super-vl": [
    {
     "ok": true,
     "wallS": 55.4,
@@ -981,6 +1021,42 @@
     "fixture": "bugfix",
     "at": "2026-12-05T20:44:42.016Z",
     "source": "docs/research/loop-czek-perf-qwen4/results/e2e-bugfix-omni-nemotron-3-5-super-vl-IT42-run2.json"
+   },
+   {
+    "ok": true,
+    "wallS": 218,
+    "fixture": "repo",
+    "at": "2026-12-25T05:01:51Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-skontrolou-nvidia_nvidia_nemotron_3_5_super_vl_120b_a12b-my2iwxl7.json",
+    "kind": "solo",
+    "steps": 21
+   },
+   {
+    "ok": true,
+    "wallS": 220,
+    "fixture": "repo",
+    "at": "2026-12-25T05:01:53Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-bezkontroly-nvidia_nvidia_nemotron_3_5_super_vl_120b_a12b-my2iwz1j.json",
+    "kind": "solo",
+    "steps": 15
+   },
+   {
+    "ok": true,
+    "wallS": 278,
+    "fixture": "feature",
+    "at": "2026-12-25T05:15:29.598Z",
+    "source": "docs/research/2026-12-25-modely/results/feature-alpha-wt-solo-nvidia_nvidia_nemotron_3_5_super_vl_120b_a12b-my2jegu7.json",
+    "kind": "solo",
+    "steps": 11
+   },
+   {
+    "ok": true,
+    "wallS": 95,
+    "fixture": "bugfix",
+    "at": "2026-12-25T05:17:38.870Z",
+    "source": "docs/research/2026-12-25-modely/results/bugfix-alpha-wt-solo-nvidia_nvidia_nemotron_3_5_super_vl_120b_a12b-my2jh8l3.json",
+    "kind": "solo",
+    "steps": 15
    }
   ],
   "glm-4.7-flash": [
@@ -1052,30 +1128,187 @@
     "source": "docs/research/model-evidence-runs/2026-12-13/e2e-bugfix-zai-glm-4.6v-flash.json"
    }
   ],
-  "nemotron-3.5-lightning": [
+  "gemini-3.1-flash-lite": [
    {
     "ok": true,
-    "wallS": 58,
-    "fixture": "web-bludiste",
-    "at": "2026-12-20T17:34:03.957Z",
-    "source": "docs/research/2026-12-20-strata-routing.md",
-    "kind": "solo"
+    "wallS": 315,
+    "fixture": "repo",
+    "at": "2026-12-25T04:39:16Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-sam-gemini_gemini_3_1_flash_lite-my2i3w47.json",
+    "kind": "solo",
+    "steps": 33
+   },
+   {
+    "ok": true,
+    "wallS": 121,
+    "fixture": "feature",
+    "at": "2026-12-25T05:13:55.271Z",
+    "source": "docs/research/2026-12-25-modely/results/feature-alpha-wt-solo-gemini_gemini_3_1_flash_lite-my2jcg20.json",
+    "kind": "solo",
+    "steps": 18
+   },
+   {
+    "ok": true,
+    "wallS": 83,
+    "fixture": "bugfix",
+    "at": "2026-12-25T05:15:49.892Z",
+    "source": "docs/research/2026-12-25-modely/results/bugfix-alpha-wt-solo-gemini_gemini_3_1_flash_lite-my2jewhw.json",
+    "kind": "solo",
+    "steps": 14
    },
    {
     "ok": false,
-    "wallS": 136,
-    "fixture": "web-kalkulacka",
-    "at": "2026-12-20T17:29:18.548Z",
-    "source": "docs/research/2026-12-20-strata-routing.md",
-    "kind": "solo"
+    "wallS": 361,
+    "fixture": "repo",
+    "at": "2026-12-25T05:22:16.427Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-solo-gemini_gemini_3_1_flash_lite-my2jn6r0.json",
+    "kind": "solo",
+    "steps": 38
+   }
+  ],
+  "gemini-3.5-flash-lite": [
+   {
+    "ok": true,
+    "wallS": 265,
+    "fixture": "repo",
+    "at": "2026-12-25T04:44:14Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-sam-gemini_gemini_3_5_flash_lite-my2ia9mi.json",
+    "kind": "solo",
+    "steps": 27
    },
    {
     "ok": true,
-    "wallS": 182,
-    "fixture": "web-kavarna",
-    "at": "2026-12-20T17:40:26.855Z",
-    "source": "docs/research/2026-12-20-strata-routing.md",
-    "kind": "solo"
+    "wallS": 105,
+    "fixture": "feature",
+    "at": "2026-12-25T05:04:19.538Z",
+    "source": "docs/research/2026-12-25-modely/results/feature-alpha-wt-solo-gemini_gemini_3_5_flash_lite-my2j03tf.json",
+    "kind": "solo",
+    "steps": 11
+   },
+   {
+    "ok": true,
+    "wallS": 24,
+    "fixture": "bugfix",
+    "at": "2026-12-25T05:05:16.678Z",
+    "source": "docs/research/2026-12-25-modely/results/bugfix-alpha-wt-solo-gemini_gemini_3_5_flash_lite-my2j1bwn.json",
+    "kind": "solo",
+    "steps": 7
+   },
+   {
+    "ok": true,
+    "wallS": 329,
+    "fixture": "repo",
+    "at": "2026-12-25T05:11:20.977Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-solo-gemini_gemini_3_5_flash_lite-my2j9502.json",
+    "kind": "solo",
+    "steps": 29
+   }
+  ],
+  "qwen4-35b-a3b": [
+   {
+    "ok": true,
+    "wallS": 184,
+    "fixture": "repo",
+    "at": "2026-12-25T04:56:30Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-bezkontroly-nvidia_qwen_qwen4_35b_a3b-my2iq295.json",
+    "kind": "solo",
+    "steps": 19
+   },
+   {
+    "ok": true,
+    "wallS": 246,
+    "fixture": "repo",
+    "at": "2026-12-25T04:57:33Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-skontrolou-nvidia_qwen_qwen4_35b_a3b-my2irefr.json",
+    "kind": "solo",
+    "steps": 18
+   },
+   {
+    "ok": true,
+    "wallS": 107,
+    "fixture": "feature",
+    "at": "2026-12-25T05:04:21.436Z",
+    "source": "docs/research/2026-12-25-modely/results/feature-alpha-wt-solo-nvidia_qwen_qwen4_35b_a3b-my2j05a4.json",
+    "kind": "solo",
+    "steps": 7
+   },
+   {
+    "ok": true,
+    "wallS": 42,
+    "fixture": "bugfix",
+    "at": "2026-12-25T05:05:36.965Z",
+    "source": "docs/research/2026-12-25-modely/results/bugfix-alpha-wt-solo-nvidia_qwen_qwen4_35b_a3b-my2j1rk6.json",
+    "kind": "solo",
+    "steps": 9
+   },
+   {
+    "ok": true,
+    "wallS": 246,
+    "fixture": "repo",
+    "at": "2026-12-25T05:24:54.721Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-solo-nvidia_qwen_qwen4_35b_a3b-my2jqkw2.json",
+    "kind": "solo",
+    "steps": 28
+   }
+  ],
+  "inkling-2-mini": [
+   {
+    "ok": false,
+    "wallS": 361,
+    "fixture": "repo",
+    "at": "2026-12-25T05:17:25.790Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-bez-nvidia_thinkingmachines_inkling_2_mini-my2jgyhr.json",
+    "kind": "solo",
+    "steps": 23
+   },
+   {
+    "ok": false,
+    "wallS": 361,
+    "fixture": "repo",
+    "at": "2026-12-25T05:23:48.881Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-s-nvidia_thinkingmachines_inkling_2_mini-my2jp636.json",
+    "kind": "solo",
+    "steps": 19
+   },
+   {
+    "ok": false,
+    "wallS": 361,
+    "fixture": "repo",
+    "at": "2026-12-25T05:30:15.720Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-bez-nvidia_thinkingmachines_inkling_2_mini-my2jxgkp.json",
+    "kind": "solo",
+    "steps": 16
+   },
+   {
+    "ok": true,
+    "wallS": 315,
+    "fixture": "repo",
+    "at": "2026-12-25T05:36:06.262Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-s-nvidia_thinkingmachines_inkling_2_mini-my2k4z1z.json",
+    "kind": "solo",
+    "steps": 15
+   }
+  ],
+  "codestral-2508": [
+   {
+    "ok": false,
+    "wallS": 24,
+    "fixture": "repo",
+    "at": "2026-12-25T04:45:13Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-sam-mistral_codestral_2508-my2ibjk8.json",
+    "kind": "solo",
+    "steps": 2
+   }
+  ],
+  "flint-v1.1": [
+   {
+    "ok": false,
+    "wallS": 361,
+    "fixture": "repo",
+    "at": "2026-12-25T04:48:14Z",
+    "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-sam-z_kilo_recursive_flint_v1_1_free-my2ifeug.json",
+    "kind": "solo",
+    "steps": 8
    }
   ]
  }

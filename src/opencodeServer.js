@@ -63,8 +63,10 @@ async function isOpencodeAt(port) {
   } catch { return false; }
 }
 
+const canBind = (port) => new Promise((ok) => { const s = net.createServer(); s.once('error', () => ok(false)); s.listen(port, '127.0.0.1', () => s.close(() => ok(true))); });
+
 class OpencodeServer {
-  constructor() { this.child = null; this.port = null; this.log = []; }
+  constructor() { this.child = null; this.port = null; this.log = []; this.home = null; this.lastRestart = null; this.nextRestart = null; }
 
   get url() { return this.port ? `http://127.0.0.1:${this.port}/` : null; }
 
@@ -100,7 +102,7 @@ class OpencodeServer {
     if (!bin) throw new Error('OpenCode není nainstalovaný. Nainstaluj ho příkazem: npm i -g opencode-ai');
     let port = preferredPort;
     if (await isOpencodeAt(port)) { this.port = port; return this.url; } // už běží (třeba z dřívějška)
-    try { await new Promise((res, rej) => { const s = net.createServer(); s.once('error', rej); s.listen(port, '127.0.0.1', () => s.close(res)); }); } catch { port = await freePort(); }
+    if (!(await canBind(port))) port = await freePort();
     this.log = [];
     const child = spawn(bin, ['serve', '--port', String(port), '--hostname', '127.0.0.1', ...(this.extraArgs || [])], {
       cwd: fs.existsSync(cwd) ? cwd : os.homedir(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: serveEnv(),
@@ -112,7 +114,7 @@ class OpencodeServer {
     this.child = child;
     this.port = port;
     for (let i = 0; i < 120; i++) { // až 60 s (první start si stahuje balíčky poskytovatelů)
-      if (await isOpencodeAt(port)) return this.url;
+      if (await isOpencodeAt(port)) { this.home = port; return this.url; }
       if (!this.child) break;
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -134,11 +136,22 @@ class OpencodeServer {
     } catch {}
   }
 
-  async restart() {
-    const p = this.port;
-    this.stop();
-    await new Promise((r) => setTimeout(r, 400)); // ať se port uvolní
-    return this.start(p || 4096, this.cwd);
+  /**
+   * Restart na stejném portu: okno má podle adresy uložený stav (rozepsaný text, motiv, výběr modelu). Dva rychle po sobě jdou za
+   * sebou a další čekající se spojí. Dřív se překryly (25. 12. 2026): druhý už neznal port, vzal 4096 a první server zůstal viset.
+   */
+  restart() {
+    if (this.nextRestart) return this.nextRestart;
+    const run = async () => {
+      this.nextRestart = null;
+      const p = this.home || this.port || 4096;
+      this.stop();
+      for (let i = 0; i < 25; i++) { await new Promise((r) => setTimeout(r, i ? 250 : 400)); if (await canBind(p)) break; } // končící server drží port i pár sekund
+      return this.start(p, this.cwd);
+    };
+    const mine = (this.lastRestart || Promise.resolve()).catch(() => {}).then(run);
+    this.nextRestart = this.lastRestart = mine;
+    return mine;
   }
 }
 

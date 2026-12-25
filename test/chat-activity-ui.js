@@ -50,7 +50,8 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
     document.querySelector('main').insertBefore(timeline,document.querySelector('[data-component=session-prompt-dock]'));
     const tool = (id,title,more='') => '<div data-component="tool-part-wrapper" data-timeline-part-id="'+id+'">'+
       '<div data-component="tool-trigger"><span data-slot="basic-tool-tool-title">'+title+'</span>'+more+'</div></div>';
-    timeline.innerHTML = tool('read','Read') + tool('css1','Write','<b>styles.css</b>') + tool('css2','Edit','<span data-run="true">site.html</span>') +
+    // naše upřesnění agentovi (chyba začínající „czek-ai:“) je běžný krok, ne červené selhání
+    timeline.innerHTML = tool('redirect','write','<i data-component="tool-error-card-icon"></i><span data-slot="basic-tool-tool-subtitle">Czek-ai</span>') + tool('read','Read') + tool('css1','Write','<b>styles.css</b>') + tool('css2','Edit','<span data-run="true">site.html</span>') +
       '<div data-component="text-part">Visible assistant note</div>' + tool('test','Shell','<span>node --check app.js</span>') +
       tool('error','Shell','<i data-component="tool-error-card-icon"></i>') + tool('perm','Shell','<button data-slot="permission-footer-actions">Allow</button>') +
       tool('question','Questions','<button data-slot="question-footer-actions">Answer</button>');
@@ -70,8 +71,9 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
   assert.equal(await js(`!!document.querySelector('[data-czek-welcome-panel]')`),false);
   const ui = `[...document.querySelectorAll('[data-czek-activity]')].find(e=>/Working|UI edit/.test(e.textContent))`;
   const visibility = id => js(`getComputedStyle(document.querySelector('[data-timeline-part-id="${id}"]')).display !== 'none'`);
-  assert.match(await js(ui+'.textContent'),/Working.*3 actions/, 'běžící skupina: co se děje a kolik toho je');
+  assert.match(await js(ui+'.textContent'),/Working.*4 actions/, 'běžící skupina: co se děje a kolik toho je');
   assert.equal(await js(ui+'.hasAttribute("data-live")'),true);
+  assert.equal(await visibility('redirect'),false); assert.equal(await visibility('error'),true);
   assert.equal(await visibility('read'),false);
   assert.equal(await visibility('css1'),false);
   assert.equal(await visibility('css2'),false);
@@ -85,7 +87,7 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
   assert.equal(await visibility('css2'),true);
   assert.equal(await js(ui+'.getAttribute("aria-expanded")'),'true');
   await js(`document.querySelector('[data-timeline-part-id=css2] [data-run]').setAttribute('data-run','false')`);
-  await settle(ui+'.textContent === "2 UI edits, used 1 tool"'); // hotovo: co se stalo, ne že se to pořád děje
+  await settle(ui+'.textContent === "2 UI edits, used 2 tools"'); // hotovo: co se stalo, ne že se to pořád děje
   assert.equal(await visibility('css1'),true);
   await js('void '+ui+'.click()');
   assert.equal(await visibility('css2'),false);

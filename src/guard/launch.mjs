@@ -151,6 +151,17 @@ function lockHolders(command, cwd, sess) {
 }
 
 const DIR = () => path.join(os.tmpdir(), 'czek-run');
+
+/** Výstupy příkazů ukládáme do dvou dočasných složek mimo projekt. OpenCode se na ně ptalo uživatele („přístup mimo projekt“),
+ *  i když o ně agent nežádal, a práce stála (nováček 25. 12. 2026). Povolí se jen tyhle dvě, vlastní pravidlo uživatele zůstane. */
+export function allowOwnDirs(cfg, tmp = os.tmpdir()) {
+  const p = cfg?.permission, ext = p?.external_directory;
+  if (!cfg || typeof p === 'string' || typeof ext === 'string') return false;
+  let real = tmp; try { real = fs.realpathSync.native(tmp); } catch { /* složka není */ }
+  const own = Object.fromEntries([...new Set([tmp, real])].flatMap((d) => ['czek-run', 'czek-out'].map((n) => [path.join(d, n, '*'), 'allow'])));
+  cfg.permission = { ...p, external_directory: { ...ext, ...own } };
+  return true;
+}
 // Ukončení spuštěného příkazu: Git Bash spouští programy tak, že ve stromu procesů Windows NEJSOU potomky podshellu
 // (ověřeno 19. 11.: `taskkill /T` na podshell `npm run dev` nechal appku běžet). Strom se proto projde přes tabulku
 // procesů MSYS (`ps`: PID, PPID, WINPID) a od každého nalezeného procesu se zabije strom Windows (`taskkill /T` –

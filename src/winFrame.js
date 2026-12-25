@@ -44,7 +44,6 @@ header :is(button, a, input, select, [role="button"]), [data-czek-hdr], [data-po
 [data-czek-settings] [data-column] { padding-top: 12px !important; }
 html:not(.czek-br-open):not(.czek-fc-open) body header:not(main header) { padding-right: var(--czek-wc); box-sizing: border-box; }
 /* Docked panels span full height to the top edge (no black strip). Reserve --czek-wc on the right so close × sits left of Windows − □ ×. */
-[data-czek-br], [data-czek-fc] { top: 0 !important; }
 [data-czek-br] .br-bar, [data-czek-fc] .fc-bar { height: ${HEIGHT}px !important; flex: 0 0 ${HEIGHT}px !important; box-sizing: border-box; padding-right: calc(var(--czek-wc, 144px) + 10px) !important; -webkit-app-region: drag; }
 [data-czek-br] .br-bar :is(button, input), [data-czek-fc] .fc-bar button { -webkit-app-region: no-drag !important; app-region: no-drag !important; }
 `;

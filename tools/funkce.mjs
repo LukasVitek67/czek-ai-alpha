@@ -19,7 +19,7 @@ const liveKey = (it) => (/^[^\s]+:[^\s]+$/.test(it.live) ? it.live : it.live ? i
 
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === 'testy') {
-  let n = 0; for (const l of fs.readFileSync(args[0], 'utf8').split(/\r?\n/)) { const m = /^(\d+) (\d+)s test\/(\S+?)\.m?js$/.exec(l.trim()); if (m) { db.testy[m[3]] = { ok: m[1] === '0', s: +m[2], kdy: now(), verze: version }; n++; } }
+  let n = 0; for (const l of fs.readFileSync(args[0], 'utf8').split(/\r?\n/)) { const m = /^(\d+) (\d+)s test\/(\S+?)\.[cm]?js$/.exec(l.trim()); if (m) { db.testy[m[3]] = { ok: m[1] === '0', s: +m[2], kdy: now(), verze: version }; n++; } }
   save(); console.log('načteno', n);
 } else if (cmd === 'zive') {
   const [key, state, note = ''] = args; if (!items.some((i) => liveKey(i) === key || i.id === key)) { console.error('neznámý klíč ' + key); process.exit(2); }
@@ -35,8 +35,8 @@ const holes = {
   'zdroj bez funkce': known.filter((f) => !inSrc.has(f)),
   'zdroj v seznamu, který už není': [...inSrc].filter((f) => !known.includes(f)),
   'volání okna bez funkce': [...calls].filter((c) => !ipc.some((p) => (p.endsWith('*') ? c.startsWith(p.slice(0, -1)) : p === c))),
-  'test bez funkce': files('test', /\.m?js$/).map((f) => f.replace(/\.m?js$/, '')).filter((t) => !inTests.has(t)),
-  'test v seznamu, který už není': [...inTests].filter((t) => !fs.existsSync(at('test', t + '.js')) && !fs.existsSync(at('test', t + '.mjs'))),
+  'test bez funkce': files('test', /\.[cm]?js$/).map((f) => f.replace(/\.[cm]?js$/, '')).filter((t) => !inTests.has(t)),
+  'test v seznamu, který už není': [...inTests].filter((t) => !['.js', '.mjs', '.cjs'].some((e) => fs.existsSync(at('test', t + e)))),
 };
 let bad = 0; for (const [k, l] of Object.entries(holes)) if (l.length) { bad += l.length; console.log(`${k} (${l.length}): ${l.join(' ')}`); }
 

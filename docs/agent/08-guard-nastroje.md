@@ -311,7 +311,7 @@ Pravidla (`src/guard/wholedisk.mjs:8-12` «export function wholeDisk(command) {�
 3. Jinak se příkaz pustí.
 
 Blokace: výjimka `WHOLE_DISK_NOTE`:
-`czek-guard: this searches the whole disk or home folder; on Windows that never finishes within the 2-minute limit. Search the project folder with the glob or grep tool, add -maxdepth 3, or ask the user where the file is.`
+`czek-ai: this searches the whole disk or home folder; on Windows that never finishes within the 2-minute limit. Search the project folder with the glob or grep tool, add -maxdepth 3, or ask the user where the file is.`
 
 Příkaz se nespustí. Model dostane text jako chybu nástroje.
 

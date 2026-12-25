@@ -919,10 +919,10 @@ Respect the project instructions. Explain the goal and acceptance criteria brief
 For this website or canvas request, use design draft with desktop and mobile boards (or design with action html to convert complete HTML+CSS into editable Desktop 1440 and Phone 390 layers) before implementation. Use the actual headings, visual hierarchy and primary action. If continuing an existing design, make the changes with design batch. Use the saved previews and implement the chosen composition in the requested stack.
 ```
 
-**Plátno, chyba nástroje** (383 znaků, `src/guard/index.mjs:794` «throw new Error('Before coding, use design draft w»)
+**Plátno, chyba nástroje** (383 znaků, `src/guard/index.mjs:794` «throw new Error('czek-ai: Before coding, use des»)
 
 ```text
-Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.
+czek-ai: Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.
 ```
 
 Poznámka ke stížnosti (`complaintNote`) se skládá z těchto řádků spojených `\n`; prázdné se vynechají:

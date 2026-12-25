@@ -14,7 +14,7 @@ function fixture(){
  const add={setAttribute(){},querySelector:()=>({})};
  const root={querySelector:q=>q==='[data-czek-list]'?list:add,querySelectorAll:()=>[]};
  const row=id=>({id,title:id,directory:id.slice(-1),time:{updated:Date.now()}});
- const c={location,AbortController,performance:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:now+ms});return timerId;},clearTimeout:id=>timers.delete(id),localStorage:{getItem:()=>null},VIEW:'fixture',document,menuButton:null,T:{},el,tx:s=>s,folder:s=>s,b64:s=>s,root,
+ const c={location,AbortController,performance:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,at:now+ms});return timerId;},clearTimeout:id=>timers.delete(id),localStorage:{getItem:()=>null},VIEW:'fixture',document,menuButton:null,showOlder:false,T:{},el,tx:s=>s,folder:s=>s,b64:s=>s,root,
   here:()=>({dir:directory(),id:location.pathname.split('/')[3]||''}),tick:()=>c.fillActual(root),fetch:async(url,options)=>{
    calls.push(url);signals.push(options?.signal);
    if(url.startsWith('/experimental/session'))return {ok:true,json:async()=>[row('chat-A'),row('chat-B')]};

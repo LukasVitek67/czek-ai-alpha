@@ -654,6 +654,23 @@ function savedOmniKey() {
   try { return JSON.parse(fs.readFileSync(path.join(DATA(), 'omniroute', 'zdarma-opencode.key'), 'utf8')).key || null; } catch { return null; }
 }
 
+// „Začít hned“ v úvodním okně (25. 12. 2026): na novém počítači se OmniRoute instaluje 3–10 min a poprvé nabíhá ~80 s. Kdo
+// nechce čekat, píše hned: odpovídají volné modely přes záložní proxy, OmniRoute se dodělá na pozadí a OpenCode na něj přejde sám.
+let earlyOpened = false, earlyGo = () => {};
+const earlyStart = new Promise((resolve) => { earlyGo = () => { if (!earlyOpened && splashState.early) { earlyOpened = true; logLine('[start] Začít hned: okno se otevírá, OmniRoute se dodělá na pozadí'); resolve(true); } }; });
+ipcMain.on('splash:early', () => earlyGo());
+
+/** Po „Začít hned“ je OmniRoute připravený → přepnout, až agent nepracuje a v poli není nic rozepsaného. */
+async function switchToOmni() {
+  const draft = () => (ocWin && !ocWin.isDestroyed() ? ocWin.webContents.executeJavaScript(`!!(document.querySelector('[data-component="prompt-input"]')?.innerText || '').trim()`).catch(() => false) : false);
+  while (!quitting && omni?.ready && (openingOpencode || await ocWorking() || await draft())) await new Promise((r) => setTimeout(r, Number(process.env.CZEK_RESTART_POLL_MS) || 4000));
+  if (quitting || !omni?.ready) return;
+  await waitOmniCatalog();
+  await syncOpencodeConfig({ fresh: true });
+  if (ocServer.child) await restartOpencode();
+  logLine('[start] OpenCode přešel na OmniRoute');
+}
+
 async function startOmniOrWarm() {
   if (omni?.ready || omniWarming) return;
   const key = savedOmniKey();
@@ -2009,7 +2026,8 @@ function openOpencodeWindow() {
 
 async function createOpencodeWindow() {
   if (ocWin && !ocWin.isDestroyed()) { if (ocWin.isMinimized()) ocWin.restore(); ocWin.focus(); return; }
-  if (settings.router !== 'zdarma') await startOmniOrWarm();
+  if (earlyOpened && !omni?.ready) await startRace(); // prohlížeč, look a další nástroje agenta běží přes závod, i když OmniRoute ještě není
+  else if (settings.router !== 'zdarma') await startOmniOrWarm();
   if (!omni?.ready && !proxy.server && !proxy.portBusy) {
     // Záložní cesta jen když OmniRoute není k dispozici.
     const st = await startProxy({ fallbackPort: true });
@@ -2998,7 +3016,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
     settings.preferFamilies = p.preferFamilies.map((s) => String(s).trim()).filter((s) => s && s.length <= 60).slice(0, 20);
   }
   if ('wizardDone' in p) settings.wizardDone = !!p.wizardDone;
-  if (p.wizardSkip) settings.wizardSkips = (settings.wizardSkips || 0) + 1; // „Teď ne, chci psát“
+  if (p.wizardSkip) { settings.wizardSkips = (settings.wizardSkips || 0) + 1; earlyGo(); } // „Teď ne, chci psát“ (i během instalace OmniRoute)
   if ('benchSkipped' in p) settings.benchSkipped = !!p.benchSkipped; // nabídka benchmarku po průvodci: Přeskočit
   if ('ocOnlyTiers' in p) settings.ocOnlyTiers = !!p.ocOnlyTiers;
   if ('ocProviders' in p) settings.ocProviders = !!p.ocProviders;
@@ -3177,7 +3195,8 @@ function activeInfo(sid) {
   const names = Object.fromEntries(tiers.tierDefs(settings).map((d) => [d.id, d.name]));
   if (sid !== undefined) {
     const view = chatModels.read(sid, monitor.sessions.get(sid), raceProxy?.active() || [], a);
-    return { ...view, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
+    const setup = earlyOpened && omniInstall.running ? I18N.t('oc.setupRun', { pct: omniInstall.pct || 1 }) : '';
+    return { ...view, setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
   }
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
@@ -3934,9 +3953,12 @@ function splashPush() {
     started: splashState.started,
     title: I18N.t('splash.title') + '…',
     hint: splashState.hint || I18N.t('splash.hint'),
+    early: splashState.early && !earlyOpened ? { button: I18N.t('splash.early'), text: I18N.t('splash.earlyText') } : null,
     steps: SPLASH_STEPS.map((id) => ({ id, label: labels[id], ...splashState.steps[id] })),
   });
 }
+/** Nabídne „Začít hned“ (až je připravený OpenCode i Git). */
+function offerEarly() { if (!splashOpen() || !findOpencode()) return; splashState.early = true; splashPush(); }
 function splashSet(id, state, detail = '', progress = null) {
   Object.assign(splashState.steps[id], { state, detail, progress });
   splashPush();
@@ -4118,7 +4140,6 @@ function omniSplashProgress(p) {
   const min = Math.floor(p.elapsed / 60000);
   const fr = (a, b) => Math.min(1, b > 0 ? a / b : 0);
   omniInstall.phase = `npm ${p.meta}/${p.metaTotal} ${p.tgz}/${p.total} ${mb(p.written)}/${mb(p.size)} MB ${p.scriptsDone}/${p.scriptsTotal}`;
-  if (!splashOpen()) return;
   const pct = 5 + 15 * fr(p.meta, p.metaTotal) + 10 * fr(p.tgz, p.total) + 65 * fr(p.written, p.size) + 3 * fr(p.scriptsDone, p.scriptsTotal);
   let txt;
   if (p.scripts.length) txt = I18N.t('splash.omniScripts', { list: p.scripts.join(', '), min });
@@ -4126,6 +4147,7 @@ function omniSplashProgress(p) {
   else if (p.tgz < p.total) txt = I18N.t('splash.omniPkgs', { done: p.tgz, total: p.total, min });
   else if (p.written < p.size * 0.99) txt = I18N.t('splash.omniExtract', { done: mb(p.written), total: mb(p.size), min });
   else txt = I18N.t('splash.omniFinish', { min });
+  omniInstall.pct = Math.min(98, Math.round(pct));
   splashSet('omni', 'run', txt, Math.min(98, pct));
 }
 async function installOmniBackground() {
@@ -4166,7 +4188,7 @@ async function installOmniBackground() {
     if (!o?.ready) splashSet('omni', 'skip', omniState.error || I18N.t('main.omniMissing'));
     if (o?.ready) {
       splashSet('omni', 'done');
-      await refreshOpencodeModels().catch((e) => logLine('[install] přepnutí na OmniRoute', e.message));
+      await (earlyOpened ? switchToOmni() : refreshOpencodeModels()).catch((e) => logLine('[install] přepnutí na OmniRoute', e.message));
     }
   } catch (e) {
     omniInstall.error = e.message;
@@ -4385,10 +4407,15 @@ app.whenReady().then(async () => {
     splashState.hint = I18N.t('splash.omniHint');
     splashSet('omni', 'run', I18N.t('splash.omniInstall'), 0);
     omniReady = installOmniBackground();
+    toolsReady.then(() => offerEarly());
   } else {
     splashSet('omni', 'run', I18N.t('splash.omniWait'));
-    await startOmniOrWarm(); // OmniRoute s nástěnkou a auto/coding běží přímo pro OpenCode
-    if (omni?.ready || omniWarming) splashSet('omni', 'done');
+    const up = startOmniOrWarm(); // OmniRoute s nástěnkou a auto/coding běží přímo pro OpenCode
+    const offer = setTimeout(() => toolsReady.then(() => offerEarly()), 6000); // běžný start je do té doby hotový
+    await Promise.race([up, earlyStart]);
+    clearTimeout(offer);
+    if (earlyOpened) up.then(() => (omni?.ready ? switchToOmni() : null)).catch((e) => logLine('[start] přepnutí na OmniRoute', e.message));
+    if (omni?.ready || omniWarming || earlyOpened) splashSet('omni', 'done');
     else splashSet('omni', 'skip', omniState.error || I18N.t('main.omniMissing'));
   }
   if (!proxy.server) startProxy({ fallbackPort: true }); // záložní směrování (než je OmniRoute) a diagnostika
@@ -4405,7 +4432,7 @@ app.whenReady().then(async () => {
   // Čistý PC: instalace OmniRoute trvá ~7 min (Windows, PLUG=1 app-splash 22. 11.: 407 s). Průvodce se otevře
   // hned vedle úvodního okna, ať student mezitím založí účty a vloží klíče (ověření klíče OmniRoute nepotřebuje).
   if (omniReady) openWizardIfNeeded('(během instalace OmniRoute)');
-  await omniReady; // instalace OmniRoute (jen když chyběl); po ní OpenCode rovnou s OmniRoute
+  await (omniReady && Promise.race([omniReady, earlyStart])); // instalace OmniRoute (jen když chyběl); po ní OpenCode rovnou s OmniRoute, nebo hned po „Začít hned“
   await startDesign(); // před OpenCode: CZEK_DESIGN_URL pro nástroj design v guardu
   await openMain();
   openWizardIfNeeded('');

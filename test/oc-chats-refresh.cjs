@@ -15,7 +15,7 @@ function fixture(){
  const root={querySelector:q=>q==='[data-czek-list]'?list:add,querySelectorAll:()=>[]};
  const chat={id:'one',title:'One',directory:'project',time:{updated:Date.now()}};
  const chatMenu=el('menu',{},el('menuitem'));
- const c={here:()=>({id:'one',dir:'project'}),document,view:'chats',el,b64:s=>s,folder:s=>s,tx:s=>s,T:{},chats:[chat],isBusy:()=>busy,chatMenu,get menuButton(){return menuButton},closeChatMenu(){menuOpen=false;menuButton=null;if(chatMenu.contains(active))active=null}};
+ const c={here:()=>({id:'one',dir:'project'}),document,showOlder:false,known:true,view:'chats',el,b64:s=>s,folder:s=>s,tx:s=>s,T:{},chats:[chat],isBusy:()=>busy,chatMenu,get menuButton(){return menuButton},closeChatMenu(){menuOpen=false;menuButton=null;if(chatMenu.contains(active))active=null}};
  vm.runInNewContext(src.slice(start,end)+';globalThis.testFill=fill;',c);
  const refresh=()=>c.testFill(root);refresh();
  const row=()=>list.children.find(n=>n.attrs?.['data-czek-chat-row']==='');
@@ -28,6 +28,11 @@ test('keep keyboard focus on the same chat link across sidebar refresh',()=>{
 test('close the stale menu and focus the replacement options button',()=>{
  const x=fixture();x.openMenu();x.chat.title='Renamed';x.refresh();
  assert.equal(x.menuOpen,false);assert.equal(x.active,x.row().children[1]);
+});
+
+test('a newer time of a working chat keeps the row and its open menu',()=>{
+ const x=fixture();x.openMenu();const row=x.row();x.chat.time.updated+=5000;x.refresh();
+ assert.equal(x.row(),row);assert.equal(x.menuOpen,true);
 });
 
 test('if the focused chat no longer exists, focus returns to New Chat',()=>{

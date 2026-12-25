@@ -3,13 +3,13 @@
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawn, execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
 import { OBLASTI, POMOCNE } from './seznam.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), require = createRequire(import.meta.url), W = (s) => String(s || '').split(/\s+/).filter(Boolean);
-const ELECTRON = new Set(['html-render', 'design-html', 'browser-google']), LONG = { 'oc-length': 300, 'oc-promised': 400, 'oc-race': 300, 'oc-ralph': 300, 'omni-probe-gate-safety': 900, 'omni-probe-gate': 300, 'omni-probe-restart': 400, 'guard-webcheck': 300, 'browser-core': 240, 'installer-tools': 900, 'app-klik': 2400, 'app-okna': 900, 'app-start-time': 900, 'app-fast-start': 600, 'figcraft': 200, 'strata-core-tests': 300 };
+const ELECTRON = new Set(['oc-header-chromium', 'html-render', 'design-html', 'browser-google']), LONG = { 'oc-length': 300, 'oc-promised': 400, 'oc-race': 300, 'oc-ralph': 300, 'omni-probe-gate-safety': 900, 'omni-probe-gate': 300, 'omni-probe-restart': 400, 'guard-webcheck': 300, 'browser-core': 240, 'installer-tools': 900, 'app-klik': 2400, 'app-okna': 900, 'app-start-time': 900, 'app-fast-start': 600, 'figcraft': 200, 'strata-core-tests': 300 };
 const CDP = ['BROWSER', 'DESIGN', 'DEVUPD', 'FAST', 'KLIK', 'OMNISTART', 'PRESETS', 'REPLICA', 'SETTINGS', 'SIDEBAR', 'SPLASH', 'STARTTIME', 'VAULT', 'WEBAIL', 'WIZ', 'WIZMENU'];
 const args = process.argv.slice(2), ci = args.indexOf('--soubezne'), par = ci >= 0 ? +args.splice(ci, 2)[1] : 3;
 const db = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/funkce/vysledky.json'), 'utf8')).testy, all = [...new Set(OBLASTI.flatMap(([, , l]) => l.flatMap((i) => W(i[2]))))].filter((t) => !POMOCNE.test(t));
 let want = args.length ? [] : all; for (const a of args) { if (a === '--chybi') want.push(...all.filter((t) => !db[t])); else if (a === '--neproslo') want.push(...all.filter((t) => db[t] && !db[t].ok)); else if (/^[A-Z]$/.test(a)) want.push(...OBLASTI.filter(([x]) => x === a).flatMap(([, , l]) => l.flatMap((i) => W(i[2]))).filter((t) => !POMOCNE.test(t))); else want.push(a); }
 want = [...new Set(want)]; const logs = path.join(os.tmpdir(), 'czek-funkce'); fs.mkdirSync(logs, { recursive: true });
-const file = (t) => ['.js', '.mjs'].map((e) => path.join('test', t + e)).find((f) => fs.existsSync(path.join(ROOT, f)));
+const file = (t) => ['.js', '.mjs', '.cjs'].map((e) => path.join('test', t + e)).find((f) => fs.existsSync(path.join(ROOT, f)));
 const port = () => new Promise((r) => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
 async function run(t) {
   const f = file(t), log = path.join(logs, t + '.log'), out = fs.openSync(log, 'w'), t0 = Date.now(), env = { ...process.env, ...(t.startsWith('app-') ? { APP_EXE: process.env.APP_EXE || 'none' } : {}) };

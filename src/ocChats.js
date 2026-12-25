@@ -336,7 +336,9 @@ function page(T) {
     const daysAgo = (n) => { const d = new Date(day); return d.setDate(d.getDate() - n); };
     const yesterday = daysAgo(1);
     const fiveDays = daysAgo(4); // today + 4 previous days = last 5 calendar days
-    const key = JSON.stringify([view, cur, day, showOlder, chats.map((c) => [c.id, c.directory, c.title, c.time.updated])]);
+    // čas chatu se při práci agenta mění pořád; překreslit jen když se změní skupina nebo pořadí (jinak by se zavírala otevřená nabídka chatu)
+    const groupOf = (t) => (t >= day ? T.today : t >= yesterday ? T.yesterday : t >= fiveDays ? T.week : T.older);
+    const key = JSON.stringify([view, cur, day, showOlder, chats.map((c) => [c.id, c.directory, c.title, groupOf(c.time.updated)])]);
     if (root.czekKey === key) {
       for (const [id, entry] of root.czekBusyLinks) paintBusy(entry, id, cur.dir);
       return;
@@ -383,7 +385,7 @@ function page(T) {
       const t = c.time.updated;
       const isOld = t < fiveDays;
       if (isOld && !showOlder && c.id !== cur.id) { hiddenOlder.push(c); continue; }
-      const g = t >= day ? T.today : t >= yesterday ? T.yesterday : t >= fiveDays ? T.week : T.older;
+      const g = groupOf(t);
       if (g !== group) { group = g; nodes.push(el('h3', {}, g)); }
       nodes.push(makeRow(c));
     }

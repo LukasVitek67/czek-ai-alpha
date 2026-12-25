@@ -60,6 +60,7 @@ async function run(patched, pluginSrc, port) {
   const omniUrl = `http://127.0.0.1:${up.address().port}`;
   const oc = require('../src/opencode');
   oc.writeConfig(0, [], { omniUrl, omniKey: 'test-key', pluginSrc, snapshotOff: true, dcp: false, guard: false, agentTips: false });
+  if (!patched) for (const f of ['node_modules', 'package-lock.json', 'package.json']) fs.rmSync(path.join(path.dirname(oc.CONFIG_FILE()), f), { recursive: true, force: true }); // původní plugin balíček z npm potřebuje
   if (!patched) fs.copyFileSync(path.join(pluginSrc, 'dist', 'index.js'), path.join(oc.PLUGIN_DIR(), 'dist', 'index.js'));
 
   env.PWD = proj;

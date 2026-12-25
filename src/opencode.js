@@ -851,7 +851,8 @@ function skipPluginInstall(cfg) {
   const at = (f) => path.join(CONFIG_DIR(), f), mark = at('opencode.zdarma-deps'), mine = fs.existsSync(mark);
   const ours = (p) => /[\\/]plugins[\\/](?:czek-guard|omniroute)[\\/]/.test(String(Array.isArray(p) ? p[0] : p));
   const scripts = (d) => { try { return fs.readdirSync(at(d)).some((f) => /\.[cm]?[jt]s$/.test(f)); } catch { return false; } };
-  const own = (Array.isArray(cfg.plugin) ? cfg.plugin : []).some((p) => !ours(p)) || ['plugin', 'plugins', 'tool', 'tools'].some(scripts);
+  const needs = () => { try { return /from\s*["']@opencode-ai\/plugin["']/.test(fs.readFileSync(path.join(PLUGIN_DIR(), 'dist', 'index.js'), 'utf8')); } catch { return false; } }; // nová verze pluginu OmniRoute, kde úprava NO_DEP nesedí
+  const own = (Array.isArray(cfg.plugin) ? cfg.plugin : []).some((p) => !ours(p)) || needs() || ['plugin', 'plugins', 'tool', 'tools'].some(scripts);
   try {
     if (mine && (own || process.env.CZEK_PLUGIN_NPM === '1')) {
       for (const f of ['package-lock.json', 'package.json', 'opencode.zdarma-deps']) fs.rmSync(at(f), { force: true });

@@ -9,6 +9,8 @@ function render(s) {
   $('title').textContent = s.title || '';
   $('hint').textContent = s.hint || '';
   if (s.started) started = s.started;
+  $('early').hidden = !s.early;
+  if (s.early) { $('earlyGo').textContent = s.early.button; $('earlyText').textContent = s.early.text; }
   const ol = $('steps');
   ol.replaceChildren(...s.steps.map((st) => {
     const li = document.createElement('li');
@@ -32,4 +34,5 @@ function tick() {
   $('elapsed').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 setInterval(tick, 500);
+$('earlyGo').onclick = () => { $('earlyGo').disabled = true; window.splash?.early(); };
 window.splash?.onState(render);

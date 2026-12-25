@@ -164,6 +164,7 @@ function initActive() {
       }
     } else pill.title = '';
     const parts = text ? [dot, document.createTextNode(text)] : [];
+    if (a.setup && !text) parts.push(document.createTextNode(a.setup)); // po „Začít hned“: OmniRoute se ještě instaluje
     if (a.fullAuto) {
       // plný automatický režim: agent se na nic neptá – musí být pořád vidět
       const warn = el('span');
@@ -1354,8 +1355,10 @@ body>[data-czek-fc-btn]{position:fixed;top:12px;right:56px;z-index:45}
 [data-czek-fc-btn]{order:2;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:6px;background:var(--surface-raised-base,#1c1c1c);box-shadow:0 0 0 .5px color-mix(in srgb,var(--text-strong,#ededed) 16%,transparent);color:var(--text-base,#a0a0a0);font:500 12px/1 var(--font-family-sans,system-ui);cursor:pointer}
 [data-czek-fc-btn]:hover,[data-czek-fc-btn][aria-pressed="true"]{color:var(--text-strong,#ededed)}
 [data-czek-fc-btn][aria-pressed="true"]{background:color-mix(in srgb,var(--czek-accent,#f2b632) 22%,var(--surface-raised-base,#1c1c1c));box-shadow:0 0 0 1px color-mix(in srgb,var(--czek-accent,#f2b632) 55%,transparent)}
-[data-czek-fc],[data-czek-br]{top:var(--czek-tools-top,48px)!important;-webkit-app-region:no-drag}
+[data-czek-fc],[data-czek-br]{top:0!important;-webkit-app-region:no-drag}
+html[data-czek-tight] header button:has([data-component="keybind"]){visibility:hidden}
 @media (width < 720px){
+  html:root :is([data-czek-fc],[data-czek-br]){top:var(--czek-tools-top,48px)!important}
   html:root :is([data-czek-fc],[data-czek-br]){width:100%;min-width:0;max-width:none}
   html:root:is(.czek-fc-open,.czek-br-open) body{margin-right:0!important}
   html :is([data-czek-fc] .fc-grip,[data-czek-br] .br-grip){display:none}
@@ -1393,6 +1396,9 @@ function syncTitleLane() {
   const title = document.querySelector('[data-session-title]');
   const lane = header?.querySelector(':scope > div.grid > div:nth-child(2)');
   if (h?.height) root.style.setProperty('--czek-tools-top', Math.ceil(h.bottom) + 'px');
+  // vedle otevřeného panelu je hlavička úzká: hledání by leželo přes „Prohlížeč“ (Ctrl+P platí dál)
+  const find = header?.querySelector('button:has([data-component="keybind"])')?.getBoundingClientRect(), tools = header?.querySelector('[data-czek-hdr]')?.getBoundingClientRect();
+  root.toggleAttribute('data-czek-tight', !!(find?.width && tools?.width && find.right > tools.left - 8));
   if (!title) return;
   // The classic grid is 1fr / auto / 1fr: the empty center track can be
   // zero pixels wide. Bound the free space by the *controls*, not that track.
@@ -1990,6 +1996,10 @@ const TOOL_ROW = '[data-component="tool-part-wrapper"]';
 const ASSISTANT_TIMELINE = '[data-slot="session-turn-assistant-content"]';
 const TOOL_LABEL = '[data-slot="basic-tool-tool-title"]';
 function activityKind(row) {
+  // „czek-ai: …“ není selhání, ale naše upřesnění agentovi (nejdřív návrh, soubor nejdřív přečíst): agent hned pokračuje jinak.
+  // Dřív to nový uživatel viděl jako první červené „write – Nepodařilo se“; teď je to krok mezi ostatními, text zůstává po rozbalení.
+  const note = row.querySelector('[data-component="tool-error-card-icon"]') && row.querySelector('[data-slot="basic-tool-tool-subtitle"]')?.textContent || '';
+  if (/^Czek-ai\b/.test(note.trim())) return 'tools';
   // Questions, requests for permission and failures keep their original, visible controls.
   if (row.querySelector('[data-component="tool-error-card-icon"], [data-component*="permission"], [data-component*="question"], [data-slot^="permission-"], [data-slot^="question-"], [role=alert]')) return null;
   const head = row.querySelector('[data-component="tool-trigger"]');

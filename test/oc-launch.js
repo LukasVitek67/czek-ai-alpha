@@ -48,7 +48,7 @@ ps aux | grep -i furrybee`, `cd "${projSh}" && cp FurryBee.exe FurryBee-copy.exe
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME; delete process.env.OPENCODE_CONFIG_DIR;
   const oc = require('../src/opencode');
-  oc.writeConfig(up.address().port, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, fullAuto: true });
+  oc.writeConfig(up.address().port, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false }); // výchozí oprávnění: na naši složku s výstupy se OpenCode ptát nesmí (nováček 25. 12. 2026 na tom stál)
   env.PWD = proj;
   const port = 4562;
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });

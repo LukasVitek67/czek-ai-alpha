@@ -1004,6 +1004,9 @@
     // ---- úvodní okno (načítání)
     'splash.title': ['Spouštím prostředí', 'Starting up'],
     'splash.hint': ['První start trvá asi minutu.', 'The first start takes about a minute.'],
+    'splash.early': ['Začít hned', 'Start now'],
+    'splash.earlyText': ['Psát můžeš hned, zbytek se dokončí na pozadí.', 'You can write right away; the rest finishes in the background.'],
+    'oc.setupRun': ['Dokončuji instalaci na pozadí ({pct} %). Nech appku otevřenou, pak přibudou další modely.', 'Finishing the setup in the background ({pct}%). Keep the app open; more models will be added.'],
     'splash.setup': ['Nastavení a klíče', 'Settings and keys'],
     'splash.opencode': ['OpenCode (agent)', 'OpenCode (agent)'],
     'splash.omni': ['OmniRoute (směrování modelů)', 'OmniRoute (model routing)'],

@@ -45,6 +45,12 @@
     .bar { grid-column: 2; height: 4px; margin: 6px 0 2px; background: var(--track); border-radius: 2px; overflow: hidden; }
     .bar > i { display: block; height: 100%; width: 0; background: var(--done); transition: width .2s; }
     footer { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; border-top: 1px solid var(--rule); padding-top: 10px; }
+    #early { display: flex; align-items: center; gap: 12px; padding: 12px 0; color: var(--muted); font-size: 12px; }
+    #early[hidden] { display: none; }
+    #early button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--done); color: #1e1f21; font: 600 13px var(--font); cursor: pointer; -webkit-app-region: no-drag; }
+    #early button:hover { filter: brightness(1.06); }
+    #early button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    #early button:disabled { opacity: .6; cursor: default; }
     #elapsed { font-family: var(--mono); }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { li.run .ic { animation: none; border-color: var(--accent); } .bar > i { transition: none; } }
@@ -59,6 +65,7 @@
     </div>
   </header>
   <ol id="steps" aria-live="polite"></ol>
+  <div id="early" hidden><button id="earlyGo" type="button"></button><span id="earlyText"></span></div>
   <footer><span id="hint"></span><span id="elapsed">0:00</span></footer>
   <script src="splash.js"></script>
 </body>

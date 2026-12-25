@@ -31,7 +31,7 @@ import { reviewDue, reviewText, specFiles } from './review.mjs';
 import { isAction, isRisky } from './ask.mjs';
 import { isCode, testRun } from './testrun.mjs';
 import { shapeShell, editResult } from './shape.mjs';
-import { backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
+import { allowOwnDirs, backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock, outputRules } from './presets.mjs';
 import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { PENDING_MS, loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
@@ -511,7 +511,7 @@ export const CzekGuard = async (ctx, options) => {
   return {
     ...(Object.keys(tools).length ? { tool: tools } : {}),
     // každá otevřená složka má vlastní instanci: velká nebo plná cizích repozitářů → bez snímků (big-dir.cjs)
-    config: async (cfg) => { try { if (noSnapshot(cfg, ctx?.directory)) glog('snapshot', `snímky vypnuté, zdržovaly by: ${ctx.directory}`, { dir: ctx.directory }); } catch (e) { glog('snapshot-error', String(e?.message || e), {}); } snaps?.config(cfg); },
+    config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg, ctx?.directory)) glog('snapshot', `snímky vypnuté, zdržovaly by: ${ctx.directory}`, { dir: ctx.directory }); } catch (e) { glog('snapshot-error', String(e?.message || e), {}); } snaps?.config(cfg); },
     'experimental.text.complete': async (input) => { await snaps?.text(input.sessionID, input.messageID); },
     'chat.headers': async (input, output) => {
       if (['czek-puter', 'czek-free-llm-router'].includes(input.model?.providerID) &&
@@ -791,7 +791,7 @@ export const CzekGuard = async (ctx, options) => {
           && (input.tool === 'site_start' || /\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i.test(
             output.args?.filePath || output.args?.file_path || output.args?.patchText || ''))) {
         canvas.reminded = true;
-        throw new Error('Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.');
+        throw new Error('czek-ai: Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.');
       }
       const compilerEdit = opts.autoCheck !== false && /^(edit|write|multiedit)$/.test(input.tool);
       if (compilerEdit) compilerBeforeSeen = true;
@@ -828,7 +828,7 @@ export const CzekGuard = async (ctx, options) => {
       // cizí soubor, který model v chatu neviděl → jednou zastavit, podruhé pustit a původní uložit stranou
       if (blind && input.tool === 'write') {
         const b = blind.check(input.sessionID, output.args, ctx?.directory);
-        if (b?.block) { glog('blind-write', `relace ${input.sessionID}: zápis přes neotevřený soubor ${output.args.filePath} zastaven`, { session: input.sessionID, file: output.args.filePath }); throw new Error(b.block); }
+        if (b?.block) { glog('blind-write', `relace ${input.sessionID}: zápis přes neotevřený soubor ${output.args.filePath} zastaven`, { session: input.sessionID, file: output.args.filePath }); throw new Error('czek-ai: ' + b.block); }
         if (b?.backup) { pendingCall.backup = b.backup; glog('blind-write', `relace ${input.sessionID}: ${output.args.filePath} přepsán na druhý pokus, původní je v ${b.backup}`, { session: input.sessionID, file: output.args.filePath, backup: b.backup }); }
       }
       // zástupný komentář místo kódu by skutečný kód smazal → odmítnout (lazy.mjs); potřetí pustit, kdyby ho tam model chtěl

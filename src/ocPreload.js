@@ -407,6 +407,42 @@ function initBrainstormCard() {
   setInterval(tick, 1500);
 }
 
+// ------------------------------------------------------------ Složka, která po otevření spustí cizí kód (src/folderTrust.js)
+// Dotazy okna na tu složku čekají v hlavním procesu, dokud uživatel neodpoví.
+const TRUST_CSS = `
+[data-czek-trust]{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.45);font-family:inherit}
+[data-czek-trust] .ct-box{width:440px;max-width:100%;max-height:calc(100vh - 48px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:20px;border-radius:10px;
+  background:var(--surface-raised-base,#1c1c1c);color:var(--text-base,#b4b4b4);border:1px solid var(--border-weak-base,rgba(127,127,127,.3));box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:14px;line-height:21px}
+[data-czek-trust] h2{margin:0;font-size:17px;line-height:24px;font-weight:600;color:var(--text-strong,#ededed);overflow-wrap:anywhere}
+[data-czek-trust] p{margin:8px 0 0}
+[data-czek-trust] ul{margin:14px 0 0;padding:0;list-style:none;border-top:1px solid var(--border-weak-base,rgba(127,127,127,.3))}
+[data-czek-trust] li{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid var(--border-weak-base,rgba(127,127,127,.3));font-size:13px;line-height:18px}
+[data-czek-trust] li b{flex:0 0 108px;font-weight:600;color:var(--text-strong,#ededed)}
+[data-czek-trust] li span{min-width:0;overflow-wrap:anywhere}
+[data-czek-trust] .ct-act{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+[data-czek-trust] button{min-height:34px;border-radius:6px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer;background:transparent;color:var(--text-strong,#ededed);border:1px solid var(--border-weak-base,rgba(127,127,127,.3))}
+[data-czek-trust] .ct-yes{background:var(--czek-accent-strong,#f2b632);color:var(--czek-on-accent,#1b1c1e);border-color:transparent}
+[data-czek-trust] button:focus-visible{outline:2px solid var(--czek-accent,#f2b632);outline-offset:2px}
+`;
+function initTrustCard() {
+  const show = (list) => {
+    document.querySelector('[data-czek-trust]')?.remove();
+    const q = Array.isArray(list) ? list[0] : null; if (!q) return;
+    if (!document.getElementById('czek-trust-css')) { const st = el('style'); st.id = 'czek-trust-css'; st.textContent = TRUST_CSS; document.head.append(st); }
+    const back = el('div'), box = el('div', 'ct-box'), title = el('h2', null, T('oc.trustTitle', { name: q.name })), ul = el('ul'), act = el('div', 'ct-act');
+    back.setAttribute('data-czek-trust', ''); box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title.textContent); title.title = q.dir;
+    const kinds = { plugin: T('oc.trustPlugin'), tool: T('oc.trustTool'), mcp: T('oc.trustMcp'), command: T('oc.trustCommand'), allow: T('oc.trustAllow') };
+    for (const it of q.items.slice(0, 6)) { const li = el('li'); li.append(el('b', null, kinds[it.kind] || it.kind), el('span', null, it.kind === 'allow' ? it.file : it.what)); li.title = it.file; ul.append(li); }
+    if (q.items.length > 6) ul.append(el('li', null, T('oc.trustMore', { n: q.items.length - 6 })));
+    const answer = (ok) => { act.querySelectorAll('button').forEach((b) => { b.disabled = true; }); ipcRenderer.invoke('oc:trust', q.dir, ok).then(show, () => back.remove()); };
+    const no = el('button', 'ct-no', T('oc.trustNo')), yes = el('button', 'ct-yes', T('oc.trustYes')); no.onclick = () => answer(false); yes.onclick = () => answer(true);
+    back.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); answer(false); } else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === no ? yes : no).focus(); } });
+    act.append(no, yes); box.append(title, el('p', null, T(q.changed ? 'oc.trustChanged' : 'oc.trustText')), ul, act); back.append(box); document.body.append(back); no.focus();
+  };
+  ipcRenderer.on('oc:trust', (_e, list) => show(list));
+  ipcRenderer.invoke('oc:trust').then(show).catch(() => {});
+}
+
 // ------------------------------------------------------------ Výsledek práce → řádek nad polem promptu (src/result.js)
 // „path?“, „path to the .exe“ – 12× za prosinec. Jméno souboru, složka a tlačítka; nic, když není co otevřít.
 const RES_CSS = `
@@ -2052,7 +2088,7 @@ function initActivities() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initTrustCard, initActive, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

@@ -83,7 +83,7 @@ class OpencodeServer {
       // neběží – root URL vždy nasměruje na projekt (IT 35) – a výchozí instanci (cwd) dotaz
       // bez directory pořád pokryje.
       const isRootDir = (d) => d === '/' || /^[A-Za-z]:[\\/]?$/i.test(d);
-      const dirs = [undefined, ...(Array.isArray(projects) ? projects.map((p) => p.worktree).filter((d) => d && !isRootDir(d)) : [])];
+      const dirs = [undefined, ...(Array.isArray(projects) ? projects.map((p) => p.worktree).filter((d) => d && !isRootDir(d) && (!this.allowDir || this.allowDir(d))) : [])]; // nepovolená složka se dotazem neotevře (folderTrust.js)
       for (const d of dirs) {
         const st = await get('/session/status' + (d ? `?directory=${encodeURIComponent(d)}` : ''));
         if (Object.values(st || {}).some((s) => s && s.type && s.type !== 'idle')) return true;

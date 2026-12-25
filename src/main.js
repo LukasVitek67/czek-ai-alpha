@@ -1064,6 +1064,23 @@ async function startProxy(o = {}) {
 // ---------------------------------------------------------------- okno OpenCode
 
 const ocServer = new OpencodeServer();
+// Složka, která by po otevření spustila cizí kód (pluginy, MCP…), počká na souhlas uživatele (src/folderTrust.js).
+const { FolderTrust } = require('./folderTrust');
+const folderTrust = new FolderTrust({ get: () => settings.trustedFolders, set: (v) => { settings.trustedFolders = v; saveSettings(); }, log: (m) => logLine(m),
+  ask: (p) => { if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:trust', p); } });
+ocServer.allowDir = (d) => folderTrust.ready(d);
+/** Složka, které se dotaz okna týká (parametr nebo hlavička), jinak null. */
+function requestDir(req) {
+  const u = new URL(req.url), d = u.searchParams.get('directory') || u.searchParams.get('location[directory]') || req.headers.get('x-opencode-directory');
+  if (!d) return null;
+  let p = d; try { if (/%[0-9a-f]{2}/i.test(d)) p = decodeURIComponent(d); } catch {}
+  return path.isAbsolute(p) && path.dirname(p) !== p ? p : null;
+}
+/** První složka, kterou jde otevřít bez otázky: naposledy otevřené projekty, jinak Dokumenty. */
+async function trustedDir() {
+  for (const d of await ocProjects()) if (isDir(d) && path.dirname(d) !== d && folderTrust.ready(d)) return d;
+  return app.getPath('documents');
+}
 const { createLocalStrata, KEY_ENV: STRATA_KEY_ENV } = require('./localStrata');
 const localStrata = createLocalStrata(DATA);
 const chatProviders = require('./chatProviders');
@@ -1970,7 +1987,10 @@ async function createOpencodeWindow() {
   // třeba; waitOmniCatalog tu zdržoval okno ~3 s. 1. start (bez cache) čeká jako dřív.
   if (omni?.ready && !opencode.omniPluginCacheExists()) await waitOmniCatalog();
   else if (omni?.ready) logLine('[omniroute] waitOmniCatalog vynechán — plugin má diskovou cache katalogu');
-  const url = await ocServer.start(Number(process.env.ZDARMA_OC_PORT) || 4096, ocCwd());
+  const firstTrust = settings.trustedFolders === undefined; if (firstTrust) folderTrust.seed([settings.lastCwd, ...(settings.recentCwds || [])].filter((d) => d && isDir(d)));
+  // server startuje ve složce, kterou hned načte → nepovolená počká na odpověď v okně
+  const url = await ocServer.start(Number(process.env.ZDARMA_OC_PORT) || 4096, folderTrust.ready(ocCwd()) ? ocCwd() : app.getPath('documents'));
+  if (firstTrust) folderTrust.seed((await ocProjects()).filter((d) => isDir(d) && path.dirname(d) !== d));
   // IT 55 (root cause A z IT 54): pre-warm bootstrapu adresáře. Server je po „listening" ~1–2,6 s nečinný –
   // první ?directory= request ze SPA (až po otevření okna) spustí „creating instance" + bootstrap (~3,9 s),
   // který blokuje dodání dokumentu (TTFB 2,8–3,9 s). Fire-and-forget request teď bootstrap spustit nechá, ať se
@@ -1979,7 +1999,7 @@ async function createOpencodeWindow() {
   {
     const dir = ocCwd();
     const winRoot = /^[A-Za-z]:[\\/]?$/;
-    if (dir && dir !== '/' && !winRoot.test(dir)) {
+    if (dir && dir !== '/' && !winRoot.test(dir) && folderTrust.ready(dir)) {
       logLine(`[boot] pre-warm bootstrapu ${dir}`);
       fetch(`http://127.0.0.1:${ocServer.port}/session/status?directory=${encodeURIComponent(dir)}`, { signal: AbortSignal.timeout(20000) }).catch(() => {});
     }
@@ -2041,7 +2061,7 @@ async function createOpencodeWindow() {
     }, delay);
   };
   watchLoop(5000);
-  ocWin.webContents.on('did-navigate-in-page', (_e, url) => { watchLoop(2000); warmDir(url); });
+  ocWin.webContents.on('did-navigate-in-page', (_e, url) => { watchLoop(2000); const d = pageDir(url); if (d) folderTrust.retry(d); warmDir(url); });
   ocWin.on('focus', () => { if (ocWin && !ocWin.isDestroyed()) warmDir(ocWin.webContents.getURL()); });
   const opened = ocWin;
   opened.on('closed', () => { if (ocWin === opened) ocWin = null; clearInterval(titleTimer); clearTimeout(watchTimer); });
@@ -2098,12 +2118,16 @@ const remoteSkillExtras = () => { try { const rs = require('./remoteSkills'); re
 // 24. 12. 2026: dotaz modelu odešel za 3,9 s, po zahřátí za 0,3 s. Služby OpenCode po hodině nečinnosti zahodí → zahřát znovu.
 // Až po načtení okna: skládání služeb server na chvíli zaměstná a okno by na něj čekalo.
 const warmDirs = new Map(); // složka → kdy naposledy
+/** Složka v adrese stránky OpenCode (/<base64 složky>/session…), jinak null. */
+function pageDir(href) {
+  try { const seg = new URL(href).pathname.split('/')[1] || ''; if (/^[\w-]{4,}$/.test(seg)) { const d = Buffer.from(seg.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'); return path.isAbsolute(d) ? d : null; } } catch {}
+  return null;
+}
 function warmDir(href) {
   if (!ocServer.port || quitting) return;
-  let dir = null;
-  try { const seg = new URL(href).pathname.split('/')[1] || ''; if (/^[\w-]{4,}$/.test(seg)) dir = Buffer.from(seg.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'); } catch {}
+  let dir = pageDir(href);
   if (!dir || !path.isAbsolute(dir) || path.dirname(dir) === dir || !fs.existsSync(dir)) dir = ocCwd();
-  if (!dir || path.dirname(dir) === dir) return;
+  if (!dir || path.dirname(dir) === dir || !folderTrust.ready(dir)) return;
   const key = ocServer.port + '|' + (ocServer.child?.pid || '') + '|' + dir;
   if (Date.now() - (warmDirs.get(key) || 0) < 55 * 60e3) return;
   warmDirs.set(key, Date.now());
@@ -2317,6 +2341,8 @@ function installOcPatch() {
     cb({ requestHeaders: h });
   });
   ses.protocol.handle('http', async (req) => {
+    const dir = req.url.startsWith(ocOrigin()) ? requestDir(req) : null;
+    if (dir && !(await folderTrust.check(dir))) return new Response(JSON.stringify({ name: 'UnknownError', data: { message: I18N.t('oc.trustDenied') } }), { status: 403, headers: { 'content-type': 'application/json' } });
     const res = await require('./ocFetch').ocFetch(ses, req);
     // mini přehrávač nad promptem (ocPreload.initVideoDock): rámeček YouTube; plátno (FigCraft v panelu): server plátna
     const csp = res.headers.get('content-security-policy');
@@ -3034,6 +3060,16 @@ async function omniToday() {
   } catch (e) { omniTodayCache.val = { error: e.message }; }
   return omniTodayCache.val;
 }
+ipcMain.handle('oc:trust', async (e, dir, ok) => {
+  if (!ocWin || ocWin.isDestroyed() || e.sender !== ocWin.webContents) return null;
+  if (typeof dir !== 'string') return folderTrust.pending();
+  if (!folderTrust.answer(dir, ok === true)) return folderTrust.pending();
+  if (ok !== true) { // odmítnutá složka → jiná, ať okno nezůstane na chybách
+    const to = await trustedDir();
+    if (ocWin && !ocWin.isDestroyed()) ocWin.loadURL(ocOrigin() + '/' + Buffer.from(to).toString('base64url') + '/session').catch(() => {});
+  }
+  return folderTrust.pending();
+});
 ipcMain.handle('oc:limits', async (e, dir, sessionId) => {
   if (!fromOcOrBridge(e)) return null;
   const key = `${dir}|${sessionId}`;
@@ -4154,7 +4190,7 @@ app.on('second-instance', (_e, argv) => {
 app.on('will-quit', () => { try { webBridge?.close(); } catch {} try { designCanvas?.close(); } catch {} try { freellmGateway.stop((m) => logLine(m)); } catch {} omniInstall.abort?.abort(); ocEvAbort?.abort(); ocServer.stop(); stopOmni(); });
 // Proč Zdarma skončila: 8. 11. 0.12.11 po 50 s zmizela a log neřekl nic (zavřené okno? pád?).
 let quitting = false;
-app.on('before-quit', () => { quitting = true; usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });
+app.on('before-quit', () => { quitting = true; try { folderTrust.adopt(); } catch {} usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });
 app.on('render-process-gone', (_e, wc, d) => logLine('[app] renderer skončil', d?.reason, d?.exitCode, wc?.getURL?.() || ''));
 app.on('child-process-gone', (_e, d) => logLine('[app] podproces skončil', d?.type, d?.reason, d?.exitCode, d?.name || ''));
 process.on('uncaughtException', (e) => { try { logLine('[app] nezachycená chyba', e?.stack || String(e)); } catch {} });

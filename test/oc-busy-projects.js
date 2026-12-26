@@ -18,8 +18,8 @@ const free = () => new Promise((r) => { const s = require('net').createServer().
   try {
     await s.start(await free(), base); for (const d of dirs) await fetch(`${s.url}session${q(d)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.json());
     assert(JSON.parse(await (await fetch(s.url + 'project')).text()).length >= 6, 'projekty v historii'); await s.stop(); await wait(1200);
-    s = new OpencodeServer(); await s.start(await free(), base); await ocGet(`${s.url}session/status${q(dirs[0])}`, 20000);
-    const before = created(), t = Date.now(); assert.strictEqual(await s.busy(), false, 'nikde nic neběží'); const ms = Date.now() - t; assert.strictEqual(created() - before, 0, 'kontrola nesmí otevírat další složky'); assert(ms < 2500, `kontrola trvala ${ms} ms`);
+    s = new OpencodeServer(); await s.start(await free(), base); await ocGet(`${s.url}session/status${q(dirs[0])}`, 20000); await ocGet(`${s.url}session/status`, 20000); await wait(1500); // výchozí složka serveru je v appce otevřená vždy; log se zapisuje se zpožděním
+    const before = created(), t = Date.now(); assert.strictEqual(await s.busy(), false, 'nikde nic neběží'); const ms = Date.now() - t; await wait(1500); assert.strictEqual(created() - before, 0, 'kontrola nesmí otevírat další složky'); assert(ms < 2500, `kontrola trvala ${ms} ms`);
     // složka otevřená oknem (dotaz přes ocFetch) s pracujícím agentem se pozná
     const ses = { fetch: (r, o) => fetch(r, { ...(o?.signal ? { signal: o.signal } : {}) }) }, post = (p, b) => ocFetch(ses, new Request(s.url + p + q(dirs[3]), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }));
     const chat = await (await post('session', {})).json(); await post(`session/${chat.id}/prompt_async`, { parts: [{ type: 'text', text: 'ahoj' }] });

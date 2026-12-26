@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.141, 2026-12-26 02:34.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.141, 2026-12-26 02:35.
 
-**205 funkcí:** ok 145, omezeně 9, nelze 46, neověřeno 5. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**205 funkcí:** ok 145, omezeně 9, nelze 51. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -92,11 +92,11 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | E9 | Hugging Face (huggingface) | omezeně | 107 modelů, účet zdarma nemá kredit (402) | 2026-12-25 14:35 |
 | E10 | SambaNova (sambanova) | nelze | bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 4 zdarma | 2026-12-25 14:34 |
 | E11 | ModelScope API-Inference (modelscope) | nelze | bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 5 zdarma | 2026-12-25 14:34 |
-| E12 | dl.new (dlnew) | neověřeno | naživo zatím ne |  |
-| E13 | InferX (inferx) | neověřeno | naživo zatím ne |  |
-| E14 | Inferbase (inferbase) | neověřeno | naživo zatím ne |  |
-| E15 | Vaaya (vaaya) | neověřeno | naživo zatím ne |  |
-| E16 | LLM.kiwi (llmkiwi) | neověřeno | naživo zatím ne |  |
+| E12 | dl.new (dlnew) | nelze | adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem | 2026-12-26 02:35 |
+| E13 | InferX (inferx) | nelze | adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem | 2026-12-26 02:35 |
+| E14 | Inferbase (inferbase) | nelze | adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem | 2026-12-26 02:35 |
+| E15 | Vaaya (vaaya) | nelze | adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem | 2026-12-26 02:35 |
+| E16 | LLM.kiwi (llmkiwi) | nelze | adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem | 2026-12-26 02:35 |
 | E17 | cheapllm.shop (cheapllm) | nelze | bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 1 zdarma | 2026-12-25 14:34 |
 | E18 | LongCat (Meituan) (longcat) | nelze | bez klíče neověřeno, služba odpovídá (401) | 2026-12-25 14:33 |
 | E19 | AnyAPI (anyapi) | nelze | bez klíče neověřeno, služba odpovídá (401) | 2026-12-25 14:33 |

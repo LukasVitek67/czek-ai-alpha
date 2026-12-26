@@ -2240,6 +2240,12 @@
    "kdy": "2026-12-25 14:32",
    "verze": "0.15.139"
   },
+  "poskytovatel:dlnew": {
+   "stav": "nelze",
+   "pozn": "adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem",
+   "kdy": "2026-12-26 02:35",
+   "verze": "0.15.141"
+  },
   "poskytovatel:fireworks": {
    "stav": "nelze",
    "pozn": "bez klíče neověřeno, služba odpovídá (401)",
@@ -2282,6 +2288,18 @@
    "kdy": "2026-12-25 14:33",
    "verze": "0.15.139"
   },
+  "poskytovatel:inferbase": {
+   "stav": "nelze",
+   "pozn": "adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem",
+   "kdy": "2026-12-26 02:35",
+   "verze": "0.15.141"
+  },
+  "poskytovatel:inferx": {
+   "stav": "nelze",
+   "pozn": "adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem",
+   "kdy": "2026-12-26 02:35",
+   "verze": "0.15.141"
+  },
   "poskytovatel:kilo": {
    "stav": "ok",
    "pozn": "15 modelů; nvidia/nemotron-3.5-super-vl:free zavolal nástroj za 1.4 s; předtím particle-ai/particle-1:free 429",
@@ -2293,6 +2311,12 @@
    "pozn": "4 modelů, teď je vyčerpaný limit (429): {\"error\":{\"message\":\"Your free token allowance has been reached. Please retry in 60 seconds. To continue with pay-as-you-go, add funds to your account",
    "kdy": "2026-12-25 15:27",
    "verze": "0.15.139"
+  },
+  "poskytovatel:llmkiwi": {
+   "stav": "nelze",
+   "pozn": "adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem",
+   "kdy": "2026-12-26 02:35",
+   "verze": "0.15.141"
   },
   "poskytovatel:lmstudio": {
    "stav": "nelze",
@@ -2455,6 +2479,12 @@
    "pozn": "bez klíče neověřeno, služba odpovídá (200); veřejný seznam přečten: 68 zdarma",
    "kdy": "2026-12-25 14:34",
    "verze": "0.15.139"
+  },
+  "poskytovatel:vaaya": {
+   "stav": "nelze",
+   "pozn": "adresa a seznam modelů ověřené 26. 12., odpověď až s klíčem",
+   "kdy": "2026-12-26 02:35",
+   "verze": "0.15.141"
   },
   "poskytovatel:vercel": {
    "stav": "nelze",

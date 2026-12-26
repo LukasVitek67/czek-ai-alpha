@@ -58,7 +58,7 @@ export const OBLASTI = [
     ['Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu)', 'agents/index.js agents/proc.js agents/claude.js agents/codex.js agents/antigravity.js guard/agents.mjs', 'oc-agents app-agents'],
     ['Nastavení appky krok za krokem a připomínka v chatu, dokud není hotové', 'setup.js setupGuide.js', 'setup app-setup'],
     ['Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam', 'quota.js race.js', 'quota'],
-    ['Přehled využití (dnes, po limitu)', 'usage.js usageView.js', 'usage-view usage-flush app-settings'],
+    ['Přehled využití (dnes, po limitu)', 'usage.js usageView.js', 'usage-view usage-flush context-usage-ui app-settings'],
     ['Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí', 'tierView.js ocSettings.js', 'tier-view app-tiers-view', 'oc:panel'],
     ['Placený kredit u poskytovatelů', 'billing.js', 'billing'],
     ['Vlastní poskytovatel (adresa a klíč)', 'providers.js', 'providers-new chat-providers'],

@@ -708,6 +708,9 @@ function settingsScript(lang) {
 }
 
 const SETTINGS_CSS = `
+/* Automatické focus() z OpenCode nemá opustit nastavení ani v neaktivním okně. */
+body:has(> [data-czek-settings]) [data-component="prompt-input"],
+body:has(> [data-czek-settings]) form [contenteditable="true"]:not([data-czek-settings] *) { interactivity: inert; }
 [data-czek-settings] { position: fixed; inset: 0; z-index: 200; display: flex; background: var(--background-base); color: var(--text-base); font-size: 14px; line-height: 20px; outline: none; -webkit-app-region: no-drag; app-region: no-drag; }
 /* Native browser content already sits above Settings. Its toolbar must sit there too. */
 body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }

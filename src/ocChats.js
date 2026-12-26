@@ -625,7 +625,7 @@ header .ml-14 { margin-left: 0 !important; }
 
 /* Kontext zkráceně: z mřížky jen model, limit, tokeny a využití (4.–7. položka) */
 [data-czek-ctx="slim"] { gap: 16px !important; }
-[data-czek-ctx="slim"] > :not(.grid):not([data-czek-more]) { display: none !important; }
+[data-czek-ctx="slim"] > :not(.grid):not([data-czek-more]):not([data-czek-ctx-usage]) { display: none !important; }
 [data-czek-ctx="slim"] > .grid { grid-template-columns: 1fr 1fr; }
 [data-czek-ctx="slim"] > .grid > :not(:nth-child(n+4):nth-child(-n+7)) { display: none; }
 [data-czek-ctx="slim"] > .grid > :nth-child(4) { grid-column: 1 / -1; }

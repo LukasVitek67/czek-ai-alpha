@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.145, 2026-12-26 21:11.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.145, 2026-12-27 00:44.
 
 **212 funkcí:** ok 148, omezeně 9, nelze 51, neověřeno 4. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -40,7 +40,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-26 20:35 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-26 20:44 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-26 20:35 |
-| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-26 21:09 |
+| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-27 00:44 |
 | B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-26 20:35 |
 | B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 23:57 |
 | B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 23:57 |
@@ -63,11 +63,11 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | C4 | Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu) | ok | 2/2 testů | 2026-12-26 21:02 |
 | C5 | Nastavení appky krok za krokem a připomínka v chatu, dokud není hotové | ok | 2/2 testů | 2026-12-26 21:03 |
 | C6 | Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam | ok | 1/1 testů | 2026-12-26 20:35 |
-| C7 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-26 21:05 |
-| C8 | Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí | ok | 2/2 testů | 2026-12-26 21:04 |
+| C7 | Přehled využití (dnes, po limitu) | ok | 4/4 testů | 2026-12-27 00:44 |
+| C8 | Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí | ok | 2/2 testů | 2026-12-27 00:44 |
 | C9 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-26 20:35 |
 | C10 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-26 20:35 |
-| C11 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-26 20:35 |
+| C11 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-27 00:44 |
 | C12 | Povolit vše bez ptaní | ok | 3/3 testů | 2026-12-26 20:46 |
 
 ## D. Klíče, synchronizace a zálohy
@@ -143,7 +143,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | E57 | AI Horde (komunitní) (horde) | ok | 1/1 testů; 36 modelů od dobrovolníků (dotaz čeká ve frontě, měří test horde) | 2026-12-26 20:35 |
 | E58 | Ollama (lokálně) (ollama) | nelze | na tomto počítači neběží | 2026-12-25 14:32 |
 | E59 | LM Studio (lokálně) (lmstudio) | nelze | na tomto počítači neběží | 2026-12-25 14:32 |
-| E60 | FreeLLMAPI (freellmapi) | nelze | 2/2 testů; na tomto počítači neběží | 2026-12-26 20:35 |
+| E60 | FreeLLMAPI (freellmapi) | nelze | 2/2 testů; na tomto počítači neběží | 2026-12-27 00:44 |
 | E61 | OmniRoute (lokálně) (omniroute) | nelze | 1/1 testů; na tomto počítači neběží | 2026-12-25 14:47 |
 
 ## F. Předplatné a účty v chatu
@@ -173,26 +173,26 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| H1 | Tier Max (max) | ok | 1/1 testů; zavolal nástroj za 8,3 s | 2026-12-26 20:35 |
-| H2 | Tier Code (high) | ok | 1/1 testů; zavolal nástroj za 29,1 s | 2026-12-26 20:35 |
-| H3 | Tier Context (mid) | ok | 1/1 testů; zavolal nástroj za 7,7 s | 2026-12-26 20:35 |
-| H4 | Tier Fast (low) | ok | 1/1 testů; zavolal nástroj za 2,3 s | 2026-12-26 20:35 |
-| H5 | Tier Reserve (unlimited) | ok | 1/1 testů; glm-4.5-flash zavolal nástroj za 15,4 s | 2026-12-26 20:35 |
-| H6 | Tier Unfiltered (unfiltered) | omezeně | 1/1 testů; žádná připojená služba teď necenzurované modely nenabízí; appka to nově řekne česky a poradí | 2026-12-26 20:35 |
+| H1 | Tier Max (max) | ok | 1/1 testů; zavolal nástroj za 8,3 s | 2026-12-27 00:44 |
+| H2 | Tier Code (high) | ok | 1/1 testů; zavolal nástroj za 29,1 s | 2026-12-27 00:44 |
+| H3 | Tier Context (mid) | ok | 1/1 testů; zavolal nástroj za 7,7 s | 2026-12-27 00:44 |
+| H4 | Tier Fast (low) | ok | 1/1 testů; zavolal nástroj za 2,3 s | 2026-12-27 00:44 |
+| H5 | Tier Reserve (unlimited) | ok | 1/1 testů; glm-4.5-flash zavolal nástroj za 15,4 s | 2026-12-27 00:44 |
+| H6 | Tier Unfiltered (unfiltered) | omezeně | 1/1 testů; žádná připojená služba teď necenzurované modely nenabízí; appka to nově řekne česky a poradí | 2026-12-27 00:44 |
 | H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | ok | 17/17 testů | 2026-12-26 20:47 |
 | H8 | Věrnost vítězi, záchrana kroku a náhradníci | ok | 6/6 testů | 2026-12-26 20:37 |
 | H9 | Paměť vyřazených modelů, limity a kredit | ok | 8/8 testů | 2026-12-26 20:37 |
 | H10 | OmniRoute: start, připojení klíčů, pořadí modelů | ok | 10/10 testů | 2026-12-26 20:37 |
 | H11 | Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu) | ok | 18/18 testů | 2026-12-26 20:42 |
 | H12 | Proud odpovědi a chyby z OmniRoute | ok | 3/3 testů | 2026-12-26 20:40 |
-| H13 | Pořadí modelů podle druhu práce | ok | 1/1 testů | 2026-12-26 20:39 |
-| H14 | Ověřené modely z měření | ok | 2/2 testů | 2026-12-26 20:39 |
+| H13 | Pořadí modelů podle druhu práce | ok | 1/1 testů | 2026-12-27 00:44 |
+| H14 | Ověřené modely z měření | ok | 2/2 testů | 2026-12-27 00:44 |
 | H15 | Záložní proxy bez OmniRoute | ok | 5/5 testů | 2026-12-26 20:46 |
 | H16 | Free modely OpenCode Zen | ok | 4/4 testů | 2026-12-26 21:07 |
 | H17 | Víc úprav jedním voláním (edit_many) | ok | 1/1 testů | 2026-12-26 20:39 |
 | H18 | Celá historie pro Gemini | ok | 1/1 testů | 2026-12-26 20:39 |
 | H19 | Předchozí úvahy a míra přemýšlení | ok | 2/2 testů | 2026-12-26 20:47 |
-| H20 | Poučení z chyb pro silné modely | ok | 1/1 testů | 2026-12-26 20:39 |
+| H20 | Poučení z chyb pro silné modely | ok | 1/1 testů | 2026-12-27 00:44 |
 | H21 | Shrnutí dlouhého chatu bez modelu | ok | 3/3 testů | 2026-12-26 20:47 |
 | H22 | Vidění: obrázek popíše model, který ho umí | ok | 4/4 testů | 2026-12-26 20:47 |
 | H23 | Strata: místní model s nástroji | ok | 2/2 testů | 2026-12-26 20:40 |

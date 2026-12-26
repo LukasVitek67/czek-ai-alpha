@@ -96,10 +96,110 @@ function initActive() {
   let tick = 0;
   // uživatel 9. 12.: „ať je vidět přesně jaký model aktuálně pracuje, stačí drobně pod chatem“ → řádek pod polem promptu
   const formOf = () => (document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"]') || document.querySelector('form [contenteditable="true"]'))?.closest('form') || null;
-  // „Připojení“ v hlavičce nabídky modelů: kdo hledá silnější model, připojí si účet nebo klíč rovnou odtud
+  // „Připojení“ v hlavičce nabídky modelů + smysluplné řazení položek (tiery nahoře, pak modely podle skutečné síly místo abecedy OpenCode)
+  let unitedRank = new Map(), nativeRank = new Map(), unitedFetchedAt = 0, pickerObs = null, pickerEvents = null, observedScroll = null;
+  const TIER_PIN = { 'zdarma-max': 1, max: 1, 'zdarma-high': 2, high: 2, 'zdarma-mid': 3, mid: 3, 'zdarma-low': 4, low: 4, 'zdarma-unlimited': 5, unlimited: 5, 'zdarma-auto': 6, auto: 6, 'zdarma-unfiltered': 7, unfiltered: 7, 'auto/coding': 8, 'free-router': 9 };
+  const fallbackPickerScore = (id) => {
+    const s = String(id || '').toLowerCase();
+    let v = 50;
+    if (/claude[-_](?:opus|sonnet)[-_]?(?:4[._-][56]|[5-9])|\bgpt-5(?![.0-9]*[-_]?(?:mini|nano))|gemini-(?:4|neon|carbon|hydrogen|helium)(?!.*lite)|gemini-3(?:\.\d+)?-pro/.test(s)) v = /opus|neon/.test(s) ? 96 : /carbon|sonnet|\bgpt-5\.[5-9]/.test(s) ? 94 : 91;
+    else if (/nemotron-3-ultra|deepseek[-_.]?v4(?:\.\d+)?(?:[-_.]pro)?(?!.*flash)|kimi[-_]?k3|glm[-_.]?5[-_.][3-9](?!.*flash)|mimo[-_.]v2[-_.][6-9][-_.]pro|qwen-?4[-_.]?(?:max|plus|pro|coder)|qwen3[-_.]8[-_.]2[-_.]4t/.test(s)) v = 88;
+    else if (/deepseek[-_.]?v4(?:\.\d+)?[-_.]?flash|gemini-3[-_.][6-9]-flash(?!-lite)|qwen3[-_.]5-397b|qwen-?3-?coder-?480|gpt-oss-120b|glm[-_.]?5(?![-_.]?.*flash)|kimi[-_]?k2[-_.][5-9]|minimax[-_]?m3(?!.*flash)/.test(s)) v = 82;
+    else if (/nemotron-3[-_.]5-super|hy4[-_.]?\d*[-_.]?flash|particle-1|glyph-cluster|beam|gemini-3-flash(?!-lite)|gemini-2[-_.]5-pro|glm[-_.]?5.*flash|mimo[-_.]v2[-_.][6-9][-_.]flash|minimax[-_]?m(?:2|3.*flash)|devstral|mistral-large/.test(s)) v = 74;
+    else if (/gemini-2[-_.]5-flash(?!-lite)|qwen3[-_.][6-8]-(?:35b|27b)|glm[-_.]?4[-_.][67]|intellect-4|big-pickle|command-a/.test(s)) v = 64;
+    else if (/qwen4-35b|nemotron-3[-_.]5-lightning|gemini-3[-_.][5-9]-flash-lite|gemma-?4-?31b|llama-3[-_.]3-70b|glm[-_.]?4[-_.]5/.test(s)) v = 54;
+    else if (/flash-lite|gemma-?4-?26b|gpt-oss-20b|codestral|nemotron.*(?:nano|omni)/.test(s)) v = 42;
+    else if (/ministral|inkling-2-mini|solar-mini|clef-flash|flint|iceman|muse-ember|laguna-xs|olala|1[-_.]7b|9b\b|8b\b/.test(s)) v = 24;
+    const ver = s.match(/(?:glm|gemini|qwen|deepseek[-_.]?v|kimi[-_.]?k|claude[-_](?:opus|sonnet|haiku)|gpt)[-_.]?(\d+)(?:[._-](\d))?(?![\d]*b\b)/);
+    if (ver) v += Math.min(5, Number(ver[1]) * 0.6 + Number(ver[2] || 0) * 0.06);
+    if (/-turbo\b/.test(s)) v -= 0.2;
+    return v;
+  };
+  // Solid drží aktivní položku podle původního pořadí dat. Přesuň zvýraznění jeho
+  // vlastním handlerem, aby Enter vybral přesně to, co je na obrazovce.
+  const highlight = (item) => {
+    item.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementY: 1 }));
+    item.scrollIntoView({ block: 'nearest' });
+  };
+  const visibleItems = (scroll) => [...scroll.querySelectorAll('[data-slot="list-item"][data-key]:not(:disabled):not([aria-disabled="true"])')]
+    .filter((item) => item.getClientRects().length)
+    .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+  const sortPickerDom = (listRoot) => {
+    const scroll = listRoot?.querySelector('[data-slot="list-scroll"]');
+    if (!scroll) return;
+    const input = listRoot.querySelector('[data-slot="list-search"] input');
+    const searching = !!input?.value.trim();
+    if (observedScroll !== scroll) {
+      pickerEvents?.abort();
+      pickerEvents = new AbortController();
+      const { signal } = pickerEvents;
+      input?.addEventListener('input', () => sortPickerDom(listRoot), { signal });
+      listRoot.addEventListener('keydown', (event) => {
+        if (input?.value.trim() || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        const items = visibleItems(scroll);
+        if (!items.length) return;
+        const index = items.findIndex((item) => item.dataset.active === 'true');
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const next = index < 0 ? (step > 0 ? 0 : items.length - 1) : (index + step + items.length) % items.length;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        highlight(items[next]);
+      }, { capture: true, signal });
+      requestAnimationFrame(() => {
+        if (signal.aborted || !scroll.isConnected || input?.value.trim()) return;
+        const first = visibleItems(scroll)[0];
+        if (first) { highlight(first); scroll.scrollTop = 0; }
+      });
+      pickerObs?.disconnect();
+      observedScroll = scroll;
+      let sorting = false;
+      pickerObs = new MutationObserver(() => {
+        if (sorting) return;
+        sorting = true;
+        requestAnimationFrame(() => { sorting = false; sortPickerDom(listRoot); });
+      });
+      pickerObs.observe(scroll, { childList: true, subtree: true });
+    }
+    for (const grp of scroll.querySelectorAll(':scope > [data-slot="list-group"]')) {
+      const firstKey = grp.querySelector('[data-slot="list-item"][data-key]')?.getAttribute('data-key') || '';
+      const prov = firstKey.split(':')[0];
+      const routed = ['opencode-omniroute', 'omniroute', 'zdarma'].includes(prov);
+      const gOrder = searching ? '' : routed ? '0' : prov === 'opencode' ? '2' : '1';
+      if (grp.style.order !== gOrder) grp.style.order = gOrder;
+      const itemsBox = grp.querySelector('[data-slot="list-items"]');
+      if (!itemsBox) continue;
+      for (const child of itemsBox.children) {
+        const btn = child.matches?.('[data-slot="list-item"]') ? child : child.querySelector?.('[data-slot="list-item"]');
+        const key = btn?.getAttribute('data-key') || '';
+        if (!key) continue;
+        const mid = (key.includes(':') ? key.slice(key.indexOf(':') + 1) : key).replace(/^united:/, '');
+        const ranks = routed ? unitedRank : prov === 'opencode' ? nativeRank : null;
+        const pin = routed && Object.hasOwn(TIER_PIN, mid) ? TIER_PIN[mid] : null;
+        const rank = pin ?? (ranks?.has(mid) ? 10 + ranks.get(mid) : 10000 + Math.round((150 - fallbackPickerScore(mid)) * 10));
+        const want = searching || !ranks ? '' : String(rank);
+        if (child.style.order !== want) child.style.order = want;
+      }
+    }
+  };
+  const refreshPickerOrder = (listRoot) => {
+    if (Date.now() - unitedFetchedAt > 15000) {
+      unitedFetchedAt = Date.now();
+      ipcRenderer.invoke('oc:panel', 'tiers').then((r) => {
+        if (Array.isArray(r?.united)) {
+          nativeRank = new Map((r.native || []).map((id, idx) => [id, idx]));
+          unitedRank = new Map(r.united.map((slug, idx) => [slug, idx]));
+          if (listRoot?.isConnected) sortPickerDom(listRoot);
+        }
+      }).catch(() => {});
+    }
+    sortPickerDom(listRoot);
+  };
   const pickerButton = () => {
     const row = document.querySelector('[data-slot="list-search"]:has(input[placeholder*="model" i])');
-    if (!row || row.querySelector('[data-czek-keys-btn]')) return;
+    if (!row) return;
+    refreshPickerOrder(row.closest('[data-component="list"]'));
+    if (row.querySelector('[data-czek-keys-btn]')) return;
     const kb = el('button', '', T('oc.keysBtn'));
     kb.type = 'button'; kb.setAttribute('data-czek-keys-btn', ''); kb.title = T('oc.keysBtnTitle');
     // pointerdown: nabídka by se kliknutím mimo svůj seznam zavřela dřív, než by přišel click
@@ -336,6 +436,228 @@ function initVideoDock() {
   };
   setInterval(place, 400);
   window.addEventListener('resize', place);
+}
+
+// ------------------------------------------------------------ Rychlý přehled Využití v panelu Kontext
+// Kompaktní karta nahoře na záložce Kontext (#review-panel): kdo zrovna pracuje v aktivním tieru a kdo je další,
+// stav předplatného, dnešní součet odpovědí/tokenů, zbývající denní kvóty a 1klik přechod do Nastavení → Využití.
+const CTX_USAGE_CSS = `
+[data-czek-ctx-usage]{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:8px;background:var(--surface-base,#181818);border:1px solid var(--border-weak-base,rgba(127,127,127,.24));color:var(--text-base,#a0a0a0);font-size:12px;line-height:17px;font-variant-numeric:tabular-nums}
+[data-czek-ctx-usage] .ccu-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+[data-czek-ctx-usage] .ccu-title{font-size:12px;font-weight:600;color:var(--text-strong,#ededed)}
+[data-czek-ctx-usage] .ccu-open{all:unset;box-sizing:border-box;padding:2px 7px;margin:-2px -7px -2px 0;border-radius:6px;color:var(--text-weak,#a0a0a0);font-size:12px;cursor:pointer;white-space:nowrap}
+[data-czek-ctx-usage] .ccu-open:hover{background:var(--surface-base-hover,rgba(127,127,127,.14));color:var(--text-strong,#ededed)}
+[data-czek-ctx-usage] .ccu-open:focus-visible{outline:2px solid var(--czek-accent,#f2b632);outline-offset:1px}
+[data-czek-ctx-usage] .ccu-tier{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:6px;background:var(--background-base,#121212);border:1px solid var(--border-weak-base,rgba(127,127,127,.18))}
+[data-czek-ctx-usage] .ccu-tier-top{display:flex;align-items:center;gap:6px;min-width:0}
+[data-czek-ctx-usage] .ccu-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--text-weak,#8a8a8a)}
+[data-czek-ctx-usage] .ccu-dot[data-s="live"]{background:var(--czek-accent-strong,#f2b632);animation:zdarmaPulse 1.6s ease-in-out infinite}
+[data-czek-ctx-usage] .ccu-dot[data-s="ready"]{background:var(--icon-success-base,#5fae6e)}
+[data-czek-ctx-usage] .ccu-tier-name{min-width:0;overflow-wrap:anywhere;font-weight:600;color:var(--text-strong,#ededed)}
+[data-czek-ctx-usage] .ccu-tier-top .ccu-sub{margin-left:auto}
+[data-czek-ctx-usage] .ccu-model{min-width:0;overflow-wrap:anywhere;color:var(--text-strong,#ededed);font-weight:500}
+[data-czek-ctx-usage] .ccu-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-weak,#8f8f8f);font-size:11.5px}
+[data-czek-ctx-usage] .ccu-today{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--text-weak,#8f8f8f)}
+[data-czek-ctx-usage] .ccu-today b{color:var(--text-strong,#ededed);font-weight:500}
+[data-czek-ctx-usage] .ccu-rows{display:flex;flex-direction:column;gap:7px}
+[data-czek-ctx-usage] .ccu-row{display:flex;flex-direction:column;gap:3px}
+[data-czek-ctx-usage] .ccu-row-line{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+[data-czek-ctx-usage] .ccu-row-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-strong,#ededed);font-weight:500}
+[data-czek-ctx-usage] .ccu-row-val{flex:none;color:var(--text-weak,#8f8f8f);font-size:11.5px;white-space:nowrap}
+[data-czek-ctx-usage] .ccu-row-val[data-limit]{color:var(--czek-accent,#f2b632)}
+[data-czek-ctx-usage] .ccu-fuel{display:block;width:100%;height:4px;border-radius:2px;background:var(--surface-base-active,rgba(127,127,127,.22));overflow:hidden}
+[data-czek-ctx-usage] .ccu-fuel>i{display:block;height:100%;background:var(--text-weak,#8f8f8f)}
+[data-czek-ctx-usage] .ccu-fuel[data-low]>i{background:var(--czek-accent,#f2b632)}
+@media (prefers-reduced-motion:reduce){[data-czek-ctx-usage] .ccu-dot{animation:none!important}}
+`;
+function initContextUsage() {
+  const tx = (en, cs) => (EN ? en : cs);
+  const nf = new Intl.NumberFormat(LOC), plural = new Intl.PluralRules(EN ? 'en' : 'cs');
+  const shortNum = (n) => (n >= 1e6 ? nf.format(Math.round(n / 1e5) / 10) + tx('M', ' mil.') : n >= 1e3 ? nf.format(Math.round(n / 1e3)) + tx('k', ' tis.') : nf.format(n));
+  const clock = (t) => { const d = new Date(t), h = d.toLocaleTimeString(LOC, { hour: 'numeric', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? h : d.toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' }) + ' ' + h; };
+  const ansWord = (n) => nf.format(n) + ' ' + tx(n === 1 ? 'answer' : 'answers', { one: 'odpověď', few: 'odpovědi' }[plural.select(n)] || 'odpovědí');
+  let card = null, body = null, lastPaintKey = '', liveRace = false;
+  const feeds = ['tiers', 'usage', 'agents'].map((op) => ({ op, at: 0, pending: false, value: undefined }));
+
+  const findHost = () => {
+    for (const grid of document.querySelectorAll('#review-panel .scroll-view__viewport > div > div.grid')) {
+      if (!grid.closest('[hidden],[aria-hidden="true"]') && grid.getClientRects().length) return grid.parentElement;
+    }
+    return null;
+  };
+  const openFullUsage = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (typeof window.__czekOpenSettings === 'function') window.__czekOpenSettings('usage');
+    else ipcRenderer.invoke('oc:openSettings', 'usage').catch(() => {});
+  };
+  const ensureCard = (host) => {
+    if (!document.getElementById('czek-ctx-usage-css')) {
+      const st = el('style'); st.id = 'czek-ctx-usage-css'; st.textContent = CTX_USAGE_CSS; document.head.append(st);
+    }
+    if (!card) {
+      card = el('section');
+      card.setAttribute('data-czek-ctx-usage', '');
+      card.setAttribute('aria-label', tx('Usage overview', 'Přehled využití'));
+      const head = el('div', 'ccu-head');
+      const openBtn = el('button', 'ccu-open', tx('Details →', 'Podrobnosti →'));
+      openBtn.type = 'button'; openBtn.setAttribute('data-ctx-open-usage', '');
+      openBtn.title = tx('Open full Usage in Settings', 'Otevřít celé Využití v Nastavení');
+      openBtn.addEventListener('click', openFullUsage);
+      head.append(el('span', 'ccu-title', tx('Usage', 'Využití')), openBtn);
+      body = el('div', 'ccu-rows');
+      body.append(el('div', 'ccu-sub', tx('Loading…', 'Načítám…')));
+      card.append(head, body);
+    }
+    if (host.firstElementChild !== card) host.prepend(card);
+  };
+  const fuelBar = (part, low = part < 0.15) => {
+    const bar = el('span', 'ccu-fuel');
+    if (low) bar.setAttribute('data-low', '');
+    const fill = el('i');
+    fill.style.width = Math.max(0, Math.min(100, Math.round(part * 100))) + '%';
+    bar.append(fill);
+    return bar;
+  };
+  const paint = (tiersRes, usageRes, agentsRes) => {
+    if (!body) return;
+    const key = JSON.stringify([tiersRes?.tiers?.map((t) => [t.id, t.name, t.now, t.queue?.slice(0, 3), t.ready, t.total]), !!usageRes, !!usageRes?.error, usageRes?.ok, usageRes?.tokens, usageRes?.rows?.map((r) => [r.id, r.name, r.ok, r.state, r.until]), usageRes?.left, usageRes?.money, agentsRes?.list?.map((a) => [a.id, a.on, a.name, a.plan, a.state, a.limits])]);
+    if (key === lastPaintKey) return;
+    lastPaintKey = key;
+    const kids = [];
+    const tList = (tiersRes?.tiers || []).filter((t) => t.total > 0);
+    const activeTier = tList.find((t) => t.now?.live) || tList.filter((t) => t.now?.at).sort((a, b) => b.now.at - a.now.at)[0] || tList[0] || null;
+    liveRace = !!activeTier?.now?.live;
+    if (activeTier) {
+      const lead = activeTier.now || activeTier.queue?.[0] || null;
+      const box = el('div', 'ccu-tier');
+      const top = el('div', 'ccu-tier-top');
+      const dot = el('span', 'ccu-dot');
+      if (activeTier.now?.live) dot.dataset.s = 'live';
+      else if (lead && !lead.at) dot.dataset.s = 'ready';
+      const status = liveRace ? tx('Active', 'Pracuje') : lead?.at ? tx('Last used', 'Naposledy') : tx('Starts', 'Začne');
+      const count = tx(`${activeTier.ready}/${activeTier.total} ready`, `připraveno ${activeTier.ready}/${activeTier.total}`);
+      top.append(dot, el('span', 'ccu-tier-name', `Tier · ${activeTier.name}`), el('span', 'ccu-sub', count));
+      const model = el('div', 'ccu-model', lead ? `${lead.model} · ${lead.provider}` : tx('No model ready', 'Žádný připravený model'));
+      if (lead) model.prepend(el('span', 'ccu-sub', status + ' · '));
+      box.append(top, model);
+      const q = (activeTier.now ? activeTier.queue || [] : (activeTier.queue || []).slice(1)).slice(0, 2).map((m) => m.model);
+      if (q.length) {
+        const detail = el('div', 'ccu-sub', tx('Next: ', 'Další: ') + q.join(', '));
+        detail.title = detail.textContent;
+        box.append(detail);
+      }
+      kids.push(box);
+    }
+    // Zapnuté předplatné (Claude Code, Codex, Antigravity)
+    const plans = (agentsRes?.list || []).filter((a) => a.on && a.state === 'in');
+    for (const a of plans) {
+      const lims = (a.limits || []).filter((l) => typeof l.used === 'number');
+      const tight = lims.slice().sort((x, y) => y.used - x.used)[0];
+      const r = el('div', 'ccu-row');
+      const line = el('div', 'ccu-row-line');
+      if (tight) {
+        const left = Math.min(1, Math.max(0, 1 - tight.used));
+        const wName = tight.id === 'seven_day' ? tx('week', 'týden') : tight.id === 'five_hour' ? tx('5h', '5 h') : tx('limit', 'limit');
+        const val = el('span', 'ccu-row-val', `${wName}: ${tx(`${Math.round(left * 100)}% left`, `zbývá ${Math.round(left * 100)} %`)}`);
+        if (left < 0.15) val.setAttribute('data-limit', '');
+        line.append(el('span', 'ccu-row-name', a.name), val);
+        r.append(line, fuelBar(left));
+      } else {
+        line.append(el('span', 'ccu-row-name', a.name), el('span', 'ccu-row-val', a.plan || tx('Active', 'Zapnuto')));
+        r.append(line);
+      }
+      kids.push(r);
+    }
+    // Dnešní souhrn + kvóty poskytovatelů a placený kredit
+    if (usageRes && !usageRes.error) {
+      const today = el('div', 'ccu-today');
+      if (usageRes.rows?.length) {
+        today.append(el('span', null, tx('Today', 'Dnes')), el('b', null, `${ansWord(usageRes.ok || 0)} · ${shortNum(usageRes.tokens || 0)} ${tx('tokens', 'tokenů')}`));
+      } else {
+        today.append(el('span', null, tx('Today', 'Dnes')), el('span', null, tx('Nothing sent yet', 'Zatím žádné volání')));
+      }
+      kids.push(today);
+      for (const m of (usageRes.money || []).filter((item) => Number.isFinite(item.left)).slice(0, 2)) {
+        const r = el('div', 'ccu-row'), line = el('div', 'ccu-row-line');
+        const val = el('span', 'ccu-row-val', tx(`$${m.left.toFixed(2)} left`, `zbývá ${nf.format(Math.round(m.left * 100) / 100)} $`));
+        if (m.left < 1) val.setAttribute('data-limit', '');
+        line.append(el('span', 'ccu-row-name', m.name), val);
+        r.append(line);
+        if (m.of > 0) r.append(fuelBar(Math.max(0, Math.min(1, m.left / m.of)), m.left < 1));
+        kids.push(r);
+      }
+      const leftMap = usageRes.left || {};
+      const usedRows = usageRes.rows || [];
+      const seen = new Set();
+      const quotaItems = [];
+      for (const row of usedRows) {
+        seen.add(row.id);
+        quotaItems.push({ id: row.id, name: row.name, row, left: leftMap[row.id] || null });
+      }
+      for (const [id, l] of Object.entries(leftMap)) {
+        if (!seen.has(id)) quotaItems.push({ id, name: l.name || id, row: null, left: l });
+      }
+      const priority = (it) => it.row?.state === 'limit' ? 0 : it.left ? 1 : 2;
+      quotaItems.sort((a, b) => priority(a) - priority(b));
+      for (const it of quotaItems.slice(0, 4)) {
+        const r = el('div', 'ccu-row'), line = el('div', 'ccu-row-line');
+        const spent = it.row?.state === 'limit';
+        const l = it.left;
+        let label = '';
+        let bar = null;
+        if (spent) {
+          label = it.row.until ? tx('Limit, back ', 'Po limitu, zpět ') + clock(it.row.until) : tx('Limit used up', 'Po limitu');
+          bar = fuelBar(0, true);
+        } else if (l && (l.reqOf || l.tokOf)) {
+          const part = Math.min(l.reqOf ? l.req / l.reqOf : 1, l.tokOf ? l.tok / l.tokOf : 1);
+          const pickTok = l.tokOf && (!l.reqOf || l.tok / l.tokOf < l.req / l.reqOf);
+          label = pickTok ? tx(`${shortNum(l.tok)}/${shortNum(l.tokOf)} tok left`, `zbývá ${shortNum(l.tok)}/${shortNum(l.tokOf)} tok.`)
+            : tx(`${shortNum(l.req)}/${shortNum(l.reqOf)} left`, `zbývá ${shortNum(l.req)}/${shortNum(l.reqOf)}`);
+          bar = fuelBar(part);
+        } else if (it.row) {
+          label = ansWord(it.row.ok || 0);
+        }
+        const val = el('span', 'ccu-row-val', label);
+        if (spent) val.setAttribute('data-limit', '');
+        line.append(el('span', 'ccu-row-name', it.name), val);
+        r.append(line);
+        if (bar) r.append(bar);
+        kids.push(r);
+      }
+    }
+    if (!kids.length) kids.push(el('div', 'ccu-sub', tx('Usage unavailable', 'Využití není dostupné')));
+    body.replaceChildren(...kids);
+  };
+  // Pomalé načtení předplatného nesmí blokovat model ani dnešní kvóty.
+  const refresh = (force = false) => {
+    if (document.hidden) return;
+    const host = findHost();
+    if (!host) { for (const f of feeds) f.at = 0; liveRace = false; return; }
+    ensureCard(host);
+    for (const feed of feeds) {
+      const interval = feed.op === 'tiers' && liveRace ? IDLE_MS : limitsCadence(false).delay;
+      if (feed.pending || (!force && Date.now() - feed.at < interval)) continue;
+      feed.pending = true;
+      feed.at = Date.now();
+      ipcRenderer.invoke('oc:panel', feed.op).catch(() => null).then((value) => {
+        feed.value = value;
+        feed.pending = false;
+        if (document.hidden || !findHost()) return;
+        if (feeds.some((f) => f.value && !f.value.error) || feeds.every((f) => f.value !== undefined)) {
+          paint(...feeds.map((f) => f.value));
+        }
+      });
+    }
+  };
+  let obsQueued = false;
+  new MutationObserver(() => {
+    if (obsQueued || document.hidden) return;
+    obsQueued = true;
+    requestAnimationFrame(() => { obsQueued = false; refresh(); });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-hidden'] });
+  setInterval(() => refresh(false), IDLE_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
+  refresh(true);
 }
 
 // ------------------------------------------------------------ Nová verze → karta v okně
@@ -1934,7 +2256,7 @@ function initBlankWatch() {
   let card = null; let auto = false; let busy = false;
   // obsah OpenCode bez vlastních prvků czek-ai (tento stav, přehrávač, lišty) – jinak by se stav sám „vyplnil“ a blikal
   // noscript: jeho text („You need to enable JavaScript…“) innerText vrací, i když se nekreslí → prázdná stránka by nebyla prázdná
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-ctx-usage],dialog[data-czek-cpe]';
   const empty = () => {
     const b = document.body;
     if (!b) return true;
@@ -2194,7 +2516,7 @@ function initActivities() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initNoModelsWatch, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initNoModelsWatch, initContextUsage, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

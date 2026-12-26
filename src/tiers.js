@@ -22,9 +22,9 @@ const RULES = [
   // …270m = miliony parametrů (gemma3-270m), laguna-xs = extra small
   ['low', /flash-lite|nano|tiny|instant|ministral|gemma-?3n|-1b\b|-3b\b|phi-4-mini|gpt-4\.1-nano|gpt-5-nano|(?<![a-z\d.])\d{2,3}m\b|-xs\b/],
   ['high', /glm[-_.]?[0-9.]+v?-flash/], // GLM Flash = menší varianty
-  // Modely změřené na úlohách agenta už tu ruční pravidla nemají (dřív glyph-cluster, beam, Gemini 3.x Flash, ERNIE,
+  // Modely změřené na úlohách agenta už tu ruční pravidla nemají (dřív glyph-cluster, beam, ERNIE,
   // particle-1): o tieru Max rozhoduje měření (src/evidence.js, classify níž), které vyprší po 45 dnech.
-  ['max', /mimo[-_.]v2\.[6-9][-_.]pro|deepseek[-_.]?(v3|v4|r1(?!-distill)|chat|r1t)|kimi[-_]?k[23]|glm[-_.]?(4\.5(?!-air)|4\.6|4\.7|5)|qwen-?4[-_.]?(max|plus|pro|coder)|qwen-?3\.[78][-_.]?(max|plus|pro|coder)|qwen-?3?-?coder.*480|qwen-?3-?coder(?!.*(30b|14b|7b|flash))|235b|253b|405b|480b|671b|gpt-oss-120b|gemini-(2\.5|3)(\.\d)?-pro|mistral-large|devstral-(medium|large)|magistral-medium|nemotron.*ultra|minimax[-_]?m[12]|grok-(3|4)(?!-mini)|claude|big-pickle|\bgpt-5(?!-(mini|nano))|\bgpt-4\.1(?!-(mini|nano))|\bgpt-4o(?!-mini)|\bo3(?!-mini)\b|\bo4(?!-mini)\b/],
+  ['max', /mimo[-_.]v2\.[6-9][-_.]pro|deepseek[-_.]?(v3|v4|r1(?!-distill)|chat|r1t)|kimi[-_]?k[23]|glm[-_.]?(4\.5(?!-air)|4\.6|4\.7|5)|qwen-?4[-_.]?(max|plus|pro|coder)(?!.*a[1-4]b)|qwen-?3\.[78][-_.]?(2\.4t|max|plus|pro|coder)|qwen-?3?-?coder.*480|qwen-?3-?coder(?!.*(30b|14b|7b|flash))|235b|253b|397b|405b|480b|671b|gpt-oss-120b|gemini-(?:4|neon|carbon|hydrogen|helium)(?!.*lite)|gemini-(2\.5|3)(\.\d)?-pro|gemini-3\.[6-9]-flash(?!-lite)|mistral-large|devstral-(medium|large)|magistral-medium|nemotron.*ultra|minimax[-_]?m(?:[12]|3(?![-_a-z0-9.]*flash))|grok-(3|4)(?!-mini)|claude|big-pickle|\bgpt-5(?!-(mini|nano))|\bgpt-4\.1(?!-(mini|nano))|\bgpt-4o(?!-mini)|\bo3(?!-mini)\b|\bo4(?!-mini)\b/],
   // Jednociferné miliardy (llama-3.1-8b, qwen2.5-coder-7b) jsou malé i ze starší generace – před pravidlem níž.
   // Ne „a3b“: to je aktivní část velkého MoE (qwen3-30b-a3b).
   ['low', /(?<![a-z\d.])[1-9](\.\d)?b\b/],
@@ -32,8 +32,8 @@ const RULES = [
   // Podle usage.json uživatele 7. 11. 2026 nesly nejvíc skutečné práce v High (Llama 3.3 70B 39×,
   // Codestral 23×) – OVH je píše „Meta-Llama-3_3-70B“, takže dřív propadly do High podle velikosti.
   ['mid', /llama[-_]?3|llama-?4-(scout|maverick)|\bscout\b|maverick|qwen-?2(\.5)?[-_]|qwen2\b|mixtral|codestral|distill-llama|hermes-[34]-/],
-  ['high', /glm-4\.5-air|qwen-?4[-_.]?flash|qwen-?3\.[78][-_.]?flash|qwen-?3-32b|qwen-?3-30b|coder.*30b|devstral|gemini-(2\.5|3)(\.\d)?-flash|gemini-(?:4|helium)|mistral-medium|command-a|gpt-4\.1-mini|gpt-5-mini|o3-mini|o4-mini|grok-3-mini|nemotron.*super|nemotron[-_.]?3\.5[-_.]?lightning|minimax[-_]?m3/],
-  ['mid', /gpt-oss-20b|openai-fast|gemma-?3-27b|gemma-?4|mistral-small|magistral-small|qwen.*14b|phi-4|gpt-4o-mini|nemotron-nano/],
+  ['high', /glm-4\.5-air|qwen-?4[-_.]?(?:flash|35b)|qwen-?3\.[5-8][-_.]?(?:flash|35b)|qwen-?3-32b|qwen-?3-30b|coder.*30b|devstral|gemini-(2\.5|3)(\.\d)?-flash|mistral-medium|command-a|gpt-4\.1-mini|gpt-5-mini|o3-mini|o4-mini|grok-3-mini|nemotron.*super|nemotron[-_.]?3\.5[-_.]?lightning|minimax[-_]?m3|mimo[-_.]v2\.[6-9][-_.]flash/],
+  ['mid', /gpt-oss-20b|openai-fast|gemma-?3-27b|gemma-?4|mistral-small|magistral-small|qwen.*14b|phi-4|gpt-4o-mini|nemotron-?3?[-_.]?(?:nano|omni)/],
   // [78]b jen jako samostatné číslo – dřív „7b“ chytalo i 27b (Qwen 3.6/3.8 27B padaly do Low)
   // „mini“ ne uvnitř slov gemini a minimax: Gemini 4 (Hydrogen, Carbon, Neon) do 26. 12. 2026 padalo do tieru Fast
   ['low', /(?<!ge)mini(?!max)|small|lite|\b[1-9]b\b|-[1-9]b|:[1-9]b|(?<![\d.])[78]b\b/],
@@ -90,14 +90,18 @@ function sizeB(id) {
 const isUnlimited = (m) => m.unlimited === true || (m.provider === 'zai' && /flash/i.test(m.id));
 
 /** Do kterého vestavěného tierlistu model patří podle síly. */
-// Ověřený měřením (src/model-evidence.json) = tier Max bez ohledu na název. Načte se jednou (soubor je v balíčku appky).
+// Ověřený měřením (src/model-evidence.json) = tier Max, pokud nejde o výslovně malou/lite/3B-aktivní variantu
+// (Flash-Lite, 35B-A3B, Lightning, Mini, ≤9B patří do svých nižších tierů nebo jako záloha za skutečné Max modely).
 const { PROVEN } = require('./providers');
 const isProven = id => PROVEN.test(id);
+const isWeakEvidence = id => (typeof PROVEN.failed === 'function' && PROVEN.failed(id)) || (typeof PROVEN.weak === 'function' && PROVEN.weak(id));
+const SMALL_PROVEN_RE = /flash-lite|\blite\b|nano|tiny|instant|ministral|(?<!ge)mini(?!max)|-xs\b|(?<![a-z\d.])[1-9](?:\.\d+)?b\b|-a[1-4]b\b|lightning/i;
 
 function classify(m, heuristicId = m.id) {
   const id = `${heuristicId} ${m.name || ''}`.toLowerCase();
   // Group labels can guide heuristics, but only the actual ID has benchmark evidence.
-  if (isProven(m.id)) return 'max';
+  if (isProven(m.id) && !SMALL_PROVEN_RE.test(String(m.id || ''))) return 'max';
+  if (/\bgpt-5(?:\.\d+)?[-_](mini|nano)\b/i.test(m.id)) return 'low';
   for (const [tier, re] of RULES) if (re.test(id)) return tier;
   const s = sizeB(id);
   if (s != null) return s >= 200 ? 'max' : s >= 60 ? 'high' : s >= 14 ? 'mid' : 'low';
@@ -144,32 +148,49 @@ function routeAuto(messages, tools, tokens) {
   return 'max';
 }
 
+const ctxBand = (m) => { const c = knownContext(m) || 0; return c >= 900000 ? 3 : c >= 200000 ? 2 : c >= 128000 ? 1 : 0; };
+
+// Zvýhodnění brány platí jen mezi srovnatelnými kandidáty. Přednost má
+// ověřený model a v Contextu také dostatečná délka vstupu.
+function gatewayFits(candidate, leader, context = false) {
+  return candidate?.provider === 'freellmapi' && candidate.tools === true && !isWeakEvidence(candidate.id)
+    && (!leader || (STRENGTH.indexOf(classify(candidate)) <= STRENGTH.indexOf(classify(leader))
+      && (!isProven(leader.id) || isProven(candidate.id))
+      && (!context || ctxBand(candidate) >= ctxBand(leader))));
+}
+
 /** Automatické pořadí vestavěného tierlistu (pořadí jako režim Auto: oblíbené, skóre, prokládání poskytovatelů). */
 function autoKeys(def, models, registry) {
   if (def.id === 'unfiltered') return registry.autoOrder(models, true).map((m) => m.key);
   if (def.id === 'unlimited') return registry.autoOrder(models.filter((m) => isUnlimited(m) || m.provider === 'freellmapi' || m.local), false).map((m) => m.key);
   if (def.id === 'max') {
     const ranked = registry.autoOrder(models.filter((m) => classify(m) === 'max'), false);
-    const reserve = registry.autoOrder(models.filter((m) => MAX_RESERVES.has(m.key) || (classify(m) !== 'max' && require('./modelSkills').proven(m.id))), false);
-    return [...new Set([...ranked.slice(0, 8), ...reserve, ...ranked.slice(8)].map((m) => m.key))];
+    const reserve = registry.autoOrder(models.filter((m) => MAX_RESERVES.has(m.key)
+      || (classify(m) !== 'max' && !isWeakEvidence(m.id) && !/ministral|(?<!ge)mini(?!max)|(?<![a-z\d.])[1-9](?:\.\d+)?b\b/i.test(String(m.id || '')) && require('./modelSkills').proven(m.id))), false);
+    return [...new Set([...ranked, ...reserve].map((m) => m.key))];
   }
   // Specializované seznamy se překrývají, order odstraní duplicity.
   if (def.id === 'high') {
-    // Napřed modely ověřené na skutečném opravování kódu, pak specialisté podle jména. 25. 12. 2026 v čele Code stál
-    // starcoder2-15b (starý model bez rozhovoru a nástrojů) a Codestral, který úlohu vzdal po jednom kroku (0 z 9 bodů).
-    const done = models.filter((m) => isProven(m.id));
-    const code = models.filter((m) => /coder|codestral|devstral|coding|codegen/i.test(m.id) && !/starcoder|santacoder/i.test(m.id));
+    // Napřed silné modely (Max/Code) ověřené na kódu a moderní kódovací specialisté, pak všechny Max/Code, až nakonec starší/malé zálohy.
     const strong = models.filter((m) => ['max', 'high'].includes(classify(m)));
-    return [...new Set([...registry.autoOrder(done), ...registry.autoOrder(code), ...registry.autoOrder(strong)].map((m) => m.key))];
+    const lead = strong.filter((m) => isProven(m.id) || require('./modelSkills').proven(m.id, 'code') || /coder|devstral|kimi-k2\.7-code/i.test(m.id));
+    const legacy = models.filter((m) => !strong.includes(m) && !isWeakEvidence(m.id) && (isProven(m.id) || (/coder|codestral|devstral|codegen/i.test(m.id) && !/starcoder|santacoder/i.test(m.id))));
+    return [...new Set([...registry.autoOrder(lead), ...registry.autoOrder(strong), ...registry.autoOrder(legacy)].map((m) => m.key))];
   }
   if (def.id === 'mid') {
-    const large = registry.autoOrder(models.filter((m) => knownContext(m) >= 128000));
-    large.sort((a, b) => knownContext(b) - knownContext(a));
+    // Pásma reálné velikosti kontextu (~1M, 200k–512k, 128k–131k): rozdíl 131 072 vs 128 000 nesmí řadit 1.7B model před DeepSeek V4.1,
+    // a uvnitř stejného pásma jdou silné modely (Max/Code) před Flash-Lite a malé modely.
+    const tierRank = { max: 0, high: 1, mid: 2, low: 3 };
+    const largeOrdered = registry.autoOrder(models.filter((m) => ctxBand(m) > 0));
+    const idx = new Map(largeOrdered.map((m, i) => [m.key, i]));
+    const large = largeOrdered.slice().sort((a, b) => ctxBand(b) - ctxBand(a)
+      || (tierRank[classify(a)] ?? 2) - (tierRank[classify(b)] ?? 2)
+      || idx.get(a.key) - idx.get(b.key));
     const medium = registry.autoOrder(models.filter((m) => classify(m) === 'mid'));
     return [...new Set([...large, ...medium].map((m) => m.key))];
   }
   if (def.id === 'low') {
-    const fast = models.filter((m) => classify(m) === 'low' || /flash|instant|mini\b|lite\b/i.test(m.id));
+    const fast = models.filter((m) => classify(m) === 'low' || /flash|lightning|-a3b\b|instant|(?<!ge)mini(?!max)\b|\blite\b/i.test(m.id));
     return registry.autoOrder(fast).map((m) => m.key);
   }
   if (!STRENGTH.includes(def.id)) return [];
@@ -183,7 +204,8 @@ function tierKeys(def, models, registry) {
   // Code and Context merge multiple rankings. Keep the primary gateway in that tier.
   if (def.id === 'high' || def.id === 'mid') {
     const favorites = registry.getSettings?.()?.favorites || [];
-    const eligible = new Set(models.filter(m => m.provider === 'freellmapi' && m.tools === true
+    const leader = models.find((m) => m.key === keys[0]);
+    const eligible = new Set(models.filter(m => gatewayFits(m, leader, def.id === 'mid')
       && (def.id !== 'mid' || knownContext(m) >= 128000)).map(m => m.key));
     const i = keys.findIndex(k => eligible.has(k));
     if (i > 0 && !favorites.includes(keys[0])) keys.unshift(...keys.splice(i, 1));
@@ -218,18 +240,21 @@ function order(id, models, settings, registry) {
       if (m && !seenModel.has(k)) { seenModel.add(k); out.push({ ...m, tier: 'unlimited' }); }
     }
   }
-  // OmniRoute přijímá prvních 60. Zachovej špičku i ruční pořadí,
-  // v záloze dej šanci další kvótě před opakováním stejného poskytovatele.
-  if (defs.find((d) => d.id === id)?.models || out.length <= 8) return out;
-  const head = out.slice(0, 8);
-  const used = new Set(head.map((m) => m.provider));
+  // Zachovej pořadí, pokud se do OmniRoute vejde. Při přeplnění (více než 60 modelů) zastropuj každého
+  // poskytovatele na nejvýš 8 míst v primárním průchodu, takže jeden poskytovatel s desítkami modelů nevytlačí
+  // ostatní, ale záložní tiery (Pollinations, LLM7, Z.ai Flash) nikdy nepředskočí silné modely hlavního tieru.
+  const limit = 60;
+  if (out.length <= limit || defs.find((d) => d.id === id)?.models) return out;
+  const included = new Set(out.slice(0, limit).map((m) => m.provider));
+  if (out.slice(limit).every((m) => included.has(m.provider))) return out;
+  const CAP = 8;
+  const head = [];
+  const counts = new Map();
   const tail = [];
-  for (const model of out.slice(8)) {
-    if (used.has(model.provider)) tail.push(model);
-    else {
-      used.add(model.provider);
-      head.push(model);
-    }
+  for (const m of out) {
+    const c = counts.get(m.provider) || 0;
+    if (c >= CAP) tail.push(m);
+    else { counts.set(m.provider, c + 1); head.push(m); }
   }
   return head.concat(tail);
 }
@@ -274,13 +299,15 @@ const SPECIAL_MODELS = [
   [/(^|\/)(beam-free|beam|beam-1\.0-501b-a23b)(:free)?$/i, 'beam-1-0', 'Beam 1.0 501B'],
   [/glyph-cluster/i, 'glyph-cluster', 'Glyph Cluster'],
   [/big-pickle/i, 'big-pickle', 'Big Pickle'],
+  [/flint-(?:v?1\.1|latest)/i, 'flint-1-1', 'Flint 1.1'],
   [/(flint-40b|flint-v1\.0)/i, 'flint-40b', 'Flint 40B'],
+  [/^gemini-(?:4-)?helium$/i, 'gemini-helium', 'Gemini 4 Helium'],
   [/nemotron-3\.5-lightning/i, 'nemotron-3-5-lightning', 'Nemotron 3.5 Lightning'],
   [/nemotron-3\.5-super-vl/i, 'nemotron-3-5-super-vl', 'Nemotron 3.5 Super VL 120B'],
   [/nemotron-3-ultra-550b/i, 'nemotron-3-ultra-550b', 'Nemotron 3 Ultra 550B'],
   [/nemotron-3-(?:super-)?120b/i, 'nemotron-3-super-120b', 'Nemotron 3 Super 120B'],
-  [/nemotron-3-nano-omni-30b/i, 'nemotron-3-nano-omni-30b', 'Nemotron 3 Nano Omni 30B'],
-  [/nemotron-(?:nano-3|3-nano)[:\-]30b/i, 'nemotron-3-nano-30b', 'Nemotron 3 Nano 30B'],
+  [/nemotron-?3-(?:nano-)?omni-30b/i, 'nemotron-3-nano-omni-30b', 'Nemotron 3 Nano Omni 30B'],
+  [/nemotron-?(?:nano-?3|3-nano)[:\-]30b/i, 'nemotron-3-nano-30b', 'Nemotron 3 Nano 30B'],
   [/kimi-k3(\.1-pro)?$/i, 'kimi-k3', 'Kimi K3 / K3.1 Pro'],
   [/kimi-k2\.7-code/i, 'kimi-k2-7-code', 'Kimi K2.7 Code'],
   [/kimi-k2\.6/i, 'kimi-k2-6', 'Kimi K2.6'],
@@ -291,15 +318,22 @@ const SPECIAL_MODELS = [
   [/deepseek-v4-pro/i, 'deepseek-v4-pro', 'DeepSeek V4 Pro'],
   [/deepseek-v3\.2/i, 'deepseek-v3-2', 'DeepSeek V3.2'],
   [/deepseek-r1(?!-distill)/i, 'deepseek-r1', 'DeepSeek R1'],
+  [/~?z-ai\/glm-latest/i, 'glm-latest', 'GLM (Latest)'],
+  [/(?:coding-)?glm-5\.4(?:-free)?$/i, 'glm-5-4', 'GLM 5.4'],
   [/glm-5\.3-flash(?!(?:x|-think|-search))/i, 'glm-5-3-flash', 'GLM 5.3 Flash'],
-  [/glm-5\.3(?:-(?:bf16|fp8))?$/i, 'glm-5-3', 'GLM 5.3'],
-  [/glm-5\.2/i, 'glm-5-2', 'GLM 5.2'],
+  [/(?:coding-)?glm-5\.3(?:-(?:bf16|fp8|free))?$/i, 'glm-5-3', 'GLM 5.3'],
+  [/(?:coding-)?glm-5\.2(?:-free)?$/i, 'glm-5-2', 'GLM 5.2'],
+  [/(?:coding-)?glm-5\.1(?:-free)?$/i, 'glm-5-1', 'GLM 5.1'],
+  [/(?:coding-)?glm-5-turbo(?:-free)?$/i, 'glm-5-turbo', 'GLM 5 Turbo'],
+  [/(?:coding-)?glm-5(?:-free)?$/i, 'glm-5', 'GLM 5'],
   [/glm-4\.7-flash/i, 'glm-4-7-flash', 'GLM 4.7 Flash'],
   [/glm-4\.6v-flash/i, 'glm-4-6v-flash', 'GLM 4.6V Flash'],
   [/glm-4\.5-flash/i, 'glm-4-5-flash', 'GLM 4.5 Flash'],
   [/minimax-m3\.1-flash/i, 'minimax-m3-1-flash', 'MiniMax M3.1 Flash'],
-  [/minimax-m3(?:-free)?$/i, 'minimax-m3', 'MiniMax M3'],
-  [/mimo-v2\.6-flash/i, 'mimo-v2-6-flash', 'MiMo V2.6 Flash'],
+  [/(?:coding-)?minimax-m3(?:-free)?$/i, 'minimax-m3', 'MiniMax M3'],
+  [/(?:coding-)?minimax-m2\.7(?:-free)?$/i, 'minimax-m2-7', 'MiniMax M2.7'],
+  [/(?:xiaomi-)?mimo-v2\.6-pro(?:-free)?$/i, 'mimo-v2-6-pro', 'MiMo V2.6 Pro'],
+  [/(?:xiaomi-)?mimo-v2\.6-flash(?:-free)?$/i, 'mimo-v2-6-flash', 'MiMo V2.6 Flash'],
   [/gpt-oss[:\-]120b/i, 'gpt-oss-120b', 'GPT-OSS 120B'],
   [/gpt-oss[:\-]20b/i, 'gpt-oss-20b', 'GPT-OSS 20B'],
   [/llama-3[._]3-70b/i, 'llama-3-3-70b', 'Llama 3.3 70B'],
@@ -313,6 +347,7 @@ const SPECIAL_MODELS = [
   [/qwen3\.8-2\.4t/i, 'qwen3-8-2-4t', 'Qwen 3.8 2.4T'],
   [/qwen3\.5-397b/i, 'qwen3-5-397b', 'Qwen 3.5 397B'],
   [/qwen3-coder-plus/i, 'qwen3-coder-plus', 'Qwen 3 Coder Plus'],
+  [/qwen4-35b-a3b/i, 'qwen4-35b', 'Qwen 4 35B'],
   [/qwen3\.8-27b/i, 'qwen3-8-27b', 'Qwen 3.8 27B'],
   [/qwen3\.7-flash/i, 'qwen3-7-flash', 'Qwen 3.7 Flash'],
   [/qwen3\.6-35b/i, 'qwen3-6-35b', 'Qwen 3.6 35B'],
@@ -321,8 +356,8 @@ const SPECIAL_MODELS = [
   [/qwen3\.5-27b/i, 'qwen3-5-27b', 'Qwen 3.5 27B'],
   [/qwen3\.5-9b/i, 'qwen3-5-9b', 'Qwen 3.5 9B'],
   [/qwen3-30b-a3b/i, 'qwen3-30b', 'Qwen 3 30B'],
-  [/gemma-4-31b-it/i, 'gemma-4-31b', 'Gemma 4 31B'],
-  [/gemma-4-26b(?:-(?:a4b)?(?:-it)?)?(?::free)?$/i, 'gemma-4-26b', 'Gemma 4 26B'],
+  [/gemma-?4[-_:]?31b(?:-it)?(?::free)?$/i, 'gemma-4-31b', 'Gemma 4 31B'],
+  [/gemma-?4[-_:]?26b(?:-(?:a4b)?(?:-it)?)?(?::free)?$/i, 'gemma-4-26b', 'Gemma 4 26B'],
   [/(?:cohere[\-\/])?command-a(?:-(?:03-2025))?(?::free)?$/i, 'command-a', 'Cohere Command A'],
 ];
 
@@ -344,6 +379,7 @@ function canonicalModel(m) {
   let slug = s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'model';
   if (RESERVED_SLUGS.has(slug)) slug = 'model-' + slug;
   const title = s.replace(/-/g, ' ')
+    .replace(/\b(claude\s+(?:opus|sonnet|haiku)\s+\d+)\s+(\d+)\b/i, '$1.$2')
     .replace(/\b([a-z])/g, (c) => c.toUpperCase())
     .replace(/\b(Glm|Gpt|Oss|Vl|Lfm|R1|V2|V3|V4|Ai|It|Moe|Qwq)\b/gi, (w) => w.toUpperCase())
     .replace(/\b(\d+)b\b/gi, '$1B');
@@ -404,7 +440,7 @@ function uniteModels(models, settings = {}, registry = null) {
       providers: usable.map((m) => m.providerName || m.provider),
       lockedProviders: locked.map((m) => ({ id: m.provider, name: m.providerName || m.provider })),
       familyRank: fRank,
-      score: Math.max(...[...usable, ...locked].map(scoreModel)) + usable.length * 2,
+      score: Math.max(...(usable.length ? usable : locked).map((m) => scoreModel(rawCtx && !m.context ? { ...m, context: rawCtx } : m))) + Math.min(usable.length, 4) * 0.08 + (fRank >= 0 ? Math.max(0.3, 1.8 - fRank * 0.5) : 0),
     });
   }
   out.sort((a, b) => {
@@ -412,11 +448,9 @@ function uniteModels(models, settings = {}, registry = null) {
     if (ua !== ub) return ua - ub;
     const sa = strengthOrder[a.strength] ?? 2, sb = strengthOrder[b.strength] ?? 2;
     if (sa !== sb) return sa - sb;
-    const fa = a.familyRank >= 0 ? a.familyRank : 999, fb = b.familyRank >= 0 ? b.familyRank : 999;
-    if (fa !== fb) return fa - fb;
     return b.score - a.score || b.usable.length - a.usable.length || a.title.localeCompare(b.title);
   });
   return out;
 }
 
-module.exports = { BUILTIN, isUnlimited, classify, sizeB, knownContext, tierContext, tierDefs, activeTiers, routeAuto, isTier, tierKeys, order, overview, sanitize, canonicalModel, uniteModels };
+module.exports = { BUILTIN, gatewayFits, SMALL_PROVEN_RE, isUnlimited, classify, sizeB, knownContext, tierContext, tierDefs, activeTiers, routeAuto, isTier, tierKeys, order, overview, sanitize, canonicalModel, uniteModels };

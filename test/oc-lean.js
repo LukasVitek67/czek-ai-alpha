@@ -42,6 +42,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
   const upUrl = `http://127.0.0.1:${up.address().port}`;
+  up.unref(); // při chybě přípravy před startem OpenCode nesmí mock držet proces testu
   const oc = require('../src/opencode');
   const skills = require('../src/skills');
   const bundle = path.join(__dirname, '..', 'skills');

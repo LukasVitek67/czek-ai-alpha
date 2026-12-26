@@ -1180,7 +1180,7 @@ let ocHealthySince = 0; // kdy stránka naposledy poprvé objevila obsah v kuse 
 const OC_TEXT_PROBE_JS = `(() => {
   const b = document.body;
   if (!b) return 0;
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-ctx-usage],dialog[data-czek-cpe]';
   const vis = (e) => (typeof e.checkVisibility === 'function' ? e.checkVisibility({ checkVisibilityCSS: true }) : !!e.getClientRects().length);
   const pb = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]');
   if (pb && vis(pb)) return 1;
@@ -2938,7 +2938,7 @@ function openProfileSection(section) {
 ipcMain.handle('oc:openSettings', (e, page) => {
   if (!fromOcOrBridge(e)) return false;
   if (['sites','craft'].includes(page)) { openZdarma(page); return true; }
-  return openProfileSection(['general','models'].includes(page) ? page : 'keys');
+  return openProfileSection(['general','models','usage'].includes(page) ? page : 'keys');
 });
 ipcMain.handle('win:close', () => {
   if (ocWin && !ocWin.isDestroyed() && win && !win.isDestroyed()) {
@@ -3299,7 +3299,12 @@ async function tierSnapshot() {
     return [...new Set([...zenRefs, ...raced, ...d.models.map((m) => m.ref)])].filter(ok);
   };
   const nextOf = (d, now) => queueOf(d, now)[0] || null;
-  return { at: t, via: gate ? 'omniroute' : 'proxy', tiers: tierViews.tierView({ tiers: list, history: hist, active: raceProxy?.active() || [], stateOf, nextOf, queueOf, nameOf, backup: (d) => (zen[d.id] || []).filter((id) => !zenFirst(d.id, true).includes(id)).map((id) => 'opencode/' + id) }) };
+  // I v režimu přímé proxy dostane nabídka pořadí z katalogu, pouze identifikátory.
+  const united = (gate ? omni.united || [] : tiers.uniteModels(known, settings, registry).filter((u) => u.usable.length))
+    .map((u) => u.slug).filter(Boolean);
+  const native = [...new Set(Object.values(zen).flat())].map((id) => ({ id, score: scoreModel({ id, provider: 'opencode', tools: true }) }))
+    .sort((a, b) => b.score - a.score).map((m) => m.id);
+  return { at: t, via: gate ? 'omniroute' : 'proxy', united, native, tiers: tierViews.tierView({ tiers: list, history: hist, active: raceProxy?.active() || [], stateOf, nextOf, queueOf, nameOf, backup: (d) => (zen[d.id] || []).filter((id) => !zenFirst(d.id, true).includes(id)).map((id) => 'opencode/' + id) }) };
 }
 /**
  * Max a Code začínají volným modelem přímo v OpenCode, který dokončil skutečné úlohy agenta (src/model-evidence.json); závod ho

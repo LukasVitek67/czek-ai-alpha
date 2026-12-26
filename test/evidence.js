@@ -4,6 +4,16 @@ const assert = require('assert');
 const E = require('../src/evidence');
 
 {
+  const time = Date.UTC(2026, 11, 25);
+  const sample = (n) => E.matcher({ example: Array.from({ length: n }, (_, i) => ({
+    kind: 'solo', fixture: 'task-' + i, at: new Date(time - i * 1000).toISOString(), ok: i === 2, wallS: 15,
+  })) }, time, E.QUALITY);
+  assert.strictEqual(sample(1).weak('example'), false, 'jediný výpadek není důkaz');
+  assert.strictEqual(sample(3).weak('example'), true, 'jeden úspěch ze tří pokusů');
+  assert.strictEqual(sample(3).weak('unknown'), false);
+}
+
+{
   const path = require('node:path');
   const { artifactSource } = require('../tools/model-evidence');
   const r = { model: 'synthetic-test', fixture: 'feature', at: '2026-12-01T00:00:00Z', success: true, wallS: 8 };

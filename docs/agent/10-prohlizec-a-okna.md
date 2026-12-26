@@ -464,7 +464,7 @@ next: design new (empty) → one frame per breakpoint (1440 and 390 wide) with t
 
 Doslova text výchozího důvodu: „Please finish the step on the page (verification, cookie consent or login), then click “Done, continue”.“ (`src/browserMain.js:202` «const reason = String(body.reason || 'Please fin»). Délka důvodu je omezena na 300 znaků.
 
-Průběh: `ensure()`, `showPanel()` (bez viditelného okna vrátí text „Handoff is not possible: no visible czek-ai window (hidden/test mode). Report the blocker to the user instead.“), pak čeká na `br:done` (tlačítko „Done“ v panelu, `src/ocPreload.js:1840` «done.addEventListener('click', () => ipcRenderer») nebo na 15 minut (`src/browserMain.js:206` «setTimeout(() => res('timeout'), HANDOFF_MS)»). Po `done`: `protection()` a `snapshot` (selhání: `snapshot failed: <chyba>`), text `The user says the step is done. Now on <URL>[ – STILL BLOCKED (<kód>); report it].` a pod tím snapshot. Běží-li už jiný handoff, ukončí se výsledkem `replaced`; zničení prohlížeče ho ukončí `closed`; text pak je `Handoff ended (<výsledek>).` Během čekání stojí celá fronta akcí. Při vypršení: „The user did not finish within 15 minutes. Stop using the browser for this site and report the blocker.“ Časový limit volání `handoff` je 16 minut (`src/guard/browser.mjs:143` «const one = (x, out) => run('browser', x.action»).
+Průběh: `ensure()`, `showPanel()` (bez viditelného okna vrátí text „Handoff is not possible: no visible czek-ai window (hidden/test mode). Report the blocker to the user instead.“), pak čeká na `br:done` (tlačítko „Done“ v panelu, `src/ocPreload.js:2162` «done.addEventListener('click', () => ipcRenderer») nebo na 15 minut (`src/browserMain.js:206` «setTimeout(() => res('timeout'), HANDOFF_MS)»). Po `done`: `protection()` a `snapshot` (selhání: `snapshot failed: <chyba>`), text `The user says the step is done. Now on <URL>[ – STILL BLOCKED (<kód>); report it].` a pod tím snapshot. Běží-li už jiný handoff, ukončí se výsledkem `replaced`; zničení prohlížeče ho ukončí `closed`; text pak je `Handoff ended (<výsledek>).` Během čekání stojí celá fronta akcí. Při vypršení: „The user did not finish within 15 minutes. Stop using the browser for this site and report the blocker.“ Časový limit volání `handoff` je 16 minut (`src/guard/browser.mjs:143` «const one = (x, out) => run('browser', x.action»).
 
 ### 6.14 Dočasný stav relace
 
@@ -753,7 +753,7 @@ Před každým příkazem `bash` odpovídajícím `/\b(?:build|cargo|cp|copy|mv|
 
 Otevření panelu z kódu mimo agenta: `webaiLogin` a Framer (`src/main.js:3096`–`3099`, `src/main.js:547` «const s = await browserControl().ensure(); brows»).
 
-Renderer (`initBrowserDock`, `src/ocPreload.js:1647` «function initBrowserDock()»): ve webovém mostu (`window.__CZEK_WEB__`) se panel netvoří. Panel je vpravo, šířka výchozí 48 % okna, v mezích 360 px až `innerWidth − 360`, mění se tažením okraje a ukládá do `localStorage` `czek-br-w`; během tažení posílá `open: false` (nativní pohled zmizí). Obsahuje tlačítka zpět, obnovit, zavřít, adresní řádek (bez schématu doplní `https://`, `src/ocPreload.js:1825` «if (!/^https?:\/\//i.test(u)) u = 'https://' + u;»), proužek předání s tlačítkem Hotovo a proužek Framer. Panel a plátno FigCraft se navzájem zavírají. `br:show` panel otevře, `br:state` překreslí stav.
+Renderer (`initBrowserDock`, `src/ocPreload.js:1969` «function initBrowserDock()»): ve webovém mostu (`window.__CZEK_WEB__`) se panel netvoří. Panel je vpravo, šířka výchozí 48 % okna, v mezích 360 px až `innerWidth − 360`, mění se tažením okraje a ukládá do `localStorage` `czek-br-w`; během tažení posílá `open: false` (nativní pohled zmizí). Obsahuje tlačítka zpět, obnovit, zavřít, adresní řádek (bez schématu doplní `https://`, `src/ocPreload.js:2147` «if (!/^https?:\/\//i.test(u)) u = 'https://' + u;»), proužek předání s tlačítkem Hotovo a proužek Framer. Panel a plátno FigCraft se navzájem zavírají. `br:show` panel otevře, `br:state` překreslí stav.
 
 ### 11.1 Životní cyklus
 
@@ -805,7 +805,7 @@ Podporované platformy (`src/agentBrowser.js:12` «const PLATFORM_PKG = { 'win32
 
 `applyEnv` (`src/agentBrowser.js:44`–`57`) přidá do `PATH` složku s binárkou, nastaví `AGENT_BROWSER_EXECUTABLE_PATH` na nalezený Chrome nebo Edge (jen pokud není nastaveno) a `AGENT_BROWSER_SKILLS_DIR` na `<data>/tools/agent-browser/node_modules/agent-browser/skill-data`.
 
-`ensureAgentBrowser` (`src/main.js:2553`–`2560`): přeskočí se, je-li `settings.agentBrowser === false`, `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER`. Volá se po `toolsReady` (`src/main.js:4536` «toolsReady.then(() => ensureAgentBrowser()).catc»). `applyEnv` se volá při startu (`src/main.js:4137` «if (settings.agentBrowser !== false) try { requi»).
+`ensureAgentBrowser` (`src/main.js:2553`–`2560`): přeskočí se, je-li `settings.agentBrowser === false`, `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER`. Volá se po `toolsReady` (`src/main.js:4541` «toolsReady.then(() => ensureAgentBrowser()).catc»). `applyEnv` se volá při startu (`src/main.js:4142` «if (settings.agentBrowser !== false) try { requi»).
 
 ---
 
@@ -1025,7 +1025,7 @@ Pozn.: regulární výrazy v `src/browserDesign.js` (`DESIGN_JS`) a v `FR_JS` (`
 | audit: strop okna | 6000 | ms | | `src/htmlAudit.js:88` «setTimeout(close,6000)» |
 | audit: fronta | 3 | rozpracovaných | | `src/htmlAudit.js:109` «if(pending>=3)» |
 | `releaseApp` timeout | 5000 | ms | | `src/guard/browser.mjs:198` «'app_release', {}, 5000» |
-| panel: minimální šířka | 360 | px | | `src/ocPreload.js:1526` «const fitW = (px)» |
+| panel: minimální šířka | 360 | px | | `src/ocPreload.js:1848` «const fitW = (px)» |
 
 ---
 

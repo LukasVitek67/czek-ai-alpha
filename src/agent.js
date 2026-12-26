@@ -198,31 +198,47 @@ class ModelRegistry {
       ? models.filter((m) => m.usable && this.isUncensored(m))
       : models.filter((m) => m.usable && m.tools !== false);
     const favs = fav.map((k) => usable.find((m) => m.key === k)).filter(Boolean);
-    // prokládání podle poskytovatele: limit nebo chybějící kredit jednoho poskytovatele nezastaví celé čelo pořadí
-    const interleave = (list) => {
-      const byProv = new Map();
-      for (const m of list) { if (!byProv.has(m.provider)) byProv.set(m.provider, []); byProv.get(m.provider).push(m); }
-      const queues = [...byProv.values()]; const out = [];
-      while (queues.some((q) => q.length)) for (const q of queues) if (q.length) out.push(q.shift());
+    // prokládání podle poskytovatele uvnitř srovnatelných kvalitativních pásem: limit jednoho poskytovatele nezastaví
+    // celé čelo, ale první slabý model jiného poskytovatele (8B, nano) nepředskočí silnější modely o třídu výš.
+    const interleave = (list, bandOf = null) => {
+      if (!bandOf) {
+        const byProv = new Map();
+        for (const m of list) { if (!byProv.has(m.provider)) byProv.set(m.provider, []); byProv.get(m.provider).push(m); }
+        const queues = [...byProv.values()]; const out = [];
+        while (queues.some((q) => q.length)) for (const q of queues) if (q.length) out.push(q.shift());
+        return out;
+      }
+      const bands = new Map();
+      for (const m of list) { const b = bandOf(m); if (!bands.has(b)) bands.set(b, []); bands.get(b).push(m); }
+      const out = [];
+      for (const group of bands.values()) out.push(...interleave(group));
       return out;
     };
-    // 1) změřené na skutečné úloze (PROVEN v providers.js), 2) preferované rodiny, 3) zbytek podle skóre.
-    // 22. 11. 2026 (docs/research/2026-11-22-claude-e2e): s preferFamilies [kimi, deepseek-v4, glm] bylo prvních 10
-    // modelů tieru Max Kimi/DeepSeek z HuggingFace (402 bez kreditu) a NVIDIA Kimi (bez odpovědi do 45 s) → závod
-    // zkoušel jen nefunkční modely a krok trval 320 s místo 100 s. Preference rodin zůstává, ale až za změřenými.
+    // 1) změřené na skutečné úloze (PROVEN v providers.js — plnohodnotné modely před malými lite/A3B zálohami),
+    // 2) preferované rodiny, 3) zbytek podle skóre po kvalitativních pásmech.
     // 4) úplně na konec poskytovatelé, kteří na free účtu kroky agenta neutáhnou (TAIL_PROVIDERS): jako záloha zůstávají.
+    const smallProven = (m) => tiers.SMALL_PROVEN_RE.test(m.id);
     const left = usable.filter((m) => !fav.includes(m.key));
     const tail = left.filter((m) => TAIL_PROVIDERS.has(m.provider)).sort((a, b) => scoreModel(b) - scoreModel(a));
     const main = left.filter((m) => !tail.includes(m));
-    const proven = main.filter((m) => PROVEN.test(m.id))
-      .sort((a, b) => PROVEN.rank(a.id) - PROVEN.rank(b.id) || scoreModel(b) - scoreModel(a)); // pořadí z měření (src/evidence.js)
-    const pref = main.filter((m) => !proven.includes(m) && this.familyRank(m) >= 0)
+    const provenFull = main.filter((m) => PROVEN.test(m.id) && !smallProven(m))
+      .sort((a, b) => PROVEN.rank(a.id) - PROVEN.rank(b.id) || scoreModel(b) - scoreModel(a));
+    const pref = main.filter((m) => !PROVEN.test(m.id) && this.familyRank(m) >= 0)
       .sort((a, b) => this.familyRank(a) - this.familyRank(b) || scoreModel(b) - scoreModel(a));
-    const rest = main.filter((m) => !proven.includes(m) && !pref.includes(m)).sort((a, b) => scoreModel(b) - scoreModel(a));
-    const ranked = [...interleave(proven), ...interleave(pref), ...interleave(rest), ...interleave(tail)];
+    // I menší ověřené modely dostanou body za výsledky. Nepatří automaticky až za poslední neznámý model.
+    const reserved = new Set([...provenFull, ...pref]);
+    const rest = main.filter((m) => !reserved.has(m)).sort((a, b) => scoreModel(b) - scoreModel(a));
+    const scoreBand = (m) => Math.floor(scoreModel(m) / 7);
+    const prefBand = (m) => `${this.familyRank(m)}:${Math.floor(scoreModel(m) / 8)}`;
+    const ranked = [
+      ...interleave(provenFull),
+      ...interleave(pref, prefBand),
+      ...interleave(rest, scoreBand),
+      ...interleave(tail, scoreBand),
+    ];
     // Give one ready tool model a slot in the first race. Never override favorites.
     if (!unfiltered && !favs.some(m => m.provider === 'freellmapi')) {
-      const i = ranked.findIndex(m => m.provider === 'freellmapi' && m.tools === true);
+      const i = ranked.findIndex((m) => tiers.gatewayFits(m, ranked[0]));
       if (i > 0) ranked.unshift(...ranked.splice(i, 1));
     }
     return [...favs, ...ranked];

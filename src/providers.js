@@ -992,18 +992,55 @@ function renameChosen(s) {
   return s;
 }
 
+// Verze uvnitř rodiny modelu (5.6 > 5.5 > 5.4 > 5.3 > 5.2 > 5.1 > 5.0 > 4.6; major má vždy větší váhu než minor 0..9).
+function versionBonus(rawId) {
+  const m = rawId.match(/(?:glm|gemini|qwen|deepseek[-_.]?v|kimi[-_.]?k|minimax[-_.]?m|mimo[-_.]?v|claude[-_](?:opus|sonnet|haiku)|claude|gpt|grok|nemotron|mistral[-_](?:large|medium|small)|gemma)[-_.]?(\d+)(?:[._-](\d))?(?![\d]*b\b)/);
+  if (!m) return 0;
+  const v = Math.min(10, Number(m[1]) * 1.4 + Number(m[2] || 0) * 0.14);
+  return /-turbo\b/.test(rawId) ? Math.max(0, v - 0.18) : v;
+}
+
+// Orientační váha velikosti v miliardách parametrů: u řídkých MoE (35B-A3B, 30B-A3B, 550B-A55B) bere geometrický průměr
+// celkové a aktivní části, takže 3B aktivní model nepředstihne husté 27–120B modely ani 55B aktivní Ultra.
+function effectiveSizeB(rawId) {
+  const total = rawId.match(/(?<![a-z\d.])(\d+(?:\.\d+)?)b\b/);
+  if (!total) return null;
+  const t = Number(total[1]);
+  const act = rawId.match(/[-_]a(\d+(?:\.\d+)?)b\b/) || rawId.match(/\b\d+a(\d+(?:\.\d+)?)b\b/);
+  return act ? Math.sqrt(t * Number(act[1])) : t;
+}
+
 function scoreModel(m) {
-  const id = `${m.id} ${m.name || ''}`.toLowerCase();
+  // Skóre rodiny a velikosti výhradně z m.id (popisek m.name nesmí zdědit cizí identitu, viz test/tiers.js).
+  const rawId = String(m.id || '').toLowerCase();
   let s = 0;
   if (m.tools === true) s += 20;
   else if (m.tools === false) s -= 40;
-  if (/coder|code|devstral|codestral/.test(id)) s += 6;
-  if (/deepseek|glm-5|kimi|qwen3|big-pickle|beam|minimax|gpt-oss-120b|nemotron-3-ultra|ultra|gemini-[3-9]|gemini-helium|gemini-2\.5-pro|large/.test(id)) s += 8;
-  if (/flash|(?<!ge)mini(?!max)|nano|lite|small|lightning|2b|3b|4b|7b|8b|9b|fast/.test(id)) s -= 4;
-  const b = id.match(/(\d+)b\b/);
-  if (b) s += Math.min(8, Math.log2(Number(b[1]) + 1));
+  // Odhad podle názvu rodiny. Měření agenta se započítává samostatně níže.
+  if (/claude[-_](?:opus|sonnet)[-_]?(?:4[._-][56]|[5-9])|claude[-_][5-9]|\bgpt-5(?![.0-9]*[-_]?(?:mini|nano))|\bo3(?![-_]?mini)\b|\bo4(?![-_]?mini)\b|gemini-(?:4|neon|carbon|hydrogen|helium)(?!.*lite)|gemini-3(?:\.\d+)?-pro/.test(rawId)) {
+    s += /opus|neon/.test(rawId) ? 31 : /carbon|sonnet|\bgpt-5\.[5-9]/.test(rawId) ? 29 : 26;
+  } else if (/deepseek[-_.]?v4(?:\.\d+)?(?:[-_.]pro)?(?!.*flash)|kimi[-_]?k3(?:\.\d+)?(?:[-_.]pro)?|glm[-_.]?5\.[3-9](?![-_.]?(?:flash|air))|qwen-?4[-_.]?(?:max|plus|pro|coder)(?!.*a\d+b)|qwen-?3\.8[-_.]?(?:2\.4t|max|plus|pro|coder)|nemotron-3-ultra|mimo[-_.]v2\.[6-9][-_.]pro/.test(rawId)) {
+    s += 22;
+  } else if (/deepseek[-_.]?v4(?:\.\d+)?[-_.]?flash|gemini-3\.[6-9]-flash(?!-lite)|qwen3\.5-397b|qwen-?3-?coder.*480|qwen3-235b|gpt-oss[-_:]?120b|glm[-_.]?5(?:\.[0-2]|[-_.]turbo)?(?![-_.]?(?:flash|\.[3-9]))|kimi[-_]?k2(?:\.[5-9]|-instruct)?|minimax[-_]?m3(?![-_a-z0-9.]*flash)|mistral-large-4|grok-4(?![-_]?mini)|llama-3\.1-405b|nemotron-ultra-253b/.test(rawId)) {
+    s += 18;
+  } else if (/deepseek[-_.]?(?:v3|r1(?!-distill)|chat)|gemini-3-flash(?!-lite)|gemini-2\.5-pro|nemotron-3\.5-super|nemotron-3-(?:super-)?120b|glm[-_.]?5(?:\.\d+)?[-_.]?flash|minimax[-_]?m(?:2\.[5-9]|3.*flash)|mimo[-_.]v2\.[6-9][-_.]flash|mistral-large|devstral-(?:medium|large)|magistral-medium|qwen-?3-?coder(?!.*(?:30b|14b|7b|flash))|glyph-cluster|beam(?:-free|-1\.0|-contributor)?(?=$|[:/])|particle-1(?=$|[:/])|hy4[-_.]?\d*[-_.]?flash|\bgpt-4\.1(?![-_]?(?:mini|nano))|\bgpt-4o(?!-mini)|grok-3(?!-mini)/.test(rawId)) {
+    s += 14;
+  } else if (/gemini-2\.5-flash(?!-lite)|qwen-?[34](?:\.[6-8])?-(?:35b|32b|27b)(?!.*a[1-4]b)|glm[-_.]?4\.[67]v?(?:[-_.]flash)?|intellect-4|command-a|mistral-medium|devstral|big-pickle|trinity-large|ernie-5|\bgpt-5-mini|\bgpt-4\.1-mini|\bo[34]-mini/.test(rawId)) {
+    s += 9;
+  } else if (/qwen4-35b-a3b|qwen3\.[56]-35b-a3b|qwen3-30b-a3b|qwen-?[34][-_.]?(?:\d[-_.]?)?flash|nemotron-3\.5-lightning|gemini-3\.[5-9]-flash-lite|gemma-?4[-_:]?31b|llama-3[._]3-70b|llama-4-(?:maverick|scout)|glm[-_.]?4\.5/.test(rawId)) {
+    s += 4;
+  } else if (/gemini-[23](?:\.[0-4])?-flash-lite|gemma-?4[-_:]?26b|gpt-oss[-_:]?20b|openai-fast|codestral|nemotron-?(?:3-nano|nano-?3|3-omni)|mistral-small|magistral-small|qwen3\.5-(?:27b|14b)|mixtral/.test(rawId)) {
+    s += 0;
+  } else if (/ministral|inkling-2-mini|solar-mini|clef-flash|flint|qwen3\.5-9b|laguna-xs|olala.*mini|lfm.*1\.7b|(?<!ge)mini(?!max)|nano|\blite\b|tiny|(?<![a-z\d.])[1-9](?:\.\d+)?b\b/.test(rawId)) {
+    s -= 8;
+  }
+  if (/coder|devstral|kimi-k2\.7-code/.test(rawId) && !/qwen2\.5-coder-[1-9]b/.test(rawId)) s += 2;
+  s += versionBonus(rawId);
+  const eb = effectiveSizeB(rawId);
+  if (eb != null) s += Math.min(7.5, Math.log2(eb + 1));
   if (m.context) s += Math.min(4, Math.log2(m.context / 32000 + 1) * 2);
   if (PROVEN.test(m.id)) s += 15; // ověřený měřením na skutečné úloze agenta (src/evidence.js)
+  else if (PROVEN.weak(m.id)) s -= 12; // opakovaně pod polovinou úspěšných samostatných úloh
   if (m.local) s -= 10; // lokální nechme jako zálohu (bývají pomalejší)
   if (m.eta != null) s += Math.min(5, m.workers || 1) - Math.min(25, m.eta / 10); // AI Horde: kratší fronta dřív
   return s;

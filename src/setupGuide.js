@@ -9,6 +9,8 @@ function page(en) {
   let seq = 0; const waiting = new Map();
   window.addEventListener('message', (e) => { const r = e.data && e.data.czekRes; if (r && waiting.has(r.n)) { waiting.get(r.n)(r.res); waiting.delete(r.n); } });
   const ask = (op, arg) => new Promise((ok) => { const n = 'setup-' + ++seq; waiting.set(n, ok); window.postMessage({ czekReq: { n, op, arg } }, location.origin); });
+  // Hned po načtení stránky nemusí být preload připravený přenášet dotazy (zpráva se ztratí) a hlavní proces může mít plno → ptát se znovu
+  const sure = async (op, tries = 40) => { for (let i = 0; i < tries; i++) { const r = await Promise.race([ask(op), new Promise((ok) => setTimeout(ok, 1500 + i * 250, null))]); if (r && !r.error) return r; if (r) await new Promise((ok) => setTimeout(ok, 700)); } return null; };
   const btn = (label, run, attrs) => { const b = el('button', { type: 'button', 'data-btn': true, ...attrs }, label); b.addEventListener('click', async () => { b.disabled = true; try { await run(); } finally { b.disabled = false; } }); return b; };
   const toggle = (label, on, flip) => { const b = el('button', { type: 'button', role: 'switch', 'aria-checked': String(!!on), 'aria-label': label, 'data-switch': true }, el('i')); b.addEventListener('click', async () => { b.disabled = true; await flip(!on); }); return b; };
 
@@ -16,7 +18,7 @@ function page(en) {
   const SHORT = { look: L('language and look', 'jazyk a vzhled'), keys: L('keys for free models', 'klíče k modelům zdarma'), plans: L('subscriptions', 'předplatné'), agent: L('agent permissions', 'oprávnění agenta'), sync: L('backup', 'zálohu'), test: L('a trial question', 'zkoušku') };
   let info = null, state = null, accounts = null, root = null, at = null, openKey = null, note = null, smoke = null, timer = 0;
   const step = (id) => info.steps.find((s) => s.id === id), index = () => info.steps.findIndex((s) => s.id === at);
-  const reload = async () => { const [i, s] = await Promise.all([ask('setup'), ask('get')]); if (i && !i.error) info = i; if (s && !s.error) state = s; };
+  const reload = async (first) => { const [i, s] = await Promise.all(first ? [sure('setup'), sure('get')] : [ask('setup'), ask('get')]); if (i && !i.error) info = i; if (s && !s.error) state = s; };
 
   // ---------------------------------------------------------------- kroky
   const choice = (name, list, value, pick) => el('div', { role: 'radiogroup', 'aria-label': name, 'data-choice': true }, list.map(([v, title, text]) => {
@@ -152,9 +154,10 @@ function page(en) {
     main.scrollTop = top; if (key) root.querySelector(`[data-keyhead="${key}"]`)?.focus({ preventScroll: true });
   }
   function close() { clearTimeout(timer); root?.remove(); root = null; at = null; accounts = null; smoke = null; ask('setupAt', null); ask('settingsOpen', false); refresh(); document.querySelector('form [contenteditable=true]')?.focus(); }
+  let opening = false;
   async function open(id) {
-    if (root) return;
-    await reload(); if (!info || !state) return;
+    if (root || opening) return;
+    opening = true; await reload(true); opening = false; if (root || !info || !state) return;
     const later = btn(info.finished ? L('Close', 'Zavřít') : L('Finish later', 'Dokončit později'), close, { 'data-sg-later': true });
     root = el('div', { 'data-czek-setup': true, role: 'dialog', 'aria-modal': 'true', 'aria-label': L('Set up czek-ai', 'Nastavení czek-ai') },
       el('nav', { 'aria-label': L('Steps', 'Kroky') }, el('strong', {}, L('Set up czek-ai', 'Nastavení czek-ai')), el('p', { 'data-sg-count': true }), el('ol', { 'data-sg-steps': true }), later),
@@ -187,7 +190,7 @@ function page(en) {
   async function refresh() { const r = await ask('setup'); if (r && !r.error) info = r; place(); return info; }
   setInterval(() => { if (!document.hidden) place(); }, 700); setInterval(() => { if (!document.hidden && !root) refresh(); }, 30000);
   window.__czekOpenSetup = open; window.__czekSetupRefresh = refresh;
-  refresh().then((r) => { if (r?.at) open(r.at); else if (r?.auto) { const t0 = Date.now(), w = () => { if (boxOf() || Date.now() - t0 > 20000) { ask('setupSeen'); open(); } else setTimeout(w, 400); }; w(); } });
+  sure('setup').then((r) => { if (r) info = r; place(); if (r?.at) open(r.at); else if (r?.auto) { const t0 = Date.now(), w = () => { if (boxOf() || Date.now() - t0 > 20000) { ask('setupSeen'); open(); } else setTimeout(w, 400); }; w(); } });
 }
 const setupScript = (lang) => `(${page.toString()})(${lang === 'en'});`;
 

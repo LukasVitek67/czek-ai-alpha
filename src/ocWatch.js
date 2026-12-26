@@ -16,12 +16,17 @@ async function getJson(url, ms = 60000) {
   return r.json();
 }
 
-/** Počet modelů očekávaného poskytovatele v instanci složky (0 = chybí nebo je prázdný). */
-async function modelsIn(base, dir, providerID) {
+/**
+ * Počet modelů očekávaného poskytovatele v instanci složky (0 = chybí nebo je prázdný).
+ * must = model, bez kterého seznam není úplný (výchozí tier). 26. 12. 2026: složka se načetla 5 s předtím, než se tiery zapsaly do
+ * OmniRoute, měla jediný model auto/coding, hlídač hlásil „ok 1“ a výběr zůstal na „Big Pickle“ napořád.
+ */
+async function modelsIn(base, dir, providerID, must = null) {
   // 499 = složka si zapamatovala přerušené načtení (src/ocGet.js): modely nemá a sama se nespraví
   const j = await getJson(base + '/config/providers' + q(dir)).catch((e) => { if (e.status === 499) return { providers: [] }; throw e; });
   if (!Array.isArray(j?.providers)) throw new Error('Invalid OpenCode provider catalog');
   const p = j.providers.find((x) => x?.id === providerID);
+  if (must && p && !Object.hasOwn(p.models || {}, must)) return 0;
   return p ? Object.keys(p.models || {}).length : 0;
 }
 
@@ -61,14 +66,14 @@ async function heal(base, dir, providerID, o = {}) {
   let models = 0;
   let healed = false;
   try {
-    models = await modelsIn(base, dir, providerID);
+    models = await modelsIn(base, dir, providerID, o.must);
     for (let i = 0; models === 0 && i < tries; i++) {
       if (o.canHeal?.() === false || await busyIn(base, dir) || o.canHeal?.() === false) {
         return { ok: false, models, healed, error: 'busy' };
       }
       await dispose(base, dir);
       healed = true;
-      models = await modelsIn(base, dir, providerID);
+      models = await modelsIn(base, dir, providerID, o.must);
       if (models === 0 && i < tries - 1) await new Promise((r) => setTimeout(r, wait));
     }
     return { ok: models > 0, models, healed };

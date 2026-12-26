@@ -110,7 +110,7 @@ Vše níže jsou hodnoty z kódu; delší texty posílané modelu jsou v §13.
 | `COMPACTION_TEXT` | `src/guard/index.mjs:273` «const COMPACTION_TEXT = 'The conversation was compacted» | §13 |
 | `TOOLVAL_TEXT` | `src/guard/index.mjs:276` «const TOOLVAL_TEXT = 'Your previous tool call was rejected» | §13 |
 | `BROKEN_TEXT` | `src/guard/index.mjs:277` «const BROKEN_TEXT = (n) =>» | šablona (§13) |
-| `isAction`, `isRisky` | `src/guard/ask.mjs:20` «export const isAction = (text) =>» | úkol od uživatele: rozkaz i zdvořilá prosba česky a anglicky, s diakritikou i bez ní, ne otázka „jak se…?“; `isRisky` = mazání, nasazení, odeslání (na „opravdu?“ odpoví jen uživatel) |
+| `isAction`, `isRisky` | `src/guard/ask.mjs:23` «export const isAction = (text) =>» | úkol od uživatele: rozkaz i zdvořilá prosba česky a anglicky, s diakritikou i bez ní, ne otázka „jak se…?“; `isRisky` = mazání, nasazení, odeslání (na „opravdu?“ odpoví jen uživatel) |
 | `PROMISE` | `src/guard/index.mjs:282` «const PROMISE = /tady» | regex „slíbil, že udělal“ |
 | `REFUSE` | `src/guard/index.mjs:283` «const REFUSE = /neud» | regex odmítnutí (`neudělám`, `nemohu`, `cannot`, `won't` …) |
 | `PROMISED_TEXT` | `src/guard/index.mjs:284` «const PROMISED_TEXT = 'You answered as if» | §13 |

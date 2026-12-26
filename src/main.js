@@ -616,7 +616,8 @@ async function startRace() {
     target: () => (omni?.ready ? omni.url : null),
     warm: () => (omniWarming && proxy.port ? `http://127.0.0.1:${proxy.port}` : null),
     candidates: (model, total, racers, tokens, skill) => { try { return omni?.raceCandidates(model, total, racers, tokens, skill) || []; } catch { return []; } },
-    resolveTier: (model) => omni?.comboIdName?.get(model) || model,
+    // auto/coding řadí OmniRoute sám, bez závodu, knihy limitů a znalosti mlčících modelů → pracuje jako výchozí tier Max
+    resolveTier: (model) => (/^auto\/(?:coding|fast)$/.test(model) && omni?.comboFor('max')) || omni?.comboIdName?.get(model) || model,
     isUnited: (name) => omni?.comboMeta?.get(name)?.description === 'zdarma-united',
     hasCombo: (name) => omni?.baseLists?.has(name),
     n: raceN,
@@ -869,8 +870,9 @@ function scheduleSlowRebalance(delay = 5000) {
 async function omniSync() {
   if (!omni?.ready) return;
   const t0 = Date.now();
-  const { models } = await registry.list();
+  const { models } = await registry.list(), first = !omni.lastSync;
   await omni.sync({ registry, models, settings, listMs: Date.now() - t0 });
+  if (first) watchInstances('tiery zapsané').catch(() => {}); // složka načtená dřív, než tiery vznikly, je dostane hned
 }
 
 // The desktop gateway may start after Czek AI. Poll just its loopback catalog.
@@ -1986,6 +1988,8 @@ async function watchInstances(why = 'timer') {
   try { model = JSON.parse(fs.readFileSync(opencode.CONFIG_FILE(), 'utf8').replace(/^\uFEFF/, '')).model; } catch {}
   const providerID = ocWatch.providerOf(model);
   if (providerID !== 'opencode-omniroute' && providerID !== 'zdarma') return false; // vlastní model uživatele nehlídáme
+  // seznam bez výchozího tieru není úplný, jakmile ho OmniRoute má
+  const id = String(model).slice(providerID.length + 1), must = providerID === 'opencode-omniroute' && omni?.ready && omni.lastSync && omni.baseLists?.has(id) ? id : null;
   watchBusy = true;
   let bad = false;
   try {
@@ -1997,7 +2001,7 @@ async function watchInstances(why = 'timer') {
     const sameView = () => ocWin === window && !window.isDestroyed() && window.webContents.getURL() === url;
     const canHeal = () => settings.ocAutoRecover !== false && !quitting && !ocRecoverInflight && !blankRecoveryRunning
       && sameView() && !it61AgentBusy(opencodeActivity());
-    const results = await Promise.all(dirs.map((dir) => ocWatch.heal(base, dir, providerID, { tries: 1, canHeal })));
+    const results = await Promise.all(dirs.map((dir) => ocWatch.heal(base, dir, providerID, { tries: 1, canHeal, must })));
     for (const [i, dir] of dirs.entries()) {
       const r = results[i];
       if (!r.ok) bad = true;

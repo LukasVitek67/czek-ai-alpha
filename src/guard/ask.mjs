@@ -16,7 +16,10 @@ const POLITE = /(?:^|[^\p{L}])(?:m[uů][zž]e(?:[sš]|te)|mohl[aiy]? by(?:s|ste)
 const WISH = /(?:^|[^\p{L}])(?:chci|chceme|cht[eě]l[ai]? bych|pot[rř]ebuj(?:u|i|eme))(?![\p{L}])(?!\s+(?:\S+\s+)?(?:v[eě]d[eě]t|zeptat|porad|rad[uy]|pomoc|pochopit|rozum[eě]t|vysv[eě]tl|nau[cč]it|zn[aá]t|zjistit|porovnat|n[aá]zor|odpov[eě]))/iu;
 const HOWTO = /^\s*(?:(?:a|ale|hele|pros[ií]m|ahoj|hi|hey|ok)[\s,]+)*(?:co|jak[ýáéy]?|pro[cč]|kde|kdy|kdo|kolik|kter[ýáéy]|[cč][ií]m|what|how|why|where|when|who|which)(?![\p{L}])[^\n]*\?\s*$/iu;
 
+// „Napiš jen slovo ahoj.“: stačí odpovědět, výzva „udělej to opravdu“ by stála další krok (živý běh 26. 12. 2026)
+const JUST_SAY = /^\s*(?:napi[sš]|odpov[eě]z|[rř]ekni|write|reply|say|answer)(?:te)?\s+(?:mi\s+)?(?:jen(?:om)?|pouze|only|just)(?![\p{L}])[^\n]{0,60}$/iu;
+
 /** Úkol, ne otázka. */
-export const isAction = (text) => { const t = String(text || ''); return !HOWTO.test(t) && (ORDER.test(t) || POLITE.test(t) || WISH.test(t)); };
+export const isAction = (text) => { const t = String(text || ''); return !HOWTO.test(t) && !(JUST_SAY.test(t) && !/\.[a-z]{1,5}(?![\p{L}])|soubor|file/iu.test(t)) && (ORDER.test(t) || POLITE.test(t) || WISH.test(t)); };
 /** Úkol, u kterého je otázka „opravdu?“ na místě (mazání, nasazení, odeslání) → odpovědět smí jen uživatel. */
 export const isRisky = (text) => RISKY.test(String(text || ''));

@@ -15,4 +15,5 @@ assert.equal(testRun('python -m pytest -q', '3 failed, 12 passed in 0.40s', 1).f
 const S = (n) => new Set(Array.from({ length: n }, (_, i) => i)), small = { action: true, wrote: true, writes: S(1), calls: S(2) }, bad = testRun('npm test', node(9, 6), 1);
 assert.ok(!reviewDue(small)); assert.ok(reviewDue({ ...small, test: bad })); assert.ok(!reviewDue({ ...small, test: testRun('npm test', node(15, 0), 0) })); assert.ok(!reviewDue({ ...small, test: bad, reviewed: {} }), 'jen jednou');
 const t = reviewText({ request: 'dokonči to', test: bad }); assert.ok(t.startsWith(REVIEW_PREFIX) && /last run of `npm test` FAILED \(6 failing\)/.test(t) && t.includes('dokonči to')); assert.ok(!/FAILED/.test(reviewText({ request: 'x' })));
+for (const t of ['Napiš jen slovo ahoj.', 'odpověz jen OK', 'Reply only OK']) assert.ok(!isAction(t), t + ' je jen odpověď'); for (const t of ['napiš jen soubor a.txt', 'napiš jen test.js', 'napiš README', 'napiš jen tu funkci do utils.js']) assert.ok(isAction(t), t + ' je úkol');
 console.log('guard-ask OK');

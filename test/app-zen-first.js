@@ -19,6 +19,12 @@ const guard = async () => { try { return fs.readFileSync(path.join(ud, 'logs', '
     await ev(`(()=>{const b=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');b.focus();document.execCommand('insertText',false,'Napiš jen slovo ahoj.')})()`); await wait(300);
     await ev(`document.querySelector('[data-component="prompt-input"],form [contenteditable=true]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`); const t0 = Date.now();
     const line = await until(async () => /"kind":"zen-tier"[^\n]*/.exec(await guard())?.[0], 'tier předal zprávu volnému modelu OpenCode', 60), model = /"model":"([^"]+)"/.exec(line)[1];
+    // Volný limit OpenCode je společný a může být zrovna vyčerpaný: pak musí zprávu hned převzít tier a čas obnovení se uložit
+    if (await until(async () => /"kind":"zen-limit"/.test(await guard()), 'limit', 8).catch(() => false)) {
+      const until2 = JSON.parse(fs.readFileSync(path.join(env.XDG_CONFIG_HOME, 'opencode', 'plugins', 'czek-guard', 'zen-limit.json'), 'utf8')).until; assert.ok(until2 > Date.now());
+      await until(async () => { const id = (await ev('location.pathname')).split('/session/')[1]; if (!id) return null; const m = await (await fetch(`http://${OC}/session/${id}/message?directory=${encodeURIComponent(path.join(base, 'Dokumenty', 'czek-ai'))}`)).json(); return m.some((y) => y.info.role === 'assistant' && y.info.providerID === 'opencode-omniroute' && !y.info.error && y.parts.some((p) => p.type === 'text' && p.text.trim())); }, 'odpověď tieru po vyčerpaném limitu', 90);
+      console.log(`app-zen-first OK (${model}: volný limit OpenCode vyčerpaný do ${new Date(until2).toLocaleTimeString('cs')}, odpověděl tier za ${Math.round((Date.now() - t0) / 1000)} s)`); return;
+    }
     await until(async () => { const id = (await ev('location.pathname')).split('/session/')[1]; if (!id) return null; const m = await (await fetch(`http://${OC}/session/${id}/message?directory=${encodeURIComponent(path.join(base, 'Dokumenty', 'czek-ai'))}`)).json(); const a = m.filter((y) => y.info.role === 'assistant').pop(); return a?.info.providerID === 'opencode' && !a.info.error && a.parts.some((p) => p.type === 'text' && /ahoj/i.test(p.text)) ? a : null; }, 'odpověď modelu', 120);
     const s = Math.round((Date.now() - t0) / 1000); await ev(`window.__czekOpenSettings('usage')`); const card = await until(`document.querySelector('[data-tv-card="max"] [data-stop="now"]')?.innerText.replace(/\\s+/g,' ')`, 'karta tieru Max', 40);
     assert.match(card, /Aktuální .+ OpenCode/, card); await ev(`document.querySelector('[data-tv-card="max"] [data-tv-head]').click()`); const first = await until(`document.querySelector('[data-tv-card="max"] ol li')?.innerText.replace(/\\s+/g,' ')`, 'seznam', 5);
@@ -26,4 +32,4 @@ const guard = async () => { try { return fs.readFileSync(path.join(ud, 'logs', '
     console.log(`app-zen-first OK (${model} odpověděl za ${s} s · ${card})`);
   } catch (e) { console.error((await guard()).split('\n').slice(-6).map((l) => l.slice(0, 220)).join('\n')); throw e; } finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); } await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch { /* uklidí se příště */ } }
   process.exit(0);
-})().catch((e) => { console.error('app-zen-first FAILED:', e.message); process.exit(1); });
+})().then(() => process.exit(0)).catch((e) => { console.error('app-zen-first FAILED:', e.message); process.exit(1); });

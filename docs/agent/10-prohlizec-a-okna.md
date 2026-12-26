@@ -22,7 +22,7 @@ Konvence kotev: `cesta:řádek» «kus řádku»` ukazuje na řádek, na kterém
 4. `run` spočítá `sid` (ID relace), `dir` (složka projektu), `key` (nástroj + argumenty bez `dir`) a zavolá brzdu `budget.before` (`src/guard/browser.mjs:73` «const pre = budget.before(sid»).
 5. `callBrowser` pošle `POST <url>/<akce>` s tělem `{...args, dir}` a časovým limitem (sekce 7).
 6. Race proxy přijme `POST /czek/browser/<akce>`, tělo parsuje jako JSON a volá `o.browser.call(action, b)` (`src/race.js:1391` «const r = await o.browser.call(action, b);»). Bez prohlížeče vrací 501 (`src/race.js:1388` «if (!o.browser) return json(res, 501»), výjimku vrací jako HTTP 200 s `{error}` (`src/race.js:1394` «json(res, 200, { error: e.message })»).
-7. `o.browser` je `browserControl()` z `src/main.js` (`src/main.js:631` «browser: settings.browser === false»). Ten vytvoří `initBrowser` z `src/browserMain.js` (`src/main.js:512` «browserCtl = require('./browserMain').initBrowser(»).
+7. `o.browser` je `browserControl()` z `src/main.js` (`src/main.js:632` «browser: settings.browser === false»). Ten vytvoří `initBrowser` z `src/browserMain.js` (`src/main.js:512` «browserCtl = require('./browserMain').initBrowser(»).
 8. `call` ve `browserMain.js` zařadí akci do fronty a provede ji (sekce 6).
 9. Výsledek se vrátí přes proxy do `callBrowser`. U `shot` s otázkou guard pošle PNG modelu s viděním (sekce 9). `budget.after` zapíše volání do historie a případně připojí poznámku brzdy.
 
@@ -651,7 +651,7 @@ Trasa chat/completions (`src/race.js:1310`–`1315`): je-li v `body.messages` ob
 
 `rewriteImages` (`src/vision.js:50`–`112`):
 
-1. Složka: `<pracovní složka>/.czek/obrazky`, je-li v systémové zprávě řádek `Working directory:` a složka existuje (`src/vision.js:56` «const dir = cwd && fs.existsSync(cwd)»); jinak `o.fallbackDir()` = `o.imageDir` z race proxy (v appce `<userData>/obrazky`, `src/main.js:633` «imageDir: () => path.join(DATA(), 'obrazky')»), bez něj dočasná složka systému.
+1. Složka: `<pracovní složka>/.czek/obrazky`, je-li v systémové zprávě řádek `Working directory:` a složka existuje (`src/vision.js:56` «const dir = cwd && fs.existsSync(cwd)»); jinak `o.fallbackDir()` = `o.imageDir` z race proxy (v appce `<userData>/obrazky`, `src/main.js:634` «imageDir: () => path.join(DATA(), 'obrazky')»), bez něj dočasná složka systému.
 2. Hash: SHA-1 URL, prvních 12 hex znaků (`src/vision.js:67` «const h = crypto.createHash('sha1').update(url).»).
 3. Data URL (`data:image/<typ>;base64,…`, `src/vision.js:38`–`43`) se uloží jako `obrazek-<hash>.<ext>` (jpeg→jpg, svg+xml→svg), jen pokud soubor ještě neexistuje.
 4. Popis se bere z paměti (`cache`, nejvýše 500 položek, klíč hash), nebo ze souboru `<soubor>.txt` (JSON `{text, model}`), jinak se volá `describe([url], USER_IMAGE_PROMPT)`. Souběžné dotazy se stejným hashem sdílí jednu promisu (`inflight`). Neúspěch se pamatuje 5 minut (`src/vision.js:18` «const RETRY_MS = 5 * 60000;»), do té doby další kroky na nový pokus nečekají. Obrázky se zpracují po jednom.
@@ -759,7 +759,7 @@ Renderer (`initBrowserDock`, `src/ocPreload.js:1647` «function initBrowserDock(
 
 | událost | efekt | kotva |
 |---|---|---|
-| start aplikace (okno OpenCode) | `browserControl()` se vytvoří hned, pokud není `settings.browser === false` | `src/main.js:2103` «settings.browser !== false) { try { browserControl()» |
+| start aplikace (okno OpenCode) | `browserControl()` se vytvoří hned, pokud není `settings.browser === false` | `src/main.js:2107` «settings.browser !== false) { try { browserControl()» |
 | první `ensure()` | vytvoří skryté okno, pohled, `BrowserSession`, UA | `src/browserMain.js:117` «if (ready) return ready;» |
 | 30 min bez akce, panel zavřený, žádný handoff | `destroy()` (cookies zůstávají) | `src/browserMain.js:198` «if (!panel.open && !handoff)» |
 | zavření posledního jiného okna | `destroy()` skrytého okna | `src/browserMain.js:157` «if (!BrowserWindow.getAllWindows()» |
@@ -805,7 +805,7 @@ Podporované platformy (`src/agentBrowser.js:12` «const PLATFORM_PKG = { 'win32
 
 `applyEnv` (`src/agentBrowser.js:44`–`57`) přidá do `PATH` složku s binárkou, nastaví `AGENT_BROWSER_EXECUTABLE_PATH` na nalezený Chrome nebo Edge (jen pokud není nastaveno) a `AGENT_BROWSER_SKILLS_DIR` na `<data>/tools/agent-browser/node_modules/agent-browser/skill-data`.
 
-`ensureAgentBrowser` (`src/main.js:2553`–`2560`): přeskočí se, je-li `settings.agentBrowser === false`, `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER`. Volá se po `toolsReady` (`src/main.js:4513` «toolsReady.then(() => ensureAgentBrowser()).catc»). `applyEnv` se volá při startu (`src/main.js:4114` «if (settings.agentBrowser !== false) try { requi»).
+`ensureAgentBrowser` (`src/main.js:2553`–`2560`): přeskočí se, je-li `settings.agentBrowser === false`, `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER`. Volá se po `toolsReady` (`src/main.js:4517` «toolsReady.then(() => ensureAgentBrowser()).catc»). `applyEnv` se volá při startu (`src/main.js:4118` «if (settings.agentBrowser !== false) try { requi»).
 
 ---
 
@@ -1033,7 +1033,7 @@ Pozn.: regulární výrazy v `src/browserDesign.js` (`DESIGN_JS`) a v `FR_JS` (`
 
 | vypínač | efekt | kotva |
 |---|---|---|
-| `settings.browser === false` | nevytvoří se `browserControl`, `CZEK_BROWSER_URL` se nenastaví, nástroje `browser`/`browser_js` se neregistrují | `src/main.js:631` «browser: settings.browser === false» |
+| `settings.browser === false` | nevytvoří se `browserControl`, `CZEK_BROWSER_URL` se nenastaví, nástroje `browser`/`browser_js` se neregistrují | `src/main.js:632` «browser: settings.browser === false» |
 | `CZEK_BROWSER_URL` nenastaveno | nástroje `browser`/`browser_js` se neregistrují | `src/guard/index.mjs:482` «if (opts.browser !== false && (process.env.CZEK_BROWSER_URL» |
 | `opts.browser === false` (plugin) | nástroje se neregistrují | `src/guard/index.mjs:482` «if (opts.browser !== false && (process.env.CZEK_» |
 | `settings.browserAutoShow === false` | `open` už panel automaticky neukáže | `src/browserMain.js:285` «o.settings().browserAutoShow !== false» |
@@ -1043,12 +1043,12 @@ Pozn.: regulární výrazy v `src/browserDesign.js` (`DESIGN_JS`) a v `FR_JS` (`
 | `CZEK_DESKTOP=0` nebo `opts.desktop === false` | vypne desktopová upozornění guardu (`hint`, `drag`, `port`, `start`, `build`, výzva vyzkoušet okno); nástroje `browser` a `look` se nemění | `src/guard/index.mjs:95` «process.env.CZEK_DESKTOP !== '0'» |
 | `opts.look === false` | nástroj `look` se neregistruje | `src/guard/index.mjs:453` «if (opts.look !== false && process.platform» |
 | `process.platform !== 'win32'` | `look` se neregistruje; Tauri se nespustí (chyba) | `src/guard/index.mjs:453` «if (opts.look !== false && process.platform ===»; `src/browserApp.js:55` «if (process.platform !== 'win32') return { error» |
-| `settings.agentBrowser === false` | agent-browser se neinstaluje a `applyEnv` se nevolá | `src/main.js:2735` «if (settings.agentBrowser === false» |
-| `ZDARMA_SKIP_NET` | agent-browser se neinstaluje | `src/main.js:2735` «process.env.ZDARMA_SKIP_NET» |
-| `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER` | agent-browser se neinstaluje (testy) | `src/main.js:2735` «process.env.ZDARMA_USER_DATA && !process.env.CZEK_AGENT_BROWSER» |
+| `settings.agentBrowser === false` | agent-browser se neinstaluje a `applyEnv` se nevolá | `src/main.js:2739` «if (settings.agentBrowser === false» |
+| `ZDARMA_SKIP_NET` | agent-browser se neinstaluje | `src/main.js:2739` «process.env.ZDARMA_SKIP_NET» |
+| `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER` | agent-browser se neinstaluje (testy) | `src/main.js:2739` «process.env.ZDARMA_USER_DATA && !process.env.CZEK_AGENT_BROWSER» |
 | `CZEK_BROWSER` | přepíše cestu k Chrome v `cdp.mjs` | `src/guard/cdp.mjs:15` «return [env.CZEK_BROWSER, env.CZEK_CLONE_BROWSER» |
 | `AGENT_BROWSER_EXECUTABLE_PATH` | přepíše Chrome pro agent-browser (nastaví se jen když chybí) | `src/agentBrowser.js:51` «env.AGENT_BROWSER_EXECUTABLE_PATH = br;» |
-| `CZEK_VISION_URL` | bez něj `look` hlásí, že vidění není; `shot` s otázkou nepřipojí k výstupu nic | `src/main.js:652` «process.env.CZEK_VISION_URL = raceUrl» |
+| `CZEK_VISION_URL` | bez něj `look` hlásí, že vidění není; `shot` s otázkou nepřipojí k výstupu nic | `src/main.js:653` «process.env.CZEK_VISION_URL = raceUrl» |
 | `CZEK_RENDER_CHECK=0` | vypne `render_check` | `src/guard/render-check.mjs:6` «process.env.CZEK_RENDER_CHECK==='0'» |
 | `opts.background === false` | `bash` se nepřepisuje na pozadí, takže `look` nemá `lastApp` | `src/guard/index.mjs:862` «opts.background !== false) {» |
 

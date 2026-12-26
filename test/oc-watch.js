@@ -70,6 +70,10 @@ const ocWatch = require('../src/ocWatch');
     assert.ok(r.healed && r.ok && r.models > 0, 'healed: ' + JSON.stringify(r) + ' hits: ' + hits.slice(-6).join(', '));
     const again = await ocWatch.heal(u, proj, providerID, { wait: 1000 });
     assert.ok(again.ok && !again.healed, 'healthy instance is left alone');
+    // seznam bez výchozího tieru (složka načtená dřív, než tiery vznikly) není v pořádku; s tím, co v něm je, ano
+    const ids = Object.keys((await (await fetch(`${u}/config/providers?directory=${encodeURIComponent(proj)}`)).json()).providers.find((p) => p.id === providerID).models);
+    assert.strictEqual(await ocWatch.modelsIn(u, proj, providerID, ids[0]), ids.length, 'úplný seznam'); assert.strictEqual(await ocWatch.modelsIn(u, proj, providerID, 'zdarma-neni'), 0, 'tier chybí → jako bez modelů');
+    const part = await ocWatch.heal(u, proj, providerID, { tries: 1, must: 'zdarma-neni' }); assert.ok(!part.ok && part.healed, 'a složka se načte znovu');
     console.log(`oc-watch OK (OmniRoute nedostupný → instance bez modelů; po zotavení zůstala prázdná; heal → ${r.models} modely; zdravou nechá být)`);
   } finally {
     if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { child.kill('SIGKILL'); } catch {} }

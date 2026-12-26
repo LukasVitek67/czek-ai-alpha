@@ -1512,6 +1512,7 @@ function createRaceProxy(o) {
       // Bez Web AI (getter null / žádná zapnutá služba) se nic nemění: kroky jdou rovnou na combo.
       const tier = body && (o.resolveTier?.(body.model) || body.model);
       const united = tier && o.isUnited?.(tier);
+      if (tier && /^auto\/(?:coding|fast)$/.test(body.model) && tier !== body.model) { body.model = tier; raw = JSON.stringify(body); } // řazení OmniRoute → náš tier
       // edit_many existuje jen mezi proxy a modelem: přidá se do nástrojů a volání se v odpovědi rozepíše na edit/write
       if (tools && body.stream) {
         const more = withEditMany(body.tools, body.model);

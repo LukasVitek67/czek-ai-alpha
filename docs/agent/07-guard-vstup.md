@@ -15,7 +15,7 @@ Model nevidí zdrojáky pluginu, vidí jen výsledek hooků. Každý zásah prot
 | `teacher.json` | `src/opencode.js:611` «function writeTeacherState(state, on = true)» | `{ kitDir, default: bool, sessions: { <id>: bool }, pending: { on, at } nebo null }`; nejvýš 500 relací; funkce vypnuta = soubor smazán |
 | `presets.json` | `src/opencode.js:830` «function applyPresets(cfg, on, available = null» | `{ agents: { <agent>: { id, name, skills: [..], core?: [..], plan } } }` |
 | `preset-extras.json` | `src/opencode.js:858` «function writeExtrasState(state, on = true)» | `{ sessions: { <id>: [agent…] }, pending: { extras, at } nebo null }`; nejvýš 4 agenti |
-| `output-rules.json` | `src/main.js:2630` «const rulesPath = () => path.join(» | `{ "*"?: text, "<agent>"?: text }`; text nejvýš 4000 znaků |
+| `output-rules.json` | `src/main.js:2634` «const rulesPath = () => path.join(» | `{ "*"?: text, "<agent>"?: text }`; text nejvýš 4000 znaků |
 | `codemode.json` | `src/opencode.js:792` «fs.writeFileSync(CODEMODE_FILE()» | `{ servers, disabled: [jméno…], configDir }` |
 | `toolgate.json` | sám plugin, `src/guard/toolgate.mjs:102` «fs.writeFileSync(file, JSON.stringify(» | `{ <sessionID>: ["game","web",…] }` |
 | původy chatů (`CZEK_ORIGINS_FILE`) | `src/sync.js:122` «if (o.originsFile) writeJson(» | `{ <sessionID>: { device: { id, name, platform }, directory, at } }` |

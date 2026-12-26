@@ -55,7 +55,7 @@ async function world(delays, quota, extra = {}) {
   return { hits, async ask(fresh) {
     if (fresh) { messages.length = 0; messages.push({ role: 'user', content: 'Jiný úkol ' + ++turn }); }
     hits.length = 0; t0 = Date.now();
-    const r = await fetch(url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' }, body: JSON.stringify({ model: 'zdarma-max', stream: true, tools: [{ type: 'function', function: { name: 'read', parameters: {} } }], messages }) });
+    const r = await fetch(url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' }, body: JSON.stringify({ model: extra.model || 'zdarma-max', stream: true, tools: [{ type: 'function', function: { name: 'read', parameters: {} } }], messages }) });
     const text = await r.text(), ms = Date.now() - t0; await wait(30);
     messages.push({ role: 'assistant', content: '', tool_calls: [{ id: 'c' + ++turn, type: 'function', function: { name: 'read', arguments: '{"n":' + turn + '}' } }] }, { role: 'tool', tool_call_id: 'c' + turn, content: 'ok ' + turn });
     return { who: /"content":"([^"]+)"/.exec(text)?.[1], ms, hits: hits.map((h) => h[0]), at: Object.fromEntries(hits) };
@@ -70,6 +70,8 @@ async function world(delays, quota, extra = {}) {
   o.left = { 'z-kilo/c': { wait: 500 } }; x = await w.ask(); assert.equal(x.who, 'z-kilo/c'); assert.ok(x.ms >= 480 && x.hits.length === 1, 'počká a nikoho dalšího nevolá: ' + JSON.stringify(x));
   x = await w.ask(true); assert.notEqual(x.who, 'z-kilo/c'); assert.ok(x.ms < 400, 'nová práce nečeká: ' + x.ms);
   o.left = {}; x = await w.ask(true); const lead = x.who; o.left = { [lead]: { wait: 5000 } }; x = await w.ask(); assert.notEqual(x.who, lead, 'na dlouhé čekání se konverzace předá'); await w.close();
+  // auto/coding řadí OmniRoute bez závodu a knihy limitů → pracuje jako tier Max
+  { const asked = [], w2 = await world({ 'nvidia/a': 10 , 'z-kilo/b': 10 }, q({}), { resolveTier: (m) => (m === 'auto/coding' ? 'zdarma-max' : m), candidates: (m) => { asked.push(m); return m === 'zdarma-max' ? Object.assign(['nvidia/a', 'z-kilo/b'], { racers: 2 }) : []; }, model: 'auto/coding' }); const y = await w2.ask(); assert.equal(y.who, 'nvidia/a'); assert.ok(asked.every((m) => m === 'zdarma-max')); await w2.close(); }
   // zálohy ověřeného vedoucího po jedné, náhrada za pád hned a jen jedna
   const d = { 'nvidia/a': 10, 'z-kilo/b': 'hang', 'z-ovh/c': 'hang' }; w = await world(d, q({})); await w.ask(); await w.ask(); await w.ask();
   d['nvidia/a'] = 430; x = await w.ask(); assert.deepEqual(x.hits, ['nvidia/a', 'z-kilo/b'], 'po odstupu jen jedna záloha: ' + JSON.stringify(x.at));

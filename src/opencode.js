@@ -901,7 +901,7 @@ function writeConfig(port, models, o = {}) {
   const before = JSON.stringify(cfg);
   cfg.$schema = cfg.$schema || 'https://opencode.ai/config.json';
   const localId = require('./localStrata').PROVIDER;
-  const generated = new Set([localId, ...require('./chatProviders').PROVIDERS.map(source => source.id)]);
+  const generated = new Set([localId, ...require('./chatProviders').PROVIDERS.map(source => source.id), ...require('./agents').PROVIDERS]);
   if (Array.isArray(cfg.enabled_providers) && cfg.enabled_providers.some(id => generated.has(id))) {
     cfg.enabled_providers = cfg.enabled_providers.filter(id => !generated.has(id));
     if (!cfg.enabled_providers.length) delete cfg.enabled_providers;

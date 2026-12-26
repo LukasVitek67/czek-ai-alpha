@@ -21,6 +21,8 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
 - **Závod modelů** (`src/race.js`): krok agenta jde nejdřív vedoucímu modelu; když mlčí nebo vypadne, hned nastoupí další.
 - **Kontrola zdraví**: modely, které zrovna nefungují (vyčerpaný limit, výpadek), jdou z čela pořadí pryč dřív, než na
   ně agent narazí.
+- **Claude Code, Codex a Antigravity v jednom chatu**: máš-li Claude Pro/Max, ChatGPT Plus/Pro nebo účet Google, zapneš je v Nastavení → Připojení
+  a vybereš u zprávy. Pracuje oficiální program z tvého počítače na limity tvého plánu, ne na placené API. Uprostřed chatu jde přejít k jinému.
 - **Nastavení krok za krokem**: při prvním spuštění projdeš jazyk, klíče k modelům zdarma (Gemini, OpenRouter, NVIDIA, AIHubMix, Z.ai),
   předplatné, oprávnění agenta, zálohu a zkoušku. Dokud není hotové, připomíná se nad polem zprávy.
 - **Pojistky proti smyčkám** v OpenCode jsou plugin `src/guard/`.

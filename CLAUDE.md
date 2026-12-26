@@ -5,7 +5,7 @@ tierlisty, skills, pojistky proti smyčkám). Agent je OpenCode, směrování mo
 hotový software něco nedělá. Projekt je **alpha** a vyvíjí ho třída společně – pracuj po malých krocích s pull requestem.
 
 **Než začneš:** přečti `README.md`, `CONTRIBUTING.md` a `docs/SCORECARD.md` (co je ověřené a co chybí).
-Jak agent přesně funguje, od Enteru po konec: `docs/agent/00-prehled.md` a 16 kapitol za ním. Po změně kódu spusť
+Jak agent přesně funguje, od Enteru po konec: `docs/agent/00-prehled.md` a 17 kapitol za ním. Po změně kódu spusť
 `node tools/agent-doc.mjs --oprav`; co vypíše jako špatné, je popis, který už neplatí → přepiš ho ve stejném PR.
 
 ## Tvrdá pravidla
@@ -85,6 +85,7 @@ node test/guard-search.mjs && node test/guard-fixes.mjs && node test/browser-que
 node test/omni-async-spawn.js && node test/omni-probe-empty.js  # start OmniRoute nezastaví hlavní proces; model s prázdnou odpovědí není funkční
 node tools/agent-trace/step.mjs . dnes                # vlastní režie jednoho kroku agenta (skutečný OpenCode, falešný model); record.cjs + breakdown.mjs + timeline.mjs = záznam skutečného běhu
 node test/result.js && OPENCODE_BIN=<opencode> node test/app-result.js  # co z chatu vzešlo (src/result.js) → řádek nad polem promptu: Spustit/Otevřít, složka, cesta; CZEK_DCP=0 = testy bez stahování pluginu z npm
+OPENCODE_BIN=<opencode> node test/oc-agents.js && node test/app-agents.js  # Claude Code, Codex a Antigravity v chatu na předplatné uživatele (src/agents, src/guard/agents.mjs), s napodobeninami programů; REAL=1 [MODEL=<id>] node test/oc-agents.js codex = malý úkol pro skutečný program (čerpá plán!); podmínky služeb: docs/agent/17-programy-s-predplatnym.md
 node test/setup.js && OPENCODE_BIN=<opencode> node test/app-setup.js  # nastavení appky krok za krokem (src/setup.js, src/setupGuide.js): samo se otevře, 6 kroků, připomínka nad polem zprávy, dokud není hotovo; v ostatních testech vypnuté, CZEK_SETUP=1 zapne
 node test/tier-view.js && OPENCODE_BIN=<opencode> node test/app-tiers-view.js  # Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí
 node test/quota.js                                    # kniha limitů (src/quota.js): kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam; zálohy ověřeného vedoucího po jedné (CZEK_QUOTA=0, ZDARMA_RACE_ONEBYONE=0 vypnou)

@@ -26,6 +26,7 @@ import { codeModeTools } from './codemode.mjs';
 import { toolGate, dropUnused, dropClaudeRules } from './toolgate.mjs';
 import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
+import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
 import { reviewDue, reviewText, specFiles } from './review.mjs';
 import { isAction, isRisky } from './ask.mjs';
@@ -510,7 +511,13 @@ export const CzekGuard = async (ctx, options) => {
       process.once('exit', () => cm.hub.close());
     }
   }
-  return {
+  // programy s předplatným (Claude Code, Codex, Antigravity; src/agents): jejich kroky v chatu a svolení
+  let agentSaid = () => '';
+  if (process.env.CZEK_AGENTS_URL && process.env.CZEK_AGENTS) {
+    const plug = await loadPluginApi().catch(() => null);
+    if (plug?.tool?.schema) Object.assign(tools, agentTools(plug, { url: process.env.CZEK_AGENTS_URL, key: process.env.CZEK_AGENTS_KEY, names: process.env.CZEK_AGENTS.split(','), saidOf: (id) => agentSaid(id), log: glog }));
+  }
+  const hooks = {
     ...(Object.keys(tools).length ? { tool: tools } : {}),
     // každá otevřená složka má vlastní instanci: velká nebo plná cizích repozitářů → bez snímků (big-dir.cjs)
     config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg, ctx?.directory)) glog('snapshot', `snímky vypnuté, zdržovaly by: ${ctx.directory}`, { dir: ctx.directory }); } catch (e) { glog('snapshot-error', String(e?.message || e), {}); } snaps?.config(cfg); },
@@ -1210,8 +1217,10 @@ export const CzekGuard = async (ctx, options) => {
       guardOf(p.sessionID || event.properties?.sessionID, opts, ctx.directory).fail(p.tool, args, p.state.error);
     },
     'shell.env': async (_input, output) => {
-      for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK_PUTER_CHAT_KEY', 'CZEK_FREE_LLM_ROUTER_KEY']) output.env[name] = '';
+      for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK_PUTER_CHAT_KEY', 'CZEK_FREE_LLM_ROUTER_KEY', 'CZEK_AGENTS_KEY']) output.env[name] = '';
       for (const [k, v] of Object.entries(SHELL_ENV)) if (output.env[k] == null) output.env[k] = v;
     },
   };
+  const agents = wrapAgents(hooks, { snaps, directory: ctx?.directory }); agentSaid = agents.said;
+  return agents.hooks;
 };

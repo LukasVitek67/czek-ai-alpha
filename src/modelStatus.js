@@ -1,7 +1,7 @@
 'use strict';
 
 // Keep global usage logs (including failed probes and race losers) out of chat status.
-function modelStatus() {
+function modelStatus({ label = () => null } = {}) { // label(poskytovatel, model) = jména programů s předplatným (src/agents)
   const completed = new Map();
   function remember(sid, answer) {
     completed.delete(sid);
@@ -29,6 +29,7 @@ function modelStatus() {
   function direct(key, since) {
     if (!key || /^(zdarma|opencode-omniroute)\//.test(key)) return null;
     const [provider, ...name] = key.split('/');
+    const own = label(provider, name.join('/')); if (own) return { ...own, since };
     return { model: name.join('/'), providerName: provider === 'opencode' ? 'OpenCode' : provider, since };
   }
   function read(sid, s, races, proxy) {

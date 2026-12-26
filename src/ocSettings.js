@@ -186,6 +186,48 @@ function page(T) {
     clearTimeout(accTimer); accTimer = 0;
     if (root && section === 'keys') draw();
   };
+  // Claude Code, Codex a Antigravity: oficiální programy z počítače, práce jde na jejich plán (src/agents)
+  let agents = null, agTimer = 0;
+  const loadAgents = async (op = 'agents', arg) => {
+    const r = await ask(op, arg); if (r?.list) agents = r; else if (r?.error) message = T.failed + r.error;
+    clearTimeout(agTimer); agTimer = 0; if (root && (section === 'keys' || section === 'usage')) draw();
+  };
+  const planLeft = (a) => (a.limits || []).filter((l) => typeof l.used === 'number');
+  const windowName = (l) => (l.id === 'seven_day' ? tx('week', 'týden') : l.id === 'five_hour' ? tx('5 hours', '5 hodin') : tx('limit', 'limit'));
+  function agentRows() {
+    if (!agents) { loadAgents(); return [el('p', { 'data-lead': '' }, T.loading)]; }
+    if (agents.list.some((a) => a.waiting) && !agTimer) agTimer = setTimeout(() => { agTimer = 0; if (root && section === 'keys') loadAgents(); }, 2500);
+    return agents.list.map((a) => {
+      const names = a.models.slice(0, 4).join(', ') + (a.models.length > 4 ? '…' : ''), low = planLeft(a).filter((l) => l.used >= 0.9).sort((x, y) => y.used - x.used)[0];
+      const note = a.waiting ? tx('Finish signing in on the page that opened in your browser.', 'Dokonči přihlášení na stránce, která se otevřela v prohlížeči.')
+        : a.state === 'missing' ? tx(`Not on this computer yet. Works with: ${a.plans}.`, `V tomhle počítači zatím není. Funguje s plánem: ${a.plans}.`)
+          : a.state === 'out' ? tx(`Installed, not signed in. Works with: ${a.plans}.`, `Nainstalovaný, nepřihlášený. Funguje s plánem: ${a.plans}.`)
+            : a.state === 'api' ? tx('Set to paid API billing. czek-ai will not send it any work until you sign in with your plan.', 'Je nastavený na placené API. czek-ai mu nepošle žádnou práci, dokud se nepřihlásíš svým plánem.')
+              : a.state === 'error' ? tx('Did not respond: ', 'Neodpověděl: ') + a.why
+                : a.plan + '. ' + names + (low ? tx(`. Only ${Math.round(100 * (1 - low.used))}% of the ${windowName(low)} limit left.`, `. Z limitu na ${windowName(low)} zbývá jen ${Math.round(100 * (1 - low.used))} %.`) : a.on ? tx('. Pick them beside the chat box.', '. Vybereš je u zprávy.') : '.');
+      const control = a.waiting ? button(tx('Cancel', 'Zrušit'), () => loadAgents('agentCancel', a.id))
+        : a.state === 'missing' ? el('div', { 'data-keyline': '' }, button(tx('Download page', 'Stránka ke stažení'), () => loadAgents('agentInstall', a.id)), button(tx('Check again', 'Zkusit znovu'), () => loadAgents('agents', 'again')))
+          : a.state === 'in' ? toggle(a.name, a.on, (on) => loadAgents(on ? 'agentOn' : 'agentOff', a.id))
+            : a.state === 'error' ? button(tx('Check again', 'Zkusit znovu'), () => loadAgents('agents', 'again')) : button(tx('Sign in', 'Přihlásit'), () => loadAgents('agentLogin', a.id));
+      const r = row(a.name, note, control); r.setAttribute('data-agent', a.id);
+      if (a.state === 'in' && a.on) r.querySelector('b').append(el('span', { 'data-ok': '', title: tx('On', 'Zapnuto') }));
+      return r;
+    });
+  }
+  /** Využití: kolik zbývá z plánu zapnutých programů. */
+  function planRows(when) {
+    if (!agents) { loadAgents(); return []; }
+    const on = agents.list.filter((a) => a.on && a.state === 'in'); if (!on.length) return [];
+    return [el('h2', {}, tx('Your plans', 'Tvoje předplatné')), ...on.map((a) => {
+      const r = row(a.name, a.plan, null), box = r.querySelector('[data-text]'), list = planLeft(a); r.setAttribute('data-plan', a.id);
+      if (!list.length) box.append(el('p', { 'data-left': '' }, tx('It reports its limit with the first answer.', 'Kolik zbývá, řekne až s první odpovědí.')));
+      for (const l of list) {
+        const left = Math.max(0, 1 - l.used), words = `${l.group ? l.group.replace(/ models$/i, '') + ', ' + windowName(l) : windowName(l).replace(/^./, (c) => c.toUpperCase())}: ${tx(`${Math.round(left * 100)}% left`, `zbývá ${Math.round(left * 100)} %`)}${l.resetsAt ? tx(', resets ', ', obnoví se ') + when(l.resetsAt) : ''}`;
+        const bar = el('span', { 'data-fuel': left < 0.15 ? 'low' : '', role: 'img', 'aria-label': words }, el('i')); bar.firstChild.style.width = Math.max(2, Math.round(left * 100)) + '%'; box.append(el('p', { 'data-left': '' }, words), bar);
+      }
+      return r;
+    })];
+  }
   function accountRows() {
     if (!accounts) { loadAccounts(); return [el('p', { 'data-lead': '' }, T.loading)]; }
     if (!accounts.list.length) return [el('p', { 'data-lead': '' }, tx('Sign-in is available once the chat is running.', 'Přihlášení půjde, jakmile poběží chat.')), button(tx('Try again', 'Zkusit znovu'), () => loadAccounts())];
@@ -313,7 +355,7 @@ function page(T) {
     };
     const used = new Set(usage.rows.map((r) => r.id)), idle = Object.entries(usage.left || {}).filter(([id]) => !used.has(id));
     return [
-      tierBox, el('h2', {}, tx('Providers today', 'Poskytovatelé dnes')),
+      tierBox, ...planRows(when), el('h2', {}, tx('Providers today', 'Poskytovatelé dnes')),
       el('p', { 'data-lead': '' }, usage.rows.length
         ? tx('Today: ', 'Dnes: ') + count(usage) + ', ' + tokens(usage.tokens) + tx('. The other attempts lost the race or were refused.', '. Ostatní pokusy prohrály závod, nebo je služba odmítla.')
         : tx('Nothing sent today yet.', 'Dnes zatím nic neodešlo.')),
@@ -364,7 +406,10 @@ function page(T) {
     search.oninput=()=>{filter=search.value;update();};
     update();
     return [el('h2', {}, tx('Subscriptions you already have', 'Předplatné, které už máš')),
-      el('p', { 'data-lead': '' }, tx('Strongest models. You sign in on the service\'s own page; czek-ai never sees your password and usage counts against your plan.', 'Nejsilnější modely. Přihlásíš se přímo na stránce služby, czek-ai heslo nevidí a dotazy jdou z tvého předplatného.')),
+      el('p', { 'data-lead': '' }, tx('The official programs work right in the chat and use the limits of your plan, not the paid API. They do the work themselves, with the same permissions as other models. You sign in on the service\'s own page.', 'Oficiální programy pracují přímo v chatu a čerpají limity tvého plánu, ne placené API. Práci dělají samy a platí pro ně stejná oprávnění jako pro ostatní modely. Přihlásíš se na stránce služby.')),
+      ...agentRows(),
+      el('h2', {}, tx('Models signed in through OpenCode', 'Modely přihlášené přes OpenCode')),
+      el('p', { 'data-lead': '' }, tx('Here the plan only supplies the model, the work is done by the czek-ai agent.', 'Tady plán dodá jen model, práci dělá agent czek-ai.')),
       ...accountRows(),
       el('h2', {}, tx('Free keys', 'Klíče zdarma')),
       el('p',{'data-lead':''},T.providersD),
@@ -623,7 +668,7 @@ function page(T) {
 
   function close() {
     if (root) ask('settingsOpen', false);
-    root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0;
+    root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; agents = null; clearTimeout(agTimer); agTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0;
     clearTimeout(polling); polling = 0;
     document.querySelector('form [contenteditable=true]')?.focus();
   }

@@ -29,7 +29,7 @@ function createPanel(app) {
   const setupQuiet = () => !!process.env.ZDARMA_HIDDEN && process.env.CZEK_SETUP !== '1'; // testy ostatních částí appky
   const sawAccounts = (r) => { account = r?.ready ? r.list.some((a) => a.connected) : null; return r; };
   function setupState() {
-    const s = S(), t = app.I18N.t, st = SETUP.status(s, { bad: app.badKeys?.().ids || [], account: account === true });
+    const s = S(), t = app.I18N.t, st = SETUP.status(s, { bad: app.badKeys?.().ids || [], account: account === true || !!app.agents?.anyOn() });
     if (account === null && app.accounts) { account = false; app.accounts.state().then(sawAccounts, () => { account = null; }); }
     return { steps: st.steps, done: st.done, total: st.total, finished: st.finished, keyCount: st.keys, enough: st.enough, at: setupAt,
       auto: !s.setup?.seen && !st.finished && !setupQuiet(), remind: !st.finished && !remindMuted && !setupQuiet(), lang: app.I18N.lang, look: s.colorScheme || 'system',
@@ -324,6 +324,12 @@ function createPanel(app) {
         if (r.ok) { SETUP.confirm(S(), 'test'); app.saveSettings(); }
         return { ok: !!r.ok, text: r.ok ? app.I18N.t('wiz.smokeOk', { model: r.model, s: (r.ms / 1000).toFixed(1) }) : app.I18N.t('wiz.smokeBad', { err: r.error || '' }) };
       }
+      // programy s předplatným (src/agents): přihlašuje a účtuje je jejich vlastní oficiální program
+      if (op === 'agents') return app.agents ? await app.agents.state(arg === 'again') : { list: [] };
+      if (op === 'agentOn' || op === 'agentOff') { await app.agents.toggle(String(arg), op === 'agentOn'); return await app.agents.state(); }
+      if (op === 'agentLogin') { app.agents.login(String(arg)); return await app.agents.state(); }
+      if (op === 'agentCancel') { app.agents.cancelLogin(String(arg)); return await app.agents.state(); }
+      if (op === 'agentInstall') { app.openInstall(String(arg)); return await app.agents.state(); }
       if (op === 'accounts') return app.accounts ? sawAccounts(await app.accounts.state()) : { ready: false, list: [] };
       if (op === 'accountLogin') { await app.accounts.login(String(arg)); return sawAccounts(await app.accounts.state()); }
       if (op === 'accountCode') { await app.accounts.submit(String(arg?.id), arg?.code); return sawAccounts(await app.accounts.state()); }

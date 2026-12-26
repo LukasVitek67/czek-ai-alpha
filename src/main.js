@@ -1,5 +1,6 @@
 'use strict';
 for (const s of [process.stdout, process.stderr]) s?.on?.('error', (e) => { if (e?.code !== 'EPIPE') throw e; });
+require('./agents/proc'); // první: zapamatuje si prostředí od systému, než do něj appka přidá klíče svých poskytovatelů
 const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, nativeTheme, Menu, session, Notification, powerMonitor } = require('electron');
 // Webový most pro VS Code (src/webBridge.js): stejné obsluhy IPC jako okno OpenCode, volané přes HTTP s falešnou událostí.
 const { BRIDGE_SENDER } = require('./webBridge');
@@ -409,7 +410,7 @@ const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139; // env jen pro te
 // s 1–3 klíči zůstávají 2 kvůli šetření kvót. Ruční hodnota settings.raceN má vždy přednost.
 const raceN = () => (settings.race === false ? 0 : Math.min(4, Math.max(2, Number(settings.raceN) || (WIZARD.keyed(settings) >= 4 ? 3 : 2))));
 let raceProxy = null;
-const chatModels = require('./modelStatus')();
+const chatModels = require('./modelStatus')({ label: (p, id) => agents.label(p, id) });
 const tierViews = require('./tierView');
 let tierHist = null; // kdo v tieru odpovídal (Využití → Tiery)
 const tierLog = () => (tierHist ||= tierViews.tierHistory({ file: path.join(DATA(), 'tier-history.json') }));
@@ -1602,12 +1603,19 @@ function manualOnlySkills() {
   return skills.manualOnly().filter((n) => !ours.has(n));
 }
 
+// Programy s předplatným (Claude Code, Codex, Antigravity) v nabídce modelů: src/agents
+const agents = require('./agents').createAgents({
+  settings: () => settings, save: () => saveSettings(), file: () => path.join(app.getPath('userData'), 'agents.json'), lang: () => I18N.lang, log: (...a) => logLine(...a),
+  changed: () => { refreshOpencodeModels(true).catch((e) => logLine('[programy] obnova modelů', e.message)); }, // restart okna až v klidu a po zavření nastavení
+});
+
 async function syncOpencodeConfig(so = {}) {
   const local = await localStrata.provider();
   if (local) process.env[STRATA_KEY_ENV] = local.key;
   else delete process.env[STRATA_KEY_ENV];
   const localProvider = local?.config;
-  const connectedProviders = chatProviders.configure(settings);
+  await agents.listen().catch((e) => logLine('[programy] server nenaběhl:', e.message));
+  const connectedProviders = { ...chatProviders.configure(settings), ...agents.configure() };
   // stejné s OmniRoute i bez něj (dřív záložní režim postup práce, caveman a výběr skills ztratil)
   const common = {
     todo: settings.ocTodo === true,
@@ -3351,6 +3359,7 @@ const panel = require('./panelMain').createPanel({
     openUrl: (u) => (process.env.ZDARMA_HIDDEN ? null : shell.openExternal(u)), // testy: žádná okna
     onChange: (e) => { if (!e.error) refreshOpencodeModels(true).catch((err) => logLine('[účty] obnova modelů', err.message)); }, // nové modely do nabídky (restart až v klidu)
   }),
+  agents, openInstall: (id) => { const u = agents.installUrl(id); if (u && !process.env.ZDARMA_HIDDEN) shell.openExternal(u); },
   freellmStatus: () => freellmGateway.status({ userData: app.getPath('userData'), appPath: app.getAppPath(), offline: !!process.env.ZDARMA_SKIP_NET }),
   freellmStart: () => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }),
   freellmStop: () => freellmGateway.stop((m) => logLine(m)),
@@ -4420,7 +4429,7 @@ app.on('second-instance', (_e, argv) => {
   }, 0);
 });
 
-app.on('will-quit', () => { try { webBridge?.close(); } catch {} try { designCanvas?.close(); } catch {} try { freellmGateway.stop((m) => logLine(m)); } catch {} omniInstall.abort?.abort(); ocEvAbort?.abort(); ocServer.stop(); stopOmni(); });
+app.on('will-quit', () => { try { agents.stop(); } catch {} try { webBridge?.close(); } catch {} try { designCanvas?.close(); } catch {} try { freellmGateway.stop((m) => logLine(m)); } catch {} omniInstall.abort?.abort(); ocEvAbort?.abort(); ocServer.stop(); stopOmni(); });
 // Proč Zdarma skončila: 8. 11. 0.12.11 po 50 s zmizela a log neřekl nic (zavřené okno? pád?).
 let quitting = false;
 app.on('before-quit', () => { quitting = true; try { folderTrust.adopt(); } catch {} usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });
@@ -4560,6 +4569,7 @@ app.whenReady().then(async () => {
   // hned vedle úvodního okna, ať student mezitím založí účty a vloží klíče (ověření klíče OmniRoute nepotřebuje).
   if (omniReady) openWizardIfNeeded('(během instalace OmniRoute)');
   await (omniReady && Promise.race([omniReady, earlyStart])); // instalace OmniRoute (jen když chyběl); po ní OpenCode rovnou s OmniRoute, nebo hned po „Začít hned“
+  setTimeout(() => { if (agents.anyOn()) agents.refresh().catch(() => {}); }, 30000).unref?.(); // nové modely a plán programů s předplatným
   await startDesign(); // před OpenCode: CZEK_DESIGN_URL pro nástroj design v guardu
   await openMain();
   // Dál pokračuje průvodce v okně chatu (src/setupGuide.js, otevře se sám). Okno s klíči z doby instalace se zavře, pokud v něm není

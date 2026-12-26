@@ -31,6 +31,7 @@ Po změně kódu ukáže přesně ty odstavce, které je potřeba přepsat. Kotv
 | `14-omniroute-jadro.md` | cesta dotazu uvnitř OmniRoute až k poskytovateli |
 | `15-poskytovatele-a-zaloha.md` | poskytovatelé, klíče, záložní cesta bez OmniRoute |
 | `16-zaznamy-a-monitor.md` | co se zaznamenává, kde to je a jak z toho složit jeden krok |
+| `17-programy-s-predplatnym.md` | Claude Code, Codex a Antigravity v chatu na předplatné uživatele: podmínky, cesta zprávy, pasti |
 
 ## Procesy a adresy
 

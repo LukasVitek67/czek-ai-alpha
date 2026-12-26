@@ -16,7 +16,7 @@ function page(en) {
 
   const NAME = { look: L('Language and look', 'Jazyk a vzhled'), keys: L('Free models', 'Modely zdarma'), plans: L('Your subscriptions', 'Tvoje předplatné'), agent: L('How the agent works', 'Jak má agent pracovat'), sync: L('Backup', 'Záloha'), test: L('Try it out', 'Zkouška') };
   const SHORT = { look: L('language and look', 'jazyk a vzhled'), keys: L('keys for free models', 'klíče k modelům zdarma'), plans: L('subscriptions', 'předplatné'), agent: L('agent permissions', 'oprávnění agenta'), sync: L('backup', 'zálohu'), test: L('a trial question', 'zkoušku') };
-  let info = null, state = null, accounts = null, root = null, at = null, openKey = null, note = null, smoke = null, timer = 0;
+  let info = null, state = null, accounts = null, programs = null, root = null, at = null, openKey = null, note = null, smoke = null, timer = 0;
   const step = (id) => info.steps.find((s) => s.id === id), index = () => info.steps.findIndex((s) => s.id === at);
   const reload = async (first) => { const [i, s] = await Promise.all(first ? [sure('setup'), sure('get')] : [ask('setup'), ask('get')]); if (i && !i.error) info = i; if (s && !s.error) state = s; };
 
@@ -52,12 +52,14 @@ function page(en) {
       };
     },
     plans: () => {
-      const list = accounts?.list || [], on = list.some((a) => a.connected);
+      const list = accounts?.list || [], progs = programs?.list || [], on = list.some((a) => a.connected) || progs.some((a) => a.on);
+      const prog = (a) => el('div', { 'data-item': true, 'data-agent': a.id }, el('div', {}, el('b', {}, a.name), el('p', {}, a.waiting ? L('Finish signing in in your browser.', 'Dokonči přihlášení v prohlížeči.') : a.state === 'in' ? a.plan + ' · ' + a.models.slice(0, 3).join(', ') : a.state === 'missing' ? L(`Not on this computer yet · ${a.plans}`, `V počítači zatím není · ${a.plans}`) : a.state === 'api' ? L('Set to paid API, sign in with your plan', 'Nastavený na placené API, přihlas se plánem') : a.plans)),
+        a.waiting ? btn(L('Cancel', 'Zrušit'), () => loadPrograms('agentCancel', a.id)) : a.state === 'in' ? toggle(a.name, a.on, () => loadPrograms(a.on ? 'agentOff' : 'agentOn', a.id)) : a.state === 'missing' ? btn(L('Download page', 'Stránka ke stažení'), () => loadPrograms('agentInstall', a.id)) : btn(L('Sign in', 'Přihlásit'), () => loadPrograms('agentLogin', a.id)));
       return {
-        lead: L('Do you pay for one of these? Sign in and its strongest models appear in the chat. You sign in on the service\'s own page, czek-ai never sees your password.', 'Platíš si něco z toho? Přihlas se a nejsilnější modely budou přímo v chatu. Přihlášení proběhne na stránce služby, czek-ai heslo nevidí.'),
-        body: !accounts ? [el('p', { 'data-dim': true }, L('Loading…', 'Načítám…'))] : !list.length ? [el('p', { 'data-dim': true }, L('Sign-in is available once the chat is running.', 'Přihlášení půjde, jakmile poběží chat.')), btn(L('Try again', 'Zkusit znovu'), loadAccounts)]
+        lead: L('Do you pay for one of these? Switch it on and pick it right in the chat. It uses the limits of your plan, not the paid API. You sign in on the service\'s own page.', 'Platíš si něco z toho? Zapni to a vybereš si to přímo v chatu. Čerpá limity tvého plánu, ne placené API. Přihlášení proběhne na stránce služby.'),
+        body: [el('div', { 'data-list': true }, progs.length ? progs.map(prog) : el('p', { 'data-dim': true }, L('Loading…', 'Načítám…'))), el('h2', {}, L('Models signed in through OpenCode', 'Modely přihlášené přes OpenCode')), ...(!accounts ? [el('p', { 'data-dim': true }, L('Loading…', 'Načítám…'))] : !list.length ? [el('p', { 'data-dim': true }, L('Sign-in is available once the chat is running.', 'Přihlášení půjde, jakmile poběží chat.')), btn(L('Try again', 'Zkusit znovu'), loadAccounts)]
           : [el('div', { 'data-list': true }, list.map((a) => el('div', { 'data-item': true }, el('div', {}, el('b', {}, a.name), el('p', {}, a.waiting ? a.waiting.text || L('Finish signing in in your browser.', 'Dokonči přihlášení v prohlížeči.') : a.error ? L('Sign-in failed: ', 'Přihlášení se nepovedlo: ') + a.error : a.plan[en ? 1 : 0] + ' · ' + a.show)),
-            a.connected ? el('span', { 'data-good': true }, L('Signed in', 'Přihlášeno')) : a.waiting ? btn(L('Cancel', 'Zrušit'), () => loadAccounts('accountCancel')) : btn(L('Sign in', 'Přihlásit'), () => loadAccounts('accountLogin', a.id)))))],
+            a.connected ? el('span', { 'data-good': true }, L('Signed in', 'Přihlášeno')) : a.waiting ? btn(L('Cancel', 'Zrušit'), () => loadAccounts('accountCancel')) : btn(L('Sign in', 'Přihlásit'), () => loadAccounts('accountLogin', a.id)))))])],
         next: ['confirm', on ? L('Continue', 'Pokračovat') : L('I have none, continue', 'Nic z toho nemám, pokračovat')],
       };
     },
@@ -131,6 +133,8 @@ function page(en) {
       el('ol', {}, k.how.map((x) => el('li', {}, x))),
       el('div', { 'data-line': true }, btn(L('Open the page', 'Otevřít stránku'), () => ask('keyUrl', k.id)), input, btn(L('Save and check', 'Uložit a ověřit'), save, { 'data-main': true })), say));
   }
+  let progTimer = 0;
+  async function loadPrograms(op = 'agents', arg) { const r = await ask(op, arg); if (r?.list) programs = r; clearTimeout(progTimer); if (root && at === 'plans' && programs?.list.some((a) => a.waiting)) progTimer = setTimeout(() => loadPrograms(), 2500); if (at === 'plans') draw(); }
   async function loadAccounts(op = 'accounts', arg) { const r = await ask(op, arg); accounts = r && r.list ? r : { list: accounts?.list || [], error: r?.error }; clearTimeout(timer); if (root && at === 'plans' && accounts.list.some((a) => a.waiting)) timer = setTimeout(() => loadAccounts(), 2500); await reload(); if (at === 'plans') draw(); }
   async function runTest() { smoke = { busy: true }; draw(); const r = await ask('setupTest'); smoke = { ok: !!r?.ok, text: r?.text || r?.error || '' }; await reload(); if (at === 'test') draw(); }
   function type(text) {
@@ -138,7 +142,7 @@ function page(en) {
   }
 
   // ---------------------------------------------------------------- okno
-  const go = (id) => { at = id; note = null; openKey = null; ask('setupAt', id); if (id === 'plans' && !accounts) loadAccounts(); draw(); const m = root.querySelector('[data-sg-main]'); m.scrollTop = 0; m.querySelector('h1')?.focus({ preventScroll: true }); };
+  const go = (id) => { at = id; note = null; openKey = null; ask('setupAt', id); if (id === 'plans') { if (!accounts) loadAccounts(); if (!programs) loadPrograms(); } draw(); const m = root.querySelector('[data-sg-main]'); m.scrollTop = 0; m.querySelector('h1')?.focus({ preventScroll: true }); };
   /** Další nedokončený krok za tímhle, jinak první nedokončený, jinak konec. */
   const after = () => { const i = index(), rest = [...info.steps.slice(i + 1), ...info.steps.slice(0, i)]; return rest.find((s) => !s.done)?.id || 'done'; };
   const onward = () => go(info.finished ? 'done' : info.steps[index() + 1]?.id || after());
@@ -153,7 +157,7 @@ function page(en) {
     root.querySelector('[data-sg-foot]').replaceChildren(...[back, el('span'), p.next ? btn(p.next[1], () => next(p.next[0]), { 'data-main': true, 'data-sg-next': true }) : btn(L('Skip for now', 'Teď přeskočit'), onward, { 'data-sg-skip': true })].filter(Boolean));
     main.scrollTop = top; if (key) root.querySelector(`[data-keyhead="${key}"]`)?.focus({ preventScroll: true });
   }
-  function close() { clearTimeout(timer); root?.remove(); root = null; at = null; accounts = null; smoke = null; ask('setupAt', null); ask('settingsOpen', false); refresh(); document.querySelector('form [contenteditable=true]')?.focus(); }
+  function close() { clearTimeout(timer); root?.remove(); root = null; at = null; accounts = null; programs = null; clearTimeout(progTimer); smoke = null; ask('setupAt', null); ask('settingsOpen', false); refresh(); document.querySelector('form [contenteditable=true]')?.focus(); }
   let opening = false;
   async function open(id) {
     if (root || opening) return;

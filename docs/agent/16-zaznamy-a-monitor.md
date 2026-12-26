@@ -80,7 +80,7 @@ Když `JSON.stringify` selže (cyklická data), zapíše se `data: String(data)`
 
 ### 2.3 Zdroje a kinds
 
-Události OpenCode přicházejí přes `ocEvent(ev)` (volá smyčka `startOcEvents`, `src/main.js:3873` «if (fullLog) fullLog.ocEvent(obj)»; pro `directory` jinou než `global` se do `data` přidá `dir`). Podle `payload.type`:
+Události OpenCode přicházejí přes `ocEvent(ev)` (volá smyčka `startOcEvents`, `src/main.js:3882` «if (fullLog) fullLog.ocEvent(obj)»; pro `directory` jinou než `global` se do `data` přidá `dir`). Podle `payload.type`:
 
 | `payload.type` | Zacházení | kind | src |
 |---|---|---|---|
@@ -395,7 +395,7 @@ Kinds podle volání `glog` v `src/guard/index.mjs` (podmínky popisují kapitol
 | `retry-abort`, `retry-abort-error` | zastavení opakování / zastavení relace selhalo |
 | `continue`, `continue-skip`, `continue-error` | automatické pokračování (`why` určuje důvod) |
 | `loop-stop` | opakované volání i po zablokování |
-| `ralph-start`, `ralph-round`, `ralph-cancel`, `ralph-done`, `ralph-ask`, `ralph-max`, `ralph-skip` | smyčka `/ralph`; poslední čtyři píše `src/guard/index.mjs:303` «const end = (kind, msg) => { ralph.delete(id); glog(kind» |
+| `ralph-start`, `ralph-round`, `ralph-cancel`, `ralph-done`, `ralph-ask`, `ralph-max`, `ralph-skip` | smyčka `/ralph`; poslední čtyři píše `src/guard/index.mjs:304` «const end = (kind, msg) => { ralph.delete(id); glog(kind» |
 | `rate-limit`, `overflow` | dočasný limit poskytovatele / přetečení kontextu |
 | `compact`, `compact-skip`, `compact-error`, `compaction-guard` | zkrácení kontextu |
 | `keep-request`, `keep-request-error` | vrácení zadání po zkrácení |
@@ -411,7 +411,7 @@ Kinds podle volání `glog` v `src/guard/index.mjs` (podmínky popisují kapitol
 | `desktop-<druh>`, `desktop-build` | upozornění k desktopové appce |
 | `foot-year` | zastaralý rok v patičce |
 | `webcheck`, `webcheck-stop`, `webcheck-error`, `game-inline` | kontrola hotového webu |
-| `tool-fail` | `src/guard/index.mjs:1206` «glog('tool-fail',»; `args`, `error` |
+| `tool-fail` | `src/guard/index.mjs:1209` «glog('tool-fail',»; `args`, `error` |
 
 Monitor čte z `guard.jsonl` jen kinds z `GUARD_KINDS` (4.5); úplný log (`fullLog.follow`) čte všechny.
 
@@ -433,7 +433,7 @@ V `src/` nikdo nevolá `Usage.snapshot`, `project` ani `allProjects`; soubory ap
 - `m.lastError` = `{ kind, message (200 znaků) }` nebo `null` při úspěchu;
 - `recordProject` (klíč = složka bez lomítek, malá písmena, `projKey`).
 
-`scheduleSave()` odloží zápis o 2 000 ms (`setTimeout`); `flush()` zapíše oba soubory (`JSON.stringify`, bez odsazení). Při `before-quit` se volá `src/main.js:4403` «usageTracker?.flush();».
+`scheduleSave()` odloží zápis o 2 000 ms (`setTimeout`); `flush()` zapíše oba soubory (`JSON.stringify`, bez odsazení). Při `before-quit` se volá `src/main.js:4412` «usageTracker?.flush();».
 
 Při prvním spuštění po migraci se `usage.json`, `usage-projects.json` a `sessions` kopírují ze staré složky `%APPDATA%\Zdarma` (`src/main.js:344` «'usage.json', 'usage-projects.json', 'sessions'»), když v nové neexistují.
 
@@ -458,10 +458,10 @@ Ze snímku monitoru se předpona `z-` u poskytovatele odstraní a berou se jen p
 
 Nahoře ve Využití je karta každého tieru: minulý → aktuální → další model, pod nimi proužek všech modelů v pořadí. Kliknutí rozbalí celý seznam: nejdřív kdo teď může odpovídat, pak záloha přímo v OpenCode, nakonec kdo teď nejde a proč.
 
-- `tierSnapshot()` (`src/main.js:3247` «async function tierSnapshot() {») skládá data jen z paměti appky: pořadí `omni.arrange(baseLists)`, pauzy OmniRoute, `raceProxy.voice`, běžící závody. V záložním režimu `tiers.order`. Okno se ptá po 2 s (`src/ocSettings.js:256` «async function loadTiers() {»), jen když je oddíl vidět, a překreslí jen změnu.
+- `tierSnapshot()` (`src/main.js:3248` «async function tierSnapshot() {») skládá data jen z paměti appky: pořadí `omni.arrange(baseLists)`, pauzy OmniRoute, `raceProxy.voice`, běžící závody. V záložním režimu `tiers.order`. Okno se ptá po 2 s (`src/ocSettings.js:256` «async function loadTiers() {»), jen když je oddíl vidět, a překreslí jen změnu.
 - `tierHistory` (`src/tierView.js:19` «function tierHistory({ file = null, delay = 2000 } = {}) {»): kdo v tieru odpovídal, 12 posledních střídání na tier, soubor `tier-history.json`. Plní ho hotová volání závodu (jen `agent`, stav 2xx, combo `zdarma-*`), záložní proxy a volné modely OpenCode (`zen-tier` z guardu). Prázdná historie se doplní ze záznamu volání za poslední dva dny (`seed`). `left` = proč předchozí skončil: `limit`, `big`, `gone`, `error`, `slow`, `turn` (jiný byl rychlejší).
 - Aktuální = vítěz běžícího závodu, jinak na koho se čeká, jinak kdo odpověděl naposledy. Další = první z `raceCandidates` po řazení `raceProxy.front` (`src/race.js:1683` «front: (list, last = null) => {»), který není aktuální; u rozpoznaného oboru úlohy může závod začít jiným.
-- Kdo vede: `zenFirst(tier)` (`src/main.js:3288` «function zenFirst(tier, all = false) {») pro `max`, `high` a `auto` vrátí volné modely přímo v OpenCode, které mají v `src/model-evidence.json` dokončené skutečné úlohy, seřazené podle počtu kroků. Guard (`src/guard/zen-tiers.mjs`) jim dá zprávu; po chybě pokračuje na tieru závodem a model má pauzu 2 minuty, po vyčerpaném limitu 30. Zpráva s obrázkem jde vždy závodem. `CZEK_ZEN_FIRST=0` vypne. Měřeno 26. 12. 2026 na stejném úkolu: závod Max se do 240 s nevešel (28 z 29 testů), DeepSeek V4.1 Flash 61 s a 29 z 29, Hy4 Flash 119 s a 29 z 29 (`test/app-zen-first.js`, `test/zen-first.mjs`).
+- Kdo vede: `zenFirst(tier)` (`src/main.js:3297` «function zenFirst(tier, all = false) {») pro `max`, `high` a `auto` vrátí volné modely přímo v OpenCode, které mají v `src/model-evidence.json` dokončené skutečné úlohy, seřazené podle počtu kroků. Guard (`src/guard/zen-tiers.mjs`) jim dá zprávu; po chybě pokračuje na tieru závodem a model má pauzu 2 minuty, po vyčerpaném limitu 30. Zpráva s obrázkem jde vždy závodem. `CZEK_ZEN_FIRST=0` vypne. Měřeno 26. 12. 2026 na stejném úkolu: závod Max se do 240 s nevešel (28 z 29 testů), DeepSeek V4.1 Flash 61 s a 29 z 29, Hy4 Flash 119 s a 29 z 29 (`test/app-zen-first.js`, `test/zen-first.mjs`).
 - `pace` a `weak`: tři kroky tieru po sobě za 6 minut bez prvního slova do 15 s → `gatewayReady` vrátí `false` a příští zprávu vezme volný model přímo v OpenCode (jen se zapnutým `ocBuiltinFree`). Podmínky OpenCode dovolují jeho volné modely jen v OpenCode, proto nejdou přes závod.
 
 ## 6a. Diagnostické soubory záložní proxy (`diagnostics/`)
@@ -469,11 +469,11 @@ Nahoře ve Využití je karta každého tieru: minulý → aktuální → dalš�
 Nezávisí na úplném logu a klíče nemaskuje.
 
 - `requests.jsonl`: jeden řádek na požadavek záložní proxy: `{ at, requested, via, combo?, project, msgs (počet), estTok, maxTokensReq, tools (počet), attempts[], ok, status?, error?, model, ms }`. Nad 8 MiB se před zápisem přejmenuje na `.1` (`src/diagnostics.js:9` «const MAX_TRACE_BYTES = 8 * 1024 * 1024;»).
-- `live.jsonl`: `{ t, src, kind, … }` (rotace nad 20 MiB, `src/main.js:100` «diag.jsonlWriter(LIVE_FILE(), 20 * 1024 * 1024)»). `src: 'proxy'`: `req` (počet zpráv, odhad tokenů, poslední zpráva do 400 znaků) a `res`. `src: 'omni'`, `kind: 'chain'`: pokusy uvnitř OmniRoute podle correlation ID, dotaz 1500 ms po odpovědi. `src: 'oc'`: píše ho smyčka událostí OpenCode vždy, když běží (`src/main.js:3838` «const summarize = diag.opencodeEventSummarizer((r) => liveWrite(r));»): `status`, `session-error` (600), `compacted`, `step` (model, ms, tokeny, finish), `tool` (input 600, output 800), `user` a `say` (1500), `compaction`, `permission` (400). Zapsané díly si pamatuje v množině, kterou nad 20 000 smaže.
+- `live.jsonl`: `{ t, src, kind, … }` (rotace nad 20 MiB, `src/main.js:100` «diag.jsonlWriter(LIVE_FILE(), 20 * 1024 * 1024)»). `src: 'proxy'`: `req` (počet zpráv, odhad tokenů, poslední zpráva do 400 znaků) a `res`. `src: 'omni'`, `kind: 'chain'`: pokusy uvnitř OmniRoute podle correlation ID, dotaz 1500 ms po odpovědi. `src: 'oc'`: píše ho smyčka událostí OpenCode vždy, když běží (`src/main.js:3847` «const summarize = diag.opencodeEventSummarizer((r) => liveWrite(r));»): `status`, `session-error` (600), `compacted`, `step` (model, ms, tokeny, finish), `tool` (input 600, output 800), `user` a `say` (1500), `compaction`, `permission` (400). Zapsané díly si pamatuje v množině, kterou nad 20 000 smaže.
 - `full.jsonl`: celé `messages`, parametry, jména nástrojů a odpověď (`out`) nebo chyba každého požadavku záložní proxy (rotace nad 60 MiB, `src/main.js:101` «diag.jsonlWriter(FULL_FILE(), 60 * 1024 * 1024)»; `src/proxy.js:343` «const cap = (rec) => { if (!capture) return;»).
 - `endpoint.json`: `{ version, pid, at, proxy, diag, live, full, requests, files }`.
 
-Záložní proxy na `127.0.0.1` vydává přes GET `/zdarma/diag`, `/zdarma/live`, `/zdarma/full`, `/zdarma/requests` (parametr `n` omezený na 1–2000; bez něj 200, 5, 100). Požadavek s hlavičkou `Origin` odmítne kódem 403. Export z Nastavení → Diagnostika uloží výsledek `diagData` na plochu jako `czek-ai-diagnostika-<čas>.json` (`src/main.js:3961` «ipcMain.handle('diag:export'»); obsahuje statistiky, posledních 200 záznamů `requests`, pokusy OmniRoute, rozbor relací z `opencode.db`, 150 řádků `zdarma.log` a 80 chyb z `app.log` OmniRoute.
+Záložní proxy na `127.0.0.1` vydává přes GET `/zdarma/diag`, `/zdarma/live`, `/zdarma/full`, `/zdarma/requests` (parametr `n` omezený na 1–2000; bez něj 200, 5, 100). Požadavek s hlavičkou `Origin` odmítne kódem 403. Export z Nastavení → Diagnostika uloží výsledek `diagData` na plochu jako `czek-ai-diagnostika-<čas>.json` (`src/main.js:3970` «ipcMain.handle('diag:export'»); obsahuje statistiky, posledních 200 záznamů `requests`, pokusy OmniRoute, rozbor relací z `opencode.db`, 150 řádků `zdarma.log` a 80 chyb z `app.log` OmniRoute.
 
 ---
 
@@ -555,7 +555,7 @@ Není to log, ale čte historii relace a zapisuje nic. `results(messages, dir)` 
 
 Přípony: aplikace `\.(?:exe|msi|appimage)$`, stránka `\.html?$`, dokument `\.(?:pdf|docx|pptx|xlsx|csv|png|jpe?g|gif|svg|mp4|webm|stl|step|3mf|zip|vsix|apk)$`. Z nástrojů `write`, `edit`, `multiedit`, `apply_patch`, `patch`, `site_start`, `game_start`, `clone_site`, `design` se berou cesty (váha 2; web source → stránka `index.html` váha 1,5). Z `bash` cesty `.exe` v příkazu (váha 1) a v posledních 6 000 znacích výstupu, adresy `http://localhost:<port>` nebo `127.0.0.1` a `file://`. Z posledního textu asistenta cesty (váha 3, holé jméno 2,5). Vyřazení: cesty v `node_modules`, `.git`, `Program Files`, `AppData` a podobně (`FOREIGN`), složky `tmp`, `temp`, `test`, `fixtures`, `win-unpacked` (`SCRATCH`, −2), `target/release|debug` (−1), obrázky v `assets` (−2 u dokumentů), stránka musí jít otevřít bez serveru (`opensAlone`, bez vstupu Vite/Reactu). URL se ověří `fetch` s časovým limitem 900 ms (`alive`, `status < 500`, bez následování přesměrování). Výsledek musí mít váhu ≥ 1.
 
-Volá ho IPC `oc:result` (`src/main.js:3380` «ipcMain.handle('oc:result'») nad posledními 120 zprávami relace. Úplné výrazy: `src/result.js:17` «const FOREIGN =» zahrnuje `node_modules`, `.git`, `.cargo`, `.rustup`, `Program Files`, `Program Files (x86)`, `Windows`, `AppData`, `.config`, `.claude`, `.czek`, `.vscode`, `deps`, `incremental`; `src/result.js:18` «const SCRATCH =» zahrnuje složky `tmp`, `.tmp`, `temp`, `test`, `tests`, `fixtures`, `coverage`, `win-unpacked` a jméno souboru začínající `test`, `tmp`, `debug`, `setup-`. Uvnitř projektu se oba zkouší jen na relativní cestě. Úpravy váhy: aplikace +1, dokument −1, SCRATCH −2, `target/…/release|debug` −1, dokument ve složce assetů −2. Opakovaný nález s jinou vahou bere vyšší z obou a přičte 0,5; holé jméno v posledním textu přidá stávající cestě 1,5. URL z bash má váhu 1, z posledního textu 3 (+0,5 ve výsledku); zkouší se nejvýš 3 a bere první živá. Druhý výsledek musí být jiného druhu a mít váhu ≥ 2,5. Tahy dělí zprávy uživatele s vlastním textem nebo souborem; zprávy se `summary` se vynechávají. Stránka se k webovému zdroji hledá jako `index.html` nejvýš 4 úrovně nahoru v rámci projektu.
+Volá ho IPC `oc:result` (`src/main.js:3389` «ipcMain.handle('oc:result'») nad posledními 120 zprávami relace. Úplné výrazy: `src/result.js:17` «const FOREIGN =» zahrnuje `node_modules`, `.git`, `.cargo`, `.rustup`, `Program Files`, `Program Files (x86)`, `Windows`, `AppData`, `.config`, `.claude`, `.czek`, `.vscode`, `deps`, `incremental`; `src/result.js:18` «const SCRATCH =» zahrnuje složky `tmp`, `.tmp`, `temp`, `test`, `tests`, `fixtures`, `coverage`, `win-unpacked` a jméno souboru začínající `test`, `tmp`, `debug`, `setup-`. Uvnitř projektu se oba zkouší jen na relativní cestě. Úpravy váhy: aplikace +1, dokument −1, SCRATCH −2, `target/…/release|debug` −1, dokument ve složce assetů −2. Opakovaný nález s jinou vahou bere vyšší z obou a přičte 0,5; holé jméno v posledním textu přidá stávající cestě 1,5. URL z bash má váhu 1, z posledního textu 3 (+0,5 ve výsledku); zkouší se nejvýš 3 a bere první živá. Druhý výsledek musí být jiného druhu a mít váhu ≥ 2,5. Tahy dělí zprávy uživatele s vlastním textem nebo souborem; zprávy se `summary` se vynechávají. Stránka se k webovému zdroji hledá jako `index.html` nejvýš 4 úrovně nahoru v rámci projektu.
 
 ---
 

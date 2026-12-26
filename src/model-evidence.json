@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26T00:57:09.980Z",
+ "updated": "2026-12-26T04:55:15.737Z",
  "maxAgeDays": 45,
  "minRate": 0.5,
  "models": {
@@ -1057,6 +1057,87 @@
     "source": "docs/research/2026-12-25-modely/results/bugfix-alpha-wt-solo-nvidia_nvidia_nemotron_3_5_super_vl_120b_a12b-my2jh8l3.json",
     "kind": "solo",
     "steps": 15
+   },
+   {
+    "ok": true,
+    "wallS": 159,
+    "fixture": "repo",
+    "at": "2026-12-26T04:16:43.483Z",
+    "source": "docs/research/2026-12-26-usage/results/repo-alpha-wt-nvidia_nemotron_3_5_super_vl_120b_a12b-my3wqqqk.json",
+    "kind": "solo",
+    "steps": 8
+   },
+   {
+    "ok": true,
+    "wallS": 190,
+    "fixture": "repo",
+    "at": "2026-12-26T04:20:09.269Z",
+    "source": "docs/research/2026-12-26-usage/results/repo-pred142-nvidia_nemotron_3_5_super_vl_120b_a12b-my3wv5iu.json",
+    "kind": "solo",
+    "steps": 13
+   },
+   {
+    "ok": true,
+    "wallS": 75,
+    "fixture": "bugfix",
+    "at": "2026-12-26T04:21:39.156Z",
+    "source": "docs/research/2026-12-26-usage/results/bugfix-alpha-wt-nvidia_nemotron_3_5_super_vl_120b_a12b-my3wx2vp.json",
+    "kind": "solo",
+    "steps": 10
+   },
+   {
+    "ok": true,
+    "wallS": 208,
+    "fixture": "repo",
+    "at": "2026-12-26T04:45:08.466Z",
+    "source": "docs/research/2026-12-26-usage/results/repo-pred142-nvidia_nemotron_3_5_super_vl_120b_a12b-my3xrab7.json",
+    "kind": "solo",
+    "steps": 13
+   },
+   {
+    "ok": false,
+    "wallS": 301,
+    "fixture": "repo",
+    "at": "2026-12-26T04:46:32.764Z",
+    "source": "docs/research/2026-12-26-usage/results/repo-alpha-wt-nvidia_nemotron_3_5_super_vl_120b_a12b-my3xt3cs.json",
+    "kind": "solo",
+    "steps": 13
+   },
+   {
+    "ok": true,
+    "wallS": 238,
+    "fixture": "repo",
+    "at": "2026-12-26T04:49:23.032Z",
+    "source": "docs/research/2026-12-26-usage/results/repo-pred142-nvidia_nemotron_3_5_super_vl_120b_a12b-my3xwqqh.json",
+    "kind": "solo",
+    "steps": 24
+   },
+   {
+    "ok": true,
+    "wallS": 180,
+    "fixture": "repo",
+    "at": "2026-12-26T04:49:48.381Z",
+    "source": "docs/research/2026-12-26-usage/results/repo-alpha-wt-nvidia_nemotron_3_5_super_vl_120b_a12b-my3xxaal.json",
+    "kind": "solo",
+    "steps": 11
+   },
+   {
+    "ok": true,
+    "wallS": 139,
+    "fixture": "feature",
+    "at": "2026-12-26T04:52:22.765Z",
+    "source": "docs/research/2026-12-26-usage/results/feature-alpha-wt-nvidia_nemotron_3_5_super_vl_120b_a12b-my3y0lf2.json",
+    "kind": "solo",
+    "steps": 7
+   },
+   {
+    "ok": true,
+    "wallS": 198,
+    "fixture": "feature",
+    "at": "2026-12-26T04:52:56.040Z",
+    "source": "docs/research/2026-12-26-usage/results/feature-pred142-nvidia_nemotron_3_5_super_vl_120b_a12b-my3y1b3d.json",
+    "kind": "solo",
+    "steps": 9
    }
   ],
   "glm-4.7-flash": [

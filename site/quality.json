@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-26T00:57:09.983Z",
+  "asOf": "2026-12-26T04:55:15.741Z",
   "maxAgeDays": 45,
   "minRate": 0.5,
   "minRuns": 3,
@@ -77,6 +77,16 @@
       "rank": 6
     },
     {
+      "key": "nemotron-3.5-super-vl",
+      "runs": 15,
+      "ok": 14,
+      "rate": 0.9333333333333333,
+      "fixtures": 3,
+      "medianS": 180,
+      "lastOk": "2026-12-26T04:52:56.040Z",
+      "rank": 7
+    },
+    {
       "key": "nemotron-3.5-lightning",
       "runs": 7,
       "ok": 5,
@@ -84,16 +94,6 @@
       "fixtures": 3,
       "medianS": 90.2,
       "lastOk": "2026-12-20T17:40:26.855Z",
-      "rank": 7
-    },
-    {
-      "key": "nemotron-3.5-super-vl",
-      "runs": 6,
-      "ok": 6,
-      "rate": 1,
-      "fixtures": 3,
-      "medianS": 95,
-      "lastOk": "2026-12-25T05:17:38.870Z",
       "rank": 8
     },
     {

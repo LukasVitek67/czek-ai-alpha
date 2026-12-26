@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.142, 2026-12-26 05:41.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.142, 2026-12-26 06:13.
 
-**210 funkcí:** ok 145, omezeně 9, chyba 1, nelze 51, neověřeno 4. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**210 funkcí:** ok 146, omezeně 9, nelze 51, neověřeno 4. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -20,7 +20,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A10 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-26 05:20 |
 | A11 | Přechod na novější exe z plochy | ok | 1/1 testů | 2026-12-26 05:20 |
 | A12 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů | 2026-12-26 05:20 |
-| A13 | Dev verze, která se aktualizuje z repozitáře | chyba | 1/2 testů; neprošlo: dev-update | 2026-12-26 05:20 |
+| A13 | Dev verze, která se aktualizuje z repozitáře | ok | 2/2 testů | 2026-12-26 05:43 |
 | A14 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2026-12-26 05:20 |
 | A15 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-26 02:32 |
 
@@ -62,7 +62,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-26 05:20 |
 | C4 | Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam | ok | 1/1 testů | 2026-12-26 05:20 |
 | C5 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-26 05:20 |
-| C6 | Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí | ok | 2/2 testů | 2026-12-26 05:20 |
+| C6 | Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí | ok | 2/2 testů | 2026-12-26 05:44 |
 | C7 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-26 05:20 |
 | C8 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-26 05:20 |
 | C9 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-26 05:20 |

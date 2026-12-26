@@ -1,0 +1,16 @@
+{
+ "at": "2026-12-26T04:52:22.765Z",
+ "fixture": "feature",
+ "success": true,
+ "wallS": 139,
+ "steps": 7,
+ "testsPass": 15,
+ "arm": "alpha-wt",
+ "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+ "testy": "15/15",
+ "s": 139,
+ "kroku": 7,
+ "naKrok": 1.8,
+ "vstupCelkem": 117970,
+ "chyb": 0
+}

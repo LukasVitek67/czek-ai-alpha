@@ -479,6 +479,7 @@ function createRaceProxy(o) {
   // GRACE pak nechá pomalejší čelo vyhrát, když odpoví do 2,5 s dřív odpovědi rychlejšího. Bez měření zůstává pořadí
   // tieru (stabilní řazení). Paměť přes restarty v o.ttftFile (main.js). ZDARMA_RACE_TTFT=0 = přesně staré chování.
   const TTFTORD = process.env.ZDARMA_RACE_TTFT !== '0';
+  const ONEBYONE = process.env.ZDARMA_RACE_ONEBYONE !== '0'; const STAGGER = o.staggerMs ?? 3000; const PACE_MS = o.paceMs ?? 8000;
   // IT 23: při zapnutém TTFTORD je čelo seřazené podle naměřené rychlosti, ne podle síly tieru – GRACE přednost
   // (vyčkat na výš postaveného závodníka) proto dává smysl jen u neměřených modelů (rozehřátí = pořadí tieru).
   // Měřený odpovědětel (≥3 TTFT) už v pořadí podle měření vyhrál on; čelo, které v tomhle kroku mlčí déle než
@@ -562,7 +563,10 @@ function createRaceProxy(o) {
   };
   let lite = { day: '', n: {} }; // starty Flash-Lite za den (Google počítá den podle Kalifornie)
   const liteDay = () => { const day = new Date(Date.now() - 8 * 3600000).toISOString().slice(0, 10); if (lite.day !== day) lite = { day, n: {} }; return lite.n; };
-  const scarce = (m) => isScarce(m) && !(LITE_RE.test(String(m)) && (liteDay()[m] || 0) < (o.litePerDay ?? LITE_PER_DAY));
+  // Kniha limitů (src/quota.js): kolik modelu zbývá. PACE_MS = tak dlouho se na vedoucího konverzace počká, než se mu uvolní
+  // minutový limit (AIHubMix 5 dotazů/min); jiný model by celou konverzaci četl znovu.
+  const leftOf = (m, need = 0) => { try { return o.quota?.left(m, need) || null; } catch { return null; } };
+  const scarce = (m) => leftOf(m)?.tight || isScarce(m) && !(LITE_RE.test(String(m)) && (liteDay()[m] || 0) < (o.litePerDay ?? LITE_PER_DAY));
   // A4: TTFT paměť přes restarty (o.ttftFile z main.js) – jiný soubor než race-memo.json, aby šlo A/B zapnout
   // jen řazení bez paměti selhání a aby bench-race změřil jen tento efekt (paměť selhání zůstává čerstvá na krok).
   let ttftTimer = null; let ttftDirty = false;
@@ -992,7 +996,10 @@ function createRaceProxy(o) {
     const emitted = new Set();
     // preferHead = kvalitní režim NEBO návrat modelu z čela po pauze limitu: čelo dostane náskok a přednost
     const saveScarce = preferHead && pool.slice(1, n).some(scarce);
-    let pending = []; let hedgeTimer = null; // odstupňovaný start: [model, pořadí] čekající na HEDGE
+    let pending = []; let hedgeTimer = null; let paceTimer = null; // odstupňovaný start: [model, pořadí] čekající na HEDGE
+    // Vedoucí, který se ozývá v známém čase: zálohy přicházejí po jedné, ne všechny najednou. Záznam 19.–26. 12. 2026: v 447 z 562
+    // kroků vyhrál první model, a přesto se zbytečně poslalo 565 dotazů = 32 milionů tokenů (vítězové dohromady 52 milionů).
+    const trusted = ONEBYONE && hedgeFor(pool[0]) > 0 && (kept || (ttftHist.get(pool[0]) || []).length >= 3);
     let escTimer = null; let escalated = 0; let waited = false;
     const size = JSON.stringify(body.messages || []).length + JSON.stringify(body.tools || []).length;
     // webai/<služba> nejde přes OmniRoute (je to web chat v okně appky) → jiný runner, stejná smlouva
@@ -1003,7 +1010,7 @@ function createRaceProxy(o) {
       clearTimeout(rescueTimer); const next = rescueNext; rescueNext = null;
       stats.hedged++; launch(...next); return true;
     };
-    const launch = (m, i) => { runners.push(String(m).startsWith('webai/') ? webaiRunner(req, body, m.slice(6), i, cb) : runner(req, body, m, i, cb)); setRunner(tr, m, i, 'čeká'); stats.calls++; if (LITE_RE.test(String(m))) { const n = liteDay(); n[m] = (n[m] || 0) + 1; } const x = runners[runners.length - 1]; x.rescue = m === rescuer; return x; };
+    const launch = (m, i) => { runners.push(String(m).startsWith('webai/') ? webaiRunner(req, body, m.slice(6), i, cb) : runner(req, body, m, i, cb)); setRunner(tr, m, i, 'čeká'); stats.calls++; runners[runners.length - 1].q = o.quota?.sent(m, inputTokens); if (LITE_RE.test(String(m))) { const n = liteDay(); n[m] = (n[m] || 0) + 1; } const x = runners[runners.length - 1]; x.rescue = m === rescuer; return x; };
     const hasLiveApi = () => runners.some((x) => !x.failed && !String(x.model).startsWith('webai/')) || pending.some(([m]) => !String(m).startsWith('webai/'));
     const working = (r, max = WORK_WEAK) => WORKING && !r.failed && !emitted.has(r) && r.alive && Date.now() - r.alive < WORK_GAP && Date.now() - r.tStart < max && provenAgent(r.model);
     const awaited = (b) => runners.some((x) => x.rank < b.rank && working(x, provenAgent(b.model) ? WORK_MAX : WORK_WEAK)); // výš postavený ověřený model právě píše
@@ -1025,20 +1032,24 @@ function createRaceProxy(o) {
         const [m, i] = pending.shift(); stats.hedged++; launch(m, i).esc = true;
         escTimer = setTimeout(escalate, ESCALATE); return;
       }
-      launchPending();
+      if (launchPending(trusted ? 1 : Infinity) && trusted) { escTimer = setTimeout(escalate, ESCALATE); return; }
       const m = reserve.shift(); tried.push(m); escalated++;
       stats.escalated = (stats.escalated || 0) + 1;
       log(`závod: ${Math.round((Date.now() - t0) / 1000)} s bez odpovědi → přidávám ${m}`, { model: m });
       launch(m, pool.indexOf(m)).esc = true;
       escTimer = setTimeout(escalate, ESCALATE);
     };
-    const hedgeStart = () => { if (!committed && !finished && early()) hedgeTimer = setTimeout(hedgeStart, 500); else launchPending(); };
-    const launchPending = () => {
+    const hedgeStart = () => {
+      if (!committed && !finished && early()) { hedgeTimer = setTimeout(hedgeStart, 500); return; }
+      launchPending(trusted ? 1 : Infinity);
+      if (pending.length && !committed && !finished && trusted) hedgeTimer = setTimeout(hedgeStart, STAGGER);
+    };
+    const launchPending = (max = Infinity) => {
       clearTimeout(hedgeTimer); hedgeTimer = null;
       // když už někdo odpovídá, záchranář není potřeba
       const held = ([m]) => saveScarce && scarce(m);
-      const p = pending.filter((x) => !held(x) && !(emitted.size && x[0] === rescuer));
-      pending = pending.filter(held);
+      const ready = pending.filter((x) => !held(x) && !(emitted.size && x[0] === rescuer)), p = ready.slice(0, max);
+      pending = pending.filter((x) => held(x) || ready.indexOf(x) >= max);
       if (p.length && !committed && !finished) { stats.hedged++; p.forEach(([m, i]) => launch(m, i)); }
       return p.length;
     };
@@ -1087,6 +1098,7 @@ function createRaceProxy(o) {
         ...(part && (part.text || part.reasoning || part.toolCalls.length) ? { partial: { text: part.text.slice(0, 1500), reasoning: part.reasoning.slice(0, 1500), toolCalls: part.toolCalls.map((x) => x.name) } } : {}) };
     });
     const done = (w, extra) => {
+      if (w?.q) o.quota.done(w.q, assemble(w.events.map(parseData).filter(Boolean)).usage?.total_tokens);
       if (!tr) return;
       tr.race = raceInfo(w, extra.race || {});
       const resp = w ? assemble(w.events.map(parseData).filter(Boolean)) : null;
@@ -1246,6 +1258,7 @@ function createRaceProxy(o) {
         const noCool = /^webai (blocked-secret|tool-format|prompt-too-long)/.test(String(why || ''));
         const spec = coolSpec(why, r.resetMs, r.model);
         const quota = !!(r.status === 429 || r.resetMs || /^HTTP 429\b/.test(why));
+        if (quota || r.status >= 400 || /cooling down|rate.?limit/i.test(String(why))) o.quota?.refused(r.q, String(why));
         if (quota) lag.delete(r.model);
         if (/^bez odpovědi/.test(String(why || ''))) hear(r.model, Date.now() - r.tStart, false);
         let ms = r.resetMs ? spec.ms : (r.retryAfterMs ?? spec.ms);
@@ -1307,7 +1320,7 @@ function createRaceProxy(o) {
         // vedoucí vypadl dřív, než přišel čas na další závodníky → startují hned (nečekat na HEDGE)
         let replaced = launchRescuer(); // záchranář z minula je nejlepší náhrada
         if (!committed && !finished && !emitted.size && pending.length) {
-          const got = launchPending();
+          const got = launchPending(trusted ? 1 : Infinity); if (got && trusted) replaced = true;
           if (saveScarce) { if (!got && pending.length) { const [m, i] = pending.shift(); stats.hedged++; launch(m, i); } replaced = true; } // náhrada už běží, další dotaz netřeba
         }
         if (!replaced && !committed && !finished && !emitted.size && reserve.length && !(String(reserve[0] || '').startsWith('webai/') && hasLiveApi())) {
@@ -1319,7 +1332,8 @@ function createRaceProxy(o) {
       },
       onBroken: (r) => { cool.set(r.model, { until: Date.now() + COOL_ERROR_MS, why: 'přerušil odpověď' }); log(`závod: ${r.model} přerušil odpověď`, { model: r.model }); decide(); },
     };
-    const hedge = n >= 2 ? (kept ? Math.max(o.qualityHeadStartMs ?? 1500, hedgeFor(pool[0])) : preferHead ? Math.min(1500, Math.max(0, o.qualityHeadStartMs ?? 1500)) : hedgeFor(pool[0])) : 0;
+    const pace = Math.min(PACE_MS, leftOf(pool[0], inputTokens)?.wait || 0);
+    const hedge = pace + (n >= 2 ? (kept || trusted ? Math.max(o.qualityHeadStartMs ?? 1500, hedgeFor(pool[0])) : preferHead ? Math.min(1500, Math.max(0, o.qualityHeadStartMs ?? 1500)) : hedgeFor(pool[0])) : 0);
     const rs = RESCUE && conv ? rescue.get(conv) : null;
     if (rs && Date.now() - rs.at > STICKY_MS) rescue.delete(conv);
     else if (rs && pool.indexOf(rs.model) > 0 && !cooling(rs.model) && avoid.get(conv)?.model !== rs.model) rescuer = rs.model;
@@ -1332,14 +1346,14 @@ function createRaceProxy(o) {
     let start = [...pool.slice(0, n).map((m, i) => [m, i]), ...extra];
     if (rescuer && scarce(rescuer)) { rescueNext = start.find(([m]) => m === rescuer); start = start.filter((x) => x !== rescueNext); rescueTimer = setTimeout(launchRescuer, o.rescueScarceMs ?? RESCUE_SCARCE_MS); }
     if (hedge > 0) {
-      launch(...start[0]);
+      if (pace) { stats.paced = (stats.paced || 0) + 1; paceTimer = setTimeout(() => { if (!committed && !finished) launch(...start[0]); }, pace); } else launch(...start[0]);
       pending = start.slice(1);
       hedgeTimer = setTimeout(hedgeStart, hedge);
     } else start.forEach(([m, i]) => launch(m, i));
     // vzácní čekají na typický čas vedoucího; bez historie jako dřív první eskalace
-    if (ESCALATE > 0) escTimer = setTimeout(escalate, saveScarce ? Math.max(ESCALATE, hedgeFor(pool[0])) : ESCALATE);
+    if (ESCALATE > 0) escTimer = setTimeout(escalate, pace + (saveScarce || trusted ? Math.max(ESCALATE, hedgeFor(pool[0])) : ESCALATE));
     res.on('close', () => {
-      clearTimeout(hedgeTimer); clearTimeout(escTimer); clearTimeout(rescueTimer); pending = []; rescueNext = null;
+      clearTimeout(hedgeTimer); clearTimeout(paceTimer); clearTimeout(escTimer); clearTimeout(rescueTimer); pending = []; rescueNext = null;
       if (finished || committed?.fallback) return;
       for (const r of runners) r.abort();
       finished = true;
@@ -1534,7 +1548,7 @@ function createRaceProxy(o) {
       const cand = canRace ? (o.candidates(String(body.model || ''), n + RESERVE, n, inputTokens, taskSkill) || []) : [];
       // cand.racers (OmniRoute.raceCandidates) = kolik prvních smí závodit (spolehliví); další jen náhradníci
       const k = Number.isInteger(cand.racers) ? cand.racers : cand.length;
-      const usable = (m) => !cooling(m) && !(tools && isNoTools(m)) && !(len >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity));
+      const usable = (m) => !cooling(m) && !leftOf(m, inputTokens)?.out && !(tools && isNoTools(m)) && !(len >= Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity));
       const racersOk = cand.slice(0, k).filter(usable);
       const frontBase = racersOk.filter((m) => !lagging(m));
       const recovered = !united && frontBase[0] && cool.get(frontBase[0])?.quota === true;
@@ -1622,6 +1636,12 @@ function createRaceProxy(o) {
         const price = (m) => taskCost(m) ?? 2 * (waitOf(m) + 2000); // nezměřený model: jako by potřeboval dvakrát tolik kroků
         if (price(st.model) <= KEEP_RATIO * Math.min(...pool.slice(0, n).map(price))) { kept = true; pool = [st.model, ...pool.filter((m) => m !== st.model)]; stats.sticky++; }
       }
+      // Komu dochází denní limit, nezačíná novou práci (rozdělanou dokončí); kdo má plnou minutu, jde až za ostatní. Vedoucí
+      // rozdělané konverzace na uvolnění minuty počká (PACE_MS).
+      const ahead = pool[0] === st?.model ? pool.slice(0, 1) : [], others = pool.slice(ahead.length), l = new Map(others.map((m) => [m, leftOf(m, inputTokens)]));
+      const later = (m) => (l.get(m)?.wait > 0 ? 2 : l.get(m)?.low ? 1 : 0);
+      if (others.some(later)) pool = [...ahead, ...[0, 1, 2].flatMap((k) => others.filter((m) => later(m) === k))];
+      if (ahead.length && leftOf(ahead[0], inputTokens)?.wait > PACE_MS) pool = [...pool.slice(1), ahead[0]];
       pool = [...pool, ...quiet];
       // webai/<služba> (použití 3) se přidá za modely = nejnižší priorita: modely odpoví první, web AI přebírá až
       // když modely vypadnou (náhradníci v race(); u nástrojových kroků jen striktní formát TOOL: → tool_calls).
@@ -1654,8 +1674,8 @@ function createRaceProxy(o) {
     /** Co o modelu závod ví: mlčí-li (quiet), do kdy má pauzu (until, why), a ozval-li se v posledních hodinách do 12 s (live). */
     voice: (m) => {
       const t = Date.now(), h = heard.get(m), c = cool.get(m), k = classOf(m), cls = (k && coolClass.get(k)) || 0, med = ttftMedian(m), fresh = h && t - (h.at || 0) < 6 * 3600e3;
-      const until = Math.max(c?.until || 0, cls);
-      return { until: until > t ? until : 0, why: c?.until > t ? c.why : cls > t ? '429' : '', quiet: lagging(m), quietUntil: Math.max(lag.get(m)?.until || 0, h?.until || 0),
+      const q = leftOf(m, 1), until = Math.max(c?.until || 0, cls, q?.out ? q.until : 0);
+      return { until: until > t ? until : 0, why: c?.until > t ? c.why : cls > t || q?.out ? '429' : '', quiet: lagging(m), quietUntil: Math.max(lag.get(m)?.until || 0, h?.until || 0),
         max: Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity), // delší dotaz (znaky) model nevezme
         ttft: Number.isFinite(med) ? med : null, live: !!(fresh && !lagging(m) && until <= t && h.r.some(([, ok]) => ok) && waitOf(m) <= 12000) };
     },

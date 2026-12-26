@@ -684,6 +684,7 @@
     'menu.omni': ['Nástěnka OmniRoute…', 'OmniRoute dashboard…'],
     'menu.models': ['Přehled sjednocených modelů…', 'United models overview…'],
     'menu.fullLog': ['Úplný log (všechno)', 'Full log (everything)'],
+    'menu.claudeRules': ['Pravidla z Claude Code', 'Rules from Claude Code'],
     'menu.caveman': ['Caveman – stručné odpovědi (vždy zapnuté)', 'Caveman – terse replies (always on)'],
     'menu.presets': ['Presety chatu (výběr v nové relaci)', 'Chat presets (picker in a new session)'],
     'menu.teacherDefault': ['Pravidla učitele (Agentic Starter Kit) zapnutá v nových chatech', 'Teacher’s rules (Agentic Starter Kit) on in new chats'],

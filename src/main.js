@@ -585,7 +585,16 @@ app.on('browser-window-created', (_e, w) => {
   setImmediate(() => { try { if (!w.isDestroyed() && w !== ocWin) w.setTitle(withVersion(w.getTitle())); } catch {} });
   w.on('page-title-updated', (ev, title) => { if (w === ocWin) return; ev.preventDefault(); w.setTitle(withVersion(title)); });
 });
+// Osobní pravidla pro Claude Code přibaluje OpenCode do každého kroku; vypnutí platí hned, guard se dívá na soubor (toolgate.mjs)
+const CLAUDE_RULES = path.join(require('os').homedir(), '.claude', 'CLAUDE.md');
+function claudeRulesFlag() {
+  const f = path.join(path.dirname(opencode.CONFIG_FILE()), 'plugins', 'czek-guard', 'claude-rules-off');
+  try { if (settings.claudeRules === false) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); } else fs.rmSync(f, { force: true }); } catch (e) { logLine('[opencode] pravidla z Claude Code:', e.message); }
+}
+let quotas = null;
+const quotaBook = () => (quotas ||= require('./quota').createQuota({ file: path.join(DATA(), 'quota.json') }));
 async function startRace() {
+  claudeRulesFlag();
   if (raceUrl) return raceUrl;
   raceProxy ||= createRaceProxy({
     gatewayReady: tier => {
@@ -612,9 +621,10 @@ async function startRace() {
     hasCombo: (name) => omni?.baseLists?.has(name),
     n: raceN,
     qualityFirst: () => settings.raceQualityFirst !== false,
+    quota: quotaBook(), // kolik komu dnes zbývá (src/quota.js)
     keyedCount: () => WIZARD.keyed(settings), // hláška při vyčerpaném limitu: s klíči / bez klíčů
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
-    onCall: (rec) => { chatModels.record(rec); try { tierLog().record(rec); tierLog().pace(rec); } catch { /* jen přehled */ } if (callLog) callLog.record(rec); },
+    onCall: (rec) => { chatModels.record(rec); try { tierLog().record(rec); tierLog().pace(rec); quotaBook().step(rec); } catch { /* jen přehled */ } if (callLog) callLog.record(rec); },
     vision: (images, prompt) => visionDescribe(images, prompt),
     brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
     rea: settings.rea === false ? null : reaManager(),
@@ -1791,6 +1801,10 @@ function opencodeMenu() {
           label: I18N.t('menu.caveman'), type: 'checkbox', checked: settings.caveman !== false,
           click: (item) => { settings.caveman = item.checked; saveSettings(); logLine('[opencode] caveman', item.checked ? 'zapnutý' : 'vypnutý'); refreshOpencodeModels(true, { fresh: false }).catch(() => {}); },
         },
+        ...(fs.existsSync(CLAUDE_RULES) ? [{
+          label: I18N.t('menu.claudeRules'), type: 'checkbox', checked: settings.claudeRules !== false,
+          click: (item) => { settings.claudeRules = item.checked; saveSettings(); claudeRulesFlag(); logLine('[opencode] pravidla z Claude Code', item.checked ? 'zapnutá' : 'vypnutá'); },
+        }] : []),
         {
           // agenti presetů jsou v konfiguraci OpenCode → zápis + restart serveru, až nic neběží (jako caveman)
           label: I18N.t('menu.presets'), type: 'checkbox', checked: settings.presets !== false,
@@ -3222,6 +3236,14 @@ function activeInfo(sid) {
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
 }
+/** Využití: dnešní volání podle poskytovatele a kolik komu zbývá (src/usageView.js, src/quota.js). */
+async function usageNow() {
+  const nameOf = (id) => registry.provider(id)?.p?.name || id;
+  const refs = [...(omni?.baseLists?.values() || [])].flat().map((m) => m.ref);
+  const q = quotaBook().view((refs.length ? refs : (await registry.list().catch(() => ({ models: [] }))).models.map((m) => m.key)).filter((ref) => { const i = registry.provider(ref.split('/')[0].replace(/^z-/, '')); return i && i.enabled !== false && (!i.p?.needsKey || i.key); }));
+  for (const [id, l] of Object.entries(q.left)) l.name = nameOf(id);
+  return { ...require('./usageView').usageView(await omniToday(), await monitorSnapshot().catch(() => null), nameOf), ...q };
+}
 /** Tiery pro Využití: vše z paměti, nikam se neptá (src/tierView.js). */
 async function tierSnapshot() {
   const hist = tierLog();
@@ -3236,8 +3258,11 @@ async function tierSnapshot() {
   const zen = await zenModels();
   for (const t of list) t.models = [...zenFirst(t.id, true).map((id) => ({ ref: 'opencode/' + id, provider: 'opencode', id })), ...t.models]; // kdo má přednost před závodem
   const dead = new Set(list.flatMap((t) => [...(t.dead || [])])), t = Date.now();
-  const stateOf = (m) => {
-    if (m.provider === 'opencode') { const off = zenOff.get(m.id) || 0; return off > Date.now() ? { state: 'limit', until: off } : { state: 'ready' }; }
+  // kolik modelu dnes zbývá (src/quota.js): dotazy, nebo tokeny, když jich je méně
+  const leftOf = (ref) => { const l = quotaBook().left(ref); if (!l || (l.reqOf === null && l.tokOf === null)) return null; const tok = l.tokOf !== null && (l.reqOf === null || l.tok / l.tokOf < l.req / l.reqOf); return tok ? { n: l.tok, of: l.tokOf, tok } : { n: l.req, of: l.reqOf }; };
+  const stateOf = (m) => { const s = stateRaw(m), left = m.provider === 'opencode' ? null : leftOf(m.ref); return left ? { ...s, left } : s; };
+  const stateRaw = (m) => {
+    if (m.provider === 'opencode') { const off = Math.max(zenOff.get(m.id) || 0, zenSpentUntil()); return off > Date.now() ? { state: 'limit', until: off } : { state: 'ready' }; }
     const v = raceProxy?.voice(m.ref) || {}, kk = `${m.provider}/${m.id}`, ttft = v.ttft ?? null;
     if (dead.has(m.ref)) return { state: 'gone', ttft };
     const pause = gate ? Math.max(omni.paused.get(kk)?.until || 0, omni.probePaused.get(kk)?.until || 0) : 0, until = Math.max(pause, v.until || 0);
@@ -3261,9 +3286,17 @@ async function tierSnapshot() {
  * Flash v OpenCode 61 s a 29 z 29, Hy4 Flash 119 s a 29 z 29. CZEK_ZEN_FIRST=0 nebo vypnuté volné modely OpenCode = vždy závod.
  */
 const zenOff = new Map(); // volný model OpenCode → do kdy má pauzu (podle záznamu guardu)
+let zenLimit = { at: 0, until: 0 }; // společný limit všech volných modelů OpenCode; zapisuje guard (src/guard/zen-tiers.mjs)
+function zenSpentUntil() {
+  if (Date.now() - zenLimit.at > 3000) {
+    let until = 0; try { until = Number(JSON.parse(fs.readFileSync(path.join(path.dirname(opencode.CONFIG_FILE()), 'plugins', 'czek-guard', 'zen-limit.json'), 'utf8')).until) || 0; } catch { /* bez limitu */ }
+    zenLimit = { at: Date.now(), until };
+  }
+  return zenLimit.until > Date.now() ? zenLimit.until : 0;
+}
 function zenFirst(tier, all = false) {
   if (process.env.CZEK_ZEN_FIRST === '0' || settings.ocBuiltinFree === false || !/^(?:max|high|auto)$/.test(tier)) return [];
-  const { PROVEN } = require('./providers'), list = (zenCache.val[tier] || []).filter((id) => PROVEN.test(id) && (all || !(zenOff.get(id) > Date.now())));
+  const { PROVEN } = require('./providers'), list = (zenCache.val[tier] || []).filter((id) => PROVEN.test(id) && (all || !(zenOff.get(id) > Date.now() || zenSpentUntil())));
   zenModels().catch(() => {});
   return list.sort((a, b) => (PROVEN.effort(a) ?? 99) - (PROVEN.effort(b) ?? 99));
 }
@@ -3299,7 +3332,7 @@ const panel = require('./panelMain').createPanel({
   },
   localAiStatus: localStrata.status,
   tiersNow: tierSnapshot,
-  usage: async () => require('./usageView').usageView(await omniToday(), await monitorSnapshot().catch(() => null), (id) => registry.provider(id)?.p?.name || id),
+  usage: async () => usageNow(),
   accounts: require('./ocAccounts').ocAccounts({
     ocUrl: () => ocServer.url, log: logLine,
     openUrl: (u) => (process.env.ZDARMA_HIDDEN ? null : shell.openExternal(u)), // testy: žádná okna
@@ -4377,6 +4410,7 @@ app.on('will-quit', () => { try { webBridge?.close(); } catch {} try { designCan
 // Proč Zdarma skončila: 8. 11. 0.12.11 po 50 s zmizela a log neřekl nic (zavřené okno? pád?).
 let quitting = false;
 app.on('before-quit', () => { quitting = true; try { folderTrust.adopt(); } catch {} usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });
+app.on('before-quit', () => { quotas?.write(); });
 app.on('render-process-gone', (_e, wc, d) => logLine('[app] renderer skončil', d?.reason, d?.exitCode, wc?.getURL?.() || ''));
 app.on('child-process-gone', (_e, d) => logLine('[app] podproces skončil', d?.type, d?.reason, d?.exitCode, d?.name || ''));
 process.on('uncaughtException', (e) => { try { logLine('[app] nezachycená chyba', e?.stack || String(e)); } catch {} });

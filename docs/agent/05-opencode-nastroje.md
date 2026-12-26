@@ -13,7 +13,7 @@ Sousední kapitoly: `01-start.md` (start aplikace), `02-konfigurace.md` (konfigu
 Pořadí kroků je stejné pro všechny nástroje, které jsou zaregistrované přes `Tool.define`:
 
 1. `session/tools.ts` vytvoří `ctx` (`sessionID`, `messageID`, `callID`, `agent`, `messages`, `extra.model`, `extra.bypassAgentCheck`, `extra.promptOps`). `ctx.ask` předává oprávnění s pravidly `Permission.merge(agent.permission, session.permission)` (`oc:packages/opencode/src/session/tools.ts:87` «ruleset: Permission.merge(input.agent.permission»).
-2. Plugin hook `tool.execute.before` s `{ tool, sessionID, callID }` a `{ args }` (`oc:packages/opencode/src/session/tools.ts:107` «"tool.execute.before",»). Hook mění objekt argumentů na místě. czek-guard tady argumenty opravuje a volání blokuje (`src/guard/index.mjs:780` «'tool.execute.before': async (input, output)»).
+2. Plugin hook `tool.execute.before` s `{ tool, sessionID, callID }` a `{ args }` (`oc:packages/opencode/src/session/tools.ts:107` «"tool.execute.before",»). Hook mění objekt argumentů na místě. czek-guard tady argumenty opravuje a volání blokuje (`src/guard/index.mjs:784` «'tool.execute.before': async (input, output)»).
 3. `item.execute(args, ctx)` (obal z `tool/tool.ts`):
    - dekódování Effect schématem; při chybě `InvalidArgumentsError` (`oc:packages/opencode/src/tool/tool.ts:32` «was called with invalid arguments»), jehož text je: `The <tool> tool was called with invalid arguments: <detail>.` a za ním nový řádek `Please rewrite the input so it satisfies the expected schema.`;
    - vlastní `execute` nástroje;
@@ -465,7 +465,7 @@ Nabízí-li některý server zdroje, přibudou nástroje `list_mcp_resources`, `
 
 Úpravy nástrojů `write`, `edit` a `apply_patch` snímky nevolají; snímek zachytí změny až zpracovatel relace.
 
-czek-ai snímky vypíná, když je domovská složka (nebo něco nad ní) git repozitář, když projekt obsahuje vnořené repozitáře (do hloubky 2), nebo když má víc než 8000 neuložených souborů (`src/guard/big-dir.cjs:13` «const MAX_FILES = 8000;»). Dělá to zápisem `snapshot: false` do konfigurace (`src/opencode.js:1008` «applySnapshot(cfg, o.snapshotOff») a hookem `config` v czek-guard pro každou otevřenou složku (`src/guard/index.mjs:514` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot»).
+czek-ai snímky vypíná, když je domovská složka (nebo něco nad ní) git repozitář, když projekt obsahuje vnořené repozitáře (do hloubky 2), nebo když má víc než 8000 neuložených souborů (`src/guard/big-dir.cjs:13` «const MAX_FILES = 8000;»). Dělá to zápisem `snapshot: false` do konfigurace (`src/opencode.js:1009` «applySnapshot(cfg, o.snapshotOff») a hookem `config` v czek-guard pro každou otevřenou složku (`src/guard/index.mjs:515` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot»).
 
 ## 21. Formátování po úpravě (`format/`)
 
@@ -523,21 +523,21 @@ Zapíná se `applyFullAuto(cfg, !!o.fullAuto, o.todo === true)` (`src/opencode.j
 
 ### 23.2 Seznam úkolů a nástroje vypnuté v konfiguraci
 
-- `todowrite`: `applyTodo` nastaví `tools.todowrite = false`, pokud není `o.todo === true` (`src/opencode.js:661` «function applyTodo(cfg, on)», `src/opencode.js:663` «else t.todowrite = false;»). Klíč `tools` se převede na oprávnění `deny` (kapitola 2.3), takže se nástroj do požadavku na model neposílá.
-- `omniroute_sync_models: false` (`src/opencode.js:969` «omniroute_sync_models: false»). Nástroj z pluginu OmniRoute se tím vypne.
+- `todowrite`: `applyTodo` nastaví `tools.todowrite = false`, pokud není `o.todo === true` (`src/opencode.js:662` «function applyTodo(cfg, on)», `src/opencode.js:664` «else t.todowrite = false;»). Klíč `tools` se převede na oprávnění `deny` (kapitola 2.3), takže se nástroj do požadavku na model neposílá.
+- `omniroute_sync_models: false` (`src/opencode.js:970` «omniroute_sync_models: false»). Nástroj z pluginu OmniRoute se tím vypne.
 
 ### 23.3 Kontroloví subagenti
 
-`reviewerAgents` (`src/opencode.js:673` «function reviewerAgents(strong, alt)») vytvoří `reviewer` a `reviewer-alt` s režimem `subagent`, `steps: 12` a oprávněními `edit: deny`, `write: deny`, `bash: allow` (`src/opencode.js:676` «const permission = { edit: 'deny', write: 'deny'»). Prompt začíná `You are a strict, independent code reviewer.` a výsledek má být `PASS`, nebo `FAIL` s číslovaným seznamem. Zapíná se, pokud `o.reviewer !== false` (`src/opencode.js:968` «applyReviewers(cfg, o.reviewer !== false»); modely: výchozí a `opencode-omniroute/zdarma-high`.
+`reviewerAgents` (`src/opencode.js:674` «function reviewerAgents(strong, alt)») vytvoří `reviewer` a `reviewer-alt` s režimem `subagent`, `steps: 12` a oprávněními `edit: deny`, `write: deny`, `bash: allow` (`src/opencode.js:677` «const permission = { edit: 'deny', write: 'deny'»). Prompt začíná `You are a strict, independent code reviewer.` a výsledek má být `PASS`, nebo `FAIL` s číslovaným seznamem. Zapíná se, pokud `o.reviewer !== false` (`src/opencode.js:969` «applyReviewers(cfg, o.reviewer !== false»); modely: výchozí a `opencode-omniroute/zdarma-high`.
 
 ### 23.4 Hooky czek-guard
 
-Plugin `CzekGuard` (`src/guard/index.mjs:88` «export const CzekGuard = async (ctx, options) => {») se do OpenCode zapisuje jako plugin ze složky `plugins/czek-guard` (`src/opencode.js:567` «const GUARD_DIR = () => path.join(CONFIG_DIR()»). Obsluhuje `tool.definition`, `tool.execute.before` a `tool.execute.after`. Podrobný popis je v `08-guard-nastroje.md`; zde jen to, co mění nástroje:
+Plugin `CzekGuard` (`src/guard/index.mjs:88` «export const CzekGuard = async (ctx, options) => {») se do OpenCode zapisuje jako plugin ze složky `plugins/czek-guard` (`src/opencode.js:568` «const GUARD_DIR = () => path.join(CONFIG_DIR()»). Obsluhuje `tool.definition`, `tool.execute.before` a `tool.execute.after`. Podrobný popis je v `08-guard-nastroje.md`; zde jen to, co mění nástroje:
 
 - `before`: opraví argumenty podle aliasů a typů (`fixArgs`, `src/guard/args.mjs:21` «export function fixArgs(tool, args)»); zablokuje `bash` s prohledáním celého disku (`wholeDisk`) a příkazy, které by ukončily všechny procesy daného typu (`wideKill`); u `bash` s příkazem odpovídajícím `BUILD` nastaví timeout `BUILD_TIMEOUT` = 600 000 ms (`src/guard/index.mjs:102` «const BUILD_TIMEOUT = 600000;»); blokuje zástupný komentář místo kódu (`lazy.mjs`, dvakrát, potřetí se pustí); u `edit` opraví `oldString` podle souboru (`fixEdit`, `src/guard/edit-fix.mjs:10` «const LIMIT = 0.1;»); u `write` na cizí soubor, který model neviděl, vytvoří zálohu (`blind-write`).
-- `after`: zkrátí výstup (`g.shrink`), u `bash` tvarování výpisu (`shapeShell`, `src/guard/shape.mjs:13` «const LIMIT = 12000, VIEW_LIMIT = 24000, LINE = 1500;»), u `edit`/`multiedit` přidá `editResult` (čísla řádků po úpravě, nejvýš 1100 znaků; `src/guard/shape.mjs:54`), po úpravě spustí kontrolu kompilátoru (`autoCheck`) a u HTML audit stránky, připomíná `read_many` a jednotné úpravy (každá třetí série čtení; každá druhá úprava série, `src/guard/index.mjs:988` «if (streak && streak % 3 === 0)»).
+- `after`: zkrátí výstup (`g.shrink`), u `bash` tvarování výpisu (`shapeShell`, `src/guard/shape.mjs:13` «const LIMIT = 12000, VIEW_LIMIT = 24000, LINE = 1500;»), u `edit`/`multiedit` přidá `editResult` (čísla řádků po úpravě, nejvýš 1100 znaků; `src/guard/shape.mjs:54`), po úpravě spustí kontrolu kompilátoru (`autoCheck`) a u HTML audit stránky, připomíná `read_many` a jednotné úpravy (každá třetí série čtení; každá druhá úprava série, `src/guard/index.mjs:993` «if (streak && streak % 3 === 0)»).
 
-Kromě popsaných úprav přesouvá `applyCodeMode` (`src/opencode.js:765` «function applyCodeMode(cfg, on)») MCP servery z konfigurace OpenCode do czek-guard, který je nabízí jako dva nástroje `mcp_search` a `mcp_execute` (`src/guard/codemode.mjs:187` «mcp_search: plug.tool({»).
+Kromě popsaných úprav přesouvá `applyCodeMode` (`src/opencode.js:766` «function applyCodeMode(cfg, on)») MCP servery z konfigurace OpenCode do czek-guard, který je nabízí jako dva nástroje `mcp_search` a `mcp_execute` (`src/guard/codemode.mjs:187` «mcp_search: plug.tool({»).
 
 ### 23.5 Další nástroje z pluginů czek-guard
 
@@ -545,22 +545,22 @@ Přidávají se do `tools` v `src/guard/index.mjs:489` (`...(Object.keys(tools).
 
 | Nástroj | Podmínka | Zdroj |
 |---|---|---|
-| `glob`, `grep` (náhrady, `searchTools`) | `opts.search !== false` | `src/guard/index.mjs:422` «const tools = opts.search === false» |
-| `read_many` | `opts.readMany !== false` a `CZEK_READ_MANY !== '0'` | `src/guard/index.mjs:428` «const many = opts.readMany !== false» |
-| `css_inspect`, `css_find`, `css_conditions` | `opts.css !== false` | `src/guard/index.mjs:430` «if (opts.css !== false && ctx.directory)» |
-| `look` | jen Windows, `opts.look !== false` | `src/guard/index.mjs:451` «if (opts.look !== false && process.platform === 'win32')» |
-| `design` | `CZEK_DESIGN_URL` nebo `opts.designUrl` | `src/guard/index.mjs:456` «process.env.CZEK_DESIGN_URL || opts.designUrl» |
-| `photos`, `game_start`, `site_start` | `opts.photos !== false` | `src/guard/index.mjs:461` «if (opts.photos !== false) {» |
-| `browser`, `browser_js` | `CZEK_BROWSER_URL` nebo `opts.browserUrl` | `src/guard/index.mjs:480` «process.env.CZEK_BROWSER_URL || opts.browserUrl» |
-| `brainstorm` | `CZEK_BRAINSTORM_URL` nebo `opts.brainstormUrl` | `src/guard/index.mjs:467` «opts.brainstorm !== false && (process.env.CZEK_BRA» |
-| `clone_site` | `opts.cloneSite !== false` | `src/guard/index.mjs:473` «if (opts.cloneSite !== false) {» |
-| `web_ai` | `CZEK_WEBAIL_URL` nebo `opts.webaiUrl`; výchozí stav vypnuto | `src/guard/index.mjs:489` «Výchozí stav VYPNUTO» |
+| `glob`, `grep` (náhrady, `searchTools`) | `opts.search !== false` | `src/guard/index.mjs:423` «const tools = opts.search === false» |
+| `read_many` | `opts.readMany !== false` a `CZEK_READ_MANY !== '0'` | `src/guard/index.mjs:429` «const many = opts.readMany !== false» |
+| `css_inspect`, `css_find`, `css_conditions` | `opts.css !== false` | `src/guard/index.mjs:431` «if (opts.css !== false && ctx.directory)» |
+| `look` | jen Windows, `opts.look !== false` | `src/guard/index.mjs:452` «if (opts.look !== false && process.platform === 'win32')» |
+| `design` | `CZEK_DESIGN_URL` nebo `opts.designUrl` | `src/guard/index.mjs:457` «process.env.CZEK_DESIGN_URL || opts.designUrl» |
+| `photos`, `game_start`, `site_start` | `opts.photos !== false` | `src/guard/index.mjs:462` «if (opts.photos !== false) {» |
+| `browser`, `browser_js` | `CZEK_BROWSER_URL` nebo `opts.browserUrl` | `src/guard/index.mjs:481` «process.env.CZEK_BROWSER_URL || opts.browserUrl» |
+| `brainstorm` | `CZEK_BRAINSTORM_URL` nebo `opts.brainstormUrl` | `src/guard/index.mjs:468` «opts.brainstorm !== false && (process.env.CZEK_BRA» |
+| `clone_site` | `opts.cloneSite !== false` | `src/guard/index.mjs:474` «if (opts.cloneSite !== false) {» |
+| `web_ai` | `CZEK_WEBAIL_URL` nebo `opts.webaiUrl`; výchozí stav vypnuto | `src/guard/index.mjs:490` «Výchozí stav VYPNUTO» |
 
 Při volání `task` nebo `web_ai` na modelu `czek-local` se volání zablokuje textem `This tool uses another AI model. Continue with the selected local model and the available tools.` (`src/guard/index.mjs:758`).
 
 ### 23.6 Textový protokol pro modely bez nativních nástrojů
 
-Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního volání nástrojů textový protokol. Instrukce (`textToolPrompt`, `src/proxy.js:145` «function textToolPrompt(tools) {») začíná větou `This model has no native function calling.` a žádá blok `<tool_call>{"name": "TOOL_NAME", "arguments": {…}}</tool_call>` (`src/proxy.js:148` «<tool_call>{"name": "TOOL_NAME"»). Seznam nástrojů se vkládá jako `- <jméno>: <popis, nejvýš 800 znaků>` a JSON schéma parametrů. Končí větou `When you need no more tools, answer normally without any block.`. Historie se převádí na `<tool_result>` (`toTextProtocol`, `src/proxy.js:153`). V závodu se odpověď, která vypadá jako text volání nástroje (`src/race.js:357` «/^<\s*(?:tool_call|tool|function|invoke»), zahodí jako špatný formát, a odpověď ve formátu `TOOL: {json}` se převede na `tool_calls` (`src/race.js:875` «tool_calls: [{ index»). Podrobnosti závodu jsou mimo tuto kapitolu.
+Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního volání nástrojů textový protokol. Instrukce (`textToolPrompt`, `src/proxy.js:145` «function textToolPrompt(tools) {») začíná větou `This model has no native function calling.` a žádá blok `<tool_call>{"name": "TOOL_NAME", "arguments": {…}}</tool_call>` (`src/proxy.js:148` «<tool_call>{"name": "TOOL_NAME"»). Seznam nástrojů se vkládá jako `- <jméno>: <popis, nejvýš 800 znaků>` a JSON schéma parametrů. Končí větou `When you need no more tools, answer normally without any block.`. Historie se převádí na `<tool_result>` (`toTextProtocol`, `src/proxy.js:153`). V závodu se odpověď, která vypadá jako text volání nástroje (`src/race.js:357` «/^<\s*(?:tool_call|tool|function|invoke»), zahodí jako špatný formát, a odpověď ve formátu `TOOL: {json}` se převede na `tool_calls` (`src/race.js:879` «tool_calls: [{ index»). Podrobnosti závodu jsou mimo tuto kapitolu.
 
 ## 24. Konstanty
 
@@ -615,8 +615,8 @@ Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního vol
 | TRANSIENT (chyba limitu) | regulární výraz | — | `request too large`, `tokens per minute`, `(tpm)`, `retry_after` | `src/guard/index.mjs:168` «const TRANSIENT = /request too large» |
 | WRITES (zápisové nástroje) | regulární výraz | — | `write`, `edit`, `multiedit`, `apply_patch`, `patch`, `site_start`, `game_start`, `clone_site`, `design` | `src/guard/index.mjs:287` «const WRITES = /^(?:write|edit|multiedit» |
 | read_many: připomínka série | každé 3. | čtení v řadě | `STREAK_NOTE` | `src/guard/readmany.mjs:126` «export const STREAK_NOTE = (n) =>» |
-| úpravy: připomínka série | každá 2., 5., 8. | úprav v řadě | `EDIT_STREAK_NOTE` | `src/guard/index.mjs:991` «if (edits % 3 === 2)» |
-| omission: počet zablokování | 2 | pokusů | třetí pokus se pustí | `src/guard/index.mjs:843` «if (n <= 2) {» |
+| úpravy: připomínka série | každá 2., 5., 8. | úprav v řadě | `EDIT_STREAK_NOTE` | `src/guard/index.mjs:996` «if (edits % 3 === 2)» |
+| omission: počet zablokování | 2 | pokusů | třetí pokus se pustí | `src/guard/index.mjs:848` «if (n <= 2) {» |
 | MAX_ROUNDS (webcheck) | 3 | kol | kontrola webu | `src/guard/webcheck.mjs:13` «export const MAX_ROUNDS = 3;» |
 
 ## 25. Vypínače
@@ -644,15 +644,15 @@ Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního vol
 | `tool_output.max_lines` / `max_bytes` | 2000 / 51 200 | limity obecného zkrácení | `oc:packages/opencode/src/tool/truncate.ts:80` «cfg?.tool_output?.max_lines ?? MAX_LINES» |
 | `tools.<id>: false` v konfiguraci | nenastaveno | převede se na `deny`, nástroj se modelu nepošle | `oc:packages/opencode/src/config/config.ts:567` «if (result.tools) {» |
 | `subagent_depth` | 1 | hloubka vnořených podřízených relací | `oc:packages/opencode/src/tool/task.ts:111` «if (depth >= (cfg.subagent_depth ?? 1)) {» |
-| `CZEK_READ_MANY=0` | zapnuto | vypne `read_many` (czek-guard) | `src/guard/index.mjs:428` «process.env.CZEK_READ_MANY !== '0'» |
-| `CZEK_EDIT_FIX=0` | zapnuto | vypne opravu `oldString` (czek-guard) | `src/guard/index.mjs:800` «process.env.CZEK_EDIT_FIX !== '0'» |
-| `CZEK_SAME_OUTPUT=0` | zapnuto | vypne zkrácení opakovaného výstupu | `src/guard/index.mjs:424` «process.env.CZEK_SAME_OUTPUT !== '0'» |
-| `CZEK_BLIND_WRITE=0` | zapnuto | vypne hlídání zápisů do neviděných souborů | `src/guard/index.mjs:425` «process.env.CZEK_BLIND_WRITE !== '0'» |
+| `CZEK_READ_MANY=0` | zapnuto | vypne `read_many` (czek-guard) | `src/guard/index.mjs:429` «process.env.CZEK_READ_MANY !== '0'» |
+| `CZEK_EDIT_FIX=0` | zapnuto | vypne opravu `oldString` (czek-guard) | `src/guard/index.mjs:805` «process.env.CZEK_EDIT_FIX !== '0'» |
+| `CZEK_SAME_OUTPUT=0` | zapnuto | vypne zkrácení opakovaného výstupu | `src/guard/index.mjs:425` «process.env.CZEK_SAME_OUTPUT !== '0'» |
+| `CZEK_BLIND_WRITE=0` | zapnuto | vypne hlídání zápisů do neviděných souborů | `src/guard/index.mjs:426` «process.env.CZEK_BLIND_WRITE !== '0'» |
 | `ZDARMA_TOOL_DESC=0` | zapnuto | vypne zkrácené popisy nástrojů | `src/guard/tooldesc.mjs:135` «ZDARMA_TOOL_DESC === '0'» |
 | `ZDARMA_TOOL_SCHEMA=0` | zapnuto | vypne odstranění schématu | `src/guard/tooldesc.mjs:134` «ZDARMA_TOOL_SCHEMA !== '0'» |
-| `CZEK_DESIGN_URL` | nenastaveno | zapne nástroj `design` | `src/guard/index.mjs:456` «opts.design !== false && (process.env.CZEK_DESIGN_URL» |
-| `CZEK_BROWSER_URL` | nenastaveno | zapne `browser` a `browser_js` | `src/guard/index.mjs:480` «opts.browser !== false && (process.env.CZEK_BROWSER_URL» |
-| `CZEK_WEBAIL_URL` | nenastaveno | zapne `web_ai` | `src/guard/index.mjs:492` «opts.webai !== false && (process.env.CZEK_WEBAIL_URL» |
+| `CZEK_DESIGN_URL` | nenastaveno | zapne nástroj `design` | `src/guard/index.mjs:457` «opts.design !== false && (process.env.CZEK_DESIGN_URL» |
+| `CZEK_BROWSER_URL` | nenastaveno | zapne `browser` a `browser_js` | `src/guard/index.mjs:481` «opts.browser !== false && (process.env.CZEK_BROWSER_URL» |
+| `CZEK_WEBAIL_URL` | nenastaveno | zapne `web_ai` | `src/guard/index.mjs:493` «opts.webai !== false && (process.env.CZEK_WEBAIL_URL» |
 
 ## Nejasné
 

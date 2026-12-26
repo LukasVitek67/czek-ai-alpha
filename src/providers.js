@@ -195,7 +195,9 @@ const PROVIDERS = [
       // IT 27 (5. 12. 2026): přidány rodiny laguna/step-/inkling — živé chat modely z /v1/models, které
       // původní filtr nechytil. poolside/laguna-xs-2.1 OVĚŘEN e2e 8/8 ×2 (35,6/45,6 s, 0 chyb);
       // stepfun-ai/step-5-preview a thinkingmachines/inkling-2-small prošli živým tool-voláním probe (200).
-      return listOpenAIModels(this, key, (m) => /instruct|chat|coder|deepseek|qwen|kimi|glm|nemotron|gpt-oss|llama-3|llama-4|mistral|minimax|laguna|step-|inkling/i.test(m.id) && !/vl|vision|nvclip|cosmos|parakeet|fuyu|neva|kosmos/i.test(m.id))
+      // 26. 12. 2026: „vl“ ve filtru zahazovalo i Nemotron 3.5 Super VL (text, obrázky, nástroje, kontext 1M). Skutečný krok agenta
+      // s 49 570 tokeny: první odpověď 3,1 s, zopakovaný 0,8 s (47 696 tokenů z mezipaměti); limit 40 dotazů/min, 10 000/den.
+      return listOpenAIModels(this, key, (m) => /instruct|chat|coder|deepseek|qwen|kimi|glm|nemotron|gpt-oss|llama-3|llama-4|mistral|minimax|laguna|step-|inkling/i.test(m.id) && (/super-vl/i.test(m.id) || !/vl|vision|nvclip|cosmos|parakeet|fuyu|neva|kosmos/i.test(m.id)))
         .then((l) => [...this.extraModels.filter((x) => !l.some((m) => m.id === x.id)), ...l].map((m) => ({ ...m, tools: true })));
     },
   },
@@ -252,6 +254,62 @@ const PROVIDERS = [
     headers: (key) => bearer(key),
     listModels(key) {
       return keyedList(this, key, (m) => /deepseek-v4\.1-flash/i.test(m.id), ['deepseek-v4.1-flash']);
+    },
+  },
+  // AIHubMix: každá trasa „…-free“ má na účet vlastní denní limit, takže klíč otevře tolik limitů, kolik je modelů (src/quota.js).
+  {
+    id: 'aihubmix',
+    name: 'AIHubMix',
+    baseUrl: 'https://aihubmix.com/v1',
+    needsKey: true,
+    keyUrl: 'https://console.aihubmix.com/workspaces/default/keys',
+    note: 'GLM 5.4, GLM 5.3, MiMo V2.6 Pro, MiniMax M3 a další zdarma, bez karty. Každý model má vlastní limit: 100 dotazů denně (MiniMax M3 500), 1 milion tokenů denně, 5 dotazů za minutu.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      const mine = ['coding-glm-5.4-free', 'coding-glm-5.3-free', 'xiaomi-mimo-v2.6-pro-free', 'coding-minimax-m3-free', 'coding-glm-5.2-free', 'coding-glm-5.3-flash-free', 'xiaomi-mimo-v2.6-flash-free', 'coding-glm-5.1-free', 'coding-minimax-m2.7-free'];
+      const long = /glm-5\.[2-9]|minimax-m3|mimo-v2\.[5-9]/;
+      return keyedList(this, key, (m) => /^(coding-(glm-(5|\d{2})|minimax-m(2\.7|[3-9]))|xiaomi-mimo-v(2\.[6-9]|[3-9])).*-free$/.test(m.id), mine)
+        .then((l) => l.map((m) => ({ ...m, tools: true, context: m.context || (long.test(m.id) ? 1000000 : 200000) })));
+    },
+  },
+  // Harvard SEAS (MadSys Lab), otevřený kód github.com/HarvardMadSys/hybridInference. Dotazy zaznamenává pro výzkum → říct to předem.
+  {
+    id: 'freeinference',
+    name: 'FreeInference (Harvard)',
+    baseUrl: 'https://freeinference.org/v1',
+    needsKey: true,
+    keyUrl: 'https://freeinference.org/signup',
+    note: 'GLM 5.3 Flash a DeepSeek V4 Flash s kontextem 1M od výzkumníků z Harvardu, bez karty, denní příděl se obnovuje v 1:00 (0:00 UTC). Jen pro dospělé. Dotazy i odpovědi se ukládají pro výzkum a anonymizované se mohou zveřejnit, takže sem neposílej nic soukromého.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /^(glm-5\.3-flash|deepseek-v4-flash|qwen4-35b-a3b|qwen3\.6-35b)$/i.test(m.id), ['glm-5.3-flash', 'deepseek-v4-flash', 'qwen4-35b-a3b'])
+        .then((l) => l.map((m) => ({ ...m, tools: true, context: m.context || (/qwen3/.test(m.id) ? 262144 : 1000000) })));
+    },
+  },
+  {
+    id: 'dahl',
+    name: 'Dahl Inference',
+    baseUrl: 'https://inference.dahl.global/v1',
+    needsKey: true,
+    keyUrl: 'https://inference.dahl.global/account',
+    note: '100 milionů tokenů jednorázově, stačí jméno (bez e-mailu a karty): GLM 5.3 Flash, DeepSeek V4 Flash, MiniMax M2.7. Po registraci převeď na stránce účtu tokeny ke klíči, jinak vrací chybu 402. Po 7 dnech bez dotazu zbytek propadne. Dotazy zpracovávají nezávislí provozovatelé.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => CHAT_FAMILIES.test(m.id) && !NOT_LLM.test(m.id), ['zai-org/GLM-5.3-Flash', 'deepseek-ai/DeepSeek-V4-Flash-0731', 'MiniMaxAI/MiniMax-M2.7'])
+        .then((l) => l.map((m) => ({ ...m, tools: true })));
+    },
+  },
+  {
+    id: 'zro',
+    name: 'Zro (MoonMath)',
+    baseUrl: 'https://zro.moonmath.ai/v1',
+    needsKey: true,
+    keyUrl: 'https://zro.moonmath.ai/get-started?plan=free',
+    note: 'DeepSeek V4.1 Flash zdarma každý den, kontext 256k, bez karty. Velikost denního přídělu neuvádí. Dotazy z volného přídělu si může uložit.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /^deepseek-v4\.1-flash$/i.test(m.id), ['deepseek-v4.1-flash'])
+        .then((l) => l.map((m) => ({ ...m, tools: true, context: Math.min(m.context || 262144, 262144) })));
     },
   },
   {
@@ -972,6 +1030,10 @@ const EN = {
   modelscope: ['About ~125 free requests/day (~250 daily magic-grain quota), DeepSeek/Qwen/GLM. NOTE: requires an Alibaba Cloud CHINA-site (cn) account with Chinese real-name verification; unbound tokens return 401.'],
   cheapllm: ['Free host for DeepSeek V4.1 Flash (deepseek-v4.1-flash-1017). Email sign-up, no card. Queues under load instead of returning 429.'],
   dlnew: ['DeepSeek V4.1 Flash free: 10 million tokens a week (a repeated start of the request counts only 2%), resets on Monday. GitHub sign-in, no card. Long agent steps fit.'],
+  aihubmix: ['GLM 5.4, GLM 5.3, MiMo V2.6 Pro, MiniMax M3 and more free, no card. Every model has its own limit: 100 requests a day (MiniMax M3 500), 1 million tokens a day, 5 requests a minute.'],
+  freeinference: ['GLM 5.3 Flash and DeepSeek V4 Flash with a 1M context from researchers at Harvard, no card, the daily allowance resets at 0:00 UTC. Adults only. Requests and replies are stored for research and may be published after anonymisation, so do not send anything private.'],
+  dahl: ['100 million tokens once, a username is enough (no e-mail, no card): GLM 5.3 Flash, DeepSeek V4 Flash, MiniMax M2.7. After signing up, move tokens to the key on the account page, otherwise it returns error 402. The rest expires after 7 days without a request. Requests are processed by independent operators.'],
+  zro: ['DeepSeek V4.1 Flash free every day, 256k context, no card. The size of the daily allowance is not stated. Requests from the free allowance may be stored.'],
   inferx: ['Free open models (DeepSeek V4 Flash, Qwen 3.6 27B and 35B, Gemma 4 31B) with 262k+ context. Its terms say requests are not stored. Limits not stated.'],
   inferbase: ['5,000 free requests a month, at most 100 a day, no card: DeepSeek V4 Flash, GPT-OSS 120B, Qwen 3.6 27B, Gemma 4 31B.'],
   vaaya: ['DeepSeek V4.1 Flash, GPT-OSS 120B and Gemma 4 free, 200,000 tokens a day (about three long agent steps), 30 requests a minute. GitHub account older than 90 days, no card.'],

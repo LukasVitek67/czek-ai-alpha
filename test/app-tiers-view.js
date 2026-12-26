@@ -6,7 +6,9 @@ const assert = require('assert'), fs = require('fs'), os = require('os'), path =
 const cdp = require('./app-cdp'), root = path.join(__dirname, '..'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const free = () => Number(execFileSync(process.execPath, ['-e', 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'], { encoding: 'utf8' }));
 const CDP = free(), PORT = free(), base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-tierview-'))), x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; }, ud = x('userdata'), OC = `127.0.0.1:${PORT}`;
-fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true }));
+fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: { aihubmix: { key: 'neplatny-klic-z-testu', enabled: true } }, wizardDone: true }));
+const dnes = new Date(), utc = dnes.toISOString().slice(0, 10); // kolik zbývá: jeden model skoro vyčerpaný, ostatní plné
+fs.writeFileSync(path.join(ud, 'quota.json'), JSON.stringify({ days: { 'aihubmix/coding-glm-5.4-free': { d: utc, req: 93, tok: 900000 } }, learned: {}, over: {}, today: { d: `${dnes.getFullYear()}-${dnes.getMonth() + 1}-${dnes.getDate()}`, steps: 175, tok: 8336336, cached: 7149297, extra: 37 } }));
 const hist = path.join(ud, 'tier-history.json'), P = (model, min, left, ms = 3200) => ({ model, at: Date.now() - min * 60000, ms, steps: 2, ...(left ? { left } : {}) });
 fs.writeFileSync(hist, JSON.stringify({ tiers: { max: [P('kilo/stealth/glyph-cluster', 4), P('gemini/gemini-3-flash-preview', 9, 'limit')] } }));
 const env = { ...process.env, ZDARMA_USER_DATA: ud, ZDARMA_DOCS: x('Dokumenty'), XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ZDARMA_OC_PORT: String(PORT), ZDARMA_BRIDGE_PORT: String(free()), ZDARMA_HIDDEN: '1', CZEK_NO_AUTO_UPDATE: '1', CZEK_KEYS_FILE: path.join(base, 'k.json') };
@@ -30,7 +32,11 @@ const card = (id) => `document.querySelector('[data-tv-card="${id}"]')`, text = 
     await wait(6000); await ev(`(()=>{const h=${card('max')}.querySelector('[data-tv-head]');h.focus();h.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));const p=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');p.focus();p.dispatchEvent(new FocusEvent('focusin',{bubbles:true}))})()`);
     assert.strictEqual(await ev(`document.activeElement?.getAttribute('data-tv-head')`), 'max', 'kurzor neuteče z nastavení do chatu');
     await wait(5000); assert.ok(await ev(`!!${card('max')}.querySelector('[data-tv-list]') && document.activeElement?.getAttribute('data-tv-head') === 'max'`), 'po samočinném obnovení zůstane rozbalené i s fokusem');
-    if (process.env.TIERS_SHOT) await cdp.shot(CDP, OC, process.env.TIERS_SHOT);
+    // kniha limitů (src/quota.js): u služby se známým limitem kolik zbývá, a co dnešní kroky stály
+    const page = await until(`(()=>{const t=document.querySelector('[data-column]').innerText.replace(/\\s+/g,' ');return /Dnes zbývá/.test(t)&&t})()`, 'kolik dnes zbývá', 30);
+    assert.match(page, /Kroků agenta: 175\. 86 % toho, co četly, měla služba v paměti z minula, zbytečně odešlo 37 záložních dotazů/, page.slice(-900)); assert.match(page, /AIHubMix.{0,20}Dnes zbývá: 1.\d07 z 1.\d00 dotazů a \d+,1 mil\. z \d+ mil\. tokenů \(modelů: \d+\)/, page.slice(-900)); assert.doesNotMatch(page, /Inferbase|Vaaya/, 'nepřipojené služby tu nejsou');
+    assert.ok(await ev(`[...document.querySelectorAll('[data-fuel] i')].every(i=>i.offsetWidth>0)`), 'proužky mají délku');
+    if (process.env.TIERS_SHOT) { await cdp.shot(CDP, OC, process.env.TIERS_SHOT); await ev(`document.querySelector('[data-left]').scrollIntoView({block:'center'})`); await wait(400); await cdp.shot(CDP, OC, process.env.TIERS_SHOT.replace('.png', '-2.png')); }
     await ev(`${card('max')}.querySelector('[data-strip]').click()`); await until(`!${card('max')}.querySelector('[data-tv-list]')`, 'kliknutí na proužek seznam zavře', 5); assert.match(await ev('document.querySelector("[data-column]").innerText'), /Poskytovatelé dnes/);
     console.log(`app-tiers-view OK (${max.slice(0, 150)}…)`);
   } finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); } await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch { /* uklidí se příště */ } }

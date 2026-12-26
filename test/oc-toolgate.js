@@ -34,6 +34,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.ok(w.names.includes('design') && w.names.includes('site_start') && !w.names.includes('game_start'));
     const b = await ask(s1.id, 'pokračuj'); assert.deepStrictEqual(b.names, a.names, 'pokračování beze změny');
     const c = await ask(s1.id, 'a teď předělej vzhled okna'); assert.ok(c.names.includes('design'), 'nová potřeba skupinu přidá');
+    // zkrácení historie: pokračovací zprávu založí OpenCode sám (bez hooku chat.message) – seznam nástrojů musí platit dál
+    seen.length = 0; await post(`/session/${s1.id}/summarize`, { ...model, auto: true }); for (let i = 0; i < 40 && !seen.length; i++) await wait(250);
+    const d = (seen.at(-1) || []).map((y) => y.function.name); console.log(`po zkrácení historie: ${d.length} nástrojů, ${JSON.stringify(seen.at(-1) || []).length} znaků`);
+    assert.deepStrictEqual(d, c.names, 'po zkrácení historie stejné nástroje jako předtím');
     console.log('oc-toolgate OK'); code = 0;
   } catch (e) { console.error(e); } finally { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }) : child.kill('SIGKILL'); } catch {} process.exit(code); }
 })();

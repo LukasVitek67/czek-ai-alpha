@@ -2,7 +2,7 @@
 
 Plugin `CzekGuard` (`src/guard/index.mjs`) je hook-plugin OpenCode 1.19.5. Před každým voláním nástroje (`tool.execute.before`) může upravit argumenty, přepsat příkaz nebo volání zablokovat výjimkou. Po úspěšném volání (`tool.execute.after`) může zkrátit výstup, připsat poznámku pro model nebo nahradit výstup odkazem; neúspěšná volání zachytí hook `event`. Před krokem modelu (`experimental.chat.messages.transform`) doplní tip k neúspěšnému editu a zapamatuje si, co model v historii vidí. Zásahy tvoří moduly v `src/guard/`; z vnějších závislostí používají `@opencode-ai/plugin` se `zod`, `rg`, `git`, kompilátory a Git Bash.
 
-Vstup: volání nástroje od modelu (`input.tool`, `input.sessionID`, `input.callID`, `output.args`), výstup nástroje (`output.output`, `output.metadata`), historie zpráv (`output.messages`), `opts` pluginu a proměnné prostředí `CZEK_*`. czek-ai předává pluginu z voleb jen `zenTiers` a `zenTierAliases` (`src/opencode.js:726` «list.push(zenTiers?.length ? [entry,»), takže všechny volby `opts.*` v této kapitole mají v czek-ai výchozí hodnotu.
+Vstup: volání nástroje od modelu (`input.tool`, `input.sessionID`, `input.callID`, `output.args`), výstup nástroje (`output.output`, `output.metadata`), historie zpráv (`output.messages`), `opts` pluginu a proměnné prostředí `CZEK_*`. czek-ai předává pluginu z voleb jen `zenTiers` a `zenTierAliases` (`src/opencode.js:727` «list.push(zenTiers?.length ? [entry,»), takže všechny volby `opts.*` v této kapitole mají v czek-ai výchozí hodnotu.
 
 Výstup: upravené `output.args`, vyhozená výjimka (volání se neprovede a model dostane text jako chybu nástroje), upravený `output.output`, upravená historie zpráv a soubory `.czek/zaloha/*`, `<tmp>/czek-out/out-*.log`, `<tmp>/czek-run/*`.
 
@@ -12,16 +12,16 @@ Sousední kapitoly: `05-opencode-nastroje.md` (nástroje OpenCode), `06-guard-ri
 
 | Objekt | Tvar | Zápis | Mazání |
 |---|---|---|---|
-| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:803` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:893` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1200` «pending.delete(key);»); nad 200 položek nejstarší |
-| `userSaid` | sessionID → poslední vlastní zpráva uživatele (nesyntetické textové části spojené mezerou) | `chat.message`, `src/guard/index.mjs:540` «userSaid.set(input.sessionID, said)» | nad 300 položek nejstarší |
+| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:808` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:898` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1205` «pending.delete(key);»); nad 200 položek nejstarší |
+| `userSaid` | sessionID → poslední vlastní zpráva uživatele (nesyntetické textové části spojené mezerou) | `chat.message`, `src/guard/index.mjs:542` «userSaid.set(input.sessionID, said)» | nad 300 položek nejstarší |
 | `readStreak` | sessionID → číslo (kladné = série čtení, záporné = série úprav) | `messages.transform` | nuluje se po připomenutí; nad 200 nejstarší |
 | `stepCalls` | sessionID → počet nástrojů volaných od posledního kroku modelu | `tool.execute.before` | `messages.transform`; nad 200 nejstarší |
-| `lastApp` | sessionID → název procesu naposledy spuštěné appky (výchozí cíl nástroje `look`) | `src/guard/index.mjs:863` «lastApp.set(input.sessionID, appName(L.exe))» | bez limitu |
-| `omitBlocks` | `sessionID\|soubor` → počet odmítnutí | `src/guard/index.mjs:841` «omitBlocks.set(key, n);» | nad 200 nejstarší |
+| `lastApp` | sessionID → název procesu naposledy spuštěné appky (výchozí cíl nástroje `look`) | `src/guard/index.mjs:868` «lastApp.set(input.sessionID, appName(L.exe))» | bez limitu |
+| `omitBlocks` | `sessionID\|soubor` → počet odmítnutí | `src/guard/index.mjs:846` «omitBlocks.set(key, n);» | nad 200 nejstarší |
 | `footYearSeen` | `Set` `session\|soubor` | `footYearCheck` | nad 500 nejstarší |
 | `canvasDue` | sessionID → `{reminded}` | `chat.message` | viz kroky hooků; nad 200 nejstarší |
-| `desk.told` | `Set` `sessionID + kind` | `src/guard/index.mjs:949` «desk.told.add(sid + kind);» | celé se vyprázdní, když má víc než 500 položek |
-| `desk.turn` | sessionID → `{root, kind, conf, file, seen, asked}` | `src/guard/desktop.mjs:106` «this.m.set(sid, { ...d, file, seen: false» | `start()` při nové zprávě uživatele (`src/guard/index.mjs:604` «if (!continuing) desk?.turn.start»); nad 200 nejstarší |
+| `desk.told` | `Set` `sessionID + kind` | `src/guard/index.mjs:954` «desk.told.add(sid + kind);» | celé se vyprázdní, když má víc než 500 položek |
+| `desk.turn` | sessionID → `{root, kind, conf, file, seen, asked}` | `src/guard/desktop.mjs:106` «this.m.set(sid, { ...d, file, seen: false» | `start()` při nové zprávě uživatele (`src/guard/index.mjs:606` «if (!continuing) desk?.turn.start»); nad 200 nejstarší |
 | `desk.builds` | sessionID → `{n, ms}` | `src/guard/desktop.mjs:89` «const s = this.m.get(sid)» | nad 200 nejstarší |
 | `known` (edit-hint) | callID → text tipu | `src/guard/edit-hint.mjs:114` «const keep = (id, hint) =>» | nad 500 nejstarší |
 | `SameOutput.s` | sessionID → `{whole: Map(výstup → popis), told: Set}` | `src/guard/same-output.mjs:18` «this.s.set(sid, { whole, told:» | nad 100 relací první vložená |
@@ -36,10 +36,10 @@ Sousední kapitoly: `05-opencode-nastroje.md` (nástroje OpenCode), `06-guard-ri
 
 Pořadí:
 
-1. `sid = messageSessionID(input, messages)`. Když je zapnuté `many` a `sid` existuje, smaže `stepCalls[sid]` a uloží `readStreak[sid] = singleReads(messages) || -singleReads(messages, isEdit)` (`src/guard/index.mjs:672` «readStreak.set(sid, singleReads(output?.messages)»). `singleReads` (`src/guard/readmany.mjs:116` «export function singleReads(messages, is = readOnly)») jde od konce a skončí na první zprávě, která není od asistenta nebo nemá právě jednu část `tool`, pro kterou platí `is(tool, state.input)`. U `isEdit` skončí i na úpravě se `state.status === 'error'`.
+1. `sid = messageSessionID(input, messages)`. Když je zapnuté `many` a `sid` existuje, smaže `stepCalls[sid]` a uloží `readStreak[sid] = singleReads(messages) || -singleReads(messages, isEdit)` (`src/guard/index.mjs:674` «readStreak.set(sid, singleReads(output?.messages)»). `singleReads` (`src/guard/readmany.mjs:116` «export function singleReads(messages, is = readOnly)») jde od konce a skončí na první zprávě, která není od asistenta nebo nemá právě jednu část `tool`, pro kterou platí `is(tool, state.input)`. U `isEdit` skončí i na úpravě se `state.status === 'error'`.
 2. `putRequestBack` vrátí po zkrácení historie poslední zprávu uživatele (`keep-request.mjs`, viz `07-guard-vstup.md`).
-3. Model Claude 5.5+ (podle poslední zprávy s `modelID`, jinak `lastModel`): funkce skončí (`src/guard/index.mjs:679` «if (isClaude55Plus(msgModel»). Kroky 4–8 se neprovedou; `sameOut.see` a `blind.see` tak pro tyto modely historii nedostanou a `sameOut.check` i `blind.check` vracejí `null`.
-4. `trimCut` (`src/guard/index.mjs:683` «const cut = trimCut(output?.messages)»).
+3. Model Claude 5.5+ (podle poslední zprávy s `modelID`, jinak `lastModel`): funkce skončí (`src/guard/index.mjs:681` «if (isClaude55Plus(msgModel»). Kroky 4–8 se neprovedou; `sameOut.see` a `blind.see` tak pro tyto modely historii nedostanou a `sameOut.check` i `blind.check` vracejí `null`.
+4. `trimCut` (`src/guard/index.mjs:685` «const cut = trimCut(output?.messages)»).
 5. `acceptance` (viz `07-guard-vstup.md`).
 6. `editHints(messages, {root: ctx.directory})` (kapitola 6.4); log `edit-hint`.
 7. `trimToolOutputs`, `trimReasoning` (viz `07-guard-vstup.md`).
@@ -51,9 +51,9 @@ OpenCode volá hook před dekódováním argumentů schématem (`oc:packages/ope
 
 1. `fixArgs(input.tool, output.args)` (kapitola 6.1).
 2. Při `many`: `stepCalls[sid] += 1`. Byly-li opravy, log `args`.
-3. Poslední model relace má `providerID === 'czek-local'` a nástroj je `task` nebo `web_ai`: výjimka `This tool uses another AI model. Continue with the selected local model and the available tools.` (`src/guard/index.mjs:786` «throw new Error('This tool uses another AI model.»).
-4. Plátno: `canvasDue[sid]` existuje, `reminded` je nepravda, nástroj je `write`, `edit`, `apply_patch` nebo `site_start`, a buď jde o `site_start`, nebo `filePath || file_path || patchText` odpovídá `/\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i`. Nastaví `reminded = true` (jen jednou) a vyhodí (`src/guard/index.mjs:794` «throw new Error('czek-ai: Before coding, use design draft», 383 znaků): `Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.`
-5. Pro `edit`, `write`, `multiedit` při `opts.autoCheck !== false`: `compilerBeforeSeen = true` a `compilerTurn = broken.turn(sid)` (`src/guard/index.mjs:798` «const compilerTurn = compilerEdit ? broken.turn»).
+3. Poslední model relace má `providerID === 'czek-local'` a nástroj je `task` nebo `web_ai`: výjimka `This tool uses another AI model. Continue with the selected local model and the available tools.` (`src/guard/index.mjs:791` «throw new Error('This tool uses another AI model.»).
+4. Plátno: `canvasDue[sid]` existuje, `reminded` je nepravda, nástroj je `write`, `edit`, `apply_patch` nebo `site_start`, a buď jde o `site_start`, nebo `filePath || file_path || patchText` odpovídá `/\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i`. Nastaví `reminded = true` (jen jednou) a vyhodí (`src/guard/index.mjs:799` «throw new Error('czek-ai: Before coding, use design draft», 383 znaků): `Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.`
+5. Pro `edit`, `write`, `multiedit` při `opts.autoCheck !== false`: `compilerBeforeSeen = true` a `compilerTurn = broken.turn(sid)` (`src/guard/index.mjs:803` «const compilerTurn = compilerEdit ? broken.turn»).
 6. Pro `edit`: `fixEdit(output.args, ctx.directory)` (kapitola 6.3); při úspěchu log `edit-fix`. Úplně nakonec háčku: `replaceAll: true` a v `newString` je `$$`, `$&`, `` $` `` nebo `$'` → tato `$` se zdvojí, protože OpenCode zapisuje přes JS `replaceAll` a vyložil by je jako náhradní vzory (`oc:packages/opencode/src/tool/edit.ts:715`). Po provedení se do historie zprávy vrátí původní text modelu.
 7. `pending.set(…, {args, compilerTurn, widened: null, editFix: editFix?.note})`.
 8. `bash` a `wholeDisk(command)`: výjimka `WHOLE_DISK_NOTE` (6.8).
@@ -62,7 +62,7 @@ OpenCode volá hook před dekódováním argumentů schématem (`oc:packages/ope
 11. `bash`, příkaz odpovídá `BUILD` a neplatí `Number(args.timeout) >= 600000`: `args.timeout = 600000` ms, log `timeout`. `BUILD` (`src/guard/index.mjs:101` «const BUILD = /\b(?:cargo») je `/\b(?:cargo\s+(?:build|test|install|tauri\s+build)|tauri\s+build|npm\s+(?:run\s+(?:build|tauri\s+build)|install|ci|i)\b|pnpm\s+(?:build|install)|yarn\s+(?:build|install)|dotnet\s+(?:build|publish)|gradlew?\s+\w|mvn\s|go\s+build|pip\s+install)/`.
 12. `msg = g.before(tool, args)` (pravidla v `06-guard-rizeni.md`). Neprázdná zpráva: log `block`; když `opts.loopStop !== false` a `g.loopVerdict()` vrátí verdikt, `breakLoop(...)` (tamtéž); výjimka `msg`.
 13. `write` a zapnutý `blind`: `blind.check` (6.5). `block` → log `blind-write`, výjimka; `backup` → `pendingCall.backup`.
-14. `opts.lazy !== false`: `line = omission(tool, args, ctx.directory)` (`lazy.mjs`, vzory v `07-guard-vstup.md`; zástupný komentář typu „zbytek kódu“, který `write`/`edit`/`multiedit` do souboru s kódem nově přidává). Počítá se pokus pro `sid|soubor`. Pokus 1 a 2 (`src/guard/index.mjs:843` «if (n <= 2) {»): log `omission`, výjimka `OMIT_TEXT` (`src/guard/lazy.mjs:70` «export const OMIT_TEXT = (tool, line)»): `czek-ai blocked this TOOL: it writes a placeholder instead of code ("LINE"), which would delete or skip real code. Send the real code: write out every line, or use edit with only the lines you change (no "rest of the code" comments).` (`LINE` = prvních 120 znaků). Od 3. pokusu volání projde a zapíše se log `omission-pass`.
+14. `opts.lazy !== false`: `line = omission(tool, args, ctx.directory)` (`lazy.mjs`, vzory v `07-guard-vstup.md`; zástupný komentář typu „zbytek kódu“, který `write`/`edit`/`multiedit` do souboru s kódem nově přidává). Počítá se pokus pro `sid|soubor`. Pokus 1 a 2 (`src/guard/index.mjs:848` «if (n <= 2) {»): log `omission`, výjimka `OMIT_TEXT` (`src/guard/lazy.mjs:70` «export const OMIT_TEXT = (tool, line)»): `czek-ai blocked this TOOL: it writes a placeholder instead of code ("LINE"), which would delete or skip real code. Send the real code: write out every line, or use edit with only the lines you change (no "rest of the code" comments).` (`LINE` = prvních 120 znaků). Od 3. pokusu volání projde a zapíše se log `omission-pass`.
 15. `bash`: `pendingCall.startedAt = Date.now()`, `pendingCall.typed = command` (příkaz po krocích 10, před 16). Když příkaz odpovídá `/\b(?:build|cargo|cp|copy|mv|move|Copy-Item|electron-builder|dist)\b/` a nástroje prohlížeče jsou nasazené, `await releaseBrowserApp(sid)`: je-li v prohlížeči otevřená appka, jejíž cesta končí `.exe`, a existuje `CZEK_BROWSER_URL`, zapomene ji a pošle akci `app_release` s limitem 5000 ms (`src/guard/browser.mjs:198` «async releaseApp(sid)»).
 16. `bash` a `opts.background !== false`: `backgroundize(command, {session: sid, cwd: args.workdir || ctx.directory})` (6.11). Výsledek přepíše `args.command`, uloží `pendingCall.background = {...bg, workdir: args.workdir}`, při nalezené `.exe` nastaví `lastApp` a zapíše log `background`. Bez výsledku se volá `releaseLocks(command, {session: sid})` a jeho neprázdný výsledek nahradí příkaz (log `release`).
 
@@ -73,13 +73,13 @@ OpenCode hook spustí jen po úspěšném `execute` (`oc:packages/opencode/src/s
 Pořadí:
 
 1. `before = pending.get(key)`, `args = input.args ?? before?.args`. `compilerTurn` (jen `opts.autoCheck !== false` a `edit|write|multiedit`): `before.compilerTurn`; bez `before` `null`, pokud už někdy proběhl before hook úpravy (`compilerBeforeSeen`), jinak `broken.turn(sid)`. Potom `pending.delete(key)`.
-2. Plátno (`design` a `canvasDue[sid]`): výsledek odpovídající `/canvas is not available|the canvas did not start|FigCraft could not be downloaded|the czek-ai OpenCode window is not open/i` nárok smaže. Jinak u `action === 'status'` připojí k výstupu `\nWeb Design: status is read-only. Next use design draft (or design with action html) for a blank desktop and mobile concept, or design batch in the matching existing file.` (`src/guard/index.mjs:901` «Web Design: status is read-only.»). Jinak, pokud výsledek nezačíná `design ` a neobsahuje `autosave failed`, nárok smaže: `draft` s výsledkem začínajícím `Draft saved to `; `html` s `htmlBoardsReady(result, args.widths)`; `run` s `command` odpovídajícím `/^node\.(create|set|update)$/`; `batch`, v jehož `commands` (pole nebo JSON řetězec) je takový krok.
+2. Plátno (`design` a `canvasDue[sid]`): výsledek odpovídající `/canvas is not available|the canvas did not start|FigCraft could not be downloaded|the czek-ai OpenCode window is not open/i` nárok smaže. Jinak u `action === 'status'` připojí k výstupu `\nWeb Design: status is read-only. Next use design draft (or design with action html) for a blank desktop and mobile concept, or design batch in the matching existing file.` (`src/guard/index.mjs:906` «Web Design: status is read-only.»). Jinak, pokud výsledek nezačíná `design ` a neobsahuje `autosave failed`, nárok smaže: `draft` s výsledkem začínajícím `Draft saved to `; `html` s `htmlBoardsReady(result, args.widths)`; `run` s `command` odpovídajícím `/^node\.(create|set|update)$/`; `batch`, v jehož `commands` (pole nebo JSON řetězec) je takový krok.
 3. `short = g.shrink(tool, args, output)` (jen `todowrite`, `06-guard-rizeni.md`); když není `null` a výstup je řetězec, nahradí ho (log `shrink`).
 4. `bash`: `shellMeta = {exit, truncated}` z `output.metadata`. `bg = before.background`, jen když se `command` i `workdir` shodují s `args`.
 5. `note = g.after(tool, args, output.output, {widened, shellMeta, backgroundLaunch: !!bg})` (poznámky proti smyčkám, `06-guard-rizeni.md`).
 6. S `bg`: z výstupu `/Running `([^`]+?\.exe)/` nastaví `lastApp`; `note = appendGuardNote(note, bg.note)`.
-7. Kontroly po editu (`src/guard/index.mjs:928` «if (opts.autoCheck !== false && /^(edit»): `opts.autoCheck !== false`, `edit|write|multiedit`, `file = args.filePath || args.file_path`.
-   - `opts.browser !== false` a `/\.x?html?$/i`: `inspectPage({url: opts.browserUrl || CZEK_BROWSER_URL, root, file, tool})` z `render-check.mjs` (`src/guard/index.mjs:931` «const audit = await inspectPage(»; popis v `09-guard-weby-a-hry.md`). Neprázdný výsledek (hotový blok `<system-reminder>`) se připojí přímo k `output.output`.
+7. Kontroly po editu (`src/guard/index.mjs:933` «if (opts.autoCheck !== false && /^(edit»): `opts.autoCheck !== false`, `edit|write|multiedit`, `file = args.filePath || args.file_path`.
+   - `opts.browser !== false` a `/\.x?html?$/i`: `inspectPage({url: opts.browserUrl || CZEK_BROWSER_URL, root, file, tool})` z `render-check.mjs` (`src/guard/index.mjs:936` «const audit = await inspectPage(»; popis v `09-guard-weby-a-hry.md`). Neprázdný výsledek (hotový blok `<system-reminder>`) se připojí přímo k `output.output`.
    - Je-li `broken.current(sid, compilerTurn)`, `autoCheck(abs, {structured: true, owner: sid, ownerCurrent})` (6.13); výjimka → log `autocheck-error`, prázdný výsledek.
    - Když turn po kontrole neplatí, poznámkou je `czek-guard: the inline check belongs to a previous or unverified request, not verification of the current task.` Když platí, `broken.record(sid, checked, compilerTurn)`. Neprázdný text: log `autocheck` a `appendGuardNote`.
 8. Desktopové zásahy, jen když `desk` existuje (6.10). Větve se vylučují:
@@ -87,12 +87,12 @@ Pořadí:
    - jinak `look` s výstupem `/^Screenshot of/` → `desk.turn.looked(sid)`.
    - jinak `browser`, když výstup odpovídá `/(?:^|\n)Opened the desktop app /`, nebo je appka otevřená a `args.action` odpovídá `/^(?:act|shot|snapshot|eval)$/` → `desk.turn.looked(sid, live)`, `live` = výstup řádek `Opened…` neobsahuje.
    - jinak `bash` s `before.startedAt`: při `tools.browser` text `desk.builds.after(sid, before.typed, doba, {cwd: args.workdir, dir})` se připojí pokaždé, když je neprázdný (log `desktop-build`), a `tell('start')`.
-   - `tell(kind)` připojí text jen jednou pro `sid + kind` a zapíše log `desktop-<kind>` (`src/guard/index.mjs:947` «const tell = (kind, text, about) =>»).
+   - `tell(kind)` připojí text jen jednou pro `sid + kind` a zapíše log `desktop-<kind>` (`src/guard/index.mjs:952` «const tell = (kind, text, about) =>»).
 9. `opts.footYear !== false` a `file`: `footYearCheck` (`src/guard/footyear.mjs:21` «export function footYearCheck(»): jen `edit|write|multiedit`, `.html/.htm`, jednou na `session|soubor`, soubor do 2 000 000 B, roky ≥ 1990 různé od aktuálního v copyrightu. Text: `The copyright line in NAME says ROKY, but the current year is ROK. Fix the year (or write it with JavaScript: new Date().getFullYear()).` Log `foot-year`.
-10. Je-li výstup řetězec (`src/guard/index.mjs:980` «const shaped = shapeShell(output.output, args?.command);»): `bash` → `shapeShell` (6.7), log `shape` při zkrácení o víc než 2000 znaků; `edit` a `multiedit` → `output.output += editResult(output.metadata?.diff, file)`.
+10. Je-li výstup řetězec (`src/guard/index.mjs:985` «const shaped = shapeShell(output.output, args?.command);»): `bash` → `shapeShell` (6.7), log `shape` při zkrácení o víc než 2000 znaků; `edit` a `multiedit` → `output.output += editResult(output.metadata?.diff, file)`.
 11. `again = sameOut?.check(sid, tool, output.output)` (6.6); neprázdný text výstup nahradí (log `same-output`).
-12. `before3 = stepCalls[sid] > 1 ? 0 : readStreak[sid] || 0`. `streak = many && tools.read_many && readOnly(tool, args) ? max(0, before3) + 1 : 0`. Když `streak` je nenulový násobek 3: `STREAK_NOTE(streak)` a `readStreak[sid] = 0` (`src/guard/index.mjs:988` «if (streak && streak % 3 === 0)»).
-13. `edits = many && isEdit(tool) ? max(0, -before3) + 1 : 0`. Při `edits % 3 === 2`: `EDIT_STREAK_NOTE(edits)` a `readStreak[sid] = 0` (`src/guard/index.mjs:991` «if (edits % 3 === 2)»).
+12. `before3 = stepCalls[sid] > 1 ? 0 : readStreak[sid] || 0`. `streak = many && tools.read_many && readOnly(tool, args) ? max(0, before3) + 1 : 0`. Když `streak` je nenulový násobek 3: `STREAK_NOTE(streak)` a `readStreak[sid] = 0` (`src/guard/index.mjs:993` «if (streak && streak % 3 === 0)»).
+13. `edits = many && isEdit(tool) ? max(0, -before3) + 1 : 0`. Při `edits % 3 === 2`: `EDIT_STREAK_NOTE(edits)` a `readStreak[sid] = 0` (`src/guard/index.mjs:996` «if (edits % 3 === 2)»).
 14. `before.backup`: `The previous version was saved as BACKUP. Tell the user that the old file was replaced and where the copy is.`
 15. `before.editFix` a nástroj `edit`: připojí text opravy (6.3).
 16. Neprázdná poznámka: log `note`; je-li výstup řetězec, `output.output += note`.
@@ -101,11 +101,11 @@ Pořadí:
 
 ### 4.1 Chyba nástroje (hook `event`)
 
-Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1202` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
+Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1207` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
 
 ## 5. Hook `tool.definition`
 
-`toolDescHook` (`src/guard/index.mjs:779` «'tool.definition': async (input, output) => toolDe») zkracuje popisy nástrojů (`tooldesc.mjs`, viz `07-guard-vstup.md`).
+`toolDescHook` (`src/guard/index.mjs:783` «'tool.definition': async (input, output) => toolDe») zkracuje popisy nástrojů (`tooldesc.mjs`, viz `07-guard-vstup.md`).
 
 ## 6. Moduly a algoritmy
 
@@ -153,7 +153,7 @@ Popisy změn pro log `args`: `JMÉNO → klíč`, `klíč prázdné`, `klíč ja
 
 ### 6.2 readmany.mjs: nástroj read_many
 
-Registrace: `readManyTool(plug, ctx, {grep})` (`src/guard/readmany.mjs:86-105` «export function readManyTool(plug, ctx, { grep = n»). Nástroj se přidá jako `tools.read_many` (`src/guard/index.mjs:429` «if (many) { const plug = await loadPluginApi().cat»), když je `many` (`CZEK_READ_MANY !== '0'` a `opts.readMany !== false`, `src/guard/index.mjs:428` «const many = opts.readMany !== false && process.en»).
+Registrace: `readManyTool(plug, ctx, {grep})` (`src/guard/readmany.mjs:86-105` «export function readManyTool(plug, ctx, { grep = n»). Nástroj se přidá jako `tools.read_many` (`src/guard/index.mjs:430` «if (many) { const plug = await loadPluginApi().cat»), když je `many` (`CZEK_READ_MANY !== '0'` a `opts.readMany !== false`, `src/guard/index.mjs:429` «const many = opts.readMany !== false && process.en»).
 
 Popis nástroje pro model (doslova, `src/guard/readmany.mjs:89-95` «description: [», spojené `\n`). První věta: `Read several files (or parts of files) and run several searches in ONE call.` Druhá: `Use it instead of read, grep, cat or sed whenever you need two or more things: every separate message costs the user about 30 seconds.` Poslední řádek: `Example: {"files":["src/index.js","src/db.js:1-120","test/db.test.js"],"searches":["createUser\\\\(","TODO"]}`. Celkem 714 znaků. Argumenty: `files` (max 20), `searches` (max 8), `path` (jen pro hledání).
 
@@ -220,7 +220,7 @@ Funkce `repairEdit(content, oldString, newString, replaceAll)` (`src/guard/edit-
 
 Skóre (`score`, `src/guard/edit-fix.mjs:40` «const score = (a, b) => { const max = Math.ceil(b.»): Levenshteinova vzdálenost (`distance`, s odříznutím shodného začátku a konce a s limitem) na řádcích; rozdíl jen v mezerách se váží `SPACE = 0.1`; výsledek se dělí délkou bloku.
 
-Poznámka pro model (`src/guard/edit-fix.mjs:105-106` «const show = r.real.length > 1200 ? r.real.slice(0»): `oldString did not match the file exactly (HOW). The edit was applied to lines A-B; the text there was:\nTEXT\nLines you did not change were kept as they are in the file.` Text je zkrácen na 1200 znaků a `…` (`src/guard/edit-fix.mjs:105` «const show = r.real.length > 1200 ? r.real.slice(0»). Poznámka se připojí až po `tool.execute.after` (`src/guard/index.mjs:993` «if (before?.editFix && input.tool === 'edit') note»).
+Poznámka pro model (`src/guard/edit-fix.mjs:105-106` «const show = r.real.length > 1200 ? r.real.slice(0»): `oldString did not match the file exactly (HOW). The edit was applied to lines A-B; the text there was:\nTEXT\nLines you did not change were kept as they are in the file.` Text je zkrácen na 1200 znaků a `…` (`src/guard/edit-fix.mjs:105` «const show = r.real.length > 1200 ? r.real.slice(0»). Poznámka se připojí až po `tool.execute.after` (`src/guard/index.mjs:998` «if (before?.editFix && input.tool === 'edit') note»).
 
 `score(okno, blok)`: `raw` = vzdálenost se stropem `ceil(délka bloku × 0.1 / 0.1)`; 0 → 0; `core` = vzdálenost textů bez bílých znaků se stropem `ceil(délka × 0.1)`; výsledek `(core + max(0, raw − core) × 0.1) / délka bloku`. `lines` = řádek začátku a začátek + počet řádků úseku − 1 (koncový `\n` se nepočítá). U souboru s CRLF se `oldString` i `newString` vrátí s CRLF. Shoda starého a nového úseku → `null`. `replaceAll` je jen `args.replaceAll === true`; jakákoli výjimka v `fixEdit` → `null`.
 
@@ -257,7 +257,7 @@ Text bloku (`src/guard/blind-write.mjs:44` «return { block: `Not written: ${sho
 
 Záloha (`save`, `src/guard/blind-write.mjs:47-53` «save(file, root) {»): složka `<root>/.czek/zaloha/`, název `YYYY-MM-DD-HH-MM-SS-<basename>` (ISO čas UTC bez milisekund, `:` i `T` nahrazeny `-`), kopie `copyFileSync`. Vrací relativní cestu s `/`, při chybě `''`.
 
-Při druhém zápisu (krok 5) `index.mjs` nastaví `pendingCall.backup` a po `tool.execute.after` připojí větu `The previous version was saved as ...` (`src/guard/index.mjs:832` «if (b?.backup) { pendingCall.backup = b.backup; gl», `947`).
+Při druhém zápisu (krok 5) `index.mjs` nastaví `pendingCall.backup` a po `tool.execute.after` připojí větu `The previous version was saved as ...` (`src/guard/index.mjs:837` «if (b?.backup) { pendingCall.backup = b.backup; gl», `947`).
 
 `SKIP` = `/(?:^|[\\/])(?:node_modules|\.git|\.czek|dist|build|out|coverage)(?:[\\/])/i` se zkouší na zobrazené cestě s `/` a přidaným koncovým `/`, takže vyřadí i soubor s takovým jménem. Zobrazená cesta `SHOWN` je relativní uvnitř kořene, jinak absolutní.
 
@@ -295,7 +295,7 @@ Konstanty: `LIMIT = 12000` (běžný strop), `VIEW_LIMIT = 24000` (strop pro `ca
 - Blok nad 12 řádků: prvních 5, pak `…`, posledních 3.
 - Smazání bez nových řádků: `N: (lines removed here)`.
 - Rozpočet `max` = 1100 znaků; co se nevejde, se nahradí `…` na konci.
-- Výsledek se připojí přímo k `output.output` pro `edit` a `multiedit` (`src/guard/index.mjs:982` «} else if (/^(edit»).
+- Výsledek se připojí přímo k `output.output` pro `edit` a `multiedit` (`src/guard/index.mjs:987` «} else if (/^(edit»).
 
 `collapseProgress` při `\r` v textu převede i CRLF na LF. Zarovnání řezu: `a` = za posledním `\n` před `head` (je-li `a < head/2`, pak `head`); `b` = za prvním `\n` od `délka − tail` (není-li, nebo je dál než `tail/2`, pak `délka − tail`); `K` = počet řádků vynechaného úseku. Nelze-li soubor uložit, `Full output:` se vynechá. V `editResult` se hunk čte regexem `/^@@ -\d+(?:,\d+)? \+(\d+)/`, řádky začínající `\` se přeskočí, položka `(lines removed here)` se do rozpočtu nepočítá a bez `file` je jméno `The file`.
 
@@ -397,7 +397,7 @@ czek-ai: this release build took DOBA (N in this chat, SOUČET together). You do
 ```
 Závorka je jen při `n > 1`. Doba: pod 60 s `S s`, jinak `M min` a při nenulovém zbytku ` S s`. `LIVE` pro Tauri: `runs the development version: changes in the HTML/CSS/JS show up in the open window within a second, Rust changes recompile much faster than a release build`; pro Electron: `starts the app straight from the source in seconds`.
 
-**Neprohlédnuté okno** `DeskTurn` (`src/guard/desktop.mjs:101` «export class DeskTurn {»): `edited()` uloží záznam (`seen: false`, `asked` se zachová), jen když soubor odpovídá `FRONT` = `/\.(?:html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|astro)$/i` a cesta od kořene neodpovídá `NOT_WINDOW` = `/(?:^|[\\/])(?:tests?|__tests__|e2e|scripts?|tools?|node_modules|dist|target|build)[\\/]|\.(?:test|spec|config)\.[cm]?[jt]sx?$/i`. `looked(sid, live)` nastaví `seen`, kromě `live` u Electronu. `due()` vrátí text jen když záznam existuje, není `seen` ani `asked`, a nastaví `asked`. `start()` záznam smaže při nové zprávě uživatele, která není pokračováním. `due` se volá po doběhnutí odpovědi, když je `tools.browser` (`src/guard/index.mjs:1110` «const see = desk && tools.browser ? desk.turn.due»; podmínky větve v `06-guard-rizeni.md`), a text se pošle jako automatické pokračování s důvodem `desktop`:
+**Neprohlédnuté okno** `DeskTurn` (`src/guard/desktop.mjs:101` «export class DeskTurn {»): `edited()` uloží záznam (`seen: false`, `asked` se zachová), jen když soubor odpovídá `FRONT` = `/\.(?:html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|astro)$/i` a cesta od kořene neodpovídá `NOT_WINDOW` = `/(?:^|[\\/])(?:tests?|__tests__|e2e|scripts?|tools?|node_modules|dist|target|build)[\\/]|\.(?:test|spec|config)\.[cm]?[jt]sx?$/i`. `looked(sid, live)` nastaví `seen`, kromě `live` u Electronu. `due()` vrátí text jen když záznam existuje, není `seen` ani `asked`, a nastaví `asked`. `start()` záznam smaže při nové zprávě uživatele, která není pokračováním. `due` se volá po doběhnutí odpovědi, když je `tools.browser` (`src/guard/index.mjs:1115` «const see = desk && tools.browser ? desk.turn.due»; podmínky větve v `06-guard-rizeni.md`), a text se pošle jako automatické pokračování s důvodem `desktop`:
 ```
 czek-ai: you changed the window of a desktop app (SOUBOR), but nobody has looked at it running since the last change. Open it with browser open app="APP" and do there exactly what the user asked for, with real input: click it, drag it, type into it. Fix what does not work, check it again and then tell the user what you saw. If the app cannot run here, say that you could not check it.
 ```
@@ -556,7 +556,7 @@ Jinak: `czek-guard ran \`L\` after this edit (CHECKNOTE). N errors remain:\n` (u
 
 ### 6.14 big-dir.mjs a big-dir.cjs: vypnutí snímků složky
 
-Vstup: `noSnapshot(cfg, dir)` z `config` hooku (`src/guard/index.mjs:514` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg,»). Pokud je `cfg.snapshot` již nastaven (volba uživatele) nebo `CZEK_BIGDIR=0`, nic. Jinak `dirNeedsNoSnapshot(dir)`; pokud ano, `cfg.snapshot = false` (`src/guard/big-dir.mjs:5-10` «export function noSnapshot(cfg, dir) {»). Snímky jsou funkce OpenCode, která před a po každém kroku volá git nad složkou.
+Vstup: `noSnapshot(cfg, dir)` z `config` hooku (`src/guard/index.mjs:515` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg,»). Pokud je `cfg.snapshot` již nastaven (volba uživatele) nebo `CZEK_BIGDIR=0`, nic. Jinak `dirNeedsNoSnapshot(dir)`; pokud ano, `cfg.snapshot = false` (`src/guard/big-dir.mjs:5-10` «export function noSnapshot(cfg, dir) {»). Snímky jsou funkce OpenCode, která před a po každém kroku volá git nad složkou.
 
 Podmínky `dirNeedsNoSnapshot(dir, home)` (`src/guard/big-dir.cjs:69-71` «function dirNeedsNoSnapshot(dir, home = os.homedir»), platí logické NEBO:
 1. `homeInGit` (`src/guard/big-dir.cjs:18-23` «function homeInGit(home = os.homedir()) {»): domovská složka nebo kterýkoli její nadřazený adresář obsahuje `.git`.
@@ -639,7 +639,7 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | `minMs` BuildClock | 60000 | ms | příliš krátké sestavení se nehlásí | `src/guard/desktop.mjs:84` «constructor(minMs = 60000)» |
 | cache složek | 30000 / 300 | ms / položky | `desktopRoot` | `src/guard/desktop.mjs:22` «hit.at < 30000» |
 | hloubka hledání kořene | 9 | úrovně | `desktopRoot` | `src/guard/desktop.mjs:24` «for (let i = 0; i < 9 && !r; i++)» |
-| `desk.told` | 500 | položky | vymaže se celé | `src/guard/index.mjs:949` «if (desk.told.size > 500) desk.told.clear();» |
+| `desk.told` | 500 | položky | vymaže se celé | `src/guard/index.mjs:954` «if (desk.told.size > 500) desk.told.clear();» |
 | `WAIT` appka | 6 | s | čekání na spuštění `.exe` | `src/guard/launch.mjs:231` «const waitS = o.waitS ?? (cargoRun ? 25 : exe ? 6 : 15);» |
 | `WAIT` cargo run | 25 | s | čekání na log `Running` | `src/guard/launch.mjs:231` «cargoRun ? 25» |
 | `WAIT` ostatní | 15 | s | čekání na READY | `src/guard/launch.mjs:231` «exe ? 6 : 15» |
@@ -669,15 +669,15 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | čas procházení | 700 | ms | `hasManyFiles` | `src/guard/big-dir.cjs:55` «function hasManyFiles(dir, max = MAX_FILES, ms = 700)» |
 | čas ls-files | 4000 | ms | `manyUnsaved` | `src/guard/big-dir.cjs:47` «function manyUnsaved(dir, max, ms = 4000)» |
 | hloubka vnořených repozitářů | 2 | úrovně | `hasEmbeddedGitRepos` | `src/guard/big-dir.cjs:27` «function hasEmbeddedGitRepos(dir, maxDepth = 2)» |
-| paměť `pending` | 200 | položky | | `src/guard/index.mjs:804` «if (pending.size > 200) pending.delete» |
-| paměť `stepCalls`, `readStreak` | 200 | položky | | `src/guard/index.mjs:673` «if (readStreak.size > 200)» |
-| připomínka série čtení | 3 | zprávy | každá třetí | `src/guard/index.mjs:988` «if (streak && streak % 3 === 0)» |
-| připomínka série úprav | 2 / 3 | zprávy | `edits % 3 === 2` | `src/guard/index.mjs:991` «if (edits % 3 === 2)» |
-| pokusy zástupného komentáře | 2 | pokusy | pak se pustí | `src/guard/index.mjs:843` «if (n <= 2) {» |
-| dlouhý výpis (desktop) | 2000 | znaky | rozdíl pro log `shape` | `src/guard/index.mjs:981` «output.output.length - shaped.length > 2000» |
-| paměť `userSaid` | 300 | položky | poslední zprávy uživatele | `src/guard/index.mjs:540` «if (userSaid.size > 300)» |
-| paměť `omitBlocks` | 200 | položky | počty odmítnutí | `src/guard/index.mjs:842` «if (omitBlocks.size > 200)» |
-| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1197` «if (failedSeen.size > 500)» |
+| paměť `pending` | 200 | položky | | `src/guard/index.mjs:809` «if (pending.size > 200) pending.delete» |
+| paměť `stepCalls`, `readStreak` | 200 | položky | | `src/guard/index.mjs:675` «if (readStreak.size > 200)» |
+| připomínka série čtení | 3 | zprávy | každá třetí | `src/guard/index.mjs:993` «if (streak && streak % 3 === 0)» |
+| připomínka série úprav | 2 / 3 | zprávy | `edits % 3 === 2` | `src/guard/index.mjs:996` «if (edits % 3 === 2)» |
+| pokusy zástupného komentáře | 2 | pokusy | pak se pustí | `src/guard/index.mjs:848` «if (n <= 2) {» |
+| dlouhý výpis (desktop) | 2000 | znaky | rozdíl pro log `shape` | `src/guard/index.mjs:986` «output.output.length - shaped.length > 2000» |
+| paměť `userSaid` | 300 | položky | poslední zprávy uživatele | `src/guard/index.mjs:542` «if (userSaid.size > 300)» |
+| paměť `omitBlocks` | 200 | položky | počty odmítnutí | `src/guard/index.mjs:847` «if (omitBlocks.size > 200)» |
+| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1202` «if (failedSeen.size > 500)» |
 | `footYearSeen` | 500 | položky | jednou na soubor | `src/guard/footyear.mjs:30` «if (seen.size > 500)» |
 | `app_release` | 5000 | ms | zavření appky v prohlížeči před buildem | `src/guard/browser.mjs:198` «'app_release', {}, 5000» |
 | audit HTML | 7500 | ms | limit `render_check` | `src/guard/render-check.mjs:18` «AbortSignal.timeout(7500)» |
@@ -687,25 +687,25 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 
 | Proměnná nebo volba | Vypne | Kotva |
 |---|---|---|
-| `CZEK_READ_MANY=0` nebo `opts.readMany === false` | nástroj read_many, série čtení a úprav | `src/guard/index.mjs:428` «const many = opts.readMany !== false && process.env.CZEK_REA» |
-| `CZEK_EDIT_FIX=0` nebo `opts.editFix === false` | oprava oldString podle souboru | `src/guard/index.mjs:800` «process.env.CZEK_EDIT_FIX !== '0'» |
+| `CZEK_READ_MANY=0` nebo `opts.readMany === false` | nástroj read_many, série čtení a úprav | `src/guard/index.mjs:429` «const many = opts.readMany !== false && process.env.CZEK_REA» |
+| `CZEK_EDIT_FIX=0` nebo `opts.editFix === false` | oprava oldString podle souboru | `src/guard/index.mjs:805` «process.env.CZEK_EDIT_FIX !== '0'» |
 | `CZEK_EDIT_HINT=0` | tip k neúspěšnému editu | `src/guard/edit-hint.mjs:125` «process.env.CZEK_EDIT_HINT === '0'» |
-| `CZEK_SAME_OUTPUT=0` nebo `opts.sameOutput === false` | `Unchanged:` náhrada výstupu | `src/guard/index.mjs:424` «process.env.CZEK_SAME_OUTPUT !== '0'» |
-| `CZEK_BLIND_WRITE=0` nebo `opts.blindWrite === false` | blokace zápisu přes neotevřený soubor | `src/guard/index.mjs:425` «process.env.CZEK_BLIND_WRITE !== '0'» |
+| `CZEK_SAME_OUTPUT=0` nebo `opts.sameOutput === false` | `Unchanged:` náhrada výstupu | `src/guard/index.mjs:425` «process.env.CZEK_SAME_OUTPUT !== '0'» |
+| `CZEK_BLIND_WRITE=0` nebo `opts.blindWrite === false` | blokace zápisu přes neotevřený soubor | `src/guard/index.mjs:426` «process.env.CZEK_BLIND_WRITE !== '0'» |
 | `CZEK_SHAPE=0` | zkrácení výpisu bash a výpis úprav | `src/guard/shape.mjs:14` «const off = () => process.env.CZEK_SHAPE === '0';» |
 | `CZEK_WHOLEDISK=0` (Windows); `CZEK_WHOLEDISK=1` (jiné systémy) | blokace hledání přes celý disk | `src/guard/wholedisk.mjs:9` «process.env.CZEK_WHOLEDISK !== '1') return false» |
 | `CZEK_WIDEKILL=0` | blokace ukončení sdíleného programu | `src/guard/widekill.mjs:21` «if (process.env.CZEK_WIDEKILL === '0') return '';» |
 | `CZEK_BIGDIR=0` | vypnutí snímků u velkých složek | `src/guard/big-dir.mjs:6` «process.env.CZEK_BIGDIR === '0'» |
 | `CZEK_LAZY_SNAP=0` | snímky složky na pozadí (6.12) | `src/guard/index.mjs:110` «process.env.CZEK_LAZY_SNAP !== '0'» |
 | `CZEK_DESKTOP=0` nebo `opts.desktop === false` | všechna desktopová upozornění a `BuildClock` | `src/guard/index.mjs:95` «process.env.CZEK_DESKTOP !== '0'» |
-| `opts.autoCheck === false` | kontrola kompilátorem po editu a kontrola webu po HTML editu (`inspectPage`) | `src/guard/index.mjs:796` «const compilerEdit = opts.autoCheck !== false» |
-| `opts.background === false` | backgroundize a releaseLocks u bash | `src/guard/index.mjs:856` «opts.background !== false) {» |
-| `opts.lazy === false` | zástupné komentáře | `src/guard/index.mjs:835` «if (opts.lazy !== false) {» |
-| `opts.search === false` | glob a grep z pluginu | `src/guard/index.mjs:422` «opts.search === false ? {}» |
-| `opts.browser === false` | nástroje browser, audit HTML | `src/guard/index.mjs:930` «if (opts.browser !== false && /\.x?html?$/i.test(file)) {» |
+| `opts.autoCheck === false` | kontrola kompilátorem po editu a kontrola webu po HTML editu (`inspectPage`) | `src/guard/index.mjs:801` «const compilerEdit = opts.autoCheck !== false» |
+| `opts.background === false` | backgroundize a releaseLocks u bash | `src/guard/index.mjs:861` «opts.background !== false) {» |
+| `opts.lazy === false` | zástupné komentáře | `src/guard/index.mjs:840` «if (opts.lazy !== false) {» |
+| `opts.search === false` | glob a grep z pluginu | `src/guard/index.mjs:423` «opts.search === false ? {}» |
+| `opts.browser === false` | nástroje browser, audit HTML | `src/guard/index.mjs:935` «if (opts.browser !== false && /\.x?html?$/i.test(file)) {» |
 | `CZEK_GUARD_LOG` (nastaví czek-ai) | zápis JSON řádků do souboru (ne vypnutí) | `src/guard/index.mjs:63` «const f = process.env.CZEK_GUARD_LOG;» |
-| `opts.footYear === false` | rok v patičce | `src/guard/index.mjs:969` «if (opts.footYear !== false && file) {» |
-| `opts.loopStop === false` | zastavení relace po opakovaných blocích | `src/guard/index.mjs:824` «const verdict = opts.loopStop === false» |
+| `opts.footYear === false` | rok v patičce | `src/guard/index.mjs:974` «if (opts.footYear !== false && file) {» |
+| `opts.loopStop === false` | zastavení relace po opakovaných blocích | `src/guard/index.mjs:829` «const verdict = opts.loopStop === false» |
 | `CZEK_RENDER_CHECK=0` | kontrola HTML po editu (`inspectPage`) | `src/guard/render-check.mjs:6` «process.env.CZEK_RENDER_CHECK==='0'» |
 
 `CZEK_DESKTOP=0` nevypíná řádek `NOTE: look only takes a picture…` v nástroji `look`. czek-ai volby `opts.*` z tabulky nenastavuje.

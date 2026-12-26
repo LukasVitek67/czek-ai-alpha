@@ -36,7 +36,7 @@ const TEXT = {
       'menu.models': 'Tierlisty a pořadí modelů.', 'menu.omni': 'Přehled směrovače modelů v prohlížeči.', 'menu.reload': 'Znovu načte seznam modelů.',
       'menu.skills': 'Dovednosti, které má agent k dispozici.',
       'menu.bypass': 'Nové žádosti o oprávnění ve všech chatech se automaticky schválí. Výslovné zákazy zůstávají.',
-      'menu.caveman': 'Agent odpovídá úsporně a spotřebuje méně tokenů.', 'menu.presets': 'Výběr zaměření chatu (design, backend…).',
+      'menu.caveman': 'Agent odpovídá úsporně a spotřebuje méně tokenů.', 'menu.claudeRules': 'Tvůj soubor .claude/CLAUDE.md jde s každým krokem agenta. Vypnutím ušetříš tokeny, pravidla projektu platí dál.', 'menu.presets': 'Výběr zaměření chatu (design, backend…).',
       'menu.teacherDefault': 'Nové chaty začnou se zapnutými pravidly učitele.', 'menu.zen': 'Bezplatné modely vestavěné v OpenCode.',
       'menu.race': 'Jeden krok jde na víc modelů najednou a vyhraje nejrychlejší.', 'menu.allSkills': 'Agent uvidí i tvoje skills z Claude Code.',
       'menu.shareStats': 'Anonymní statistika modelů pro veřejný žebříček.', 'menu.fullLog': 'Zapisuje celé dotazy a odpovědi do logu.',
@@ -223,6 +223,8 @@ function page(T) {
   const LEFT = { limit: tx('hit its limit', 'došel mu limit'), big: tx('request too long', 'dotaz se nevešel'), gone: tx('model is gone', 'model zmizel'), error: tx('returned an error', 'vrátil chybu'), slow: tx('was too slow', 'nestíhal'), turn: tx('another was faster', 'jiný byl rychlejší') };
   const STATE = { now: tx('In use', 'Používá se'), ready: tx('Ready', 'Připravený'), limit: tx('Limit used up', 'Po limitu'), big: tx('Request too long', 'Dlouhý dotaz se nevejde'), error: tx('Paused after an error', 'Pauza po chybě'), silent: tx('Not responding', 'Neodpovídá'), slow: tx('Slow', 'Pomalý'), flaky: tx('Unreliable', 'Nespolehlivý'), gone: tx('Unavailable', 'Nedostupný'), backup: tx('Backup', 'Záloha') };
   const stateText = (m) => (STATE[m.state] || '') + (m.until && m.state !== 'now' ? tx(', back ', ', zpět ') + clock(m.until) : '');
+  const short = (n) => { const nf = new Intl.NumberFormat(tierLang()); return n >= 1e6 ? nf.format(Math.round(n / 1e5) / 10) + tx('M', ' mil.') : n >= 1e4 ? nf.format(Math.round(n / 1e3)) + tx('k', ' tis.') : nf.format(n); };
+  const leftText = (l) => tx(`${short(l.n)} of ${short(l.of)}${l.tok ? ' tokens' : ''} left today`, `dnes zbývá ${short(l.n)} z ${short(l.of)}${l.tok ? ' tokenů' : ''}`);
   function tierCard(t) {
     const open = tierOpen.has(t.id), flip = () => { if (open) tierOpen.delete(t.id); else tierOpen.add(t.id); tierKey = ''; paintTiers(); };
     const stop = (kind, title, m, note) => el('div', { 'data-stop': kind, ...(m ? {} : { 'data-none': '' }) }, el('small', {}, title), el('i', { 'aria-hidden': 'true' }), el('b', m ? { title: m.ref } : {}, m ? m.model : tx('None yet', 'Zatím žádný')), el('span', {}, m ? note.filter(Boolean).join(' · ') : ''));
@@ -234,7 +236,7 @@ function page(T) {
       stop('now', tx('Current', 'Aktuální'), c, c ? [c.provider, c.live === 'writes' ? tx('answering', 'právě odpovídá') : c.live === 'waits' ? tx('waiting for it', 'čeká se na něj') : c.at ? ago(c.at) : '', !c.live && c.ms ? tx('replied in ', 'odpověď za ') + secs(c.ms) : ''] : []),
       stop('next', tx('Next', 'Další'), t.next, t.next ? [t.next.provider, t.next.ms ? tx('usually ', 'obvykle ') + secs(t.next.ms) : ''] : []));
     const strip = el('div', { 'data-strip': '', 'aria-hidden': 'true' }, ...t.models.map((m) => el('i', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: `${m.model} · ${m.provider} · ${stateText(m)}` })));
-    const line = (m, n) => el('li', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: m.ref }, el('small', {}, n || ''), el('i', { 'aria-hidden': 'true' }), el('b', {}, m.model), el('span', {}, m.provider), el('span', { 'data-ms': '', title: tx('Usual time to the first word', 'Obvyklý čas do prvního slova') }, m.ms ? secs(m.ms) : ''), el('span', { 'data-say': '' }, m.next && m.state === 'ready' ? tx('Next', 'Další na řadě') : stateText(m)));
+    const line = (m, n) => el('li', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: m.ref }, el('small', {}, n || ''), el('i', { 'aria-hidden': 'true' }), el('b', {}, m.model), el('span', {}, m.provider), el('span', { 'data-ms': '', title: tx('Usual time to the first word', 'Obvyklý čas do prvního slova') }, m.ms ? secs(m.ms) : ''), el('span', { 'data-say': '' }, m.next && m.state === 'ready' ? tx('Next', 'Další na řadě') : stateText(m), m.left && m.state !== 'limit' ? el('small', {}, leftText(m.left)) : null));
     const list = () => {
       const can = t.models.filter((m) => m.state === 'now' || m.state === 'ready' || m.state === 'flaky' || m.state === 'slow'), back = t.backup || [], not = t.models.filter((m) => !can.includes(m)); let n = 0;
       return el('div', { 'data-tv-list': '' }, el('ol', {}, ...can.map((m) => line(m, String(++n)))), back.length ? el('p', {}, tx('Backup straight in OpenCode, when nothing above keeps up', 'Záloha přímo v OpenCode, když nahoře nikdo nestíhá')) : null, back.length ? el('ol', {}, ...back.map((m) => line(m))) : null, not.length ? el('p', {}, tx('Not available now', 'Teď nejdou')) : null, not.length ? el('ol', { 'data-off': '' }, ...not.map((m) => line(m))) : null);
@@ -281,13 +283,26 @@ function page(T) {
     };
     const mark = (r) => el('span', { 'data-state': r.state }, r.state === 'limit' ? (r.until ? tx('Limit used up, back ', 'Po limitu, zpět ') + when(r.until) : tx('Limit used up', 'Po limitu'))
       : r.state === 'ok' ? tx('Working', 'Funguje') : tx('No answer today', 'Dnes neodpověděl'));
+    // kolik dnes zbývá, u služeb se známým denním limitem: text a proužek (kratší z dotazů a tokenů)
+    const fuel = (node, l, spent) => {
+      if (!l || spent) return node;
+      const part = Math.min(l.reqOf ? l.req / l.reqOf : 1, l.tokOf ? l.tok / l.tokOf : 1), about = l.guess ? tx('about ', 'asi ') : '';
+      const words = [l.reqOf ? tx(`${short(l.req)} of ${short(l.reqOf)} requests`, `${short(l.req)} z ${short(l.reqOf)} dotazů`) : '', l.tokOf ? tx(`${short(l.tok)} of ${short(l.tokOf)} tokens`, `${short(l.tok)} z ${short(l.tokOf)} tokenů`) : ''].filter(Boolean).join(tx(' and ', ' a '));
+      const bar = el('span', { 'data-fuel': part < 0.15 ? 'low' : '', role: 'img', 'aria-label': words }, el('i')); bar.firstChild.style.width = Math.max(2, Math.round(part * 100)) + '%';
+      node.querySelector('[data-text]').append(el('p', { 'data-left': '' }, tx('Left today: ', 'Dnes zbývá: ') + about + words + (l.models > 1 && l.reqOf ? tx(` (${l.models} models)`, ` (modelů: ${l.models})`) : '')), bar);
+      return node;
+    };
+    const used = new Set(usage.rows.map((r) => r.id)), idle = Object.entries(usage.left || {}).filter(([id]) => !used.has(id));
     return [
       tierBox, el('h2', {}, tx('Providers today', 'Poskytovatelé dnes')),
       el('p', { 'data-lead': '' }, usage.rows.length
         ? tx('Today: ', 'Dnes: ') + count(usage) + ', ' + tokens(usage.tokens) + tx('. The other attempts lost the race or were refused.', '. Ostatní pokusy prohrály závod, nebo je služba odmítla.')
         : tx('Nothing sent today yet.', 'Dnes zatím nic neodešlo.')),
-      ...usage.rows.map((r) => row(r.name, [count(r),
-        r.tokens ? tokens(r.tokens) : '', r.models.join(', ')].filter(Boolean).join(' · '), mark(r))),
+      usage.today && usage.today.steps > 2 ? el('p', { 'data-lead': '' }, tx(`${nf.format(usage.today.steps)} agent steps: ${Math.round(100 * usage.today.cached / usage.today.tok)}% of what they read was already in the provider's memory, ${nf.format(usage.today.extra)} backup requests were sent in vain.`,
+        `Kroků agenta: ${nf.format(usage.today.steps)}. ${Math.round(100 * usage.today.cached / usage.today.tok)} % toho, co četly, měla služba v paměti z minula, zbytečně odešlo ${nf.format(usage.today.extra)} záložních dotazů.`)) : null,
+      ...usage.rows.map((r) => fuel(row(r.name, [count(r),
+        r.tokens ? tokens(r.tokens) : '', r.models.join(', ')].filter(Boolean).join(' · '), mark(r)), usage.left?.[r.id], r.state === 'limit')),
+      ...(idle.length ? [el('h2', {}, tx('Ready and unused today', 'Připravené a dnes nepoužité')), ...idle.map(([id, l]) => fuel(row(l.name || id, '', null), l))] : []),
       usage.money.length ? el('h2', {}, tx('Paid credit', 'Placený kredit')) : null,
       ...usage.money.map((m) => row(m.name, m.of ? tx(`of $${m.of}`, `z ${nf.format(m.of)} $`) : '',
         el('span', { 'data-state': m.left < 1 ? 'limit' : 'ok' }, tx(`$${m.left.toFixed(2)} left`, `zbývá ${nf.format(Math.round(m.left * 100) / 100)} $`)))),
@@ -506,7 +521,7 @@ function page(T) {
       detail(tx('Tier order','Pořadí v tierech'),tx('Choose which model runs first in each tier','Který model se použije v každé skupině jako první'),'tiers'),
       ...['menu.zen','menu.race','menu.reload'].map(menuRow),
       detail(tx('Routing','Směrování'),tx('OpenCode and proxy','OpenCode a proxy'),'opencode'),menuRow('menu.omni')],
-    agent: () => ['menu.caveman', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.allSkills', 'menu.skills'].map(menuRow),
+    agent: () => ['menu.caveman', 'menu.claudeRules', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.allSkills', 'menu.skills'].map(menuRow),
     // Web AI (fáze 4): varování + hlavní přepínač + přepínače služeb se stavem z enginu. Výchozí stav VYPNUTO.
     webai: () => {
       const w = state.webai || {};
@@ -673,6 +688,11 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-state]::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--text-weaker); }
 [data-czek-settings] [data-state="ok"]::before { background: var(--icon-success-base, #5fae6e); }
 [data-czek-settings] [data-state="limit"]::before { background: var(--czek-accent); }
+[data-czek-settings] [data-row] [data-left] { margin-top: 6px; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-fuel] { display: block; max-width: 320px; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--surface-base-active); overflow: hidden; }
+[data-czek-settings] [data-fuel] i { display: block; height: 100%; background: var(--text-weak); }
+[data-czek-settings] [data-fuel="low"] i { background: var(--czek-accent); }
+[data-czek-settings] [data-tv-list] [data-say] small { display: block; color: var(--text-weaker); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* Tiery: tři zastávky na jedné lince, pod nimi proužek všech modelů v pořadí (žlutá = aktuální, světlá = připravený, tmavá = teď nejde) */
 [data-czek-settings] [data-tv-card] { margin: 12px 0; border: 1px solid var(--v2-border-border-muted); border-radius: 8px; background: var(--surface-base); }
 [data-czek-settings] [data-tv-head] { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 14px 16px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text-weak); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }

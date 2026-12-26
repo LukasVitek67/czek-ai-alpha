@@ -18,25 +18,25 @@ Appka má tři stavy směrování. Který nastane, rozhodne `syncOpencodeConfig`
 
 | Stav | Kdy | Kam jde OpenCode | Kotva |
 |---|---|---|---|
-| A. OmniRoute připraven | `omni.ready` a existuje `apiKey` | plugin OmniRoute → závodní proxy `raceUrl` → OmniRoute | `src/main.js:1614` «omniUrl: process.env.ZDARMA_TEST_PLUGIN_URL» |
-| B. Zahřívání přes klíč | `!omni.ready` a `omniWarming` a `settings.router !== 'zdarma'` | jako A, závod ale ohřívá přes záložní proxy | `src/main.js:1603` «const warmKey = !omni?.ready && omniWarming» |
-| C. Bez OmniRoute | ostatní (klíč nebo OmniRoute chybí) | provider `zdarma` → `http://127.0.0.1:<port>/v1` → `src/proxy.js` | `src/main.js:1637` «const r = opencode.writeConfig(proxy.port || settings.proxyP» |
+| A. OmniRoute připraven | `omni.ready` a existuje `apiKey` | plugin OmniRoute → závodní proxy `raceUrl` → OmniRoute | `src/main.js:1624` «omniUrl: process.env.ZDARMA_TEST_PLUGIN_URL» |
+| B. Zahřívání přes klíč | `!omni.ready` a `omniWarming` a `settings.router !== 'zdarma'` | jako A, závod ale ohřívá přes záložní proxy | `src/main.js:1613` «const warmKey = !omni?.ready && omniWarming» |
+| C. Bez OmniRoute | ostatní (klíč nebo OmniRoute chybí) | provider `zdarma` → `http://127.0.0.1:<port>/v1` → `src/proxy.js` | `src/main.js:1647` «const r = opencode.writeConfig(proxy.port || settings.proxyP» |
 
-Ve stavu C je `src/proxy.js` jediný uzel mezi OpenCode a poskytovateli. Stav B nastane jen s uloženým klíčem OmniRoute ze souboru `<data>/omniroute/zdarma-opencode.key` (`src/main.js:659` «'zdarma-opencode.key'»). Rychlý start se zapne, když `settings.fastStart !== false`, existuje klíč, `findOmni()`, mezipaměť katalogu pluginu a adresa závodu se rovná `settings.warmUrl`, a proxy běží nebo je port obsazený (`src/main.js:683` «if (settings.fastStart !== false && key && findOmni()», `src/main.js:685` «if (st.running || proxy.portBusy) {»).
+Ve stavu C je `src/proxy.js` jediný uzel mezi OpenCode a poskytovateli. Stav B nastane jen s uloženým klíčem OmniRoute ze souboru `<data>/omniroute/zdarma-opencode.key` (`src/main.js:669` «'zdarma-opencode.key'»). Rychlý start se zapne, když `settings.fastStart !== false`, existuje klíč, `findOmni()`, mezipaměť katalogu pluginu a adresa závodu se rovná `settings.warmUrl`, a proxy běží nebo je port obsazený (`src/main.js:693` «if (settings.fastStart !== false && key && findOmni()», `src/main.js:695` «if (st.running || proxy.portBusy) {»).
 
-Ve stavu A dostává `proxy.js` požadavek jen od klienta, který má jeho adresu z dřívějška. Vlastní dotazy appky (mimo agenta) jdou na `raceUrl`, když je `omni.ready && raceUrl`, jinak na záložní proxy, kterou si v případě potřeby samy spustí (`src/main.js:2678` «else if (omni?.ready && raceUrl) {», `src/main.js:2684` «if (!proxy.server) await startProxy({ fallbackPort: true });»). Předaný objekt `omni` se čte živě (`src/main.js:1047` «omni: () => (omni?.ready ? omni : null),»).
+Ve stavu A dostává `proxy.js` požadavek jen od klienta, který má jeho adresu z dřívějška. Vlastní dotazy appky (mimo agenta) jdou na `raceUrl`, když je `omni.ready && raceUrl`, jinak na záložní proxy, kterou si v případě potřeby samy spustí (`src/main.js:2692` «else if (omni?.ready && raceUrl) {», `src/main.js:2698` «if (!proxy.server) await startProxy({ fallbackPort: true });»). Předaný objekt `omni` se čte živě (`src/main.js:1057` «omni: () => (omni?.ready ? omni : null),»).
 
-Závodní proxy (`createRaceProxy`, port `RACE_PORT`) je nad touto cestou. Její `warm` vrací adresu `proxy.js`, pokud běží zahřívání OmniRoute (`src/main.js:608` «warm: () => (omniWarming && proxy.port ?»). Tím se záložní proxy stává cílem závodu během startu.
+Závodní proxy (`createRaceProxy`, port `RACE_PORT`) je nad touto cestou. Její `warm` vrací adresu `proxy.js`, pokud běží zahřívání OmniRoute (`src/main.js:617` «warm: () => (omniWarming && proxy.port ?»). Tím se záložní proxy stává cílem závodu během startu.
 
 Start proxy (`startProxy`, `src/main.js:1004–1059`):
 
-1. `settings.proxy === false` → proxy se nespustí (`src/main.js:1042` «if (settings.proxy === false) return proxyStatus();»).
-2. Port = `Number(settings.proxyPort) || DEFAULTS.proxyPort`; výchozí `4545` (`src/main.js:262` «proxyPort: 4545,»; `src/main.js:1043` «const port = Number(settings.proxyPort) || DEFAULTS.proxyPor»).
+1. `settings.proxy === false` → proxy se nespustí (`src/main.js:1052` «if (settings.proxy === false) return proxyStatus();»).
+2. Port = `Number(settings.proxyPort) || DEFAULTS.proxyPort`; výchozí `4545` (`src/main.js:262` «proxyPort: 4545,»; `src/main.js:1053` «const port = Number(settings.proxyPort) || DEFAULTS.proxyPor»).
 3. `createProxy(...)`, pak `listen(server, port)`; naslouchá jen na `127.0.0.1` (`src/proxy.js:870` «server.listen(port, '127.0.0.1');»).
-0. `startProxy` nejdřív zastaví běžící proxy a vynuluje `proxy.error`, `portBusy`, `note` (`src/main.js:1038` «await stopProxy();»).
-4. Při `EADDRINUSE` a `fallbackPort`: zdraví `GET /health` na obsazeném portu; pokud je to `zdarma-proxy` se stejnou verzí, proxy se „půjčí“ (nespustí se nová); jinak se naslouchá na portu `0` (`src/main.js:1079` «const same = h?.name === 'zdarma-proxy' && h.version === VER», `src/main.js:1082` «proxy.port = await listen(server, 0);»).
+0. `startProxy` nejdřív zastaví běžící proxy a vynuluje `proxy.error`, `portBusy`, `note` (`src/main.js:1048` «await stopProxy();»).
+4. Při `EADDRINUSE` a `fallbackPort`: zdraví `GET /health` na obsazeném portu; pokud je to `zdarma-proxy` se stejnou verzí, proxy se „půjčí“ (nespustí se nová); jinak se naslouchá na portu `0` (`src/main.js:1089` «const same = h?.name === 'zdarma-proxy' && h.version === VER», `src/main.js:1092` «proxy.port = await listen(server, 0);»).
 
-Pokud proxy nenaběhla a OmniRoute není připraven, start appky hlásí chybu (`src/main.js:2054` «if (!st.running && !proxy.portBusy) throw new Error(`Proxy s»).
+Pokud proxy nenaběhla a OmniRoute není připraven, start appky hlásí chybu (`src/main.js:2068` «if (!st.running && !proxy.portBusy) throw new Error(`Proxy s»).
 
 ---
 
@@ -50,7 +50,7 @@ Pokud proxy nenaběhla a OmniRoute není připraven, start appky hlásí chybu (
 - `listOpenAIModels(p, key, filter)`: chybu nezachytává; přijímá pole, `data` nebo `models`; vrací `{id: id||name, context: context_length||context_window||max_context_length||null, tools: tools??null, raw}` po odfiltrování `NOT_CHAT` a `filter` (`src/providers.js:61` «async function listOpenAIModels(p, key, filter»).
 - `zeroPrice(...xs)`: aspoň jedna hodnota a každá je ne-null a `Number(x) === 0` (`src/providers.js:55` «const zeroPrice = (...xs)»). `explicitZeroPrice(x)`: číslo `0` nebo řetězec podle `/^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?$/i` po `trim` (`src/providers.js:57` «const explicitZeroPrice = (x) => x === 0»).
 - `isUncensored(m)` testuje `UNCENSORED` na řetězec `id name desc` (`src/providers.js:9` «const isUncensored = (m) => UNCENSORED.test»).
-- Anglické popisy a názvy jsou v objektu `EN`; cyklus na konci souboru z nich nastaví `noteEn` a u některých `nameEn` (`src/providers.js:961` «const EN = {», `src/providers.js:1020` «if (EN[p.id]) { p.noteEn»). Poskytovatel `munito` má `noteEn` i přímo v definici.
+- Anglické popisy a názvy jsou v objektu `EN`; cyklus na konci souboru z nich nastaví `noteEn` a u některých `nameEn` (`src/providers.js:1019` «const EN = {», `src/providers.js:1082` «if (EN[p.id]) { p.noteEn»). Poskytovatel `munito` má `noteEn` i přímo v definici.
 
 Regulární výrazy doslova (`src/providers.js:8` «const UNCENSORED = /uncensor|abliterat|», `src/providers.js:11` «const NOT_CHAT = /orpheus|playai|», `src/providers.js:70` «const CHAT_FAMILIES = /instruct|chat|», `src/providers.js:71` «const NOT_LLM = /vl\b|vision|embed|»):
 
@@ -75,56 +75,56 @@ Sloupec „Seznam“: `živě` = `GET /models` (s klíčem, nebo bez klíče, ja
 | cerebras | Cerebras | https://api.cerebras.ai/v1 | true | živě | `src/providers.js:155` «https://api.cerebras.ai/v1» |
 | mistral | Mistral | https://api.mistral.ai/v1 | true | živě, dedupe podle jména, tools z `function_calling` | `src/providers.js:165` «https://api.mistral.ai/v1» |
 | nvidia | NVIDIA NIM | https://integrate.api.nvidia.com/v1 | true | živě, regex rodin + `extraModels` (kimi-k3.1-pro) | `src/providers.js:185` «https://integrate.api.nvidia.com/v1» |
-| huggingface | Hugging Face | https://router.huggingface.co/v1 | true | živě, tools z `providers[].supports_tools` | `src/providers.js:205` «https://router.huggingface.co/v1» |
-| sambanova | SambaNova | https://api.sambanova.ai/v1 | true | živě, tools vždy true | `src/providers.js:218` «https://api.sambanova.ai/v1» |
-| modelscope | ModelScope | https://api-inference.modelscope.cn/v1 | true | keyed (5 id) | `src/providers.js:229` «https://api-inference.modelscope.cn/v1» |
-| cheapllm | cheapllm.shop | https://cheapllm.shop/v1 | true | keyed (1 id) | `src/providers.js:309` «https://cheapllm.shop/v1» |
-| longcat | LongCat | https://api.longcat.chat/openai/v1 | true | keyed (1 id) | `src/providers.js:321` «https://api.longcat.chat/openai/v1» |
-| anyapi | AnyAPI | https://api.anyapi.ai/v1 | true | keyed (`:free` nebo CHAT_FAMILIES, 4 id) | `src/providers.js:333` «https://api.anyapi.ai/v1» |
-| powertokens | PowerTokens | https://api.powertokens.ai/v1 | true | keyed (jen glm-4.7-flash) | `src/providers.js:350` «https://api.powertokens.ai/v1» |
-| navy | NavyAI | https://api.navy/v1 | true | keyed, hlavička `User-Agent: czek-ai/1.0` | `src/providers.js:362` «https://api.navy/v1» |
-| sealion | SEA-LION | https://api.sea-lion.ai/v1 | true | keyed | `src/providers.js:374` «https://api.sea-lion.ai/v1» |
-| radeon | AMD Radeon Cloud | https://developer.amd.com.cn/radeon/api/v1 | true | keyed | `src/providers.js:386` «https://developer.amd.com.cn/radeon/api/v1» |
-| tokenreply | TokenReply | https://api.tokenreply.com/v1 | true | keyed (`:free` nebo CHAT_FAMILIES) | `src/providers.js:398` «https://api.tokenreply.com/v1» |
-| dashscope | Alibaba DashScope Intl | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 | true | keyed (4 id), tools výchozí true | `src/providers.js:410` «https://dashscope-intl.aliyuncs.com/compatible-mode/v1» |
-| siliconflow | SiliconFlow | https://api.siliconflow.com/v1 | true | keyed (5 id) | `src/providers.js:427` «https://api.siliconflow.com/v1» |
-| ovh | OVHcloud AI Endpoints | https://oai.endpoints.kepler.ai.cloud.ovh.net/v1 | false | živě bez klíče; tools jen u gpt-oss/qwen3/llama-3_3/mistral-small | `src/providers.js:446` «https://oai.endpoints.kepler.ai.cloud.ovh.net/v1» |
-| llm7 | LLM7.io | https://api.llm7.io/v1 | false | živě bez klíče, `tier !== pro` | `src/providers.js:459` «https://api.llm7.io/v1» |
-| kilo | Kilo Gateway | https://api.kilo.ai/api/gateway | false | živě bez klíče, `:free` nebo nulová cena, bez klíče pryč `crouton-alpha` | `src/providers.js:474` «https://api.kilo.ai/api/gateway» |
-| zai | Z.ai (GLM) | https://api.z.ai/api/paas/v4 | true | statický (3 modely, bez `/models`) | `src/providers.js:490` «https://api.z.ai/api/paas/v4» |
-| cloudflare | Cloudflare Workers AI | https://api.cloudflare.com/client/v4/accounts | true, formát `Account ID:API token` | vyhledávání modelů, PAID vyloučeno, záloha 10 id | `src/providers.js:507` «https://api.cloudflare.com/client/v4/accounts» |
-| cohere | Cohere | https://api.cohere.ai/compatibility/v1 | true | živě `api.cohere.com/v1/models`, záloha 4 id | `src/providers.js:548` «https://api.cohere.ai/compatibility/v1» |
-| unorouter | UnoRouter | https://api.unorouter.com/v1 | true | živě, `:free` | `src/providers.js:565` «https://api.unorouter.com/v1» |
-| requesty | Requesty | https://router.requesty.ai/v1 | true | živě, nulová cena `input_price`/`output_price` | `src/providers.js:582` «https://router.requesty.ai/v1» |
-| orcarouter | OrcaRouter | https://api.orcarouter.ai/v1 | true | živě, `-free` / `/free` | `src/providers.js:597` «https://api.orcarouter.ai/v1» |
-| routeway | RouteWay | https://api.routeway.ai/v1 | true | živě, `:free` a `available !== false` | `src/providers.js:612` «https://api.routeway.ai/v1» |
-| bazaarlink | BazaarLink | https://api.bazaarlink.ai/v1 | true | živě, `:free` a nulová cena | `src/providers.js:627` «https://api.bazaarlink.ai/v1» |
-| airforce | Api.Airforce | https://api.airforce/v1 | true | živě, `tier === free`, `status !== major_outage` | `src/providers.js:643` «https://api.airforce/v1» |
-| xkiro | xKiro | https://api.xkiro.com/v1 | true | živě, `access_tier === free` | `src/providers.js:658` «https://api.xkiro.com/v1» |
-| munito | Munito AI | https://api.munito.ai/inference/v1 | true | keyed (3 id), regex rodin | `src/providers.js:674` «https://api.munito.ai/inference/v1» |
-| tokenharbor | TokenHarbor | https://tokenharbor.ai/v1 | true | keyed (`:free`, 2 id) | `src/providers.js:685` «https://tokenharbor.ai/v1» |
-| nara | NaraRouter | https://router.bynara.id/v1 | true | keyed (vše, 8 id) | `src/providers.js:695` «https://router.bynara.id/v1» |
-| agnes | Agnes AI | https://apihub.agnes-ai.com/v1 | true | keyed (vše, 3 id) | `src/providers.js:707` «https://apihub.agnes-ai.com/v1» |
-| arcee | Arcee AI | https://api.arcee.ai/api/v1 | true | keyed (`trinity`) | `src/providers.js:717` «https://api.arcee.ai/api/v1» |
-| vercel | Vercel AI Gateway | https://ai-gateway.vercel.sh/v1 | true | živě, nulová cena `input`/`output` | `src/providers.js:727` «https://ai-gateway.vercel.sh/v1» |
-| together | Together AI | https://api.together.xyz/v1 | true | živě, `type` chat + CHAT_FAMILIES | `src/providers.js:744` «https://api.together.xyz/v1» |
-| fireworks | Fireworks AI | https://api.fireworks.ai/inference/v1 | true | živě, CHAT_FAMILIES | `src/providers.js:756` «https://api.fireworks.ai/inference/v1» |
-| deepinfra | DeepInfra | https://api.deepinfra.com/v1/openai | true | živě, CHAT_FAMILIES | `src/providers.js:768` «https://api.deepinfra.com/v1/openai» |
-| novita | Novita AI | https://api.novita.ai/openai | true | živě, CHAT_FAMILIES | `src/providers.js:780` «https://api.novita.ai/openai» |
-| hyperbolic | Hyperbolic | https://api.hyperbolic.xyz/v1 | true | živě, CHAT_FAMILIES | `src/providers.js:792` «https://api.hyperbolic.xyz/v1» |
-| aimlapi | AI/ML API | https://api.aimlapi.com/v1 | true | živě, `type` chat/completion + CHAT_FAMILIES | `src/providers.js:804` «https://api.aimlapi.com/v1» |
-| deepseek | DeepSeek (vlastní účet) | https://api.deepseek.com | true | živě, tools true; placený, bez free tieru | `src/providers.js:816` «https://api.deepseek.com» |
-| horde | AI Horde | https://aihorde.net/api/v2 | false | `horde.listModels()`; `kind: 'horde'` | `src/providers.js:828` «https://aihorde.net/api/v2» |
-| ollama | Ollama (lokálně) | http://localhost:11434/v1 | false, `local: true` | živě lokálně | `src/providers.js:839` «http://localhost:11434/v1» |
-| lmstudio | LM Studio (lokálně) | http://localhost:1234/v1 | false, `local: true` | živě lokálně | `src/providers.js:850` «http://localhost:1234/v1» |
-| freellmapi | FreeLLMAPI | http://127.0.0.1:31415/v1 | true, `local: true` | živě jen s klíčem, `execution_status=ready`, bez klíče `[]` | `src/providers.js:861` «http://127.0.0.1:31415/v1» |
-| omniroute | OmniRoute (lokálně) | http://localhost:20128/v1 | false, `local: true` | živě lokálně | `src/providers.js:884` «http://localhost:20128/v1» |
+| huggingface | Hugging Face | https://router.huggingface.co/v1 | true | živě, tools z `providers[].supports_tools` | `src/providers.js:207` «https://router.huggingface.co/v1» |
+| sambanova | SambaNova | https://api.sambanova.ai/v1 | true | živě, tools vždy true | `src/providers.js:220` «https://api.sambanova.ai/v1» |
+| modelscope | ModelScope | https://api-inference.modelscope.cn/v1 | true | keyed (5 id) | `src/providers.js:231` «https://api-inference.modelscope.cn/v1» |
+| cheapllm | cheapllm.shop | https://cheapllm.shop/v1 | true | keyed (1 id) | `src/providers.js:367` «https://cheapllm.shop/v1» |
+| longcat | LongCat | https://api.longcat.chat/openai/v1 | true | keyed (1 id) | `src/providers.js:379` «https://api.longcat.chat/openai/v1» |
+| anyapi | AnyAPI | https://api.anyapi.ai/v1 | true | keyed (`:free` nebo CHAT_FAMILIES, 4 id) | `src/providers.js:391` «https://api.anyapi.ai/v1» |
+| powertokens | PowerTokens | https://api.powertokens.ai/v1 | true | keyed (jen glm-4.7-flash) | `src/providers.js:408` «https://api.powertokens.ai/v1» |
+| navy | NavyAI | https://api.navy/v1 | true | keyed, hlavička `User-Agent: czek-ai/1.0` | `src/providers.js:420` «https://api.navy/v1» |
+| sealion | SEA-LION | https://api.sea-lion.ai/v1 | true | keyed | `src/providers.js:432` «https://api.sea-lion.ai/v1» |
+| radeon | AMD Radeon Cloud | https://developer.amd.com.cn/radeon/api/v1 | true | keyed | `src/providers.js:444` «https://developer.amd.com.cn/radeon/api/v1» |
+| tokenreply | TokenReply | https://api.tokenreply.com/v1 | true | keyed (`:free` nebo CHAT_FAMILIES) | `src/providers.js:456` «https://api.tokenreply.com/v1» |
+| dashscope | Alibaba DashScope Intl | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 | true | keyed (4 id), tools výchozí true | `src/providers.js:468` «https://dashscope-intl.aliyuncs.com/compatible-mode/v1» |
+| siliconflow | SiliconFlow | https://api.siliconflow.com/v1 | true | keyed (5 id) | `src/providers.js:485` «https://api.siliconflow.com/v1» |
+| ovh | OVHcloud AI Endpoints | https://oai.endpoints.kepler.ai.cloud.ovh.net/v1 | false | živě bez klíče; tools jen u gpt-oss/qwen3/llama-3_3/mistral-small | `src/providers.js:504` «https://oai.endpoints.kepler.ai.cloud.ovh.net/v1» |
+| llm7 | LLM7.io | https://api.llm7.io/v1 | false | živě bez klíče, `tier !== pro` | `src/providers.js:517` «https://api.llm7.io/v1» |
+| kilo | Kilo Gateway | https://api.kilo.ai/api/gateway | false | živě bez klíče, `:free` nebo nulová cena, bez klíče pryč `crouton-alpha` | `src/providers.js:532` «https://api.kilo.ai/api/gateway» |
+| zai | Z.ai (GLM) | https://api.z.ai/api/paas/v4 | true | statický (3 modely, bez `/models`) | `src/providers.js:548` «https://api.z.ai/api/paas/v4» |
+| cloudflare | Cloudflare Workers AI | https://api.cloudflare.com/client/v4/accounts | true, formát `Account ID:API token` | vyhledávání modelů, PAID vyloučeno, záloha 10 id | `src/providers.js:565` «https://api.cloudflare.com/client/v4/accounts» |
+| cohere | Cohere | https://api.cohere.ai/compatibility/v1 | true | živě `api.cohere.com/v1/models`, záloha 4 id | `src/providers.js:606` «https://api.cohere.ai/compatibility/v1» |
+| unorouter | UnoRouter | https://api.unorouter.com/v1 | true | živě, `:free` | `src/providers.js:623` «https://api.unorouter.com/v1» |
+| requesty | Requesty | https://router.requesty.ai/v1 | true | živě, nulová cena `input_price`/`output_price` | `src/providers.js:640` «https://router.requesty.ai/v1» |
+| orcarouter | OrcaRouter | https://api.orcarouter.ai/v1 | true | živě, `-free` / `/free` | `src/providers.js:655` «https://api.orcarouter.ai/v1» |
+| routeway | RouteWay | https://api.routeway.ai/v1 | true | živě, `:free` a `available !== false` | `src/providers.js:670` «https://api.routeway.ai/v1» |
+| bazaarlink | BazaarLink | https://api.bazaarlink.ai/v1 | true | živě, `:free` a nulová cena | `src/providers.js:685` «https://api.bazaarlink.ai/v1» |
+| airforce | Api.Airforce | https://api.airforce/v1 | true | živě, `tier === free`, `status !== major_outage` | `src/providers.js:701` «https://api.airforce/v1» |
+| xkiro | xKiro | https://api.xkiro.com/v1 | true | živě, `access_tier === free` | `src/providers.js:716` «https://api.xkiro.com/v1» |
+| munito | Munito AI | https://api.munito.ai/inference/v1 | true | keyed (3 id), regex rodin | `src/providers.js:732` «https://api.munito.ai/inference/v1» |
+| tokenharbor | TokenHarbor | https://tokenharbor.ai/v1 | true | keyed (`:free`, 2 id) | `src/providers.js:743` «https://tokenharbor.ai/v1» |
+| nara | NaraRouter | https://router.bynara.id/v1 | true | keyed (vše, 8 id) | `src/providers.js:753` «https://router.bynara.id/v1» |
+| agnes | Agnes AI | https://apihub.agnes-ai.com/v1 | true | keyed (vše, 3 id) | `src/providers.js:765` «https://apihub.agnes-ai.com/v1» |
+| arcee | Arcee AI | https://api.arcee.ai/api/v1 | true | keyed (`trinity`) | `src/providers.js:775` «https://api.arcee.ai/api/v1» |
+| vercel | Vercel AI Gateway | https://ai-gateway.vercel.sh/v1 | true | živě, nulová cena `input`/`output` | `src/providers.js:785` «https://ai-gateway.vercel.sh/v1» |
+| together | Together AI | https://api.together.xyz/v1 | true | živě, `type` chat + CHAT_FAMILIES | `src/providers.js:802` «https://api.together.xyz/v1» |
+| fireworks | Fireworks AI | https://api.fireworks.ai/inference/v1 | true | živě, CHAT_FAMILIES | `src/providers.js:814` «https://api.fireworks.ai/inference/v1» |
+| deepinfra | DeepInfra | https://api.deepinfra.com/v1/openai | true | živě, CHAT_FAMILIES | `src/providers.js:826` «https://api.deepinfra.com/v1/openai» |
+| novita | Novita AI | https://api.novita.ai/openai | true | živě, CHAT_FAMILIES | `src/providers.js:838` «https://api.novita.ai/openai» |
+| hyperbolic | Hyperbolic | https://api.hyperbolic.xyz/v1 | true | živě, CHAT_FAMILIES | `src/providers.js:850` «https://api.hyperbolic.xyz/v1» |
+| aimlapi | AI/ML API | https://api.aimlapi.com/v1 | true | živě, `type` chat/completion + CHAT_FAMILIES | `src/providers.js:862` «https://api.aimlapi.com/v1» |
+| deepseek | DeepSeek (vlastní účet) | https://api.deepseek.com | true | živě, tools true; placený, bez free tieru | `src/providers.js:874` «https://api.deepseek.com» |
+| horde | AI Horde | https://aihorde.net/api/v2 | false | `horde.listModels()`; `kind: 'horde'` | `src/providers.js:886` «https://aihorde.net/api/v2» |
+| ollama | Ollama (lokálně) | http://localhost:11434/v1 | false, `local: true` | živě lokálně | `src/providers.js:897` «http://localhost:11434/v1» |
+| lmstudio | LM Studio (lokálně) | http://localhost:1234/v1 | false, `local: true` | živě lokálně | `src/providers.js:908` «http://localhost:1234/v1» |
+| freellmapi | FreeLLMAPI | http://127.0.0.1:31415/v1 | true, `local: true` | živě jen s klíčem, `execution_status=ready`, bez klíče `[]` | `src/providers.js:919` «http://127.0.0.1:31415/v1» |
+| omniroute | OmniRoute (lokálně) | http://localhost:20128/v1 | false, `local: true` | živě lokálně | `src/providers.js:942` «http://localhost:20128/v1» |
 
 Poznámky k tabulce:
 
 - Ve výčtu chybí `github`: GitHub Models byl odebrán 5. 12. 2026 (`src/providers.js:178` «GitHub Models odebrán 5. 12. 2026»).
 - `chatProviders.js` (Puter, Free-LLM Router) a `localStrata.js` (`czek-local`) nejsou v `PROVIDERS`; oddíly 3.4, 6.3 a 7.
-- Vlastní endpoint `makeCustomProvider(c)`: `name` je `c.name || c.id`, `baseUrl` bez koncových `/`, `needsKey: false`, `custom: true`, `protocol: c.protocol || null`; neprázdné `c.models` se dělí `/[\s,]+/`, jinak živý seznam (`src/providers.js:894` «function makeCustomProvider(c) {», `src/providers.js:906` «c.models.split(/[\s,]+/)»).
+- Vlastní endpoint `makeCustomProvider(c)`: `name` je `c.name || c.id`, `baseUrl` bez koncových `/`, `needsKey: false`, `custom: true`, `protocol: c.protocol || null`; neprázdné `c.models` se dělí `/[\s,]+/`, jinak živý seznam (`src/providers.js:952` «function makeCustomProvider(c) {», `src/providers.js:964` «c.models.split(/[\s,]+/)»).
 - `chatUrl` mají jen `pollinations` (shodná s `baseUrl`, takže se k ní nepřidává `/chat/completions`) a `cloudflare` má `chatUrlFor` (`src/providers.js:115` «chatUrl: 'https://text.pollinations.ai/openai',»).
 
 #### Zvláštní hlavičky
@@ -132,10 +132,10 @@ Poznámky k tabulce:
 | poskytovatel | hlavičky navíc | kotva |
 |---|---|---|
 | openrouter | `HTTP-Referer: http://localhost/zdarma`, `X-Title: Zdarma` | `src/providers.js:99` «'HTTP-Referer': 'http://localhost/zdarma'» |
-| navy | `User-Agent: czek-ai/1.0` | `src/providers.js:366` «'User-Agent': 'czek-ai/1.0'» |
-| routeway | `User-Agent: Mozilla/5.0 czek-ai/1.0` | `src/providers.js:616` «'User-Agent': 'Mozilla/5.0 czek-ai/1.0'» |
-| cloudflare | `Authorization` jen s částí klíče za první dvojtečkou | `src/providers.js:518` «headers(key) { return bearer(this.splitKey(key).token); }» |
-| horde | `headers()` vrací `{}`; skutečné hlavičky skládá `src/horde.js` | `src/providers.js:833` «headers: () => ({}),» |
+| navy | `User-Agent: czek-ai/1.0` | `src/providers.js:424` «'User-Agent': 'czek-ai/1.0'» |
+| routeway | `User-Agent: Mozilla/5.0 czek-ai/1.0` | `src/providers.js:674` «'User-Agent': 'Mozilla/5.0 czek-ai/1.0'» |
+| cloudflare | `Authorization` jen s částí klíče za první dvojtečkou | `src/providers.js:576` «headers(key) { return bearer(this.splitKey(key).token); }» |
+| horde | `headers()` vrací `{}`; skutečné hlavičky skládá `src/horde.js` | `src/providers.js:891` «headers: () => ({}),» |
 
 #### Filtry seznamů doslova
 
@@ -143,7 +143,7 @@ Poznámky k tabulce:
 - `openrouter`: nulová cena podle `explicitZeroPrice` u `pricing.prompt` i `pricing.completion`; `architecture.output_modalities` (výchozí `['text']`) obsahuje `text` a neobsahuje `audio` ani `image`; `!NOT_CHAT`; `desc = 'uncensored'`, když popis odpovídá `/uncensor|unrestrict|unfilter/i`.
 - `pollinations`: `GET https://text.pollinations.ai/models`; bez audio výstupu; `id = name`, `name = description`.
 - `groq`: `raw.active !== false`. `gemini`: `/gemini|gemma/i`. `mistral`: `capabilities.completion_chat !== false`, bez `capabilities` je `tools: true`.
-- `nvidia`: rodiny `/instruct|chat|coder|deepseek|qwen|kimi|glm|nemotron|gpt-oss|llama-3|llama-4|mistral|minimax|laguna|step-|inkling/i` a zároveň ne `/vl|vision|nvclip|cosmos|parakeet|fuyu|neva|kosmos/i`; `moonshotai/kimi-k3.1-pro` (1 048 576) se přidá na začátek, když v seznamu není; všem `tools: true` (`src/providers.js:198` «return listOpenAIModels(this, key, (m) => /instruct»).
+- `nvidia`: rodiny `/instruct|chat|coder|deepseek|qwen|kimi|glm|nemotron|gpt-oss|llama-3|llama-4|mistral|minimax|laguna|step-|inkling/i` a zároveň ne `/vl|vision|nvclip|cosmos|parakeet|fuyu|neva|kosmos/i`; `moonshotai/kimi-k3.1-pro` (1 048 576) se přidá na začátek, když v seznamu není; všem `tools: true` (`src/providers.js:200` «return listOpenAIModels(this, key, (m) => /instruct»).
 - `huggingface`: `context` = první neprázdný `providers[].context_length`, `tools` = `true`, když některý `supports_tools`, jinak `null`.
 - `anyapi`, `tokenreply`: `/:free$/i` nebo (`CHAT_FAMILIES` a ne `NOT_LLM`). `modelscope`, `navy`, `siliconflow`: `CHAT_FAMILIES` a ne `NOT_LLM`. `powertokens`: `/glm-4\.7-flash/i`. `dashscope`: `/qwen|deepseek|glm|kimi/i` a ne `NOT_LLM`. `cheapllm`, `longcat`, `sealion`, `radeon`: jen `!NOT_CHAT`. `tokenharbor`: `/:free$/`. `nara`, `agnes`: vše. `arcee`: `/trinity/i`.
 - `munito`: `/deepseek|glm-?[5-9]|qwen-?(3\.[6-9]|[4-9])|inkling|kimi|minimax/i` a ne `/ablit|uncensor|ocr/i`.
@@ -154,8 +154,8 @@ Poznámky k tabulce:
 - `unorouter`: `/:free$/` a `supported_endpoint_types` (výchozí `['openai']`) obsahuje `openai`.
 - `requesty`: `zeroPrice(input_price, output_price)` a `api` (výchozí `chat`) je `chat`. `orcarouter`: `/-free$|\/free$/` a ne `/orcaverify/`. `routeway`: `/:free$/` a `available !== false`. `bazaarlink`: `/:free$/` a `zeroPrice(pricing.prompt, pricing.completion)`. `airforce`: `tier === 'free'`, `supports_chat`, `status !== 'major_outage'`. `xkiro`: `access_tier === 'free'` a `modality` chybí nebo její JSON odpovídá `/chat|text/`. `vercel`: `type` (výchozí `language`) je `language` a `zeroPrice(pricing.input, pricing.output)`; `tools` z tagu `tool-use`.
 - `together`: `type` (výchozí `chat`) je `chat`, `CHAT_FAMILIES`, ne `NOT_LLM`. `fireworks`, `deepinfra`, `novita`, `hyperbolic`: `CHAT_FAMILIES`, ne `NOT_LLM`. `aimlapi`: navíc `type` odpovídá `/chat|completion/i`. `sambanova`, `deepseek`: bez filtru, `tools: true`. `ollama`, `lmstudio`, `omniroute`: bez filtru, `tools: null`.
-- `freellmapi`: `GET /models?execution_status=ready`, strop 3 500 ms; položka má neprázdné textové `id`, `execution_status === 'ready'`, `available !== false`, `!NOT_CHAT` (`src/providers.js:869` «/models?execution_status=ready»). Bez klíče `[]`; bez pole `data` chyba `FreeLLMAPI /v1/models: chybí seznam modelů`.
-- `cloudflare`: klíč se dělí na první dvojtečce; bez účtu nebo tokenu chyba `Klíč zadej jako „Account ID:API token“`; `GET {baseUrl}/{account}/ai/models/search?task=Text%20Generation&per_page=200`; vyřazené `/kimi|deepseek-v4|glm-5/i`; chyba 401/403 se propaguje, jiná chyba nebo prázdný seznam vede na zálohu (`src/providers.js:520` «const PAID = /kimi|deepseek-v4|glm-5/i;»).
+- `freellmapi`: `GET /models?execution_status=ready`, strop 3 500 ms; položka má neprázdné textové `id`, `execution_status === 'ready'`, `available !== false`, `!NOT_CHAT` (`src/providers.js:927` «/models?execution_status=ready»). Bez klíče `[]`; bez pole `data` chyba `FreeLLMAPI /v1/models: chybí seznam modelů`.
+- `cloudflare`: klíč se dělí na první dvojtečce; bez účtu nebo tokenu chyba `Klíč zadej jako „Account ID:API token“`; `GET {baseUrl}/{account}/ai/models/search?task=Text%20Generation&per_page=200`; vyřazené `/kimi|deepseek-v4|glm-5/i`; chyba 401/403 se propaguje, jiná chyba nebo prázdný seznam vede na zálohu (`src/providers.js:578` «const PAID = /kimi|deepseek-v4|glm-5/i;»).
 
 #### Statické seznamy
 
@@ -213,7 +213,7 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 
 ### 2.3 Výběr modelů a hodnocení (`scoreModel`)
 
-`scoreModel(m)` pracuje s `id = "<id> <name>"` malými písmeny a sčítá (`src/providers.js:937` «function scoreModel(m) {»):
+`scoreModel(m)` pracuje s `id = "<id> <name>"` malými písmeny a sčítá (`src/providers.js:995` «function scoreModel(m) {»):
 
 | podmínka | body |
 |---|---|
@@ -227,9 +227,9 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 | `local` | −10 |
 | `eta != null` (AI Horde) | +min(5, workers || 1) − min(25, eta / 10) |
 
-`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:924` «const PROVEN = evidence.matcher(»). `QUALITY = {minRuns: 3, minFixtures: 2, solo: true}` a měření vyprší po 45 dnech (`src/evidence.js:9` «const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };», `src/evidence.js:5` «const MAX_AGE_DAYS = 45;»).
+`PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:982` «const PROVEN = evidence.matcher(»). `QUALITY = {minRuns: 3, minFixtures: 2, solo: true}` a měření vyprší po 45 dnech (`src/evidence.js:9` «const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };», `src/evidence.js:5` «const MAX_AGE_DAYS = 45;»).
 
-`chatUrlOf(p, key)`: `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `${p.baseUrl}/chat/completions` (`src/providers.js:955` «function chatUrlOf(p, key) {»).
+`chatUrlOf(p, key)`: `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `${p.baseUrl}/chat/completions` (`src/providers.js:1013` «function chatUrlOf(p, key) {»).
 
 ---
 
@@ -237,7 +237,7 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 
 ### 3.1 Registr modelů (`ModelRegistry` v `src/agent.js`)
 
-Instance v appce dostává `cacheFile = <data>/provider-models.json` (`src/main.js:943` «const registry = new ModelRegistry(»).
+Instance v appce dostává `cacheFile = <data>/provider-models.json` (`src/main.js:953` «const registry = new ModelRegistry(»).
 
 1. `providers()` = `PROVIDERS` + vlastní z `settings.customProviders` s `id` a `baseUrl`. Klíč = `settings.providers[id].key`, jinak klíč vlastního poskytovatele, jinak proměnná prostředí `<ID velkými>_API_KEY`; `enabled = cfg.enabled !== false` (`src/agent.js:42` «const envKey = process.env[`${p.id.toUpperCase()}_API_KEY`]»).
 2. `list(force)`: bez `force` vrací mezipaměť mladší 10 minut a sdílí rozběhnuté stahování `this.listing` (`src/agent.js:71` «Date.now() - this.cacheAt < 10 * 60 * 1000»). `invalidate()` mezipaměť zahodí.
@@ -257,14 +257,14 @@ Stav registru jen v paměti procesu: `cooldown` (klíč → `{until, reason}`, p
 
 - Klíče jsou v `settings.providers[id].key` a `settings.customProviders[].key`. Na disku je `enc:` + base64 z Electron `safeStorage`; bez dostupného šifrování se klíč uloží čitelně a jednou se zapíše varování do logu (`src/main.js:317` «if (safeStorage.isEncryptionAvailable()) return 'enc:'»). `loadSettings` doplňuje klíče i ze starší datové složky `Zdarma` (`src/main.js:357` «const s = { ...DEFAULTS, ...(oldRaw || {}), ...raw };»).
 - Každý `saveSettings()` naplánuje synchronizaci OmniRoute, zapíše soubor klíčů (`writeKeysFile`) a naplánuje synchronizaci trezoru (`src/main.js:389` «writeKeysFile();», `src/main.js:390` «scheduleVaultSync();»).
-- Při startu: `syncKeysFile()`, pak `runVaultSync('start')` (je-li kód), pak `importOpencodeKeys()` (`src/main.js:4455` «syncKeysFile(); // klíče z private/keys.json»).
-- `importOpencodeKeys`: z `auth.json` OpenCode (`XDG_DATA_HOME` nebo `~/.local/share`, složka `opencode`) převezme záznamy `type === 'api'` pro `zai`, `groq`, `mistral`, `openrouter`, `cerebras`, `google` (→ `gemini`), `nvidia`, `huggingface`, jen kde appka klíč nemá; `zai-coding-plan` se přeskakuje (`src/main.js:3395` «const OC_PROVIDER_MAP = {»). Poskytovatelé OpenCode, jejichž klíč appka má, se předávají zápisu konfigurace jako `routed`, pokud `settings.ocDirectProviders !== true`.
-- Cesta k souboru klíčů: `CZEK_KEYS_FILE` → `settings.keysFile` → s `ZDARMA_USER_DATA` žádná → jednou za běh `findRepoFile()` (`src/main.js:3533` «if (process.env.CZEK_KEYS_FILE) return»). Příkazová řádka `--keys-file=…` nastaví `settings.keysFile`.
+- Při startu: `syncKeysFile()`, pak `runVaultSync('start')` (je-li kód), pak `importOpencodeKeys()` (`src/main.js:4480` «syncKeysFile(); // klíče z private/keys.json»).
+- `importOpencodeKeys`: z `auth.json` OpenCode (`XDG_DATA_HOME` nebo `~/.local/share`, složka `opencode`) převezme záznamy `type === 'api'` pro `zai`, `groq`, `mistral`, `openrouter`, `cerebras`, `google` (→ `gemini`), `nvidia`, `huggingface`, jen kde appka klíč nemá; `zai-coding-plan` se přeskakuje (`src/main.js:3419` «const OC_PROVIDER_MAP = {»). Poskytovatelé OpenCode, jejichž klíč appka má, se předávají zápisu konfigurace jako `routed`, pokud `settings.ocDirectProviders !== true`.
+- Cesta k souboru klíčů: `CZEK_KEYS_FILE` → `settings.keysFile` → s `ZDARMA_USER_DATA` žádná → jednou za běh `findRepoFile()` (`src/main.js:3557` «if (process.env.CZEK_KEYS_FILE) return»). Příkazová řádka `--keys-file=…` nastaví `settings.keysFile`.
 - `toExport` bere jen neprázdné klíče; vlastní poskytovatele s `key` nebo `baseUrl`; tvar `{format: 'czek-ai-keys', version: 1, providers: {id: klíč}, customProviders}` (`src/keysync.js:17` «const customProviders = (settings.customProviders || [])»).
 - `mergeObject` doplňuje jen chybějící (hodnota se ořízne `trim`); vlastní poskytovatel se shoduje podle `id` nebo `baseUrl` a doplní se celý, nebo jen jeho klíč (`src/keysync.js:54` «if (p.key) continue;»).
 - `write` zapisuje jen při změně proti souboru (bez `updatedAt`), přes `.tmp` a `rename`, čitelně s odsazením 2 (`src/keysync.js:29` «function write(file, settings) {»).
 - `findRepoFile(roots)` hledá do hloubky 3 v `Desktop`, `OneDrive/Desktop`, `Documents`, `OneDrive/Documents`, domovské složce, `source/repos`, `code`; bere jen složku s `package.json` `name: "czek-ai"`, `.git` a existujícím `private/keys.json`; přeskakuje tečkované, `node_modules`, `AppData`, `dist`, `Windows`, `Program Files*` (`src/keysync.js:83` «if (isRepo(d) && fs.existsSync(»). Soubor se sám nezakládá.
-- Kontrola klíčů přes OmniRoute (`runKeyHealth`) běží 2 minuty po startu a pak každých 30 minut; bez připraveného OmniRoute nedělá nic (`src/main.js:3434` «setInterval(() => runKeyHealth(true), 30 * 60e3);»).
+- Kontrola klíčů přes OmniRoute (`runKeyHealth`) běží 2 minuty po startu a pak každých 30 minut; bez připraveného OmniRoute nedělá nic (`src/main.js:3458` «setInterval(() => runKeyHealth(true), 30 * 60e3);»).
 
 ### 3.3 Trezor klíčů (`src/keyVault.js`)
 
@@ -274,7 +274,7 @@ Stav registru jen v paměti procesu: `cooldown` (klíč → `{until, reason}`, p
 - `seal`: AES-256-GCM, IV 12 B; base64 z JSON `{v: 1, iv, tag, ct}` (hodnoty base64). `open` odmítne jiné `v` chybou `unknown format`.
 - Server: `POST {URL}/rest/v1/rpc/<jméno>` s hlavičkami `apikey` a `content-type`, strop 15 000 ms; `vault_put {p_id, p_token, p_blob}`, `vault_get {p_id}`, `vault_delete {p_id, p_token}` (`src/keyVault.js:57` «/rest/v1/rpc/${name}»). Chyba: `forbidden`, `rate limit`, `no server` (zpráva + status odpovídá `/Could not find the function|PGRST202|404/`), jinak prvních 200 znaků.
 - `push` šifruje `toExport` + `at`. `pull` vrací `{found, imported, rev, count}`. `sync`: stáhne, doplní, a když se `providers` a `customProviders` (porovnání `JSON.stringify`) liší od vzdálených a lokálně něco je, nahraje (`src/keyVault.js:94` «if (!same && (Object.keys(mine.providers).length»).
-- V `main.js`: synchronizace po změně klíčů s prodlevou 2500 ms; s `ZDARMA_USER_DATA` jen s `CZEK_VAULT_URL` (`src/main.js:3450` «vaultTimer = setTimeout(() => runVaultSync('změna klíčů')»). Připojení (`vault:join`) stáhne a hned nahraje sjednocení; odpojení s `wipe` smaže schránku na serveru.
+- V `main.js`: synchronizace po změně klíčů s prodlevou 2500 ms; s `ZDARMA_USER_DATA` jen s `CZEK_VAULT_URL` (`src/main.js:3474` «vaultTimer = setTimeout(() => runVaultSync('změna klíčů')»). Připojení (`vault:join`) stáhne a hned nahraje sjednocení; odpojení s `wipe` smaže schránku na serveru.
 - Bez serveru `toFile`/`fromFile`, formát `{format: 'czek-ai-key-vault', v: 1, blob}`; cizí formát vyhodí `not a czek-ai key file`.
 
 ### 3.4 Chat poskytovatelé s vlastním klíčem (`src/chatProviders.js`)
@@ -537,9 +537,9 @@ Stav C (OmniRoute není připraven):
 4. `chatInner` (oddíl 4.4): `viaOmni` se nespustí (`eng` je `null`), `candidates` z registru, smyčka pokusů, chlazení, textový režim, cap učení.
 5. Odpověď OpenCode. Nic se neposílá na OmniRoute.
 
-Zápis do konfigurace předem odstraní z `enabled_providers` identifikátory `czek-local`, `czek-puter` a `czek-free-llm-router` (`src/opencode.js:903` «const generated = new Set([localId,»).
+Zápis do konfigurace předem odstraní z `enabled_providers` identifikátory `czek-local`, `czek-puter` a `czek-free-llm-router` (`src/opencode.js:904` «const generated = new Set([localId,»).
 
-Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závodní proxy posílá dotazy na `proxy.js`, dokud OmniRoute nenaběhne (`src/main.js:608` «warm: () => (omniWarming && proxy.port ?»). Po naběhnutí se konfigurace přepíše jen tehdy, když se změnil klíč (`src/main.js:694` «if (now && now !== key) await refreshOpencodeModels();»).
+Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závodní proxy posílá dotazy na `proxy.js`, dokud OmniRoute nenaběhne (`src/main.js:617` «warm: () => (omniWarming && proxy.port ?»). Po naběhnutí se konfigurace přepíše jen tehdy, když se změnil klíč (`src/main.js:704` «if (now && now !== key) await refreshOpencodeModels();»).
 
 ---
 
@@ -557,7 +557,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 - `isRunning`: `GET /v1/models` s limitem 450 ms, stav 200 nebo 401 znamená běží (`src/freellmGateway.js:30–36`).
 - `start`: pokud běží, nic (`src/freellmGateway.js:53`). Jinak `spawn` bez okna (`src/freellmGateway.js:61–67`), čeká se nejvýš `waitMs` = 8000 ms (`src/freellmGateway.js:85`), kontrola každých 350 ms (`src/freellmGateway.js:90`).
 - `stop` ukončí jen proces, který spustila appka (`src/freellmGateway.js:95–101`).
-- Při startu appky se spouští po 800 ms (`src/main.js:4418` «setTimeout(() => freellmGateway.start»).
+- Při startu appky se spouští po 800 ms (`src/main.js:4443` «setTimeout(() => freellmGateway.start»).
 - Vlastní požadavky na FreeLLMAPI jdou jako běžný poskytovatel `freellmapi` přes registr (`src/providers.js:789–810`).
 
 ### 6.3 Strata (`src/localStrata.js`, poskytovatel `czek-local`)
@@ -574,7 +574,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 - `stop`: bez portu nic; `launch --status` (30 s), bez `running` nic; `launch --stop` (45 s); pokud model stále odpovídá, `Strata is still running.`.
 - `modelAt`: port 1024–65535, klíč `/^[a-f0-9]{64}$/`, `GET /v1/models` s `Bearer`, 2000 ms, `data[0].id` o 1–160 znacích.
 - `operation(op)`: `status`, `install`, `plan`, `start`, `stop`; současná druhá operace → `A Strata operation is already in progress.`; neznámá → `Unknown Strata operation.`.
-- `provider()` vrátí blok jen s instalací, `options`, `id`, platným klíčem a portem: `name: 'Local AI'`, `baseURL http://127.0.0.1:<port>/v1`, `apiKey {env:CZEK_STRATA_LOCAL_KEY}`, `timeout` 15 min, model `Qwen 3.6|4 35B · Strata`, `tool_call: true`, `attachment` a obraz podle `vision`, `limit.output = min(8192, floor(context/4))` (`src/localStrata.js:211` «limit: { context: value.options.context, output»). Proměnnou s klíčem nastavuje `syncOpencodeConfig`; blok jde do OpenCode přímo, ne přes proxy (`src/main.js:1589` «const localProvider = local?.config;»).
+- `provider()` vrátí blok jen s instalací, `options`, `id`, platným klíčem a portem: `name: 'Local AI'`, `baseURL http://127.0.0.1:<port>/v1`, `apiKey {env:CZEK_STRATA_LOCAL_KEY}`, `timeout` 15 min, model `Qwen 3.6|4 35B · Strata`, `tool_call: true`, `attachment` a obraz podle `vision`, `limit.output = min(8192, floor(context/4))` (`src/localStrata.js:211` «limit: { context: value.options.context, output»). Proměnnou s klíčem nastavuje `syncOpencodeConfig`; blok jde do OpenCode přímo, ne přes proxy (`src/main.js:1599` «const localProvider = local?.config;»).
 
 ### 6.4 Lokální Qwen v nastavení (`src/localQwen.js`, `src/localQwenPresets.js`)
 
@@ -589,7 +589,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 
 ### 6.5 Shrnutí historie bez modelu (`src/localSummary.js`)
 
-Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:607` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1471` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
+Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:611` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1485` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
 
 **Rozpoznání:** aspoň 2 zprávy, žádné nástroje, v prvních 400 znacích první zprávy `You are a context summarization agent` (`src/localSummary.js:32` «function isSummaryRequest(body) {»).
 
@@ -646,7 +646,7 @@ Tvar: `## Objective`, `## Important Details`, `## Work State` (`### Completed`, 
 
 ### 6.7 Záznamy a diagnostika (`src/diagnostics.js`)
 
-- `traceWriter(dir)` připisuje JSONL do `requests.jsonl`; nad 8 MiB se soubor přejmenuje na `.1`; chyby zápisu polyká (`src/diagnostics.js:12` «function traceWriter(dir) {»). Proxy záznam se sem píše a zároveň do živého záznamu (`src/main.js:1049` «(traceWrite ||= diag.traceWriter(DIAG_DIR()))(rec);»).
+- `traceWriter(dir)` připisuje JSONL do `requests.jsonl`; nad 8 MiB se soubor přejmenuje na `.1`; chyby zápisu polyká (`src/diagnostics.js:12` «function traceWriter(dir) {»). Proxy záznam se sem píše a zároveň do živého záznamu (`src/main.js:1059` «(traceWrite ||= diag.traceWriter(DIAG_DIR()))(rec);»).
 - `readTrace(dir, 300)` čte nejvýš poslední 2 MiB. `modelStats` počítá za 24 h po modelech požadavky, úspěchy, medián ms, tokeny, nástroje, špatné a opravené argumenty, chyby (80 znaků) a tierlisty.
 - `tailFile(file, 120, 256 KiB)`, `jsonlWriter(file, maxBytes)` (přidá `t`, rotace na `.1`), `readJsonl(file, 100, 4 MiB)`, `cut(s, n)` → `…(+zbytek)`, `sizeOf` rekurzivně.
 - `omniErrors(file, 60)`: z posledních 2000 řádků (1 MiB) logu jen `level >= 40` (≥ 50 `error`, jinak `warn`), bez `/checkpoint|Evict(ing|ed) idle limiter/i`; zpráva 300 znaků.
@@ -677,18 +677,18 @@ Rozdělení podle skutečného volání v kódu. „Proxy“ = `src/proxy.js`; �
 | `src/proxy.js` | záložní proxy, výběr, volání, chyby | ano (stav C a cíl závodu při zahřívání) | `src/main.js:19` «const { createProxy, listen } = require('./proxy');» |
 | `src/llm.js` | `streamChat`, `ProviderError`, klasifikace | ano (`proxy.js:7`) | `src/proxy.js:7` «const { streamChat, ProviderError, addToolCallDeltas, finish» |
 | `src/horde.js` | AI Horde (seznam i chat) | ano, jen pro `kind: 'horde'` | `src/proxy.js:303` «if (isHorde) {» |
-| `src/chatProviders.js` | Puter a Free-LLM Router v chatu | ne přes proxy: přímo z OpenCode | `src/main.js:1590` «const connectedProviders = chatProviders.configure(settings)» |
-| `src/localStrata.js` | lokální Strata, provider `czek-local` | ne přes proxy: přímo z OpenCode | `src/opencode.js:902` «const localId = require('./localStrata').PROVIDER;» |
-| `src/freellmGateway.js` | spuštění binárky FreeLLMAPI | jen spuštění; požadavky jdou přes registr | `src/main.js:3282` «const freellmGateway = require('./freellmGateway');» |
-| `src/localQwen.js` | lokální Qwen v nastavení | ne (IPC z okna nastavení) | `src/main.js:3016` «return await require('./localQwen').askLocalQwen(runtime, mo» |
+| `src/chatProviders.js` | Puter a Free-LLM Router v chatu | ne přes proxy: přímo z OpenCode | `src/main.js:1600` «const connectedProviders = chatProviders.configure(settings)» |
+| `src/localStrata.js` | lokální Strata, provider `czek-local` | ne přes proxy: přímo z OpenCode | `src/opencode.js:903` «const localId = require('./localStrata').PROVIDER;» |
+| `src/freellmGateway.js` | spuštění binárky FreeLLMAPI | jen spuštění; požadavky jdou přes registr | `src/main.js:3306` «const freellmGateway = require('./freellmGateway');» |
+| `src/localQwen.js` | lokální Qwen v nastavení | ne (IPC z okna nastavení) | `src/main.js:3030` «return await require('./localQwen').askLocalQwen(runtime, mo» |
 | `src/localQwenPresets.js` | předvolby portů a ID modelů | ne (jen `localQwen.js`) | `src/localQwen.js:4` «const { forRuntime, requestTimeoutMs } = require('./localQwe» |
 | `src/localSummary.js` | shrnutí historie bez modelu | ano na cestě přes závodní proxy (odpovídá místo modelu) | `src/race.js:19` «const localSummary = require('./localSummary');» |
-| `src/keyVault.js` | sdílení klíčů přes trezor | ne (nastavení a synchronizace) | `src/main.js:3440` «const keyVault = require('./keyVault');» |
-| `src/keysync.js` | soubor klíčů v soukromém repu, doplnění při startu | ne (nastavení a start) | `src/main.js:3436` «const keysync = require('./keysync');» |
+| `src/keyVault.js` | sdílení klíčů přes trezor | ne (nastavení a synchronizace) | `src/main.js:3464` «const keyVault = require('./keyVault');» |
+| `src/keysync.js` | soubor klíčů v soukromém repu, doplnění při startu | ne (nastavení a start) | `src/main.js:3460` «const keysync = require('./keysync');» |
 | `src/diagnostics.js` | zápis trasy a diagnostika | ne (nevstupuje do rozhodnutí; jen `main.js` předává zápisy) | `src/main.js:93` «const diag = require('./diagnostics');» |
-| `src/wizard.js` | průvodce klíči, počet klíčů | ne (UI; `keyed` pro hlášku závodu) | `src/main.js:615` «keyedCount: () => WIZARD.keyed(settings),» |
-| `src/rea.js` | příkaz `rea` v PATH a instalace | ne (jiná cesta, `/czek/rea`) | `src/main.js:4082` «if (settings.rea !== false) try { require('./rea').applyEnv(» |
-| `src/guard/webai.mjs` | nástroj `web_ai` v guardu | ne přes proxy; jen když je `CZEK_WEBAIL_URL` | `src/guard/index.mjs:492` «if (opts.webai !== false && (process.env.CZEK_WEBAIL_URL ||» |
+| `src/wizard.js` | průvodce klíči, počet klíčů | ne (UI; `keyed` pro hlášku závodu) | `src/main.js:625` «keyedCount: () => WIZARD.keyed(settings),» |
+| `src/rea.js` | příkaz `rea` v PATH a instalace | ne (jiná cesta, `/czek/rea`) | `src/main.js:4106` «if (settings.rea !== false) try { require('./rea').applyEnv(» |
+| `src/guard/webai.mjs` | nástroj `web_ai` v guardu | ne přes proxy; jen když je `CZEK_WEBAIL_URL` | `src/guard/index.mjs:493` «if (opts.webai !== false && (process.env.CZEK_WEBAIL_URL ||» |
 
 Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/proxy.js` ani z přímé cesty modelu): `localQwen.js`, `localQwenPresets.js` (jen nastavení), `wizard.js` (UI), `diagnostics.js` (jen zápis), `keyVault.js`, `keysync.js` (jen synchronizace a start). Ostatní jsou v cestě jinou větví, jak je uvedeno.
 
@@ -713,9 +713,9 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `CHAT_FAMILIES` | regulár | — | rodiny vhodné na chat/kód | `src/providers.js:70` «const CHAT_FAMILIES = /instruct|chat|coder|» |
 | `NOT_LLM` | regulár | — | vyloučení nejazykových modelů | `src/providers.js:71` «const NOT_LLM = /vl\b|vision|embed|» |
 | výchozí timeout `getJson` | 12 000 | ms | čas na HTTP odpověď seznamu modelů | `src/providers.js:21` «timeoutMs = 12000) {» |
-| timeout seznamu FreeLLMAPI | 3 500 | ms | `GET /models` na 127.0.0.1:31415 | `src/providers.js:869` «this.headers(key), 3500);» |
-| bonus ověřeného modelu | +15 | body | `PROVEN` ve skóre | `src/providers.js:948` «if (PROVEN.test(m.id)) s += 15;» |
-| malus lokálního modelu | −10 | body | ve skóre | `src/providers.js:949` «if (m.local) s -= 10;» |
+| timeout seznamu FreeLLMAPI | 3 500 | ms | `GET /models` na 127.0.0.1:31415 | `src/providers.js:927` «this.headers(key), 3500);» |
+| bonus ověřeného modelu | +15 | body | `PROVEN` ve skóre | `src/providers.js:1006` «if (PROVEN.test(m.id)) s += 15;» |
+| malus lokálního modelu | −10 | body | ve skóre | `src/providers.js:1007` «if (m.local) s -= 10;» |
 | výchozí timeout streamu | 120 000 | ms | `streamChat` bez explicitního limitu | `src/llm.js:58` «timeoutMs = 120000, firstByteMs» |
 | `MAX_ATTEMPTS` | 15 | pokusy | pokusů na jeden požadavek | `src/proxy.js:15` «const MAX_ATTEMPTS = 15;» |
 | `SELF_WAIT_MS` | 20 000 | ms | nejdelší čekání na uvolnění modelu | `src/proxy.js:16` «const SELF_WAIT_MS = Number(process.env.ZDARMA_SELF_WAIT_MS)» |
@@ -798,7 +798,7 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | hloubka hledání repozitáře | 3 | úrovně | `findRepoFile` | `src/keysync.js:93` «const f = walk(r, 3);» |
 | port závodní proxy | 20 139 | port | výchozí, `CZEK_RACE_PORT` | `src/main.js:406` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 2013» |
 | výchozí port proxy | 4 545 | port | `proxyPort` | `src/main.js:262` «proxyPort: 4545,» |
-| odklad startu FreeLLMAPI | 800 | ms | `setTimeout` | `src/main.js:4418` «setTimeout(() => freellmGateway.start» |
+| odklad startu FreeLLMAPI | 800 | ms | `setTimeout` | `src/main.js:4443` «setTimeout(() => freellmGateway.start» |
 | mezipaměť registru | 600 000 | ms | platnost `list()` | `src/agent.js:71` «10 * 60 * 1000» |
 | `waitMs` registru | 2 500 | ms | čekání na poskytovatele se starým seznamem | `src/agent.js:28` «ZDARMA_LIST_WAIT_MS ?? opts.waitMs ?? 2500» |
 | pauza `rate` | 60 000 | ms | `cooldownFor` | `src/agent.js:458` «case 'rate': base = 60_000;» |
@@ -809,8 +809,8 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | pauza `timeout` | 900 000 | ms | `cooldownFor` | `src/agent.js:464` «case 'timeout': base = 15 * 60_000;» |
 | pauza ostatní | 300 000 | ms | `cooldownFor` | `src/agent.js:465` «default: base = 5 * 60_000;» |
 | strop `Retry-After` | 86 400 | s | horní mez z hlavičky | `src/agent.js:468` «24 * 3600) * 1000» |
-| prodleva synchronizace trezoru | 2 500 | ms | po změně klíčů | `src/main.js:3450` «runVaultSync('změna klíčů')» |
-| kontrola klíčů | 2, pak každých 30 | min | `runKeyHealth` | `src/main.js:3433` «runKeyHealth(true), 2 * 60e3» |
+| prodleva synchronizace trezoru | 2 500 | ms | po změně klíčů | `src/main.js:3474` «runVaultSync('změna klíčů')» |
+| kontrola klíčů | 2, pak každých 30 | min | `runKeyHealth` | `src/main.js:3457` «runKeyHealth(true), 2 * 60e3» |
 | timeout stažení Strata | 900 000 | ms | `download` | `src/releaseUpdate.js:115` «AbortSignal.timeout(15 * 60000)» |
 | `chunkTimeout` provideru `zdarma` | 600 000 | ms | konfigurace OpenCode | `src/opencode.js:337` «chunkTimeout: 600000,» |
 
@@ -820,8 +820,8 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 
 | proměnná nebo nastavení | efekt | kotva |
 |---|---|---|
-| `settings.proxy === false` | proxy se nespustí | `src/main.js:1042` «if (settings.proxy === false) return proxyStatus();» |
-| `settings.proxyPort` | port proxy (výchozí 4545) | `src/main.js:1043` «const port = Number(settings.proxyPort) || DEFAULTS.proxyPor» |
+| `settings.proxy === false` | proxy se nespustí | `src/main.js:1052` «if (settings.proxy === false) return proxyStatus();» |
+| `settings.proxyPort` | port proxy (výchozí 4545) | `src/main.js:1053` «const port = Number(settings.proxyPort) || DEFAULTS.proxyPor» |
 | `settings.fallback === false` | bez přepadu na další model; první kandidát (mimo `auto` a `auto-unfiltered`) jde i přes chlazení | `src/proxy.js:693` «settings.fallback === false)) && p && p.enabled) break;» |
 | `settings.reasoningEffort` | `'off'` nebo nepravda = bez přidání `reasoning_effort` | `src/proxy.js:626` «if (effort && effort !== 'off' && tools && DEEP_TIERS.has(re» |
 | `ZDARMA_SELF_WAIT_MS` | čekání na uvolnění modelu (20 s) | `src/proxy.js:16` «const SELF_WAIT_MS = Number(process.env.ZDARMA_SELF_WAIT_MS)» |
@@ -843,18 +843,18 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `CZEK_RACE_PORT` | port závodní proxy (testy; výchozí 20139) | `src/main.js:406` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 2013» |
 | `ZDARMA_LIST_WAIT_MS` | čekání registru na pomalého poskytovatele (2500 ms) | `src/agent.js:28` «process.env.ZDARMA_LIST_WAIT_MS» |
 | `<ID>_API_KEY` | klíč poskytovatele, když není v nastavení | `src/agent.js:42` «${p.id.toUpperCase()}_API_KEY» |
-| `ZDARMA_SUMMARY=model` | shrnutí historie dělá model | `src/race.js:607` «process.env.ZDARMA_SUMMARY !== 'model'» |
+| `ZDARMA_SUMMARY=model` | shrnutí historie dělá model | `src/race.js:611` «process.env.ZDARMA_SUMMARY !== 'model'» |
 | `CZEK_LESSONS=0` | bez poučení a bez snížené úrovně přemýšlení | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |
-| `CZEK_EVIDENCE_FILE` | jiný soubor měření pro `PROVEN` | `src/evidence.js:233` «process.env.CZEK_EVIDENCE_FILE» |
-| `CZEK_KEYS_FILE`, `--keys-file=` | cesta k souboru klíčů | `src/main.js:3533` «process.env.CZEK_KEYS_FILE» |
-| `ZDARMA_USER_DATA` | testovací profil: nehledá soubor klíčů, trezor jen s `CZEK_VAULT_URL` | `src/main.js:3446` «const vaultAllowed = () =>» |
-| `ZDARMA_SKIP_NET` | stav FreeLLMAPI bez dotazu na síť | `src/main.js:3308` «offline: !!process.env.ZDARMA_SKIP_NET» |
-| `XDG_DATA_HOME` | složka dat OpenCode (`auth.json`, `opencode.db`) | `src/main.js:3401` «process.env.XDG_DATA_HOME» |
-| `ZDARMA_TEST_PLUGIN_URL` | testy: adresa pro plugin | `src/main.js:1614` «process.env.ZDARMA_TEST_PLUGIN_URL» |
-| `ZDARMA_TEST_MODEL_URL` | testy: adresa vlastních dotazů appky | `src/main.js:2677` «process.env.ZDARMA_TEST_MODEL_URL» |
-| `settings.ocDirectProviders === true` | neskrývat v OpenCode poskytovatele, které má appka | `src/main.js:1621` «routed: settings.ocDirectProviders === true» |
-| `settings.fastStart === false` | bez rychlého startu | `src/main.js:683` «settings.fastStart !== false» |
-| `settings.rea === false` | bez příkazu `rea` | `src/main.js:644` «if (settings.rea !== false)» |
+| `CZEK_EVIDENCE_FILE` | jiný soubor měření pro `PROVEN` | `src/evidence.js:236` «process.env.CZEK_EVIDENCE_FILE» |
+| `CZEK_KEYS_FILE`, `--keys-file=` | cesta k souboru klíčů | `src/main.js:3557` «process.env.CZEK_KEYS_FILE» |
+| `ZDARMA_USER_DATA` | testovací profil: nehledá soubor klíčů, trezor jen s `CZEK_VAULT_URL` | `src/main.js:3470` «const vaultAllowed = () =>» |
+| `ZDARMA_SKIP_NET` | stav FreeLLMAPI bez dotazu na síť | `src/main.js:3332` «offline: !!process.env.ZDARMA_SKIP_NET» |
+| `XDG_DATA_HOME` | složka dat OpenCode (`auth.json`, `opencode.db`) | `src/main.js:3425` «process.env.XDG_DATA_HOME» |
+| `ZDARMA_TEST_PLUGIN_URL` | testy: adresa pro plugin | `src/main.js:1624` «process.env.ZDARMA_TEST_PLUGIN_URL» |
+| `ZDARMA_TEST_MODEL_URL` | testy: adresa vlastních dotazů appky | `src/main.js:2691` «process.env.ZDARMA_TEST_MODEL_URL» |
+| `settings.ocDirectProviders === true` | neskrývat v OpenCode poskytovatele, které má appka | `src/main.js:1631` «routed: settings.ocDirectProviders === true» |
+| `settings.fastStart === false` | bez rychlého startu | `src/main.js:693` «settings.fastStart !== false» |
+| `settings.rea === false` | bez příkazu `rea` | `src/main.js:654` «if (settings.rea !== false)» |
 
 ## Zkouška vloženého klíče
 

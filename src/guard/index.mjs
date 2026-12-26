@@ -23,7 +23,7 @@ import { gameTool, inlineBase } from './game.mjs';
 import { pickPair, fontCss } from './fontpairs.mjs';
 import { saveReply, rescueText } from './rescue.mjs';
 import { codeModeTools } from './codemode.mjs';
-import { toolGate } from './toolgate.mjs';
+import { toolGate, dropUnused, dropClaudeRules } from './toolgate.mjs';
 import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
@@ -45,7 +45,7 @@ import { toolDescHook } from './tooldesc.mjs';
 import { basePromptTrim } from './baseprompt.mjs';
 import { omission, OMIT_TEXT, lazyEnding, LAZY_TEXT } from './lazy.mjs';
 import { parseRalph, promisedDone, roundText, STOP_TAG } from './ralph.mjs';
-import { zenTierRouter } from './zen-tiers.mjs';
+import { zenTierRouter, FREE_LIMIT } from './zen-tiers.mjs';
 import { webCheck, webText, MAX_ROUNDS } from './webcheck.mjs';
 import { taskKind, isInternalPrompt, isQuestion } from './task-kind.mjs';
 import { keepRequest } from './keep-request.mjs';
@@ -207,7 +207,8 @@ export const CzekGuard = async (ctx, options) => {
   // Free modely OpenCode Zen (vestavěný poskytovatel „opencode“, src/opencode.js applyZen): limit / chyba / utnutý
   // stream → pokračovat na tieru czek-ai (OmniRoute, záloha a hlídání zaseknutí). Uživatel 26. 11.: dsh-our-free-model.
   const ZEN_FALLBACK = opts.zenFallback || { providerID: 'opencode-omniroute', modelID: 'zdarma-max' };
-  const nativeTiers = zenTierRouter(ctx?.client, opts.zenTiers, opts.zenTierAliases);
+  const nativeTiers = zenTierRouter(ctx?.client, opts.zenTiers, opts.zenTierAliases, opts.zenLimitFile || (/[\\/]src[\\/]guard$/.test(path.dirname(fileURLToPath(import.meta.url))) ? null : path.join(path.dirname(fileURLToPath(import.meta.url)), 'zen-limit.json')));
+  const zenSpent = (next) => { const until = nativeTiers.limit(next); glog('zen-limit', `společný limit volných modelů OpenCode vyčerpán → do ${new Date(until).toISOString()} se nezkouší`, { until }); };
   const ZEN_WATCHDOG_MS = Number(process.env.CZEK_ZEN_WATCHDOG_MS) || 180000;
   const zenWatch = new Map(); // sessionID → { timer, tools: Set<callID> }
   const clearZenWatch = (id) => {
@@ -320,6 +321,7 @@ export const CzekGuard = async (ctx, options) => {
   let trimLogged = false;
   let baseTrimLogged = false;
   const footYearSeen = new Set(); // „relace|soubor“ – poznámka o roku v patičce jen jednou (footyear.mjs)
+  const rulesOff = opts.claudeRulesOff || path.join(path.dirname(fileURLToPath(import.meta.url)), 'claude-rules-off'); // zapisuje src/main.js
   const gate = toolGate(opts.toolgateFile || path.join(/[\\/]src[\\/]guard$/.test(path.dirname(fileURLToPath(import.meta.url))) ? os.tmpdir() : path.dirname(fileURLToPath(import.meta.url)), 'toolgate.json')); // testy ze zdrojáků do nich nic nepíšou
   const teacherFile = opts.teacherFile; // jen pro testy (jinak teacher.json vedle pluginu)
   const teacherAdopted = new Map(); // sessionID → stav z přepnutí v rozepsaném chatu (pending)
@@ -527,6 +529,7 @@ export const CzekGuard = async (ctx, options) => {
       }
     },
     'chat.params': async (input, output) => {
+      if (gate.keep(input?.sessionID, input?.message)) glog('toolgate-keep', `relace ${input.sessionID}: zpráva bez seznamu nástrojů (zkrácená historie) → doplněn`, { session: input.sessionID });
       if (!effort || effort === 'off' || !output?.options) return;
       if (input?.model?.providerID !== 'opencode-omniroute' || input?.agent === 'title') return;
       if (output.options.reasoningEffort == null) output.options.reasoningEffort = effort;
@@ -705,6 +708,8 @@ export const CzekGuard = async (ctx, options) => {
       for (let i = 0; i < output.system.length; i++) {
         output.system[i] = dropSkillIntro(output.system[i]);
         output.system[i] = compactSkillList(output.system[i]);
+        if (fs.existsSync(rulesOff)) output.system[i] = dropClaudeRules(output.system[i]);
+        output.system[i] = dropUnused(output.system[i], gate.groups(input?.sessionID));
         if (!c55) {
           const lenBefore = output.system[i].length;
           output.system[i] = basePromptTrim(output.system[i]);
@@ -778,6 +783,7 @@ export const CzekGuard = async (ctx, options) => {
     // B6: popisy bash/compress/task (10 860 znaků dohromady) jsou verbose → zkrácené popisy stejné sémantiky.
     'tool.definition': async (input, output) => toolDescHook(input, output),
     'tool.execute.before': async (input, output) => {
+      gate.used(input?.sessionID, input?.tool);
       await snaps?.before(input.sessionID, input.tool);
       const fixed = fixArgs(input.tool, output?.args);
       if (many) { stepCalls.set(input.sessionID, (stepCalls.get(input.sessionID) || 0) + 1); if (stepCalls.size > 200) stepCalls.delete(stepCalls.keys().next().value); }
@@ -1012,6 +1018,7 @@ export const CzekGuard = async (ctx, options) => {
           if (!zenFail.has(m.sessionID)) glog('zen-fail', `free model Zen ${m.modelID} v relaci ${m.sessionID} selhal: ${m.error?.data?.message || m.error?.name}`, { session: m.sessionID, model: m.modelID, error: m.error });
           if (!ours || !zenFail.has(m.sessionID)) zenFail.set(m.sessionID, String(m.error?.data?.message || m.error?.name || 'error').replace(/\s+/g, ' ').slice(0, 200));
           if (nativeRoute.get(m.sessionID)?.modelID === m.modelID) nativeTiers.failed(m.modelID, zenFail.get(m.sessionID));
+          if (!ours && FREE_LIMIT.test(JSON.stringify(m.error))) zenSpent(0);
           if (zenFail.size > 200) zenFail.delete(zenFail.keys().next().value);
         }
         if (m?.role === 'assistant' && m.sessionID && m.finish && !m.error) {
@@ -1143,6 +1150,7 @@ export const CzekGuard = async (ctx, options) => {
           zenAborted.add(id);
           const route = nativeRoute.get(id);
           if (route) nativeTiers.failed(route.modelID, String(st.message || ''));
+          if (st.action?.reason === 'free_tier_limit' || FREE_LIMIT.test(String(st.message || ''))) zenSpent(Number(st.next) || 0);
           glog('zen-retry-abort', `relace ${id}: Zen opakuje (${st.message}) → zastavuji a pokračuji na ${(route?.fallback || ZEN_FALLBACK).modelID}`, { session: id, attempt: st.attempt, message: st.message });
           if (!zenFail.has(id)) zenFail.set(id, String(st.message || 'retry').slice(0, 200));
           try { await ctx?.client?.session?.abort({ path: { id } }); } catch (e) { glog('retry-abort-error', `zastavení relace ${id} selhalo: ${e?.message || e}`, { session: id }); }

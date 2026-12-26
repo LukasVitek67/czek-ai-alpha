@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 // Native OpenCode sessions keep the standard tools, skills and preset hooks.
 // deepseek-v4.1-flash-free measured 444/444 OK (7.4 s median!) on native OpenCode; when Zen temporarily
 // throttles it past 90 s, nativeTiers.slow() cools it down for 3 min so fast models take over automatically.
@@ -14,7 +15,19 @@ const tierProviders = new Set(['zdarma', 'opencode-omniroute']);
 const freeWithTools = (model) => model?.providerID === 'opencode' && model.cost?.input === 0 && model.cost?.output === 0
   && model.capabilities?.toolcall === true;
 
-export function zenTierRouter(client, enabled, aliases = {}) {
+// Volný limit OpenCode je společný pro všechny jeho volné modely (26. 12. 2026: šest modelů odmítlo v tutéž chvíli „Free usage limit
+// reached“). Dřív se odložil jen ten, který narazil, a každá další zpráva zkoušela další z téže vyčerpané sady. OpenCode k odmítnutí
+// přidává, kdy to zkusit znovu; do té doby se žádný volný model nezkouší. V souboru vedle pluginu, ať to vědí všechny otevřené složky.
+export const FREE_LIMIT = /free usage (?:limit|exceeded)|FreeUsageLimit|free_tier_limit/i;
+const LIMIT_MIN = 5 * 60000, LIMIT_MAX = 24 * 3600000;
+
+export function zenTierRouter(client, enabled, aliases = {}, limitFile = null) {
+  let spent = 0, readAt = 0;
+  const spentUntil = () => {
+    if (limitFile && Date.now() - readAt > 2000) { readAt = Date.now(); try { spent = Number(JSON.parse(fs.readFileSync(limitFile, 'utf8')).until) || 0; } catch { /* bez limitu */ } }
+    return spent > Date.now() && spent < Date.now() + LIMIT_MAX + 60000 ? spent : 0;
+  };
+  const setSpent = (until) => { spent = until; readAt = Date.now(); if (limitFile) try { if (until) fs.writeFileSync(limitFile, JSON.stringify({ until })); else fs.rmSync(limitFile, { force: true }); } catch { /* jen v paměti */ } };
   const tiers = new Set(Array.isArray(enabled) ? enabled : []);
   const cooling = new Map();
   let catalog;
@@ -23,7 +36,7 @@ export function zenTierRouter(client, enabled, aliases = {}) {
   const cool = (id, ms) => { if (id) cooling.set(id, Math.max(cooling.get(id) || 0, Date.now() + ms)); };
   return {
     async select(model, parts) {
-      if (!tiers.size || !tierProviders.has(model?.providerID)) return null;
+      if (!tiers.size || !tierProviders.has(model?.providerID) || spentUntil()) return null;
       const tier = (Object.hasOwn(aliases, model.modelID) ? aliases[model.modelID] : model.modelID)?.replace(/^zdarma-/, '');
       if (!tiers.has(tier) || !Object.hasOwn(candidates, tier) || parts.some((p) => p?.type === 'file')) return null;
       // The local router owns the live connection state, including key changes after startup.
@@ -51,11 +64,18 @@ export function zenTierRouter(client, enabled, aliases = {}) {
     failed(modelID, why = '') { // vyčerpaný volný limit se za dvě minuty neobnoví
       cool(modelID, /limit|quota|429/i.test(why) ? 30 * 60000 : 2 * 60000);
     },
+    /** Došel společný volný limit; next = kdy to podle OpenCode zkusit znovu. Vrací, do kdy se volné modely vynechají. */
+    limit(next = 0) {
+      const now = Date.now(), until = next > now ? Math.min(now + LIMIT_MAX, Math.max(now + LIMIT_MIN, next)) : now + 30 * 60000;
+      if (!(next > now) && spentUntil()) return spent; // přesný čas nepřepisovat odhadem
+      setSpent(until); return until;
+    },
     slow(modelID) { // volá jen watchdog po překročení svého limitu, ať je nastavený jakkoli
       cool(modelID, 3 * 60000);
     },
     ok(modelID) {
       if (modelID) cooling.delete(modelID);
+      if (spentUntil()) setSpent(0); // odpověděl → limit se už uvolnil
     },
   };
 }

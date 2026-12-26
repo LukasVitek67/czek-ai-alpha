@@ -156,6 +156,11 @@ const sse = (model, text) => {
     }
     assert.ok(r429.hits.length >= 1 && /free OpenCode Zen model\) stopped/.test(r429.hits[0]), '429 → pokračování na Max');
     assert.ok(zenHits.filter((h) => h === '429').length <= 3, 'opakování na Zen utnuto brzy');
+    // limit je společný všem volným modelům → další zpráva na tier už Zen vůbec nezkouší
+    const limitFile = path.join(oc.GUARD_DIR(), 'zen-limit.json'), hits0 = zenHits.length, max0 = maxHits.length;
+    assert.ok(JSON.parse(fs.readFileSync(limitFile, 'utf8')).until > Date.now(), 'guard si společný limit zapsal'); assert.match(glog(), /zen-limit/);
+    await tierPrompt('high'); assert.strictEqual(zenHits.length, hits0, 'po limitu žádný dotaz na volné modely'); assert.ok(maxHits.length > max0, 'odpověděl tier');
+    fs.rmSync(limitFile, { force: true }); console.log('společný limit: další zpráva šla rovnou na tier');
     const r403 = await run('403');
     console.log('403: Max dostal:', JSON.stringify(r403.hits[0]?.slice(0, 120)));
     assert.ok(r403.hits.length >= 1 && /Region not allowed|stopped/.test(r403.hits[0]), '403 → pokračování na Max');

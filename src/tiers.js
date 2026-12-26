@@ -24,7 +24,7 @@ const RULES = [
   ['high', /glm[-_.]?[0-9.]+v?-flash/], // GLM Flash = menší varianty
   // Modely změřené na úlohách agenta už tu ruční pravidla nemají (dřív glyph-cluster, beam, Gemini 3.x Flash, ERNIE,
   // particle-1): o tieru Max rozhoduje měření (src/evidence.js, classify níž), které vyprší po 45 dnech.
-  ['max', /deepseek[-_.]?(v3|v4|r1(?!-distill)|chat|r1t)|kimi[-_]?k[23]|glm[-_.]?(4\.5(?!-air)|4\.6|4\.7|5)|qwen-?4[-_.]?(max|plus|pro|coder)|qwen-?3\.[78][-_.]?(max|plus|pro|coder)|qwen-?3?-?coder.*480|qwen-?3-?coder(?!.*(30b|14b|7b|flash))|235b|253b|405b|480b|671b|gpt-oss-120b|gemini-(2\.5|3)(\.\d)?-pro|mistral-large|devstral-(medium|large)|magistral-medium|nemotron.*ultra|minimax[-_]?m[12]|grok-(3|4)(?!-mini)|claude|big-pickle|\bgpt-5(?!-(mini|nano))|\bgpt-4\.1(?!-(mini|nano))|\bgpt-4o(?!-mini)|\bo3(?!-mini)\b|\bo4(?!-mini)\b/],
+  ['max', /mimo[-_.]v2\.[6-9][-_.]pro|deepseek[-_.]?(v3|v4|r1(?!-distill)|chat|r1t)|kimi[-_]?k[23]|glm[-_.]?(4\.5(?!-air)|4\.6|4\.7|5)|qwen-?4[-_.]?(max|plus|pro|coder)|qwen-?3\.[78][-_.]?(max|plus|pro|coder)|qwen-?3?-?coder.*480|qwen-?3-?coder(?!.*(30b|14b|7b|flash))|235b|253b|405b|480b|671b|gpt-oss-120b|gemini-(2\.5|3)(\.\d)?-pro|mistral-large|devstral-(medium|large)|magistral-medium|nemotron.*ultra|minimax[-_]?m[12]|grok-(3|4)(?!-mini)|claude|big-pickle|\bgpt-5(?!-(mini|nano))|\bgpt-4\.1(?!-(mini|nano))|\bgpt-4o(?!-mini)|\bo3(?!-mini)\b|\bo4(?!-mini)\b/],
   // Jednociferné miliardy (llama-3.1-8b, qwen2.5-coder-7b) jsou malé i ze starší generace – před pravidlem níž.
   // Ne „a3b“: to je aktivní část velkého MoE (qwen3-30b-a3b).
   ['low', /(?<![a-z\d.])[1-9](\.\d)?b\b/],
@@ -336,7 +336,7 @@ function canonicalModel(m) {
     if (re.test(raw) || re.test(base)) return { slug, title };
   }
   let s = base.split('/').pop() || raw;
-  s = s.replace(/^(meta|nvidia)-/i, '')
+  s = s.replace(/^(meta|nvidia|coding|xiaomi)-/i, '') // AIHubMix: coding-glm-5.4-free, xiaomi-mimo-v2.6-pro-free
     .replace(/[_:]+/g, '-')
     .replace(/-(instruct|it|fp8|fp8-fast|bf16|nvfp4|awq|v0\.\d+|v1\.\d+|latest|free|rl)\b/gi, '')
     .replace(/-a\d+b\b/gi, '')

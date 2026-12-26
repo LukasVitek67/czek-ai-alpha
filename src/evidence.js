@@ -36,6 +36,9 @@ const ALIASES = {
   'nemotron-3-5-lightning-30b-a3b': 'nemotron-3.5-lightning',
   'nemotron-3-5-super-vl': 'nemotron-3.5-super-vl',
   'nemotron-3.5-super-vl-120b-a12b': 'nemotron-3.5-super-vl',
+  // volný DeepSeek přímo v OpenCode je sestavení z 14. 12. (seznam awesome-free-ai-coding, 24. 12. 2026)
+  'deepseek-v4.1-flash-1214': 'deepseek-v4.1-flash-free',
+  'deepseek-v4.1-flash-1214-free': 'deepseek-v4.1-flash-free',
   // Google vrací u obou jmen modelVersion druhého z nich (ověřeno 25. 12. 2026)
   'gemini-4-helium': 'gemini-helium',
   'gemini-3.5-flash': 'gemini-3.6-flash',

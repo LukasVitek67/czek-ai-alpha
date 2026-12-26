@@ -82,7 +82,7 @@ function tierView({ tiers, backup = () => [], history, active = [], stateOf = ()
     const known = new Map(past.map((p) => [p.model, p]));
     const models = t.models.map((m) => {
       const s = m.ref === nowRef ? { ...stateOf(m), state: 'now' } : stateOf(m);
-      return { ...label(m.ref), state: s.state, until: s.until > now ? s.until : null, ms: s.ttft ?? known.get(m.ref)?.ms ?? null, at: known.get(m.ref)?.at || null };
+      return { ...label(m.ref), state: s.state, until: s.until > now ? s.until : null, ...(s.left ? { left: s.left } : {}), ms: s.ttft ?? known.get(m.ref)?.ms ?? null, at: known.get(m.ref)?.at || null };
     });
     const next = nextOf(t, nowRef) || models.find((m) => m.state === 'ready' && m.ref !== nowRef)?.ref || null;
     const nx = next ? { ...label(next), ms: models.find((m) => m.ref === next)?.ms ?? null } : null;

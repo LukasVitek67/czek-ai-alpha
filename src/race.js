@@ -1355,7 +1355,8 @@ function createRaceProxy(o) {
     const route = req.method === 'GET' && /^\/czek\/free-route\/(auto|max|high|mid|low)$/.exec(req.url);
     if (route) {
       let active = false;
-      try { active = !!o.gatewayReady?.(route[1]); } catch {}
+      try { active = o.gatewayReady?.(route[1]) || false; } catch {}
+      if (Array.isArray(active)) return json(res, 200, { first: active }); // tyhle volné modely OpenCode mají přednost, jinak závod
       res.writeHead(active ? 204 : 404, { 'Cache-Control': 'no-store' }).end();
       return;
     }

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25T07:22:15.399Z",
+ "updated": "2026-12-26T00:57:09.980Z",
  "maxAgeDays": 45,
  "minRate": 0.5,
  "models": {
@@ -1287,6 +1287,15 @@
     "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-s-nvidia_thinkingmachines_inkling_2_mini-my2k4z1z.json",
     "kind": "solo",
     "steps": 15
+   },
+   {
+    "ok": false,
+    "wallS": 240,
+    "fixture": "repo",
+    "at": "2026-12-26T00:24:05.240Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\repo-alpha-wt-nvidia_thinkingmachines_inkling_2_mini-my3ofkhz.json",
+    "kind": "solo",
+    "steps": 11
    }
   ],
   "codestral-2508": [
@@ -1309,6 +1318,126 @@
     "source": "docs/research/2026-12-25-modely/results/repo-alpha-wt-sam-z_kilo_recursive_flint_v1_1_free-my2ifeug.json",
     "kind": "solo",
     "steps": 8
+   }
+  ],
+  "deepseek-v4.1-flash-free": [
+   {
+    "ok": true,
+    "wallS": 61,
+    "fixture": "repo",
+    "at": "2026-12-26T00:29:33.901Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\repo-alpha-wt-deepseek_v4_1_flash_free-my3omm32.json",
+    "kind": "solo",
+    "steps": 9
+   },
+   {
+    "ok": true,
+    "wallS": 24,
+    "fixture": "bugfix",
+    "at": "2026-12-26T00:43:10.704Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\bugfix-alpha-wt-deepseek_v4_1_flash_free-my3p44c1.json",
+    "kind": "solo",
+    "steps": 5
+   },
+   {
+    "ok": true,
+    "wallS": 38,
+    "fixture": "feature",
+    "at": "2026-12-26T00:44:59.038Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\feature-alpha-wt-deepseek_v4_1_flash_free-my3p6fxb.json",
+    "kind": "solo",
+    "steps": 7
+   }
+  ],
+  "hy4-flash-free": [
+   {
+    "ok": true,
+    "wallS": 119,
+    "fixture": "repo",
+    "at": "2026-12-26T00:31:50.148Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\repo-alpha-wt-hy4_flash_free-my3opj7p.json",
+    "kind": "solo",
+    "steps": 18
+   },
+   {
+    "ok": true,
+    "wallS": 39,
+    "fixture": "bugfix",
+    "at": "2026-12-26T00:44:04.846Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\bugfix-alpha-wt-hy4_flash_free-my3p5a3z.json",
+    "kind": "solo",
+    "steps": 7
+   },
+   {
+    "ok": true,
+    "wallS": 81,
+    "fixture": "feature",
+    "at": "2026-12-26T00:46:35.758Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\feature-alpha-wt-hy4_flash_free-my3p8ijy.json",
+    "kind": "solo",
+    "steps": 10
+   }
+  ],
+  "iceman-free": [
+   {
+    "ok": false,
+    "wallS": 240,
+    "fixture": "repo",
+    "at": "2026-12-26T00:36:00.223Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\repo-alpha-wt-iceman_free-my3ouw69.json",
+    "kind": "solo",
+    "steps": 19
+   }
+  ],
+  "mimo-v2.6-flash-free": [
+   {
+    "ok": true,
+    "wallS": 222,
+    "fixture": "repo",
+    "at": "2026-12-26T00:40:00.912Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\repo-alpha-wt-mimo_v2_6_flash_free-my3p01w1.json",
+    "kind": "solo",
+    "steps": 20
+   }
+  ],
+  "muse-ember-1.1-free": [
+   {
+    "ok": true,
+    "wallS": 99,
+    "fixture": "repo",
+    "at": "2026-12-26T00:41:57.413Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\repo-alpha-wt-muse_ember_1_1_free-my3p2js6.json",
+    "kind": "solo",
+    "steps": 26
+   },
+   {
+    "ok": true,
+    "wallS": 20,
+    "fixture": "bugfix",
+    "at": "2026-12-26T00:56:00.936Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\bugfix-alpha-wt-muse_ember_1_1_free-my3pkmnc.json",
+    "kind": "solo",
+    "steps": 8
+   },
+   {
+    "ok": true,
+    "wallS": 53,
+    "fixture": "feature",
+    "at": "2026-12-26T00:57:08.849Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\feature-alpha-wt-muse_ember_1_1_free-my3pm31u.json",
+    "kind": "solo",
+    "steps": 10
+   }
+  ],
+  "zdarma-max": [
+   {
+    "ok": false,
+    "wallS": 240,
+    "fixture": "repo",
+    "at": "2026-12-26T00:28:14.870Z",
+    "source": "..\\..\\docs\\research\\2026-12-26-tiery\\results\\repo-alpha-wt-zdarma_max-my3okx3s.json",
+    "kind": "solo",
+    "steps": 17
    }
   ]
  }

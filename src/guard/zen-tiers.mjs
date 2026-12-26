@@ -27,11 +27,12 @@ export function zenTierRouter(client, enabled, aliases = {}) {
       const tier = (Object.hasOwn(aliases, model.modelID) ? aliases[model.modelID] : model.modelID)?.replace(/^zdarma-/, '');
       if (!tiers.has(tier) || !Object.hasOwn(candidates, tier) || parts.some((p) => p?.type === 'file')) return null;
       // The local router owns the live connection state, including key changes after startup.
-      const route = process.env.CZEK_ROUTE_URL;
+      const route = process.env.CZEK_ROUTE_URL; let first = null; // jen tyhle modely mají přednost před závodem (změřené, src/main.js zenFirst)
       if (route && /^http:\/\/127\.0\.0\.1:\d+\/czek\/free-route\/$/.test(route)) {
         try {
           const r = await fetch(route + tier, { redirect: 'error', signal: AbortSignal.timeout(350) });
           if (r.status === 204) return null;
+          if (r.status === 200) { const j = await r.json(); if (Array.isArray(j?.first)) first = j.first; }
         } catch { /* Offline router: keep native Zen fallback. */ }
       }
       if (Date.now() >= expires) {
@@ -43,12 +44,12 @@ export function zenTierRouter(client, enabled, aliases = {}) {
         } catch { return null; }
       }
       const extra = Object.keys(catalog || {}).filter((key) => key.endsWith('-free')).sort();
-      const id = all(candidates[tier], extra).find((key) => (cooling.get(key) || 0) <= Date.now()
+      const id = (first || all(candidates[tier], extra)).find((key) => (cooling.get(key) || 0) <= Date.now()
         && freeWithTools(catalog?.[key]) && catalog[key].limit?.context >= contextFloor[tier]);
       return id ? { providerID: 'opencode', modelID: id } : null;
     },
-    failed(modelID) {
-      cool(modelID, 2 * 60000);
+    failed(modelID, why = '') { // vyčerpaný volný limit se za dvě minuty neobnoví
+      cool(modelID, /limit|quota|429/i.test(why) ? 30 * 60000 : 2 * 60000);
     },
     slow(modelID) { // volá jen watchdog po překročení svého limitu, ať je nastavený jakkoli
       cool(modelID, 3 * 60000);

@@ -595,6 +595,7 @@ async function startRace() {
       // Použij více-modelový závod (race.js + modelSkills + lessons + 13 API klíčů), kdykoli je v čele tieru
       // připravený aspoň jeden model s klíčem, lokální AI nebo FreeLLMAPI. Na jednomodelový nativní Zen padáme
       // jen tehdy, když žádný takový kandidát zrovna není k dispozici (čistý PC bez klíčů nebo vyčerpané kvóty).
+      const first = zenFirst(tier); if (first.length) return first;
       const cands = omni.raceCandidates(name, 8, Math.max(2, raceN()), 0) || [];
       return cands.some(ref => {
         const provId = omni.providerOf(String(ref).split('/')[0]);
@@ -1896,6 +1897,8 @@ function startFullLog() {
   process.env.CZEK_GUARD_LOG = guardFile; // dostane ho proces OpenCode (serveEnv kopíruje process.env)
   fullLog.follow(guardFile, 'czek-guard', 'guard', (l, d) => {
     if (d?.kind === 'zen-tier' && d.model) tierLog().add(String(d.tier).replace(/^zdarma-/, ''), 'opencode/' + d.model); // volný model přímo v OpenCode
+    if (d?.kind === 'zen-fail' && d.model) zenOff.set(d.model, Date.now() + (/limit|quota|429/i.test(d.msg || '') ? 30 : 2) * 60000);
+    if (d?.kind === 'zen-retry-abort') { const m = /^opencode\/(.+)$/.exec(tierLog().of('max')[0]?.model || '')?.[1]; if (m) zenOff.set(m, Date.now() + 30 * 60000); }
     return d?.msg ? `czek-guard: ${d.msg}` : l;
   });
   // výstup procesu OmniRoute
@@ -2218,7 +2221,7 @@ function warmDir(href) {
   const get = (p) => ocGet(`http://127.0.0.1:${ocServer.port}${p}${q}`, 120000);
   // nejdřív seznam modelů: čeká na něj okno a po startu si OpenCode i OmniRoute berou procesor navzájem
   setTimeout(() => get('/config/providers?').then(() => get('/skill?')).then(() => get('/file?path=.&'))
-    .then(() => logLine(`[boot] složka připravená na první zprávu za ${Date.now() - t0} ms`), () => warmDirs.delete(key)), 400);
+    .then(() => { logLine(`[boot] složka připravená na první zprávu za ${Date.now() - t0} ms`); zenModels().catch(() => {}); }, () => warmDirs.delete(key)), 400);
 }
 
 async function ensureRemoteSkills() {
@@ -3231,8 +3234,10 @@ async function tierSnapshot() {
     return { ...d, combo: null, models: tiers.order(d.id, known, settings, registry).map((m) => ({ ref: m.key, provider: m.provider, id: m.id })) };
   });
   const zen = await zenModels();
+  for (const t of list) t.models = [...zenFirst(t.id, true).map((id) => ({ ref: 'opencode/' + id, provider: 'opencode', id })), ...t.models]; // kdo má přednost před závodem
   const dead = new Set(list.flatMap((t) => [...(t.dead || [])])), t = Date.now();
   const stateOf = (m) => {
+    if (m.provider === 'opencode') { const off = zenOff.get(m.id) || 0; return off > Date.now() ? { state: 'limit', until: off } : { state: 'ready' }; }
     const v = raceProxy?.voice(m.ref) || {}, kk = `${m.provider}/${m.id}`, ttft = v.ttft ?? null;
     if (dead.has(m.ref)) return { state: 'gone', ttft };
     const pause = gate ? Math.max(omni.paused.get(kk)?.until || 0, omni.probePaused.get(kk)?.until || 0) : 0, until = Math.max(pause, v.until || 0);
@@ -3243,11 +3248,24 @@ async function tierSnapshot() {
     return { state: gate && omni.flaky?.has(kk) ? 'flaky' : 'ready', ttft };
   };
   const nextOf = (d, now) => {
+    const first = zenFirst(d.id).map((id) => 'opencode/' + id).find((m) => m !== now); if (first) return first;
     if (!d.combo || !raceProxy) return null;
     const cand = omni.raceCandidates(d.combo, 8, 3, 0) || [];
     return raceProxy.front([...cand], now).find((m) => m !== now) || null;
   };
-  return { at: t, via: gate ? 'omniroute' : 'proxy', tiers: tierViews.tierView({ tiers: list, history: hist, active: raceProxy?.active() || [], stateOf, nextOf, nameOf, backup: (d) => (zen[d.id] || []).map((id) => 'opencode/' + id) }) };
+  return { at: t, via: gate ? 'omniroute' : 'proxy', tiers: tierViews.tierView({ tiers: list, history: hist, active: raceProxy?.active() || [], stateOf, nextOf, nameOf, backup: (d) => (zen[d.id] || []).filter((id) => !zenFirst(d.id, true).includes(id)).map((id) => 'opencode/' + id) }) };
+}
+/**
+ * Max a Code začínají volným modelem přímo v OpenCode, který dokončil skutečné úlohy agenta (src/model-evidence.json); závod ho
+ * vystřídá, když mu dojde limit nebo selže (guard). 26. 12. 2026, stejný úkol: závod Max 240 s nestačilo (28 z 29 testů), DeepSeek V4.1
+ * Flash v OpenCode 61 s a 29 z 29, Hy4 Flash 119 s a 29 z 29. CZEK_ZEN_FIRST=0 nebo vypnuté volné modely OpenCode = vždy závod.
+ */
+const zenOff = new Map(); // volný model OpenCode → do kdy má pauzu (podle záznamu guardu)
+function zenFirst(tier, all = false) {
+  if (process.env.CZEK_ZEN_FIRST === '0' || settings.ocBuiltinFree === false || !/^(?:max|high|auto)$/.test(tier)) return [];
+  const { PROVEN } = require('./providers'), list = (zenCache.val[tier] || []).filter((id) => PROVEN.test(id) && (all || !(zenOff.get(id) > Date.now())));
+  zenModels().catch(() => {});
+  return list.sort((a, b) => (PROVEN.effort(a) ?? 99) - (PROVEN.effort(b) ?? 99));
 }
 /** Volné modely přímo v OpenCode, které umí nástroje, v pořadí pro každý tier (seznam se po 5 minutách obnoví). */
 let zenCache = { at: 0, val: {} };

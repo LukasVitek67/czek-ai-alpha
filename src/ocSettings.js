@@ -565,17 +565,26 @@ function page(T) {
       if (section === 'sync' || section === 'projects') draw(); else poll();
     }, 1500);
   }
+  // Otevřené nastavení drží kurzor u sebe: OpenCode si ho po načtení modelů bere do pole zprávy a psaný klíč by skončil v chatu.
+  let lastIn = null;
+  document.addEventListener('focusin', (e) => {
+    if (!root?.isConnected) return;
+    if (root.contains(e.target)) { lastIn = e.target; return; }
+    if (e.target.closest?.('[role="dialog"], [role="menu"], [role="listbox"], dialog, [data-czek-br]')) return;
+    (lastIn?.isConnected ? lastIn : root).focus({ preventScroll: true });
+  });
   function draw() {
     if (!root) return;
     poll();
     const nav = root.querySelector('[data-nav]');
     nav.querySelectorAll('button[data-section]').forEach((b) => b.toggleAttribute('data-active', b.dataset.section === section));
     const main = root.querySelector('[data-main]');
-    const scroll = main.scrollTop;
+    const scroll = main.scrollTop, had = document.activeElement;
     if (!state) { main.replaceChildren(el('div', { 'data-column': '' }, el('p', { 'data-lead': '' }, message || T.loading))); return; }
     main.replaceChildren(el('div', { 'data-column': '' }, el('h1', {}, T[section]),
       message ? el('p', { 'data-warn': '', role: 'status' }, message) : null, ...sections[section]().filter(Boolean)));
     main.scrollTop = scroll;
+    if (had?.isConnected && main.contains(had) && document.activeElement !== had) had.focus({ preventScroll: true }); // přehled tierů se jen přesune, fokus s ním
   }
 
   function close() {

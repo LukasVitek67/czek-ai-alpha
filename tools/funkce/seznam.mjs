@@ -91,7 +91,7 @@ export const OBLASTI = [
     ['Pořadí modelů podle druhu práce', 'modelSkills.js taskKind.js', 'model-skills'],
     ['Ověřené modely z měření', 'evidence.js', 'evidence verification-quality'],
     ['Záložní proxy bez OmniRoute', 'proxy.js', 'proxy proxy-skip proxy-finish proxy-effort oc-fallback', 'proxy:*'],
-    ['Free modely OpenCode Zen', 'guard/zen-tiers.mjs', 'oc-zen zen-canvas'],
+    ['Free modely OpenCode Zen', 'guard/zen-tiers.mjs', 'oc-zen zen-canvas zen-first app-zen-first'],
     ['Víc úprav jedním voláním (edit_many)', 'editMany.js', 'edit-many'],
     ['Celá historie pro Gemini', 'geminiHistory.js', 'gemini-history'],
     ['Předchozí úvahy a míra přemýšlení', 'reasoning.js', 'reasoning-back oc-reasoning'],

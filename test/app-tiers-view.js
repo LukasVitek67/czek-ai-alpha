@@ -26,6 +26,9 @@ const card = (id) => `document.querySelector('[data-tv-card="${id}"]')`, text = 
     assert.strictEqual(await ev(`${card('max')}.querySelector('[data-tv-head]').getAttribute('aria-expanded')`), 'true');
     const now = await ev(`JSON.stringify([...${card('max')}.querySelectorAll('li[data-s="now"]')].map(l=>l.innerText.replace(/\\s+/g,' ')))`); assert.match(now, /Glyph Cluster Kilo Gateway.*Používá se/, now); assert.strictEqual(JSON.parse(now).length, 1, 'aktuální je v seznamu vyznačený právě jednou');
     assert.strictEqual(await ev(`${card('max')}.querySelectorAll('li[data-next]').length`), 1); assert.ok(await ev(`${card('max')}.scrollWidth <= ${card('max')}.clientWidth`), 'nic nepřetéká');
+    // OpenCode si po načtení modelů bere kurzor do pole zprávy; otevřené nastavení si ho nechá (skryté okno události fokusu neposílá, proto ručně)
+    await wait(6000); await ev(`(()=>{const h=${card('max')}.querySelector('[data-tv-head]');h.focus();h.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));const p=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');p.focus();p.dispatchEvent(new FocusEvent('focusin',{bubbles:true}))})()`);
+    assert.strictEqual(await ev(`document.activeElement?.getAttribute('data-tv-head')`), 'max', 'kurzor neuteče z nastavení do chatu');
     await wait(5000); assert.ok(await ev(`!!${card('max')}.querySelector('[data-tv-list]') && document.activeElement?.getAttribute('data-tv-head') === 'max'`), 'po samočinném obnovení zůstane rozbalené i s fokusem');
     if (process.env.TIERS_SHOT) await cdp.shot(CDP, OC, process.env.TIERS_SHOT);
     await ev(`${card('max')}.querySelector('[data-strip]').click()`); await until(`!${card('max')}.querySelector('[data-tv-list]')`, 'kliknutí na proužek seznam zavře', 5); assert.match(await ev('document.querySelector("[data-column]").innerText'), /Poskytovatelé dnes/);

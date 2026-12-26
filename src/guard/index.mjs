@@ -1011,7 +1011,7 @@ export const CzekGuard = async (ctx, options) => {
           const ours = m.error.name === 'MessageAbortedError';
           if (!zenFail.has(m.sessionID)) glog('zen-fail', `free model Zen ${m.modelID} v relaci ${m.sessionID} selhal: ${m.error?.data?.message || m.error?.name}`, { session: m.sessionID, model: m.modelID, error: m.error });
           if (!ours || !zenFail.has(m.sessionID)) zenFail.set(m.sessionID, String(m.error?.data?.message || m.error?.name || 'error').replace(/\s+/g, ' ').slice(0, 200));
-          if (nativeRoute.get(m.sessionID)?.modelID === m.modelID) nativeTiers.failed(m.modelID);
+          if (nativeRoute.get(m.sessionID)?.modelID === m.modelID) nativeTiers.failed(m.modelID, zenFail.get(m.sessionID));
           if (zenFail.size > 200) zenFail.delete(zenFail.keys().next().value);
         }
         if (m?.role === 'assistant' && m.sessionID && m.finish && !m.error) {
@@ -1142,7 +1142,7 @@ export const CzekGuard = async (ctx, options) => {
         if (id && lastAsst.get(id)?.providerID === 'opencode' && !zenAborted.has(id)) {
           zenAborted.add(id);
           const route = nativeRoute.get(id);
-          if (route) nativeTiers.failed(route.modelID);
+          if (route) nativeTiers.failed(route.modelID, String(st.message || ''));
           glog('zen-retry-abort', `relace ${id}: Zen opakuje (${st.message}) → zastavuji a pokračuji na ${(route?.fallback || ZEN_FALLBACK).modelID}`, { session: id, attempt: st.attempt, message: st.message });
           if (!zenFail.has(id)) zenFail.set(id, String(st.message || 'retry').slice(0, 200));
           try { await ctx?.client?.session?.abort({ path: { id } }); } catch (e) { glog('retry-abort-error', `zastavení relace ${id} selhalo: ${e?.message || e}`, { session: id }); }

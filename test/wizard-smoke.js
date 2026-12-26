@@ -8,9 +8,9 @@ const I18N = require('../src/i18n');
 const main = fs.readFileSync(require.resolve('../src/main'), 'utf8');
 const start = main.indexOf("ipcMain.handle('wizard:smoke'");
 assert.notEqual(start, -1);
-const end = main.indexOf('\n});', start);
+const end = main.indexOf('\n}\n', start);
 assert.ok(end > start);
-const source = main.slice(start, end + '\n});'.length);
+const source = main.slice(start, end + 2);
 
 async function run(via, body, status = 200) {
   let handler, calls = 0;

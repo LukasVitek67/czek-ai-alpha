@@ -1,5 +1,5 @@
 // Závod (src/race.js): když všichni závodníci i celé combo narazí na limit („cooling down“, 429), dostane OpenCode
-// srozumitelnou českou hlášku s odkazem na Průvodce klíči (status zůstává). Jiné chyby jdou dál beze změny.
+// srozumitelnou českou hlášku s odkazem na Nastavení krok za krokem (status zůstává). Jiné chyby jdou dál beze změny.
 'use strict';
 const assert = require('assert');
 const http = require('http');
@@ -34,7 +34,7 @@ const t = (k, v) => I18N.t(k, v);
 const cool = JSON.stringify({ error: { message: 'All credentials for model zdarma-max are cooling down', type: 'rate_limit_error', reset_seconds: 150 } });
 const a = JSON.parse(friendlyNoQuota(429, cool, 'zdarma-max', 2, t));
 assert.match(a.error.message, /vyčerpaný limit/);
-assert.match(a.error.message, /Průvodce klíči/);
+assert.match(a.error.message, /Nastavení krok za krokem/);
 assert.match(a.error.message, /asi za 3 min/);
 assert.strictEqual(a.error.type, 'czek_no_free_quota');
 const b = JSON.parse(friendlyNoQuota(429, cool, 'zdarma-max', 0, t));
@@ -62,10 +62,10 @@ const o529 = JSON.parse(friendlyNoQuota(529, ovl, 'zdarma-max', 1, t));
 assert.match(o529.error.message, /přetížený/, '529 overload → česká hláška o přetížení');
 assert.strictEqual(o529.error.type, 'czek_provider_overloaded');
 assert.strictEqual(o529.error.code, 529);
-assert.ok(!/Průvodce klíči/.test(o529.error.message), 'overload ≠ kvóta → nenavrhovat klíče');
+assert.ok(!/Nastavení krok za krokem/.test(o529.error.message), 'overload ≠ kvóta → nenavrhovat klíče');
 const o429 = JSON.parse(friendlyNoQuota(429, ovl, 'zdarma-max', 1, t));
 assert.match(o429.error.message, /přetížený/, 'zai vrací overload i jako 429 (kód 1305)');
-assert.ok(!/Průvodce klíči/.test(o429.error.message), '429 overload nesmí dostat kvóto hlášku (špatná rada)');
+assert.ok(!/Nastavení krok za krokem/.test(o429.error.message), '429 overload nesmí dostat kvóto hlášku (špatná rada)');
 
 // IT 84 (F24 přes kilo): gemma :free přes kilo vrací 429 „temporarily rate-limited upstream“ (sdílený pool Google AI
 // Studio přes OpenRouter; živý archiv results/kilo-gemma-probe-2026-12-09T05-31-54*). Detail je v metadata.raw, ne v
@@ -74,7 +74,7 @@ const kilo = JSON.stringify({ error: { message: 'Provider returned error', code:
 const u429 = JSON.parse(friendlyNoQuota(429, kilo, 'zdarma-max', 0, t));
 assert.match(u429.error.message, /sdílený zdroj/, '429 upstream → česká hláška o dočasném limitu sdíleného zdroje');
 assert.strictEqual(u429.error.type, 'czek_provider_upstream');
-assert.ok(!/Průvodce klíči/.test(u429.error.message), 'upstream limit ≠ kvóta účtu → nenavrhovat klíče');
+assert.ok(!/Nastavení krok za krokem/.test(u429.error.message), 'upstream limit ≠ kvóta účtu → nenavrhovat klíče');
 assert.ok(!/vyčerpaný limit/.test(u429.error.message), 'nejde o vyčerpaný limit');
 assert.match(u429.error.original, /rate-limited upstream/, 'detail z metadata.raw se zachová v original');
 
@@ -86,7 +86,7 @@ assert.strictEqual(p403.error.code, 403);
 assert.strictEqual(p403.error.remaining, 0.656774);
 assert.strictEqual(p403.error.needed, 1.385352);
 assert.match(p403.error.message, /zůstatek|balance/i);
-assert.ok(!/Průvodce klíči|Key setup guide|free models/i.test(p403.error.message), '403 placený limit ≠ free modely');
+assert.ok(!/Nastavení krok za krokem|Step-by-step setup|free models/i.test(p403.error.message), '403 placený limit ≠ free modely');
 
 // celá cesta: falešný OmniRoute vrací 429 na všechno
 (async () => {
@@ -102,7 +102,7 @@ assert.ok(!/Průvodce klíči|Key setup guide|free models/i.test(p403.error.mess
   const r = await fetch(url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
   const j = await r.json();
   assert.strictEqual(r.status, 429, 'status kept (OpenCode/guard still see a rate limit)');
-  assert.match(j.error.message, /Průvodce klíči/);
+  assert.match(j.error.message, /Nastavení krok za krokem/);
   assert.match(j.error.message, /celá třída/);
   // dotaz mimo chat (např. /v1/models) jde dál beze změny
   const m = await fetch(url + '/v1/models');

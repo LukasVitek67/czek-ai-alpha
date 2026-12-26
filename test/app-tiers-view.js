@@ -1,4 +1,4 @@
-// CELÁ appka: Nastavení → Využití ukáže u každého tieru minulý, aktuální a další model; kliknutí rozbalí všechny modely tieru
+// CELÁ appka: Nastavení → Využití ukáže tabuli jako v Tetrisu: minulý model, aktuální a frontu dalších; přepínač tierů, všechny modely
 // s vyznačeným aktuálním. Přehled se sám obnovuje a rozbalení ani fokus při tom nezmizí.
 //   OPENCODE_BIN=<opencode> node test/app-tiers-view.js          TIERS_SHOT=<soubor.png> = snímek
 'use strict';
@@ -20,10 +20,13 @@ const card = (id) => `document.querySelector('[data-tv-card="${id}"]')`, text = 
   const child = spawn(exe || require('electron'), exe ? args : require('./electron-args').srcArgs(['.', ...args]), { cwd: root, env, stdio: 'ignore' });
   try {
     await until(`!!window.__czekOpenSettings && !!document.querySelector('[data-action="prompt-model"]')`, 'okno', 120); await ev(`window.__czekOpenSettings('usage')`);
-    await until(`${card('max')}?.querySelectorAll('[data-strip] i').length > 5`, 'karta tieru Max se seznamem modelů');
-    const max = await text(card('max')); assert.match(max, /Minulý Gemini 3 Flash Preview Google Gemini · došel mu limit Aktuální Glyph Cluster Kilo Gateway · před 4 min · odpověď za 3,2 s Další \S+/, max);
-    assert.match(await text(card('low')), /Ještě nepoužitý\. Začne \S+/, 'nepoužitý tier bez prázdné linky'); assert.strictEqual(await ev(`document.querySelectorAll('[data-tv-list]').length`), 0, 'nejdřív zavřené');
-    const colors = await ev(`(()=>{const s=getComputedStyle(${card('max')}.querySelector('[data-stop="now"] > i')).backgroundColor,p=getComputedStyle(${card('max')}.querySelector('[data-stop="prev"] > i')).backgroundColor;return s!==p})()`); assert.ok(colors, 'aktuální je barevně jiný');
+    await until(`${card('max')}?.querySelectorAll('[data-strip] i').length > 5`, 'tabule tieru Max se všemi modely');
+    const max = await text(card('max')), part = (q) => text(`document.querySelector('[data-tv-board] ${q}')`); assert.strictEqual(await part('[data-tv-side="prev"]'), 'Minulý Gemini 3 Flash Preview Google Gemini došel mu limit, před 9 min');
+    assert.match(await part('[data-tv-now]'), /^Aktuální Glyph Cluster Kilo Gateway · odpověděl před 4 min první slovo za 3,2 s · kroků za sebou: 2$/); assert.match(await part('[data-tv-side="next"]'), /^Další \S+/); assert.strictEqual(await ev(`document.querySelectorAll('[data-tv-side="next"] li').length`), 4, 'fronta čtyř dalších');
+    const shapes = await ev(`JSON.stringify([...document.querySelectorAll('[data-tv-board] svg')].map(s=>s.querySelectorAll('rect').length))`); assert.strictEqual(shapes, '[4,4,4,4,4,4]', 'každý model je kostka ze čtyř dílků');
+    assert.strictEqual(await ev(`document.querySelectorAll('[data-tv-tab]').length`), 5); await ev(`document.querySelector('[data-tv-tab="low"]').click()`); const low = await until(`${card('low')}?.querySelector('[data-tv-now]').innerText.replace(/\\s+/g,' ')`, 'jiný tier', 5);
+    assert.match(low, /^Začne \S+.* dostane tvoji příští zprávu/, 'nepoužitý tier ukáže, kdo začne: ' + low); await ev(`document.querySelector('[data-tv-tab="max"]').click()`); await until(`!!${card('max')}`, 'zpátky Max', 5); assert.strictEqual(await ev(`document.querySelectorAll('[data-tv-list]').length`), 0, 'nejdřív zavřené');
+    const colors = await ev(`(()=>{const c=(q)=>getComputedStyle(${card('max')}.querySelector(q)).color;return c('[data-tv-now] svg')!==c('[data-tv-side="prev"] svg')})()`); assert.ok(colors, 'aktuální je barevně jiný');
     await ev(`(()=>{const b=${card('max')}.querySelector('[data-tv-head]');b.focus();b.click()})()`); await until(`${card('max')}.querySelectorAll('[data-tv-list] li').length > 5`, 'celý seznam po kliknutí', 5);
     assert.strictEqual(await ev(`${card('max')}.querySelector('[data-tv-head]').getAttribute('aria-expanded')`), 'true');
     const now = await ev(`JSON.stringify([...${card('max')}.querySelectorAll('li[data-s="now"]')].map(l=>l.innerText.replace(/\\s+/g,' ')))`); assert.match(now, /Glyph Cluster Kilo Gateway.*Používá se/, now); assert.strictEqual(JSON.parse(now).length, 1, 'aktuální je v seznamu vyznačený právě jednou');
@@ -37,7 +40,7 @@ const card = (id) => `document.querySelector('[data-tv-card="${id}"]')`, text = 
     assert.match(page, /Kroků agenta: 175\. 86 % toho, co četly, měla služba v paměti z minula, zbytečně odešlo 37 záložních dotazů/, page.slice(-900)); assert.match(page, /AIHubMix.{0,20}Dnes zbývá: 1.\d07 z 1.\d00 dotazů a \d+,1 mil\. z \d+ mil\. tokenů \(modelů: \d+\)/, page.slice(-900)); assert.doesNotMatch(page, /Inferbase|Vaaya/, 'nepřipojené služby tu nejsou');
     assert.ok(await ev(`[...document.querySelectorAll('[data-fuel] i')].every(i=>i.offsetWidth>0)`), 'proužky mají délku');
     if (process.env.TIERS_SHOT) { await cdp.shot(CDP, OC, process.env.TIERS_SHOT); await ev(`document.querySelector('[data-left]').scrollIntoView({block:'center'})`); await wait(400); await cdp.shot(CDP, OC, process.env.TIERS_SHOT.replace('.png', '-2.png')); }
-    await ev(`${card('max')}.querySelector('[data-strip]').click()`); await until(`!${card('max')}.querySelector('[data-tv-list]')`, 'kliknutí na proužek seznam zavře', 5); assert.match(await ev('document.querySelector("[data-column]").innerText'), /Poskytovatelé dnes/);
+    await ev(`${card('max')}.querySelector('[data-tv-head]').click()`); await until(`!${card('max')}.querySelector('[data-tv-list]')`, 'další kliknutí seznam zavře', 5); assert.match(await ev('document.querySelector("[data-column]").innerText'), /Poskytovatelé dnes/);
     console.log(`app-tiers-view OK (${max.slice(0, 150)}…)`);
   } finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); } await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch { /* uklidí se příště */ } }
   process.exit(0);

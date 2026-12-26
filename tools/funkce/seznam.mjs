@@ -55,6 +55,7 @@ export const OBLASTI = [
     ['Nastavení přes celé okno: všechny stránky, přepínače a tlačítka', 'ocSettings.js panelMain.js', 'app-settings app-klik app-okna', 'settings:get settings:set oc:openSettings'],
     ['Průvodce klíči', 'wizard.js', 'wizard wizard-paste wizard-links wizard-smoke wizard-step-result app-wizard app-wizard-menu', 'wizard:smoke'],
     ['Vyzkoušet klíč a stav klíčů', 'panelMain.js', 'race-keys', 'provider:test keys:health'],
+    ['Nastavení appky krok za krokem a připomínka v chatu, dokud není hotové', 'setup.js setupGuide.js', 'setup app-setup'],
     ['Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam', 'quota.js race.js', 'quota'],
     ['Přehled využití (dnes, po limitu)', 'usage.js usageView.js', 'usage-view usage-flush app-settings'],
     ['Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí', 'tierView.js ocSettings.js', 'tier-view app-tiers-view', 'oc:panel'],

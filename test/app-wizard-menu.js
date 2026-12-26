@@ -1,6 +1,5 @@
-// CELÁ appka ze zdrojáků (skrytě, dočasný profil): menu okna OpenCode → „Průvodce klíči“. Hlášení 25. 11.: appka
-// spadla a nic se neukázalo. Kontrola: hlavní proces běží dál, okno nastavení existuje a ukazuje stránku průvodce
-// s kartou kroku, žádné chyby v logu; potom podruhé (okno už existuje → jen přepnutí) a po zavření okna potřetí.
+// CELÁ appka ze zdrojáků (skrytě, dočasný profil): menu okna OpenCode → „Nastavení krok za krokem“ otevře průvodce přímo v okně
+// chatu; druhý klik ho neotevře dvakrát, po zavření se otevře znovu. Hlavní proces běží dál, žádné chyby v logu.
 //   OPENCODE_BIN=<opencode> node test/app-wizard-menu.js      (ROUTER=omniroute + ZDARMA_OMNIROUTE_ROOT = s OmniRoute)
 'use strict';
 const assert = require('assert');
@@ -25,11 +24,7 @@ delete env.OPENCODE_CONFIG_DIR;
 
 const logFile = () => { for (const f of ['zdarma.log', 'czek-ai.log']) { const p = path.join(ud, f); if (fs.existsSync(p)) return p; } return null; };
 const readLog = () => { const f = logFile(); return f ? fs.readFileSync(f, 'utf8') : ''; };
-const wizardShown = () => cdp.evaluate(CDP, 'index.html', `(() => {
-  const pg = document.querySelector('#page-wizard') || document.querySelector('[data-page="wizard"]');
-  const card = document.querySelector('#wizCard');
-  return { hash: location.hash, card: !!(card && card.children.length), visible: !!(card && card.offsetParent !== null), step: (document.querySelector('#wizCard .nm') || {}).textContent || null };
-})()`).catch((e) => ({ err: e.message }));
+const OC = `127.0.0.1:${env.ZDARMA_OC_PORT}`, guides = () => cdp.evaluate(CDP, OC, `document.querySelectorAll('[data-czek-setup] h1').length`).catch(() => null);
 
 (async () => {
   const child = spawn(require('electron'), require('./electron-args').srcArgs(['.', '--password-store=basic', `--remote-debugging-port=${CDP}`]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
@@ -39,24 +34,12 @@ const wizardShown = () => cdp.evaluate(CDP, 'index.html', `(() => {
     let log = '';
     for (let i = 0; i < 240 && !/\[debug\] menu průvodce 1/.test(log); i++) { await wait(1000); log = readLog(); if (exited) break; }
     console.log('menu:', (/\[debug\] menu průvodce 1 (.*)/.exec(log) || [])[1] || 'nenalezeno', '| proces:', exited ? JSON.stringify(exited) : 'běží');
-    assert.ok(/\[debug\] menu průvodce 1 Průvodce/.test(log), 'menu item clicked in the OpenCode window');
-    let w = null;
-    for (let i = 0; i < 20; i++) { await wait(1000); w = await wizardShown(); if (w?.card) break; }
-    console.log('1. otevření:', JSON.stringify(w));
-    assert.ok(!exited, 'app still running after the menu click');
-    assert.ok(w?.card, 'wizard card rendered after the menu click');
-    // 2. okno existuje a ukazuje jinou stránku → přepnutí; 3. okno zavřené → nové okno
-    for (const n of [2, 3]) {
-      let seen = false;
-      if (n === 2) await cdp.evaluate(CDP, 'index.html', 'document.querySelector("#wizCard").innerHTML = ""').catch(() => {});
-      for (let i = 0; i < 25 && !seen; i++) { await wait(1000); seen = new RegExp(`\\[debug\\] menu průvodce ${n} Průvodce`).test(readLog()); }
-      assert.ok(seen, `menu click ${n} happened`);
-      w = null;
-      for (let i = 0; i < 15; i++) { await wait(1000); w = await wizardShown(); if (w?.card && w.visible) break; }
-      console.log(`${n}. otevření:`, JSON.stringify(w), '| proces:', exited ? JSON.stringify(exited) : 'běží');
-      assert.ok(!exited, `app still running after click ${n}`);
-      assert.ok(w?.card && w.visible, `wizard visible after click ${n}`);
-    }
+    assert.ok(/\[debug\] menu průvodce 1 Nastavení krok za krokem/.test(log), 'menu item clicked in the OpenCode window');
+    const until = async (f, why, s = 20) => { for (let i = 0; i < s * 4; i++) { if (await f()) return; await wait(250); } throw new Error(why); };
+    await until(async () => (await guides()) === 1, 'průvodce po 1. kliknutí');
+    await until(async () => /menu průvodce 2/.test(readLog()), '2. klik'); await wait(1000); assert.strictEqual(await guides(), 1, 'druhý klik ho neotevře dvakrát');
+    await cdp.evaluate(CDP, OC, `document.querySelector('[data-sg-later]').click()`); await wait(500); assert.strictEqual(await guides(), 0, 'zavřený');
+    await until(async () => /menu průvodce 3/.test(readLog()), '3. klik'); await until(async () => (await guides()) === 1, 'průvodce po zavření znovu'); assert.ok(!exited, 'app still running');
     const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|console\((3|error)\)|TypeError|ReferenceError/i.test(l));
     console.log('chyby v logu:', errs.length); for (const e of errs.slice(0, 8)) console.log('  ', e.slice(0, 300));
     assert.deepStrictEqual(errs, [], 'no errors in the log');

@@ -9,6 +9,7 @@ const { PROVIDERS } = require('./providers');
 const chatProviders = require('./chatProviders');
 const CONNECTIONS = [...PROVIDERS, ...chatProviders.PROVIDERS];
 const WIZARD = require('./wizard');
+const SETUP = require('./setup');
 const webaiProviders = require('./webai/providers'); // registry služeb Web AI (src/webai/providers.js)
 const keysync = require('./keysync');
 const sync = require('./sync');
@@ -23,6 +24,18 @@ function createPanel(app) {
   let running = null;
   const tested = new Map(), saved = new Map(); // výsledky zkoušek klíčů a kdy se klíč uložil (id poskytovatele)
   let last = { at: 0, error: '', summary: '' };
+  // Průvodce nastavením (src/setup.js, okno src/setupGuide.js): otevřený krok přežije načtení stránky, skrytá připomínka jen tohle spuštění
+  let setupAt = null, remindMuted = false, account = null;
+  const setupQuiet = () => !!process.env.ZDARMA_HIDDEN && process.env.CZEK_SETUP !== '1'; // testy ostatních částí appky
+  const sawAccounts = (r) => { account = r?.ready ? r.list.some((a) => a.connected) : null; return r; };
+  function setupState() {
+    const s = S(), t = app.I18N.t, st = SETUP.status(s, { bad: app.badKeys?.().ids || [], account: account === true });
+    if (account === null && app.accounts) { account = false; app.accounts.state().then(sawAccounts, () => { account = null; }); }
+    return { steps: st.steps, done: st.done, total: st.total, finished: st.finished, keyCount: st.keys, enough: st.enough, at: setupAt,
+      auto: !s.setup?.seen && !st.finished && !setupQuiet(), remind: !st.finished && !remindMuted && !setupQuiet(), lang: app.I18N.lang, look: s.colorScheme || 'system',
+      keys: WIZARD.STEPS.filter((x) => x.id !== 'opencode').map((x) => ({ id: x.id, name: CONNECTIONS.find((p) => p.id === x.id)?.name || x.id, short: t(`wiz.${x.id}.short`), why: t(`wiz.${x.id}.why`), how: t(`wiz.${x.id}.how`).split('|'),
+        adult: x.adult ? t('wiz.adult') : '', has: !!s.providers?.[x.id]?.key, test: s.providers?.[x.id]?.key ? tested.get(x.id) || null : null })) };
+  }
   let ghReady = null;
   // testy: místní repozitář místo GitHubu; bez něj se z dočasného profilu na GitHub nikdy nesahá
   const testUrl = process.env.CZEK_SYNC_URL || '';
@@ -253,9 +266,7 @@ function createPanel(app) {
       pendingUpdate: typeof app.pendingUpdate === 'function' ? app.pendingUpdate() : null,
       menu: Object.fromEntries(Object.entries(menuItems()).map(([k, i]) => [k, { label: i.label, type: i.type, checked: i.checked }])),
       providers: CONNECTIONS.filter((p) => p.keyUrl).map((p) => {
-        let note = (p.local && p.needsKey || p.keyEnv || ['modelscope', 'dashscope', 'siliconflow', 'cloudflare', 'sambanova', 'opencode', 'cheapllm', 'longcat', 'anyapi', 'powertokens', 'navy', 'sealion', 'radeon', 'tokenreply'].includes(p.id))
-          ? (en ? p.noteEn : p.note)
-          : '';
+        let note = (en ? p.noteEn : p.note) || ''; // co služba dává, její limit a co dělá s dotazy
         if (p.id === 'freellmapi' && flmRunning) {
           note += en
             ? ' Detected locally on port 31415 – paste your unified API key from the dashboard.'
@@ -303,11 +314,21 @@ function createPanel(app) {
       // účty s předplatným (ChatGPT, GitHub Copilot…): přihlašuje OpenCode v prohlížeči uživatele, src/ocAccounts.js
       if (op === 'usage') return await app.usage();
       if (op === 'tiers') return app.tiersNow ? await app.tiersNow() : { tiers: [] };
-      if (op === 'accounts') return app.accounts ? await app.accounts.state() : { ready: false, list: [] };
-      if (op === 'accountLogin') { await app.accounts.login(String(arg)); return await app.accounts.state(); }
-      if (op === 'accountCode') { await app.accounts.submit(String(arg?.id), arg?.code); return await app.accounts.state(); }
-      if (op === 'accountLogout') { await app.accounts.logout(String(arg)); return await app.accounts.state(); }
-      if (op === 'accountCancel') { app.accounts.cancel(); return await app.accounts.state(); }
+      if (op === 'setup') return setupState();
+      if (op === 'setupAt') { setupAt = arg || null; return {}; }
+      if (op === 'setupSeen') { S().setup = { ...S().setup, seen: Date.now() }; app.saveSettings(); return {}; }
+      if (op === 'setupLater') { remindMuted = true; return {}; }
+      if (op === 'setupDone') { if (SETUP.confirm(S(), String(arg))) app.saveSettings(); return setupState(); }
+      if (op === 'setupTest') {
+        const r = await app.smoke();
+        if (r.ok) { SETUP.confirm(S(), 'test'); app.saveSettings(); }
+        return { ok: !!r.ok, text: r.ok ? app.I18N.t('wiz.smokeOk', { model: r.model, s: (r.ms / 1000).toFixed(1) }) : app.I18N.t('wiz.smokeBad', { err: r.error || '' }) };
+      }
+      if (op === 'accounts') return app.accounts ? sawAccounts(await app.accounts.state()) : { ready: false, list: [] };
+      if (op === 'accountLogin') { await app.accounts.login(String(arg)); return sawAccounts(await app.accounts.state()); }
+      if (op === 'accountCode') { await app.accounts.submit(String(arg?.id), arg?.code); return sawAccounts(await app.accounts.state()); }
+      if (op === 'accountLogout') { await app.accounts.logout(String(arg)); return sawAccounts(await app.accounts.state()); }
+      if (op === 'accountCancel') { app.accounts.cancel(); return sawAccounts(await app.accounts.state()); }
       if (op === 'localAiStatus') return await app.localAiStatus();
       if (op === 'localAiAction') {
         if (!['install', 'plan', 'start', 'stop'].includes(arg?.op)) return { error: 'Invalid Local AI action.' };
@@ -479,6 +500,7 @@ function createPanel(app) {
 
   return {
     handle,
+    setupOpen: () => !!setupAt,
     env(env) {
       const d = device();
       env.CZEK_ORIGINS_FILE = originsFile();

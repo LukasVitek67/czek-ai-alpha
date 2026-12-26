@@ -70,8 +70,9 @@ async function seed(history, dir, days = 2) {
  * @param active   běžící závody (race.active())
  * @param stateOf  (model) → { state, until?, ttft? }; ready | limit | silent | slow | flaky | gone
  * @param nextOf   (tier, vyřazený model) → ref dalšího na řadě
+ * @param queueOf  (tier, vyřazený model) → refs v pořadí, v jakém by nastupovali (fronta jako v Tetrisu)
  */
-function tierView({ tiers, backup = () => [], history, active = [], stateOf = () => ({ state: 'ready' }), nextOf = () => null, nameOf = (id) => id, now = Date.now() }) {
+function tierView({ tiers, backup = () => [], history, active = [], stateOf = () => ({ state: 'ready' }), nextOf = () => null, queueOf = null, nameOf = (id) => id, now = Date.now() }) {
   const label = (ref) => { const m = split(ref); return { ref, model: canonicalModel(m).title, provider: nameOf(m.provider) }; };
   return tiers.map((t) => {
     const past = history.of(t.id), run = active.filter((a) => tierId(a.fallback || a.combo) === t.id).sort((a, b) => b.t - a.t)[0];
@@ -87,8 +88,12 @@ function tierView({ tiers, backup = () => [], history, active = [], stateOf = ()
     const next = nextOf(t, nowRef) || models.find((m) => m.state === 'ready' && m.ref !== nowRef)?.ref || null;
     const nx = next ? { ...label(next), ms: models.find((m) => m.ref === next)?.ms ?? null } : null;
     if (nx) { const m = models.find((x) => x.ref === next); if (m) m.next = true; }
+    const full = (ref) => { const m = models.find((x) => x.ref === ref); return { ...label(ref), ms: m?.ms ?? null, ...(m?.left ? { left: m.left } : {}) }; };
+    const line = queueOf ? queueOf(t, nowRef) : [next, ...models.filter((m) => m.state === 'ready').map((m) => m.ref)];
+    const queue = [...new Set(line.filter((ref) => ref && ref !== nowRef))].slice(0, 5).map(full);
+    if (cur) Object.assign(cur, { left: models.find((m) => m.ref === nowRef)?.left || null });
     const spare = backup(t).filter((ref) => ref !== nowRef).map((ref) => ({ ...label(ref), state: 'backup', until: null, ms: known.get(ref)?.ms ?? null }));
-    return { id: t.id, name: t.name, desc: t.desc, prev, now: cur, next: nx, models, backup: spare, total: models.length, ready: models.filter((m) => m.state === 'ready' || m.state === 'now').length };
+    return { id: t.id, name: t.name, desc: t.desc, prev, now: cur, next: nx, queue, models, backup: spare, total: models.length, ready: models.filter((m) => m.state === 'ready' || m.state === 'now').length };
   });
 }
 module.exports = { tierHistory, tierView, seed, split, why };

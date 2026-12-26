@@ -16,6 +16,7 @@
     { id: 'gemini', adult: true },
     { id: 'openrouter' },
     { id: 'nvidia' },
+    { id: 'aihubmix' },
     { id: 'zai' },
     { id: 'opencode' },
   ]; // GitHub Models odebrán 5. 12. 2026 (F1): služba mrtvá od 30. 7. 2026, klíč v průvodci by sliboval fungujícího poskytovatele; Mistral 25. 12. 2026: účet zdarma už nemá API (402)

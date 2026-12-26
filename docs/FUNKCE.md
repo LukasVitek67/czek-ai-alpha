@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.143, 2026-12-26 13:32.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.143, 2026-12-26 15:09.
 
-**210 funkcí:** ok 146, omezeně 9, nelze 51, neověřeno 4. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**211 funkcí:** ok 146, omezeně 9, zčásti 1, nelze 51, neověřeno 4. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -10,7 +10,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | A1 | Instalátor setup.exe a přenosná verze | ok | 0.15.139 sestavena, obsah bez klíčů, okno i monitor ze sestavené exe, SHA-256 na GitHubu sedí | 2026-12-25 14:52 |
 | A2 | Úvodní okno a stažení OpenCode při prvním startu | ok | 2/2 testů | 2026-12-26 05:20 |
-| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2026-12-26 13:25 |
+| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2026-12-26 15:07 |
 | A4 | „Začít hned“: psát ještě během instalace a prvního startu OmniRoute | ok | 1/1 testů | 2026-12-26 00:17 |
 | A5 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-26 05:20 |
 | A6 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-26 05:20 |
@@ -22,7 +22,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A12 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů | 2026-12-26 05:20 |
 | A13 | Dev verze, která se aktualizuje z repozitáře | ok | 2/2 testů | 2026-12-26 05:43 |
 | A14 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2026-12-26 05:20 |
-| A15 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-26 06:18 |
+| A15 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2026-12-26 15:06 |
 
 ## B. Okno a chat
 
@@ -48,7 +48,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B18 | Hlídání, že chat má modely | ok | 4/4 testů | 2026-12-26 06:36 |
 | B19 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2026-12-26 05:30 |
 | B20 | Čeština a angličtina | ok | 2/2 testů | 2026-12-26 05:30 |
-| B21 | Nabídka appky, zvětšení, celá obrazovka | ok | 1/1 testů | 2026-12-25 21:47 |
+| B21 | Nabídka appky, zvětšení, celá obrazovka | ok | 1/1 testů | 2026-12-26 14:51 |
 | B22 | Vrácení a obnovení změn | ok | 3/3 testů | 2026-12-26 05:32 |
 | B23 | Webové studio: zadání webu a šablony | ok | 4/4 testů | 2026-12-26 05:20 |
 | B24 | Starší okno se seznamem relací a vlastním agentem | ok | 6/6 testů | 2026-12-26 05:20 |
@@ -57,22 +57,23 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-26 13:30 |
-| C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-26 05:20 |
+| C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-26 15:06 |
+| C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-26 14:52 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-26 05:20 |
-| C4 | Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam | ok | 1/1 testů | 2026-12-26 06:35 |
-| C5 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-26 13:30 |
-| C6 | Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí | ok | 2/2 testů | 2026-12-26 13:24 |
-| C7 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-26 05:20 |
-| C8 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-26 05:20 |
-| C9 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-26 05:20 |
-| C10 | Povolit vše bez ptaní | ok | 3/3 testů | 2026-12-26 05:31 |
+| C4 | Nastavení appky krok za krokem a připomínka v chatu, dokud není hotové | zčásti | 1/2 testů; nespuštěno: setup | 2026-12-26 14:59 |
+| C5 | Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam | ok | 1/1 testů | 2026-12-26 06:35 |
+| C6 | Přehled využití (dnes, po limitu) | ok | 3/3 testů | 2026-12-26 14:54 |
+| C7 | Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí | ok | 2/2 testů | 2026-12-26 14:53 |
+| C8 | Placený kredit u poskytovatelů | ok | 1/1 testů | 2026-12-26 05:20 |
+| C9 | Vlastní poskytovatel (adresa a klíč) | ok | 2/2 testů | 2026-12-26 05:20 |
+| C10 | Knihovna modelů a pořadí v tierech | ok | 4/4 testů | 2026-12-26 05:20 |
+| C11 | Povolit vše bez ptaní | ok | 3/3 testů | 2026-12-26 05:31 |
 
 ## D. Klíče, synchronizace a zálohy
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2026-12-26 13:30 |
+| D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2026-12-26 14:54 |
 | D2 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2026-12-26 05:20 |
 | D3 | Stejné klíče na víc počítačích přes kód | ok | 2/2 testů | 2026-12-26 05:20 |
 | D4 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2026-12-26 05:31 |
@@ -186,7 +187,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H13 | Pořadí modelů podle druhu práce | ok | 1/1 testů | 2026-12-26 05:25 |
 | H14 | Ověřené modely z měření | ok | 2/2 testů | 2026-12-26 05:25 |
 | H15 | Záložní proxy bez OmniRoute | ok | 5/5 testů | 2026-12-26 05:32 |
-| H16 | Free modely OpenCode Zen | ok | 4/4 testů | 2026-12-26 13:27 |
+| H16 | Free modely OpenCode Zen | ok | 4/4 testů | 2026-12-26 15:08 |
 | H17 | Víc úprav jedním voláním (edit_many) | ok | 1/1 testů | 2026-12-26 05:25 |
 | H18 | Celá historie pro Gemini | ok | 1/1 testů | 2026-12-26 05:25 |
 | H19 | Předchozí úvahy a míra přemýšlení | ok | 2/2 testů | 2026-12-26 05:33 |

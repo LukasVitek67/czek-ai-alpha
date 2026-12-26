@@ -24,6 +24,7 @@ const call = (n, model, o = {}) => ({ kind: 'agent', t: new Date(T0 + n * 60000)
   assert.deepEqual([code.prev, code.now, code.next, code.ready], [null, null, null, 0], 'nepoužitý tier bez jediného připraveného modelu');
   [v] = tierView({ ...base, nextOf: () => 'mistral/codestral-2508', backup: (t) => (t.id === 'max' ? ['opencode/big-pickle'] : []) });
   assert.equal(v.next.ref, 'mistral/codestral-2508'); assert.equal(v.models[4].next, true); assert.deepEqual(v.backup.map((m) => [m.ref, m.state]), [['opencode/big-pickle', 'backup']]);
+  [v] = tierView({ ...base, queueOf: (t, now) => [now, 'mistral/codestral-2508', 'mistral/codestral-2508', 'gemini/gemini-3-flash'] }); assert.deepEqual(v.queue.map((m) => m.model), ['Codestral', v.models[2].model], 'fronta v pořadí, bez aktuálního a bez opakování'); assert.ok(v.queue.length <= 5);
   const run = (winner, state) => [{ combo: 'zdarma-max', t: T0, winner, runners: [{ model: 'zai/glm', state: 'vypadl' }, { model: 'mistral/codestral-2508', state }] }];
   [v] = tierView({ ...base, active: run(null, 'čeká') }); assert.deepEqual([v.now.ref, v.now.live, v.prev.ref], ['mistral/codestral-2508', 'waits', 'z-kilo/glyph'], 'běžící závod: na koho se čeká');
   [v] = tierView({ ...base, active: run('zai/glm') }); assert.deepEqual([v.now.ref, v.now.live], ['zai/glm', 'writes']);

@@ -85,6 +85,7 @@ node test/guard-search.mjs && node test/guard-fixes.mjs && node test/browser-que
 node test/omni-async-spawn.js && node test/omni-probe-empty.js  # start OmniRoute nezastaví hlavní proces; model s prázdnou odpovědí není funkční
 node tools/agent-trace/step.mjs . dnes                # vlastní režie jednoho kroku agenta (skutečný OpenCode, falešný model); record.cjs + breakdown.mjs + timeline.mjs = záznam skutečného běhu
 node test/result.js && OPENCODE_BIN=<opencode> node test/app-result.js  # co z chatu vzešlo (src/result.js) → řádek nad polem promptu: Spustit/Otevřít, složka, cesta; CZEK_DCP=0 = testy bez stahování pluginu z npm
+node test/setup.js && OPENCODE_BIN=<opencode> node test/app-setup.js  # nastavení appky krok za krokem (src/setup.js, src/setupGuide.js): samo se otevře, 6 kroků, připomínka nad polem zprávy, dokud není hotovo; v ostatních testech vypnuté, CZEK_SETUP=1 zapne
 node test/tier-view.js && OPENCODE_BIN=<opencode> node test/app-tiers-view.js  # Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí
 node test/quota.js                                    # kniha limitů (src/quota.js): kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam; zálohy ověřeného vedoucího po jedné (CZEK_QUOTA=0, ZDARMA_RACE_ONEBYONE=0 vypnou)
 node test/race-voice.js                                # kandidáti tieru: mlčící, s pauzou a s krátkým stropem nezabírají místo (ZDARMA_RACE_VOICE=0 vypne)

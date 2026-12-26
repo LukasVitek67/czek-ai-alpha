@@ -32,7 +32,7 @@ const TEXT = {
     webaiTry: 'Vyzkoušet',
     webaiSt: { ok: 'odpovídá', limit: 'denní limit – pauza do obnovení', 'stale-selectors': 'výběry zastaraly – změna vzhledu webu', 'login-required': 'vyžaduje přihlášení (panel Prohlížeč)', captcha: 'vyžaduje člověka (CAPTCHA)', timeout: 'timeout – odpověď nedopišla', error: 'chyba', 'blocked-secret': 'prompt zablokován před odesláním (obsahoval tajemství)' },
     desc: {
-      'menu.wizard': 'Krok za krokem založíš bezplatné účty a vložíš klíče.', 'menu.keys': 'Vlastní poskytovatelé, sdílený kód klíčů a pokročilé volby.',
+      'menu.wizard': 'Jazyk, modely zdarma, předplatné, oprávnění, záloha a zkouška.', 'menu.keys': 'Vlastní poskytovatelé, sdílený kód klíčů a pokročilé volby.',
       'menu.models': 'Tierlisty a pořadí modelů.', 'menu.omni': 'Přehled směrovače modelů v prohlížeči.', 'menu.reload': 'Znovu načte seznam modelů.',
       'menu.skills': 'Dovednosti, které má agent k dispozici.',
       'menu.bypass': 'Nové žádosti o oprávnění ve všech chatech se automaticky schválí. Výslovné zákazy zůstávají.',
@@ -223,35 +223,54 @@ function page(T) {
   const LEFT = { limit: tx('hit its limit', 'došel mu limit'), big: tx('request too long', 'dotaz se nevešel'), gone: tx('model is gone', 'model zmizel'), error: tx('returned an error', 'vrátil chybu'), slow: tx('was too slow', 'nestíhal'), turn: tx('another was faster', 'jiný byl rychlejší') };
   const STATE = { now: tx('In use', 'Používá se'), ready: tx('Ready', 'Připravený'), limit: tx('Limit used up', 'Po limitu'), big: tx('Request too long', 'Dlouhý dotaz se nevejde'), error: tx('Paused after an error', 'Pauza po chybě'), silent: tx('Not responding', 'Neodpovídá'), slow: tx('Slow', 'Pomalý'), flaky: tx('Unreliable', 'Nespolehlivý'), gone: tx('Unavailable', 'Nedostupný'), backup: tx('Backup', 'Záloha') };
   const stateText = (m) => (STATE[m.state] || '') + (m.until && m.state !== 'now' ? tx(', back ', ', zpět ') + clock(m.until) : '');
-  const short = (n) => { const nf = new Intl.NumberFormat(tierLang()); return n >= 1e6 ? nf.format(Math.round(n / 1e5) / 10) + tx('M', ' mil.') : n >= 1e4 ? nf.format(Math.round(n / 1e3)) + tx('k', ' tis.') : nf.format(n); };
+  const short = (n) => { const nf = new Intl.NumberFormat(tierLang()); return n >= 1e6 ? nf.format(Math.round(n / 1e5) / 10) + tx('M', ' mil.') : n >= 1e5 ? nf.format(Math.round(n / 1e3)) + tx('k', ' tis.') : nf.format(n); };
   const leftText = (l) => tx(`${short(l.n)} of ${short(l.of)}${l.tok ? ' tokens' : ''} left today`, `dnes zbývá ${short(l.n)} z ${short(l.of)}${l.tok ? ' tokenů' : ''}`);
-  function tierCard(t) {
-    const open = tierOpen.has(t.id), flip = () => { if (open) tierOpen.delete(t.id); else tierOpen.add(t.id); tierKey = ''; paintTiers(); };
-    const stop = (kind, title, m, note) => el('div', { 'data-stop': kind, ...(m ? {} : { 'data-none': '' }) }, el('small', {}, title), el('i', { 'aria-hidden': 'true' }), el('b', m ? { title: m.ref } : {}, m ? m.model : tx('None yet', 'Zatím žádný')), el('span', {}, m ? note.filter(Boolean).join(' · ') : ''));
-    const c = t.now, head = el('button', { type: 'button', 'data-tv-head': t.id, 'aria-expanded': String(open) }, el('b', {}, t.name), el('span', {}, t.desc || ''), el('em', {}, tx(`${t.ready} of ${t.total} ready`, `připraveno ${t.ready} z ${t.total}`)), el('i', { 'aria-hidden': 'true' }));
-    head.addEventListener('click', flip);
-    // nepoužitý tier: jen kdo by začínal, bez prázdné linky
-    const relay = !c && !t.prev ? el('p', { 'data-idle': '' }, tx('Not used yet', 'Ještě nepoužitý'), ...(t.next ? [tx('. Starts with ', '. Začne '), el('b', {}, t.next.model), ' · ' + t.next.provider] : [])) : el('div', { 'data-relay': '', ...(c?.live ? { 'data-live': '' } : {}) },
-      stop('prev', tx('Previous', 'Minulý'), t.prev, t.prev ? [t.prev.provider, LEFT[t.prev.left]] : []),
-      stop('now', tx('Current', 'Aktuální'), c, c ? [c.provider, c.live === 'writes' ? tx('answering', 'právě odpovídá') : c.live === 'waits' ? tx('waiting for it', 'čeká se na něj') : c.at ? ago(c.at) : '', !c.live && c.ms ? tx('replied in ', 'odpověď za ') + secs(c.ms) : ''] : []),
-      stop('next', tx('Next', 'Další'), t.next, t.next ? [t.next.provider, t.next.ms ? tx('usually ', 'obvykle ') + secs(t.next.ms) : ''] : []));
-    const strip = el('div', { 'data-strip': '', 'aria-hidden': 'true' }, ...t.models.map((m) => el('i', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: `${m.model} · ${m.provider} · ${stateText(m)}` })));
+  // Tabule jako v Tetrisu: minulý model, aktuální, fronta dalších. Každá služba má svůj tvar kostky, na dně leží všechny modely tieru.
+  const SHAPES = [[[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [2, 0], [1, 1]], [[1, 0], [2, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [1, 1], [2, 1]], [[0, 0], [0, 1], [1, 1], [2, 1]], [[2, 0], [0, 1], [1, 1], [2, 1]]];
+  const shapeIds = new Map(), shapeOf = (name) => { if (!shapeIds.has(name)) shapeIds.set(name, shapeIds.size % SHAPES.length); return SHAPES[shapeIds.get(name)]; };
+  const piece = (name) => {
+    const ns = 'http://www.w3.org/2000/svg', cells = shapeOf(name || ''), w = Math.max(...cells.map((c) => c[0])) + 1, h = Math.max(...cells.map((c) => c[1])) + 1, svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${w * 10} ${h * 10}`); svg.setAttribute('aria-hidden', 'true'); svg.style.setProperty('--w', w);
+    for (const [x, y] of cells) { const r = document.createElementNS(ns, 'rect'); for (const [k, v] of Object.entries({ x: x * 10 + 0.5, y: y * 10 + 0.5, width: 9, height: 9, rx: 1.5 })) r.setAttribute(k, v); svg.append(r); }
+    return svg;
+  };
+  let tierPick = null, lastNow = '';
+  const shownTier = (list) => list.find((t) => t.id === tierPick) || list.find((t) => t.now?.live) || list.filter((t) => t.now?.at).sort((a, b) => b.now.at - a.now.at)[0] || list[0];
+  function tierBoard(list) {
+    const t = shownTier(list), open = tierOpen.has(t.id), repaint = () => { tierKey = ''; paintTiers(); };
+    const lead = t.now || t.queue[0] || null, queue = t.now ? t.queue.slice(0, 4) : t.queue.slice(1, 5), c = t.now;
+    const tabs = el('div', { 'data-tv-tabs': '', role: 'tablist', 'aria-label': tx('Tiers', 'Tiery') }, ...list.map((x) => {
+      const on = x.id === t.id, who = x.now || x.queue[0], b = el('button', { type: 'button', role: 'tab', 'aria-selected': String(on), 'data-tv-tab': x.id, title: x.desc || '', tabindex: on ? '0' : '-1' }, el('b', {}, x.name), el('span', {}, who ? who.model : tx('nobody ready', 'nikdo připravený')));
+      b.addEventListener('click', () => { tierPick = x.id; repaint(); });
+      b.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); tierPick = list[(list.indexOf(x) + d + list.length) % list.length].id; repaint(); tierBox.querySelector('[data-tv-tab][aria-selected="true"]')?.focus(); });
+      return b;
+    }));
+    const small = (m, note) => [piece(m.provider), el('div', {}, el('b', { title: m.ref }, m.model), el('span', {}, [m.provider, ...note].filter(Boolean).join(' · ')))];
+    const prev = el('div', { 'data-tv-side': 'prev' }, el('h3', {}, tx('Previous', 'Minulý')), t.prev ? el('div', { 'data-tv-piece': '' }, ...small(t.prev, [])) : el('p', {}, tx('No other model yet', 'Zatím žádný jiný')),
+      t.prev ? el('p', {}, [t.prev.left ? LEFT[t.prev.left] : '', t.prev.at ? ago(t.prev.at) : ''].filter(Boolean).join(', ')) : null);
+    const say = !lead ? '' : !c ? tx('takes your next message', 'dostane tvoji příští zprávu') : c.live === 'writes' ? tx('answering now', 'právě odpovídá') : c.live === 'waits' ? tx('asked, waiting for the first word', 'dostal dotaz, čeká se na první slovo') : c.at ? tx('answered ', 'odpověděl ') + ago(c.at) : '';
+    const facts = lead ? [lead.ms ? tx('first word in ', 'první slovo za ') + secs(lead.ms) : '', c?.steps > 1 ? tx(`${c.steps} steps in a row`, `kroků za sebou: ${c.steps}`) : '', lead.left ? leftText(lead.left) : ''].filter(Boolean) : [];
+    const well = el('div', { 'data-tv-now': '', ...(c?.live ? { 'data-live': '' } : {}), ...(lead && lastNow && lastNow !== t.id + lead.ref && lastNow.startsWith(t.id) ? { 'data-drop': '' } : {}) }, el('h3', {}, c ? tx('Current', 'Aktuální') : tx('Up first', 'Začne')),
+      ...(lead ? [piece(lead.provider), el('b', { title: lead.ref }, lead.model), el('span', {}, lead.provider + (say ? ' · ' + say : '')), facts.length ? el('small', {}, facts.join(' · ')) : null] : [el('p', {}, tx('Every model of this tier is resting. Add a free key in Connections.', 'Všechny modely tieru teď odpočívají. Přidej klíč zdarma v Připojení.'))]).filter(Boolean));
+    lastNow = lead ? t.id + lead.ref : '';
+    const next = el('div', { 'data-tv-side': 'next' }, el('h3', {}, tx('Next', 'Další')), queue.length ? el('ol', {}, ...queue.map((m) => el('li', { 'data-tv-piece': '' }, ...small(m, [m.ms ? secs(m.ms) : ''])))) : el('p', {}, tx('Nobody else is ready', 'Nikdo další není připravený')));
+    const floor = el('div', { 'data-strip': '', 'aria-hidden': 'true' }, ...t.models.map((m) => el('i', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: `${m.model} · ${m.provider} · ${stateText(m)}` })));
     const line = (m, n) => el('li', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: m.ref }, el('small', {}, n || ''), el('i', { 'aria-hidden': 'true' }), el('b', {}, m.model), el('span', {}, m.provider), el('span', { 'data-ms': '', title: tx('Usual time to the first word', 'Obvyklý čas do prvního slova') }, m.ms ? secs(m.ms) : ''), el('span', { 'data-say': '' }, m.next && m.state === 'ready' ? tx('Next', 'Další na řadě') : stateText(m), m.left && m.state !== 'limit' ? el('small', {}, leftText(m.left)) : null));
-    const list = () => {
+    const list2 = () => {
       const can = t.models.filter((m) => m.state === 'now' || m.state === 'ready' || m.state === 'flaky' || m.state === 'slow'), back = t.backup || [], not = t.models.filter((m) => !can.includes(m)); let n = 0;
       return el('div', { 'data-tv-list': '' }, el('ol', {}, ...can.map((m) => line(m, String(++n)))), back.length ? el('p', {}, tx('Backup straight in OpenCode, when nothing above keeps up', 'Záloha přímo v OpenCode, když nahoře nikdo nestíhá')) : null, back.length ? el('ol', {}, ...back.map((m) => line(m))) : null, not.length ? el('p', {}, tx('Not available now', 'Teď nejdou')) : null, not.length ? el('ol', { 'data-off': '' }, ...not.map((m) => line(m))) : null);
     };
-    const card = el('section', { 'data-tv-card': t.id, ...(open ? { 'data-open': '' } : {}) }, head, relay, strip, open ? list() : null);
-    for (const part of [relay, strip]) part.addEventListener('click', flip);
-    return card;
+    const more = el('button', { type: 'button', 'data-tv-head': t.id, 'aria-expanded': String(open) }, el('span', {}, open ? tx('Hide the list', 'Skrýt seznam') : tx(`Show all ${t.total} models`, `Ukázat všech ${t.total} modelů`)), el('em', {}, tx(`${t.ready} ready now`, `teď připravených: ${t.ready}`)), el('i', { 'aria-hidden': 'true' }));
+    more.addEventListener('click', () => { if (open) tierOpen.delete(t.id); else tierOpen.add(t.id); repaint(); });
+    return el('section', { 'data-tv-card': t.id, ...(open ? { 'data-open': '' } : {}) }, tabs, el('div', { 'data-tv-board': '', role: 'tabpanel', 'aria-label': t.name }, prev, well, next), floor, more, open ? list2() : null);
   }
   let tierData = null;
   function paintTiers() {
-    const list = tierData?.tiers?.filter((t) => t.total) || [], key = JSON.stringify([list, [...tierOpen], Math.floor(Date.now() / 30000)]);
+    const list = tierData?.tiers?.filter((t) => t.total) || [], key = JSON.stringify([list, tierPick, [...tierOpen], Math.floor(Date.now() / 30000)]);
     if (key === tierKey) return; tierKey = key;
-    const focus = document.activeElement?.getAttribute?.('data-tv-head');
-    tierBox.replaceChildren(...(list.length ? [el('h2', {}, tx('Tiers', 'Tiery')), el('p', { 'data-lead': '' }, tx('Each tier picks from many models and moves on by itself when one hits its limit or falls silent. Click a tier to see all of them.', 'Tier vybírá z mnoha modelů a sám přejde na další, když jednomu dojde limit nebo se neozve. Klikni na tier a uvidíš všechny.')), ...list.map(tierCard)] : []));
-    if (focus) tierBox.querySelector(`[data-tv-head="${focus}"]`)?.focus({ preventScroll: true });
+    const had = document.activeElement, focus = ['data-tv-head', 'data-tv-tab'].map((k) => had?.getAttribute?.(k) && `[${k}="${had.getAttribute(k)}"]`).find(Boolean);
+    tierBox.replaceChildren(...(list.length ? [el('h2', {}, tx('Who works for you', 'Kdo pro tebe pracuje')), el('p', { 'data-lead': '' }, tx('When a model runs out of its limit or stops answering, the next one drops in by itself.', 'Když modelu dojde limit nebo přestane odpovídat, sám nastoupí další.')), tierBoard(list)] : []));
+    if (focus) tierBox.querySelector(focus)?.focus({ preventScroll: true });
   }
   async function loadTiers() {
     clearTimeout(tierTimer); if (!root || section !== 'usage') return;
@@ -503,7 +522,7 @@ function page(T) {
       name.value = state.profile.custom;
       const saveName = async () => { await act('profileName', name.value); window.dispatchEvent(new Event('czek-profile')); };
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
-      return [checkUpdateRow(), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))),
+      return [checkUpdateRow(), menuRow('menu.wizard'), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))),
         row(T.theme, T.themeD, theme), row(T.language, T.languageD, lang),
         row(tx('Zoom','Zvětšení'), '', el('div', {'data-shortcuts':''}, ...[['zoomOut','−'],['zoomReset','100%'],['zoomIn','+']].map(([key,label])=>{
           const b=button(label,()=>act('menu','menu.'+key));
@@ -693,35 +712,49 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-fuel] i { display: block; height: 100%; background: var(--text-weak); }
 [data-czek-settings] [data-fuel="low"] i { background: var(--czek-accent); }
 [data-czek-settings] [data-tv-list] [data-say] small { display: block; color: var(--text-weaker); font-size: 12px; font-variant-numeric: tabular-nums; }
-/* Tiery: tři zastávky na jedné lince, pod nimi proužek všech modelů v pořadí (žlutá = aktuální, světlá = připravený, tmavá = teď nejde) */
-[data-czek-settings] [data-tv-card] { margin: 12px 0; border: 1px solid var(--v2-border-border-muted); border-radius: 8px; background: var(--surface-base); }
-[data-czek-settings] [data-tv-head] { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 14px 16px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text-weak); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-[data-czek-settings] [data-tv-head] b { color: var(--text-strong); font-size: 15px; font-weight: 600; }
-[data-czek-settings] [data-tv-head] span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-czek-settings] [data-tv-head] em { flex: none; font-style: normal; font-variant-numeric: tabular-nums; }
-[data-czek-settings] [data-tv-head] > i { flex: none; align-self: center; width: 7px; height: 7px; margin: -4px 2px 0 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-[data-czek-settings] [data-tv-card][data-open] [data-tv-head] > i { margin-top: 4px; transform: rotate(-135deg); }
-[data-czek-settings] [data-tv-card]:hover [data-tv-head] { color: var(--text-base); }
-[data-czek-settings] [data-relay] { position: relative; display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 0 20px; padding: 4px 16px 14px; cursor: pointer; }
-[data-czek-settings] [data-idle] { margin: 0; padding: 0 16px 12px; color: var(--text-weak); font-size: 13px; cursor: pointer; }
-[data-czek-settings] [data-idle] b { color: var(--text-base); font-weight: 500; }
-[data-czek-settings] [data-stop] { position: relative; display: flex; flex-direction: column; min-width: 0; color: var(--text-weak); font-size: 12px; line-height: 17px; }
-[data-czek-settings] [data-stop] > i { box-sizing: border-box; width: 11px; height: 11px; margin: 9px 0 10px; border: 2px solid var(--text-weaker); border-radius: 50%; background: var(--surface-base); position: relative; z-index: 1; }
-[data-czek-settings] [data-stop]:not(:last-child)::after { content: ''; position: absolute; top: 31px; left: 11px; right: -20px; height: 1.5px; background: var(--v2-border-border-base); }
-[data-czek-settings] [data-stop="now"] > i { width: 17px; height: 17px; margin: 6px 0 7px; border: 0; background: var(--czek-accent-strong); }
-[data-czek-settings] [data-stop="now"]:not(:last-child)::after { left: 17px; }
-[data-czek-settings] [data-relay][data-live] [data-stop="now"] > i { box-shadow: 0 0 0 3px var(--surface-base), 0 0 0 5px var(--czek-accent-strong); }
-[data-czek-settings] [data-stop="next"] > i { border-color: var(--text-base); }
-[data-czek-settings] [data-stop] b { overflow: hidden; color: var(--text-base); font-size: 13px; line-height: 19px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-[data-czek-settings] [data-stop="now"] b { color: var(--text-strong); font-size: 15px; line-height: 21px; font-weight: 600; }
-[data-czek-settings] [data-stop="now"] small { color: var(--text-strong); }
-[data-czek-settings] [data-stop] small { font-size: 12px; }
-[data-czek-settings] [data-stop] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-[data-czek-settings] [data-stop][data-none] :is(b, i) { opacity: .55; }
-[data-czek-settings] [data-strip] { display: flex; gap: 2px; padding: 0 16px 14px; cursor: pointer; }
-[data-czek-settings] [data-strip] i { flex: 1; min-width: 1px; height: 6px; border-radius: 1px; background: var(--v2-border-border-base); }
+/* Tabule modelů: minulý | aktuální | fronta, pod nimi na dně všechny modely tieru (žlutá = aktuální, světlá = připravený, tmavá = teď nejde) */
+[data-czek-settings] [data-tv-card] { margin: 12px 0; border: 1px solid var(--v2-border-border-muted); border-radius: 8px; background: var(--surface-base); overflow: hidden; }
+[data-czek-settings] [data-tv-tabs] { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-bottom: 1px solid var(--v2-border-border-muted); }
+[data-czek-settings] [data-tv-tab] { min-width: 0; padding: 10px 12px 9px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-weak); font: inherit; font-size: 12px; line-height: 17px; text-align: left; cursor: pointer; }
+[data-czek-settings] [data-tv-tab] + [data-tv-tab] { border-left: 1px solid var(--v2-border-border-muted); }
+[data-czek-settings] [data-tv-tab] :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-czek-settings] [data-tv-tab] b { color: var(--text-base); font-size: 13px; line-height: 19px; font-weight: 600; }
+[data-czek-settings] [data-tv-tab]:hover { background: var(--surface-base-hover); }
+[data-czek-settings] [data-tv-tab][aria-selected="true"] { border-bottom-color: var(--czek-accent-strong); }
+[data-czek-settings] [data-tv-tab][aria-selected="true"] b { color: var(--text-strong); }
+[data-czek-settings] [data-tv-card] :is([data-tv-tab], [data-tv-head]):focus-visible { outline-offset: -2px; }
+[data-czek-settings] [data-tv-board] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.15fr); min-height: 224px; }
+[data-czek-settings] [data-tv-board] h3 { margin: 0 0 14px; color: var(--text-weak); font-size: 12px; line-height: 17px; font-weight: 500; }
+[data-czek-settings] [data-tv-board] p { margin: 8px 0 0; color: var(--text-weak); font-size: 12px; line-height: 17px; }
+[data-czek-settings] [data-tv-side] { min-width: 0; padding: 14px 16px 16px; }
+[data-czek-settings] [data-tv-board] svg { display: block; flex: none; width: calc(var(--w) * var(--cell, 9px)); fill: currentColor; }
+[data-czek-settings] [data-tv-piece] { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--text-weak); font-size: 12px; line-height: 17px; }
+[data-czek-settings] [data-tv-piece] > div { min-width: 0; }
+[data-czek-settings] [data-tv-piece] :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-tv-piece] b { color: var(--text-base); font-size: 13px; line-height: 19px; font-weight: 500; }
+[data-czek-settings] [data-tv-side="prev"] svg { --cell: 12px; color: var(--v2-border-border-base); }
+[data-czek-settings] [data-tv-side="next"] ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+[data-czek-settings] [data-tv-side="next"] li { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 12px; }
+[data-czek-settings] [data-tv-side="next"] li:first-child b { color: var(--text-strong); font-weight: 600; }
+[data-czek-settings] [data-tv-side="next"] li:first-child svg { color: var(--text-strong); }
+[data-czek-settings] [data-tv-now] { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 14px 16px 18px; border: solid var(--v2-border-border-muted); border-width: 0 1px; background: var(--v2-background-bg-deep); color: var(--text-base); font-size: 13px; line-height: 19px; text-align: center; }
+[data-czek-settings] [data-tv-now] h3 { color: var(--text-strong); }
+[data-czek-settings] [data-tv-now] svg { --cell: 26px; margin: auto 0 16px; color: var(--czek-accent-strong); }
+[data-czek-settings] [data-tv-now] b { max-width: 100%; color: var(--text-strong); font-size: 18px; line-height: 24px; font-weight: 650; letter-spacing: -.01em; overflow-wrap: anywhere; }
+[data-czek-settings] [data-tv-now] small { margin-top: 4px; color: var(--text-weak); font-size: 12px; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-tv-now] > :last-child { margin-bottom: auto; }
+[data-czek-settings] [data-drop] svg { animation: czekDrop .22s cubic-bezier(.2, .8, .3, 1); }
+@keyframes czekDrop { from { transform: translateY(-56px); opacity: 0; } }
+[data-czek-settings] [data-strip] { display: flex; flex-wrap: wrap; gap: 2px; padding: 12px 16px 4px; border-top: 1px solid var(--v2-border-border-muted); }
+[data-czek-settings] [data-strip] i { width: 9px; height: 9px; border-radius: 1.5px; background: var(--v2-border-border-base); }
 [data-czek-settings] [data-strip] i:is([data-s="ready"], [data-s="flaky"], [data-s="slow"]) { background: var(--text-weak); }
 [data-czek-settings] [data-strip] i[data-s="now"] { background: var(--czek-accent-strong); }
+[data-czek-settings] [data-tv-head] { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 16px 12px; border: 0; background: transparent; color: var(--text-weak); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+[data-czek-settings] [data-tv-head] span { color: var(--text-base); }
+[data-czek-settings] [data-tv-head]:hover span { color: var(--text-strong); }
+[data-czek-settings] [data-tv-head] em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-tv-head] > i { flex: none; width: 7px; height: 7px; margin: -4px 2px 0 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+[data-czek-settings] [data-tv-card][data-open] [data-tv-head] > i { margin-top: 4px; transform: rotate(-135deg); }
 [data-czek-settings] [data-tv-list] { padding: 4px 8px 10px; border-top: 1px solid var(--v2-border-border-muted); }
 [data-czek-settings] [data-tv-list] p { margin: 14px 8px 4px; color: var(--text-weak); font-size: 12px; }
 [data-czek-settings] [data-tv-list] ol { margin: 0; padding: 0; list-style: none; }
@@ -737,7 +770,7 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-tv-list] li[data-next] [data-say] { color: var(--text-strong); }
 [data-czek-settings] [data-off] li > i { background: var(--v2-border-border-base); }
 [data-czek-settings] [data-off] li b { color: var(--text-weak); }
-@media (max-width: 720px) { [data-czek-settings] [data-tv-list] li { grid-template-columns: 20px 7px minmax(0, 1fr) auto; } [data-czek-settings] [data-tv-list] li :is([data-ms], b + span) { display: none; } [data-czek-settings] [data-tv-head] span { display: none; } [data-czek-settings] [data-tv-head] em { margin-left: auto; } }
+@media (max-width: 720px) { [data-czek-settings] [data-tv-list] li { grid-template-columns: 20px 7px minmax(0, 1fr) auto; } [data-czek-settings] [data-tv-list] li :is([data-ms], b + span) { display: none; } [data-czek-settings] [data-tv-tabs] { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } [data-czek-settings] [data-tv-board] { grid-template-columns: minmax(0, 1fr); } [data-czek-settings] [data-tv-now] { order: -1; border-width: 0 0 1px; } }
 [data-czek-settings] [data-shortcuts] { display: flex; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; }
 [data-czek-settings] [data-filter] { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 [data-czek-settings] [data-filter] input { flex: 1; min-width: 160px; }
@@ -762,7 +795,7 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
   [data-czek-settings] [data-main] { margin-top: 0; }
   [data-czek-settings] [data-column] { padding: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { [data-czek-settings] [data-switch] i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { [data-czek-settings] [data-switch] i { transition: none; } [data-czek-settings] [data-drop] svg { animation: none; } }
 `;
 
 module.exports = { SETTINGS_CSS, settingsScript };

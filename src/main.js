@@ -26,6 +26,7 @@ const { LOOK_CSS } = require('./ocLook');
 const frame = require('./winFrame'); // okna bez horní lišty Windows
 const { chatsScript } = require('./ocChats');
 const { settingsScript } = require('./ocSettings');
+const { setupScript, SETUP_CSS } = require('./setupGuide');
 const { withReason } = require('./lastCall');
 const { reloadDidntHelp: it32ReloadDidntHelp, healthyReset: it36HealthyReset, frozenConfirmed: it39FrozenConfirmed, frozenRecoverBlocked: it39FrozenRecoverBlocked, frozenVerdict: it41FrozenVerdict, agentBusy: it61AgentBusy, applyAskEvent: it62ApplyAskEvent, recoverProceeds: it67RecoverProceeds, rebuildPendingAsks: it68RebuildPendingAsks, blankRecover: it70BlankRecover, blockedTickLog: it72BlockedTickLog, busyLabel: it77BusyLabel, catalogWorthWaiting: it81CatalogWorthWaiting } = require('./blankRecovery'); // IT 33: rozhodnutí eskalace obnovy okna → src/blankRecovery.js (deterministicky testovatelné, test/blank-recovery.js); IT 36: healthyReset = kdy zahodit poslední obnovu; IT 39: frozenConfirmed/frozenRecoverBlocked = zmrazený renderer při načítání pod zátěží; IT 41: frozenVerdict = corroboration serverem před crashem zmrazeného rendereru; IT 61: agentBusy = signály „agent zrovna pracuje" před destruktivní obnovou; IT 62: applyAskEvent = nevyřízené žádosti modelu (question/permission); IT 67: recoverProceeds = čítač „picker chybí" resetuje jen když obnova proběhla; IT 68: rebuildPendingAsks = po reconnectu SSE množinu žádostí znovu načíst ze serveru místo slepého mazání; IT 70: blankRecover = práh 20 s větve „prázdná stránka" (stejný vzor jako IT 67); IT 72: blockedTickLog = logování zablokovaných pokusů max 1×/min s čítačem bloků (dřív každý tick = ~12 řádků/min); IT 77: busyLabel = label bloku s prioritou pendingAsks přes race (dřív race vyhrálo label → flake měření app-asks, focus #1 soudu IT 76); IT 81: catalogWorthWaiting = jest appropriate čekat na katalog OmniRoute (0 povolených poskytovatelů → katalog zůstane prázdný, focus #2 soudu IT 80)
 // The preload initializes layout before the app mounts. // IT 47: jednorázový layout-fix reload s claimem před awaitem (race = 2× reload v 2. startu, IT 46); test/test/layout-fix-guard.js
@@ -959,6 +960,13 @@ const deletedRuns = new WeakSet(); // do not save a run after its session was ex
 const pendingPerm = new Map(); // reqId -> resolve
 
 /** Okno předvolby a nastavení ček-ai (klíče s odkazy, sjednocené modely, velikost nabídky v OpenCode). */
+/** Průvodce nastavením v okně chatu (src/setupGuide.js); dokud okno není, průvodce klíči ve vlastním okně. */
+function openSetup() {
+  if (!ocWin || ocWin.isDestroyed()) { openZdarma('wizard'); return; }
+  if (ocWin.isMinimized()) ocWin.restore();
+  if (!process.env.ZDARMA_HIDDEN) ocWin.focus();
+  ocWin.webContents.executeJavaScript('window.__czekOpenSetup ? (window.__czekOpenSetup(), true) : false').then((ok) => { if (!ok) openZdarma('wizard'); }, () => openZdarma('wizard'));
+}
 function openZdarma(view = 'settings') {
   if (win && !win.isDestroyed()) {
     if (win.isMinimized()) win.restore();
@@ -1769,7 +1777,7 @@ function opencodeMenu() {
     {
       label: 'czek-ai',
       submenu: [
-        { label: I18N.t('menu.wizard'), click: () => openZdarma('wizard') },
+        { label: I18N.t('menu.wizard'), click: () => openSetup() },
         { label: I18N.t('menu.keys'), accelerator: 'Ctrl+,', click: () => openProfileSection('keys') },
         { label: I18N.t('menu.models'), accelerator: 'Ctrl+Shift+M', click: () => openProfileSection('models') },
         { label: I18N.t('menu.omni'), accelerator: 'Ctrl+Shift+O', click: () => openOmniDashboard() },
@@ -2170,13 +2178,13 @@ async function createOpencodeWindow() {
   const opened = ocWin;
   opened.on('closed', () => { if (ocWin === opened) ocWin = null; clearInterval(titleTimer); clearTimeout(watchTimer); });
   // vzhled czek-ai (src/ocLook.js) je výchozí; menu Zobrazení → Vzhled czek-ai ho vypne
-  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? require('./ocSettings').SETTINGS_CSS : LOOK_CSS) + (frame.on() ? frame.OC_FRAME_CSS : '')).catch(() => {}); });
+  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? require('./ocSettings').SETTINGS_CSS : LOOK_CSS) + SETUP_CSS + (frame.on() ? frame.OC_FRAME_CSS : '')).catch(() => {}); });
   // se vzhledem Claude není horní lišta okna: její nabídky jsou pod „Profil“ v levém panelu (zkratky platí dál)
   ocWin.webContents.on('dom-ready', () => { ocWin?.setMenuBarVisibility(settings.ocLook === 'opencode'); });
   // bez horní lišty okna není ani řádek nabídek: s původním vzhledem OpenCode je pod tlačítkem Menu v hlavičce
   ocWin.webContents.on('dom-ready', () => { if (frame.on() && ocWin) ocWin.__czekStatus = ''; if (frame.on()) ocWin?.webContents.send('oc:frame-on', { menu: settings.ocLook === 'opencode' }); });
   // nastavení přes celé okno (src/ocSettings.js, hlavní proces src/panelMain.js)
-  ocWin.webContents.on('dom-ready', () => { const page = reopenPanel; reopenPanel = null; ocWin?.webContents.executeJavaScript(settingsScript(I18N.lang) + (page ? `window.__czekOpenSettings(${JSON.stringify(page)});` : '')).catch((e) => logLine(`[vzhled] nastavení: ${e.message}`)); });
+  ocWin.webContents.on('dom-ready', () => { const page = reopenPanel; reopenPanel = null; ocWin?.webContents.executeJavaScript(settingsScript(I18N.lang) + setupScript(I18N.lang) + (page ? `window.__czekOpenSettings(${JSON.stringify(page)});` : '')).catch((e) => logLine(`[vzhled] nastavení: ${e.message}`)); });
   // levý panel s chaty ze všech složek a šířka pravého panelu (src/ocChats.js), součást stejného vzhledu
   ocWin.webContents.on('dom-ready', () => { if (settings.ocLook !== 'opencode') ocWin?.webContents.executeJavaScript(chatsScript(I18N.lang)).catch((e) => logLine(`[vzhled] panel chatů: ${e.message}`)); });
   // Při úplně prvním spuštění OpenCode jednorázově přepne nové instalace na nové rozvržení (a přepíše
@@ -3261,7 +3269,7 @@ async function tierSnapshot() {
   });
   const zen = await zenModels();
   for (const t of list) t.models = [...zenFirst(t.id, true).map((id) => ({ ref: 'opencode/' + id, provider: 'opencode', id })), ...t.models]; // kdo má přednost před závodem
-  const dead = new Set(list.flatMap((t) => [...(t.dead || [])])), t = Date.now();
+  const dead = new Set(list.flatMap((t) => [...(t.dead || [])])), t = Date.now(), byRef = new Map(list.flatMap((x) => x.models.map((m) => [m.ref, m])));
   // kolik modelu dnes zbývá (src/quota.js): dotazy, nebo tokeny, když jich je méně
   const leftOf = (ref) => { const l = quotaBook().left(ref); if (!l || (l.reqOf === null && l.tokOf === null)) return null; const tok = l.tokOf !== null && (l.reqOf === null || l.tok / l.tokOf < l.req / l.reqOf); return tok ? { n: l.tok, of: l.tokOf, tok } : { n: l.req, of: l.reqOf }; };
   const stateOf = (m) => { const s = stateRaw(m), left = m.provider === 'opencode' ? null : leftOf(m.ref); return left ? { ...s, left } : s; };
@@ -3276,13 +3284,14 @@ async function tierSnapshot() {
     if (gate && omni.isSlow(m)) return { state: 'slow', ttft };
     return { state: gate && omni.flaky?.has(kk) ? 'flaky' : 'ready', ttft };
   };
-  const nextOf = (d, now) => {
-    const first = zenFirst(d.id).map((id) => 'opencode/' + id).find((m) => m !== now); if (first) return first;
-    if (!d.combo || !raceProxy) return null;
-    const cand = omni.raceCandidates(d.combo, 8, 3, 0) || [];
-    return raceProxy.front([...cand], now).find((m) => m !== now) || null;
+  // pořadí, v jakém by nastupovali: změřené volné modely přímo v OpenCode, pak závod tak, jak by je opravdu seřadil
+  const queueOf = (d, now) => {
+    const zenRefs = zenFirst(d.id).map((id) => 'opencode/' + id), ok = (m) => m !== now && !dead.has(m) && ['ready', 'flaky', 'slow'].includes(stateOf(byRef.get(m) || { ref: m, ...tierViews.split(m) }).state);
+    const raced = d.combo && raceProxy ? raceProxy.front([...(omni.raceCandidates(d.combo, 8, 3, 0) || [])], now) : [];
+    return [...new Set([...zenRefs, ...raced, ...d.models.map((m) => m.ref)])].filter(ok);
   };
-  return { at: t, via: gate ? 'omniroute' : 'proxy', tiers: tierViews.tierView({ tiers: list, history: hist, active: raceProxy?.active() || [], stateOf, nextOf, nameOf, backup: (d) => (zen[d.id] || []).filter((id) => !zenFirst(d.id, true).includes(id)).map((id) => 'opencode/' + id) }) };
+  const nextOf = (d, now) => queueOf(d, now)[0] || null;
+  return { at: t, via: gate ? 'omniroute' : 'proxy', tiers: tierViews.tierView({ tiers: list, history: hist, active: raceProxy?.active() || [], stateOf, nextOf, queueOf, nameOf, backup: (d) => (zen[d.id] || []).filter((id) => !zenFirst(d.id, true).includes(id)).map((id) => 'opencode/' + id) }) };
 }
 /**
  * Max a Code začínají volným modelem přímo v OpenCode, který dokončil skutečné úlohy agenta (src/model-evidence.json); závod ho
@@ -3321,7 +3330,7 @@ const panel = require('./panelMain').createPanel({
   nativeTheme,
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
   dataDir: () => DATA(), checkUpdate: () => releaseCheck(true), panelOpen: setPanelOpen, restartHeld: () => heldRestart,
-  testKey: (id) => testProvider(id), badKeys: () => ({ at: keyHealth.at, ids: keyHealth.items.filter((i) => !i.ok && keyKind(i) === 'bad').map((i) => i.provider) }),
+  smoke: () => wizardSmoke(), testKey: (id) => testProvider(id), badKeys: () => ({ at: keyHealth.at, ids: keyHealth.items.filter((i) => !i.ok && keyKind(i) === 'bad').map((i) => i.provider) }),
   pendingUpdate: () => (relPending ? { version: relPending.version, ready: true } : relAvail ? { version: relAvail.version, page: relAvail.page, ready: false } : null),
   applyUpdate: () => {
     if (INSTALLED) {
@@ -3382,7 +3391,7 @@ const panel = require('./panelMain').createPanel({
     if (had !== !!process.env.CZEK_WEBAIL_URL) refreshOpencodeModels(true, { fresh: false }).catch((e) => logLine('[webai] restart okna selhal', e.message)); // server si adresu bere při startu
   },
   langChanged: () => {
-    if (ocWin && !ocWin.isDestroyed()) { ocWin.setMenu(opencodeMenu()); if (panelOpen) reopenPanel = 'general'; ocWin.webContents.reload(); } // nastavení zůstane otevřené, už v novém jazyce
+    if (ocWin && !ocWin.isDestroyed()) { ocWin.setMenu(opencodeMenu()); if (panelOpen && !panel.setupOpen()) reopenPanel = 'general'; ocWin.webContents.reload(); } // nastavení zůstane otevřené, už v novém jazyce
     setTimeout(() => refreshOpencodeModels().catch(() => {}), 0);
   },
 });
@@ -3677,7 +3686,8 @@ async function benchFromMenu() {
 // Průvodce klíči: „Vyzkoušet, že appka funguje“ = jeden krátký dotaz STEJNOU cestou, jakou pak jde agent:
 // OmniRoute běží → závodní proxy → combo tieru Max (jako plugin v OpenCode), jinak záložní proxy czek-ai (tier Max).
 // Student se tak dozví hned, ne až uprostřed práce, jestli klíče a směrování opravdu dají odpověď modelu.
-ipcMain.handle('wizard:smoke', async () => {
+ipcMain.handle('wizard:smoke', () => wizardSmoke());
+async function wizardSmoke() {
   const t0 = Date.now();
   let url, model, headers = { 'content-type': 'application/json' }, via;
   try {
@@ -3715,7 +3725,7 @@ ipcMain.handle('wizard:smoke', async () => {
   } catch (e) {
     return { ok: false, via, error: e.name === 'TimeoutError' ? I18N.t('wiz.smokeTimeout') : e.message };
   }
-});
+}
 
 // zkouška klíče: průvodce, okno Poskytovatelé i Nastavení (src/keyTest.js řekne výsledek lidsky)
 async function testProvider(id, modelId) {
@@ -4552,13 +4562,12 @@ app.whenReady().then(async () => {
   await (omniReady && Promise.race([omniReady, earlyStart])); // instalace OmniRoute (jen když chyběl); po ní OpenCode rovnou s OmniRoute, nebo hned po „Začít hned“
   await startDesign(); // před OpenCode: CZEK_DESIGN_URL pro nástroj design v guardu
   await openMain();
-  openWizardIfNeeded('');
-  // Průvodce otevřený během instalace OmniRoute by teď zůstal ZA nově otevřeným oknem OpenCode a student by ho
-  // neviděl (hlášení 25. 11.: „wizard se nespolehlivě otevírá“). Pořád bez klíče → průvodce dopředu.
-  if (wizardOpened && WIZARD.needsWizard(settings) && win && !win.isDestroyed() && !process.env.ZDARMA_HIDDEN) {
-    if (win.isMinimized()) win.restore();
-    win.show(); win.moveTop(); win.focus();
-    logLine('[průvodce] po otevření okna OpenCode přenesen dopředu');
+  // Dál pokračuje průvodce v okně chatu (src/setupGuide.js, otevře se sám). Okno s klíči z doby instalace se zavře, pokud v něm není
+  // rozepsaný klíč; uložené klíče v průvodci chatu už budou.
+  if (process.env.ZDARMA_WIZARD === '1' && !wizardOpened) openWizardIfNeeded('(zkouška okna, test/app-wizard.js)');
+  else if (wizardOpened && win && !win.isDestroyed()) {
+    const typed = await win.webContents.executeJavaScript('[...document.querySelectorAll("input")].some((i) => i.type !== "checkbox" && i.value.trim())').catch(() => false);
+    if (!typed) { logLine('[průvodce] okno chatu je připravené → průvodce pokračuje v něm'); win.close(); }
   }
   startPublicTier();
   startWebBridge().catch((e) => logLine('[most] start selhal', e.message));
@@ -4586,11 +4595,9 @@ app.whenReady().then(async () => {
     setTimeout(() => { logLine('[debug] open', process.env.ZDARMA_DEBUG_OPEN); if (/skills/.test(process.env.ZDARMA_DEBUG_OPEN)) openSkillsWindow(); if (/settings/.test(process.env.ZDARMA_DEBUG_OPEN)) openZdarma('settings');
       // „wizardmenu“: klik na položku Průvodce klíči v menu okna OpenCode (přesně jako uživatel)
       if (/wizardmenu/.test(process.env.ZDARMA_DEBUG_OPEN)) {
-        // 1. klik, 2. klik s otevřeným oknem (jiná stránka), 3. klik po zavření okna
+        // 1. klik, 2. klik s otevřeným průvodcem, 3. klik po jeho zavření (zavírá test)
         const click = (n) => { const it = ocWin && !ocWin.isDestroyed() && opencodeMenu().items[0].submenu.items[0]; logLine(`[debug] menu průvodce ${n}`, it ? it.label : 'okno OpenCode není'); if (it) it.click(); };
-        click(1);
-        setTimeout(() => { send('nav', 'settings'); setTimeout(() => click(2), 1500); }, 6000);
-        setTimeout(() => { if (win && !win.isDestroyed()) win.close(); setTimeout(() => click(3), 2500); }, 14000);
+        click(1); setTimeout(() => click(2), 6000); setTimeout(() => click(3), 14000);
       }
     }, Number(process.env.ZDARMA_DEBUG_OPEN_MS) || 4000);
   }

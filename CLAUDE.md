@@ -85,6 +85,8 @@ node test/guard-search.mjs && node test/guard-fixes.mjs && node test/browser-que
 node test/omni-async-spawn.js && node test/omni-probe-empty.js  # start OmniRoute nezastaví hlavní proces; model s prázdnou odpovědí není funkční
 node tools/agent-trace/step.mjs . dnes                # vlastní režie jednoho kroku agenta (skutečný OpenCode, falešný model); record.cjs + breakdown.mjs + timeline.mjs = záznam skutečného běhu
 node test/result.js && OPENCODE_BIN=<opencode> node test/app-result.js  # co z chatu vzešlo (src/result.js) → řádek nad polem promptu: Spustit/Otevřít, složka, cesta; CZEK_DCP=0 = testy bez stahování pluginu z npm
+node test/tier-view.js && OPENCODE_BIN=<opencode> node test/app-tiers-view.js  # Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí
+node test/race-voice.js                                # kandidáti tieru: mlčící, s pauzou a s krátkým stropem nezabírají místo (ZDARMA_RACE_VOICE=0 vypne)
 node test/usage-view.js                               # Nastavení → Využití: dnešní odpovědi podle poskytovatele, kdo má po limitu a do kdy, zůstatek kreditu
 node test/race-sticky.js                              # věrnost vítězi: vítěz kroku vede další krok téže konverzace, po výpadku přejde (ZDARMA_RACE_STICKY=0 vypne)
 node test/race-quota.js                               # combo bez volného limitu (cooling down/429/402) → česká hláška s Průvodcem klíči, status zachován

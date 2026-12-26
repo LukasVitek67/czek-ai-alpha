@@ -1650,6 +1650,21 @@ function createRaceProxy(o) {
     cool,
     coolClass,
     lag,
+    /** Co o modelu závod ví: mlčí-li (quiet), do kdy má pauzu (until, why), a ozval-li se v posledních hodinách do 12 s (live). */
+    voice: (m) => {
+      const t = Date.now(), h = heard.get(m), c = cool.get(m), k = classOf(m), cls = (k && coolClass.get(k)) || 0, med = ttftMedian(m), fresh = h && t - (h.at || 0) < 6 * 3600e3;
+      const until = Math.max(c?.until || 0, cls);
+      return { until: until > t ? until : 0, why: c?.until > t ? c.why : cls > t ? '429' : '', quiet: lagging(m), quietUntil: Math.max(lag.get(m)?.until || 0, h?.until || 0),
+        max: Math.min(hardCharLimit(m), tooBig.get(m) ?? Infinity), // delší dotaz (znaky) model nevezme
+        ttft: Number.isFinite(med) ? med : null, live: !!(fresh && !lagging(m) && until <= t && h.r.some(([, ok]) => ok) && waitOf(m) <= 12000) };
+    },
+    /** Kdo z použitelných povede příští krok (totéž řazení jako u Max a Code: změřený dřív hotový napřed). */
+    front: (list, last = null) => {
+      const ok = list.filter((m) => !cooling(m) && !lagging(m)), cost = new Map(ok.map((m) => [m, taskCost(m)]).filter(([, c]) => c != null));
+      if (last && cost.has(last)) cost.set(last, cost.get(last) * 0.75);
+      const by = [...cost.keys()].sort((a, b) => cost.get(a) - cost.get(b)); let at = 0;
+      return cost.size > 1 ? ok.map((m) => (cost.has(m) ? by[at++] : m)) : ok;
+    },
     // stálý port (adresa je v konfiguraci OpenCode – jiná adresa = změna konfigurace); obsazený → libovolný volný
     listen: (port = 0) => new Promise((resolve, reject) => {
       const done = () => resolve(`http://127.0.0.1:${server.address().port}`);

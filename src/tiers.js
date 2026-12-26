@@ -32,10 +32,11 @@ const RULES = [
   // Podle usage.json uživatele 7. 11. 2026 nesly nejvíc skutečné práce v High (Llama 3.3 70B 39×,
   // Codestral 23×) – OVH je píše „Meta-Llama-3_3-70B“, takže dřív propadly do High podle velikosti.
   ['mid', /llama[-_]?3|llama-?4-(scout|maverick)|\bscout\b|maverick|qwen-?2(\.5)?[-_]|qwen2\b|mixtral|codestral|distill-llama|hermes-[34]-/],
-  ['high', /glm-4\.5-air|qwen-?4[-_.]?flash|qwen-?3\.[78][-_.]?flash|qwen-?3-32b|qwen-?3-30b|coder.*30b|devstral|gemini-(2\.5|3)(\.\d)?-flash|mistral-medium|command-a|gpt-4\.1-mini|gpt-5-mini|o3-mini|o4-mini|grok-3-mini|nemotron.*super|nemotron[-_.]?3\.5[-_.]?lightning|minimax[-_]?m3/],
+  ['high', /glm-4\.5-air|qwen-?4[-_.]?flash|qwen-?3\.[78][-_.]?flash|qwen-?3-32b|qwen-?3-30b|coder.*30b|devstral|gemini-(2\.5|3)(\.\d)?-flash|gemini-(?:4|helium)|mistral-medium|command-a|gpt-4\.1-mini|gpt-5-mini|o3-mini|o4-mini|grok-3-mini|nemotron.*super|nemotron[-_.]?3\.5[-_.]?lightning|minimax[-_]?m3/],
   ['mid', /gpt-oss-20b|openai-fast|gemma-?3-27b|gemma-?4|mistral-small|magistral-small|qwen.*14b|phi-4|gpt-4o-mini|nemotron-nano/],
   // [78]b jen jako samostatné číslo – dřív „7b“ chytalo i 27b (Qwen 3.6/3.8 27B padaly do Low)
-  ['low', /mini|small|lite|\b[1-9]b\b|-[1-9]b|:[1-9]b|(?<![\d.])[78]b\b/],
+  // „mini“ ne uvnitř slov gemini a minimax: Gemini 4 (Hydrogen, Carbon, Neon) do 26. 12. 2026 padalo do tieru Fast
+  ['low', /(?<!ge)mini(?!max)|small|lite|\b[1-9]b\b|-[1-9]b|:[1-9]b|(?<![\d.])[78]b\b/],
 ];
 
 // Známý kontext podle rodiny modelu – pro poskytovatele, kteří ho v seznamu modelů neposílají

@@ -409,6 +409,9 @@ const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 20139; // env jen pro te
 const raceN = () => (settings.race === false ? 0 : Math.min(4, Math.max(2, Number(settings.raceN) || (WIZARD.keyed(settings) >= 4 ? 3 : 2))));
 let raceProxy = null;
 const chatModels = require('./modelStatus')();
+const tierViews = require('./tierView');
+let tierHist = null; // kdo v tieru odpovídal (Využití → Tiery)
+const tierLog = () => (tierHist ||= tierViews.tierHistory({ file: path.join(DATA(), 'tier-history.json') }));
 let raceUrl = null;
 
 // Vidění (src/vision.js, nástroj look v czek-guard): modely tieru (Nemotron 3 Ultra) obrázky nečtou. Obrázek popíše
@@ -588,6 +591,7 @@ async function startRace() {
     gatewayReady: tier => {
       const name = omni?.comboFor(tier);
       if (!name || !omni?.ready) return false;
+      if (settings.ocBuiltinFree !== false && tierLog().weak(name)) { logLine(`[závod] ${name} 3× za sebou nestíhal → další zprávu vezme volný model přímo v OpenCode`); return false; }
       // Použij více-modelový závod (race.js + modelSkills + lessons + 13 API klíčů), kdykoli je v čele tieru
       // připravený aspoň jeden model s klíčem, lokální AI nebo FreeLLMAPI. Na jednomodelový nativní Zen padáme
       // jen tehdy, když žádný takový kandidát zrovna není k dispozici (čistý PC bez klíčů nebo vyčerpané kvóty).
@@ -609,7 +613,7 @@ async function startRace() {
     qualityFirst: () => settings.raceQualityFirst !== false,
     keyedCount: () => WIZARD.keyed(settings), // hláška při vyčerpaném limitu: s klíči / bez klíčů
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
-    onCall: (rec) => { chatModels.record(rec); if (callLog) callLog.record(rec); },
+    onCall: (rec) => { chatModels.record(rec); try { tierLog().record(rec); tierLog().pace(rec); } catch { /* jen přehled */ } if (callLog) callLog.record(rec); },
     vision: (images, prompt) => visionDescribe(images, prompt),
     brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
     rea: settings.rea === false ? null : reaManager(),
@@ -716,6 +720,7 @@ async function startOmni() {
       await eng.start();
       lastOmniPort = eng.port;
       omni = eng;
+      omni.voice = (ref) => raceProxy?.voice(ref) || null; // výběr kandidátů ví, kdo v závodě mlčí
       await startRace();
       omniStartRetries = 0;
       // IT 52: sync, rebalance i kontrola zdraví na pozadí ve stejném pořadí jako dřív (sync → rebalance
@@ -1053,7 +1058,7 @@ async function startProxy(o = {}) {
       requests: (n) => diag.readTrace(DIAG_DIR(), n),
     },
     onLog: (e, chatAnswer) => {
-      if (chatAnswer) chatModels.recordProxy(chatAnswer);
+      if (chatAnswer) { chatModels.recordProxy(chatAnswer); if (chatAnswer.ok) tierLog().add(chatAnswer.tier, chatAnswer.model, { ms: chatAnswer.ms }); }
       proxy.log.push(e);
       if (proxy.log.length > 200) proxy.log.splice(0, proxy.log.length - 200);
       if (HEADLESS) console.log(`[proxy] ${e.ok ? 'OK ' : 'ERR'} ${e.requested} → ${e.model || '-'} ${e.ms} ms${e.error ? ' ' + e.error : ''}`);
@@ -1889,7 +1894,10 @@ function startFullLog() {
   const guardFile = path.join(FULLLOG_DIR(), 'guard.jsonl');
   try { fs.writeFileSync(guardFile, ''); } catch {}
   process.env.CZEK_GUARD_LOG = guardFile; // dostane ho proces OpenCode (serveEnv kopíruje process.env)
-  fullLog.follow(guardFile, 'czek-guard', 'guard', (l, d) => (d?.msg ? `czek-guard: ${d.msg}` : l));
+  fullLog.follow(guardFile, 'czek-guard', 'guard', (l, d) => {
+    if (d?.kind === 'zen-tier' && d.model) tierLog().add(String(d.tier).replace(/^zdarma-/, ''), 'opencode/' + d.model); // volný model přímo v OpenCode
+    return d?.msg ? `czek-guard: ${d.msg}` : l;
+  });
   // výstup procesu OmniRoute
   fullLog.follow(path.join(DATA(), 'omniroute', 'zdarma-omniroute.log'), 'omniroute', 'proces', (l) => `OmniRoute: ${l}`);
   // záznamy volání OmniRoute: který model, stav, doba, chyba (= proč selhal / proč záloha)
@@ -3211,6 +3219,48 @@ function activeInfo(sid) {
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
 }
+/** Tiery pro Využití: vše z paměti, nikam se neptá (src/tierView.js). */
+async function tierSnapshot() {
+  const hist = tierLog();
+  if (hist.empty) await tierViews.seed(hist, path.join(FULLLOG_DIR(), 'calls'));
+  const nameOf = (id) => (id === 'opencode' ? 'OpenCode' : registry.provider(id)?.p?.name || id), defs = tiers.activeTiers(settings), gate = omni?.ready && omni.baseLists.size;
+  const known = gate ? [] : (await registry.list().catch(() => ({ models: [] }))).models;
+  const list = defs.map((d) => {
+    const name = gate ? omni.comboFor(d.id) : null, base = name ? omni.baseLists.get(name) : null;
+    if (base) { const live = omni.arrange(base), at = new Set(live.map((x) => x.ref)); return { ...d, combo: name, models: [...live, ...base.filter((x) => !at.has(x.ref))].filter((x) => !/\/toolcall(:free)?$/i.test(String(x.id))), dead: new Set(base.filter((x) => !at.has(x.ref)).map((x) => x.ref)) }; }
+    return { ...d, combo: null, models: tiers.order(d.id, known, settings, registry).map((m) => ({ ref: m.key, provider: m.provider, id: m.id })) };
+  });
+  const zen = await zenModels();
+  const dead = new Set(list.flatMap((t) => [...(t.dead || [])])), t = Date.now();
+  const stateOf = (m) => {
+    const v = raceProxy?.voice(m.ref) || {}, kk = `${m.provider}/${m.id}`, ttft = v.ttft ?? null;
+    if (dead.has(m.ref)) return { state: 'gone', ttft };
+    const pause = gate ? Math.max(omni.paused.get(kk)?.until || 0, omni.probePaused.get(kk)?.until || 0) : 0, until = Math.max(pause, v.until || 0);
+    if (until > t) return { state: v.why && tierViews.why(v.why) !== 'limit' ? tierViews.why(v.why) : 'limit', until, ttft };
+    if (gate && omni.limited?.has(kk)) return { state: 'limit', ttft };
+    if (v.quiet) return { state: 'silent', until: v.quietUntil, ttft };
+    if (gate && omni.isSlow(m)) return { state: 'slow', ttft };
+    return { state: gate && omni.flaky?.has(kk) ? 'flaky' : 'ready', ttft };
+  };
+  const nextOf = (d, now) => {
+    if (!d.combo || !raceProxy) return null;
+    const cand = omni.raceCandidates(d.combo, 8, 3, 0) || [];
+    return raceProxy.front([...cand], now).find((m) => m !== now) || null;
+  };
+  return { at: t, via: gate ? 'omniroute' : 'proxy', tiers: tierViews.tierView({ tiers: list, history: hist, active: raceProxy?.active() || [], stateOf, nextOf, nameOf, backup: (d) => (zen[d.id] || []).map((id) => 'opencode/' + id) }) };
+}
+/** Volné modely přímo v OpenCode, které umí nástroje, v pořadí pro každý tier (seznam se po 5 minutách obnoví). */
+let zenCache = { at: 0, val: {} };
+async function zenModels() {
+  if (settings.ocBuiltinFree === false || !ocServer?.url || Date.now() - zenCache.at < 5 * 60000) return settings.ocBuiltinFree === false ? {} : zenCache.val;
+  zenCache.at = Date.now();
+  ocGet(`${ocServer.url.replace(/\/$/, '')}/config/providers?directory=${encodeURIComponent(ocCwd())}`, 20000).then(async (r) => {
+    const all = (await r.json()).providers?.find((p) => p.id === 'opencode')?.models || {}, free = new Set(Object.keys(all).filter((k) => all[k].cost?.input === 0 && all[k].cost?.output === 0 && all[k].capabilities?.toolcall === true));
+    const { candidates } = await import('./guard/zen-tiers.mjs'), extra = [...free].filter((k) => k.endsWith('-free')).sort();
+    zenCache.val = Object.fromEntries(Object.entries(candidates).map(([t, l]) => [t, [...new Set([...l, ...(t === 'mid' ? [] : extra)])].filter((k) => free.has(k))]));
+  }).catch(() => { zenCache.at = Date.now() - 4 * 60000; });
+  return zenCache.val;
+}
 const freellmGateway = require('./freellmGateway');
 const panel = require('./panelMain').createPanel({
   nativeTheme,
@@ -3230,6 +3280,7 @@ const panel = require('./panelMain').createPanel({
     return { ok: false };
   },
   localAiStatus: localStrata.status,
+  tiersNow: tierSnapshot,
   usage: async () => require('./usageView').usageView(await omniToday(), await monitorSnapshot().catch(() => null), (id) => registry.provider(id)?.p?.name || id),
   accounts: require('./ocAccounts').ocAccounts({
     ocUrl: () => ocServer.url, log: logLine,

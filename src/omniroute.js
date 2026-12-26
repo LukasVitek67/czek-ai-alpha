@@ -1405,9 +1405,17 @@ class OmniRoute {
     // model v pauze OmniRoute by OmniRoute odmítl hned (429 model_cooldown) – ani jako náhradník (syncCooldowns)
     // směrovače nástrojů (…/toolcall) z uložených combo a seznamů z minula: k práci agenta nejsou (~128 tokenů výstupu, živý test 10. 12.)
     // obor rozdělané práce (src/modelSkills.js) → nejvhodnější modely tieru dopředu ještě před výběrem čela RACE_TOP
-    const arranged = require('./modelSkills').order(this.arrange(base).filter((x) => !this.isPaused(x) && !/\/toolcall(:free)?$/i.test(String(x.id))
+    let arranged = require('./modelSkills').order(this.arrange(base).filter((x) => !this.isPaused(x) && !/\/toolcall(:free)?$/i.test(String(x.id))
       && (!inputTokens || !x.context || x.context >= inputTokens + 1024)), skill);
-    const bad = (x) => (this.flaky || new Set()).has(`${x.provider}/${x.id}`) || (this.crowd || new Set()).has(`${x.provider}/${x.id}`) || (this.limited || new Set()).has(`${x.provider}/${x.id}`) || this.isSlow(x);
+    // Co o modelech ví závod (race.voice): mlčící až za ostatní. 26. 12. 2026 držela v tieru Max místa NVIDIA qwen4 a inkling, které
+    // se za večer neozvaly ani jednou, živé modely Kila zůstaly venku a kroky trvaly 10–25 s, kdykoli vedoucí zpomalil.
+    const voice = process.env.ZDARMA_RACE_VOICE !== '0' && this.voice ? (x) => this.voice(x.ref) || {} : () => ({});
+    // Kdo má pauzu nebo mu dotaz nevejde, místo nedostane (závod by ho vyškrtl až potom a zbylo by jich míň); s pauzou jde za všechny.
+    const out0 = arranged.filter((x) => { const v = voice(x); return v.until > Date.now() || (inputTokens && inputTokens * 3.2 >= (v.max ?? Infinity)); });
+    if (out0.length && out0.length < arranged.length) arranged = arranged.filter((x) => !out0.includes(x)); else out0.length = 0;
+    const quiet = new Set(arranged.filter((x) => voice(x).quiet).map((x) => x.ref));
+    if (quiet.size) arranged = [...arranged.filter((x) => !quiet.has(x.ref)), ...arranged.filter((x) => quiet.has(x.ref))];
+    const bad = (x) => quiet.has(x.ref) || (this.flaky || new Set()).has(`${x.provider}/${x.id}`) || (this.crowd || new Set()).has(`${x.provider}/${x.id}`) || (this.limited || new Set()).has(`${x.provider}/${x.id}`) || this.isSlow(x);
     // stejný model u různých poskytovatelů: „nvidia/nemotron-3-ultra-550b-a55b:free“ = „nemotron-3-ultra-550b-a55b“
     const fam = (x) => String(x.id).toLowerCase().split('/').pop().replace(/:[a-z-]+$/, '');
     const out = []; const provs = new Set(); const fams = new Set();
@@ -1443,6 +1451,13 @@ class OmniRoute {
     // selhání celé combo (150–200 s). Náhradník smějí být i nespolehlivé/limitované/pomalé – arrange() už vyhodilo
     // mrtvé a v pauze. Z.ai zůstává venku (1 souběžný dotaz). Kill switch ZDARMA_RACE_DEEPRES=0 = staré chování
     // (nejvýš 3, jen spolehlivé, jeden navíc na poskytovatele).
+    // Aspoň dva náhradníci, kteří se v posledních hodinách opravdu ozvali, i když jsou od poskytovatele, který už závodí.
+    if (n > racers) {
+      const top = out.slice(0, out.racers), live = arranged.filter((x) => voice(x).live && x.provider !== 'zai' && !bad(x)).map((x) => x.ref);
+      const have = out.filter((r) => live.includes(r) && r !== top[0]).length;
+      const add = live.filter((r) => !out.includes(r)).slice(0, Math.max(0, 2 - have));
+      if (add.length) { const rest = out.slice(out.racers); const k = out.racers; out.splice(0, out.length, ...[...top, ...rest.filter((r) => live.includes(r)), ...add, ...rest.filter((r) => !live.includes(r))].slice(0, n)); out.racers = k; }
+    }
     const deepRes = process.env.ZDARMA_RACE_DEEPRES !== '0';
     const second = new Set(); // staré chování: jeden navíc na poskytovatele
     const extra = new Map();  // deepRes: nejvýš dva navíc na poskytovatele
@@ -1459,6 +1474,7 @@ class OmniRoute {
       }
       out.push(x.ref);
     }
+    for (const x of out0.filter((y) => voice(y).until > Date.now()).slice(0, 3)) out.push(x.ref); // až zbude jen mlčící model, zkusí se krátce odložené
     // pořadí = pořadí průchodů (v každém pořadí combo): závodí prvních n, další jsou náhradníci (src/race.js)
     return out.length >= 2 ? out : [];
   }

@@ -56,6 +56,7 @@ export const OBLASTI = [
     ['Průvodce klíči', 'wizard.js', 'wizard wizard-paste wizard-links wizard-smoke wizard-step-result app-wizard app-wizard-menu', 'wizard:smoke'],
     ['Vyzkoušet klíč a stav klíčů', 'panelMain.js', 'race-keys', 'provider:test keys:health'],
     ['Přehled využití (dnes, po limitu)', 'usage.js usageView.js', 'usage-view usage-flush app-settings'],
+    ['Využití → Tiery: minulý, aktuální a další model, celý seznam po rozkliknutí', 'tierView.js ocSettings.js', 'tier-view app-tiers-view', 'oc:panel'],
     ['Placený kredit u poskytovatelů', 'billing.js', 'billing'],
     ['Vlastní poskytovatel (adresa a klíč)', 'providers.js', 'providers-new chat-providers'],
     ['Knihovna modelů a pořadí v tierech', 'tiers.js', 'tiers registry-cache kilo-catalog-price openrouter-catalog-price', 'tiers:get models:bench'],
@@ -81,7 +82,7 @@ export const OBLASTI = [
   ]],
   ['H', 'Modely: tiery, závod a směrování', [
     ...BUILTIN.map((t) => [`Tier ${t.name} (${t.id})`, 'tiers.js', 'tiers', '', 'tier:' + t.id]),
-    ['Závod modelů: víc modelů na krok, vyhraje první dobrý', 'race.js', 'race race-cands race-hedge race-coldpar race-wave2 race-backfill race-ttft race-ttftswap race-gracewarm race-depth race-quality-first race-small race-effort race-scarce race-nalezy bench-race oc-race'],
+    ['Závod modelů: víc modelů na krok, vyhraje první dobrý', 'race.js', 'race race-cands race-voice race-hedge race-coldpar race-wave2 race-backfill race-ttft race-ttftswap race-gracewarm race-depth race-quality-first race-small race-effort race-scarce race-nalezy bench-race oc-race'],
     ['Věrnost vítězi, záchrana kroku a náhradníci', 'race.js', 'race-sticky race-rescue race-spare race-escalate race-mute race-working'],
     ['Paměť vyřazených modelů, limity a kredit', 'race.js', 'race-deadmem race-quota race-free-quota race-hf402 race-noreason race-tooltext race-sse-framing gemini-sig'],
     ['OmniRoute: start, připojení klíčů, pořadí modelů', 'omniroute.js', 'omni-sync-skip omni-sync-parallel omni-native-models omni-rebalance omni-restart omni-async-spawn omni-warmhold omni-models-retry app-omni-start omni-timeout repair-live-combos', 'omni:open'],

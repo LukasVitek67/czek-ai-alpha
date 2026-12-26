@@ -241,6 +241,67 @@ const PROVIDERS = [
       ]);
     },
   },
+  // --- 26. 12. 2026: ověřená adresa i seznam modelů, limity podle jejich stránek; odpověď půjde ověřit až s klíčem ---
+  {
+    id: 'dlnew',
+    name: 'dl.new',
+    baseUrl: 'https://api.dl.new/v1',
+    needsKey: true,
+    keyUrl: 'https://dl.new/keys',
+    note: 'DeepSeek V4.1 Flash zdarma: 10 milionů tokenů týdně (opakovaný začátek dotazu se počítá jen ze 2 %), obnova v pondělí. Přihlášení přes GitHub, bez karty. Vejde se i dlouhý krok agenta.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /deepseek-v4\.1-flash/i.test(m.id), ['deepseek-v4.1-flash']);
+    },
+  },
+  {
+    id: 'inferx',
+    name: 'InferX',
+    baseUrl: 'https://model.inferx.net/v1',
+    needsKey: true,
+    keyUrl: 'https://model.inferx.net/login',
+    note: 'Volné otevřené modely (DeepSeek V4 Flash, Qwen 3.6 27B a 35B, Gemma 4 31B) s kontextem od 262k. Dotazy podle podmínek neukládá. Limity neuvádí.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => zeroPrice(m.pricing?.prompt, m.pricing?.completion) || /^(deepseek-v4-flash|gemma-4-31b-it-fp8|qwen3\.6-(27b|35b-a3b)-fp8)$/i.test(m.id), ['deepseek-v4-flash', 'Qwen3.6-35B-A3B-FP8', 'Qwen3.6-27B-FP8', 'gemma-4-31B-it-fp8']);
+    },
+  },
+  {
+    id: 'inferbase',
+    name: 'Inferbase',
+    baseUrl: 'https://api.inferbase.ai/v1',
+    needsKey: true,
+    keyUrl: 'https://inferbase.ai/register',
+    note: 'Zdarma 5 000 dotazů měsíčně, nejvýš 100 denně, bez karty: DeepSeek V4 Flash, GPT-OSS 120B, Qwen 3.6 27B, Gemma 4 31B.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /^(openai-gpt-oss-120b|deepseek-v4-flash|qwen3-6-27b|google-gemma-4-31b-it)$/i.test(m.id), ['deepseek-v4-flash', 'openai-gpt-oss-120b', 'qwen3-6-27b', 'google-gemma-4-31b-it']);
+    },
+  },
+  {
+    id: 'vaaya',
+    name: 'Vaaya',
+    baseUrl: 'https://vaaya.ai/api/llm/v1',
+    needsKey: true,
+    keyUrl: 'https://vaaya.ai/free-llm-api/key',
+    note: 'DeepSeek V4.1 Flash, GPT-OSS 120B a Gemma 4 zdarma, 200 000 tokenů denně (asi tři dlouhé kroky agenta), 30 dotazů za minutu. Účet GitHub starší 90 dní, bez karty.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => /:free$/.test(m.id) && !/kokoro|whisper|embed/i.test(m.id), ['deepseek/deepseek-v4.1-flash:free', 'openai/gpt-oss-120b:free', 'google/gemma-4-26b-a4b-it:free']);
+    },
+  },
+  {
+    id: 'llmkiwi',
+    name: 'LLM.kiwi',
+    baseUrl: 'https://api.llm.kiwi/v1',
+    needsKey: true,
+    keyUrl: 'https://llm.kiwi/login',
+    note: 'Nemotron 3 Ultra a Super, MiniMax M3 a M2.5 zdarma. Přihlášení přes Google nebo GitHub, bez karty. Limity neuvádí.',
+    headers: (key) => bearer(key),
+    listModels(key) {
+      return keyedList(this, key, (m) => m.id !== 'auto', ['nemotron-3-ultra', 'minimax-m3', 'nemotron-3-super', 'minimax-m2.5']);
+    },
+  },
   // --- portováno 22. 12. 2026 z MIT katalogu FreeLLMAPI (server/src/providers/index.ts) ---
   {
     id: 'cheapllm',
@@ -879,8 +940,8 @@ function scoreModel(m) {
   if (m.tools === true) s += 20;
   else if (m.tools === false) s -= 40;
   if (/coder|code|devstral|codestral/.test(id)) s += 6;
-  if (/deepseek|glm-5|kimi|qwen3|big-pickle|beam|minimax|gpt-oss-120b|nemotron-3-ultra|ultra|gemini-3|gemini-2\.5-pro|large/.test(id)) s += 8;
-  if (/flash|mini|nano|lite|small|lightning|2b|3b|4b|7b|8b|9b|fast/.test(id)) s -= 4;
+  if (/deepseek|glm-5|kimi|qwen3|big-pickle|beam|minimax|gpt-oss-120b|nemotron-3-ultra|ultra|gemini-[3-9]|gemini-helium|gemini-2\.5-pro|large/.test(id)) s += 8;
+  if (/flash|(?<!ge)mini(?!max)|nano|lite|small|lightning|2b|3b|4b|7b|8b|9b|fast/.test(id)) s -= 4;
   const b = id.match(/(\d+)b\b/);
   if (b) s += Math.min(8, Math.log2(Number(b[1]) + 1));
   if (m.context) s += Math.min(4, Math.log2(m.context / 32000 + 1) * 2);
@@ -910,6 +971,11 @@ const EN = {
   sambanova: ['Free without a card: gpt-oss-120b and Gemma 4 31B, but only 20 requests and 200,000 tokens per day. A small backup.'],
   modelscope: ['About ~125 free requests/day (~250 daily magic-grain quota), DeepSeek/Qwen/GLM. NOTE: requires an Alibaba Cloud CHINA-site (cn) account with Chinese real-name verification; unbound tokens return 401.'],
   cheapllm: ['Free host for DeepSeek V4.1 Flash (deepseek-v4.1-flash-1017). Email sign-up, no card. Queues under load instead of returning 429.'],
+  dlnew: ['DeepSeek V4.1 Flash free: 10 million tokens a week (a repeated start of the request counts only 2%), resets on Monday. GitHub sign-in, no card. Long agent steps fit.'],
+  inferx: ['Free open models (DeepSeek V4 Flash, Qwen 3.6 27B and 35B, Gemma 4 31B) with 262k+ context. Its terms say requests are not stored. Limits not stated.'],
+  inferbase: ['5,000 free requests a month, at most 100 a day, no card: DeepSeek V4 Flash, GPT-OSS 120B, Qwen 3.6 27B, Gemma 4 31B.'],
+  vaaya: ['DeepSeek V4.1 Flash, GPT-OSS 120B and Gemma 4 free, 200,000 tokens a day (about three long agent steps), 30 requests a minute. GitHub account older than 90 days, no card.'],
+  llmkiwi: ['Nemotron 3 Ultra and Super, MiniMax M3 and M2.5 free. Google or GitHub sign-in, no card. Limits not stated.'],
   longcat: ['Daily free quota from Meituan. Accepts email sign-up from outside mainland China (no Chinese ID verification required).'],
   anyapi: ['Free, no card, recurring 100k tokens/day on free and basic models (Llama 3.3 70B, Qwen3 Coder, Nemotron, Gemma).'],
   powertokens: ['Gateway with free glm-4.7-flash ($0/1M tokens). Returns temporary 429 when overloaded.'],

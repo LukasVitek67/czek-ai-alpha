@@ -118,9 +118,9 @@ Výchozí `displayName`: `OmniRoute`, pokud je `providerId` `opencode-omniroute`
 
 ### 2.4 Co czek-ai zapisuje do voleb
 
-`writeConfig` zapíše do `plugin` (`src/opencode.js:847-858`) položku `[entry, plugOpts]` s `plugOpts = { providerId: 'omniroute', baseURL: o.omniUrl, features: { visibleModels: leanVisible(o) } }`. Volba `features` chybí, pokud `o.onlyTiers === false` (`src/opencode.js:850`); `main.js` předává `onlyTiers: settings.ocOnlyTiers !== false` (`src/main.js:1613` «onlyTiers: settings.ocOnlyTiers !== false»).
+`writeConfig` zapíše do `plugin` (`src/opencode.js:847-858`) položku `[entry, plugOpts]` s `plugOpts = { providerId: 'omniroute', baseURL: o.omniUrl, features: { visibleModels: leanVisible(o) } }`. Volba `features` chybí, pokud `o.onlyTiers === false` (`src/opencode.js:850`); `main.js` předává `onlyTiers: settings.ocOnlyTiers !== false` (`src/main.js:1618` «onlyTiers: settings.ocOnlyTiers !== false»).
 
-`leanVisible(o)` (`src/opencode.js:318` «function leanVisible(o = {}) {») vrací `['auto/coding', …extra]`, kde `extra` je `o.visibleModels` (je-li pole), jinak až 8 klíčů ověřených modelů: `evidence.proven(evidence.load())` seřazené podle `rank` (`src/opencode.js:315` «return Object.entries(p).sort»). Prázdné položky a druhé `auto/coding` se vyřadí (`src/opencode.js:320` «return ['auto/coding', ...extra.filter»). Chyba čtení důkazů dá prázdný seznam. `main.js` `visibleModels` ani `provenLimit` nepředává. Klíč s `/` se porovnává přesně, klíč bez `/` jako přípona za prvním `/` (viz 6.6). Ostatní volby (`autoSyncIntervalMs`, `modelCacheTtl`, `logLevel`, …) czek-ai nenastavuje. czek-ai zapisuje `baseURL` bez koncového `/v1`: adresu závodní proxy `http://127.0.0.1:<port>` (`src/race.js:1655` «const done = () => resolve(`http://127.0.0.1:»), jinak `omni.url`. Staré položky pluginu s `omniroute` v názvu nebo s `providerId: 'omniroute'` se před zápisem odfiltrují (`src/opencode.js:852-856`).
+`leanVisible(o)` (`src/opencode.js:318` «function leanVisible(o = {}) {») vrací `['auto/coding', …extra]`, kde `extra` je `o.visibleModels` (je-li pole), jinak až 8 klíčů ověřených modelů: `evidence.proven(evidence.load())` seřazené podle `rank` (`src/opencode.js:315` «return Object.entries(p).sort»). Prázdné položky a druhé `auto/coding` se vyřadí (`src/opencode.js:320` «return ['auto/coding', ...extra.filter»). Chyba čtení důkazů dá prázdný seznam. `main.js` `visibleModels` ani `provenLimit` nepředává. Klíč s `/` se porovnává přesně, klíč bez `/` jako přípona za prvním `/` (viz 6.6). Ostatní volby (`autoSyncIntervalMs`, `modelCacheTtl`, `logLevel`, …) czek-ai nenastavuje. czek-ai zapisuje `baseURL` bez koncového `/v1`: adresu závodní proxy `http://127.0.0.1:<port>` (`src/race.js:1670` «const done = () => resolve(`http://127.0.0.1:»), jinak `omni.url`. Staré položky pluginu s `omniroute` v názvu nebo s `providerId: 'omniroute'` se před zápisem odfiltrují (`src/opencode.js:852-856`).
 
 Do voleb pluginu se z parametrů `writeConfig` promítají jen `omniUrl`, `onlyTiers`, `visibleModels` a `provenLimit`; `builtinFree` a `reviewer` mění jiné části konfigurace (viz tabulka vypínačů).
 
@@ -451,7 +451,7 @@ Patch czek-ai automatickou synchronizaci neruší. Tik obnoví jen cache pluginu
 
 ### 9.3 Čekání na katalog v czek-ai (main.js)
 
-Na straně czek-ai `waitOmniCatalog` (`src/main.js:1745`) čeká, až `/v1/models` vrátí aspoň jeden model: smyčka až 60 s (`src/main.js:1759`), každé dotazování s `AbortSignal.timeout(10000)` (`src/main.js:1761`), mezi pokusy pauza 2 s (`src/main.js:1767`). Čekání se přeskočí jen při nule povolených poskytovatelů (`src/blankRecovery.js:197` «return enabledProviders > 0;»); počítají se `PROVIDERS` a vlastní poskytovatelé s `id` a `baseUrl`, u kterých `enabled !== false` (`src/main.js:1750`). Vrací `true` po prvním neprázdném seznamu, `false` po 60 s nebo při přeskočení. Volá ji jen otevírání okna OpenCode, když je OmniRoute připravený a disková cache pluginu neexistuje (`src/main.js:2053` «omni.apiKey || savedOmniKey())) await waitOmniCatalog();»).
+Na straně czek-ai `waitOmniCatalog` (`src/main.js:1745`) čeká, až `/v1/models` vrátí aspoň jeden model: smyčka až 60 s (`src/main.js:1759`), každé dotazování s `AbortSignal.timeout(10000)` (`src/main.js:1761`), mezi pokusy pauza 2 s (`src/main.js:1767`). Čekání se přeskočí jen při nule povolených poskytovatelů (`src/blankRecovery.js:197` «return enabledProviders > 0;»); počítají se `PROVIDERS` a vlastní poskytovatelé s `id` a `baseUrl`, u kterých `enabled !== false` (`src/main.js:1750`). Vrací `true` po prvním neprázdném seznamu, `false` po 60 s nebo při přeskočení. Volá ji jen otevírání okna OpenCode, když je OmniRoute připravený a disková cache pluginu neexistuje (`src/main.js:2061` «omni.apiKey || savedOmniKey())) await waitOmniCatalog();»).
 
 ---
 
@@ -521,9 +521,9 @@ Pokud je k dispozici URL a klíč OmniRoute (`o.omniUrl && o.omniKey`, `src/open
 
 ### 12.3 Startovní pořadí v main.js
 
-- `startOmniOrWarm` (`src/main.js:650`): rychlý start nastane, jen když platí všechno: `settings.fastStart !== false`, existuje uložený klíč (`zdarma-opencode.key`, `src/main.js:647`), OmniRoute je nainstalovaný, existuje disková cache pluginu a `startRace()` vrátí stejnou adresu jako `settings.warmUrl` (`src/main.js:654`), a záložní proxy běží nebo má obsazený port (`src/main.js:680` «if (st.running || proxy.portBusy) {»). Pak se okno otevře hned a OmniRoute startuje na pozadí. Závodní proxy zatím posílá na záložní proxy jen dotazy na modely; ostatní cesty (`/v1/models`, `/api/*`) vrací 502 `OmniRoute neběží` (`src/race.js:647` «const t = o.target() ||»), takže plugin vystačí se snapshotem. Po naběhnutí se při změně klíče modely znovu zapíší (`src/main.js:663-665`).
+- `startOmniOrWarm` (`src/main.js:650`): rychlý start nastane, jen když platí všechno: `settings.fastStart !== false`, existuje uložený klíč (`zdarma-opencode.key`, `src/main.js:647`), OmniRoute je nainstalovaný, existuje disková cache pluginu a `startRace()` vrátí stejnou adresu jako `settings.warmUrl` (`src/main.js:654`), a záložní proxy běží nebo má obsazený port (`src/main.js:684` «if (st.running || proxy.portBusy) {»). Pak se okno otevře hned a OmniRoute startuje na pozadí. Závodní proxy zatím posílá na záložní proxy jen dotazy na modely; ostatní cesty (`/v1/models`, `/api/*`) vrací 502 `OmniRoute neběží` (`src/race.js:647` «const t = o.target() ||»), takže plugin vystačí se snapshotem. Po naběhnutí se při změně klíče modely znovu zapíší (`src/main.js:663-665`).
 - Když OmniRoute běží, závodní proxy přeposílá všechny cesty kromě `/czek/*` a `POST …/chat/completions` beze změny, tedy i `/api/combos`, `/api/pricing*` a `/api/free-tier/summary` (`src/race.js:1461` «if (!isChat) return forward(req, res, null);»).
-- `refreshOpencodeModels` předá zápisu konfigurace `fresh` (`src/main.js:1668` «await syncOpencodeConfig({ fresh });»): `true` smaže diskový snapshot katalogu a nové instance ho stáhnou ze sítě, `false` (caveman, presety, všechny skills, `ocFullAuto`) ho nechá.
+- `refreshOpencodeModels` předá zápisu konfigurace `fresh` (`src/main.js:1673` «await syncOpencodeConfig({ fresh });»): `true` smaže diskový snapshot katalogu a nové instance ho stáhnou ze sítě, `false` (caveman, presety, všechny skills, `ocFullAuto`) ho nechá.
 - Proces serveru OpenCode dostane `OPENCODE_DATA_DIR = <XDG_DATA_HOME>/opencode`, když je nastavené `XDG_DATA_HOME` a `OPENCODE_DATA_DIR` ne (`src/opencodeServer.js:50` «if (env.XDG_DATA_HOME && !env.OPENCODE_DATA_DIR)»).
 - Adresa, kterou plugin dostane, je `process.env.ZDARMA_TEST_PLUGIN_URL`, jinak adresa závodní proxy (`raceUrl`), jinak `omni.url` (`src/main.js:1550`). Plugin tedy může mluvit s proxy, ne přímo s OmniRoute.
 - `builtinFree: settings.ocBuiltinFree !== false` (`src/main.js:1552`).
@@ -610,9 +610,9 @@ Konstanty pluginu (`or:` = `@omniroute/opencode-plugin`):
 | DEFAULT_MODEL | opencode-omniroute/zdarma-max | model | výchozí model nových relací | `src/opencode.js:50` «const DEFAULT_MODEL = 'opencode-omniroute/zdarma-max';» |
 | doporučený model kontrolního subagenta | opencode-omniroute/zdarma-high | model | `applyReviewers` | `src/opencode.js:968` «applyReviewers(cfg, o.reviewer !== false» |
 | značka lehkého katalogu | czek-ai-short-list | text | značka v `enabled_providers` | `src/opencode.js:741` «const LEAN_MARK = 'czek-ai-short-list';» |
-| timeout čekání na katalog (main) | 60000 | ms | `waitOmniCatalog` smyčka | `src/main.js:1854` «while (Date.now() - t0 < 60000) {» |
-| dotaz na katalog (main) | 10000 | ms | `AbortSignal.timeout` | `src/main.js:1856` «AbortSignal.timeout(10000)» |
-| pauza mezi dotazy (main) | 2000 | ms | `setTimeout(res, 2000)` | `src/main.js:1862` «await new Promise((res) => setTimeout(res, 2000));» |
+| timeout čekání na katalog (main) | 60000 | ms | `waitOmniCatalog` smyčka | `src/main.js:1859` «while (Date.now() - t0 < 60000) {» |
+| dotaz na katalog (main) | 10000 | ms | `AbortSignal.timeout` | `src/main.js:1861` «AbortSignal.timeout(10000)» |
+| pauza mezi dotazy (main) | 2000 | ms | `setTimeout(res, 2000)` | `src/main.js:1867` «await new Promise((res) => setTimeout(res, 2000));» |
 
 ## Tabulka vypínačů
 
@@ -639,9 +639,9 @@ Konstanty pluginu (`or:` = `@omniroute/opencode-plugin`):
 | `o.builtinFree` / `ocBuiltinFree` | `writeConfig`, main | zapnuto (main) | jen `false` v nastavení (tedy `builtinFree !== true`) skryje vestavěného poskytovatele `opencode` | `src/opencode.js:947` «if (o.builtinFree === true) dis.delete('opencode')» |
 | `o.reviewer === false` | `writeConfig` | zapnuto | vypne kontrolní subagenty | `src/opencode.js:968` «applyReviewers(cfg, o.reviewer !== false» |
 | `o.freshModels` | `writeConfig` | vypnuto | smaže disková cache katalogu | `src/opencode.js:919` «if (o.freshModels) clearOmniPluginCache();» |
-| `settings.fastStart` | main | zapnuto | `false` vypne start okna před OmniRoute | `src/main.js:678` «settings.fastStart !== false» |
-| `ZDARMA_TEST_PLUGIN_URL` | main | nenastaveno | testovací adresa pluginu místo proxy | `src/main.js:1608` «process.env.ZDARMA_TEST_PLUGIN_URL» |
-| `settings.ocOnlyTiers === false` | main | zapnuto | do voleb pluginu se nezapíše `visibleModels` | `src/main.js:1613` «onlyTiers: settings.ocOnlyTiers !== false» |
+| `settings.fastStart` | main | zapnuto | `false` vypne start okna před OmniRoute | `src/main.js:682` «settings.fastStart !== false» |
+| `ZDARMA_TEST_PLUGIN_URL` | main | nenastaveno | testovací adresa pluginu místo proxy | `src/main.js:1613` «process.env.ZDARMA_TEST_PLUGIN_URL» |
+| `settings.ocOnlyTiers === false` | main | zapnuto | do voleb pluginu se nezapíše `visibleModels` | `src/main.js:1618` «onlyTiers: settings.ocOnlyTiers !== false» |
 | `OPENCODE_DATA_DIR` | proměnná prostředí | nenastaveno | složka `auth.json`, snapshotu a logů pluginu | `or:@omniroute/opencode-plugin/src/index.ts:5036` «process.env.OPENCODE_DATA_DIR ??» |
 | `XDG_DATA_HOME` | proměnná prostředí | nenastaveno | složka dat pro czek-ai; serveru OpenCode se z ní doplní `OPENCODE_DATA_DIR` | `src/opencodeServer.js:50` «if (env.XDG_DATA_HOME» |
 | `ZDARMA_OMNIROUTE_ROOT` | proměnná prostředí | nenastaveno | z které instalace OmniRoute se plugin kopíruje | `src/omniroute.js:106` «process.env.ZDARMA_OMNIROUTE_ROOT» |

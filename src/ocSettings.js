@@ -213,6 +213,50 @@ function page(T) {
     });
   }
 
+  // Tiery (src/tierView.js): předtím → teď → další, proužek = všechny modely tieru v pořadí; rozkliknutím celý seznam. Po 2 s z paměti appky.
+  const tierBox = el('div', { 'data-tv': '' }), tierOpen = new Set();
+  let tierTimer = 0, tierKey = '';
+  const tierLang = () => (state?.lang === 'en' ? 'en' : 'cs');
+  const secs = (ms) => (ms / 1000).toLocaleString(tierLang(), { minimumFractionDigits: ms < 9950 ? 1 : 0, maximumFractionDigits: ms < 9950 ? 1 : 0 }) + ' s';
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? tx('just now', 'před chvílí') : m < 60 ? tx(`${m} min ago`, `před ${m} min`) : m < 1440 ? tx(`${Math.round(m / 60)} h ago`, `před ${Math.round(m / 60)} h`) : new Date(t).toLocaleDateString(tierLang(), { day: 'numeric', month: 'numeric' }); };
+  const clock = (t) => { const d = new Date(t), h = d.toLocaleTimeString(tierLang(), { hour: 'numeric', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? h : d.toLocaleDateString(tierLang(), { day: 'numeric', month: 'numeric' }) + ' ' + h; };
+  const LEFT = { limit: tx('hit its limit', 'došel mu limit'), big: tx('request too long', 'dotaz se nevešel'), gone: tx('model is gone', 'model zmizel'), error: tx('returned an error', 'vrátil chybu'), slow: tx('was too slow', 'nestíhal'), turn: tx('another was faster', 'jiný byl rychlejší') };
+  const STATE = { now: tx('In use', 'Používá se'), ready: tx('Ready', 'Připravený'), limit: tx('Limit used up', 'Po limitu'), big: tx('Request too long', 'Dlouhý dotaz se nevejde'), error: tx('Paused after an error', 'Pauza po chybě'), silent: tx('Not responding', 'Neodpovídá'), slow: tx('Slow', 'Pomalý'), flaky: tx('Unreliable', 'Nespolehlivý'), gone: tx('Unavailable', 'Nedostupný'), backup: tx('Backup', 'Záloha') };
+  const stateText = (m) => (STATE[m.state] || '') + (m.until && m.state !== 'now' ? tx(', back ', ', zpět ') + clock(m.until) : '');
+  function tierCard(t) {
+    const open = tierOpen.has(t.id), flip = () => { if (open) tierOpen.delete(t.id); else tierOpen.add(t.id); tierKey = ''; paintTiers(); };
+    const stop = (kind, title, m, note) => el('div', { 'data-stop': kind, ...(m ? {} : { 'data-none': '' }) }, el('small', {}, title), el('i', { 'aria-hidden': 'true' }), el('b', m ? { title: m.ref } : {}, m ? m.model : tx('None yet', 'Zatím žádný')), el('span', {}, m ? note.filter(Boolean).join(' · ') : ''));
+    const c = t.now, head = el('button', { type: 'button', 'data-tv-head': t.id, 'aria-expanded': String(open) }, el('b', {}, t.name), el('span', {}, t.desc || ''), el('em', {}, tx(`${t.ready} of ${t.total} ready`, `připraveno ${t.ready} z ${t.total}`)), el('i', { 'aria-hidden': 'true' }));
+    head.addEventListener('click', flip);
+    // nepoužitý tier: jen kdo by začínal, bez prázdné linky
+    const relay = !c && !t.prev ? el('p', { 'data-idle': '' }, tx('Not used yet', 'Ještě nepoužitý'), ...(t.next ? [tx('. Starts with ', '. Začne '), el('b', {}, t.next.model), ' · ' + t.next.provider] : [])) : el('div', { 'data-relay': '', ...(c?.live ? { 'data-live': '' } : {}) },
+      stop('prev', tx('Previous', 'Minulý'), t.prev, t.prev ? [t.prev.provider, LEFT[t.prev.left]] : []),
+      stop('now', tx('Current', 'Aktuální'), c, c ? [c.provider, c.live === 'writes' ? tx('answering', 'právě odpovídá') : c.live === 'waits' ? tx('waiting for it', 'čeká se na něj') : c.at ? ago(c.at) : '', !c.live && c.ms ? tx('replied in ', 'odpověď za ') + secs(c.ms) : ''] : []),
+      stop('next', tx('Next', 'Další'), t.next, t.next ? [t.next.provider, t.next.ms ? tx('usually ', 'obvykle ') + secs(t.next.ms) : ''] : []));
+    const strip = el('div', { 'data-strip': '', 'aria-hidden': 'true' }, ...t.models.map((m) => el('i', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: `${m.model} · ${m.provider} · ${stateText(m)}` })));
+    const line = (m, n) => el('li', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: m.ref }, el('small', {}, n || ''), el('i', { 'aria-hidden': 'true' }), el('b', {}, m.model), el('span', {}, m.provider), el('span', { 'data-ms': '', title: tx('Usual time to the first word', 'Obvyklý čas do prvního slova') }, m.ms ? secs(m.ms) : ''), el('span', { 'data-say': '' }, m.next && m.state === 'ready' ? tx('Next', 'Další na řadě') : stateText(m)));
+    const list = () => {
+      const can = t.models.filter((m) => m.state === 'now' || m.state === 'ready' || m.state === 'flaky' || m.state === 'slow'), back = t.backup || [], not = t.models.filter((m) => !can.includes(m)); let n = 0;
+      return el('div', { 'data-tv-list': '' }, el('ol', {}, ...can.map((m) => line(m, String(++n)))), back.length ? el('p', {}, tx('Backup straight in OpenCode, when nothing above keeps up', 'Záloha přímo v OpenCode, když nahoře nikdo nestíhá')) : null, back.length ? el('ol', {}, ...back.map((m) => line(m))) : null, not.length ? el('p', {}, tx('Not available now', 'Teď nejdou')) : null, not.length ? el('ol', { 'data-off': '' }, ...not.map((m) => line(m))) : null);
+    };
+    const card = el('section', { 'data-tv-card': t.id, ...(open ? { 'data-open': '' } : {}) }, head, relay, strip, open ? list() : null);
+    for (const part of [relay, strip]) part.addEventListener('click', flip);
+    return card;
+  }
+  let tierData = null;
+  function paintTiers() {
+    const list = tierData?.tiers?.filter((t) => t.total) || [], key = JSON.stringify([list, [...tierOpen], Math.floor(Date.now() / 30000)]);
+    if (key === tierKey) return; tierKey = key;
+    const focus = document.activeElement?.getAttribute?.('data-tv-head');
+    tierBox.replaceChildren(...(list.length ? [el('h2', {}, tx('Tiers', 'Tiery')), el('p', { 'data-lead': '' }, tx('Each tier picks from many models and moves on by itself when one hits its limit or falls silent. Click a tier to see all of them.', 'Tier vybírá z mnoha modelů a sám přejde na další, když jednomu dojde limit nebo se neozve. Klikni na tier a uvidíš všechny.')), ...list.map(tierCard)] : []));
+    if (focus) tierBox.querySelector(`[data-tv-head="${focus}"]`)?.focus({ preventScroll: true });
+  }
+  async function loadTiers() {
+    clearTimeout(tierTimer); if (!root || section !== 'usage') return;
+    if (!document.hidden) { const r = await ask('tiers'); if (r && !r.error) { tierData = r; paintTiers(); } }
+    if (root && section === 'usage') { clearTimeout(tierTimer); tierTimer = setTimeout(loadTiers, 2000); }
+  }
+
   // Kolik dnes odešlo a kdo má po limitu (src/usageView.js); obnovuje se, dokud je oddíl otevřený
   let usage = null, usageTimer = 0;
   const loadUsage = async () => {
@@ -222,9 +266,10 @@ function page(T) {
     if (root && section === 'usage') draw();
   };
   function usageRows() {
-    if (!usage) { loadUsage(); return [el('p', { 'data-lead': '' }, T.loading)]; }
+    if (!tierBox.isConnected) loadTiers();
+    if (!usage) { loadUsage(); return [tierBox, el('p', { 'data-lead': '' }, T.loading)]; }
     if (!usageTimer) usageTimer = setTimeout(() => { usageTimer = 0; if (root && section === 'usage') loadUsage(); }, 15000);
-    if (usage.error) return [el('p', { 'data-lead': '' }, T.failed + usage.error)];
+    if (usage.error) return [tierBox, el('p', { 'data-lead': '' }, T.failed + usage.error)];
     const lang = state.lang === 'en' ? 'en' : 'cs';
     const nf = new Intl.NumberFormat(lang), plural = new Intl.PluralRules(lang);
     const count = (r) => nf.format(r.ok) + ' ' + tx(r.ok === 1 ? 'answer' : 'answers', { one: 'odpověď', few: 'odpovědi' }[plural.select(r.ok)] || 'odpovědí')
@@ -237,6 +282,7 @@ function page(T) {
     const mark = (r) => el('span', { 'data-state': r.state }, r.state === 'limit' ? (r.until ? tx('Limit used up, back ', 'Po limitu, zpět ') + when(r.until) : tx('Limit used up', 'Po limitu'))
       : r.state === 'ok' ? tx('Working', 'Funguje') : tx('No answer today', 'Dnes neodpověděl'));
     return [
+      tierBox, el('h2', {}, tx('Providers today', 'Poskytovatelé dnes')),
       el('p', { 'data-lead': '' }, usage.rows.length
         ? tx('Today: ', 'Dnes: ') + count(usage) + ', ' + tokens(usage.tokens) + tx('. The other attempts lost the race or were refused.', '. Ostatní pokusy prohrály závod, nebo je služba odmítla.')
         : tx('Nothing sent today yet.', 'Dnes zatím nic neodešlo.')),
@@ -618,6 +664,51 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-state]::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--text-weaker); }
 [data-czek-settings] [data-state="ok"]::before { background: var(--icon-success-base, #5fae6e); }
 [data-czek-settings] [data-state="limit"]::before { background: var(--czek-accent); }
+/* Tiery: tři zastávky na jedné lince, pod nimi proužek všech modelů v pořadí (žlutá = aktuální, světlá = připravený, tmavá = teď nejde) */
+[data-czek-settings] [data-tv-card] { margin: 12px 0; border: 1px solid var(--v2-border-border-muted); border-radius: 8px; background: var(--surface-base); }
+[data-czek-settings] [data-tv-head] { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 14px 16px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text-weak); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+[data-czek-settings] [data-tv-head] b { color: var(--text-strong); font-size: 15px; font-weight: 600; }
+[data-czek-settings] [data-tv-head] span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-czek-settings] [data-tv-head] em { flex: none; font-style: normal; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-tv-head] > i { flex: none; align-self: center; width: 7px; height: 7px; margin: -4px 2px 0 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+[data-czek-settings] [data-tv-card][data-open] [data-tv-head] > i { margin-top: 4px; transform: rotate(-135deg); }
+[data-czek-settings] [data-tv-card]:hover [data-tv-head] { color: var(--text-base); }
+[data-czek-settings] [data-relay] { position: relative; display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 0 20px; padding: 4px 16px 14px; cursor: pointer; }
+[data-czek-settings] [data-idle] { margin: 0; padding: 0 16px 12px; color: var(--text-weak); font-size: 13px; cursor: pointer; }
+[data-czek-settings] [data-idle] b { color: var(--text-base); font-weight: 500; }
+[data-czek-settings] [data-stop] { position: relative; display: flex; flex-direction: column; min-width: 0; color: var(--text-weak); font-size: 12px; line-height: 17px; }
+[data-czek-settings] [data-stop] > i { box-sizing: border-box; width: 11px; height: 11px; margin: 9px 0 10px; border: 2px solid var(--text-weaker); border-radius: 50%; background: var(--surface-base); position: relative; z-index: 1; }
+[data-czek-settings] [data-stop]:not(:last-child)::after { content: ''; position: absolute; top: 31px; left: 11px; right: -20px; height: 1.5px; background: var(--v2-border-border-base); }
+[data-czek-settings] [data-stop="now"] > i { width: 17px; height: 17px; margin: 6px 0 7px; border: 0; background: var(--czek-accent-strong); }
+[data-czek-settings] [data-stop="now"]:not(:last-child)::after { left: 17px; }
+[data-czek-settings] [data-relay][data-live] [data-stop="now"] > i { box-shadow: 0 0 0 3px var(--surface-base), 0 0 0 5px var(--czek-accent-strong); }
+[data-czek-settings] [data-stop="next"] > i { border-color: var(--text-base); }
+[data-czek-settings] [data-stop] b { overflow: hidden; color: var(--text-base); font-size: 13px; line-height: 19px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+[data-czek-settings] [data-stop="now"] b { color: var(--text-strong); font-size: 15px; line-height: 21px; font-weight: 600; }
+[data-czek-settings] [data-stop="now"] small { color: var(--text-strong); }
+[data-czek-settings] [data-stop] small { font-size: 12px; }
+[data-czek-settings] [data-stop] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-stop][data-none] :is(b, i) { opacity: .55; }
+[data-czek-settings] [data-strip] { display: flex; gap: 2px; padding: 0 16px 14px; cursor: pointer; }
+[data-czek-settings] [data-strip] i { flex: 1; min-width: 1px; height: 6px; border-radius: 1px; background: var(--v2-border-border-base); }
+[data-czek-settings] [data-strip] i:is([data-s="ready"], [data-s="flaky"], [data-s="slow"]) { background: var(--text-weak); }
+[data-czek-settings] [data-strip] i[data-s="now"] { background: var(--czek-accent-strong); }
+[data-czek-settings] [data-tv-list] { padding: 4px 8px 10px; border-top: 1px solid var(--v2-border-border-muted); }
+[data-czek-settings] [data-tv-list] p { margin: 14px 8px 4px; color: var(--text-weak); font-size: 12px; }
+[data-czek-settings] [data-tv-list] ol { margin: 0; padding: 0; list-style: none; }
+[data-czek-settings] [data-tv-list] li { display: grid; grid-template-columns: 20px 7px minmax(0, 1.5fr) minmax(0, 1fr) 52px minmax(118px, auto); align-items: center; gap: 10px; min-height: 32px; padding: 3px 8px; border-radius: 6px; color: var(--text-weak); font-size: 13px; line-height: 18px; }
+[data-czek-settings] [data-tv-list] li small { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-tv-list] li > i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-weak); }
+[data-czek-settings] [data-tv-list] li b { overflow: hidden; color: var(--text-base); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+[data-czek-settings] [data-tv-list] li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-czek-settings] [data-tv-list] li [data-ms], [data-czek-settings] [data-tv-list] li [data-say] { text-align: right; font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-tv-list] li[data-s="now"] { background: var(--surface-base-active); color: var(--text-base); }
+[data-czek-settings] [data-tv-list] li[data-s="now"] b { color: var(--text-strong); font-weight: 600; }
+[data-czek-settings] [data-tv-list] li[data-s="now"] > i { background: var(--czek-accent-strong); }
+[data-czek-settings] [data-tv-list] li[data-next] [data-say] { color: var(--text-strong); }
+[data-czek-settings] [data-off] li > i { background: var(--v2-border-border-base); }
+[data-czek-settings] [data-off] li b { color: var(--text-weak); }
+@media (max-width: 720px) { [data-czek-settings] [data-tv-list] li { grid-template-columns: 20px 7px minmax(0, 1fr) auto; } [data-czek-settings] [data-tv-list] li :is([data-ms], b + span) { display: none; } [data-czek-settings] [data-tv-head] span { display: none; } [data-czek-settings] [data-tv-head] em { margin-left: auto; } }
 [data-czek-settings] [data-shortcuts] { display: flex; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; }
 [data-czek-settings] [data-filter] { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 [data-czek-settings] [data-filter] input { flex: 1; min-width: 160px; }

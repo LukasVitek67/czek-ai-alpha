@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-25T07:22:52.139Z",
+  "asOf": "2026-12-26T00:57:09.983Z",
   "maxAgeDays": 45,
   "minRate": 0.5,
   "minRuns": 3,
@@ -17,6 +17,16 @@
       "rank": 0
     },
     {
+      "key": "deepseek-v4.1-flash-free",
+      "runs": 3,
+      "ok": 3,
+      "rate": 1,
+      "fixtures": 3,
+      "medianS": 38,
+      "lastOk": "2026-12-26T00:44:59.038Z",
+      "rank": 1
+    },
+    {
       "key": "particle-1",
       "runs": 4,
       "ok": 4,
@@ -24,7 +34,27 @@
       "fixtures": 4,
       "medianS": 40.1,
       "lastOk": "2026-12-25T04:41:16Z",
-      "rank": 1
+      "rank": 2
+    },
+    {
+      "key": "muse-ember-1.1-free",
+      "runs": 3,
+      "ok": 3,
+      "rate": 1,
+      "fixtures": 3,
+      "medianS": 53,
+      "lastOk": "2026-12-26T00:57:08.849Z",
+      "rank": 3
+    },
+    {
+      "key": "hy4-flash-free",
+      "runs": 3,
+      "ok": 3,
+      "rate": 1,
+      "fixtures": 3,
+      "medianS": 81,
+      "lastOk": "2026-12-26T00:46:35.758Z",
+      "rank": 4
     },
     {
       "key": "qwen4-35b-a3b",
@@ -34,7 +64,7 @@
       "fixtures": 3,
       "medianS": 184,
       "lastOk": "2026-12-25T05:24:54.721Z",
-      "rank": 2
+      "rank": 5
     },
     {
       "key": "gemini-3.5-flash-lite",
@@ -44,17 +74,7 @@
       "fixtures": 3,
       "medianS": 105,
       "lastOk": "2026-12-25T05:11:20.977Z",
-      "rank": 3
-    },
-    {
-      "key": "nemotron-3.5-super-vl",
-      "runs": 6,
-      "ok": 6,
-      "rate": 1,
-      "fixtures": 3,
-      "medianS": 95,
-      "lastOk": "2026-12-25T05:17:38.870Z",
-      "rank": 4
+      "rank": 6
     },
     {
       "key": "nemotron-3.5-lightning",
@@ -64,7 +84,17 @@
       "fixtures": 3,
       "medianS": 90.2,
       "lastOk": "2026-12-20T17:40:26.855Z",
-      "rank": 5
+      "rank": 7
+    },
+    {
+      "key": "nemotron-3.5-super-vl",
+      "runs": 6,
+      "ok": 6,
+      "rate": 1,
+      "fixtures": 3,
+      "medianS": 95,
+      "lastOk": "2026-12-25T05:17:38.870Z",
+      "rank": 8
     },
     {
       "key": "gemini-3.1-flash-lite",
@@ -74,7 +104,7 @@
       "fixtures": 3,
       "medianS": 121,
       "lastOk": "2026-12-25T05:15:49.892Z",
-      "rank": 6
+      "rank": 9
     },
     {
       "key": "nemotron-3-ultra-550b-a55b",
@@ -84,7 +114,7 @@
       "fixtures": 2,
       "medianS": 115.7,
       "lastOk": "2026-12-13T04:08:14.579Z",
-      "rank": 7
+      "rank": 10
     },
     {
       "key": "glm-4.5-flash",
@@ -104,6 +134,16 @@
       "fixtures": 1,
       "medianS": 161.2,
       "lastOk": "2026-12-09T02:23:43.189Z",
+      "rank": null
+    },
+    {
+      "key": "inkling-2-mini",
+      "runs": 5,
+      "ok": 1,
+      "rate": 0.2,
+      "fixtures": 1,
+      "medianS": 315,
+      "lastOk": "2026-12-25T05:36:06.262Z",
       "rank": null
     },
     {
@@ -134,16 +174,6 @@
       "fixtures": 1,
       "medianS": 45.5,
       "lastOk": "2026-12-06T13:42:09.065Z",
-      "rank": null
-    },
-    {
-      "key": "inkling-2-mini",
-      "runs": 4,
-      "ok": 1,
-      "rate": 0.25,
-      "fixtures": 1,
-      "medianS": 315,
-      "lastOk": "2026-12-25T05:36:06.262Z",
       "rank": null
     },
     {
@@ -237,6 +267,16 @@
       "rank": null
     },
     {
+      "key": "mimo-v2.6-flash-free",
+      "runs": 1,
+      "ok": 1,
+      "rate": 1,
+      "fixtures": 1,
+      "medianS": 222,
+      "lastOk": "2026-12-26T00:40:00.912Z",
+      "rank": null
+    },
+    {
       "key": "minimax-m3.1-flash",
       "runs": 1,
       "ok": 1,
@@ -317,6 +357,16 @@
       "rank": null
     },
     {
+      "key": "iceman-free",
+      "runs": 1,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
       "key": "ministral-14b-2512",
       "runs": 1,
       "ok": 0,
@@ -328,6 +378,16 @@
     },
     {
       "key": "qwen3.8-27b",
+      "runs": 1,
+      "ok": 0,
+      "rate": 0,
+      "fixtures": 0,
+      "medianS": null,
+      "lastOk": null,
+      "rank": null
+    },
+    {
+      "key": "zdarma-max",
       "runs": 1,
       "ok": 0,
       "rate": 0,

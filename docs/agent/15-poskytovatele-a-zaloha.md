@@ -50,7 +50,7 @@ Pokud proxy nenaběhla a OmniRoute není připraven, start appky hlásí chybu (
 - `listOpenAIModels(p, key, filter)`: chybu nezachytává; přijímá pole, `data` nebo `models`; vrací `{id: id||name, context: context_length||context_window||max_context_length||null, tools: tools??null, raw}` po odfiltrování `NOT_CHAT` a `filter` (`src/providers.js:61` «async function listOpenAIModels(p, key, filter»).
 - `zeroPrice(...xs)`: aspoň jedna hodnota a každá je ne-null a `Number(x) === 0` (`src/providers.js:55` «const zeroPrice = (...xs)»). `explicitZeroPrice(x)`: číslo `0` nebo řetězec podle `/^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?$/i` po `trim` (`src/providers.js:57` «const explicitZeroPrice = (x) => x === 0»).
 - `isUncensored(m)` testuje `UNCENSORED` na řetězec `id name desc` (`src/providers.js:9` «const isUncensored = (m) => UNCENSORED.test»).
-- Anglické popisy a názvy jsou v objektu `EN`; cyklus na konci souboru z nich nastaví `noteEn` a u některých `nameEn` (`src/providers.js:1056` «const EN = {», `src/providers.js:1119` «if (EN[p.id]) { p.noteEn»). Poskytovatel `munito` má `noteEn` i přímo v definici.
+- Anglické popisy a názvy jsou v objektu `EN`; cyklus na konci souboru z nich nastaví `noteEn` a u některých `nameEn` (`src/providers.js:1074` «const EN = {», `src/providers.js:1137` «if (EN[p.id]) { p.noteEn»). Poskytovatel `munito` má `noteEn` i přímo v definici.
 
 Regulární výrazy doslova (`src/providers.js:8` «const UNCENSORED = /uncensor|abliterat|», `src/providers.js:11` «const NOT_CHAT = /orpheus|playai|», `src/providers.js:70` «const CHAT_FAMILIES = /instruct|chat|», `src/providers.js:71` «const NOT_LLM = /vl\b|vision|embed|»):
 
@@ -229,7 +229,7 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 
 `PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:982` «const PROVEN = evidence.matcher(»). `QUALITY = {minRuns: 3, minFixtures: 2, solo: true}` a měření vyprší po 45 dnech (`src/evidence.js:9` «const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };», `src/evidence.js:5` «const MAX_AGE_DAYS = 45;»).
 
-`chatUrlOf(p, key)`: `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `${p.baseUrl}/chat/completions` (`src/providers.js:1050` «function chatUrlOf(p, key) {»).
+`chatUrlOf(p, key)`: `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `${p.baseUrl}/chat/completions` (`src/providers.js:1068` «function chatUrlOf(p, key) {»).
 
 ---
 
@@ -357,7 +357,7 @@ Pořadí je závazné; každý krok je ověřen v kódu.
 6. `estTok = estTokens(messages) + estTokens(tools)` (`src/proxy.js:631`); `project` z řádku `Working directory:` v systémové zprávě (`src/proxy.js:106–113`, regulár `/Working directory:\s*([^\r\n<]+)/`).
 7. `maxOut = Math.min(body.max_tokens || body.max_completion_tokens || DEFAULT_OUT, MAX_OUT)` (`src/proxy.js:640`).
 8. Zrušení klienta: `res.on('close')` bez `writableFinished` → `ctrl.abort()` (`src/proxy.js:643`).
-9. `eng = omni()`; `route = requested === 'auto' ? tiers.routeAuto(messages, tools, estTok) : requested` (`src/proxy.js:647`). `combo = eng?.comboFor(route)`, a když chybí a `route` se liší od `requested`, `eng.comboFor(requested)` (`src/proxy.js:648` «(route !== requested && eng?.comboFor(requested))»). `routeAuto`: preset zpětné analýzy, `tokens >= 48000` nebo slova analýzy → `mid`; ladění a opravy → `high`; bez nástrojů, pod 4000 tokenů a začátek překladu či shrnutí → `low`; jinak `max` (`src/tiers.js:140` «function routeAuto(messages, tools, tokens) {»).
+9. `eng = omni()`; `route = requested === 'auto' ? tiers.routeAuto(messages, tools, estTok) : requested` (`src/proxy.js:647`). `combo = eng?.comboFor(route)`, a když chybí a `route` se liší od `requested`, `eng.comboFor(requested)` (`src/proxy.js:648` «(route !== requested && eng?.comboFor(requested))»). `routeAuto`: preset zpětné analýzy, `tokens >= 48000` nebo slova analýzy → `mid`; ladění a opravy → `high`; bez nástrojů, pod 4000 tokenů a začátek překladu či shrnutí → `low`; jinak `max` (`src/tiers.js:141` «function routeAuto(messages, tools, tokens) {»).
 10. Pokud je `combo`, zavolá se `viaOmni(...)`. Výsledek `'fallback'` znamená pokračovat v tomto kroku; jinak `return` (`src/proxy.js:649–652`).
 11. `registry.list()` (`src/proxy.js:654`); `skill = skills.skill(messages)` (`src/proxy.js:655`).
 12. `candidates({ …, requested: route, fallback: settings.fallback !== false, … })` (`src/proxy.js:656`).
@@ -455,7 +455,7 @@ Vyhodnocení v tomto pořadí (první platná větev končí `continue`, `i++` n
 5. Kvóta na výstupní tokeny za minutu: `rem = outLimitFromQuota(message)`; pokud `rem >= 512`, je menší než výstup a model ještě nebyl zkoušen, `setCap(quotaCaps, model.key, rem, QUOTA_TTL_MS)` a opakování (`src/proxy.js:786–791`).
 6. Jinak: `wide = providerWide(err, provider)`; `cool = rem != null ? Math.min(cooldownFor(err), QUOTA_TTL_MS) : cooldownFor(err)`; `registry.cool(wide ? 'provider:'+provider : model.key, cool, …)`; `i++` (`src/proxy.js:793–797`).
 
-Délka pauzy `cooldownFor(err)` je `max(základ, min(retryAfter, 24 h))` (`src/agent.js:471` «function cooldownFor(err) {»):
+Délka pauzy `cooldownFor(err)` je `max(základ, min(retryAfter, 24 h))` (`src/agent.js:491` «function cooldownFor(err) {»):
 
 | `kind` | základ |
 |---|---|
@@ -467,7 +467,7 @@ Délka pauzy `cooldownFor(err)` je `max(základ, min(retryAfter, 24 h))` (`src/a
 | `timeout` | 15 min |
 | ostatní (`context`, `bad_request`, `no_tools`, `other`) | 5 min |
 
-`providerWide(err, provider)` pauzuje celý účet (`provider:<id>`): vždy u `auth`; u `quota` jen mimo `gemini` a `groq` a když zpráva neodpovídá `/for model|model .* (has|is)|per model|model:\s*\S/i` (`src/agent.js:492` «function providerWide(err, provider) {»). Důvod pauzy je český název typu z `KIND_CZ`, případně ` (celý účet)`, a přípona ` [proxy]` (`src/agent.js:501` «const KIND_CZ = { rate: 'limit požadavků'»). Výjimka, která není `ProviderError`, se zabalí jako `kind: 'other'`.
+`providerWide(err, provider)` pauzuje celý účet (`provider:<id>`): vždy u `auth`; u `quota` jen mimo `gemini` a `groq` a když zpráva neodpovídá `/for model|model .* (has|is)|per model|model:\s*\S/i` (`src/agent.js:512` «function providerWide(err, provider) {»). Důvod pauzy je český název typu z `KIND_CZ`, případně ` (celý účet)`, a přípona ` [proxy]` (`src/agent.js:521` «const KIND_CZ = { rate: 'limit požadavků'»). Výjimka, která není `ProviderError`, se zabalí jako `kind: 'other'`.
 
 Regulární výrazy pro `outCapFromError` (`src/proxy.js:33–39`): `at most (\d{3,7})`, `less than or equal to [`"]?(\d{3,7})`, `no more than (\d{3,7})`, `maximum (?:output )?tokens?[^\d]{0,12}(\d{3,7})`, `max(?:imum)?_tokens?[^\d]{0,12}(\d{3,7})`. Zpráva s `context|input|prompt` bez `max_tokens` se nepovažuje za strop (`src/proxy.js:42`).
 
@@ -516,7 +516,7 @@ You may write several blocks one after another. After the block(s) END your repl
 Available tools (JSON Schema of parameters):
 ```
 
-  Text se přidá na konec první systémové zprávy, bez ní vznikne nová (oříznutá). Historie (`toTextMode`): volání asistenta jako řádky `<tool_call>{"name": …, "arguments": …}</tool_call>` za jeho textem; výsledky nástrojů jako `<tool_result name="…">\n…\n</tool_result>` v uživatelské zprávě, po sobě jdoucí se spojí (`src/agent.js:372` «function toTextMode(messages) {»). `lenientJson`: `JSON.parse`, pak bez čárek před `}`/`]`, pak výřez od prvního `{` po poslední `}`, jinak `null`; prázdný řetězec dá `{}` (`src/agent.js:426` «function lenientJson(s) {»).
+  Text se přidá na konec první systémové zprávy, bez ní vznikne nová (oříznutá). Historie (`toTextMode`): volání asistenta jako řádky `<tool_call>{"name": …, "arguments": …}</tool_call>` za jeho textem; výsledky nástrojů jako `<tool_result name="…">\n…\n</tool_result>` v uživatelské zprávě, po sobě jdoucí se spojí (`src/agent.js:392` «function toTextMode(messages) {»). `lenientJson`: `JSON.parse`, pak bez čárek před `}`/`]`, pak výřez od prvního `{` po poslední `}`, jinak `null`; prázdný řetězec dá `{}` (`src/agent.js:446` «function lenientJson(s) {»).
 - Parser textových volání: `<tool_call>(.*?)</tool_call>` regulárem `/<tool_call>\s*([\s\S]*?)\s*(?:<\/tool_call>|$)/g` (`src/proxy.js:179`), JSON přes `lenientJson` (nečteno v `agent.js`). Bez `<tool_call>` se hledá blok ```` ```json ```` s klíčem `name` známého jména (`src/proxy.js:187`).
 - `cleanName` (`src/proxy.js:168–173`) odstraní tokeny `<|…|>` a prefixy `functions.`/`tools.`, pak shodu se jmény nástrojů.
 
@@ -714,8 +714,8 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `NOT_LLM` | regulár | — | vyloučení nejazykových modelů | `src/providers.js:71` «const NOT_LLM = /vl\b|vision|embed|» |
 | výchozí timeout `getJson` | 12 000 | ms | čas na HTTP odpověď seznamu modelů | `src/providers.js:21` «timeoutMs = 12000) {» |
 | timeout seznamu FreeLLMAPI | 3 500 | ms | `GET /models` na 127.0.0.1:31415 | `src/providers.js:927` «this.headers(key), 3500);» |
-| bonus ověřeného modelu | +15 | body | `PROVEN` ve skóre | `src/providers.js:1042` «if (PROVEN.test(m.id)) s += 15;» |
-| malus lokálního modelu | −10 | body | ve skóre | `src/providers.js:1044` «if (m.local) s -= 10;» |
+| bonus ověřeného modelu | +15 | body | `PROVEN` ve skóre | `src/providers.js:1060` «if (PROVEN.test(m.id)) s += 15;» |
+| malus lokálního modelu | −10 | body | ve skóre | `src/providers.js:1062` «if (m.local) s -= 10;» |
 | výchozí timeout streamu | 120 000 | ms | `streamChat` bez explicitního limitu | `src/llm.js:58` «timeoutMs = 120000, firstByteMs» |
 | `MAX_ATTEMPTS` | 15 | pokusy | pokusů na jeden požadavek | `src/proxy.js:15` «const MAX_ATTEMPTS = 15;» |
 | `SELF_WAIT_MS` | 20 000 | ms | nejdelší čekání na uvolnění modelu | `src/proxy.js:16` «const SELF_WAIT_MS = Number(process.env.ZDARMA_SELF_WAIT_MS)» |
@@ -801,14 +801,14 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | odklad startu FreeLLMAPI | 800 | ms | `setTimeout` | `src/main.js:4480` «setTimeout(() => freellmGateway.start» |
 | mezipaměť registru | 600 000 | ms | platnost `list()` | `src/agent.js:71` «10 * 60 * 1000» |
 | `waitMs` registru | 2 500 | ms | čekání na poskytovatele se starým seznamem | `src/agent.js:28` «ZDARMA_LIST_WAIT_MS ?? opts.waitMs ?? 2500» |
-| pauza `rate` | 60 000 | ms | `cooldownFor` | `src/agent.js:474` «case 'rate': base = 60_000;» |
-| pauza `quota` | 3 600 000 | ms | `cooldownFor` | `src/agent.js:475` «case 'quota': base = 60 * 60_000;» |
-| pauza `auth`, `not_found` | 86 400 000 | ms | `cooldownFor` | `src/agent.js:476` «base = 24 * 60 * 60_000;» |
-| pauza `too_large` | 1 800 000 | ms | `cooldownFor` | `src/agent.js:477` «case 'too_large': base = 30 * 60_000;» |
-| pauza `server`, `network` | 120 000 | ms | `cooldownFor` | `src/agent.js:478` «base = 2 * 60_000; break;» |
-| pauza `timeout` | 900 000 | ms | `cooldownFor` | `src/agent.js:480` «case 'timeout': base = 15 * 60_000;» |
-| pauza ostatní | 300 000 | ms | `cooldownFor` | `src/agent.js:481` «default: base = 5 * 60_000;» |
-| strop `Retry-After` | 86 400 | s | horní mez z hlavičky | `src/agent.js:484` «24 * 3600) * 1000» |
+| pauza `rate` | 60 000 | ms | `cooldownFor` | `src/agent.js:494` «case 'rate': base = 60_000;» |
+| pauza `quota` | 3 600 000 | ms | `cooldownFor` | `src/agent.js:495` «case 'quota': base = 60 * 60_000;» |
+| pauza `auth`, `not_found` | 86 400 000 | ms | `cooldownFor` | `src/agent.js:496` «base = 24 * 60 * 60_000;» |
+| pauza `too_large` | 1 800 000 | ms | `cooldownFor` | `src/agent.js:497` «case 'too_large': base = 30 * 60_000;» |
+| pauza `server`, `network` | 120 000 | ms | `cooldownFor` | `src/agent.js:498` «base = 2 * 60_000; break;» |
+| pauza `timeout` | 900 000 | ms | `cooldownFor` | `src/agent.js:500` «case 'timeout': base = 15 * 60_000;» |
+| pauza ostatní | 300 000 | ms | `cooldownFor` | `src/agent.js:501` «default: base = 5 * 60_000;» |
+| strop `Retry-After` | 86 400 | s | horní mez z hlavičky | `src/agent.js:504` «24 * 3600) * 1000» |
 | prodleva synchronizace trezoru | 2 500 | ms | po změně klíčů | `src/main.js:3510` «runVaultSync('změna klíčů')» |
 | kontrola klíčů | 2, pak každých 30 | min | `runKeyHealth` | `src/main.js:3493` «runKeyHealth(true), 2 * 60e3» |
 | timeout stažení Strata | 900 000 | ms | `download` | `src/releaseUpdate.js:115` «AbortSignal.timeout(15 * 60000)» |

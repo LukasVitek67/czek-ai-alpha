@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
     mk('aihubmix', 'coding-glm-5.4-free', 200000),
     mk('aihubmix', 'xiaomi-mimo-v2.6-pro-free', 200000),
     mk('nvidia', 'nvidia/nemotron-3-ultra-550b-a55b', 131072),
+    mk('nvidia', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 262144),
     mk('nvidia', 'moonshotai/kimi-k3.1-pro', 1048576),
     mk('nvidia', 'qwen/qwen4-35b-a3b', 262144),
     mk('nvidia', 'nvidia/nemotron-3.5-lightning-30b-a3b', 262144),
@@ -127,10 +128,21 @@ const assert = require('node:assert/strict');
   const lowAuto = tiers.tierKeys(lowDef, catalog, reg);
   assert.ok(!lowAuto.includes('gemini/gemini-4-neon') && !lowAuto.includes('gemini/gemini-3.1-pro-preview'), 'Fast: Gemini 4 Neon a 3.1 Pro nepatří do tierKeys(low)');
 
-  // Sjednocené modely: GLM 5.4 před GLM 5.3, Claude Opus 5.6 s tečkou v názvu.
+  // Sjednocené modely + tiery: GLM 5.4 musí být vždy nad 120B modely (Nemotron 3.5 Super VL 120B, GPT-OSS 120B) a Claude Opus 5.6 i s tools:null nad nimi.
+  assert.equal(tiers.classify(mk('nvidia', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 262144)), 'high', '120B-A12B Super VL patří do High, ne Max');
+  const glm54 = 'aihubmix/coding-glm-5.4-free', super120 = 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b', oss120 = 'ovh/gpt-oss-120b';
+  for (const tid of ['max', 'high', 'mid']) {
+    const keys = tiers.order(tid, catalog, settings, reg).map((m) => m.key);
+    assert.ok(keys.indexOf(glm54) >= 0 && keys.indexOf(glm54) < keys.indexOf(super120), `Tier ${tid}: GLM 5.4 musí být před Nemotron 120B`);
+    assert.ok(keys.indexOf(glm54) < keys.indexOf(oss120), `Tier ${tid}: GLM 5.4 musí být před GPT-OSS 120B`);
+  }
+  const opusNullTools = { key: 'venus/claude-opus-5-6', provider: 'venus', providerName: 'Venus', id: 'claude-opus-5-6', usable: true, tools: null, context: 200000 };
+  assert.ok(scoreModel(opusNullTools) > scoreModel(mk('nvidia', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 262144)), 'Claude Opus 5.6 (tools:null) nad 120B Super VL');
   const united = tiers.uniteModels(catalog, settings, reg);
   const uIdx = (slug) => united.findIndex((u) => u.slug === slug);
   assert.ok(uIdx('glm-5-4') < uIdx('glm-5-3'), 'Sjednocené modely: GLM 5.4 před GLM 5.3');
+  assert.ok(uIdx('glm-5-4') < uIdx('nemotron-3-5-super-vl'), 'Sjednocené modely: GLM 5.4 před Nemotron 3.5 Super VL 120B');
+  assert.ok(uIdx('glm-5-4') < uIdx('gpt-oss-120b'), 'Sjednocené modely: GLM 5.4 před GPT-OSS 120B');
   assert.equal(united.find((u) => u.slug === 'claude-opus-5-6')?.title, 'Claude Opus 5.6');
 }
 

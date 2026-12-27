@@ -88,7 +88,7 @@ Pořadí kroků:
 
 1. Projde `registry.providers()`. Přeskočí se, když je `id` v `SKIP` (`horde`, `omniroute`), není `enabled` nebo nemá žádný model s `usable` (`src/omniroute.js:633` «if (SKIP.has(id) || !prov.enabled»).
 2. Když je `id` v `NATIVE` a poskytovatel má klíč, je to nativní poskytovatel s prefixem `NATIVE[id]` (`src/omniroute.js:634` «if (NATIVE[id] && prov.key) {»). Bez klíče jde cestou vlastního uzlu.
-3. Jinak adresa chatu `chatUrlOf(p, key)` = `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `<baseUrl>/chat/completions` (`src/providers.js:1052` «return p.chatUrl || `${p.baseUrl}/chat/completions`;»). Výjimka nebo prázdná adresa = přeskočit.
+3. Jinak adresa chatu `chatUrlOf(p, key)` = `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `<baseUrl>/chat/completions` (`src/providers.js:1070` «return p.chatUrl || `${p.baseUrl}/chat/completions`;»). Výjimka nebo prázdná adresa = přeskočit.
 4. Protokol: `anthropic-compatible`, když `p.protocol === 'anthropic'`, nebo je poskytovatel `custom`, má `usable` model s `claude` v id (bez ohledu na velikost) a sonda uspěje (`src/omniroute.js:642` «const useAnthropic = prov.p.protocol === 'anthropic'»). Sonda: `POST <base>/messages` s tělem `{}`, hlavička `content-type: application/json`, timeout 3000 ms, úspěch = stav 401 nebo 403; výsledek se pamatuje pro adresu do konce běhu (`src/omniroute.js:207` «ok = r.status === 401 || r.status === 403;»).
 5. `splitChatUrl`: cesta končící `/chat/completions` (volitelně `/`) → `baseUrl` = origin + zbytek, `chatPath = ''`; jinak `baseUrl` = origin, `chatPath` = celá cesta (`src/omniroute.js:183` «function splitChatUrl(url) {»). `splitAnthropicBase`: z cesty se odstraní koncové `/chat/completions`, `/messages` nebo `/models` a lomítka; prázdný zbytek = `/v1`; `chatPath = '/messages'` (`src/omniroute.js:188` «function splitAnthropicBase(url) {»).
 6. Uzel: `{type, name: 'czek-ai · <jméno>', prefix: 'z-<id>', baseUrl, chatPath, customHeaders}`, u `openai-compatible` navíc `apiType: 'chat'`, u `anthropic-compatible` bez `apiType` a s náhradním `openai-compatible` (`fallbackNode`). `customHeaders` = `p.headers('')` bez `authorization`, `x-api-key`, `api-key`; prázdné = `null` (`src/omniroute.js:214` «function extraHeaders(prov) {»).
@@ -114,7 +114,7 @@ Chyby z `POST`/`PUT` uzlů (bez náhrady) a připojení nejsou zachyceny a ukon�
 
 Zdroj: `classify` v `src/tiers.js:96-104`. Pořadí kroků:
 
-1. Změřený model jde do `max`, kromě lehkých variant podle `SMALL_PROVEN_RE` (`src/tiers.js:103` «if (isProven(m.id) && !SMALL_PROVEN_RE.test»). Varianty GPT-5 mini a nano včetně desetinných verzí spadají do `low`.
+1. Změřený model jde do `max`, kromě lehkých variant podle `SMALL_PROVEN_RE` (`src/tiers.js:106` «if (isProven(m.id) && !SMALL_PROVEN_RE.test»). Varianty GPT-5 mini a nano včetně desetinných verzí spadají do `low`.
 2. Text `"<heuristicId> <name>"` v malých písmenech se postupně testuje proti `RULES` (první shoda vyhrává, `src/tiers.js:100`).
 3. Jinak velikost z názvu `sizeB` (`src/tiers.js:84`, regulár `(?<![a-z\d.])(\d+(?:\.\d+)?)b(?![a-z])`): `>= 200` → `max`, `>= 60` → `high`, `>= 14` → `mid`, jinak `low` (`src/tiers.js:102`).
 4. Jinak `mid` (`src/tiers.js:103`).
@@ -187,17 +187,17 @@ První pravidlo zařadí `flash-lite` do `low`, i když má v názvu `pro`. Samo
 | unlimited | Reserve | max | `src/tiers.js:13` «{ id: 'unlimited', name: 'Reserve'» |
 | unfiltered | Unfiltered | (žádný) | `src/tiers.js:14` «{ id: 'unfiltered', name: 'Unfiltered'» |
 
-`tierDefs(settings)` (`src/tiers.js:112` «function tierDefs(settings) {»): vestavěné definice s uživatelovými `models` (jen pole, jinak `null`), `fallback` (platí, je-li klíč `fallback` přítomen) a `context` (→ `contextOverride`), `desc` z i18n `tier.<id>`; pak vlastní (`custom: true` a id mimo vestavěná): jméno max 40 znaků, `models` pole nebo `[]`, `fallback` nebo `null`.
+`tierDefs(settings)` (`src/tiers.js:113` «function tierDefs(settings) {»): vestavěné definice s uživatelovými `models` (jen pole, jinak `null`), `fallback` (platí, je-li klíč `fallback` přítomen) a `context` (→ `contextOverride`), `desc` z i18n `tier.<id>`; pak vlastní (`custom: true` a id mimo vestavěná): jméno max 40 znaků, `models` pole nebo `[]`, `fallback` nebo `null`.
 
-`activeTiers` (`src/tiers.js:127` «function activeTiers(settings) {»): množina id v pořadí vložení `max`, `high`, `low`, pak tierlisty s `active === true`, pak vlastní a pak ručně upravené (`models` nebo `contextOverride`), pak všechny. Vezme se prvních 5 (`src/tiers.js:133` «const active = new Set([...selected].slice(0, 5));») a vrátí se v pořadí `tierDefs`. Bez nastavení je tedy aktivních `max`, `high`, `mid`, `low`, `unlimited`; `unfiltered` aktivní není.
+`activeTiers` (`src/tiers.js:128` «function activeTiers(settings) {»): množina id v pořadí vložení `max`, `high`, `low`, pak tierlisty s `active === true`, pak vlastní a pak ručně upravené (`models` nebo `contextOverride`), pak všechny. Vezme se prvních 5 (`src/tiers.js:134` «const active = new Set([...selected].slice(0, 5));») a vrátí se v pořadí `tierDefs`. Bez nastavení je tedy aktivních `max`, `high`, `mid`, `low`, `unlimited`; `unfiltered` aktivní není.
 
-`sanitize` (ukládání z UI, `src/tiers.js:273` «function sanitize(input) {»): id musí odpovídat `^[a-z0-9-]{1,40}$`; `active` jen `true`; vlastní dostane `name` (oříznuté, max 40, výchozí `Vlastní`); `models` = unikátní řetězce kratší než 300 znaků, max 200; `fallback` řetězec různý od vlastního id, jinak `null`; `context` celé číslo 4000–2000000, jinak se neuloží.
+`sanitize` (ukládání z UI, `src/tiers.js:276` «function sanitize(input) {»): id musí odpovídat `^[a-z0-9-]{1,40}$`; `active` jen `true`; vlastní dostane `name` (oříznuté, max 40, výchozí `Vlastní`); `models` = unikátní řetězce kratší než 300 znaků, max 200; `fallback` řetězec různý od vlastního id, jinak `null`; `context` celé číslo 4000–2000000, jinak se neuloží.
 
 ### Ruční a automatický seznam
 
-`tierKeys(def, models, registry)` (`src/tiers.js:201` «function tierKeys(def, models, registry) {»): je-li `def.models`, vrátí kopii. Jinak `autoKeys`. U `high` a `mid` se pak první klíč modelu `freellmapi` splňujícího `gatewayFits` (u `mid` i `knownContext >= 128000`) přesune na začátek, když už tam není a dosavadní první klíč není v oblíbených (`src/tiers.js:211` «if (i > 0 && !favorites.includes(keys[0]))»).
+`tierKeys(def, models, registry)` (`src/tiers.js:204` «function tierKeys(def, models, registry) {»): je-li `def.models`, vrátí kopii. Jinak `autoKeys`. U `high` a `mid` se pak první klíč modelu `freellmapi` splňujícího `gatewayFits` (u `mid` i `knownContext >= 128000`) přesune na začátek, když už tam není a dosavadní první klíč není v oblíbených (`src/tiers.js:214` «if (i > 0 && !favorites.includes(keys[0]))»).
 
-`autoKeys` (`src/tiers.js:163` «function autoKeys(def, models, registry) {»); všechny varianty řadí `registry.autoOrder` (oddíl 4):
+`autoKeys` (`src/tiers.js:164` «function autoKeys(def, models, registry) {»); všechny varianty řadí `registry.autoOrder` (oddíl 4):
 - `unfiltered`: `autoOrder(models, true)`.
 - `unlimited`: modely `isUnlimited` (`unlimited === true`, nebo `zai` s `flash` v id), `freellmapi` nebo `local`.
 - `max` obsahuje nejdřív modely klasifikované jako `max`. Následují explicitní zálohy a další vhodné modely ověřené na dovednostech.
@@ -210,7 +210,7 @@ První pravidlo zařadí `flash-lite` do `low`, i když má v názvu `pro`. Samo
 
 `order(id, models, settings, registry)` (`src/tiers.js:194-231`):
 
-1. Projde řetěz `id → fallback → …` (`src/tiers.js:220` «function order(id, models, settings, registry) {») (cykly ošetřeny `seenTier`). Z každého tierlistu vezme `tierKeys` a přidá jen modely, které jsou v `models` s `usable`, a jen jednou (`seenModel`) (`src/tiers.js:200-208`).
+1. Projde řetěz `id → fallback → …` (`src/tiers.js:223` «function order(id, models, settings, registry) {») (cykly ošetřeny `seenTier`). Z každého tierlistu vezme `tierKeys` a přidá jen modely, které jsou v `models` s `usable`, a jen jednou (`seenModel`) (`src/tiers.js:200-208`).
 2. Po řetězu se přidá tierlist `unlimited` (pokud není v řetězu a `id` není `unfiltered`), jako poslední záloha (`src/tiers.js:210-216`).
 3. Ruční pořadí, seznam do 60 modelů a seznam se všemi poskytovateli zastoupenými v první šedesátce se vracejí beze změny.
 4. Když má seznam přes 60 modelů a některý poskytovatel by se do první šedesátky nevešel, dostane každý poskytovatel v prvním průchodu nejvýš 8 míst (`CAP = 8`) v zachovaném pořadí tierů a jeho další modely přejdou za konec, takže jeden poskytovatel s desítkami modelů nevytlačí ostatní, ale záložní tiery nepředskočí silné modely hlavního tieru.
@@ -244,7 +244,7 @@ const CLAUDE_55_PLUS_RE = /claude[-_](?:(?:opus|sonnet|haiku|fable|mythos)[-_])?
 
 ### Volba tieru pro `auto` mimo combo (`routeAuto`)
 
-Používá ji záložní proxy (`src/proxy.js:647` «tiers.routeAuto(messages, tools, estTok)»), závod a vlastní agent; combo `zdarma-auto` ji nepoužívá. Podle textu poslední zprávy `user` (`src/tiers.js:140` «function routeAuto(messages, tools, tokens) {»), v tomto pořadí: systémová zpráva s `# czek-ai preset: (Reverse engineering|Zpětná analýza)` → `mid`; `tokens >= 48000` nebo `reverse engineering|zpětn[áéou]+ analýz|datov[éý] tok|trace the (?:flow|call)|architecture of` → `mid`; `debug|bugfix|refactor|failing tests?|npm test|oprav (?:chybu|test)|implementuj` → `high`; bez nástrojů, `tokens < 4000` a začátek `přelož|translate|summarize|shrň|title for` + mezera → `low`; jinak `max`. Výrazy mají příznak `i`.
+Používá ji záložní proxy (`src/proxy.js:647` «tiers.routeAuto(messages, tools, estTok)»), závod a vlastní agent; combo `zdarma-auto` ji nepoužívá. Podle textu poslední zprávy `user` (`src/tiers.js:141` «function routeAuto(messages, tools, tokens) {»), v tomto pořadí: systémová zpráva s `# czek-ai preset: (Reverse engineering|Zpětná analýza)` → `mid`; `tokens >= 48000` nebo `reverse engineering|zpětn[áéou]+ analýz|datov[éý] tok|trace the (?:flow|call)|architecture of` → `mid`; `debug|bugfix|refactor|failing tests?|npm test|oprav (?:chybu|test)|implementuj` → `high`; bez nástrojů, `tokens < 4000` a začátek `přelož|translate|summarize|shrň|title for` + mezera → `low`; jinak `max`. Výrazy mají příznak `i`.
 
 ## 4. Pořadí modelů: váhy a řazení
 
@@ -254,15 +254,15 @@ Používá ji záložní proxy (`src/proxy.js:647` «tiers.routeAuto(messages, t
 
 | podmínka | přírůstek | kotva |
 |---|---|---|
-| `tools === true` / `tools === false` | +20 / −40 | `src/providers.js:1017` «if (m.tools === true) s += 20;» |
-| odhad podle rodiny | −8 až +31 | `src/providers.js:1015` «const rawId = String(m.id» |
-| specializace na kód | až +2 | `src/providers.js:1037` «if (/coder|devstral|kimi» |
-| verze modelu | až +10 | `src/providers.js:1038` «s += versionBonus(rawId);» |
-| velikost, u MoE geometrický průměr celkové a aktivní | až +7,5 | `src/providers.js:1040` «s += Math.min(7.5, Math.log2(» |
-| `m.context` | +min(4, log2(context/32000 + 1) × 2) | `src/providers.js:1041` «if (m.context) s += Math.min(4,» |
-| `PROVEN.test(m.id)` | +15 | `src/providers.js:1042` «if (PROVEN.test(m.id)) s += 15;» |
-| `m.local` | −10 | `src/providers.js:1044` «if (m.local) s -= 10;» |
-| `m.eta != null` | +min(5, workers nebo 1) − min(25, eta/10) | `src/providers.js:1045` «if (m.eta != null)» |
+| `tools === true` / `tools === false` | +3 / −40 | `src/providers.js:1019` «if (m.tools === true) s += 3;» |
+| odhad podle rodiny | 6 až 96 (neznámý fallback podle velikosti až 54, jinak 28) | `src/providers.js:1017` «const rawId = String(m.id» |
+| specializace na kód | +1,5 | `src/providers.js:1057` «if (/coder|devstral|kimi» |
+| verze modelu | až +6 | `src/providers.js:1058` «s += versionBonus(rawId);» |
+| velikost (jen neznámé rodiny, u MoE geometrický průměr) | až 54 | `src/providers.js:1054` «base = eb != null ? Math.min(54, Math.log2(» |
+| `m.context` | +min(2, log2(context/32000 + 1)) | `src/providers.js:1059` «if (m.context) s += Math.min(2,» |
+| `PROVEN.test(m.id)` | +15 | `src/providers.js:1060` «if (PROVEN.test(m.id)) s += 15;» |
+| `m.local` | −10 | `src/providers.js:1062` «if (m.local) s -= 10;» |
+| `m.eta != null` | +min(5, workers nebo 1) − min(25, eta/10) | `src/providers.js:1063` «if (m.eta != null)» |
 
 Při méně než polovině úspěšných samostatných běhů z alespoň tří pokusů odečte `PROVEN.weak` 12 bodů. Výsledek bez měření zůstává odhadem. Do přehledu v Kontextu a do nabídky modelů se pořadí načítá z `tierSnapshot`. Vyhledávání zachová relevanci výsledků OpenCode.
 
@@ -273,8 +273,8 @@ Při méně než polovině úspěšných samostatných běhů z alespoň tří p
 1. `usable` = modely `usable` a `tools !== false`; pro `unfiltered` modely `usable` a `isUncensored` (nástroje nerozhodují).
 2. `favs` = modely z `settings.favorites` v pořadí oblíbených.
 3. Zbytek: `tail` = poskytovatelé `huggingface` a `groq` (`src/agent.js:7` «const TAIL_PROVIDERS = new Set(») podle `scoreModel`; `main` = ostatní.
-4. Silné ověřené modely vede `PROVEN.rank`. Za nimi následují preferované rodiny a zbytek podle skóre včetně měřených lehkých variant.
-5. Poskytovatelé se střídají uvnitř skupin. U preferovaných rodin se zachovávají pásma po osmi bodech a pořadí rodin. U ostatních modelů kromě ověřeného čela mají pásma sedm bodů.
+4. Jednotné řazení `rankScore = scoreModel + prefBoost` (`preferFamilies` přidává zdravým modelům +12,5 / +7 / +1; slabým podle `PROVEN.weak` nic). Každá další kopie téhož sjednoceného modelu u jiného poskytovatele má rozestup −6 bodů, aby čelo nezaplnily kopie téhož modelu.
+5. Uvnitř šestibodových pásem se nejdřív vystřídají různé modely napříč poskytovateli a potom jejich záložní kopie.
 6. FreeLLMAPI má mezi srovnatelnými kandidáty přednost. Potřebuje podporu nástrojů a alespoň stejnou třídu. Před měřeného vítěze smí jen jiný ověřený model. Při závěrečné úpravě pořadí v Contextu se kontroluje i pásmo kontextu.
 7. Výsledek `[...favs, ...ranked]`.
 
@@ -286,7 +286,7 @@ const UNCENSORED = /uncensor|abliterat|heretic|unfilter|unrestrict|unaligned|dol
 
 ### Sjednocení modelů (`uniteModels`)
 
-`canonicalModel(m)` (`src/tiers.js:367` «function canonicalModel(m) {»): `raw` = id, `base` = `raw` bez koncového `:free` a pak `-free`. První pravidlo `SPECIAL_MODELS`, kterému odpovídá `raw` nebo `base`, určí `[slug, název]`:
+`canonicalModel(m)` (`src/tiers.js:370` «function canonicalModel(m) {»): `raw` = id, `base` = `raw` bez koncového `:free` a pak `-free`. První pravidlo `SPECIAL_MODELS`, kterému odpovídá `raw` nebo `base`, určí `[slug, název]`:
 
 ```js
 const SPECIAL_MODELS = [
@@ -348,7 +348,7 @@ const SPECIAL_MODELS = [
 ];
 ```
 
-Jinak se vezme část `base` za posledním `/` a postupně se nahradí (`src/tiers.js:373` «let s = base.split('/').pop() || raw;»):
+Jinak se vezme část `base` za posledním `/` a postupně se nahradí (`src/tiers.js:376` «let s = base.split('/').pop() || raw;»):
 
 ```js
   s = s.replace(/^(meta|nvidia)-/i, '')
@@ -366,9 +366,9 @@ Jinak se vezme část `base` za posledním `/` a postupně se nahradí (`src/tie
 
 `RESERVED_SLUGS` = id vestavěných tierlistů, `auto`, `auto-unfiltered`.
 
-`uniteModels(models, settings, registry)` (`src/tiers.js:393` «function uniteModels(models, settings = {}, registry = null)»):
+`uniteModels(models, settings, registry)` (`src/tiers.js:396` «function uniteModels(models, settings = {}, registry = null)»):
 - Vynechá modely bez id a poskytovatele `horde`. Skupina podle slugu; zvlášť mapa `usable` a `locked` po poskytovatelích.
-- U jednoho poskytovatele se varianta nahradí pozdější, když má `tools === true` a dosavadní ne, nebo má vyšší `scoreModel` (`src/tiers.js:411` «if (!prev || (m.tools === true && prev.tools !== true)»).
+- U jednoho poskytovatele se varianta nahradí pozdější, když má `tools === true` a dosavadní ne, nebo má vyšší `scoreModel` (`src/tiers.js:414` «if (!prev || (m.tools === true && prev.tools !== true)»).
 - `usable` se řadí sestupně podle `rankMember` = oblíbený +1000, `tools === true` +30, plus `scoreModel`; `locked` = poskytovatelé bez použitelné varianty, podle `scoreModel`.
 - `strength` = `classify({id: id prvního člena, name: název}, "<slug> <id>")`; `rawContext` = největší `knownContext` ve skupině, jinak 32 000; `context` = `max(16000, min(strop, rawContext))`.
 - `familyRank` = `registry.familyRank({id: slug, name: název})`; `score` = nejvyšší `scoreModel` (usable i locked) + 2 × počet usable.
@@ -719,8 +719,8 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | maxLen Gemini | 65 536 | tokenů | výstup nativního Gemini | `src/omniroute.js:90` «provider === 'gemini' ? 65536 : 16384» |
 | maxLen ostatní | 16 384 | tokenů | výstup ostatních nativních modelů | `src/omniroute.js:90` «provider === 'gemini' ? 65536 : 16384» |
 | strop combo tierlistu | 60 | modelů | strop combo tierlistu | `src/omniroute.js:832` «const base = picked.slice(0, 60);» |
-| strop poskytovatele při přeplnění | 8 | modelů | nejvýš tolik modelů jednoho poskytovatele v prvním průchodu při >60 modelech | `src/tiers.js:250` «const CAP = 8;» |
-| aktivních tierlistů | 5 | tierlistů | strop aktivních tierlistů | `src/tiers.js:133` «const active = new Set([...selected].slice(0, 5));» |
+| strop poskytovatele při přeplnění | 8 | modelů | nejvýš tolik modelů jednoho poskytovatele v prvním průchodu při >60 modelech | `src/tiers.js:253` «const CAP = 8;» |
+| aktivních tierlistů | 5 | tierlistů | strop aktivních tierlistů | `src/tiers.js:134` «const active = new Set([...selected].slice(0, 5));» |
 | BAND | 0,12 | podíl | šířka skupiny v oboru (rovnocenné modely) | `src/modelSkills.js:11` «const BAND = 0.12;» |
 | MIN_BEST | 0,2 | podíl | nejlepší v oboru musí aspoň tolik, jinak se obor nepoužije | `src/modelSkills.js:12` «const MIN_BEST = 0.2;» |
 | UNKNOWN | 0,8 | podíl | skóre neměřeného modelu v oboru | `src/modelSkills.js:13` «const UNKNOWN = 0.8;» |

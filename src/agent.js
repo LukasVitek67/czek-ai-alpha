@@ -198,15 +198,25 @@ class ModelRegistry {
       ? models.filter((m) => m.usable && this.isUncensored(m))
       : models.filter((m) => m.usable && m.tools !== false);
     const favs = fav.map((k) => usable.find((m) => m.key === k)).filter(Boolean);
-    // prokládání podle poskytovatele uvnitř srovnatelných kvalitativních pásem: limit jednoho poskytovatele nezastaví
-    // celé čelo, ale první slabý model jiného poskytovatele (8B, nano) nepředskočí silnější modely o třídu výš.
+    // prokládání podle poskytovatele i unikátního modelu uvnitř srovnatelných kvalitativních pásem:
+    // v čele se nejprve vystřídají různé špičkové modely od různých poskytovatelů, až pak další kopie téhož modelu;
+    // slabší model jiného poskytovatele (120B, 8B, nano) nikdy nepředskočí silnější vlajkový model o třídu výš.
     const interleave = (list, bandOf = null) => {
       if (!bandOf) {
-        const byProv = new Map();
-        for (const m of list) { if (!byProv.has(m.provider)) byProv.set(m.provider, []); byProv.get(m.provider).push(m); }
-        const queues = [...byProv.values()]; const out = [];
-        while (queues.some((q) => q.length)) for (const q of queues) if (q.length) out.push(q.shift());
-        return out;
+        const primary = [], mirrors = [], seenSlug = new Set();
+        for (const m of list) {
+          const slug = tiers.canonicalModel(m).slug || m.id;
+          if (!seenSlug.has(slug)) { seenSlug.add(slug); primary.push(m); }
+          else mirrors.push(m);
+        }
+        const spread = (arr) => {
+          const byProv = new Map();
+          for (const m of arr) { if (!byProv.has(m.provider)) byProv.set(m.provider, []); byProv.get(m.provider).push(m); }
+          const queues = [...byProv.values()]; const out = [];
+          while (queues.some((q) => q.length)) for (const q of queues) if (q.length) out.push(q.shift());
+          return out;
+        };
+        return [...spread(primary), ...spread(mirrors)];
       }
       const bands = new Map();
       for (const m of list) { const b = bandOf(m); if (!bands.has(b)) bands.set(b, []); bands.get(b).push(m); }
@@ -214,27 +224,37 @@ class ModelRegistry {
       for (const group of bands.values()) out.push(...interleave(group));
       return out;
     };
-    // 1) změřené na skutečné úloze (PROVEN v providers.js — plnohodnotné modely před malými lite/A3B zálohami),
-    // 2) preferované rodiny, 3) zbytek podle skóre po kvalitativních pásmech.
-    // 4) úplně na konec poskytovatelé, kteří na free účtu kroky agenta neutáhnou (TAIL_PROVIDERS): jako záloha zůstávají.
-    const smallProven = (m) => tiers.SMALL_PROVEN_RE.test(m.id);
+    // Jednotné řazení podle skutečné síly modelu (scoreModel už zahrnuje +15 za PROVEN a -12 za slabé výsledky).
+    // Preferované rodiny (preferFamilies) dávají zdravým modelům v rámci stejné třídy mírnou přednost (+12 / +6 / +1),
+    // ale nikdy nevytvoří zeď, která by postavila selhávající nebo slabý model před silnou vlajkovou loď.
+    const isWeak = (m) => typeof PROVEN.weak === 'function' && PROVEN.weak(m.id);
+    const prefBoost = (m) => {
+      if (isWeak(m)) return 0;
+      const r = this.familyRank(m);
+      return r < 0 ? 0 : r === 0 ? 12.5 : r === 1 ? 7 : Math.max(0.5, 1 - (r - 2) * 0.25);
+    };
+    const rankScore = (m) => scoreModel(m) + prefBoost(m);
     const left = usable.filter((m) => !fav.includes(m.key));
-    const tail = left.filter((m) => TAIL_PROVIDERS.has(m.provider)).sort((a, b) => scoreModel(b) - scoreModel(a));
+    const tail = left.filter((m) => TAIL_PROVIDERS.has(m.provider)).sort((a, b) => rankScore(b) - rankScore(a));
+    // Další kopie téhož modelu u jiných poskytovatelů dostanou rozestup (-6 za každou další kopii),
+    // takže první místa tieru nezaplní 4× týž model, ale záložní poskytovatelé zůstanou blízko nahoře.
+    const spreadCopies = (list) => {
+      const sorted = list.slice().sort((a, b) => rankScore(b) - rankScore(a) || PROVEN.rank(a.id) - PROVEN.rank(b.id));
+      const seen = new Map();
+      const eff = new Map();
+      for (const m of sorted) {
+        const slug = tiers.canonicalModel(m).slug || m.id;
+        const idx = seen.get(slug) || 0;
+        seen.set(slug, idx + 1);
+        eff.set(m, rankScore(m) - idx * 6);
+      }
+      sorted.sort((a, b) => eff.get(b) - eff.get(a) || PROVEN.rank(a.id) - PROVEN.rank(b.id));
+      return interleave(sorted, (m) => Math.floor(eff.get(m) / 6));
+    };
     const main = left.filter((m) => !tail.includes(m));
-    const provenFull = main.filter((m) => PROVEN.test(m.id) && !smallProven(m))
-      .sort((a, b) => PROVEN.rank(a.id) - PROVEN.rank(b.id) || scoreModel(b) - scoreModel(a));
-    const pref = main.filter((m) => !PROVEN.test(m.id) && this.familyRank(m) >= 0)
-      .sort((a, b) => this.familyRank(a) - this.familyRank(b) || scoreModel(b) - scoreModel(a));
-    // I menší ověřené modely dostanou body za výsledky. Nepatří automaticky až za poslední neznámý model.
-    const reserved = new Set([...provenFull, ...pref]);
-    const rest = main.filter((m) => !reserved.has(m)).sort((a, b) => scoreModel(b) - scoreModel(a));
-    const scoreBand = (m) => Math.floor(scoreModel(m) / 7);
-    const prefBand = (m) => `${this.familyRank(m)}:${Math.floor(scoreModel(m) / 8)}`;
     const ranked = [
-      ...interleave(provenFull),
-      ...interleave(pref, prefBand),
-      ...interleave(rest, scoreBand),
-      ...interleave(tail, scoreBand),
+      ...spreadCopies(main),
+      ...spreadCopies(tail),
     ];
     // Give one ready tool model a slot in the first race. Never override favorites.
     if (!unfiltered && !favs.some(m => m.provider === 'freellmapi')) {

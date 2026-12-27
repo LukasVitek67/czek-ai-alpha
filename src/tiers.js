@@ -21,18 +21,18 @@ const MAX_RESERVES = new Set(['gemini/gemini-3.1-flash-lite']);
 const RULES = [
   // …270m = miliony parametrů (gemma3-270m), laguna-xs = extra small
   ['low', /flash-lite|nano|tiny|instant|ministral|gemma-?3n|-1b\b|-3b\b|phi-4-mini|gpt-4\.1-nano|gpt-5-nano|(?<![a-z\d.])\d{2,3}m\b|-xs\b/],
-  ['high', /glm[-_.]?[0-9.]+v?-flash/], // GLM Flash = menší varianty
-  // Modely změřené na úlohách agenta už tu ruční pravidla nemají (dřív glyph-cluster, beam, ERNIE,
-  // particle-1): o tieru Max rozhoduje měření (src/evidence.js, classify níž), které vyprší po 45 dnech.
-  ['max', /mimo[-_.]v2\.[6-9][-_.]pro|deepseek[-_.]?(v3|v4|r1(?!-distill)|chat|r1t)|kimi[-_]?k[23]|glm[-_.]?(4\.5(?!-air)|4\.6|4\.7|5)|qwen-?4[-_.]?(max|plus|pro|coder)(?!.*a[1-4]b)|qwen-?3\.[78][-_.]?(2\.4t|max|plus|pro|coder)|qwen-?3?-?coder.*480|qwen-?3-?coder(?!.*(30b|14b|7b|flash))|235b|253b|397b|405b|480b|671b|gpt-oss-120b|gemini-(?:4|neon|carbon|hydrogen|helium)(?!.*lite)|gemini-(2\.5|3)(\.\d)?-pro|gemini-3\.[6-9]-flash(?!-lite)|mistral-large|devstral-(medium|large)|magistral-medium|nemotron.*ultra|minimax[-_]?m(?:[12]|3(?![-_a-z0-9.]*flash))|grok-(3|4)(?!-mini)|claude|big-pickle|\bgpt-5(?!-(mini|nano))|\bgpt-4\.1(?!-(mini|nano))|\bgpt-4o(?!-mini)|\bo3(?!-mini)\b|\bo4(?!-mini)\b/],
+  ['high', /glm[-_.]?[0-9.]+v?-flash|claude[-_]?haiku/], // GLM Flash a Claude Haiku = menší/rychlejší varianty
+  // Modely změřené na úlohách agenta už tu ruční pravidla nemají (dřív glyph-cluster, beam):
+  // neznámé ověřené modely povýší classify níž, ale výslovná pravidla (120B Super, Flash, malé modely) zůstávají ve svém tieru.
+  ['max', /mimo[-_.]v2\.[6-9][-_.]pro|deepseek[-_.]?(v3|v4|r1(?!-distill)|chat|r1t)|kimi[-_]?k[23]|glm[-_.]?(4\.5(?!-air)|4\.6|4\.7|5)|qwen-?4[-_.]?(max|plus|pro|coder)(?!.*a[1-4]b)|qwen-?3\.[78][-_.]?(2\.4t|max|plus|pro|coder)|qwen-?3?-?coder.*480|qwen-?3-?coder(?!.*(30b|14b|7b|flash))|235b|253b|397b|405b|480b|671b|gpt-oss-120b|gemini-(?:4|neon|carbon|hydrogen|helium)(?!.*lite)|gemini-(2\.5|3)(\.\d)?-pro|gemini-3(?:\.[6-9])?-flash(?!-lite)|mistral-large|devstral-(medium|large)|magistral-medium|nemotron.*ultra|minimax[-_]?m(?:[12]|3(?![-_a-z0-9.]*flash))|grok-(3|4)(?!-mini)|claude|big-pickle|\bgpt-5(?!-(mini|nano))|\bgpt-4\.1(?!-(mini|nano))|\bgpt-4o(?!-mini)|\bo3(?!-mini)\b|\bo4(?!-mini)\b/],
   // Jednociferné miliardy (llama-3.1-8b, qwen2.5-coder-7b) jsou malé i ze starší generace – před pravidlem níž.
   // Ne „a3b“: to je aktivní část velkého MoE (qwen3-30b-a3b).
   ['low', /(?<![a-z\d.])[1-9](\.\d)?b\b/],
   // Starší generace / ne-agentní modely: velké, ale v agentní práci (nástroje, víc kroků) slabé.
   // Podle usage.json uživatele 7. 11. 2026 nesly nejvíc skutečné práce v High (Llama 3.3 70B 39×,
   // Codestral 23×) – OVH je píše „Meta-Llama-3_3-70B“, takže dřív propadly do High podle velikosti.
-  ['mid', /llama[-_]?3|llama-?4-(scout|maverick)|\bscout\b|maverick|qwen-?2(\.5)?[-_]|qwen2\b|mixtral|codestral|distill-llama|hermes-[34]-/],
-  ['high', /glm-4\.5-air|qwen-?4[-_.]?(?:flash|35b)|qwen-?3\.[5-8][-_.]?(?:flash|35b)|qwen-?3-32b|qwen-?3-30b|coder.*30b|devstral|gemini-(2\.5|3)(\.\d)?-flash|mistral-medium|command-a|gpt-4\.1-mini|gpt-5-mini|o3-mini|o4-mini|grok-3-mini|nemotron.*super|nemotron[-_.]?3\.5[-_.]?lightning|minimax[-_]?m3|mimo[-_.]v2\.[6-9][-_.]flash/],
+  ['mid', /llama[-_]?3|llama-?4-(scout|maverick)|\bscout\b|maverick|qwen-?2(\.5)?[-_]|qwen2\b|mixtral|codestral|distill-llama|hermes-[34]-|flint|beam-contributor/],
+  ['high', /glm-4\.5-air|qwen-?4[-_.]?(?:flash|35b)|qwen-?3\.[5-8][-_.]?(?:flash|35b)|qwen-?3-32b|qwen-?3-30b|coder.*30b|devstral|gemini-(2\.5|3)(\.\d)?-flash|mistral-medium|command-a|gpt-4\.1-mini|gpt-5-mini|o3-mini|o4-mini|grok-3-mini|nemotron.*super|nemotron[-_.]?3\.5[-_.]?lightning|minimax[-_]?m3|mimo[-_.]v2\.[6-9][-_.]flash|hy4[-_.]?\d*[-_.]?flash|particle-1(?=$|[:/])|muse[-_.]?ember|tinsel-alpha|ernie-5/],
   ['mid', /gpt-oss-20b|openai-fast|gemma-?3-27b|gemma-?4|mistral-small|magistral-small|qwen.*14b|phi-4|gpt-4o-mini|nemotron-?3?[-_.]?(?:nano|omni)/],
   // [78]b jen jako samostatné číslo – dřív „7b“ chytalo i 27b (Qwen 3.6/3.8 27B padaly do Low)
   // „mini“ ne uvnitř slov gemini a minimax: Gemini 4 (Hydrogen, Carbon, Neon) do 26. 12. 2026 padalo do tieru Fast
@@ -99,10 +99,11 @@ const SMALL_PROVEN_RE = /flash-lite|\blite\b|nano|tiny|instant|ministral|(?<!ge)
 
 function classify(m, heuristicId = m.id) {
   const id = `${heuristicId} ${m.name || ''}`.toLowerCase();
-  // Group labels can guide heuristics, but only the actual ID has benchmark evidence.
-  if (isProven(m.id) && !SMALL_PROVEN_RE.test(String(m.id || ''))) return 'max';
   if (/\bgpt-5(?:\.\d+)?[-_](mini|nano)\b/i.test(m.id)) return 'low';
+  // Explicitní pravidla rodin mají přednost před obecným PROVEN povýšením (120B Super VL, Hy4 Flash, Particle 1 patří do High).
+  // Pouze neznámé ověřené stealth modely (glyph-cluster, beam-free), které nezachytilo žádné pravidlo, jdou do Max.
   for (const [tier, re] of RULES) if (re.test(id)) return tier;
+  if (isProven(m.id) && !SMALL_PROVEN_RE.test(String(m.id || ''))) return 'max';
   const s = sizeB(id);
   if (s != null) return s >= 200 ? 'max' : s >= 60 ? 'high' : s >= 14 ? 'mid' : 'low';
   return 'mid';
@@ -171,11 +172,13 @@ function autoKeys(def, models, registry) {
   }
   // Specializované seznamy se překrývají, order odstraní duplicity.
   if (def.id === 'high') {
-    // Napřed silné modely (Max/Code) ověřené na kódu a moderní kódovací specialisté, pak všechny Max/Code, až nakonec starší/malé zálohy.
+    // Napřed všechny plnohodnotné Max modely podle skutečné síly (scoreModel už zvýhodňuje PROVEN i coder/devstral),
+    // potom High specialisté (včetně 120B Super VL, GLM 5.3 Flash, Qwen 35B), až nakonec starší zálohy (Codestral).
     const strong = models.filter((m) => ['max', 'high'].includes(classify(m)));
-    const lead = strong.filter((m) => isProven(m.id) || require('./modelSkills').proven(m.id, 'code') || /coder|devstral|kimi-k2\.7-code/i.test(m.id));
+    const maxAll = strong.filter((m) => classify(m) === 'max');
+    const highAll = strong.filter((m) => classify(m) === 'high');
     const legacy = models.filter((m) => !strong.includes(m) && !isWeakEvidence(m.id) && (isProven(m.id) || (/coder|codestral|devstral|codegen/i.test(m.id) && !/starcoder|santacoder/i.test(m.id))));
-    return [...new Set([...registry.autoOrder(lead), ...registry.autoOrder(strong), ...registry.autoOrder(legacy)].map((m) => m.key))];
+    return [...new Set([...registry.autoOrder(maxAll), ...registry.autoOrder(highAll), ...registry.autoOrder(legacy)].map((m) => m.key))];
   }
   if (def.id === 'mid') {
     // Pásma reálné velikosti kontextu (~1M, 200k–512k, 128k–131k): rozdíl 131 072 vs 128 000 nesmí řadit 1.7B model před DeepSeek V4.1,

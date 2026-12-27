@@ -101,23 +101,31 @@ function initActive() {
   const TIER_PIN = { 'zdarma-max': 1, max: 1, 'zdarma-high': 2, high: 2, 'zdarma-mid': 3, mid: 3, 'zdarma-low': 4, low: 4, 'zdarma-unlimited': 5, unlimited: 5, 'zdarma-auto': 6, auto: 6, 'zdarma-unfiltered': 7, unfiltered: 7, 'auto/coding': 8, 'free-router': 9 };
   const fallbackPickerScore = (id) => {
     const s = String(id || '').toLowerCase();
-    let v = 30;
-    if (/claude[-_]opus[-_]?(?:4[._-][5-9]|[5-9])|gemini-(?:4-)?neon(?!.*lite)|\bgpt-5[._-][5-9](?!.*(?:mini|nano))/.test(s)) v = 96;
-    else if (/claude[-_]sonnet[-_]?(?:4[._-][5-9]|[5-9])|gemini-(?:4-)?carbon(?!.*lite)|\bgpt-5(?![.0-9]*[-_]?(?:mini|nano))|\bo[34](?![-_]?mini)\b/.test(s)) v = 92;
-    else if (/gemini-(?:4|argon|hydrogen)(?!.*(?:lite|helium))|gemini-3(?:\.\d+)?-pro|grok-4(?![-_]?mini)|claude[-_]fable/.test(s)) v = 88;
-    else if (/glm[-_.]?5[._-][4-9](?![-_.]?(?:flash|air))|deepseek[-_.]?v4(?:\.\d+)?(?:[-_.]pro)?(?!.*flash)|qwen-?3\.8[-_.]?(?:2\.4t|max|plus|pro|coder)|qwen-?4[-_.]?(?:max|plus|pro|coder)(?!.*a\d+b)/.test(s)) v = 84;
-    else if (/glm[-_.]?5[._-]3(?![-_.]?(?:flash|air))|kimi[-_]?k3|nemotron-3-ultra|mimo[-_.]v2[-_.][6-9][-_.]pro/.test(s)) v = 80;
-    else if (/deepseek[-_.]?v4(?:\.\d+)?[-_.]?flash|qwen-?3-?coder-?480|qwen3[-_.]5-397b|glm[-_.]?5(?![-_.]?.*flash)|minimax[-_]?m3(?!.*flash)|mistral-large-4/.test(s)) v = 74;
-    else if (/kimi[-_]?k2[-_.][5-9]|qwen3[-_.]235b|gemini-(?:4-)?helium|gemini-3[-_.][6-9]-flash(?!-lite)/.test(s)) v = 66;
-    else if (/gpt-oss-120b|deepseek[-_.]?(?:v3|r1)|devstral-(?:medium|large)|mistral-large/.test(s)) v = 58;
-    else if (/nemotron-3[-_.]5-super|nemotron-3-super-120b|glm[-_.]?5.*flash|mimo[-_.]v2[-_.][6-9][-_.]flash|minimax[-_]?m3.*flash|hy4[-_.]?\d*[-_.]?flash|particle-1|glyph-cluster|beam/.test(s)) v = 50;
-    else if (/gemini-2[-_.]5-flash(?!-lite)|qwen3[-_.][6-8]-(?:35b|27b)|big-pickle|command-a|claude[-_]?haiku/.test(s)) v = 42;
-    else if (/qwen4-35b|nemotron-3[-_.]5-lightning|gemini-3[-_.][5-9]-flash-lite|gemma-?4-?31b|llama-3[-_.]3-70b|glm[-_.]?4[-_.][5-7]/.test(s)) v = 34;
-    else if (/flash-lite|gemma-?4-?26b|gpt-oss-20b|codestral|nemotron.*(?:nano|omni)/.test(s)) v = 22;
-    else if (/ministral|inkling-2-mini|solar-mini|clef-flash|flint|iceman|muse-ember|laguna-xs|olala|1[-_.]7b|9b\b|8b\b/.test(s)) v = 8;
+    let v = 240;
+    if (/\bgpt-6(?:\.\d+)?[-_.]?astra/.test(s)) v = 550;
+    else if (/claude[-_]opus[-_]?5[._-]6/.test(s)) v = 535;
+    else if (/gemini-(?:4-)?carbon(?!.*lite)/.test(s)) v = 528;
+    else if (/gemini-(?:4-)?argon(?!.*lite)/.test(s)) v = 523;
+    else if (/gemini-(?:4-)?neon(?!.*lite)/.test(s)) v = 515;
+    else if (/claude[-_]fable[-_]?5|claude[-_]opus[-_]?(?:5|4[._-][6-9])/.test(s)) v = 505;
+    else if (/gemini-3(?:\.\d+)?-pro|gemini-3\.8-flash(?!-lite)/.test(s)) v = 499;
+    else if (/glm[-_.]?5[._-][4-9](?!.*(?:flash|air))/.test(s)) v = 494;
+    else if (/mimo[-_.]v2[-_.][6-9][-_.]pro/.test(s)) v = 491;
+    else if (/glm[-_.]?5[._-]3(?!.*(?:flash|air))|kimi[-_]?k3|\bgpt-5[._-][5-9](?!.*(?:terra|mini|nano))/.test(s)) v = 486;
+    else if (/qwen-?3\.8[-_.]?(?:2\.4t|max|plus|pro|coder)|deepseek[-_.]?v4(?:\.\d+)?(?:[-_.]pro)?(?!.*flash)/.test(s)) v = 482;
+    else if (/claude[-_]sonnet[-_]?5|gemini-(?:4-)?(?:hydrogen|helium)(?!.*lite)|gemini-3[-_.][67]-flash(?!-lite)/.test(s)) v = 477;
+    else if (/deepseek[-_.]?v4\.[1-9][-_.]?flash|glm[-_.]?5(?:\.\d+)?[-_.]?flash/.test(s)) v = 473;
+    else if (/\bgpt-5(?![.0-9]*[-_]?(?:mini|nano))|grok-4(?![-_]?mini)|glm[-_.]?5(?!.*flash)|minimax[-_]?m3(?!.*flash)/.test(s)) v = 462;
+    else if (/gemma-?4[-_:]?31b|qwen3[-_.]5-397b|mistral-large-4|qwen-?3-?coder-?480|kimi[-_]?k2/.test(s)) v = 448;
+    else if (/nemotron[-_.]?3[-_.]?ultra/.test(s)) v = 426;
+    else if (/deepseek[-_.]?(?:v3|r1)|gemini-2[-_.]5-pro|glm[-_.]?4[-_.][67](?!.*flash)|minimax[-_]?m2/.test(s)) v = 410;
+    else if (/gpt-oss-120b|nemotron-3[-_.]5-super|nemotron-3-super-120b|hy4[-_.]?\d*[-_.]?flash|particle-1|glyph-cluster|beam/.test(s)) v = 352;
+    else if (/qwen4-35b|nemotron-3[-_.]5-lightning|gemini-3[-_.][5-9]-flash-lite|llama-3[-_.]3-70b|glm[-_.]?4[-_.][5-7]/.test(s)) v = 305;
+    else if (/mimo[-_.]v2[-_.][6-9][-_.]flash|flash-lite|gpt-oss-20b|codestral|nemotron.*(?:nano|omni)/.test(s)) v = 245;
+    else if (/ministral|inkling-2-mini|solar-mini|clef-flash|flint|iceman|muse-ember|laguna-xs|olala|1[-_.]7b|9b\b|8b\b/.test(s)) v = 140;
     const ver = s.match(/(?:glm|gemini|qwen|deepseek[-_.]?v|kimi[-_.]?k|claude[-_](?:opus|sonnet|haiku|fable)|gpt)[-_.]?(\d+)(?:[._-](\d))?(?![\d]*b\b)/);
-    if (ver) v += Math.min(5, Number(ver[1]) * 0.6 + Number(ver[2] || 0) * 0.06);
-    if (/-turbo\b/.test(s)) v -= 0.2;
+    if (ver) v += Math.min(4, Number(ver[1]) * 0.5 + Number(ver[2] || 0) * 0.05);
+    if (/-turbo\b/.test(s)) v -= 0.15;
     return v;
   };
   // Solid drží aktivní položku podle původního pořadí dat. Přesuň zvýraznění jeho
@@ -181,7 +189,7 @@ function initActive() {
         const mid = (key.includes(':') ? key.slice(key.indexOf(':') + 1) : key).replace(/^united:/, '');
         const ranks = routed ? unitedRank : prov === 'opencode' ? nativeRank : null;
         const pin = routed && Object.hasOwn(TIER_PIN, mid) ? TIER_PIN[mid] : null;
-        const rank = pin ?? (ranks?.has(mid) ? 10 + ranks.get(mid) : 10000 + Math.round((150 - fallbackPickerScore(mid)) * 10));
+        const rank = pin ?? (ranks?.has(mid) ? 10 + ranks.get(mid) : 10000 + Math.round((600 - fallbackPickerScore(mid)) * 10));
         const want = searching || !ranks ? '' : String(rank);
         if (child.style.order !== want) child.style.order = want;
       }

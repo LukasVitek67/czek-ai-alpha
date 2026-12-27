@@ -54,9 +54,8 @@ assert.equal(t.overview(models, { tiers: t.sanitize({ max: { context: 262144 } }
 assert.equal(block.models.max.limit.context, 50000);
 assert.ok(!('a' in block.models), 'jen tierlisty');
 
-// Max s reálnými názvy z NVIDIA: změřený model (PROVEN: Nemotron 3 Ultra) vede, za ním preferované rodiny
-// (Kimi K2.6, DeepSeek V4), GLM Flash patří do High. Od 22. 11. 2026 preferované rodiny nepřebijí změřené modely
-// (docs/research/2026-11-22-claude-e2e: s Kimi/DeepSeek v čele závod zkoušel nefunkční modely, 320 s místo 100 s).
+// Max s reálnými názvy z NVIDIA: řadí se podle Arena.ai Elo + preferovaných rodin (DeepSeek V4.1 1474 > Kimi K2.6 1438
+// > Nemotron 3 Ultra 1426+15 PROVEN > GPT-OSS 120B 1360), GLM Flash patří do High.
 withFixtureClock(() => {
   const { ModelRegistry } = require('../src/agent');
   const settings = { favorites: [], preferFamilies: ['kimi', 'deepseek-v4', 'glm'], tiers: {} };
@@ -64,25 +63,26 @@ withFixtureClock(() => {
   const nv = ['openai/gpt-oss-120b', 'deepseek-ai/deepseek-v4.1-flash', 'z-ai/glm-5.3-flash', 'moonshotai/kimi-k2.6', 'nvidia/nemotron-3-ultra-550b-a55b']
     .map((id) => ({ key: `nvidia/${id}`, id, provider: 'nvidia', usable: true, tools: true }));
   const maxOrder = t.order('max', nv, settings, reg).map((m) => m.id);
-  assert.equal(maxOrder[0], 'nvidia/nemotron-3-ultra-550b-a55b', maxOrder.join(','));
+  assert.equal(maxOrder[0], 'deepseek-ai/deepseek-v4.1-flash', maxOrder.join(','));
   assert.equal(maxOrder[1], 'moonshotai/kimi-k2.6', maxOrder.join(','));
-  assert.equal(maxOrder[2], 'deepseek-ai/deepseek-v4.1-flash');
+  assert.equal(maxOrder[2], 'nvidia/nemotron-3-ultra-550b-a55b', maxOrder.join(','));
   // A display label may mention a measured sibling without proving this model ID.
   const measuredAlias = { ...nv.at(-1), id: 'nvidia/nemotron-3-ultra-550b', key: 'nvidia/nvidia/nemotron-3-ultra-550b' };
   const unknownPreview = { id: 'nvidia/unknown-preview', key: 'nvidia/nvidia/unknown-preview',
     name: 'nemotron-3-ultra-550b-a55b Preview', provider: 'nvidia', usable: true, tools: true };
-  const preferred = nv.find((m) => m.id === 'moonshotai/kimi-k2.6');
-  const provenOrder = reg.autoOrder([unknownPreview, preferred, measuredAlias]);
-  assert.deepStrictEqual(provenOrder.map((m) => m.id), [measuredAlias.id, preferred.id, unknownPreview.id],
-    'only a measured model ID or canonical alias can outrank preferred models');
-  assert.ok(!maxOrder.slice(0, 3).includes('z-ai/glm-5.3-flash'), 'GLM Flash není v Max');
+  const unmeasuredSibling = { id: 'nvidia/nemotron-3-ultra-550b-preview', key: 'nvidia/nvidia/nemotron-3-ultra-550b-preview',
+    provider: 'nvidia', usable: true, tools: true };
+  const provenOrder = reg.autoOrder([unknownPreview, unmeasuredSibling, measuredAlias]);
+  assert.deepStrictEqual(provenOrder.map((m) => m.id), [measuredAlias.id, unmeasuredSibling.id, unknownPreview.id],
+    'only a measured model ID or canonical alias gets the +15 PROVEN boost');
+  assert.ok(!maxOrder.slice(0, 4).includes('z-ai/glm-5.3-flash'), 'GLM Flash není v Max');
   assert.equal(t.classify({ id: 'z-ai/glm-5.3-flash' }), 'high');
-  // Kimi K3.1 Pro (build.nvidia.com, chybí ve veřejném /v1/models → extraModels) vede preferované rodiny před K2.6
-  // (hned za změřeným Nemotronem)
+  // Kimi K3.1 Pro (Arena ~1486 Elo + preferFamilies[0]) vede před DeepSeek V4.1 i Kimi K2.6
   const k31 = { key: 'nvidia/moonshotai/kimi-k3.1-pro', id: 'moonshotai/kimi-k3.1-pro', provider: 'nvidia', usable: true, tools: true, context: 1048576 };
   const max2 = t.order('max', [...nv, k31], settings, reg).map((m) => m.id);
-  assert.equal(max2[1], 'moonshotai/kimi-k3.1-pro', max2.join(','));
-  assert.equal(max2[2], 'moonshotai/kimi-k2.6');
+  assert.equal(max2[0], 'moonshotai/kimi-k3.1-pro', max2.join(','));
+  assert.equal(max2[1], 'deepseek-ai/deepseek-v4.1-flash', max2.join(','));
+  assert.equal(max2[2], 'moonshotai/kimi-k2.6', max2.join(','));
   // slabší starší modely, které podle usage.json nesly nejvíc práce v High, patří do Mid
   for (const id of ['Meta-Llama-3_3-70B-Instruct', 'meta/llama-3.3-70b-instruct', 'codestral-2508', 'codestral-latest', 'Qwen2.5-VL-72B-Instruct', 'meta-llama/llama-4-maverick', 'mixtral-8x22b'])
     assert.equal(t.classify({ id }), 'mid', id);

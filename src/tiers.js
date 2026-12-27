@@ -156,6 +156,7 @@ const ctxBand = (m) => { const c = knownContext(m) || 0; return c >= 900000 ? 3 
 function gatewayFits(candidate, leader, context = false) {
   return candidate?.provider === 'freellmapi' && candidate.tools === true && !isWeakEvidence(candidate.id)
     && (!leader || (STRENGTH.indexOf(classify(candidate)) <= STRENGTH.indexOf(classify(leader))
+      && scoreModel(candidate) >= scoreModel(leader) - 70
       && (!isProven(leader.id) || isProven(candidate.id))
       && (!context || ctxBand(candidate) >= ctxBand(leader))));
 }

@@ -224,20 +224,20 @@ class ModelRegistry {
       for (const group of bands.values()) out.push(...interleave(group));
       return out;
     };
-    // Jednotné řazení podle skutečné síly modelu (scoreModel už zahrnuje +15 za PROVEN a -12 za slabé výsledky).
-    // Preferované rodiny (preferFamilies) dávají zdravým modelům v rámci stejné třídy mírnou přednost (+12 / +6 / +1),
-    // ale nikdy nevytvoří zeď, která by postavila selhávající nebo slabý model před silnou vlajkovou loď.
+    // Jednotné řazení podle Arena.ai Elo (scoreModel už zahrnuje +15 Elo za PROVEN a -12 za slabé výsledky).
+    // Preferované rodiny (preferFamilies) dávají zdravým modelům jemný posun (+18 / +16 / +1 Elo) v rámci srovnatelné třídy,
+    // ale nikdy nepostaví slabý/starší model před podstatně vyšší Elo (např. Gemini 4 nebo GLM 5.4).
     const isWeak = (m) => typeof PROVEN.weak === 'function' && PROVEN.weak(m.id);
     const prefBoost = (m) => {
       if (isWeak(m)) return 0;
       const r = this.familyRank(m);
-      return r < 0 ? 0 : r === 0 ? 12.5 : r === 1 ? 7 : Math.max(0.5, 1 - (r - 2) * 0.25);
+      return r < 0 ? 0 : r === 0 ? 18 : r === 1 ? 16 : Math.max(0.5, 1 - (r - 2) * 0.25);
     };
     const rankScore = (m) => scoreModel(m) + prefBoost(m);
     const left = usable.filter((m) => !fav.includes(m.key));
     const tail = left.filter((m) => TAIL_PROVIDERS.has(m.provider)).sort((a, b) => rankScore(b) - rankScore(a));
-    // Další kopie téhož modelu u jiných poskytovatelů dostanou rozestup (-6 za každou další kopii),
-    // takže první místa tieru nezaplní 4× týž model, ale záložní poskytovatelé zůstanou blízko nahoře.
+    // Další kopie téhož modelu u jiných poskytovatelů dostanou rozestup (-14 Elo za každou další kopii),
+    // takže čelo tieru nezaplní 4× týž model, ale záložní poskytovatelé zůstanou blízko nahoře.
     const spreadCopies = (list) => {
       const sorted = list.slice().sort((a, b) => rankScore(b) - rankScore(a) || PROVEN.rank(a.id) - PROVEN.rank(b.id));
       const seen = new Map();
@@ -246,10 +246,10 @@ class ModelRegistry {
         const slug = tiers.canonicalModel(m).slug || m.id;
         const idx = seen.get(slug) || 0;
         seen.set(slug, idx + 1);
-        eff.set(m, rankScore(m) - idx * 6);
+        eff.set(m, rankScore(m) - idx * 14);
       }
       sorted.sort((a, b) => eff.get(b) - eff.get(a) || PROVEN.rank(a.id) - PROVEN.rank(b.id));
-      return interleave(sorted, (m) => Math.floor(eff.get(m) / 6));
+      return interleave(sorted, (m) => Math.floor(eff.get(m) / 16));
     };
     const main = left.filter((m) => !tail.includes(m));
     const ranked = [

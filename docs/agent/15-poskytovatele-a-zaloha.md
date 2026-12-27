@@ -50,7 +50,7 @@ Pokud proxy nenaběhla a OmniRoute není připraven, start appky hlásí chybu (
 - `listOpenAIModels(p, key, filter)`: chybu nezachytává; přijímá pole, `data` nebo `models`; vrací `{id: id||name, context: context_length||context_window||max_context_length||null, tools: tools??null, raw}` po odfiltrování `NOT_CHAT` a `filter` (`src/providers.js:61` «async function listOpenAIModels(p, key, filter»).
 - `zeroPrice(...xs)`: aspoň jedna hodnota a každá je ne-null a `Number(x) === 0` (`src/providers.js:55` «const zeroPrice = (...xs)»). `explicitZeroPrice(x)`: číslo `0` nebo řetězec podle `/^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?$/i` po `trim` (`src/providers.js:57` «const explicitZeroPrice = (x) => x === 0»).
 - `isUncensored(m)` testuje `UNCENSORED` na řetězec `id name desc` (`src/providers.js:9` «const isUncensored = (m) => UNCENSORED.test»).
-- Anglické popisy a názvy jsou v objektu `EN`; cyklus na konci souboru z nich nastaví `noteEn` a u některých `nameEn` (`src/providers.js:1074` «const EN = {», `src/providers.js:1137` «if (EN[p.id]) { p.noteEn»). Poskytovatel `munito` má `noteEn` i přímo v definici.
+- Anglické popisy a názvy jsou v objektu `EN`; cyklus na konci souboru z nich nastaví `noteEn` a u některých `nameEn` (`src/providers.js:1105` «const EN = {», `src/providers.js:1168` «if (EN[p.id]) { p.noteEn»). Poskytovatel `munito` má `noteEn` i přímo v definici.
 
 Regulární výrazy doslova (`src/providers.js:8` «const UNCENSORED = /uncensor|abliterat|», `src/providers.js:11` «const NOT_CHAT = /orpheus|playai|», `src/providers.js:70` «const CHAT_FAMILIES = /instruct|chat|», `src/providers.js:71` «const NOT_LLM = /vl\b|vision|embed|»):
 
@@ -213,7 +213,7 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 
 ### 2.3 Výběr modelů a hodnocení (`scoreModel`)
 
-`scoreModel(m)` pracuje s `id = "<id> <name>"` malými písmeny a sčítá (`src/providers.js:1013` «function scoreModel(m) {»):
+`scoreModel(m)` pracuje s `id = "<id> <name>"` malými písmeny a sčítá (`src/providers.js:1082` «function scoreModel(m) {»):
 
 | podmínka | body |
 |---|---|
@@ -229,7 +229,7 @@ Jde o texty `note` zobrazené uživateli. Kód je nevynucuje.
 
 `PROVEN = evidence.matcher(evidence.load(), undefined, evidence.QUALITY)` (`src/providers.js:982` «const PROVEN = evidence.matcher(»). `QUALITY = {minRuns: 3, minFixtures: 2, solo: true}` a měření vyprší po 45 dnech (`src/evidence.js:9` «const QUALITY = { minRuns: 3, minFixtures: 2, solo: true };», `src/evidence.js:5` «const MAX_AGE_DAYS = 45;»).
 
-`chatUrlOf(p, key)`: `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `${p.baseUrl}/chat/completions` (`src/providers.js:1068` «function chatUrlOf(p, key) {»).
+`chatUrlOf(p, key)`: `p.chatUrlFor(key)`, jinak `p.chatUrl`, jinak `${p.baseUrl}/chat/completions` (`src/providers.js:1099` «function chatUrlOf(p, key) {»).
 
 ---
 
@@ -714,8 +714,8 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | `NOT_LLM` | regulár | — | vyloučení nejazykových modelů | `src/providers.js:71` «const NOT_LLM = /vl\b|vision|embed|» |
 | výchozí timeout `getJson` | 12 000 | ms | čas na HTTP odpověď seznamu modelů | `src/providers.js:21` «timeoutMs = 12000) {» |
 | timeout seznamu FreeLLMAPI | 3 500 | ms | `GET /models` na 127.0.0.1:31415 | `src/providers.js:927` «this.headers(key), 3500);» |
-| bonus ověřeného modelu | +15 | body | `PROVEN` ve skóre | `src/providers.js:1060` «if (PROVEN.test(m.id)) s += 15;» |
-| malus lokálního modelu | −10 | body | ve skóre | `src/providers.js:1062` «if (m.local) s -= 10;» |
+| bonus ověřeného modelu | +15 | body | `PROVEN` ve skóre | `src/providers.js:1091` «if (PROVEN.test(m.id)) s += 15;» |
+| malus lokálního modelu | −20 | body | ve skóre | `src/providers.js:1093` «if (m.local) s -= 20;» |
 | výchozí timeout streamu | 120 000 | ms | `streamChat` bez explicitního limitu | `src/llm.js:58` «timeoutMs = 120000, firstByteMs» |
 | `MAX_ATTEMPTS` | 15 | pokusy | pokusů na jeden požadavek | `src/proxy.js:15` «const MAX_ATTEMPTS = 15;» |
 | `SELF_WAIT_MS` | 20 000 | ms | nejdelší čekání na uvolnění modelu | `src/proxy.js:16` «const SELF_WAIT_MS = Number(process.env.ZDARMA_SELF_WAIT_MS)» |

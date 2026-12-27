@@ -16,7 +16,7 @@ function page(en) {
 
   const NAME = { look: L('Language and look', 'Jazyk a vzhled'), keys: L('Free models', 'Modely zdarma'), plans: L('Your subscriptions', 'Tvoje předplatné'), agent: L('How the agent works', 'Jak má agent pracovat'), sync: L('Backup', 'Záloha'), test: L('Try it out', 'Zkouška') };
   const SHORT = { look: L('language and look', 'jazyk a vzhled'), keys: L('keys for free models', 'klíče k modelům zdarma'), plans: L('subscriptions', 'předplatné'), agent: L('agent permissions', 'oprávnění agenta'), sync: L('backup', 'zálohu'), test: L('a trial question', 'zkoušku') };
-  let info = null, state = null, accounts = null, programs = null, root = null, at = null, openKey = null, note = null, smoke = null, timer = 0;
+  let info = null, state = null, accounts = null, programs = null, root = null, at = null, openKey = null, note = null, smoke = null, timer = 0, navSeq = 0;
   const step = (id) => info.steps.find((s) => s.id === id), index = () => info.steps.findIndex((s) => s.id === at);
   const reload = async (first) => { const [i, s] = await Promise.all(first ? [sure('setup'), sure('get')] : [ask('setup'), ask('get')]); if (i && !i.error) info = i; if (s && !s.error) state = s; };
 
@@ -25,7 +25,7 @@ function page(en) {
     const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value) }, el('b', {}, title), text ? el('span', {}, text) : null);
     b.addEventListener('click', () => pick(v)); return b;
   }));
-  const act = async (op, arg) => { const r = await ask(op, arg); note = r && (r.error || r.message) ? { bad: !!r.error, text: r.error || r.message } : null; await reload(); draw(); return r; };
+  const act = async (op, arg) => { const seq = navSeq, stepAt = at; const r = await ask(op, arg); const msg = r && (r.error || r.message) ? { bad: !!r.error, text: r.error || r.message } : null; await reload(); if (navSeq !== seq || at !== stepAt) return r; note = msg; draw(); return r; };
 
   const PAGES = {
     look: () => ({
@@ -121,7 +121,7 @@ function page(en) {
       if (!input.value.trim()) { input.focus(); return; }
       say.hidden = false; say.removeAttribute('data-bad'); say.textContent = L('Saving and testing the key…', 'Ukládám a zkouším klíč…');
       const r = await ask('key', { id: k.id, key: input.value });
-      if (r?.error) { say.textContent = r.error; say.setAttribute('data-bad', ''); return; }
+      if (r?.error) { const box = say.isConnected ? say : root?.querySelector('[data-keybody] [role="status"]') || say; box.hidden = false; box.textContent = r.error; box.setAttribute('data-bad', ''); return; }
       const t = await ask('keyTest', r?.keyFor || k.id); input.value = '';
       await reload(); const good = !t?.test || t.test.good || t.test.kind === 'limit';
       note = r?.message ? { text: r.message } : null; openKey = good ? info.keys.find((x) => !x.has)?.id || '' : r?.keyFor || k.id; draw();
@@ -142,7 +142,7 @@ function page(en) {
   }
 
   // ---------------------------------------------------------------- okno
-  const go = (id) => { at = id; note = null; openKey = null; ask('setupAt', id); if (id === 'plans') { if (!accounts) loadAccounts(); if (!programs) loadPrograms(); } draw(); const m = root.querySelector('[data-sg-main]'); m.scrollTop = 0; m.querySelector('h1')?.focus({ preventScroll: true }); };
+  const go = (id) => { navSeq++; at = id; note = null; openKey = null; ask('setupAt', id); if (id === 'plans') { if (!accounts) loadAccounts(); if (!programs) loadPrograms(); } draw(); const m = root.querySelector('[data-sg-main]'); m.scrollTop = 0; m.querySelector('h1')?.focus({ preventScroll: true }); };
   /** Další nedokončený krok za tímhle, jinak první nedokončený, jinak konec. */
   const after = () => { const i = index(), rest = [...info.steps.slice(i + 1), ...info.steps.slice(0, i)]; return rest.find((s) => !s.done)?.id || 'done'; };
   const onward = () => go(info.finished ? 'done' : info.steps[index() + 1]?.id || after());
@@ -157,7 +157,7 @@ function page(en) {
     root.querySelector('[data-sg-foot]').replaceChildren(...[back, el('span'), p.next ? btn(p.next[1], () => next(p.next[0]), { 'data-main': true, 'data-sg-next': true }) : btn(L('Skip for now', 'Teď přeskočit'), onward, { 'data-sg-skip': true })].filter(Boolean));
     main.scrollTop = top; if (key) root.querySelector(`[data-keyhead="${key}"]`)?.focus({ preventScroll: true });
   }
-  function close() { clearTimeout(timer); root?.remove(); root = null; at = null; accounts = null; programs = null; clearTimeout(progTimer); smoke = null; ask('setupAt', null); ask('settingsOpen', false); refresh(); document.querySelector('form [contenteditable=true]')?.focus(); }
+  function close() { navSeq++; clearTimeout(timer); root?.remove(); root = null; at = null; accounts = null; programs = null; clearTimeout(progTimer); smoke = null; ask('setupAt', null); ask('settingsOpen', false); refresh(); document.querySelector('form [contenteditable=true]')?.focus(); }
   let opening = false;
   async function open(id) {
     if (root || opening) return;

@@ -648,7 +648,9 @@ function initContextUsage() {
     if (!host) { for (const f of feeds) f.at = 0; liveRace = false; return; }
     ensureCard(host);
     for (const feed of feeds) {
-      const interval = feed.op === 'tiers' && liveRace ? IDLE_MS : limitsCadence(false).delay;
+      const interval = feed.op === 'agents' ? 60000
+        : feed.op === 'tiers' ? (liveRace ? IDLE_MS : 15000)
+          : (liveRace ? 15000 : 30000);
       if (feed.pending || (!force && Date.now() - feed.at < interval)) continue;
       feed.pending = true;
       feed.at = Date.now();

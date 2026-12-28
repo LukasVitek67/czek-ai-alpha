@@ -40,6 +40,7 @@ let fullLog = null;
 {
   const lastArgs = new Map();
   const repeats = new Map();
+  const PANEL_POLL = new Set(['tiers', 'usage', 'agents', 'setup', 'profile', 'get']);
   const SECRET_KEY = /^(key|apikey|api_key|token|secret|password)$/i;
   const redact = (v, depth = 0) => {
     if (depth > 4 || v == null || typeof v !== 'object') return v;
@@ -49,12 +50,19 @@ let fullLog = null;
     return out;
   };
   const argStr = (a) => { try { return JSON.stringify(a); } catch { return String(a); } };
+  const ipcKey = (ch, args) => (ch === 'oc:panel' && typeof args?.[0] === 'string' ? `${ch}:${args[0]}` : ch);
   const note = (kind, ch, args) => {
     if (!fullLog) return false;
+    const key = ipcKey(ch, args);
     const safe = redact(args);
     const s = argStr(safe);
-    if (lastArgs.get(ch) === s) { repeats.set(ch, (repeats.get(ch) || 0) + 1); return false; }
-    lastArgs.set(ch, s);
+    // Čtecí dotazy panelu (tiers, usage, agents…) se střídají na stejném kanálu oc:panel – deduplikuj po operaci,
+    // jinak se každých pár sekund zapisují 55–180 kB JSONy (178 MB/den v logu 27. 12. 2026). Zápisy loguj vždy.
+    const isPanelPoll = ch === 'oc:panel' && PANEL_POLL.has(args?.[0]);
+    if (ch !== 'oc:panel' || isPanelPoll) {
+      if (lastArgs.get(key) === s) { repeats.set(key, (repeats.get(key) || 0) + 1); return false; }
+      lastArgs.set(key, s);
+    }
     fullLog.write('app', kind, `Akce v appce: ${ch}`, { channel: ch, args: safe });
     return true;
   };
@@ -68,7 +76,7 @@ let fullLog = null;
     const logged = note('ipc', ch, args);
     try {
       const r = await fn(e, ...args);
-      if (logged && fullLog) fullLog.write('app', 'ipc-result', `Výsledek akce ${ch}`, { channel: ch, result: r });
+      if (fullLog && (logged || r?.error)) fullLog.write('app', 'ipc-result', `Výsledek akce ${ch}`, { channel: ch, result: r });
       return r;
     } catch (err) {
       if (fullLog) fullLog.write('app', 'ipc-error', `Akce ${ch} SELHALA: ${err?.message || err}`, { channel: ch, args, error: err?.stack || String(err) });
@@ -376,9 +384,27 @@ function loadSettings() {
   s.ocClassicLayout = true;
   if (s.ocLook === 'opencode') delete s.ocLook;
   settings = require('./providers').renameChosen(s);
+  lastOmniSettingsSig = omniSettingsSig(settings);
   I18N.setLang(s.lang);
   if (recovered) { try { saveSettings(); } catch {} }
 }
+
+let lastOmniSettingsSig = null;
+const omniSettingsSig = (s) => {
+  try {
+    return JSON.stringify({
+      providers: s.providers || {},
+      customProviders: s.customProviders || [],
+      tiers: s.tiers || {},
+      favorites: s.favorites || [],
+      preferFamilies: s.preferFamilies || [],
+      router: s.router,
+      showUnfiltered: !!s.showUnfiltered,
+      unfiltered: !!s.unfiltered,
+      zenFree: s.zenFree !== false,
+    });
+  } catch { return null; }
+};
 
 function saveSettings() {
   const out = JSON.parse(JSON.stringify(settings));
@@ -387,7 +413,11 @@ function saveSettings() {
   if (out.vaultCode) out.vaultCode = enc(out.vaultCode);
   fs.mkdirSync(DATA(), { recursive: true });
   fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(out, null, 2));
-  scheduleOmniSync(); // klíče / tierlisty se mohly změnit
+  const sig = omniSettingsSig(settings);
+  if (sig !== lastOmniSettingsSig) {
+    lastOmniSettingsSig = sig;
+    scheduleOmniSync(); // klíče / tierlisty / směrování se opravdu změnily (ne při periodické záloze projektů apod.)
+  }
   writeKeysFile();
   scheduleVaultSync(); // sdílená schránka klíčů: jen když se klíče opravdu změnily
 }

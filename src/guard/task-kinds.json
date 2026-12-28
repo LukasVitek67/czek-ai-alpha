@@ -1,7 +1,7 @@
 {
   "note": "Rozpoznání úkolu ze zadání (bez diakritiky, malými písmeny). Vyhrává druh zmíněný nejdřív; používá ho guard (postup), řazení modelů (src/taskKind.js). preset = agent z presets.json nebo null.",
   "kinds": [
-    { "id": "bugfix", "preset": "bugfix", "skill": "code", "early": 60, "re": "\\boprav(?:it|te|me|is|ime|uje|a|u|y)?\\b|nefunguj|\\bnejde\\b|\\bpada\\b|\\bspadl|hazi chyb|\\bcrash|\\bfix\\b|\\bbroken\\b|not working|doesn'?t work" },
+    { "id": "bugfix", "preset": "bugfix", "skill": "code", "early": 60, "re": "\\boprav(?:it|te|me|is|ime|uje|a|u|y)?\\b|nefunguj|\\bnejde\\b|\\bpada\\b|\\bspadl|hazi chyb|\\bcrash|\\bfix\\b|\\bbroken\\b|not working|doesn'?t work|\\bnevidim\\b|nezobrazuj|skryj[ei]|zmiz[ei]|nereaguj|nenacit|zasekl|zamrz|rozbil|rozbit|doesn'?t (?:show|render|open|load)|won'?t (?:open|load|start|render)|is (?:blank|empty|missing|hidden|stuck)|not showing|disappear" },
     { "id": "reverse", "preset": "architecture", "skill": "reverse", "re": "reverse.?engineer|zpetn[ae] anal|dekompil|decompil|disassembl|deobfusk|deobfusc|\\bghidra\\b|crackme|binarni soubor|\\bbinary\\b" },
     { "id": "cad", "preset": null, "skill": "cad", "re": "\\bcad\\b|openscad|cadquery|\\bstl\\b|3d tisk|na 3d tiskarn|vytisknout na 3d|3d print|drzak|ozuben|\\bfusion 360\\b|\\bstep soubor" },
     { "id": "organic", "preset": null, "skill": "organic", "re": "organick[ye] (model|tvar)|\\bsculpt|postav[uia]ck?[ua]? ve? 3d|3d (postav|zvir|hlav|oblicej|strom|character|creature)" },

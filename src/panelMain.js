@@ -112,13 +112,16 @@ function createPanel(app) {
       if (offline) throw new Error('v testovacím profilu je GitHub vypnutý');
       const r = await backupProject({ dir, github: sync.github, known: repos[dir]?.url });
       repos[dir] = { url: r.url, at: Date.now() };
+      app.saveSettings();
       app.log(`[záloha] ${dir} → ${r.name} (${r.files} souborů${r.skipped.length ? `, vynecháno s klíči: ${r.skipped.length}` : ''})`);
       return `${r.name}: ${r.files} souborů${r.skipped.length ? ` · nenahrané kvůli klíčům: ${r.skipped.join(', ')}` : ''}`;
     } catch (e) {
+      const same = repos[dir]?.error === e.message;
       repos[dir] = { ...repos[dir], error: e.message };
       app.log(`[záloha] ${dir}: ${e.message}`);
+      if (!same) app.saveSettings();
       throw e;
-    } finally { app.saveSettings(); }
+    }
   }
 
   async function tick() {

@@ -1189,6 +1189,9 @@ let ocHangSince = 0;
 const blankFixes = [];
 let ocLastFix = null; // IT 32: poslední obnova okna { action: 'reload'|'restart', at } – reload po neúspěšném reloadu escaluje na restart serveru
 let ocLastBusyEvAt = 0; // IT 61: poslední událost session.status jiná než 'idle' z /global/event (agent zrovna pracuje) – obnova nesmí zabít rozjetý fetch zprávy (IT 60 run3/4: restart v 16:53:41Z zabil message fetch, přestože události 'busy' chodily každé 2–3 s)
+const threadActivity = require('./threadActivity')(state => {
+  if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:threads', state);
+});
 let ocPendingAsks = new Set(); // IT 62: nevyřízené žádosti modelu z /global/event (question.asked, permission.asked … do replied/rejected) – když model čeká na uživatele, session.status je 'idle' a signály IT 61 vyhasnou; restart nesmí zabít fetch, který legitimně čeká (IT 61 run4)
 // IT 36: zmrazený renderer (hlavní vlákno stránky visí) – loadURL/reload v tom stavu NECOMMITNE (probe: NO-COMMIT 15 s),
 // funguje až znovuvytvoření rendereru: forcefullyCrashRenderer() + loadURL (probe: did-finish-load 0 s).
@@ -1210,7 +1213,7 @@ let ocHealthySince = 0; // kdy stránka naposledy poprvé objevila obsah v kuse 
 const OC_TEXT_PROBE_JS = `(() => {
   const b = document.body;
   if (!b) return 0;
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-ctx-usage],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-workspace],[data-czek-ctx-usage],dialog[data-czek-cpe]';
   const vis = (e) => (typeof e.checkVisibility === 'function' ? e.checkVisibility({ checkVisibilityCSS: true }) : !!e.getClientRects().length);
   const pb = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]');
   if (pb && vis(pb)) return 1;
@@ -2581,6 +2584,7 @@ ipcMain.on('oc:prefs', (e) => {
   e.returnValue = fromOcOrBridge(e)
     ? {
       classicLayout: true,
+      threads: threadActivity.snapshot(),
       autoRe: require('./guard/task-kind.cjs').internal.source, // zprávy, které agentovi posílá czek-guard (initAutoMessages)
       bypassPermissionNotices: bypassPermissionNotices(),
       videoDock: settings.videoDock !== false,
@@ -3937,7 +3941,7 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
           }
         }
       } catch {}
@@ -3954,8 +3958,10 @@ function startOcEvents() {
         try {
           const dirQ = '?directory=' + encodeURIComponent(ocCwd());
           const gj = async (p) => (await ocGet(base.replace(/\/?$/, '/') + p + dirQ, 4000)).json();
-          rebuilt = it68RebuildPendingAsks(await gj('question'), await gj('permission'));
-        } catch {}
+          const questions = await gj('question'), permissions = await gj('permission');
+          rebuilt = it68RebuildPendingAsks(questions, permissions);
+          threadActivity.reconnect(rebuilt ? questions.concat(permissions) : []);
+        } catch { threadActivity.reconnect(); }
         if (rebuilt) {
           // IT 79: logovat i při stejném stavu (dřív jen při změně velikosti → úspěšný rebuild byl
           // neviditelný v logu → end-to-end test rebuildu nemohl nic tvrdit; lekce IT 30: stav bez
@@ -3967,6 +3973,7 @@ function startOcEvents() {
           ocPendingAsks = new Set();
         }
       } else if (ocPendingAsks.size) {
+        threadActivity.reconnect();
         logLine('[opencode] event stream obnoven → reset nevyřízených žádostí:', ocPendingAsks.size);
         ocPendingAsks = new Set();
       }

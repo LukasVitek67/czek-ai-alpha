@@ -15,7 +15,7 @@ function fixture(){
  const root={querySelector:q=>q==='[data-czek-list]'?list:add,querySelectorAll:()=>[]};
  const chat={id:'one',title:'One',directory:'project',time:{updated:Date.now()}};
  const chatMenu=el('menu',{},el('menuitem'));
- const c={here:()=>({id:'one',dir:'project'}),document,showOlder:false,known:true,view:'chats',el,b64:s=>s,folder:s=>s,tx:s=>s,T:{},chats:[chat],isBusy:()=>busy,chatMenu,get menuButton(){return menuButton},closeChatMenu(){menuOpen=false;menuButton=null;if(chatMenu.contains(active))active=null}};
+ const c={pinned:new Set(),activity:new Map(),here:()=>({id:'one',dir:'project'}),document,showOlder:false,known:true,view:'chats',el,b64:s=>s,folder:s=>s,tx:s=>s,T:{},chats:[chat],isBusy:()=>busy,chatMenu,get menuButton(){return menuButton},closeChatMenu(){menuOpen=false;menuButton=null;if(chatMenu.contains(active))active=null}};
  vm.runInNewContext(src.slice(start,end)+';globalThis.testFill=fill;',c);
  const refresh=()=>c.testFill(root);refresh();
  const row=()=>list.children.find(n=>n.attrs?.['data-czek-chat-row']==='');

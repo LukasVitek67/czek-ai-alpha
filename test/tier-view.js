@@ -28,6 +28,8 @@ const call = (n, model, o = {}) => ({ kind: 'agent', t: new Date(T0 + n * 60000)
   const run = (winner, state) => [{ combo: 'zdarma-max', t: T0, winner, runners: [{ model: 'zai/glm', state: 'vypadl' }, { model: 'mistral/codestral-2508', state }] }];
   [v] = tierView({ ...base, active: run(null, 'čeká') }); assert.deepEqual([v.now.ref, v.now.live, v.prev.ref], ['mistral/codestral-2508', 'waits', 'z-kilo/glyph'], 'běžící závod: na koho se čeká');
   [v] = tierView({ ...base, active: run('zai/glm') }); assert.deepEqual([v.now.ref, v.now.live], ['zai/glm', 'writes']);
+  [, code] = tierView({ ...base, active: [{ combo: 'zdarma-high', kind: 'bez nástrojů', t: T0, winner: 'zai/glm', runners: [] }] });
+  assert.equal(code.now, null, 'volání na pozadí bez nástrojů (titulek chatu) nepřepíná živý stav tieru');
 
   const calls = path.join(dir, 'calls'); fs.mkdirSync(calls); fs.writeFileSync(path.join(calls, '2026-12-25.jsonl'), JSON.stringify(call(0, 'a/b')) + '\n{useknuto\n'); fs.writeFileSync(path.join(calls, '2026-12-25.msgs.jsonl'), 'x');
   const s = tierHistory(); assert.equal(await seed(s, calls), 1); assert.equal(s.of('max')[0].model, 'a/b'); assert.equal(await seed(s, calls), 0, 'jen do prázdné historie'); assert.equal(await seed(tierHistory(), path.join(dir, 'neni')), 0);

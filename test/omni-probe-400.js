@@ -58,6 +58,8 @@ const MODELS = {
   slowTail: 'sse-first-token-then-hold',
   // model u poskytovatele už není (skutečné tělo z OmniRoute, 6. 12.)
   gone: () => [400, { error: { message: "Model 'nvidia/gone' is not available in the active live catalog for provider 'nvidia'.", type: 'invalid_request_error' } }],
+  gone404: () => [404, { detail: "Function 'nvidia/nemotron-3-ultra-550b-a55b': Not found for account 'acct'" }],
+  gone400func: () => [400, { error: { message: "Function 'nvidia/nemotron-3-ultra-550b-a55b': Not found for account 'acct'" } }],
 };
 const maxTokensSeen = [];
 const streamSeen = [];
@@ -105,10 +107,12 @@ const mock = http.createServer((req, res) => {
       { ref: 's/silentAt1', provider: 's', id: 'silentAt1' },
       { ref: 't/slowTail', provider: 't', id: 'slowTail' },
       { ref: 'u/gone', provider: 'u', id: 'gone' },
+      { ref: 'v/gone404', provider: 'v', id: 'gone404' },
+      { ref: 'w/gone400func', provider: 'w', id: 'gone400func' },
     ]);
 
     const res = await eng.probeHeads({ combos: ['zdarma-max'], timeoutMs: 3000, slowTimeoutMs: 0, concurrency: 5 });
-    assert.strictEqual(res.probed, 6, 'prošlo všech šest modelů');
+    assert.strictEqual(res.probed, 8, 'prošlo všech osm modelů');
     assert.strictEqual(res.results['t/slowTail'], 200, 'první token hned, zbytek pozdě → funkční (kontrola na celou odpověď by za 3 s vypršela)');
     assert.ok(streamSeen.every(Boolean), 'kontrola streamuje');
     const st = await eng.probeOnce('t/slowTail', 'k'.repeat(32), 3000);
@@ -129,7 +133,10 @@ const mock = http.createServer((req, res) => {
     assert.ok(!paused('r', 'healthy'), 'zdravý model bez pauzy');
     // „not available in the active live catalog“ = model u poskytovatele není → pauza 12 h (ne 5 min), uložená s gone
     const g = eng.probePaused.get('u/gone'); const q = eng.probePaused.get('q/always400');
+    const g404 = eng.probePaused.get('v/gone404'); const gFunc = eng.probePaused.get('w/gone400func');
     assert.ok(g && g.gone === true && g.until - Date.now() > 11.9 * 3600000, 'gone: pauza 12 h: ' + JSON.stringify(g));
+    assert.ok(g404 && g404.gone === true && g404.until - Date.now() > 11.9 * 3600000, '404 gone: pauza 12 h místo 30 min');
+    assert.ok(gFunc && gFunc.gone === true && hits.gone400func === 1, 'NVIDIA Function Not found v 400: 1 pokus a 12 h gone');
     assert.ok(q && !q.gone && q.until - Date.now() <= 5 * 60 * 1000 + 1000, 'obyčejné trvalé 400 dál 5 min');
 
     // syncCooldowns() musí propsat důvod gone do důvodu pauzy (monitor): dvanáctihodinová pauza modelu,
@@ -140,9 +147,28 @@ const mock = http.createServer((req, res) => {
     const reasonGone = eng.paused.get('u/gone')?.reason || '';
     assert.match(reasonGone, /kontrola čela \(400, model zmizel z katalogu\)/,
       'důvod pauzy gone modelu řekne, že zmizel z katalogu (monitor uvidí proč 12 h): ' + reasonGone);
+    assert.match(eng.paused.get('v/gone404')?.reason || '', /kontrola čela \(404, model zmizel z katalogu\)/,
+      '404 má v důvodu pauzy model zmizel z katalogu');
     const reason400 = eng.paused.get('q/always400')?.reason || '';
     assert.ok(reason400.startsWith('kontrola čela (400)') && !/zmizel/.test(reason400),
       'obyčejné trvalé 400 si drží holý důvod: ' + reason400);
+    // keyHealth: jeden dotaz = jeden výsledek (correlationId) a zrušení poražení závodu (status 0 / 499 < 30 s) nesnižují ok24h/calls24h
+    const tsNow = new Date().toISOString();
+    eng.nodeToProvider.set('node-nv', 'nvidia');
+    eng.api = async (_m, p) => p.startsWith('/api/providers')
+      ? { connections: [{ id: 'c1', provider: 'node-nv', authType: 'apikey', name: 'NVIDIA', testStatus: 'ok' }] }
+      : [
+          { id: '1', timestamp: tsNow, provider: 'node-nv', model: 'm1', status: 200, duration: 1200, correlationId: 'c-ok' },
+          { id: '2', timestamp: tsNow, provider: 'node-nv', model: 'm1', status: 503, duration: 300, correlationId: 'c-ok' },
+          { id: '3', timestamp: tsNow, provider: 'node-nv', model: 'm2', status: 0, duration: 800, correlationId: 'c-lose1' },
+          { id: '4', timestamp: tsNow, provider: 'node-nv', model: 'm2', status: 499, duration: 800, correlationId: 'c-lose1' },
+          { id: '5', timestamp: tsNow, provider: 'node-nv', model: 'm1', status: 429, duration: 200, correlationId: 'c-lim' },
+          { id: '6', timestamp: tsNow, provider: 'node-nv', model: 'm1', status: 429, duration: 250, correlationId: 'c-lim' },
+        ];
+    const kh = await eng.keyHealth();
+    assert.strictEqual(kh[0].calls24h, 2, 'keyHealth nepočítá poražené v závodě ani duplicitní correlationId');
+    assert.strictEqual(kh[0].ok24h, 1);
+    assert.strictEqual(kh[0].limited24h, 1);
     // příznak gone musí přežít restart (zdarma-sync.json – saveHashes ukládá celou položku)
     const savedSync = JSON.parse(fs.readFileSync(path.join(dir, 'zdarma-sync.json'), 'utf8'));
     assert.ok(savedSync.probePaused?.['u/gone']?.gone === true, 'příznak gone uložený pro restart');
@@ -150,7 +176,7 @@ const mock = http.createServer((req, res) => {
     const joined = logs.join('\n');
     assert.ok(/400 i po druhém pokusu/.test(joined), 'log vypíše 400 s tělem');
     assert.ok(joined.includes('unknown field thinking_budget'), 'v logu je tělo chyby (důvod se dá zjistit)');
-    assert.ok(/nefunkční 2/.test(joined), 'v souhrnu jsou jen skutečně nefunkční modely');
+    assert.ok(/nefunkční 4/.test(joined), 'v souhrnu jsou jen skutečně nefunkční modely');
     assert.ok(!joined.includes('k'.repeat(32)), 'klíč se do logu nedostane');
 
     audit.pass = true;

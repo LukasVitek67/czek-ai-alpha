@@ -1314,12 +1314,15 @@ class OmniRoute {
     try {
       const rows = await this.api('GET', '/api/usage/call-logs?limit=1000');
       const since = Date.now() - 24 * 3600e3;
-      for (const r of Array.isArray(rows) ? rows : []) {
-        if (isTestRow(r)) continue;
+      const mapped = (Array.isArray(rows) ? rows : []).filter((r) => r && !isTestRow(r) && Date.parse(r.timestamp) > since)
+        .map((r) => ({ ...r, call: r.correlationId || r.correlation_id || null }));
+      for (const r of oneResult(mapped)) {
         const id = this.providerOf(r?.provider);
-        if (!id || !(Date.parse(r.timestamp) > since)) continue;
-        const u = use.get(id) || { calls: 0, ok: 0, limited: 0 };
+        if (!id) continue;
         const s = Number(r.status) || 0;
+        const dur = Number(r.duration) || 0;
+        if ((s === 0 || s === 499) && dur < 30000) continue; // prohraný závod / zrušený dotaz není selhání klíče
+        const u = use.get(id) || { calls: 0, ok: 0, limited: 0 };
         u.calls++; if (s >= 200 && s < 300) u.ok++; if (s === 429) u.limited++;
         use.set(id, u);
       }
@@ -1596,9 +1599,9 @@ class OmniRoute {
           this.slowDirty = true; renewed++;
           continue;
         }
-        // 400 „model u poskytovatele už není“ (OmniRoute: not available in the active live catalog) = jako 404, ale na déle:
-        // dřív 5 min → model se vracel do čela combo i závodu (u uživatele 27× nemotron-3-ultra v kontrole, 76× v závodě)
-        const gone = status === 400 && GONE_RE.test(why[ref] || '');
+        // 404 nebo 400 „model/funkce u poskytovatele už není“ (OmniRoute live catalog / NVIDIA Function Not found) = dlouhá pauza (12 h):
+        // dřív 404 dostávalo jen 30 min (REPROBE_MS) → mrtvý model se zkoušel 48× denně (27.–28. 12.: nvidia/nemotron-3-ultra-550b-a55b)
+        const gone = status === 404 || (status === 400 && GONE_RE.test(why[ref] || ''));
         // F24: 429/529 s limit upstream poolu (gemma na OpenRouter, „rate-limited upstream") – model může být
         // zdravý, limituje sdílený pool poskytovatele. Jen příznak pro důvod pauzy; řada eskaluje stejně.
         const upstream = (status === 429 || status === 529) && !FREE_QUOTA_RE.test(why[ref] || '') && UPSTREAM_LIMIT_RE.test(why[ref] || '');
@@ -1750,7 +1753,7 @@ class OmniRoute {
    */
   async probeModel(ref, key, ms) {
     const first = await this.probeOnce(ref, key, ms);
-    if (first.status !== 400 || /not available in the active live catalog|model[_ ]not[_ ]found|does not exist|no such model/i.test(first.body || '')) return first;
+    if (first.status !== 400 || GONE_RE.test(first.body || '')) return first;
     const second = await this.probeOnce(ref, key, ms, { maxTokens: 64, content: 'OK' });
     return { ...second, firstStatus: first.status, firstBody: first.body };
   }

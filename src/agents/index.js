@@ -80,7 +80,9 @@ function createAgents(o) {
     if (!on.length || !url) { delete env.CZEK_AGENTS_URL; delete env.CZEK_AGENTS_KEY; delete env.CZEK_AGENTS; return {}; }
     Object.assign(env, { CZEK_AGENTS_URL: url, CZEK_AGENTS_KEY: key, CZEK_AGENTS: on.map((a) => a.tool).join(',') });
     return Object.fromEntries(on.map((a) => [PROVIDER(a.id), { name: a.name, npm: '@ai-sdk/openai-compatible', options: { baseURL: `${url}/${a.id}/v1`, apiKey: '{env:CZEK_AGENTS_KEY}', timeout: false },
-      models: Object.fromEntries(S()[a.id].models.map((m) => [m.id, { name: m.name, tool_call: true, reasoning: !!m.efforts?.length, attachment: !!m.image, modalities: { input: m.image ? ['text', 'image'] : ['text'], output: ['text'] }, limit: { context: m.context || 200000, output: 32000 },
+      // OpenCode's compact picker merges all zero-API-cost models and drops provider
+      // headings. Keep the plan visible there and in the composer, without changing IDs.
+      models: Object.fromEntries(S()[a.id].models.map((m) => [m.id, { name: `${m.name || m.id} · ${a.name}`, tool_call: true, reasoning: !!m.efforts?.length, attachment: !!m.image, modalities: { input: m.image ? ['text', 'image'] : ['text'], output: ['text'] }, limit: { context: m.context || 200000, output: 32000 },
         ...(m.efforts?.length ? { variants: Object.fromEntries([...['minimal', 'low', 'medium', 'high'].filter((e) => !m.efforts.includes(e)).map((e) => [e, { disabled: true }]), ...m.efforts.map((e) => [e, { reasoningEffort: e }])]) } : {}) }])) }]));
   }
 

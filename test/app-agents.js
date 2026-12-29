@@ -13,6 +13,7 @@ fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarm
 const env = { ...process.env, ZDARMA_USER_DATA: ud, ZDARMA_DOCS: x('Dokumenty'), XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ZDARMA_OC_PORT: String(PORT), ZDARMA_HIDDEN: '1', ZDARMA_SKIP_NET: '1', CZEK_NO_AUTO_UPDATE: '1', CZEK_DCP: '0',
   CZEK_KEYS_FILE: path.join(base, 'keys.json'), FAKE_LOG: flog, FAKE_API: 'claude', CZEK_CLAUDE_BIN: fake, CZEK_CODEX_BIN: fake, CZEK_AGY_BIN: fake };
 delete env.OPENCODE_CONFIG_DIR; delete env.OPENCODE_DATA_DIR; delete env.ELECTRON_RUN_AS_NODE;
+env.FAKE_QUEUE = path.join(base, 'release-first');
 const ev = (js) => cdp.evaluate(CDP, OC, js), until = async (js, why, s = 40) => { for (const t = Date.now(); Date.now() - t < s * 1000; await wait(250)) { const v = await ev(js).catch(() => null); if (v) return v; } throw new Error('nedočkal jsem se: ' + why); };
 const shot = async (n) => { if (process.env.AGENTS_SHOT) await cdp.shot(CDP, OC, path.join(process.env.AGENTS_SHOT, n + '.png')); };
 const click = (el) => `(()=>{const b=${el};if(!b)return false;for(const e of ['pointerdown','mousedown','pointerup','mouseup','click'])b.dispatchEvent(new (e.startsWith('p')?PointerEvent:MouseEvent)(e,{bubbles:true,cancelable:true,button:0,pointerId:1,isPrimary:true}));return true})()`;
@@ -30,6 +31,10 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     // po zavření nastavení se nabídka modelů obnoví
     const pick = `(async()=>{const b=document.querySelector('[data-action="prompt-model"]');if(!b)return null;const t=b.matches('button')?b:b.querySelector('button')||b;if(!document.querySelector('[role=dialog] input,[data-component="popover-content"] input')){${click('t')};}await new Promise(r=>setTimeout(r,900));const l=[...document.querySelectorAll('[data-slot="list-item"],[role=option]')];return l.some(e=>/GPT-6\\.3 Astra/.test(e.innerText))&&document.body.innerText})()`;
     const menu = await until(pick, 'GPT-6.3 Astra v nabídce modelů', 90); assert.match(menu, /Codex/); assert.match(menu, /Antigravity/); assert.match(menu, /Gemini Neon/); await shot('nabidka');
+    for (const [provider, label] of [['codex', 'Codex'], ['antigravity', 'Antigravity']]) {
+      const row = await ev(`document.querySelector('[data-slot="list-item"][data-key^="agent-${provider}:"]')?.innerText`);
+      assert.ok(row?.includes(label) && !/Zdarma|Free/.test(row), 'subscription has its own source label: ' + row);
+    }
     await ev(click(`[...document.querySelectorAll('[data-slot="list-item"],[role=option]')].find(e=>/GPT-6\\.3 Astra/.test(e.innerText))`)); await until(`/GPT-6\\.3 Astra/.test(document.querySelector('[data-action="prompt-model"]')?.innerText||'')`, 'vybraný model');
     await ev(`(()=>{const b=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');b.focus();document.execCommand('insertText',false,'udělej práci')})()`); await wait(300);
     await ev(`document.querySelector('[data-component="prompt-input"],form [contenteditable=true]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
@@ -40,6 +45,35 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     const log = fs.readFileSync(flog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)); assert.strictEqual(log.filter((l) => l.text).length, 1, 'jedna zpráva, žádné naše výzvy'); assert.strictEqual(log.find((l) => l.text).text, 'udělej práci'); assert.ok(!log.some((l) => l.who === 'claude' && l.text), 'program s placeným API nic nedostal');
     assert.ok(fs.existsSync(path.join(log.find((l) => l.text).cwd, 'nový soubor.txt')), 'soubor ve složce projektu'); const set = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8')); assert.ok(set.agents.codex.on && !set.agents.claude?.on);
     console.log(`app-agents OK (zapnuté v Připojení, v nabídce modelů, dotazů na oprávnění: ${asked}, Využití ukazuje zbytek plánu)`);
+    const send = async text => {
+      await ev(`(()=>{const b=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');b.focus();document.execCommand('insertText',false,${JSON.stringify(text)})})()`);
+      await wait(250);
+      await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
+      await until(`!document.querySelector('[data-component="prompt-input"]').innerText.trim()`, 'clear composer', 6);
+    };
+    const items = `document.querySelectorAll('[data-cw-actions]')`;
+    const queueLog = () => fs.readFileSync(flog, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+      .filter(x => x.text?.startsWith('FIFO ') || x.steer).map(x => x.steer || x.text);
+    await send('FIFO start');
+    await until(`document.body.innerText.includes('FIFO ready') && !!document.querySelector('[data-cw-mode]')`, 'active queue');
+    await ev(`document.querySelector('[data-cw-mode]').click()`);
+    assert.equal(await ev('localStorage.getItem("czek.followup")'), 'steer');
+    await ev(`document.querySelector('[data-cw-mode]').click()`);
+    await send('FIFO B'); await send('FIFO A'); await send('FIFO discard');
+    await until(items + '.length===3', '3 queued items', 10);
+    await ev(`document.querySelector('[data-cw-pause]').click()`);
+    await ev(items + '[1].firstChild.click()');
+    await ev(items + '[2].lastChild.click()');
+    await until(items + '.length===2', 'remove queued item');
+    await shot('queue');
+    fs.writeFileSync(env.FAKE_QUEUE, 'go');
+    await until(`document.body.innerText.includes('Done FIFO start')`, 'first response');
+    await wait(1500);
+    assert.deepEqual(queueLog(), ['FIFO start'], 'pause holds queued messages');
+    await ev(`document.querySelector('[data-cw-pause]').click()`);
+    await until(`document.body.innerText.includes('Done FIFO B') && !${items}.length`, 'drain queue');
+    assert.deepEqual(queueLog(), ['FIFO start', 'FIFO A', 'FIFO B']);
+    console.log('app-queue OK (steer toggle, pause, reorder, remove, resume, exactly once)');
   } catch (e) { console.error('app-agents FAILED:', e.message); await shot('chyba').catch(() => {}); try { console.error(String(await ev('document.body.innerText')).slice(0, 900)); } catch {} process.exitCode = 1; }
   finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); } await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch {} process.exit(); }
 })();

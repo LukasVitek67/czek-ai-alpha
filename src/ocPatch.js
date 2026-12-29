@@ -8,6 +8,7 @@
 // nic se nemění a funguje původní výběr OpenCode.
 
 const ID = '[\\w$]+';
+const { patchQueue } = require('./ocQueue');
 const PICKER_RE = new RegExp(
   `if\\((${ID})\\((${ID})\\.platform,(${ID})\\.server\\)==="native"&&\\2\\.platform==="desktop"\\)\\{\\2\\.openDirectoryPickerDialog\\(`,
   'g',
@@ -46,7 +47,7 @@ function patchBundle(code, { picker = true } = {}) {
   const alerts = (out.match(ALERT_OBSERVER_RE) || []).length === 1 ? 1 : 0;
   if (alerts) out = out.replace(ALERT_OBSERVER_RE, (_all, pre, _event, call, post) =>
     pre + '(window.__ZDARMA__?.bypassPermissionNotices?.()===true||' + call + ')' + post);
-  return { code: out, patched, layout, migration, alerts };
+  return { code: picker ? patchQueue(out) : out, patched, layout, migration, alerts };
 }
 
 // Vzhled vkládaný do okna OpenCode (insertCSS). „Rozdělení kontextu“ je pruh segmentů s barvami

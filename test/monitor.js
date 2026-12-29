@@ -139,6 +139,20 @@ const m2 = new Monitor({});
 m2.addOmniRows([1, 2, 3, 4, 5].map((k) => row('gemini/gemini-3-flash', 503, k)).concat([row('z-kilo/nemotron:free', 200, 1)]));
 assert.ok(m2.snapshot({ omni: { ready: true }, opencode: { running: true } }, now).alerts.some((a) => a.code === 'mostFail' && a.params.bad === 5 && a.params.all === 6));
 
+// jeden dotaz se stejným correlationId (2 vnitřní pokusy + souhrn) = 1 selhání, ne 3 (žádný falešný mostFail „3 z 5“)
+// a 499 Client disconnected po 35 s = zrušeno klientem (aborted), ne selhání modelu
+const mCorr = new Monitor({});
+mCorr.addOmniRows([
+  ...[1, 2, 3].map((k) => ({ ...row('gemini/gemini-3-flash', 503, 1, 400, 'high demand'), id: 'corr-' + k, correlationId: 'req-same-1' })),
+  ...[1, 2, 3, 4].map((k) => row('z-kilo/nemotron:free', 200, k, 1800)),
+  { ...row('z-kilo/nemotron:free', 499, 1, 35000, 'Client disconnected: request_signal_aborted'), id: 'disc-35s' },
+]);
+const snapCorr = mCorr.snapshot({ omni: { ready: true }, opencode: { running: true } }, now);
+assert.ok(!snapCorr.alerts.some((a) => a.code === 'mostFail' || a.code === 'modelFails'), '1 selhaný dotaz se 3 řádky correlationId nesmí vyvolat mostFail ani modelFails');
+assert.strictEqual(snapCorr.models.find((y) => y.model === 'gemini/gemini-3-flash')?.fail, 1, 'correlationId se počítá jako 1 selhání');
+assert.strictEqual(snapCorr.models.find((y) => y.model === 'z-kilo/nemotron:free')?.aborted, 1, 'Client disconnected po 35 s je aborted, ne fail');
+assert.strictEqual(snapCorr.models.find((y) => y.model === 'z-kilo/nemotron:free')?.fail, 0);
+
 // řádky bez requestedModel: id uzlu OmniRoute v upozornění → skutečný poskytovatel (stejné mapování jako tabulka modelů)
 const m3 = new Monitor({});
 m3.addOmniRows([1, 2, 3].map((k) => ({ id: 'n' + k, timestamp: ago(k), provider: 'n-kilo', model: 'nemotron:free', status: 503, duration: 500, error: 'upstream', path: '/v1/chat/completions' })));

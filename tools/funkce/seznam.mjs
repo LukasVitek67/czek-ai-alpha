@@ -50,6 +50,9 @@ export const OBLASTI = [
     ['Vrácení a obnovení změn', 'guard/snapshots.mjs', 'oc-snapshot oc-snapshots guard-snapshots'],
     ['Webové studio: zadání webu a šablony', 'siteDocument.js siteSave.js htmlAudit.js designHtml.js', 'app-studio site-studio html-render html-festival studio-rules', 'site-studio:save-html'],
     ['Starší okno se seznamem relací a vlastním agentem', 'agent.js tools.js llm.js', 'run coerce agent-outcap agent-provider-disabled outcap tools-grep-path tools-read-file-lines cdp-console app-cdp', 'agent:* sessions:*'],
+    ['Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami)', 'ocQuick.js threadActivity.js', 'thread-activity workspace-core app-workspace'],
+    ['Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání)', 'ocQueue.js', 'prompt-queue app-agents'],
+    ['Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F)', 'ocWorkspace.js ocWorkspaceStyle.js workspaceCore.js', 'workspace-core app-workspace'],
   ]],
   ['C', 'Nastavení a průvodce', [
     ['Nastavení přes celé okno: všechny stránky, přepínače a tlačítka', 'ocSettings.js panelMain.js', 'app-settings app-klik app-okna', 'settings:get settings:set oc:openSettings'],
@@ -118,6 +121,7 @@ export const OBLASTI = [
     ['browser: prohlížeč agenta', 'browserMain.js browserCdp.js guard/browser.mjs', 'browser-core browser-queue browser-google guard-browser oc-browser app-browser oc-browser-address', 'br:*'],
     ['browser_js: čtení a ladění kódu stránky', 'browserCdp.js', 'browser-core oc-browser'],
     ['browser app: okna desktopových appek', 'browserApp.js guard/desktop.mjs', 'browser-app guard-desktop oc-desktop'],
+    ['Náhled webu pro telefon, tablet a počítač, otočení a výběr prvku do zprávy', 'browserPreview.js', 'browser-preview app-preview', 'br:pick'],
     ['design: plátno FigCraft', 'figcraft.js designMain.js designFix.js browserDesign.js guard/design.mjs', 'figcraft design-fix design-html design-screenshot oc-design app-design figcraft-draft-text figcraft-panel-ready figcraft-sync-project', 'fc:*'],
     ['MCP servery přes mcp_search a mcp_execute', 'guard/codemode.mjs', 'codemode oc-codemode'],
     ['Framer: přihlášení a stavba podle šablony', 'framerMcp.js', 'framer-mcp oc-framer', 'fr:*'],

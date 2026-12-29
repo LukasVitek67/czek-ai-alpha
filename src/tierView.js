@@ -75,7 +75,7 @@ async function seed(history, dir, days = 2) {
 function tierView({ tiers, backup = () => [], history, active = [], stateOf = () => ({ state: 'ready' }), nextOf = () => null, queueOf = null, nameOf = (id) => id, now = Date.now() }) {
   const label = (ref) => { const m = split(ref); return { ref, model: canonicalModel(m).title, provider: nameOf(m.provider) }; };
   return tiers.map((t) => {
-    const past = history.of(t.id), run = active.filter((a) => tierId(a.fallback || a.combo) === t.id).sort((a, b) => b.t - a.t)[0];
+    const past = history.of(t.id), run = active.filter((a) => (!a.kind || a.kind === 'agent') && tierId(a.fallback || a.combo) === t.id).sort((a, b) => b.t - a.t)[0];
     const waiting = run && !run.winner ? run.runners.find((r) => r.state === 'odpovídá') || run.runners.find((r) => r.state === 'čeká') : null;
     const nowRef = run?.winner || waiting?.model || past[0]?.model || null;
     const cur = nowRef ? { ...label(nowRef), live: run ? (run.winner ? 'writes' : 'waits') : null, since: run?.t || null, at: past[0]?.model === nowRef ? past[0].at : null, ms: past[0]?.model === nowRef ? past[0].ms : null, steps: past[0]?.model === nowRef ? past[0].steps : 0 } : null;

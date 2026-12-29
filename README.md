@@ -41,6 +41,14 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
 (doporučeno, bez práv správce) nebo přenosné `…-portable.exe`. Je to ALPHA a exe není podepsané, takže SmartScreen:
 *Další informace → Přesto spustit*.
 
+## Práce s chaty
+
+- **Ctrl+K** vyhledá chat, složku nebo příkaz. Pro příkazy začni znakem `>`. Připnuté chaty zůstanou nahoře. **Ctrl+Tab** přepne na další chat.
+- **Fronta** během práce agenta zařadí další zprávy k aktuálnímu chatu. Můžeš změnit pořadí, zprávu upravit nebo odebrat a frontu pozastavit. Tlačítko **Fronta** přepíná na okamžité odesílání. Automatické odesílání pokračuje v otevřeném chatu.
+- **Ctrl+F** prohledá historii chatu. U konkrétního zadání vyber **Vytvořit větev chatu**. Nový chat převezme historii po vybranou odpověď. Oba chaty pracují se stejnými soubory.
+- **Ctrl+Alt+R** otevře změny za celý chat, zadání nebo pracovní složku. Klikni na řádek, ulož připomínku a zvol **Vložit do zprávy**. Zprávu odešleš až po kontrole.
+- V **Prohlížeči** vyber telefon, tablet nebo počítač. Náhled můžeš otočit. **Vybrat prvek** vloží po potvrzení do rozepsané zprávy CSS selektor, rozměry a polohu.
+
 ## Stažení (Linux x64, od 0.15.42)
 
 Z [Releases](https://github.com/LukasVitek67/czek-ai-alpha/releases) (nejnovější linuxové balíčky: [v0.15.47-alpha](https://github.com/LukasVitek67/czek-ai-alpha/releases/tag/v0.15.47-alpha)):

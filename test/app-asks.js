@@ -108,6 +108,16 @@ function readLog(rep) {
     }
     if (!qid) await fail(`question.asked nepřijala (fake server zavolání: ${asked}, /question prázdný) – žádost musí vzniknout`);
     console.log(`${s()} s: nevyřízená žádost ${qid} (model čeká na odpověď uživatele)`);
+    // The global stream should also surface the pending question in the correct
+    // sidebar row, even when the user has a different project open.
+    let waiting = false;
+    for (let i = 0; i < 40 && !waiting; i++) {
+      const row = `[data-czek-chat-id="${sess.id}"] [data-cw-state="waiting"]`;
+      waiting = await cdp.evaluate(rep.cdpPort, `127.0.0.1:${OC_PORT}`, `!!document.querySelector(${JSON.stringify(row)})`).catch(() => false);
+      if (!waiting) await wait(400);
+    }
+    if (!waiting) await fail('chybí upozornění na čekající otázku v seznamu chatů');
+    console.log(`${s()} s: upozornění u správného chatu`);
     // 4) stránka nemocná → hlídač zkusí obnovu, musí být u pendingAsks blocknuta.
     //    ASKS_MODE=blank (IT 70): stín getteru innerText na body v main world → probe hlídače vidí text=0
     //    po 20 s → větev „prázdná" (ocBlankSince). Samotné innerHTML='' nestačí: MutationObserver v

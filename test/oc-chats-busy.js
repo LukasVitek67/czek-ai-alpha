@@ -24,7 +24,7 @@ const root = {
 const busy = { abc: { type: 'idle' } };
 const fill = vm.runInNewContext(source.slice(start, end) + '\nfill;', {
   here: () => ({ dir: '/project', id: 'abc' }),
-  document: { activeElement: null }, menuButton: null, tx: s => s, view: 'chats', chats: [{ id: 'abc', directory: '/project', title: 'Chat', time: { updated: Date.now() } }],
+  pinned: new Set(), activity: new Map(), document: { activeElement: null }, menuButton: null, tx: s => s, view: 'chats', chats: [{ id: 'abc', directory: '/project', title: 'Chat', time: { updated: Date.now() } }],
   busy, busyDir: '/project', busyUntil: 15_000, performance: { now: () => 0 }, T: {}, el, folder: s => s, b64: s => Buffer.from(s).toString('base64url'),
 });
 const hasBadge = node => Boolean(node?.attrs && Object.hasOwn(node.attrs, 'data-czek-busy')) || Boolean(node?.children?.some(hasBadge));
@@ -53,7 +53,7 @@ function calendarGroups(now, datedChats) {
   };
   const paint = vm.runInNewContext(source.slice(start, end) + '\nfill;', {
     Date: FixedDate, here: () => ({ dir: '/project', id: '' }),
-    document: { activeElement: null }, menuButton: null, tx: s => s, view: 'chats', chats: datedChats.map(([id, instant]) => ({
+    pinned: new Set(), activity: new Map(), document: { activeElement: null }, menuButton: null, tx: s => s, view: 'chats', chats: datedChats.map(([id, instant]) => ({
       id, title: id, directory: '/project', time: { updated: Date.parse(instant) },
     })),
     busy: {}, busyDir: '/project', busyUntil: 15_000, performance: { now: () => 0 }, T: { today: 'Today', yesterday: 'Yesterday', week: 'Last 5 days', older: 'Older', showMore: 'Show older', showLess: 'Show less' },

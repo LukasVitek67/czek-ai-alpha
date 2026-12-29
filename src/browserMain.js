@@ -7,6 +7,7 @@
 const path = require('path');
 const { app, BrowserWindow, WebContentsView, session, ipcMain, clipboard } = require('electron');
 const { BrowserSession } = require('./browserCdp');
+const { layout, createPreview } = require('./browserPreview');
 const { resolveApp, htmlDragAllowed, tauriDir, RunningApp, AppPage, listPages } = require('./browserApp');
 
 const PARTITION = 'persist:czek-browser';
@@ -43,6 +44,7 @@ function initBrowser(o) {
   const log = o.log || (() => {});
   let host = null; let view = null; let sess = null; let ready = null;
   let panel = { open: false, rect: null };
+  let preview = null;
   let queue = Promise.resolve();
   let idleTimer = null; let handoff = null; let lastShowAt = 0;
   let desk = null; // okno desktopové appky: { run, sess, port, key, dir }; když je, akce bez url jdou do něj
@@ -83,10 +85,12 @@ function initBrowser(o) {
       target.contentView.addChildView(view);
       view.__parent = target;
     }
-    if (target === host) view.setBounds({ x: 0, y: 0, width: 1280, height: 800 });
-    else {
-      const z = w.webContents.getZoomFactor() || 1; const r = panel.rect;
-      view.setBounds({ x: Math.round(r.x * z), y: Math.round(r.y * z), width: Math.max(50, Math.round(r.w * z)), height: Math.max(50, Math.round(r.h * z)) });
+    if (target === host) {
+      preview?.cancel(); preview?.change(null);
+      view.setBounds({ x: 0, y: 0, width: 1280, height: 800 });
+    } else {
+      const { bounds, metrics } = layout(panel.rect, w.webContents.getZoomFactor() || 1);
+      view.setBounds(bounds); preview?.change(metrics);
     }
   }
 
@@ -137,6 +141,8 @@ function initBrowser(o) {
       const { major, ua } = chromeUA();
       await s.send('Emulation.setUserAgentOverride', { userAgent: ua, acceptLanguage: acceptLanguages(), platform: process.platform === 'win32' ? 'Win32' : process.platform === 'darwin' ? 'MacIntel' : 'Linux x86_64', userAgentMetadata: uaMetadata(major) }).catch((e) => log('[prohlížeč] UA override selhal', e.message));
       sess = s;
+      preview = createPreview(s, sendOc);
+      placeView();
       log('[prohlížeč] připraven', ua);
       return s;
     })().catch((e) => { ready = null; destroy(); throw e; });
@@ -144,6 +150,7 @@ function initBrowser(o) {
   }
 
   function destroy() {
+    preview?.cancel(); preview = null;
     try { if (view && !view.webContents.isDestroyed()) { try { view.webContents.debugger.detach(); } catch {} view.webContents.close(); } } catch {}
     try { if (host && !host.isDestroyed()) host.destroy(); } catch {}
     view = null; host = null; sess = null; ready = null;
@@ -168,10 +175,16 @@ function initBrowser(o) {
   ipcMain.on('br:rect', (e, r) => {
     const w = o.ocWin(); if (!w || e.sender !== w.webContents) return;
     const wasOpen = panel.open;
-    panel = { open: !!r?.open, rect: r?.open ? { x: +r.x || 0, y: +r.y || 0, w: +r.w || 0, h: +r.h || 0 } : null };
+    panel = { open: !!r?.open, rect: r?.open ? { x: +r.x || 0, y: +r.y || 0, w: +r.w || 0, h: +r.h || 0, device: r.device, rotated: r.rotated === true } : null };
     placeView();
     // zavřený panel nesmí držet fokus (stránka v něm by dál dostávala klávesy místo promptu OpenCode)
     if (wasOpen && !panel.open && view && !view.webContents.isDestroyed() && view.webContents.isFocused()) w.webContents.focus();
+  });
+  ipcMain.on('br:pick', (e, token) => {
+    const w = o.ocWin();
+    if (!w || e.sender !== w.webContents || typeof token !== 'string' || token.length > 64) return;
+    if (!panel.open || !preview || handoff) { sendOc('br:selection', { token, error: true }); return; }
+    preview.pick(token);
   });
   ipcMain.handle('br:state', (e) => { const w = o.ocWin(); return w && e.sender === w.webContents ? state() : null; });
   ipcMain.on('br:done', (e) => { const w = o.ocWin(); if (!w || e.sender !== w.webContents) return; if (handoff) { handoff.done('done'); handoff = null; pushState(); } });
@@ -202,6 +215,7 @@ function initBrowser(o) {
     const reason = String(body.reason || 'Please finish the step on the page (verification, cookie consent or login), then click “Done, continue”.').slice(0, 300);
     const s = await ensure();
     if (!showPanel()) return { failed: true, text: 'Handoff is not possible: no visible czek-ai window (hidden/test mode). Report the blocker to the user instead.' };
+    preview?.cancel();
     if (handoff) handoff.done('replaced');
     const outcome = await new Promise((res) => { const t = setTimeout(() => res('timeout'), HANDOFF_MS); handoff = { reason, done: (x) => { clearTimeout(t); res(x); } }; pushState(); });
     handoff = null; pushState();
@@ -316,7 +330,11 @@ function initBrowser(o) {
       const s = await ensure();
       if (body.dir && !s.dir && action !== 'open') s.setDir(body.dir, s.wc.getURL());
       if (!['open'].includes(action) && /^about:blank/.test(s.wc.getURL()) && !['resume', 'paused'].includes(action)) return { failed: true, text: 'No page is open. Start with browser open url="https://…".' };
-      return fn(s, body);
+      if (action === 'open' && panel.rect?.device) {
+        // A new agent navigation specifies its own device, including mobile:true.
+        panel.rect.device = ''; placeView(); sendOc('br:previewreset');
+      }
+      return preview ? preview.during(() => fn(s, body)) : fn(s, body);
     };
     const p = queue.then(run, run);
     queue = p.catch(() => {});

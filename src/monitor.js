@@ -13,11 +13,22 @@ const { summarizeOmniUsage } = require('./billing');
 
 const MIN = 60000;
 const median = (xs) => { const a = xs.filter((x) => Number.isFinite(x)).sort((p, q) => p - q); return a.length ? a[Math.floor((a.length - 1) / 2)] : null; };
-const aborted499 = (r) => Number(r.status) === 499 && (Number(r.duration) || 0) < 30000; // poražený v závodě / zrušeno klientem
+const aborted499 = (r) => Number(r.status) === 499 && ((Number(r.duration) || 0) < 30000 || /client disconnected|request_signal_aborted/i.test(String(r.error || ''))); // poražený v závodě / zrušeno klientem
 const okStatus = (s) => Number(s) >= 200 && Number(s) < 300;
 const isCombo = (m) => /^zdarma-|^auto\//.test(String(m || ''));
 /** Ref modelu z řádku volání OmniRoute: id uzlu → skutečný poskytovatel (stejné mapování všude: tabulka modelů i upozornění). */
 const rowRef = (r, nodeToProv) => (r.requested && !isCombo(r.requested) ? r.requested : `${nodeToProv.get(r.provider) || r.provider}/${r.model}`);
+/** Jeden dotaz = jeden výsledek: vnitřní pokusy a souhrn v OmniRoute sdílejí correlationId (stejné pravidlo jako oneResult v src/omniroute.js). */
+function oneOmniResult(rows, nodeToProv) {
+  const best = new Map();
+  const says = (x) => (okStatus(x.status) ? 2 : Number(x.status) === 0 || aborted499(x) ? 0 : 1);
+  for (const r of rows) {
+    const k = r.call ? `${r.call}|${rowRef(r, nodeToProv)}` : r;
+    const old = best.get(k);
+    if (!old || says(r) > says(old) || (says(r) === says(old) && r.at >= old.at)) best.set(k, r);
+  }
+  return [...best.values()];
+}
 const pad2 = (n) => String(n).padStart(2, '0');
 /** Čas pro upozornění (místní): „14:05“ dnes, jinak „31. 12. 23:00“, jiný rok i s rokem. */
 const when = (ts, now = Date.now()) => {
@@ -52,6 +63,7 @@ class Monitor {
       this.omniRows.set(id, {
         id, at: Date.parse(r.timestamp), provider: r.provider, model: r.model,
         requested: r.requestedModel || r.requested_model || null,
+        call: r.correlationId || r.correlation_id || null,
         status: Number(r.status) || 0, duration: Number(r.duration) || 0,
         error: String(r.error || r.error_summary || '').slice(0, 300),
         tokensIn: Number(tk.in ?? r.tokens_in ?? r.prompt_tokens ?? r.tokensIn ?? u.input_tokens ?? u.prompt_tokens ?? 0) || 0,
@@ -181,7 +193,7 @@ function buildModels(x, omniRows, now) {
     if (!rows.has(ref)) rows.set(ref, { model: ref, calls: 0, ok: 0, fail: 0, aborted: 0, durOk: [], lastErr: null, lastAt: 0, ttft: [], tps: [], wins: 0, states: [] });
     return rows.get(ref);
   };
-  for (const r of omniRows.values()) {
+  for (const r of oneOmniResult(omniRows.values(), nodeToProv)) {
     if (now - r.at > 60 * MIN) continue;
     const ref = rowRef(r, nodeToProv);
     if (r.status === 0) continue; // rozpracované (OmniRoute ho později přepíše skutečným stavem)
@@ -310,12 +322,12 @@ function buildAlerts({ x, models, calls, sessions, guard, components, rows }, no
     if (c.id === 'disk' && c.state === 'warn') add('warn', 'disk', { gb: Math.round((c.detail.free / 1024 ** 3) * 10) / 10 }, 'disk');
     if (c.id === 'webai' && c.state === 'warn') add('warn', 'webaiAttention', { services: c.detail.services.filter((s) => s.status && s.status !== 'ok').map((s) => `${s.name || s.id}: ${s.status}`).join(', ') }, 'webaiAttention');
   }
-  // celkově: většina pokusů o model za 10 min selhává
-  const recent = rows.filter((r) => now - r.at <= 10 * MIN && r.status !== 0 && !aborted499(r));
+  // celkově: většina pokusů o model za 10 min selhává (1 dotaz = 1 výsledek podle correlationId)
+  const nodeToProv = x.omniEngine?.nodeToProvider || new Map();
+  const recent = oneOmniResult(rows, nodeToProv).filter((r) => now - r.at <= 10 * MIN && r.status !== 0 && !aborted499(r));
   const bad = recent.filter((r) => !okStatus(r.status));
   if (recent.length >= 5 && bad.length / recent.length > 0.5) add('error', 'mostFail', { bad: bad.length, all: recent.length }, 'mostFail');
   // jednotlivé modely: ≥ 3 selhání za 10 min (ref jako v tabulce modelů: id uzlu OmniRoute → poskytovatel)
-  const nodeToProv = x.omniEngine?.nodeToProvider || new Map();
   const perModel = new Map();
   for (const r of bad) { const k = rowRef(r, nodeToProv); const e = perModel.get(k) || { n: 0, last: r }; e.n++; if (r.at >= e.last.at) e.last = r; perModel.set(k, e); }
   for (const [model, e] of perModel) if (e.n >= 3) add('warn', 'modelFails', { model, n: e.n, status: e.last.status, error: (e.last.error || '').slice(0, 120) }, 'modelFails:' + model);

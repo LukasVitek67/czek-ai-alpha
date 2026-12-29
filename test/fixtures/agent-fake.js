@@ -21,6 +21,13 @@ const wait = (k) => new Promise((r) => waits.set(k, r));
 async function play(text, images, S) {
   note({ text, images, id }); n++; let halted = false; const halt = new Promise((r) => { stop = () => { halted = true; r('stop'); }; });
   const full = text; text = text.replace(/<conversation_so_far>[\s\S]*<\/conversation_so_far>/, '');
+  if (process.env.FAKE_QUEUE && text.startsWith('FIFO ')) {
+    if (text === 'FIFO start') {
+      await S.text('FIFO ready');
+      for (let i = 0; i < 600 && !fs.existsSync(process.env.FAKE_QUEUE) && !halted; i++) await sleep(100);
+    }
+    await S.text('Done ' + text); return S.end(true);
+  }
   if (/limit/.test(text)) return S.end(false, 'You have hit your limit');
   if (/co víš/.test(text)) { await S.text('Vím: ' + (/<conversation_so_far>/.test(full) ? 'dosavadní rozhovor' : 'jen svoje') + ', zpráva ' + n + '.'); return S.end(true); }
   if (/dlouho/.test(text)) { await S.text('Čekám.'); await S.tool('bash', { command: 'sleep 999' }); await halt; return S.end(false, 'interrupted'); }

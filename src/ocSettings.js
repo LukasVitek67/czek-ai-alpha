@@ -316,7 +316,7 @@ function page(T) {
   }
   async function loadTiers() {
     clearTimeout(tierTimer); if (!root || section !== 'usage') return;
-    if (!document.hidden) { const r = await ask('tiers'); if (r && !r.error) { tierData = r; paintTiers(); } }
+    if (!tierData || !document.hidden) { const r = await ask('tiers'); if (r && !r.error) { tierData = r; paintTiers(); } }
     if (root && section === 'usage') { clearTimeout(tierTimer); tierTimer = setTimeout(loadTiers, 2000); }
   }
 
@@ -668,7 +668,7 @@ function page(T) {
 
   function close() {
     if (root) ask('settingsOpen', false);
-    root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; agents = null; clearTimeout(agTimer); agTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0;
+    root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; agents = null; clearTimeout(agTimer); agTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0; tierData = null; tierKey = ''; clearTimeout(tierTimer); tierTimer = 0;
     clearTimeout(polling); polling = 0;
     document.querySelector('form [contenteditable=true]')?.focus();
   }

@@ -64,7 +64,7 @@ const COOL_TOO_LARGE_MS = 10 * 60000; // 413 – kontext relace pro model moc ve
 // jako běžná chyba → zpátky v čele: 30. 11.–5. 12. u uživatele nvidia/nemotron-3-ultra a gemini/gemini-3.6-flash
 // 76× každý na místě 1 a 2 závodu (2 starty navíc každý krok), přitom nemotron přes kilo/openrouter vyhrál 190×.
 const COOL_GONE_MS = 6 * 3600000;
-const GONE_RE = /not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))/i;
+const GONE_RE = /not available in the active live catalog|model[_ ]not[_ ]found|no such model|unknown model|function\b.{0,120}\bnot found|model\b.{0,80}\b(does not exist|not found|has been (deprecated|decommissioned|removed|retired))/i;
 const isGone = (why) => /^HTTP 404\b/.test(String(why || '')) || (/^HTTP 400\b/.test(String(why || '')) && GONE_RE.test(String(why || '')));
 // 402 = účet poskytovatele bez kreditů (HuggingFace „Purchase pre-paid credits“): kredit se sám neobnoví, na rozdíl
 // od denních limitů (429). Stejné okno jako CREDIT_WINDOW_MS v omniroute.js (3 dny). Log uživatele 5. 12.: 4 HF modely

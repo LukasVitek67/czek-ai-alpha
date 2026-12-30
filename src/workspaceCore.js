@@ -97,6 +97,21 @@ function workspaceCore(internal) {
     return { rows, clipped };
   }
 
+  function splitPatch(rows) {
+    const result = [];
+    for (let i = 0; i < rows.length;) {
+      const current = rows[i];
+      if (current.kind === '@') { result.push(current); i++; continue; }
+      if (current.kind === ' ') { result.push({ left: current, right: current }); i++; continue; }
+      const left = [], right = [];
+      while (rows[i]?.kind === '-') left.push(rows[i++]);
+      while (rows[i]?.kind === '+') right.push(rows[i++]);
+      if (!left.length && !right.length) { i++; continue; }
+      for (let n = 0; n < Math.max(left.length, right.length); n++) result.push({ left: left[n], right: right[n] });
+    }
+    return result;
+  }
+
   // A note contains only the user's comment and its location. No code, shell output or keys
   // are sent to the composer merely because someone opened a diff.
   const ref = (note, tx) => note.file + (note.line ? ':' + note.line : '') +
@@ -106,7 +121,7 @@ function workspaceCore(internal) {
       'Připomínky ke změnám. Ověř umístění v aktuálních souborech, proveď požadované opravy a spusť odpovídající kontroly.'),
     ...notes.map((n, i) => `${i + 1}. ${ref(n, tx)} — ${n.text.trim()}`)].join('\n');
   }
-  return { contains, fold, findChats, historyPage, history, files, parsePatch, ref, feedback };
+  return { contains, fold, findChats, historyPage, history, files, parsePatch, splitPatch, ref, feedback };
 }
 
 module.exports = workspaceCore;

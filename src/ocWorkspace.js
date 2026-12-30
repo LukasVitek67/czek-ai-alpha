@@ -33,6 +33,8 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     'aria-label': tx('Resize panel', 'Změnit šířku panelu') });
   const tabs = { diff: btn(t.diff, () => open('diff')), history: btn(t.history, () => open('history')) };
   const reload = btn('↻', () => load(), 'cw-icon', tx('Refresh', 'Aktualizovat'));
+  const expand = btn('⛶', () => maximize(!wide), 'cw-icon', tx('Expand panel', 'Rozšířit panel'));
+  expand.setAttribute('data-cw-zoom', '');
   const closeBtn = btn('×', () => close(true), 'cw-icon', tx('Close', 'Zavřít') + '  ·  Esc');
   const scope = el('select', { 'aria-label': tx('Compare changes', 'Porovnat změny') });
   const sub = el('div', { class: 'cw-sub' });
@@ -43,9 +45,10 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   const body = el('div', { class: 'cw-body' });
   const notesBox = el('div', { class: 'cw-notes' });
   const notice = el('div', { class: 'cw-notice', role: 'status' });
-  const header = el('div', { class: 'cw-head' }, tabs.diff, tabs.history, el('span', {}), reload, closeBtn);
+  const header = el('div', { class: 'cw-head' }, tabs.diff, tabs.history, el('span', {}), reload, expand, closeBtn);
   const fields = el('div', { class: 'cw-fields' }, scope, el('div', { class: 'cw-search' }, query, total, previous, following), sub);
-  panel.append(drag, header, fields, body, notice, notesBox);
+  const tool = el('section', { class: 'wb', hidden: '' });
+  panel.append(drag, header, fields, body, notice, notesBox, tool);
   document.body.append(panel);
   const key = () => here().dir + '\0' + here().id;
   let owner = '', tab = 'diff', mode = '', version = 0, controller, loading = false;
@@ -53,7 +56,9 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   let hits = [], position = -1, timer, feedbackTimer, pendingRefresh = false;
   let notes = [], editing = null, expandedNotes = false, searches = { diff: '', history: '' };
   const viewed = new Map(), expanded = new Map();
-  const valid = () => !panel.hidden && key() === owner;
+  let split = false, openFile;
+  try { split = localStorage.getItem('czek.review.layout') === 'split'; } catch {}
+  const valid = () => !panel.hidden && tool.hidden && key() === owner;
   const noteKey = () => 'czek.review.v1.' + owner;
   const persist = () => {
     try {
@@ -80,7 +85,10 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   }
   function insert(text) {
     const field = document.querySelector('[data-component="prompt-input"][contenteditable="true"], form [contenteditable="true"][aria-label="Prompt"]');
-    if (!valid() || !field || !field.getClientRects().length || field.closest('[inert]')) { tell(t.noInput); return false; }
+    if (panel.hidden || key() !== owner || !field || !field.getClientRects().length ||
+        field.closest('[inert]') || document.querySelector('dialog[open],[data-czek-settings],[role="dialog"]:not([hidden]):not([data-state="closed"])')) {
+      tell(t.noInput); return false;
+    }
     field.focus();
     const sel = window.getSelection();
     sel.selectAllChildren(field); sel.collapseToEnd();
@@ -340,7 +348,15 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
       const fill = () => {
         if (details.children.length > 1) return;
         for (const msg of matches) {
-          const line = el('div', { class: 'cw-msg' }, el('b', {}, msg.role === 'user' ? tx('You', 'Ty') : 'AI'), el('p', {}, msg.text));
+          const text = el('p', {}, msg.text);
+          const reuse = btn(msg.role === 'user' ? tx('Reuse', 'Použít znovu') : tx('Quote', 'Citovat'), () => {
+            const sel = window.getSelection();
+            const chosen = sel?.anchorNode && text.contains(sel.anchorNode) && text.contains(sel.focusNode) ? sel.toString().trim() : '';
+            const value = chosen || msg.text;
+            insert(msg.role === 'user' ? value : value.split('\n').map(l => '> ' + l).join('\n') + '\n');
+          }, 'cw-link');
+          reuse.onmousedown = e => e.preventDefault();
+          const line = el('div', { class: 'cw-msg' }, el('div', { class: 'cw-foot' }, el('b', {}, msg.role === 'user' ? tx('You', 'Ty') : 'AI'), reuse), text);
           if (q) hits.push(line);
           details.append(line);
         }
@@ -370,6 +386,13 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
         sub.append(el('span', { class: 'cw-add' }, '+' + sum('additions')), el('span', { class: 'cw-del' }, '−' + sum('deletions')));
       } else sub.append(el('span', {}, tx('By step', 'Po krocích')));
       if (older && mode !== 'git' && mode !== 'branch') sub.append(btn('…', () => load('older'), 'cw-link', t.earlier));
+      const layout = btn(split ? tx('Unified', 'Pod sebou') : tx('Split', 'Vedle sebe'), () => {
+        split = !split;
+        try { localStorage.setItem('czek.review.layout', split ? 'split' : 'unified'); } catch {}
+        const top = body.scrollTop;
+        render(); body.scrollTop = top;
+      }, 'cw-link cw-layout');
+      sub.append(layout);
     }
     if (!changes.length) {
       const noGit = mode === 'git' && git && !git.branch;
@@ -403,6 +426,11 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
       const summary = el('summary', {}, path, el('small', {}, names[file.status] || ''),
         el('span', { class: 'cw-add' }, '+' + file.additions), el('span', { class: 'cw-del' }, '−' + file.deletions), add, mark);
       const details = el('details', { class: 'cw-file' }, summary);
+      if (openFile && file.status !== 'deleted') {
+        const jump = btn('↗', () => openFile(name, core.parsePatch(file.patch).rows.find(r => r.kind === '+')?.line || 1),
+          'cw-icon cw-open-file', tx('Open in editor', 'Otevřít v editoru') + ' · ' + name);
+        summary.insertBefore(jump, add);
+      }
       const patch = el('div', { class: 'cw-patch' });
       details.append(patch);
       let rendered = false;
@@ -415,7 +443,20 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
         if (!rows.length) patch.append(el('p', {}, tx('Line preview unavailable.', 'Náhled řádků není k dispozici.')));
         const lineMatch = r => r.kind !== '@' && core.contains(r.text, q);
         // Keep rendering bounded even when a generated lockfile has thousands of lines.
-        const filtered = q && !hitFile ? rows.filter(lineMatch) : rows;
+        const view = split ? core.splitPatch(rows) : rows;
+        const filtered = q && !hitFile ? view.filter(r => split
+          ? (r.left && lineMatch(r.left)) || (r.right && lineMatch(r.right)) : lineMatch(r)) : view;
+        const single = (row, old = false) => {
+          if (!row) return el('div', { class: 'cw-gap', 'aria-hidden': 'true' });
+          const n = old ? row.old : row.line || row.old;
+          const note = { file: name, line: row.kind === ' ' ? row.line : n, removed: row.kind === '-', text: '' };
+          const line = el('div', { class: 'cw-line', 'data-kind': row.kind },
+            btn(String(n), () => edit(note), 'cw-num', t.write + ' · ' + core.ref(note, tx)),
+            el('span', {}, row.kind), el('code', {}, row.text));
+          line.onclick = e => { if (!e.target.closest('button') && window.getSelection()?.isCollapsed) edit(note); };
+          if (q && !hitFile && lineMatch(row)) hits.push(line);
+          return line;
+        };
         let offset = 0;
         function chunk() {
           const fragment = document.createDocumentFragment();
@@ -423,14 +464,7 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
           for (; offset < max; offset++) {
             const row = filtered[offset];
             if (row.kind === '@') { fragment.append(el('div', { class: 'cw-hunk' }, row.text)); continue; }
-            const n = row.line || row.old;
-            const note = { file: name, line: n, removed: row.kind === '-', text: '' };
-            const line = el('div', { class: 'cw-line', 'data-kind': row.kind },
-              btn(String(n), () => edit(note), 'cw-num', t.write + ' · ' + core.ref(note, tx)),
-              el('span', {}, row.kind), el('code', {}, row.text));
-            line.onclick = e => { if (!e.target.closest('button') && window.getSelection()?.isCollapsed) edit(note); };
-            if (q && !hitFile) hits.push(line);
-            fragment.append(line);
+            fragment.append(split ? el('div', { class: 'cw-pair' }, single(row.left, true), single(row.right)) : single(row));
           }
           if (offset < filtered.length) {
             const more = btn(tx('Show more lines', 'Zobrazit další řádky'), () => {
@@ -472,23 +506,33 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   };
   scope.onchange = () => { mode = scope.value; load('scope'); };
 
-  let width = Number(localStorage.getItem('czek.review.width')) || 0;
+  let width = Number(localStorage.getItem('czek.review.width')) || 0, wide = false;
+  function maximize(on) {
+    wide = !!on;
+    panel.toggleAttribute('data-cw-wide', wide);
+    expand.setAttribute('aria-pressed', String(wide));
+    expand.title = wide ? tx('Restore panel width', 'Obnovit šířku panelu') : tx('Expand panel', 'Rozšířit panel');
+    expand.setAttribute('aria-label', expand.title);
+    if (!panel.hidden) size();
+    window.dispatchEvent(new Event('czek:panel-width'));
+  }
   function size() {
     const nav = parseFloat(root.style.getPropertyValue('--czek-nav-w')) || 0;
-    const available = innerWidth - nav;
-    const compact = available < 780;
-    const max = compact ? innerWidth : Math.min(960, available - 430);
-    const w = Math.round(Math.min(max, Math.max(335, width || (compact ? Math.min(innerWidth, 465) : innerWidth * .38))));
+    const rail = parseFloat(getComputedStyle(root).getPropertyValue('--wb-rail')) || 0;
+    const available = innerWidth - rail - nav;
+    const compact = wide || available < 780;
+    const max = compact ? innerWidth - rail : Math.min(960, available - 430);
+    const w = wide ? max : Math.round(Math.min(max, Math.max(335, width || (compact ? Math.min(innerWidth, 465) : innerWidth * .38))));
     root.toggleAttribute('data-cw-compact', compact);
     if (root.style.getPropertyValue('--cw-width') !== w + 'px') root.style.setProperty('--cw-width', w + 'px');
     drag.setAttribute('aria-valuenow', String(w));
-    drag.setAttribute('aria-valuemin', '335');
+    drag.setAttribute('aria-valuemin', String(Math.min(335, max)));
     drag.setAttribute('aria-valuemax', String(max));
     return w;
   }
   const storeWidth = () => { try { localStorage.setItem('czek.review.width', String(width)); } catch {} };
   drag.onpointerdown = e => { e.preventDefault(); drag.setPointerCapture(e.pointerId); };
-  drag.onpointermove = e => { if (drag.hasPointerCapture(e.pointerId)) { width = innerWidth - e.clientX; width = size(); } };
+  drag.onpointermove = e => { if (drag.hasPointerCapture(e.pointerId)) { width = panel.getBoundingClientRect().right - e.clientX; width = size(); } };
   drag.onlostpointercapture = storeWidth;
   drag.ondblclick = () => { width = 0; storeWidth(); size(); };
   drag.onkeydown = e => {
@@ -499,6 +543,13 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   window.addEventListener('resize', () => { if (!panel.hidden) size(); });
 
   function close(focus) {
+    if (wide) maximize(false);
+    if (!tool.hidden) {
+      tool.hidden = true; tool.replaceChildren();
+      panel.removeAttribute('data-cw-tool');
+      panel.setAttribute('aria-label', tx('Review and chat history', 'Kontrola změn a historie chatu'));
+      window.dispatchEvent(new Event('czek:tool-closed'));
+    }
     version++; controller?.abort(); clearTimeout(timer);
     root.removeAttribute('data-cw-review'); root.removeAttribute('data-cw-compact');
     trigger.setAttribute('aria-expanded', 'false'); panel.hidden = true;
@@ -509,6 +560,7 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   }
   function open(want, useTurn = false, navigating = false) {
     if (!here().dir) return;
+    if (!tool.hidden) close(false);
     if (root.classList.contains('czek-br-open')) document.querySelector('[data-czek-br-btn]')?.click();
     if (root.classList.contains('czek-fc-open')) document.querySelector('[data-czek-fc-btn]')?.click();
     document.querySelector('button[aria-controls="review-panel"][aria-expanded="true"]')?.click();
@@ -528,15 +580,31 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     if (!navigating) {
       if (tab === 'history') { query.focus(); query.select(); }
       else scope.focus({ preventScroll: true });
+      // on a slow computer the scope may not take focus yet; the caret must not stay in the message, or Escape would not close the panel
+      if (!panel.contains(document.activeElement)) { panel.tabIndex = -1; panel.focus({ preventScroll: true }); if (!panel.contains(document.activeElement)) document.activeElement?.blur?.(); }
     }
   }
-  function toggle() { if (panel.hidden) open('diff'); else close(true); }
+  function showTool(name, label) {
+    if (!here().dir) return;
+    if (root.classList.contains('czek-br-open')) document.querySelector('[data-czek-br-btn]')?.click();
+    if (root.classList.contains('czek-fc-open')) document.querySelector('[data-czek-fc-btn]')?.click();
+    document.querySelector('button[aria-controls="review-panel"][aria-expanded="true"]')?.click();
+    if (!panel.hidden) close(false);
+    owner = key();
+    panel.setAttribute('aria-label', label);
+    panel.setAttribute('data-cw-tool', name);
+    tool.hidden = false; panel.hidden = false;
+    root.setAttribute('data-cw-review', ''); size();
+    return tool;
+  }
+  function toggle() { if (panel.hidden || !tool.hidden) open('diff'); else close(true); }
   function sync() {
     const slot = document.querySelector('header [data-czek-hdr]');
     if (slot && trigger.parentElement !== slot) slot.prepend(trigger);
     trigger.hidden = !here().dir;
     if (!panel.hidden) {
       if (!here().dir || root.matches('.czek-br-open,.czek-fc-open')) close(false);
+      else if (!tool.hidden) { owner = key(); size(); }
       else if (owner !== key()) open(tab, false, true);
       else size();
     }
@@ -546,9 +614,10 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   }, true);
   window.addEventListener('keydown', e => {
     if (panel.hidden || e.isComposing || e.defaultPrevented) return;
-    if (e.key === 'Escape' && !e.target?.closest?.('form') && !document.querySelector('dialog[open],[data-czek-settings],[role="dialog"]:not([hidden]):not([data-state="closed"])')) {
+    if (e.key === 'Escape' && !e.target?.closest?.('form,.wb-create') && !document.querySelector('dialog[open],[data-czek-settings],[role="dialog"]:not([hidden]):not([data-state="closed"])')) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.target === query && query.value) { query.value = ''; query.oninput(); }
+      else if (wide) maximize(false);
       else close(true);
     }
   }, true);
@@ -560,7 +629,8 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     else if (!editing && !query.value && body.scrollTop === 0) load();
     else tell(tx('New results available. Refresh to see them.', 'Jsou tu nové výsledky. Obnov přehled.'));
   });
-  return { sync, open, toggle };
+  return { sync, open, toggle, close, showTool, insert, maximize, get wide() { return wide; }, editor(fn) { openFile = fn; },
+    get active() { return panel.hidden ? '' : panel.dataset.cwTool || tab; } };
 }
 
 module.exports = installWorkspace;

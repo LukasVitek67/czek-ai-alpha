@@ -42,7 +42,7 @@ function contextOf(turns) {
 
 function createAgents(o) {
   const log = o.log || (() => {}), en = () => o.lang?.() === 'en', L = (e, c) => (en() ? e : c);
-  const adapters = o.adapters || ADAPTERS, byId = new Map(adapters.map((a) => [a.id, a]));
+  const adapters = o.adapters || (o.local ? [...ADAPTERS, o.local] : ADAPTERS), byId = new Map(adapters.map((a) => [a.id, a]));
   const key = crypto.randomBytes(24).toString('hex'), runs = new Map(), info = new Map(), logins = new Map();
   let server = null, url = '', memory = null;
   const S = () => (o.settings().agents ||= {});
@@ -63,11 +63,19 @@ function createAgents(o) {
     info.set(a.id, { ...(was || { limits: [] }), busy: work }); return work;
   }
   const row = (a, s) => ({ id: a.id, name: a.name, plans: (en() && a.plansEn) || a.plans, state: s.state, plan: s.plan || '', why: s.why || '', limits: s.limits || [], on: !!S()[a.id]?.on, models: (S()[a.id]?.models || []).map((m) => m.name), waiting: logins.has(a.id) });
-  const state = async (force) => ({ list: await Promise.all(adapters.map(async (a) => row(a, await look(a, force)))) });
+  const state = async (force) => ({ list: await Promise.all(adapters.filter(a => a !== o.local || !!a.find()).map(async (a) => row(a, await look(a, force)))) });
+  async function localChanged() {
+    if (!o.local) return;
+    for (const run of runs.values()) if (run.a === o.local) run.close();
+    const models = await o.local.models();
+    info.delete(o.local.id);
+    S()[o.local.id] = { models, on: models.length > 0, at: Date.now() };
+    o.save(); o.changed?.();
+  }
   async function toggle(id, on) { const a = byId.get(id); if (!a) return; if (on) { const s = await look(a, true); if (s.state !== 'in') return; } S()[id] = { ...S()[id], on: !!on }; o.save(); if (!on) for (const r of runs.values()) if (r.a === a) r.close(); o.changed?.(); }
   /** Přihlášení dělá program sám: otevře stránku služby v prohlížeči uživatele a výsledek si uloží k sobě. */
   function login(id) {
-    const a = byId.get(id), bin = a?.find(); if (!bin || logins.has(id)) return;
+    const a = byId.get(id), bin = a?.find(); if (!bin || !a.login || logins.has(id)) return;
     const c = command(bin, a.login), child = spawn(c.file, c.args, { env: cleanEnv(c.env), windowsHide: true, windowsVerbatimArguments: !!c.raw, stdio: 'ignore' });
     const end = () => { if (logins.get(id) !== job) return; clearTimeout(job.t); logins.delete(id); look(a, true).then((s) => { log(`[programy] ${a.name}: přihlášení ${s.state === 'in' ? 'hotové' : 'nedokončené'}`); if (s.state === 'in' && !S()[id]?.on) toggle(id, true); }); };
     const job = { child, t: setTimeout(() => { killTree(child); end(); }, 10 * 60000) }; logins.set(id, job); child.on('close', end); child.on('error', end);
@@ -76,7 +84,7 @@ function createAgents(o) {
 
   /** Poskytovatelé do konfigurace OpenCode: jen zapnuté programy, jejichž modely známe. */
   function configure(env = process.env) {
-    const on = adapters.filter((a) => S()[a.id]?.on && S()[a.id].models?.length);
+    const on = adapters.filter((a) => S()[a.id]?.on && S()[a.id].models?.length && (a !== o.local || !!a.find()));
     if (!on.length || !url) { delete env.CZEK_AGENTS_URL; delete env.CZEK_AGENTS_KEY; delete env.CZEK_AGENTS; return {}; }
     Object.assign(env, { CZEK_AGENTS_URL: url, CZEK_AGENTS_KEY: key, CZEK_AGENTS: on.map((a) => a.tool).join(',') });
     return Object.fromEntries(on.map((a) => [PROVIDER(a.id), { name: a.name, npm: '@ai-sdk/openai-compatible', options: { baseURL: `${url}/${a.id}/v1`, apiKey: '{env:CZEK_AGENTS_KEY}', timeout: false },
@@ -241,6 +249,7 @@ function createAgents(o) {
   }
   function stop() { for (const id of [...logins.keys()]) cancelLogin(id); for (const r of runs.values()) r.close(); runs.clear(); server?.closeAllConnections?.(); server?.close(); server = null; url = ''; }
   const label = (provider, id) => { const a = adapters.find((x) => PROVIDER(x.id) === provider); return a ? { model: S()[a.id]?.models?.find((m) => m.id === id)?.name || id, providerName: a.name } : null; };
-  return { label, listen, stop, configure, state, toggle, login, cancelLogin, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, ids: adapters.map((a) => PROVIDER(a.id)) };
+  const release = (dir) => { for (const r of runs.values()) if (r.dir === dir) r.close(); }; // složka se bude mazat, program ji nesmí držet
+  return { release, label, listen, stop, configure, state, toggle, login, cancelLogin, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, ids: adapters.map((a) => PROVIDER(a.id)) };
 }
-module.exports = { createAgents, turnsOf, contextOf, PROVIDERS: ADAPTERS.map((a) => PROVIDER(a.id)), TOOLS: ADAPTERS.map((a) => a.tool) };
+module.exports = { createAgents, turnsOf, contextOf, PROVIDERS: [...ADAPTERS.map((a) => PROVIDER(a.id)), 'agent-acp'], TOOLS: [...ADAPTERS.map((a) => a.tool), 'acp'] };

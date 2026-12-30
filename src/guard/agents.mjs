@@ -5,7 +5,7 @@ import path from 'node:path';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
 
-export const isAgent = (providerID) => /^agent-(?:claude|codex|antigravity)$/.test(providerID || '');
+export const isAgent = (providerID) => /^agent-(?:claude|codex|antigravity|acp)$/.test(providerID || '');
 const SMALL = new Set(['title', 'summary', 'compaction']);
 const first = (c) => { const w = String(c).trim().split(/\s+/); return w.length > 1 && /^(?:git|npm|npx|pnpm|yarn|bun|node|python|py|pip|cargo|go|dotnet|docker|gh)$/i.test(w[0]) && !w[1].startsWith('-') ? `${w[0]} ${w[1]}` : w[0]; };
 /** Krok programu → dotaz na oprávnění ve tvaru OpenCode (stejná pravidla jako u ostatních modelů). */

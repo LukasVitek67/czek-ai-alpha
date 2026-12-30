@@ -104,12 +104,12 @@ const css = `
 [data-czek-row] :is([data-czek-search],[data-czek-new]){min-width:0;flex:1}
 [data-czek-row] [data-czek-new] span{white-space:nowrap}
 [data-czek-row] [data-czek-new] small{min-width:0}
-[data-czek-chats] [data-czek-trees],[data-czek-chats] [data-czek-studio]{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;min-height:32px;padding:0 9px;color:var(--text-weak);font-weight:500;flex-shrink:0}
+[data-czek-chats] [data-czek-trees],[data-czek-chats] [data-czek-agents]{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;min-height:32px;padding:0 9px;color:var(--text-weak);font-weight:500;flex-shrink:0}
 [data-czek-chats] [data-czek-trees]{border:1px solid var(--border-base);height:36px;width:36px}
-[data-czek-chats] :is([data-czek-trees],[data-czek-studio]):hover{background:var(--surface-base-hover);color:var(--text-strong)}
-[data-czek-studio] i,[data-czek-trees] i{height:16px;width:16px;background:currentColor}
+[data-czek-chats] :is([data-czek-trees],[data-czek-agents]):hover{background:var(--surface-base-hover);color:var(--text-strong)}
+[data-czek-agents] i,[data-czek-trees] i{height:16px;width:16px;background:currentColor}
 [data-czek-trees] i{mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M5 2v11m10-6c0 5-10 2-10 7'/%3E%3Ccircle cx='5' cy='15.5' r='2.5'/%3E%3Ccircle cx='15' cy='4.5' r='2.5'/%3E%3C/svg%3E") center/contain no-repeat}
-[data-czek-studio] i{mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-linejoin='round' stroke-width='1.6'%3E%3Cpath d='m10 2 8 4-8 4-8-4zM2 10l8 4 8-4M2 14l8 4 8-4'/%3E%3C/svg%3E") center/contain no-repeat}
+[data-czek-agents] i{mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-linejoin='round' stroke-width='1.6'%3E%3Cpath d='m10 2 8 4-8 4-8-4zM2 10l8 4 8-4M2 14l8 4 8-4'/%3E%3C/svg%3E") center/contain no-repeat}
 [data-czek-workspace=trees]{position:fixed;inset:0;margin:auto;width:min(560px,92vw);max-height:85vh;overflow:auto;padding:16px;border:1px solid var(--border-base);border-radius:14px;box-shadow:0 20px 70px #0004}
 [data-czek-workspace=trees]::backdrop{background:rgba(7,8,12,.44)}
 [data-czek-workspace=trees] .cw-head{padding:0 0 6px}

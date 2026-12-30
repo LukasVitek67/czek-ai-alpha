@@ -49,7 +49,15 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
 - **Ctrl+Alt+R** otevře změny za celý chat, zadání nebo pracovní složku. Klikni na řádek, ulož připomínku a zvol **Vložit do zprávy**. Zprávu odešleš až po kontrole.
 - V **Prohlížeči** vyber telefon, tablet nebo počítač. Náhled můžeš otočit. **Vybrat prvek** vloží po potvrzení do rozepsané zprávy CSS selektor, rozměry a polohu.
 - **Pracovní kopie Gitu (worktrees)** u tlačítka nového chatu vytvoří vedle projektu samostatnou složku pro novou větev, takže víc agentů může pracovat souběžně bez přepisování rozdělaných souborů.
-- **Studio (Ctrl+Shift+J)** otevře volitelné okno pro souběžné agenty, pull requesty, postupy a plánované úlohy s obousměrným předáním kontextu do konceptu zprávy (neoficiální integrace nad ověřeným vydáním [T3 Code](https://github.com/pingdotgg/t3code); czek-ai není spojená se společností T3 Tools, Inc.).
+- **Agenti (Ctrl+Shift+J)** spustí 1 až 4 běžné chaty přímo vedle tvé zprávy. Každý může mít jiný model a instrukce. Pro souběžné úpravy dostane každý vlastní větev a pracovní složku. Výsledky porovnáš vedle zadání a vybrané části přidáš do konceptu. Připojit můžeš i vlastní program ACP v1.
+- **Soubory (Ctrl+Alt+E)** umí hledat v názvech i obsahu, otevřít několik textových souborů, předat výběr do chatu a uložit změny přes Ctrl+S. Při souběžné úpravě se nejdřív zobrazí verze na disku.
+- **Správa verzí (Ctrl+Alt+G)** ukazuje rozdíly, připravené soubory, historii a větve. U GitHubu lze přes přihlášené GitHub CLI pracovat s úkoly a pull requesty. Odeslání a sloučení vyžadují potvrzení.
+- **Úlohy (Ctrl+Alt+T)** uloží posloupnost zadání. Spouští se ručně, jednou, v pracovní dny, každý den nebo po intervalu při otevřené aplikaci. Každý běh dostane samostatný chat. Plány a zadání chrání systémová klíčenka.
+- **Akce projektu (Ctrl+Alt+P)** zobrazí vnořené repozitáře a příkazy z `package.json` a `t3.json`. Příkazy se spouštějí po potvrzení.
+- **Uložená zadání (Ctrl+Alt+S)** vloží uložený text do zprávy nebo do zadání pro více agentů.
+- **Sdílet chat** na spodním konci pravé lišty dočasně zpřístupní jeden chat jednomu čtenáři přes místní odkaz. Návrhy zpráv zkontroluješ před vložením do konceptu.
+
+[Práce v jednom okně, obnova souborů, převzetí změn a omezení](docs/WORKBENCH.md)
 
 ## Stažení (Linux x64, od 0.15.42)
 

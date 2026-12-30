@@ -120,11 +120,18 @@ function session(id, title, first) {
     await until(ready + ' && !!' + node('.cw-line'), 'diff from history');
     assert.equal(await ev("document.querySelectorAll('.cw-patch input').length"), 0, 'code is always text');
     assert.equal(await ev(node('.cw-line[data-kind="+"] .cw-num') + '.innerText'), '11');
+    await click('.cw-layout');
+    await until('!!' + node('.cw-pair'), 'split diff');
+    assert.equal(await ev(node('.cw-pair .cw-line[data-kind="-"] .cw-num') + '.innerText'), '11');
+    assert.equal(await ev(node('.cw-pair .cw-line[data-kind="+"] .cw-num') + '.innerText'), '11');
+    await capture('split');
     await click('.cw-mark');
     assert.equal(await ev(node('.cw-mark') + ".getAttribute('aria-pressed')"), 'true');
     assert.ok(await ev(`document.querySelector('header').getBoundingClientRect().right >= innerWidth - 3 && ${draft}.getBoundingClientRect().right <= ${node('#czek-workspace')}.getBoundingClientRect().left`), 'chat beside panel, full titlebar');
     await click('.cw-line[data-kind="-"] .cw-num'); await type(note, 'Zachovej validaci.');
     await click('.cw-notes .cw-primary');
+    await click('.cw-layout');
+    assert.equal(await ev("document.querySelectorAll('.cw-pair').length"), 0);
     await click('.cw-line[data-kind="+"] .cw-num'); await type(note, 'Přidej popisek.');
     await press('Enter', 'Enter', 2);
     await until('!!' + node('.cw-notes [aria-expanded]'), 'Ctrl+Enter saves comment');
@@ -175,6 +182,8 @@ function session(id, title, first) {
     await click('.cw-head button:last-child');
     assert.equal(await ev(node('#czek-workspace') + '.hidden'), true);
     viewport.close(); await until('innerWidth>700', 'desktop restored');
+    // slow computer: the scope is not ready yet, the caret is in the message; Escape must close the panel anyway
+    await ev(`(()=>{document.querySelector('[data-component="prompt-input"],form [contenteditable=true]').focus();const f=HTMLSelectElement.prototype.focus;HTMLSelectElement.prototype.focus=()=>{};setTimeout(()=>{HTMLSelectElement.prototype.focus=f},9000)})()`);
     await press('KeyR', 'r', 3);
     await until(`!${node('#czek-workspace')}.hidden`, 'Ctrl+Alt+R');
     await press('Escape', 'Escape');

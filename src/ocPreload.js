@@ -54,12 +54,19 @@ contextBridge.exposeInMainWorld('__ZDARMA__', {
   pickFolder: (opts) => ipcRenderer.invoke('oc:pickFolder', { title: String(opts?.title || ''), multiple: !!opts?.multiple }),
   openSettings: (page) => ipcRenderer.invoke('oc:openSettings', page || 'providers'),
   openMonitor: () => ipcRenderer.invoke('oc:openMonitor'),
-  openStudio: id => ipcRenderer.send('oc:studio', typeof id === 'string' ? id : undefined),
+  project: (op, req) => {
+    const dir = currentDir();
+    if (!dir || req?.dir !== dir) return Promise.resolve({ error: 'moved' });
+    const read = ['files', 'read', 'search', 'status', 'log', 'patch', 'models', 'jobs', 'inspect', 'tasks', 'connections',
+      'project', 'scripts', 'branches', 'prompts', 'device', 'result', 'drafts'].includes(op);
+    if (!read && !navigator.userActivation.isActive) return Promise.resolve({ error: 'gesture' });
+    return ipcRenderer.invoke('oc:project', op, req);
+  },
   worktrees: request => request && !navigator.userActivation.isActive
     ? Promise.resolve({ error: 'create' }) : ipcRenderer.invoke('oc:worktrees', request && { ...request, dir: currentDir() }),
 });
-ipcRenderer.on('oc:studio-threads', (_e, rows) => window.dispatchEvent(new CustomEvent('czek:studio-threads', { detail: JSON.stringify(rows) })));
-window.addEventListener('czek:studio-ready', () => ipcRenderer.send('oc:studio-ready'));
+ipcRenderer.on('oc:project-update', () => window.dispatchEvent(new Event('czek:project-update')));
+ipcRenderer.on('oc:show-agents', () => window.dispatchEvent(new Event('czek:show-agents')));
 
 // texty přeložené hlavním procesem (Nastavení → Obecné → Jazyk)
 const T = (k, v) => String((PREFS.strings || {})[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (v && v[x] != null ? String(v[x]) : m));
@@ -2175,7 +2182,11 @@ function initBrowserDock() {
     if (frCur.kind === 'page' && frCur.remix && frLoggedIn()) { ipcRenderer.invoke('open:external', frCur.remix); notice(T('oc.frRemixOut')); return; }
     if (frCur.kind !== 'list') frBuild();
   });
-  window.addEventListener('czek:br-open', (e) => { const u = e.detail?.url; if (!/^https:\/\//.test(u || '')) return; ++addressIntent; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); });
+  window.addEventListener('czek:br-open', (e) => {
+    const u = e.detail?.url;
+    if (!/^https:\/\//.test(u || '') && !(navigator.userActivation.isActive && /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+\//.test(u || ''))) return;
+    ++addressIntent; open(); ipcRenderer.send('br:nav', { type: 'url', url: u });
+  });
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-br-btn', ''); btn.setAttribute('aria-pressed', 'false'); btn.textContent = T('oc.brTitle'); btn.title = T('oc.brBtnTitle');
   document.body.append(dock); headerBtn(btn);
   const fcBtn = () => document.querySelector('[data-czek-fc-btn]');

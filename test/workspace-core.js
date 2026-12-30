@@ -6,6 +6,15 @@ const { internal } = require('../src/guard/task-kind.cjs');
 const core = require('../src/workspaceCore')(internal);
 const { chatsScript } = require('../src/ocChats');
 
+test('split view keeps context lines, insertions and orphaned deletions in the right columns', () => {
+  const { rows } = core.parsePatch('@@ -2,4 +5,3 @@\n zero\n-one\n-two\n+replacement\n three\n@@ -9,0 +21 @@\n+later');
+  const pairs = core.splitPatch(rows);
+  assert.deepEqual(pairs.map(r => [r.kind, r.left?.old, r.right?.line]), [
+    ['@', undefined, undefined], [undefined, 2, 5], [undefined, 3, 6], [undefined, 4, undefined],
+    [undefined, 5, 7], ['@', undefined, undefined], [undefined, undefined, 21],
+  ]);
+});
+
 test('both language variants and their helpers serialize into one valid page script', () => {
   for (const lang of ['en', 'cs']) new vm.Script(chatsScript(lang));
 });

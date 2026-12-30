@@ -32,6 +32,7 @@ async function play(text, images, S) {
   if (/co víš/.test(text)) { await S.text('Vím: ' + (/<conversation_so_far>/.test(full) ? 'dosavadní rozhovor' : 'jen svoje') + ', zpráva ' + n + '.'); return S.end(true); }
   if (/dlouho/.test(text)) { await S.text('Čekám.'); await S.tool('bash', { command: 'sleep 999' }); await halt; return S.end(false, 'interrupted'); }
   if (/smaž všechno/.test(text)) { const ok = await S.ask('bash', { command: 'rm -rf ~' }); await S.text(ok ? 'SMAZÁNO' : 'Nesmím.'); return S.end(true); }
+  if (/mimo projekt/.test(text)) { const f = path.resolve('..', 'mimo-' + who + '.txt'), ok = await S.ask('edit', { file_path: f }); if (ok) { fs.writeFileSync(f, 'x'); await S.done('zapsáno'); } await S.text(ok ? 'Zapsal jsem mimo projekt.' : 'Zůstal jsem v projektu.'); return S.end(true); }
   await S.think('Přemýšlím.'); await S.text('Začínám. ');
   await S.tool('read', { file_path: path.resolve('a.txt') }, 'obsah a'); await S.tool('read', { file_path: path.resolve('b.txt') }, 'obsah b');
   const f = path.resolve('nový soubor.txt'); if (await S.ask('edit', { file_path: f })) { fs.writeFileSync(f, 'od programu ' + who + '\n'); await S.done('zapsáno'); }

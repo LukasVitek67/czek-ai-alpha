@@ -25,24 +25,35 @@ function binary() {
   if (!bin) throw new Error('git');
   return bin;
 }
-async function git(dir, args, write = false) {
+async function git(dir, args, write = false, options = {}) {
   const env = cleanEnv();
   for (const k of Object.keys(env)) if (/^GIT_/i.test(k)) delete env[k];
   Object.assign(env, { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_NO_LAZY_FETCH: '1',
-    GIT_LFS_SKIP_SMUDGE: '1', GIT_ALLOW_PROTOCOL: '', LC_ALL: 'C' });
-  const flags = ['--no-pager', '-c', 'core.hooksPath=' + (windows ? 'NUL' : '/dev/null'), '-c', 'core.fsmonitor=false',
+    GIT_LFS_SKIP_SMUDGE: '1', GIT_ALLOW_PROTOCOL: options.remote ? 'https:ssh' : '', LC_ALL: 'C' });
+  const flags = ['--no-pager', '--literal-pathspecs', '-c', 'core.fsmonitor=false',
     '-c', 'submodule.recurse=false', '-c', 'advice.detachedHead=false'];
+  if (!options.hooks) flags.push('-c', 'core.hooksPath=' + (windows ? 'NUL' : '/dev/null'));
   if (!write) flags.push('--no-optional-locks');
   const bin = binary();
   try {
-    const { stdout } = await promisify(execFile)(bin, [...flags, ...args], {
+    const pending = promisify(execFile)(bin, [...flags, ...args], {
       env, cwd: dir, windowsHide: true, timeout: write ? 180000 : 15000, maxBuffer: 8 << 20,
     });
+    if (options.input !== undefined) {
+      pending.child.stdin.on('error', () => {});
+      pending.child.stdin.end(options.input);
+    }
+    const { stdout } = await pending;
     return stdout;
   } catch (e) {
     if (e.killed) throw new Error('timeout');
     if (/not a git repository|dubious ownership/i.test(e.stderr || '')) throw new Error('repo');
-    throw new Error(write ? 'create' : 'read');
+    if (/index\.lock|another git process/i.test(e.stderr || '')) throw new Error('busy');
+    if (/would be overwritten|not possible to fast-forward|non-fast-forward|rejected/i.test(e.stderr || '')) throw new Error('diverged');
+    if (/identity unknown|unable to auto-detect email/i.test(e.stderr || '')) throw new Error('identity');
+    if (/authentication failed|could not read username|publickey/i.test(e.stderr || '')) throw new Error('auth');
+    if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw new Error('large');
+    throw new Error(options.error || (write ? 'create' : 'read'));
   }
 }
 function parseList(raw) {
@@ -102,4 +113,4 @@ async function create(dir, request) {
     return { dir: dest };
   } finally { creating.delete(owner); }
 }
-module.exports = { inspect, create, parseList, ref };
+module.exports = { inspect, create, parseList, ref, git };

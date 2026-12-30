@@ -85,7 +85,8 @@ function makeReplica(o = {}) {
     // zůstávají vypnuté → 0 reálných volání; katalog → sync do OmniRoute → disková cache pluginu → warm
     // 2. start deterministický (app-models-restart/app-blank bez driftu počtu položek podle zdraví providerů).
     if (o.seedCatalog) {
-      const port = freePort(4480);
+      // Parallel UI fixtures must never answer one another's model requests.
+      const port = freePort(31000 + (process.pid % 12000));
       // IT 92: jména modelů MUSTÍ odpovídat sondě výběru modelu (src/main.js OC_PICKER_PROBE_JS:
       // /Tier ·|modelů|auto\/|Select model|Flash|GLM|Default model|Big Pickle/i) – picker tlačítko zobrazí id
       // modelu, 'fake-a/b/c' neodpovídají ničemu → picker=0 i na zdravé stránce → větev hlídače „bez výběru"
@@ -102,7 +103,7 @@ function makeReplica(o = {}) {
         } else if (req.method === 'POST' && /\/(v1\/)?(chat\/)?completions\/?$/.test(pathname)) {
           catalog.calls.chat++;
           send(200, { id: 'chatcmpl-fake', object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: MODELS[0],
-            choices: [{ index: 0, message: { role: 'assistant', content: 'fake-ok' }, finish_reason: 'stop' }],
+            choices: [{ index: 0, message: { role: 'assistant', content: o.fakeReply || 'fake-ok' }, finish_reason: 'stop' }],
             usage: { prompt_tokens: 1, completion_tokens: 2, total_tokens: 3 } });
         } else {
           catalog.calls.other++;

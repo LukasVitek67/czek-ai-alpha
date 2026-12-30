@@ -13,7 +13,7 @@ import path from 'node:path';
 const FRAMER = ['create_project', 'create_upload_url', 'exec', 'export_analytics', 'find_open_editors', 'follow_agent', 'get_editor_url', 'get_export_status', 'get_guest_claim_token', 'list_projects', 'list_workspaces', 'login', 'mention_projects', 'open_analytics', 'open_canvas', 'open_cms', 'open_localization', 'open_preview', 'open_project', 'open_settings', 'read_docs', 'read_only_exec', 'show_projects', 'submit_feedback', 'view_image'].map((n) => 'framer_' + n);
 export const GROUPS = {
   framer: { tools: [...FRAMER, 'list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource'], re: /\bframer|\bmcp\b/ },
-  agents: { tools: ['claude_code', 'codex', 'antigravity'], re: /(?!)/ }, // kroky programů s předplatným (agents.mjs); jinému modelu nikdy
+  agents: { tools: ['claude_code', 'codex', 'antigravity', 'acp'], re: /(?!)/ }, // kroky připojených programů (agents.mjs); jinému modelu nikdy
   webai: { tools: ['web_ai'], re: /web.?ai|chat ?gpt|\bkimi\b|zeptej se (?:ai|jine|jineho)|ask (?:another|chatgpt)/ },
   game: { tools: ['game_start'], re: /\bhr[uayoe]\b|\bhr(?:ou|ach)\b|\bhrick|\bgames?\b|bludist|tetris|plosinovk|pexes|strileck|platformer/ },
   js: { tools: ['browser_js'], re: /prohlizec|browser|konzol|console|devtools|breakpoint/, with: 'web' }, // ladění stránky v prohlížeči agenta (samotný browser má každý chat)

@@ -1,10 +1,11 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),test=require('node:test');
 const src=fs.readFileSync(require.resolve('../src/ocChats.js'),'utf8');
+const threadList=require('../src/workbench/threads');
 const start=src.indexOf('  const paintBusy ='),end=src.indexOf('  const setSide',start);
 assert.ok(start>=0&&end>start);
 function fixture(){
- let active,menuButton,menuOpen=false,busy=false;const document={get activeElement(){return active}};
+ let active,menuButton,menuOpen=false,busy=false;const document={get activeElement(){return active},hasFocus:()=>true};
  function el(tag,attrs={},...children){
   const node={tag,attrs,children,setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},hasAttribute(k){return Object.hasOwn(this.attrs,k)},append(x){children.push(x);x.parentElement=this},remove(){const siblings=this.parentElement.children;siblings.splice(siblings.indexOf(this),1)},addEventListener(){},focus(){active=this},contains(x){return this===x||children.some(c=>c?.contains?.(x))},querySelector(){if(tag==='new')return small;return null}};
   for(const child of children)if(child&&typeof child==="object")child.parentElement=node;
@@ -16,6 +17,7 @@ function fixture(){
  const chat={id:'one',title:'One',directory:'project',time:{updated:Date.now()}};
  const chatMenu=el('menu',{},el('menuitem'));
  const c={pinned:new Set(),activity:new Map(),here:()=>({id:'one',dir:'project'}),document,showOlder:false,known:true,view:'chats',el,b64:s=>s,folder:s=>s,tx:s=>s,T:{},chats:[chat],isBusy:()=>busy,chatMenu,get menuButton(){return menuButton},closeChatMenu(){menuOpen=false;menuButton=null;if(chatMenu.contains(active))active=null}};
+ c.threads=vm.runInNewContext('('+threadList.toString()+')',c)(c);
  vm.runInNewContext(src.slice(start,end)+';globalThis.testFill=fill;',c);
  const refresh=()=>c.testFill(root);refresh();
  const row=()=>list.children.find(n=>n.attrs?.['data-czek-chat-row']==='');

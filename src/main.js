@@ -1637,7 +1637,9 @@ function manualOnlySkills() {
 }
 
 // Programy s předplatným (Claude Code, Codex, Antigravity) v nabídce modelů: src/agents
+const localAgents = require('./agents/acp').registry({ file: () => path.join(DATA(), 'workbench', 'agents.bin'), storage: safeStorage });
 const agents = require('./agents').createAgents({
+  local: localAgents.adapter,
   settings: () => settings, save: () => saveSettings(), file: () => path.join(app.getPath('userData'), 'agents.json'), lang: () => I18N.lang, log: (...a) => logLine(...a),
   changed: () => { refreshOpencodeModels(true).catch((e) => logLine('[programy] obnova modelů', e.message)); }, // restart okna až v klidu a po zavření nastavení
 });
@@ -1750,7 +1752,7 @@ function setPanelOpen(on) {
   heldRestart = false;
   (async () => { if (!ocServer.child || quitting) return; if (await ocWorking()) restartWhenIdle(); else await restartOpencode(); })().catch((e) => logLine('[opencode] restart po zavření nastavení selhal', e.message));
 }
-const ocWorking = async () => studio?.isBusy() || it61AgentBusy(opencodeActivity()) || await ocServer.busy().catch(() => true);
+const ocWorking = async () => workbench?.busy() || it61AgentBusy(opencodeActivity()) || await ocServer.busy().catch(() => true);
 // Změna nastavení uprostřed práce agenta (nebo když server neodpoví do 3 s) se dřív zahodila a okno hlásilo „Modely
 // nejsou dostupné“ (app-presets 25. 12.: uložený preset se do výběru nedostal). Teď se použije, až agent dopracuje.
 let restartTimer = null;
@@ -1786,7 +1788,6 @@ async function restartOpencode() {
     if (panelOpen) reopenPanel = await w.webContents.executeJavaScript('window.__czekSettingsPage?.() || null').catch(() => null);
     await w.loadURL(next.href);
   }
-  studio?.syncOpencode(currentProject()?.oc);
 }
 
 const bypassPermissionNotices = () => settings.ocAutoAllow === true || settings.ocFullAuto === true;
@@ -1814,43 +1815,76 @@ ipcMain.on('oc:menu', (e) => { if (e.sender === ocWin?.webContents) opencodeMenu
 ipcMain.handle('oc:bypass', (e, on) => {
   if (e.sender === ocWin?.webContents && typeof on === 'boolean') setBypass(on);
 });
-let studio;
+let workbench;
 function currentProject() {
   if (!ocWin || ocWin.isDestroyed() || !ocServer.url) return null;
   const url = ocWin.webContents.getURL();
   if (!url.startsWith(ocOrigin() + '/')) return null;
   const dir = pageDir(url);
   if (!dir || dir.trim() !== dir || path.dirname(dir) === dir || !isDir(dir) || !folderTrust.ready(dir)) return null;
+  return dir;
+}
+function preferredModel() {
   let model = settings.router === 'zdarma' ? 'zdarma/max' : opencode.DEFAULT_MODEL;
   try {
     const config = opencode.parseJsonc(fs.readFileSync(opencode.CONFIG_FILE(), 'utf8'));
     if (/^(zdarma|opencode-omniroute)\/[^\s]+$/.test(config.model)) model = config.model;
   } catch {}
-  return { dir, url, origin: ocOrigin(), id: new URL(url).pathname.split('/')[3] || '',
-    oc: { origin: ocOrigin(), bin: findOpencode() || '', model } };
+  return model;
 }
-function openStudio(id) {
-  if (quitting || !ocWin || ocWin.isDestroyed()) return;
-  studio ??= require('./studio/main').createStudio({ root: path.join(DATA(), 'studio'), chat: () => ocWin,
-    target: currentProject, en: () => I18N.lang === 'en', log: logLine });
-  studio.open(id).catch(() => logLine('[studio] open failed'));
+async function createProjectTree(dir, request) {
+  if (currentProject() !== dir) throw new Error('moved');
+  const created = await require('./worktrees').create(dir, request);
+  if (created?.dir && folderTrust.find(created.dir)?.hash === folderTrust.find(dir)?.hash) folderTrust.seed([created.dir]);
+  return created;
+}
+function projectTools() {
+  if (workbench) return workbench;
+  const { createWorkbench, confirmation } = require('./workbench/main');
+  const online = () => !quitting && ocWin && !ocWin.isDestroyed() && !!ocServer.url;
+  const en = () => I18N.lang === 'en';
+  workbench = createWorkbench({
+    root: path.join(DATA(), 'workbench'), storage: safeStorage, current: currentProject,
+    online, origin: () => online() ? ocOrigin() : '', preferred: preferredModel, en, createTree: createProjectTree,
+    allowed: dir => !!dir && path.isAbsolute(dir) && path.dirname(dir) !== dir && isDir(dir) && folderTrust.ready(dir),
+    notify: dir => { if (online() && currentProject() === dir) ocWin.webContents.send('oc:project-update'); },
+    localAgents, onAgents: agents.localChanged, release: agents.release,
+    pickAgent: async () => {
+      if (process.env.ZDARMA_HIDDEN || !online()) return '';
+      const { canceled, filePaths } = await dialog.showOpenDialog(ocWin, {
+        title: en() ? 'Choose an ACP executable' : 'Vyber spustitelný program ACP',
+        properties: ['openFile'], ...(process.platform === 'win32' ? { filters: [{ name: 'Program', extensions: ['exe'] }] } : {}),
+      });
+      return canceled ? '' : filePaths[0];
+    },
+    confirm: async (action, detail) => {
+      const dir = currentProject(), message = confirmation(en(), action);
+      if (!dir || !message || detail.length > 24000) return false;
+      if (process.env.ZDARMA_HIDDEN) return process.env.CZEK_TEST_CONFIRM === action; // skrytá zkouška nemá kdo potvrdit; povolí jen akci, kterou zkouší
+      const warning = action === 'schedule' ? (en() ? 'Uses your configured permissions and model quota.' : 'Použije nastavená oprávnění a kvótu modelu.') :
+        ['commit', 'push'].includes(action) ? (en() ? 'Configured Git hooks may run.' : 'Mohou se spustit nastavené Git hooky.') : '';
+      const result = await dialog.showMessageBox(ocWin, {
+        type: 'question', title: 'czek-ai', message: message + '?',
+        detail: [dir, warning, detail.replace(/[\u202a-\u202e\u2066-\u2069]/g, '')].filter(Boolean).join('\n\n'),
+        buttons: [en() ? 'Cancel' : 'Zrušit', en() ? 'Confirm' : 'Potvrdit'], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      return result.response === 1 && currentProject() === dir;
+    },
+  });
+  return workbench;
 }
 const projectSender = e => ocWin && !ocWin.isDestroyed() && e.sender === ocWin.webContents &&
   e.senderFrame === e.sender.mainFrame && e.senderFrame?.url.startsWith(ocOrigin() + '/');
-ipcMain.on('oc:studio', (e, id) => { if (projectSender(e)) openStudio(id); });
-ipcMain.on('oc:studio-ready', e => { if (projectSender(e)) studio?.publish(); });
+ipcMain.handle('oc:project', (e, op, req) => projectSender(e)
+  ? projectTools().handle(currentProject(), op, req) : { error: 'trust' });
 ipcMain.handle('oc:worktrees', async (e, request) => {
   const target = projectSender(e) && currentProject();
   if (!target) return { error: 'repo' };
   const git = require('./worktrees');
   try {
-    if (!request) return await git.inspect(target.dir);
-    if (request.dir !== target.dir || typeof request.branch !== 'string') return { error: 'moved' };
-    const created = await git.create(target.dir, request);
-    if (created?.dir && folderTrust.find(created.dir)?.hash === folderTrust.find(target.dir)?.hash) {
-      folderTrust.seed([created.dir]);
-    }
-    return created;
+    if (!request) return await git.inspect(target);
+    if (request.dir !== target || typeof request.branch !== 'string') return { error: 'moved' };
+    return await createProjectTree(target, request);
   } catch (err) {
     return { error: /^[a-z]+$/.test(err.message) ? err.message : 'read' };
   }
@@ -1880,7 +1914,7 @@ function opencodeMenu() {
           click: (item) => { settings.fullLog = item.checked; saveSettings(); if (item.checked) startFullLog(); else stopFullLog(); },
         },
         { label: I18N.t('menu.monitor'), accelerator: 'Ctrl+Shift+D', click: () => openMonitorWindow() },
-        { label: I18N.t('menu.studio'), accelerator: 'Ctrl+Shift+J', click: () => openStudio() },
+        { label: I18N.t('menu.agents'), accelerator: 'Ctrl+Shift+J', click: () => ocWin?.webContents.send('oc:show-agents') },
         { label: I18N.t('menu.design'), accelerator: 'Ctrl+Shift+G', click: () => designCanvas?.toggle() },
         { label: I18N.t('menu.openLogs'), click: () => { fs.mkdirSync(FULLLOG_DIR(), { recursive: true }); shell.openPath(FULLLOG_DIR()); } },
         {
@@ -2261,7 +2295,8 @@ async function createOpencodeWindow() {
   ocWin.webContents.on('did-navigate-in-page', (_e, url) => { watchLoop(2000); const d = pageDir(url); if (d) folderTrust.retry(d); warmDir(url); });
   ocWin.on('focus', () => { if (ocWin && !ocWin.isDestroyed()) warmDir(ocWin.webContents.getURL()); });
   const opened = ocWin;
-  opened.on('closed', () => { if (ocWin === opened) { ocWin = null; studio?.close(); } clearInterval(titleTimer); clearTimeout(watchTimer); });
+  projectTools();
+  opened.on('closed', () => { if (ocWin === opened) { ocWin = null; workbench?.revoke(); } clearInterval(titleTimer); clearTimeout(watchTimer); });
   // vzhled czek-ai (src/ocLook.js) je výchozí; menu Zobrazení → Vzhled czek-ai ho vypne
   ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? require('./ocSettings').SETTINGS_CSS : LOOK_CSS) + SETUP_CSS + (frame.on() ? frame.OC_FRAME_CSS : '')).catch(() => {}); });
   // se vzhledem Claude není horní lišta okna: její nabídky jsou pod „Profil“ v levém panelu (zkratky platí dál)
@@ -4519,7 +4554,7 @@ app.on('will-quit', () => { try { agents.stop(); } catch {} try { webBridge?.clo
 // Proč Zdarma skončila: 8. 11. 0.12.11 po 50 s zmizela a log neřekl nic (zavřené okno? pád?).
 let quitting = false;
 app.on('before-quit', () => { quitting = true; try { folderTrust.adopt(); } catch {} usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });
-app.on('before-quit', () => { studio?.close(); quotas?.write(); });
+app.on('before-quit', () => { workbench?.close(); quotas?.write(); });
 app.on('render-process-gone', (_e, wc, d) => logLine('[app] renderer skončil', d?.reason, d?.exitCode, wc?.getURL?.() || ''));
 app.on('child-process-gone', (_e, d) => logLine('[app] podproces skončil', d?.type, d?.reason, d?.exitCode, d?.name || ''));
 process.on('uncaughtException', (e) => { try { logLine('[app] nezachycená chyba', e?.stack || String(e)); } catch {} });

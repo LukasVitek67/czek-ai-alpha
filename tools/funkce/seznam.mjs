@@ -68,6 +68,8 @@ export const OBLASTI = [
     ['Průvodce klíči', 'wizard.js', 'wizard wizard-paste wizard-links wizard-smoke wizard-step-result app-wizard app-wizard-menu', 'wizard:smoke'],
     ['Vyzkoušet klíč a stav klíčů', 'panelMain.js', 'race-keys', 'provider:test keys:health'],
     ['Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu)', 'agents/index.js agents/proc.js agents/claude.js agents/codex.js agents/antigravity.js guard/agents.mjs', 'oc-agents app-agents'],
+    ['Stránka Předplatné: instalace oficiálním instalátorem, přihlášení i kódem, aktualizace, odhlášení (Claude, ChatGPT, Gemini)', 'agents/setup.js', 'app-plans'],
+    ['Původní program v terminálu okna se stejnou konverzací a skutečné Claude artifacts na claude.ai (i 3D Builds) z přání v chatu', 'agents/index.js agents/claude.js', 'app-plans'],
     ['Nastavení appky krok za krokem a připomínka v chatu, dokud není hotové', 'setup.js setupGuide.js', 'setup app-setup'],
     ['Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam', 'quota.js race.js', 'quota'],
     ['Přehled využití (dnes, po limitu)', 'usage.js usageView.js', 'usage-view usage-flush context-usage-ui app-settings'],

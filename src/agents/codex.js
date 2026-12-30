@@ -14,8 +14,8 @@ function store() {
   try { const dir = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-AppxPackage OpenAI.Codex).InstallLocation'], { windowsHide: true, encoding: 'utf8', timeout: 8000 }).trim(); const f = dir && path.join(dir, 'app', 'resources', 'codex.exe'); desktop = f && fs.existsSync(f) ? f : null; } catch { desktop = null; }
   return desktop;
 }
-const find = () => findBin({ forced: process.env.CZEK_CODEX_BIN, names: WIN ? ['codex.exe', 'codex.cmd'] : ['codex'], dirs: [WIN && OS_ENV.APPDATA && path.join(OS_ENV.APPDATA, 'npm'), path.join(HOME, '.local', 'bin')].filter(Boolean) }) || store();
-const login = ['login'];
+const find = () => findBin({ forced: process.env.CZEK_CODEX_BIN, names: WIN ? ['codex.exe', 'codex.cmd'] : ['codex'], dirs: [WIN && OS_ENV.APPDATA && path.join(OS_ENV.APPDATA, 'npm'), WIN && OS_ENV.LOCALAPPDATA && path.join(OS_ENV.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin'), path.join(HOME, '.local', 'bin')].filter(Boolean) }) || store();
+const login = ['login'], logout = ['logout'], update = ['update'], terminal = (native, model) => [...(native ? ['resume', native] : []), ...(model ? ['-m', model] : [])];
 const version = (() => { try { return require('../../package.json').version; } catch { return '0'; } })();
 const hello = { clientInfo: { name: 'czek_ai', title: 'czek-ai', version }, capabilities: {} };
 const planName = (s) => 'ChatGPT ' + String(s || '').replace(/^./, (c) => c.toUpperCase());
@@ -30,7 +30,7 @@ async function inspect(bin) {
     if (!type) return { state: 'out' };
     if (type !== 'chatgpt') return { state: 'api', why: type };
     const [lim, list] = await Promise.all([r.call('account/rateLimits/read', undefined, 15000).catch(() => null), r.call('model/list', { limit: 50 }, 15000).catch(() => null)]);
-    return { state: 'in', plan: planName(acc.account.planType), limits: limitsOf(lim?.rateLimits),
+    return { state: 'in', plan: planName(acc.account.planType), email: String(acc.account.email || ''), limits: limitsOf(lim?.rateLimits),
       models: (list?.data || []).filter((m) => !m.hidden).map((m) => ({ id: m.model || m.id, name: String(m.displayName || m.id).replace(/^GPT-([\d.]+)-/, 'GPT-$1 '), efforts: (m.supportedReasoningEfforts || []).map((e) => e.reasoningEffort).filter((e) => /^(?:low|medium|high|xhigh|max)$/.test(e)), context: 258400, image: (m.inputModalities || ['image']).includes('image') })) };
   } catch (e) { return { state: 'error', why: e.message }; } finally { line.kill(); }
 }
@@ -101,4 +101,4 @@ function step(it, cwd) {
   if (it.type === 'mcpToolCall') return { kind: 'other', title: it.tool || 'MCP', input: {} };
   return null;
 }
-module.exports = { id: 'codex', name: 'Codex', tool: 'codex', plans: 'ChatGPT Plus, Pro', install: 'https://learn.chatgpt.com/docs/cli', find, status, login, models: async () => null, open, cmd };
+module.exports = { id: 'codex', name: 'Codex', tool: 'codex', who: 'ChatGPT', plans: 'ChatGPT Plus, Pro', install: 'https://learn.chatgpt.com/docs/cli', find, status, login, logout, update, terminal, models: async () => null, open, cmd };

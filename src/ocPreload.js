@@ -245,13 +245,17 @@ function initActive() {
     const list = (row || document.querySelector('[role="dialog"] [data-slot="list-item"][data-key^="agent-"]'))?.closest('[data-component="list"]');
     if (list) refreshPickerOrder(list);
     if (!row) return;
-    if (row.querySelector('[data-czek-keys-btn]')) return;
+    if (row.querySelector('[data-czek-keys-btn]')) return; // obě tlačítka vznikají najednou
     const kb = el('button', '', T('oc.keysBtn'));
     kb.type = 'button'; kb.setAttribute('data-czek-keys-btn', ''); kb.title = T('oc.keysBtnTitle');
     // pointerdown: nabídka by se kliknutím mimo svůj seznam zavřela dřív, než by přišel click
     kb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
     kb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); ipcRenderer.invoke('oc:openSettings', 'providers'); });
-    row.append(kb);
+    // předplatné (Claude, ChatGPT, Gemini) se přihlašuje jinde než klíče zdarma
+    const pb = kb.cloneNode(true); pb.textContent = T('oc.plansBtn'); pb.title = T('oc.plansBtnTitle'); pb.setAttribute('data-czek-keys-btn', 'plans');
+    pb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+    pb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); ipcRenderer.invoke('oc:openSettings', 'plans'); });
+    row.append(pb, kb);
   };
   // The dialog can arrive after a catalog refresh or a keyboard shortcut. Watch
   // top-level portals, instead of polling twice for every key typed in the editor.
@@ -1885,6 +1889,55 @@ function initTerminalControl() {
   sync();
 }
 
+// Původní program (Claude Code, Codex, Antigravity) dole v okně. Tlačítko je v hlavičce, když chat vede model z předplatného; naváže na
+// stejnou konverzaci. Terminál zakládá OpenCode svým tlačítkem, hlavní proces do něj jen dosadí program (programTerminal v main.js).
+function initProgram() {
+  if (window.__CZEK_WEB__) return;
+  const L = (e, c) => (EN ? e : c), IDS = { 'Claude Code': 'claude', Codex: 'codex', Antigravity: 'antigravity' };
+  const dirOf = () => { try { const s = (location.pathname.split('/')[1] || '').replace(/-/g, '+').replace(/_/g, '/'); return s ? decodeURIComponent(escape(atob(s + '='.repeat((4 - s.length % 4) % 4)))) : ''; } catch { return ''; } };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), panel = (op, arg) => ipcRenderer.invoke('oc:panel', op, arg).catch((e) => ({ error: e.message }));
+  const btn = document.createElement('button'), note = document.createElement('div'); let hide = 0;
+  btn.type = 'button'; btn.hidden = true; btn.setAttribute('data-czek-program', ''); note.setAttribute('data-czek-program-note', ''); note.setAttribute('role', 'status'); note.hidden = true;
+  // poznámka je u tlačítka: panel Prohlížeč vpravo by ji zakryl
+  const say = (text) => { note.textContent = text; note.hidden = !text; if (text && !note.isConnected) document.body.append(note); if (text) note.style.left = Math.max(16, (btn.hidden ? 356 : btn.getBoundingClientRect().right) - 340) + 'px'; clearTimeout(hide); if (text) hide = setTimeout(() => say(''), 9000); };
+  const native = () => document.querySelector('button[aria-controls="terminal-panel"][aria-expanded]:not([data-czek-terminal])');
+  // na stránce nového chatu tlačítko terminálu není, panel ano → stejná zkratka, jakou má OpenCode
+  const term = () => document.getElementById('terminal-panel'), shut = () => term()?.getAttribute('aria-hidden') === 'true';
+  const flip = () => { const b = native(); if (b && !b.disabled) b.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: '`', code: 'Backquote', ctrlKey: true, bubbles: true, cancelable: true })); };
+  const add = () => { const list = document.querySelector('#terminal-panel [role="tablist"]'), all = [...document.querySelectorAll('#terminal-panel button[aria-label]')]; return all.find((b) => /^(?:Nový terminál|New terminal)$/i.test(b.getAttribute('aria-label'))) || [...(list?.querySelectorAll('button[aria-label]') || [])].filter((b) => !b.closest('[role="tab"]')).pop(); };
+  let busy = false;
+  async function open(id) {
+    if (busy) return; busy = true;
+    try {
+      if (!term()) return say(L('Open a project first, the program needs its folder.', 'Nejdřív otevři projekt, program potřebuje jeho složku.'));
+      const r = await panel('agentTerminal', { id, sid: sidNow(), dir: dirOf() }); if (r?.error) return say(r.error);
+      const waits = async () => (await panel('agentTerminalWaits'))?.waits;
+      if (shut()) flip();
+      for (let i = 0; i < 6 && await waits(); i++) await wait(250); // prázdný panel si terminál založí sám
+      if (await waits()) add()?.click();
+      for (let i = 0; i < 20 && await waits(); i++) await wait(250);
+      if (await waits()) return say(L('The terminal did not open. Try again.', 'Terminál se neotevřel. Zkus to znovu.'));
+      // Claude Code má v nové složce předvybrané „No, exit“ → Enter by ho zavřel
+      const seenKey = 'czek-program-trust:' + dirOf(), first = id === 'claude' && !localStorage.getItem(seenKey); if (first) try { localStorage.setItem(seenKey, '1'); } catch {}
+      const trust = first ? L(' If it asks whether you trust this folder, choose “Yes, I trust this folder”.', ' Když se zeptá na důvěru ke složce, vyber „Yes, I trust this folder“.') : '';
+      say(!r.resumed ? trust.trim() : L('It continues this conversation. When you are done, close it and go on here.', 'Pokračuje v téhle konverzaci. Až skončíš, zavři ho a pokračuj tady.') + trust);
+    } finally { busy = false; }
+  }
+  btn.addEventListener('click', () => open(btn.dataset.czekProgram));
+  window.addEventListener('czek:program', (e) => open(String(e.detail || '')));
+  // Claude v chatu chce udělat artifact: okno se otevře samo, v jiném chatu až po návratu do něj
+  const sidNow = () => /\/session\/(ses_\w+)/.exec(location.pathname)?.[1] || '', due = new Map();
+  ipcRenderer.on('oc:program', (_e, h) => { due.set(String(h.sid), String(h.id)); sync(); });
+  headerBtn(btn);
+  const sync = () => {
+    const name = / · (Claude Code|Codex|Antigravity)\s*$/.exec(document.querySelector('[data-action="prompt-model"]')?.innerText || '')?.[1], id = IDS[name] || '';
+    if (btn.dataset.czekProgram !== id) { btn.dataset.czekProgram = id; btn.textContent = name || ''; btn.title = name ? L(`Continue this chat in the original ${name}, at the bottom of the window`, `Pokračovat v tomhle chatu v původním programu ${name} dole v okně`) + (id === 'claude' ? L('. Artifacts on claude.ai work there.', '. Fungují tam i artifacts na claude.ai.') : '') : ''; }
+    const sid = sidNow(); if (sid && due.has(sid) && term() && !busy) { const what = due.get(sid); due.delete(sid); open(what); }
+    const off = !id || !term(); if (btn.hidden !== off) btn.hidden = off;
+  };
+  setInterval(sync, 700); sync();
+}
+
 // Okno bez horní lišty (src/winFrame.js): systémová tlačítka mají barvu toho, co je pod nimi (hlavička, nastavení, panel).
 ipcRenderer.on('oc:frame-on', (_e, o) => {
   const under = () => {
@@ -1947,7 +2000,7 @@ function initFigcraftDock() {
   const grip = el('div', 'fc-grip');
   dock.append(grip, bar, body);
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-fc-btn', ''); btn.setAttribute('aria-pressed', 'false'); btn.textContent = T('oc.fcTitle'); btn.title = T('oc.fcBtnTitle');
-  document.body.append(dock); headerBtn(btn); initTerminalControl();
+  document.body.append(dock); headerBtn(btn); initTerminalControl(); initProgram();
   const root = document.documentElement;
   const isOpen = () => root.classList.contains('czek-fc-open');
   let frame = null; let url = null; let version = 0; let loadedTimer = null;
@@ -2189,6 +2242,7 @@ function initBrowserDock() {
     if (!/^https:\/\//.test(u || '') && !(navigator.userActivation.isActive && /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+\//.test(u || ''))) return;
     ++addressIntent; open(); ipcRenderer.send('br:nav', { type: 'url', url: u });
   });
+  ipcRenderer.on('oc:br-open', (_e, u) => { if (!/^https:\/\//.test(u || '')) return; ++addressIntent; open(); ipcRenderer.send('br:nav', { type: 'url', url: u }); }); // z hlavního procesu: artifact na claude.ai
   const btn = el('button'); btn.type = 'button'; btn.setAttribute('data-czek-br-btn', ''); btn.setAttribute('aria-pressed', 'false'); btn.textContent = T('oc.brTitle'); btn.title = T('oc.brBtnTitle');
   document.body.append(dock); headerBtn(btn);
   const fcBtn = () => document.querySelector('[data-czek-fc-btn]');

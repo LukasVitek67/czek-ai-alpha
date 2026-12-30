@@ -6,13 +6,13 @@ const path = require('path');
 const { findBin, ask, talk, rpc, HOME, OS_ENV, WIN } = require('./proc');
 
 const find = () => findBin({ forced: process.env.CZEK_AGY_BIN, names: WIN ? ['agy.exe'] : ['agy'], dirs: [WIN && OS_ENV.LOCALAPPDATA && path.join(OS_ENV.LOCALAPPDATA, 'agy', 'bin'), path.join(HOME, '.agy', 'bin'), path.join(HOME, '.local', 'bin')].filter(Boolean) });
-const login = ['login'];
+const login = ['login'], logout = ['logout'], update = ['update'], terminal = (native, model) => [...(native ? ['--conversation', native] : []), ...(model ? ['--model', model] : [])];
 async function status(bin) {
   const [s, u] = await Promise.all([ask(bin, ['login', '--status'], 20000), ask(bin, ['usage', '--json'], 20000)]);
   if (s.code !== 0) return { state: 'out' };
   if (!/OAuth/i.test(s.out + s.err)) return { state: 'api', why: 'API key' };
   let groups = []; try { groups = JSON.parse(u.out).command?.data?.groups || []; } catch {}
-  return { state: 'in', plan: 'Google', limits: groups.flatMap((g) => (g.buckets || []).filter((b) => typeof b.remaining_fraction === 'number').map((b) => ({ id: b.window === 'weekly' ? 'seven_day' : 'five_hour', group: g.name, used: 1 - b.remaining_fraction, resetsAt: Date.parse(b.reset_time) || null }))) };
+  return { state: 'in', plan: 'Google', email: /\S+@\S+\.\w+/.exec(s.out + s.err)?.[0] || '', limits: groups.flatMap((g) => (g.buckets || []).filter((b) => typeof b.remaining_fraction === 'number').map((b) => ({ id: b.window === 'weekly' ? 'seven_day' : 'five_hour', group: g.name, used: 1 - b.remaining_fraction, resetsAt: Date.parse(b.reset_time) || null }))) };
 }
 async function models(bin) {
   const r = await ask(bin, ['models'], 30000), out = new Map();
@@ -71,4 +71,4 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     close() { line.kill(); },
   };
 }
-module.exports = { id: 'antigravity', name: 'Antigravity', tool: 'antigravity', plans: 'Google AI Pro, Ultra nebo zdarma', plansEn: 'Google AI Pro, Ultra or free', install: 'https://antigravity.google/download', find, status, login, models, open };
+module.exports = { id: 'antigravity', name: 'Antigravity', tool: 'antigravity', who: 'Gemini', plans: 'Google AI Pro, Ultra nebo zdarma', plansEn: 'Google AI Pro, Ultra or free', install: 'https://antigravity.google/download', find, status, login, logout, update, terminal, models, open };

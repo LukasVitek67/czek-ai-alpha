@@ -28,6 +28,12 @@ async function play(text, images, S) {
     }
     await S.text('Done ' + text); return S.end(true);
   }
+  if (who === 'claude' && /artifact/.test(text)) { // skutečný Claude Code zavolá nástroj z --mcp-config
+    const raw = fs.readFileSync(argv[argv.indexOf('--mcp-config') + 1], 'utf8'), s = Object.values(JSON.parse(raw.replace(/\$\{(\w+)\}/g, (_, k) => process.env[k] || '')).mcpServers)[0];
+    const call = async (method, params, rid) => { const r = await fetch(s.url, { method: 'POST', headers: { 'content-type': 'application/json', ...s.headers }, body: JSON.stringify({ jsonrpc: '2.0', id: rid, method, params }) }); return r.status === 202 ? null : (await r.json()).result; };
+    await call('initialize', { protocolVersion: '2025-06-18' }, 1); await call('notifications/initialized', {}); const { tools } = await call('tools/list', {}, 2), done = await call('tools/call', { name: tools[0].name, arguments: { request: '3D krabička 60 × 40 mm' } }, 3);
+    note({ mcp: tools[0].name, secret: /Bearer [0-9a-f]{20}/.test(raw), answer: done.content[0].text.slice(0, 60) }); await S.text(done.isError ? 'Nejde to.' : 'Udělá ho původní Claude Code.'); return S.end(true);
+  }
   if (/limit/.test(text)) return S.end(false, 'You have hit your limit');
   if (/co víš/.test(text)) { await S.text('Vím: ' + (/<conversation_so_far>/.test(full) ? 'dosavadní rozhovor' : 'jen svoje') + ', zpráva ' + n + '.'); return S.end(true); }
   if (/dlouho/.test(text)) { await S.text('Čekám.'); await S.tool('bash', { command: 'sleep 999' }); await halt; return S.end(false, 'interrupted'); }
@@ -55,7 +61,7 @@ if (who === 'claude') {
     end: (ok, e) => out({ type: 'result', subtype: ok ? 'success' : 'error_during_execution', is_error: !ok, result: ok ? 'x' : e, session_id: id, usage: { output_tokens: 50 }, modelUsage: { x: { contextWindow: 200000 } } }),
   };
   lines((m) => {
-    if (m.type === 'control_request' && m.request.subtype === 'initialize') return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { account: api ? { apiKeySource: 'ANTHROPIC_API_KEY' } : { subscriptionType: 'Claude Pro' }, models: [{ value: 'default', description: 'Sonnet 4.6 · x' }, { value: 'sonnet', displayName: 'Sonnet', description: 'Sonnet 4.6 · Efficient', supportedEffortLevels: ['low', 'medium', 'high', 'max'] }, { value: 'haiku', displayName: 'Haiku', description: 'Haiku 4.5 · Fastest' }] } } });
+    if (m.type === 'control_request' && m.request.subtype === 'initialize') return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { account: api ? { apiKeySource: 'ANTHROPIC_API_KEY' } : { subscriptionType: 'Claude Pro' }, models: [{ value: 'default', description: 'Sonnet 4.6 · x' }, { value: 'sonnet', displayName: 'Sonnet', description: 'Sonnet 4.6 · Efficient', supportedEffortLevels: ['low', 'medium', 'high', 'max'] }, { value: 'opus', displayName: 'Opus 5.6', description: 'For complex work and everyday tasks', supportedEffortLevels: ['low', 'high'] }, { value: 'haiku', displayName: 'Haiku', description: 'Haiku 4.5 · Fastest' }] } } });
     if (m.type === 'control_request' && m.request.subtype === 'interrupt') { note({ interrupt: true }); return stop?.(); }
     if (m.type === 'control_response') return waits.get(m.response.request_id)?.(m.response.response);
     if (m.type === 'user') { const c = m.message.content, t = typeof c === 'string' ? c : c.filter((x) => x.type === 'text').map((x) => x.text).join(''); out({ type: 'system', subtype: 'init', session_id: id, apiKeySource: 'none' }); out({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'seven_day', utilization: 0.4, resetsAt: 1900000000 } }); out({ type: 'stream_event', session_id: id, parent_tool_use_id: null, event: { type: 'message_start', message: { usage: { input_tokens: 1000 } } } }); play(t, typeof c === 'string' ? 0 : c.filter((x) => x.type === 'image').length, S); }

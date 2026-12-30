@@ -7,7 +7,7 @@ V angličtině hledej **Agents → New run**, **Activity** a **Connections**. P�
 ## Dva pohledy na stejný problém
 
 1. V **Agenti → Nový běh** napiš společné zadání a vyber model. **Přidat agenta** přidá další řádek. Spustit lze až 4 chaty. Každý může mít jiný model a vlastní doplňující instrukci.
-   Máš v Připojení zapnuté aspoň dva z programů Claude Code, Codex a Antigravity? **Porovnat moje předplatné** je připraví jedním kliknutím. Každý čerpá limity svého plánu.
+   Máš v Nastavení → Předplatné zapnuté aspoň dva z programů Claude Code, Codex a Antigravity? **Porovnat moje předplatné** je připraví jedním kliknutím. Každý čerpá limity svého plánu.
 2. Pro porovnání návrhů vyber **Plán**. Při souběžných úpravách použij **Tvorbu**. Aplikace vynutí oddělené pracovní kopie Gitu, pokud aspoň jeden agent může upravovat soubory.
 3. Pro oddělené kopie vyber výchozí větev. Repozitář musí obsahovat aspoň jeden commit. Nové složky vzniknou vedle hlavní pracovní kopie. Nezapsané místní změny v nich nebudou.
 4. Výsledky čti na kartě **Porovnat**. Přidej do zprávy odpověď, blok kódu nebo výběr více odpovědí. Do každého chatu můžeš pokračovat samostatně přes **Vedlejší chat**. **Ctrl+Enter** v něm odešle další zprávu. Když některý agent potřebuje svolení, **Povolit jednou** a **Zamítnout** najdeš přímo u jeho odpovědi. Příliš dlouhý příkaz jde povolit jen v otevřeném chatu, kde ho uvidíš celý.

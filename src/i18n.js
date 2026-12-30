@@ -364,6 +364,8 @@
     'oc.popupPresets': ['Předvolby velikosti', 'Size presets'],
     'oc.keysBtn': ['Připojení', 'Connections'],
     'oc.keysBtnTitle': ['Správa API klíčů v nastavení profilu', 'Manage API keys in profile settings'],
+    'oc.plansBtn': ['Předplatné', 'Subscriptions'],
+    'oc.plansBtnTitle': ['Přihlásit Claude, ChatGPT nebo Gemini a pracovat na svůj plán', 'Sign in to Claude, ChatGPT or Gemini and work on your plan'],
     'oc.unitedBtn': ['Sjednocené modely', 'United models'],
     'oc.popupSize': ['Velikost okna', 'Popup size'],
     'oc.onlyTiers': ['V nabídce modelů OpenCode ukazovat z czek-ai jen tierlisty, sjednocené a pár ověřených modelů (jinak stovky duplicit jednotlivých poskytovatelů)', 'In OpenCode’s model menu show only czek-ai’s tier lists, united and a few proven models (otherwise hundreds of per-provider duplicates)'],

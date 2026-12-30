@@ -460,7 +460,7 @@ button.group[class*="w-10"] > div.backdrop-blur-\\[0\\.75px\\] { background: var
 
 /* tlačítka czek-ai v hlavičce: bez rámečku, stejně tichá jako ikony vedle; zapnuté = šedá plocha */
 [data-czek-hdr] { gap: 2px !important; }
-[data-czek-fc-btn], [data-czek-br-btn] {
+[data-czek-fc-btn], [data-czek-br-btn], [data-czek-program] {
   height: 28px !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -470,7 +470,11 @@ button.group[class*="w-10"] > div.backdrop-blur-\\[0\\.75px\\] { background: var
   font-family: inherit !important;
   font-weight: 400 !important;
 }
-[data-czek-fc-btn]:hover, [data-czek-br-btn]:hover { background: var(--surface-base-hover) !important; color: var(--text-strong) !important; }
+[data-czek-fc-btn]:hover, [data-czek-br-btn]:hover, [data-czek-program]:hover { background: var(--surface-base-hover) !important; color: var(--text-strong) !important; }
+[data-czek-program] { flex: none; order: 1; padding: 0 10px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+[data-czek-program][hidden], [data-czek-program-note][hidden] { display: none !important; }
+[data-czek-program]:focus-visible { outline: 2px solid var(--czek-accent); outline-offset: -2px; }
+[data-czek-program-note] { position: fixed; top: 52px; z-index: 60; width: 340px; max-width: calc(100vw - 32px); padding: 10px 12px; border: 1px solid var(--v2-border-border-base); border-radius: 8px; background: var(--background-base); color: var(--text-strong); font-size: 13px; line-height: 19px; }
 [data-czek-fc-btn][aria-pressed="true"], [data-czek-br-btn][aria-pressed="true"] { background: var(--surface-base-active) !important; color: var(--text-strong) !important; }
 
 /* název chatu drží levý okraj textu konverzace */

@@ -19,6 +19,35 @@ Názvy programů se píšou jen textem, loga se nepoužívají.
 neodešle a chat řekne proč. Klíče uživatele se nikde nemažou ani neobcházejí. Zapnuté placené dokupování nad limit (Claude „usage
 credits“, AI credits u Google) je volba v účtu u služby, czek-ai ji nemění.
 
+**Gemini CLI se nepoužívá.** Google ho pro osobní účty (zdarma, AI Pro, Ultra) 18. 6. 2026 nahradil Antigravity
+([README](https://github.com/google-gemini/gemini-cli)) a jeho podmínky zakazují jiným programům brát si jeho přihlášení
+([tos-privacy](https://geminicli.com/docs/resources/tos-privacy/)). Předplatné Gemini proto v czek-ai obsluhuje Antigravity.
+
+## 1a. Instalace a přihlášení (Nastavení → Předplatné)
+
+`src/agents/setup.js`, stránka `plans` v `src/ocSettings.js`, operace `agentInstall`, `agentLogin`, `agentCode`, `agentUpdate`, `agentLogout`, `agentCancel`.
+Vždy běží instalátor výrobce a vlastní příkaz programu (`claude auth login`, `codex login`, `agy login`). czek-ai z jeho výstupu bere jen odkaz na
+přihlašovací stránku (jen domény Anthropic, OpenAI a Google) a u Clauda mu na vstup předá jednorázový kód ze stránky. Kód ani e-mail se nezapisují do logu.
+Po instalaci pokračuje přihlášení samo, po přihlášení se program zapne. Odhlášení platí pro celý počítač, proto se appka ptá. Stejný postup má T3 Code.
+
+## 1b. Původní program a artifacts
+
+Tlačítko se jménem programu v hlavičce (`initProgram` v `src/ocPreload.js`) otevře původní okno programu v terminálu OpenCode. Terminál založí OpenCode
+svým `POST /pty`, hlavní proces do požadavku dosadí program (`programTerminal` v `src/main.js`): stejná konverzace (`--resume`, `resume`,
+`--conversation`), stejný model a prostředí uživatele bez klíčů appky (`undoEnv` v `src/agents/proc.js`). Chat a původní okno konverzaci nikdy
+nedrží najednou; dokud program v chatu pracuje, okno se neotevře.
+
+**Artifacts na claude.ai** umí jen původní okno: v režimu `-p` je Anthropic vypíná a zapnout nejdou ani nastavením `enableArtifact` (ověřeno 30. 12. 2026
+na 2.1.358, [dokumentace](https://code.claude.com/docs/en/artifacts)). Potřebují Claude Code aspoň 2.1.281 a placený plán. Proto:
+
+1. Claude v chatu dostane přes `--mcp-config` jediný nástroj `claude_artifact` (malý MCP server na `/mcp` v `src/agents/index.js`). Klíč k němu jde
+   prostředím procesu, v souboru není.
+2. Když ho zavolá, po skončení odpovědi se otevře původní okno se stejnou konverzací a zadáním. V nové složce se Claude Code jednou zeptá na důvěru.
+3. Háček `PostToolUse` (`--settings`) pošle po vytvoření artifactu jeho adresu na `/artifact` a czek-ai ji otevře v panelu Prohlížeč. V panelu je potřeba se
+   jednou přihlásit do claude.ai, artifact vidí jen jeho majitel.
+
+Vlastní napodobenina artifactů v appce není (uživatel ji 30. 12. 2026 výslovně odmítl).
+
 ## 2. Cesta jedné zprávy
 
 1. OpenCode pošle `POST /<program>/v1/chat/completions` na místní server (`src/agents/index.js`, jen 127.0.0.1, náhodný port a klíč
@@ -37,7 +66,7 @@ klidu se proces zavře, další zpráva konverzaci znovu otevře.
 
 ## 3. Co se u těchto chatů vypíná
 
-`wrapAgents()` obchází všechny pojistky a výzvy pluginu (kontrola proti zadání, výzvy k pokračování, zkracování výstupů, naše pokyny
+Výjimka je jen krátká poznámka Claudovi o nástroji `claude_artifact`. `wrapAgents()` obchází všechny pojistky a výzvy pluginu (kontrola proti zadání, výzvy k pokračování, zkracování výstupů, naše pokyny
 v systémovém promptu). Program má vlastní a výzvy by jen ubíraly z limitu plánu. Zůstávají snímky složky: než program dostane zprávu,
 musí být složka vyfocená, takže „vrátit zpět“ vrátí i jeho práci.
 
@@ -57,7 +86,7 @@ modelu a program pak začne novou konverzaci s tímhle shrnutím.
 
 ## 5. Zkoušky
 
-`test/oc-agents.js` (skutečný OpenCode, napodobeniny programů; `REAL=1` = skutečný program a malý úkol), `test/app-agents.js` (celá appka).
+`test/oc-agents.js` (skutečný OpenCode, napodobeniny programů; `REAL=1` = skutečný program a malý úkol), `test/app-agents.js` a `test/app-plans.js` (celá appka).
 
 | Skutečný program, 26. 12. 2026 | Model | Soubor + příkaz + věta | Navazující otázka |
 |---|---|---|---|

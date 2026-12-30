@@ -41,7 +41,7 @@ let fullLog = null;
   const lastArgs = new Map();
   const repeats = new Map();
   const PANEL_POLL = new Set(['tiers', 'usage', 'agents', 'setup', 'profile', 'get']);
-  const SECRET_KEY = /^(key|apikey|api_key|token|secret|password)$/i;
+  const SECRET_KEY = /^(key|apikey|api_key|token|secret|password|email)$/i;
   const redact = (v, depth = 0) => {
     if (depth > 4 || v == null || typeof v !== 'object') return v;
     if (Array.isArray(v)) return v.map((x) => redact(x, depth + 1));
@@ -1641,10 +1641,21 @@ function manualOnlySkills() {
 
 // Programy s předplatným (Claude Code, Codex, Antigravity) v nabídce modelů: src/agents
 const localAgents = require('./agents/acp').registry({ file: () => path.join(DATA(), 'workbench', 'agents.bin'), storage: safeStorage });
+const showInPanel = (url) => { if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:br-open', url); };
+// Původní program v terminálu okna: OpenCode si terminál založí samo (POST /pty) a czek-ai mu do požadavku dosadí program místo shellu.
+let nextPty = null;
+async function programTerminal(req) {
+  const dir = String(req?.dir || ''); if (!dir || !fs.existsSync(dir)) return { error: I18N.lang === 'en' ? 'Open a project first.' : 'Nejdřív otevři projekt.' };
+  const spec = await agents.terminal(String(req.id), /^ses_\w+$/.test(req.sid || '') ? req.sid : '', dir); if (spec.error) return spec;
+  nextPty = { spec, until: Date.now() + 20000 }; return { ok: true, resumed: spec.resumed };
+}
 const agents = require('./agents').createAgents({
   local: localAgents.adapter,
   settings: () => settings, save: () => saveSettings(), file: () => path.join(app.getPath('userData'), 'agents.json'), lang: () => I18N.lang, log: (...a) => logLine(...a),
   changed: () => { refreshOpencodeModels(true).catch((e) => logLine('[programy] obnova modelů', e.message)); }, // restart okna až v klidu a po zavření nastavení
+  openUrl: (u) => { if (!process.env.ZDARMA_HIDDEN) shell.openExternal(u); },
+  show: (u) => showInPanel(u), // hotový artifact z claude.ai
+  handoff: (h) => { if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:program', h); }, // chat chce artifact → původní Claude Code
 });
 
 async function syncOpencodeConfig(so = {}) {
@@ -2577,6 +2588,10 @@ function installOcPatch() {
     cb({ requestHeaders: h });
   });
   ses.protocol.handle('http', async (req) => {
+    if (nextPty && req.method === 'POST' && req.url.startsWith(ocOrigin()) && new URL(req.url).pathname === '/pty') {
+      const { spec, until } = nextPty; nextPty = null;
+      if (Date.now() < until) { const headers = new Headers(req.headers); headers.delete('content-length'); req = new Request(req.url, { method: 'POST', headers, body: JSON.stringify({ command: spec.command, args: spec.args, env: spec.env, cwd: spec.cwd, title: spec.title }) }); }
+    }
     const dir = req.url.startsWith(ocOrigin()) ? requestDir(req) : null;
     if (dir && !(await folderTrust.check(dir))) return new Response(JSON.stringify({ name: 'UnknownError', data: { message: I18N.t('oc.trustDenied') } }), { status: 403, headers: { 'content-type': 'application/json' } });
     const res = await require('./ocFetch').ocFetch(ses, req);
@@ -3054,7 +3069,7 @@ function openProfileSection(section) {
 ipcMain.handle('oc:openSettings', (e, page) => {
   if (!fromOcOrBridge(e)) return false;
   if (['sites','craft'].includes(page)) { openZdarma(page); return true; }
-  return openProfileSection(['general','models','usage'].includes(page) ? page : 'keys');
+  return openProfileSection(['general','plans','models','usage'].includes(page) ? page : 'keys');
 });
 ipcMain.handle('win:close', () => {
   if (ocWin && !ocWin.isDestroyed() && win && !win.isDestroyed()) {
@@ -3481,7 +3496,8 @@ const panel = require('./panelMain').createPanel({
     openUrl: (u) => (process.env.ZDARMA_HIDDEN ? null : shell.openExternal(u)), // testy: žádná okna
     onChange: (e) => { if (!e.error) refreshOpencodeModels(true).catch((err) => logLine('[účty] obnova modelů', err.message)); }, // nové modely do nabídky (restart až v klidu)
   }),
-  agents, openInstall: (id) => { const u = agents.installUrl(id); if (u && !process.env.ZDARMA_HIDDEN) shell.openExternal(u); },
+  agents, programTerminal, programWaiting: () => !!nextPty,
+  openInstall: (id) => { const u = agents.installUrl(id); if (u && !process.env.ZDARMA_HIDDEN) shell.openExternal(u); },
   freellmStatus: () => freellmGateway.status({ userData: app.getPath('userData'), appPath: app.getAppPath(), offline: !!process.env.ZDARMA_SKIP_NET }),
   freellmStart: () => freellmGateway.start({ userData: app.getPath('userData'), appPath: app.getAppPath(), log: (m) => logLine(m) }),
   freellmStop: () => freellmGateway.stop((m) => logLine(m)),

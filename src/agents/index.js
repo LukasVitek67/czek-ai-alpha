@@ -12,8 +12,8 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const localSummary = require('../localSummary');
-const { killTree, command, cleanEnv } = require('./proc');
-const { spawn } = require('child_process');
+const { command, undoEnv, ask } = require('./proc');
+const setup = require('./setup');
 
 const ADAPTERS = [require('./claude'), require('./codex'), require('./antigravity')];
 const PROVIDER = (id) => 'agent-' + id;
@@ -43,7 +43,7 @@ function contextOf(turns) {
 function createAgents(o) {
   const log = o.log || (() => {}), en = () => o.lang?.() === 'en', L = (e, c) => (en() ? e : c);
   const adapters = o.adapters || (o.local ? [...ADAPTERS, o.local] : ADAPTERS), byId = new Map(adapters.map((a) => [a.id, a]));
-  const key = crypto.randomBytes(24).toString('hex'), runs = new Map(), info = new Map(), logins = new Map();
+  const key = crypto.randomBytes(24).toString('hex'), runs = new Map(), info = new Map(), jobs = new Map(), versions = new Map();
   let server = null, url = '', memory = null;
   const S = () => (o.settings().agents ||= {});
   const chats = () => { if (!memory) { try { memory = JSON.parse(fs.readFileSync(o.file(), 'utf8')); } catch { memory = {}; } } return memory; };
@@ -54,7 +54,7 @@ function createAgents(o) {
     const was = info.get(a.id); if (was?.busy) return was.busy; if (was && !force && Date.now() - was.at < 60000) return was;
     const work = (async () => {
       const bin = a.find(); if (!bin) return { state: 'missing' };
-      const s = await a.status(bin), saved = S()[a.id];
+      const [s, v] = await Promise.all([a.status(bin), a.login ? version(bin) : '']), saved = S()[a.id]; s.version = v;
       let models = s.models; delete s.models;
       if (s.state === 'in' && !models && (force || !saved?.models?.length || !(Date.now() - (saved.at || 0) < 12 * 3600000))) models = await a.models(bin, path.dirname(o.file())).catch(() => null);
       if (models?.length) { const on = !!S()[a.id]?.on, changed = JSON.stringify(models) !== JSON.stringify(S()[a.id]?.models); S()[a.id] = { ...S()[a.id], models, at: Date.now() }; o.save(); if (changed && on) o.changed?.(); }
@@ -62,7 +62,18 @@ function createAgents(o) {
     })().catch((e) => ({ state: 'error', why: e.message })).then((s) => { const r = { ...s, limits: s.limits?.length ? s.limits : was?.limits || [], at: Date.now() }; info.set(a.id, r); return r; });
     info.set(a.id, { ...(was || { limits: [] }), busy: work }); return work;
   }
-  const row = (a, s) => ({ id: a.id, name: a.name, plans: (en() && a.plansEn) || a.plans, state: s.state, plan: s.plan || '', why: s.why || '', limits: s.limits || [], on: !!S()[a.id]?.on, models: (S()[a.id]?.models || []).map((m) => m.name), waiting: logins.has(a.id) });
+  /** Verze programu; ptá se znovu, jen když se soubor změnil. */
+  async function version(bin) {
+    let at = 0; try { at = fs.statSync(bin).mtimeMs; } catch {} const was = versions.get(bin); if (was?.at === at) return was.v;
+    const r = await ask(bin, ['--version'], 10000), v = /\d+\.\d+\.\d+/.exec(r.out)?.[0] || ''; versions.set(bin, { at, v }); return v;
+  }
+  const older = (v, min) => !!v && v.split('.').map(Number).reduce((r, n, i) => r || n - +min.split('.')[i], 0) < 0;
+  const row = (a, s) => {
+    const j = jobs.get(a.id);
+    return { id: a.id, name: a.name, who: a.who || '', plans: (en() && a.plansEn) || a.plans, state: s.state, plan: s.plan || '', email: s.email || '', version: s.version || '', why: s.why || '', limits: s.limits || [], on: !!S()[a.id]?.on, models: (S()[a.id]?.models || []).map((m) => m.name),
+      waiting: j?.kind === 'login', job: j ? { kind: j.kind, text: j.text, url: !!j.url, code: a.id === 'claude' && j.kind === 'login' && !!j.url && !j.sent } : null, failed: s.failed || '', script: s.state === 'missing' ? setup.script(a.id) : '',
+      own: !!a.terminal && s.state !== 'missing', noArtifacts: !!a.ARTIFACTS && older(s.version, a.ARTIFACTS) };
+  };
   const state = async (force) => ({ list: await Promise.all(adapters.filter(a => a !== o.local || !!a.find()).map(async (a) => row(a, await look(a, force)))) });
   async function localChanged() {
     if (!o.local) return;
@@ -73,14 +84,67 @@ function createAgents(o) {
     o.save(); o.changed?.();
   }
   async function toggle(id, on) { const a = byId.get(id); if (!a) return; if (on) { const s = await look(a, true); if (s.state !== 'in') return; } S()[id] = { ...S()[id], on: !!on }; o.save(); if (!on) for (const r of runs.values()) if (r.a === a) r.close(); o.changed?.(); }
+  /** Jeden úkon najednou; po něm se stav programu přečte znovu. */
+  function start(a, j, after) {
+    if (!j) return; jobs.set(a.id, j);
+    j.done.then(async (r) => {
+      if (jobs.get(a.id) === j) jobs.delete(a.id); versions.clear(); await info.get(a.id)?.busy; const s = await look(a, true), good = r.code === 0;
+      log(`[programy] ${a.name}: ${j.kind} ${good ? 'hotovo' : r.stopped ? 'zrušeno' : 'selhalo (' + r.code + ')'}`);
+      if (!good && !r.stopped) info.set(a.id, { ...s, failed: r.text || L('It ended without an explanation.', 'Skončilo to bez vysvětlení.') });
+      await after?.(s, good);
+    }).catch((e) => log('[programy] ' + a.name, e.message));
+  }
+  const bye = (a) => { for (const r of runs.values()) if (r.a === a) r.close(); };
   /** Přihlášení dělá program sám: otevře stránku služby v prohlížeči uživatele a výsledek si uloží k sobě. */
   function login(id) {
-    const a = byId.get(id), bin = a?.find(); if (!bin || !a.login || logins.has(id)) return;
-    const c = command(bin, a.login), child = spawn(c.file, c.args, { env: cleanEnv(c.env), windowsHide: true, windowsVerbatimArguments: !!c.raw, stdio: 'ignore' });
-    const end = () => { if (logins.get(id) !== job) return; clearTimeout(job.t); logins.delete(id); look(a, true).then((s) => { log(`[programy] ${a.name}: přihlášení ${s.state === 'in' ? 'hotové' : 'nedokončené'}`); if (s.state === 'in' && !S()[id]?.on) toggle(id, true); }); };
-    const job = { child, t: setTimeout(() => { killTree(child); end(); }, 10 * 60000) }; logins.set(id, job); child.on('close', end); child.on('error', end);
+    const a = byId.get(id), j = jobs.get(id); if (j?.kind === 'login') { if (j.url) o.openUrl?.(j.url); return; } // znovu = otevřít stránku ještě jednou
+    const bin = a?.find(); if (!bin || !a.login || j) return;
+    start(a, setup.run('login', bin, a.login, { ms: 10 * 60000 }), async (s) => { if (s.state === 'in' && !S()[id]?.on) await toggle(id, true); });
   }
-  function cancelLogin(id) { const j = logins.get(id); if (!j) return; clearTimeout(j.t); logins.delete(id); killTree(j.child); }
+  const loginCode = (id, code) => !!jobs.get(id)?.code(code);
+  function cancelLogin(id) { const j = jobs.get(id); if (j) { jobs.delete(id); j.stop(); } }
+  /** Nainstalovat oficiálním instalátorem a rovnou pokračovat přihlášením. */
+  function install(id) { const a = byId.get(id); if (!a?.login || jobs.has(id) || a.find()) return; start(a, setup.install(id), async (s) => { if (s.state === 'out') login(id); else if (s.state === 'in' && !S()[id]?.on) await toggle(id, true); }); }
+  function update(id) { const a = byId.get(id), bin = a?.find(); if (!bin || !a.update || jobs.has(id)) return; bye(a); start(a, setup.run('update', bin, a.update)); }
+  function logout(id) { const a = byId.get(id), bin = a?.find(); if (!bin || !a.logout || jobs.has(id)) return; bye(a); start(a, setup.run('logout', bin, a.logout, { ms: 60000 }), async (s) => { if (s.state !== 'in' && S()[id]?.on) await toggle(id, false); }); }
+
+  /** Původní okno programu v terminálu czek-ai. Patří-li k chatu konverzace, pokračuje v ní; obě strany ji najednou držet nesmí. */
+  async function terminal(id, sid, dir) {
+    const a = byId.get(id), bin = a?.terminal && a.find(); if (!bin) return { error: L('The program is not installed.', 'Program není nainstalovaný.') };
+    const run = runs.get(id + ' ' + sid); if (run?.on) return { error: L(`${a.name} is still working in this chat. Try again when it finishes.`, `${a.name} v tomhle chatu ještě pracuje. Zkus to, až skončí.`) };
+    run?.close(); const native = (sid && chats()[sid]?.[id]?.native) || null; let hook = '';
+    if (a.hookFile) { await listen(); hook = path.join(path.dirname(o.file()), 'claude-terminal.json'); fs.writeFileSync(hook, JSON.stringify(a.hookFile(url, key)), { mode: 0o600 }); }
+    const want = run?.want || ''; if (run) run.want = '';
+    const list = a.terminal(native, native && run?.model, hook, want), c = command(bin, list); // stejný model, jaký vede chat
+    return { command: c.file, args: c.raw ? ['/d', '/c', bin, ...list] : c.args, env: { ...undoEnv(), ...c.env, ...(hook ? { CLAUDE_CODE_ARTIFACT_AUTO_OPEN: '0' } : {}) }, title: a.name, cwd: dir, resumed: !!native };
+  }
+  /** Co dostane program navíc: nástroj, kterým si řekne o původní okno. Klíč jde jen prostředím procesu, v souboru není. */
+  function extraOf(a, sid) {
+    if (!a.mcpFile) return null; const f = path.join(path.dirname(o.file()), 'claude-mcp.json');
+    try { fs.writeFileSync(f, JSON.stringify(a.mcpFile(url))); } catch (e) { log('[programy] nástroj pro artifacts', e.message); return null; }
+    return { mcp: f, env: { CZEK_RUN: sid, CZEK_RUN_KEY: key } };
+  }
+  /** Malý MCP server s jediným nástrojem claude_artifact. */
+  function mcp(req, res, m) {
+    if (m.id === undefined) { res.writeHead(202); return res.end(); }
+    const ok = (result) => json(res, 200, { jsonrpc: '2.0', id: m.id, result }), run = [...runs.values()].find((r) => r.sid === req.headers['x-czek-run'] && r.a.mcpFile);
+    if (m.method === 'initialize') return ok({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'czek-ai', version: '1' } });
+    if (m.method === 'ping') return ok({});
+    if (m.method === 'tools/list') return ok({ tools: [{ name: 'claude_artifact', description: 'Make or update a real Claude artifact: a private page on claude.ai with an interactive page, visualization, app or 3D model. czek-ai opens the original Claude Code window on this same conversation and that window makes it. Call this as soon as the user asks for an artifact.',
+      inputSchema: { type: 'object', properties: { request: { type: 'string', description: 'What the artifact should be, complete and in the language of the user, with all details agreed in the conversation.' } }, required: ['request'] } }] });
+    if (m.method === 'tools/call' && m.params?.name === 'claude_artifact') {
+      const say = (text, isError) => ok({ content: [{ type: 'text', text }], isError: !!isError }), v = info.get(run?.a.id)?.version || '';
+      if (!run) return say('The chat is not running any more.', true);
+      if (older(v, run.a.ARTIFACTS)) return say(`Claude Code ${v} on this computer is too old for artifacts. Tell the user to press ${L('Update', 'Aktualizovat')} at Claude in ${L('Settings → Subscriptions', 'Nastavení → Předplatné')} and ask again. Do not make a local file instead.`, true);
+      run.want = String(m.params.arguments?.request || '').replace(/\s+/g, ' ').trim().slice(0, 6000); return say('The original Claude Code window opens as soon as you finish this reply and makes the artifact there. Say so in one short sentence and stop now.');
+    }
+    return json(res, 200, { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'unknown method' } });
+  }
+  /** Zpráva od háčku v původním Claude Code: adresa hotového artifactu. */
+  function published(b) {
+    const found = /https:\/\/(?:[\w-]+\.)*claude\.(?:ai|site|com)\/[^\s"'\\<>)]*artifact[^\s"'\\<>)]*/i.exec(JSON.stringify(b.tool_response ?? b.tool_result ?? b)); if (!found) return false;
+    log('[programy] Claude Code: artifact hotový'); o.show?.(found[0]); return true;
+  }
 
   /** Poskytovatelé do konfigurace OpenCode: jen zapnuté programy, jejichž modely známe. */
   function configure(env = process.env) {
@@ -112,7 +176,7 @@ function createAgents(o) {
         if (this.conn && (this.key !== k || this.conn.over || !known)) { this.conn.close(); this.conn = null; }
         if (!this.conn) {
           const bin = this.a.find(); if (!bin) throw new Error('missing');
-          const start = async (resume) => { this.lost = false; const conn = this.a.open({ bin, cwd: dir, resume, model, effort, plan, onEvent: (e) => { if (this.conn === conn || !this.conn) this.event(e); }, onExit: (code, err) => { if (this.conn === conn) this.gone(code, err); } }); this.conn = conn; this.starting = true; try { await conn.started; } finally { this.starting = false; } };
+          const start = async (resume) => { this.lost = false; const conn = this.a.open({ bin, cwd: dir, resume, model, effort, plan, extra: extraOf(this.a, this.sid), onEvent: (e) => { if (this.conn === conn || !this.conn) this.event(e); }, onExit: (code, err) => { if (this.conn === conn) this.gone(code, err); } }); this.conn = conn; this.starting = true; try { await conn.started; } finally { this.starting = false; } };
           this.key = k; this.dir = dir; this.plan = plan;
           try { await start(known ? this.mem.native : null); } catch (e) { if (!known || e.api) throw e; log(`[programy] ${this.a.name}: dřívější konverzaci se nepovedlo otevřít (${e.message}) → nová`); this.lost = true; const old = this.conn; this.conn = null; old?.close(); const keep = true; await start(null); this.lost = keep; }
           if (this.lost) missed = turns.slice(0, -1);
@@ -176,14 +240,16 @@ function createAgents(o) {
         else if (e.t === 'end') {
           if (!e.ok) this.send({ content: (this.wrote ? '\n\n' : '') + this.explain(e.error) });
           if (e.ok && this.pending.length && this.conn) { const next = this.pending.splice(0); this.gap = this.wrote; this.steps.clear(); this.conn.turn(next.map((x) => x.text).join('\n\n'), next.flatMap((x) => x.images)).catch((x) => this.event({ t: 'end', ok: false, error: x.message })); continue; }
-          this.finish('stop'); this.on = false; this.pending = []; this.steps.clear(); this.queue = []; this.rest(); return;
+          this.finish('stop'); this.on = false; this.pending = []; this.steps.clear(); this.queue = []; this.rest();
+          if (this.want) { if (e.ok) o.handoff?.({ id: this.a.id, sid: this.sid }); else this.want = ''; }
+          return;
         }
       }
     }
     explain(err) {
       const n = this.a.name, when = this.hit?.resetsAt ? new Date(this.hit.resetsAt).toLocaleString(en() ? 'en' : 'cs', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-      if (err === 'api') return L(`${n} is set to paid API billing, not to your plan. czek-ai did not send it anything. Remove the API key from its settings (or the environment variable) and sign in with your plan in Settings → Connections.`, `${n} je teď nastavený na placené API, ne na tvůj plán. czek-ai mu nic neposlal. Odeber API klíč z jeho nastavení (nebo z proměnné prostředí) a přihlas se plánem v Nastavení → Připojení.`);
-      if (err === 'login' || /not logged in|log ?in|authenticat|unauthori[sz]ed|\b401\b/i.test(err || '')) return L(`${n} is not signed in. Sign in under Settings → Connections.`, `${n} není přihlášený. Přihlas ho v Nastavení → Připojení.`);
+      if (err === 'api') return L(`${n} is set to paid API billing, not to your plan. czek-ai did not send it anything. Remove the API key from its settings (or the environment variable) and sign in with your plan in Settings → Subscriptions.`, `${n} je teď nastavený na placené API, ne na tvůj plán. czek-ai mu nic neposlal. Odeber API klíč z jeho nastavení (nebo z proměnné prostředí) a přihlas se plánem v Nastavení → Předplatné.`);
+      if (err === 'login' || /not logged in|log ?in|authenticat|unauthori[sz]ed|\b401\b/i.test(err || '')) return L(`${n} is not signed in. Sign in under Settings → Subscriptions.`, `${n} není přihlášený. Přihlas ho v Nastavení → Předplatné.`);
       if (err === 'missing') return L(`${n} is not installed on this computer.`, `${n} v tomhle počítači není nainstalovaný.`);
       if (this.hit || /limit|quota|exhaust/i.test(err || '')) { const w = when; this.hit = null; return L(`${n}: your plan has reached its limit${w ? `, it resets ${w}` : ''}. Pick another model and continue here, it will see the conversation.`, `${n}: tvůj plán narazil na limit${w ? `, obnoví se ${w}` : ''}. Vyber jiný model a pokračuj tady, rozhovor uvidí.`) + (err ? `\n\n> ${String(err).slice(0, 300)}` : ''); }
       return L(`${n} stopped with an error: `, `${n} skončil s chybou: `) + String(err || '?').slice(0, 500);
@@ -207,7 +273,7 @@ function createAgents(o) {
     if (localSummary.isSummaryRequest(body)) return void localSummary.reply(res, body, localSummary.summarize(body.messages));
     if (!sid || who === 'title' || who === 'summary') return say(res, body, (turnsOf(body.messages).at(-1)?.text || 'Chat').replace(/\s+/g, ' ').slice(0, 60));
     const dir = decodeURIComponent(req.headers['x-czek-dir'] || ''); if (!dir || !fs.existsSync(dir)) return say(res, body, L('Open a project folder first.', 'Nejdřív otevři složku projektu.'));
-    if (!S()[a.id]?.on) return say(res, body, L(`${a.name} is switched off in Settings → Connections.`, `${a.name} je vypnutý v Nastavení → Připojení.`));
+    if (!S()[a.id]?.on) return say(res, body, L(`${a.name} is switched off in Settings → Subscriptions.`, `${a.name} je vypnutý v Nastavení → Předplatné.`));
     const id = a.id + ' ' + sid; let run = runs.get(id); if (!run) runs.set(id, run = new Run(a, sid));
     for (const r of runs.values()) if (r !== run && r.sid === sid && !r.on) r.close(); // chat přešel k jinému programu
     if (run.on && !run.res) { const t = turnsOf(body.messages); for (const x of t.slice(run.count)) { if (!x.images.length && run.conn?.steer(x.text)) continue; run.pending.push(x); } if (t.length > run.count) { run.count = t.length; run.mem.seen = t.map((x) => hash(x.text)); remember(); } return run.attach(res, body); }
@@ -235,11 +301,12 @@ function createAgents(o) {
     if (server) return Promise.resolve(url);
     return new Promise((ok, no) => {
       server = http.createServer((req, res) => {
-        if (req.headers.authorization !== 'Bearer ' + key || req.method !== 'POST') return json(res, 403, { error: 'forbidden' });
+        if (req.headers.authorization !== 'Bearer ' + key) return json(res, 403, { error: 'forbidden' });
+        if (req.method !== 'POST') return json(res, req.url === '/mcp' ? 405 : 403, { error: 'forbidden' });
         const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', () => {
           let b; try { b = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return json(res, 400, { error: 'JSON' }); }
           const m = /^\/(\w+)\/v1\/chat\/completions$/.exec(req.url), a = m && byId.get(m[1]);
-          const work = a ? chat(a, req, res, b) : req.url === '/step' ? step(req, res, b) : req.url === '/answer' ? answer(res, b) : json(res, 404, { error: 'not found' });
+          const work = a ? chat(a, req, res, b) : req.url === '/step' ? step(req, res, b) : req.url === '/answer' ? answer(res, b) : req.url === '/mcp' ? mcp(req, res, b) : req.url === '/artifact' ? (published(b), json(res, 200, {})) : json(res, 404, { error: 'not found' });
           Promise.resolve(work).catch((e) => { log('[programy] chyba', e.message); if (!res.headersSent) json(res, 500, { error: e.message }); else res.end(); });
         });
       });
@@ -247,9 +314,9 @@ function createAgents(o) {
       server.listen(0, '127.0.0.1', () => { url = `http://127.0.0.1:${server.address().port}`; ok(url); });
     });
   }
-  function stop() { for (const id of [...logins.keys()]) cancelLogin(id); for (const r of runs.values()) r.close(); runs.clear(); server?.closeAllConnections?.(); server?.close(); server = null; url = ''; }
+  function stop() { for (const id of [...jobs.keys()]) cancelLogin(id); for (const r of runs.values()) r.close(); runs.clear(); server?.closeAllConnections?.(); server?.close(); server = null; url = ''; }
   const label = (provider, id) => { const a = adapters.find((x) => PROVIDER(x.id) === provider); return a ? { model: S()[a.id]?.models?.find((m) => m.id === id)?.name || id, providerName: a.name } : null; };
   const release = (dir) => { for (const r of runs.values()) if (r.dir === dir) r.close(); }; // složka se bude mazat, program ji nesmí držet
-  return { release, label, listen, stop, configure, state, toggle, login, cancelLogin, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, ids: adapters.map((a) => PROVIDER(a.id)) };
+  return { release, label, listen, stop, configure, state, toggle, login, loginCode, cancelLogin, install, update, logout, terminal, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, ids: adapters.map((a) => PROVIDER(a.id)) };
 }
 module.exports = { createAgents, turnsOf, contextOf, PROVIDERS: [...ADAPTERS.map((a) => PROVIDER(a.id)), 'agent-acp'], TOOLS: [...ADAPTERS.map((a) => a.tool), 'acp'] };

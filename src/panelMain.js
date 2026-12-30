@@ -332,7 +332,11 @@ function createPanel(app) {
       if (op === 'agentOn' || op === 'agentOff') { await app.agents.toggle(String(arg), op === 'agentOn'); return await app.agents.state(); }
       if (op === 'agentLogin') { app.agents.login(String(arg)); return await app.agents.state(); }
       if (op === 'agentCancel') { app.agents.cancelLogin(String(arg)); return await app.agents.state(); }
-      if (op === 'agentInstall') { app.openInstall(String(arg)); return await app.agents.state(); }
+      if (op === 'agentInstall' || op === 'agentUpdate' || op === 'agentLogout') { app.agents[{ agentInstall: 'install', agentUpdate: 'update', agentLogout: 'logout' }[op]](String(arg)); return await app.agents.state(); }
+      if (op === 'agentPage') { app.openInstall(String(arg)); return await app.agents.state(); }
+      if (op === 'agentCode') { app.agents.loginCode(String(arg?.id), String(arg?.secret || '')); return await app.agents.state(); }
+      if (op === 'agentTerminal') return await app.programTerminal(arg || {});
+      if (op === 'agentTerminalWaits') return { waits: app.programWaiting() };
       if (op === 'accounts') return app.accounts ? sawAccounts(await app.accounts.state()) : { ready: false, list: [] };
       if (op === 'accountLogin') { await app.accounts.login(String(arg)); return sawAccounts(await app.accounts.state()); }
       if (op === 'accountCode') { await app.accounts.submit(String(arg?.id), arg?.code); return sawAccounts(await app.accounts.state()); }

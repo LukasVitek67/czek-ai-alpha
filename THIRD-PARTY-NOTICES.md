@@ -13,6 +13,7 @@ u každé části je napsáno, co je jinak. Autoři těchto projektů za czek-ai
 | `src/guard/readmany.mjs` | [agy-fast](https://github.com/INK-Q/agy-fast), © 2026 agy-fast contributors; [fx](https://github.com/vercel-labs/fx), © 2025 Vercel, Inc. | MIT; Apache-2.0 | soubory, části souborů i hledání v jednom volání, společný strop výstupu |
 | `src/guard/blind-write.mjs` | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [deer-flow](https://github.com/bytedance/deer-flow) | MIT | jen myšlenka „nejdřív číst, pak zapisovat“: zastaví jednou, podruhé pustí a původní soubor uloží |
 | `src/guard/edit-hint.mjs`, `then` v `src/guard/browser.mjs` | [OpenCode](https://github.com/anomalyco/opencode), [browse](https://github.com/anomalyco/browse), © 2025 opencode | MIT | jen myšlenka: „změna už v souboru je“, víc akcí jedním voláním |
+| `src/agents/setup.js` | [T3 Code](https://github.com/pingdotgg/t3code) (`ClaudeAuth.ts`, `vendorCliInstall.ts`), © 2026 T3 Tools Inc. | MIT | postup přihlášení a příkazy instalátorů; kód je vlastní |
 | `src/workbench/projects.js`, `history.js` | [T3 Code](https://github.com/pingdotgg/t3code), © 2026 T3 Tools Inc. | MIT | kompatibilita s formátem `t3.json` a čtení historie ze staršího Studia. czek-ai má vlastní rozhraní i běhové prostředí. T3 Tools, Inc. aplikaci neprovozuje ani nepodporuje. |
 
 Apache License 2.0: <https://www.apache.org/licenses/LICENSE-2.0>

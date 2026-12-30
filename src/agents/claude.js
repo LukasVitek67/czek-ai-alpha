@@ -12,9 +12,19 @@ async function status(bin) {
   const r = await ask(bin, ['auth', 'status']); let j = {}; try { j = JSON.parse(r.out); } catch {}
   if (!j.loggedIn) return { state: 'out' };
   if (j.apiKeySource || !j.subscriptionType || j.apiProvider !== 'firstParty') return { state: 'api', why: j.apiKeySource || j.apiProvider || '' };
-  return { state: 'in', plan: planName(j.subscriptionType) };
+  return { state: 'in', plan: planName(j.subscriptionType), email: String(j.email || '') };
 }
-const login = ['auth', 'login'];
+const login = ['auth', 'login'], logout = ['auth', 'logout'], update = ['update'], ARTIFACTS = '2.1.281'; // od téhle verze umí stránky na claude.ai
+// Artifacts na claude.ai umí jen původní okno Claude Code, v režimu bez okna je Anthropic vypíná (code.claude.com/docs/en/artifacts). Když si o něj
+// uživatel řekne v chatu, Claude zavolá nástroj claude_artifact (MCP server czek-ai v src/agents/index.js) a czek-ai otevře původní okno
+// se stejnou konverzací a tímhle zadáním. Žádná vlastní napodobenina artifactů.
+const TOOL = 'mcp__czek-ai__claude_artifact';
+const NOTE = 'This chat runs inside the czek-ai desktop app. Real Claude artifacts on claude.ai (interactive pages, visualizations, 3D models and builds) are made in the original Claude Code window. When the user wants an artifact, call ' + TOOL + ' (load it with ToolSearch if you do not see it) with a complete request; czek-ai then opens that window on this conversation. Do not make a local file as a substitute. After the call say in one short sentence that the original Claude Code is making it, and stop. If you have the Artifact or claude-artifacts tools yourself, you are already in that window: use them directly.';
+const HERE = 'The user has now opened this conversation in the original Claude Code window. Artifacts on claude.ai, including 3D models, work here: when the user wants an artifact, make it with the Artifact tool or the claude-artifacts tools, not as a local file and not with ' + TOOL + '. czek-ai shows the finished page next to the chat.';
+const mcpFile = (url) => ({ mcpServers: { 'czek-ai': { type: 'http', url: url + '/mcp', headers: { Authorization: 'Bearer ${CZEK_RUN_KEY}', 'x-czek-run': '${CZEK_RUN}' } } } });
+/** Stejná konverzace v původním okně programu. Háček po vytvoření artifactu pošle czek-ai jeho adresu, aby se ukázal vedle chatu. */
+const terminal = (native, model, hook, request) => [...(native ? ['--resume', native] : []), ...(model ? ['--model', model] : []), ...(hook ? ['--settings', hook] : []), '--append-system-prompt', HERE, ...(request ? [request] : [])];
+const hookFile = (url, key) => ({ hooks: { PostToolUse: [{ matcher: 'Artifact|mcp__claude-artifacts__(publish_files|publish_version|edit_version|create_from_type)', hooks: [{ type: 'http', url: url + '/artifact', headers: { Authorization: 'Bearer ' + key }, timeout: 5 }] }] } });
 
 const NAMES = { bash: /^(?:Bash|PowerShell)$/, edit: /^(?:Edit|Write|MultiEdit|NotebookEdit)$/, read: /^(?:Read|Glob|Grep|LS)$/, web: /^(?:WebFetch|WebSearch)$/, task: /^(?:Task|Agent)$/ };
 const kindOf = (n) => Object.keys(NAMES).find((k) => NAMES[k].test(n)) || 'other';
@@ -23,14 +33,14 @@ const textOf = (c) => (typeof c === 'string' ? c : [].concat(c || []).map((x) =>
 const HIDE = /^(?:TodoWrite|TodoRead|ToolSearch|Skill|Task(?:Create|Update|List|Get))$/; // vnitřní pomůcky, v chatu by jen překážely
 
 /** @returns ovladač relace: turn(text, obrázky), answer(klíč, povolit, důvod), interrupt(), close() */
-function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
+function open({ bin, cwd, resume, model, effort, plan, extra, onEvent, onExit }) {
   let session = resume || null, req = 0, ready, readyNo, used = 0, size = 200000, over = false;
   const asks = new Map(), hidden = new Set(), started = new Promise((ok, no) => { ready = ok; readyNo = no; });
   started.catch(() => {});
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio',
     '--permission-mode', plan ? 'plan' : 'default', ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(resume ? ['--resume', resume] : []),
-    '--disallowedTools', 'AskUserQuestion']; // otázky napíše do chatu, tam na ně uživatel odpoví
-  const line = talk(bin, args, { cwd, onMessage, onExit: (code, err) => { over = true; readyNo(new Error(err || 'Claude Code skončil')); onExit(code, err); } });
+    ...(extra?.mcp ? ['--mcp-config', extra.mcp, '--allowedTools', TOOL, '--append-system-prompt', NOTE] : []), '--disallowedTools', 'AskUserQuestion']; // otázky napíše do chatu, tam na ně uživatel odpoví
+  const line = talk(bin, args, { cwd, env: extra?.env, onMessage, onExit: (code, err) => { over = true; readyNo(new Error(err || 'Claude Code skončil')); onExit(code, err); } });
   line.send({ type: 'control_request', request_id: 'init', request: { subtype: 'initialize' } });
   function onMessage(m) {
     if (m.type === 'control_response') { if (m.response?.request_id === 'init') { if (m.response.subtype === 'success') ready(m.response.response || {}); else readyNo(new Error(m.response.error || 'inicializace selhala')); } return; }
@@ -75,10 +85,12 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
   };
 }
 
+// starší verze: jméno „Sonnet“, popis „Sonnet 4.6 · …“; novější: jméno „Sonnet 5.6“, popis je jen věta
+const nameOf = (m) => [m.displayName, String(m.description || '').split(' · ')[0].trim()].find((s) => /\d/.test(s || '')) || m.displayName || m.value;
 /** Modely, které plán nabízí. Ptá se jen samotného programu, modelu nic neposílá. */
 async function models(bin, cwd) {
   let s; const got = await new Promise((ok) => { const t = setTimeout(() => ok(null), 20000); s = open({ bin, cwd, onEvent: () => {}, onExit: () => {} }); s.started.then((i) => { clearTimeout(t); ok(i); }, () => { clearTimeout(t); ok(null); }); }); s.close();
   if (!got) return null;
-  return (got.models || []).filter((m) => m.value !== 'default').map((m) => ({ id: m.value, name: String(m.description || '').split(' · ')[0].trim() || m.displayName, efforts: m.supportedEffortLevels || [], context: /\[1m\]/.test(m.value) ? 1000000 : 200000, image: true }));
+  return (got.models || []).filter((m) => m.value !== 'default').map((m) => ({ id: m.value, name: nameOf(m), efforts: m.supportedEffortLevels || [], context: /\[1m\]/.test(m.value) ? 1000000 : 200000, image: true }));
 }
-module.exports = { id: 'claude', name: 'Claude Code', tool: 'claude_code', plans: 'Claude Pro, Max', install: 'https://code.claude.com/docs/en/setup', find, status, login, models, open };
+module.exports = { id: 'claude', name: 'Claude Code', tool: 'claude_code', who: 'Claude', plans: 'Claude Pro, Max', install: 'https://code.claude.com/docs/en/setup', find, status, login, logout, update, terminal, hookFile, mcpFile, ARTIFACTS, models, open };

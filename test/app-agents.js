@@ -23,9 +23,9 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
   const child = spawn(exe || require('electron'), exe ? args : require('./electron-args').srcArgs(['.', ...args]), { cwd: root, env, stdio: 'ignore' });
   try {
     await until('!!window.__czekOpenSettings && !!document.querySelector("form [contenteditable=true],[data-component=prompt-input]")', 'okno', 150); await wait(1500);
-    await ev('window.__czekOpenSettings("keys")'); await until(`!!${A('codex')} && !!${A('antigravity')}`, 'programy v Připojení');
+    await ev('window.__czekOpenSettings("plans")'); await until(`!!${A('codex')} && !!${A('antigravity')}`, 'programy v Předplatném');
     assert.match(await ev(`${A('claude')}.innerText`), /placené API/); assert.ok(!await ev(`!!${A('claude')}.querySelector('[role=switch]')`), 's placeným API nejde zapnout');
-    assert.match(await ev(`${A('codex')}.innerText`), /ChatGPT Plus\. GPT-6\.3 Astra/); for (const id of ['codex', 'antigravity']) { await ev(`${A(id)}.querySelector('[role=switch]').click()`); await until(`${A(id)}?.querySelector('[role=switch]')?.getAttribute('aria-checked')==='true'`, id + ' zapnutý'); }
+    assert.match(await ev(`${A('codex')}.innerText`), /ChatGPT Plus[\s\S]*GPT-6\.3 Astra/); for (const id of ['codex', 'antigravity']) { await ev(`${A(id)}.querySelector('[role=switch]').click()`); await until(`${A(id)}?.querySelector('[role=switch]')?.getAttribute('aria-checked')==='true'`, id + ' zapnutý'); }
     await shot('pripojeni'); await ev('window.__czekOpenSettings("usage")'); await until(`document.querySelectorAll('[data-plan] [data-fuel]').length>=4`, 'zbytek plánu ve Využití'); assert.match(await ev(`document.querySelector('[data-plan="codex"]').innerText`), /Týden: zbývá 75 %/); await ev(`document.querySelector('[data-plan="codex"]').scrollIntoView({block:'center'})`); await wait(300); await shot('vyuziti');
     await ev(`[...document.querySelectorAll('[data-czek-settings] button')].find(b=>/Zpět do chatu/.test(b.innerText)).click()`);
     // po zavření nastavení se nabídka modelů obnoví

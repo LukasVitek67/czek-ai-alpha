@@ -13,6 +13,9 @@ const OS_ENV = { ...process.env };
 const NESTED = /^(?:CLAUDECODE|CLAUDE_CODE_(?:ENTRYPOINT|SESSION_ID|CHILD_SESSION|HOST_[A-Z_]+|SSE_PORT|MESSAGING_[A-Z]+|EXECPATH|SDK_[A-Z_]+|SIMPLE)|CLAUDE_AGENT_SDK_[A-Z_]+|CLAUDE_PID|CODEX_THREAD_ID)$/;
 const cleanEnv = (extra) => { const e = { ...OS_ENV, ...extra }; for (const k of Object.keys(e)) if (NESTED.test(k)) delete e[k]; return e; };
 
+/** Terminál v okně dědí prostředí appky i s klíči poskytovatelů; tohle ho vrátí na prostředí uživatele (prázdná hodnota = nenastaveno). */
+const undoEnv = (now = process.env) => Object.fromEntries(Object.keys(now).filter((k) => NESTED.test(k) || now[k] !== OS_ENV[k]).map((k) => [k, NESTED.test(k) ? '' : OS_ENV[k] ?? '']));
+
 /** První existující soubor: vynucený z proměnné (testy), známé složky, PATH. */
 function findBin({ forced, names, dirs }) {
   if (forced) return fs.existsSync(forced) ? forced : null;
@@ -42,9 +45,9 @@ function ask(bin, args, ms = 15000) {
   });
 }
 /** Trvale běžící program: send(objekt), kill(); každý řádek JSON jde do onMessage, konec jednou do onExit. */
-function talk(bin, args, { cwd, onMessage, onExit }) {
+function talk(bin, args, { cwd, env, onMessage, onExit }) {
   const c = command(bin, args);
-  const child = spawn(c.file, c.args, { cwd, env: cleanEnv({ ...c.env, PWD: cwd }), windowsHide: true, detached: !WIN, windowsVerbatimArguments: !!c.raw, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(c.file, c.args, { cwd, env: cleanEnv({ ...c.env, ...env, PWD: cwd }), windowsHide: true, detached: !WIN, windowsVerbatimArguments: !!c.raw, stdio: ['pipe', 'pipe', 'pipe'] });
   let buf = '', err = '', over = false;
   const line = (l) => { l = l.trim(); if (!l) return; let m; try { m = JSON.parse(l); } catch { return; } onMessage(m); };
   child.stdout.setEncoding('utf8').on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); line(l); } });
@@ -67,4 +70,4 @@ function rpc(line, wrap = (m) => m) {
   };
 }
 const HOME = os.homedir();
-module.exports = { OS_ENV, WIN, HOME, cleanEnv, findBin, command, killTree, ask, talk, rpc };
+module.exports = { OS_ENV, WIN, HOME, cleanEnv, undoEnv, findBin, command, killTree, ask, talk, rpc };

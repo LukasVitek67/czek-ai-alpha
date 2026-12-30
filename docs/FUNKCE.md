@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.147, 2026-12-30 02:21.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.148, 2026-12-30 02:40.
 
 **218 funkcí:** ok 154, omezeně 9, nelze 51, neověřeno 4. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -10,7 +10,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | A1 | Instalátor setup.exe a přenosná verze | ok | 0.15.139 sestavena, obsah bez klíčů, okno i monitor ze sestavené exe, SHA-256 na GitHubu sedí | 2026-12-25 14:52 |
 | A2 | Úvodní okno a stažení OpenCode při prvním startu | ok | 2/2 testů | 2026-12-26 20:35 |
-| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2026-12-29 17:40 |
+| A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2026-12-30 02:38 |
 | A4 | „Začít hned“: psát ještě během instalace a prvního startu OmniRoute | ok | 1/1 testů | 2026-12-26 00:17 |
 | A5 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2026-12-26 20:35 |
 | A6 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-26 20:35 |
@@ -28,7 +28,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 3/3 testů | 2026-12-29 17:39 |
+| B1 | Okno bez horní lišty Windows, tlačítka okna | ok | 3/3 testů | 2026-12-30 02:39 |
 | B2 | Vzhled „tužka“, světlý a tmavý motiv, logo | ok | 3/3 testů | 2026-12-26 20:35 |
 | B3 | Chaty vlevo: složky, hledání, řazení, stav práce | ok | 6/6 testů | 2026-12-29 17:28 |
 | B4 | Názvy chatů | ok | 1/1 testů | 2026-12-26 20:35 |
@@ -52,11 +52,11 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B22 | Vrácení a obnovení změn | ok | 3/3 testů | 2026-12-26 20:46 |
 | B23 | Webové studio: zadání webu a šablony | ok | 4/4 testů | 2026-12-26 20:35 |
 | B24 | Starší okno se seznamem relací a vlastním agentem | ok | 6/6 testů | 2026-12-26 20:35 |
-| B25 | Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami) | ok | 3/3 testů | 2026-12-30 02:21 |
-| B26 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2026-12-30 02:20 |
-| B27 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2026-12-30 02:21 |
-| B28 | Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách | ok | 2/2 testů | 2026-12-30 02:19 |
-| B29 | Studio: souběžní agenti, PR, postupy, plánované úlohy a obousměrné předání kontextu (Ctrl+Shift+J) | ok | 2/2 testů | 2026-12-30 02:19 |
+| B25 | Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami) | ok | 3/3 testů | 2026-12-30 02:38 |
+| B26 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2026-12-30 02:37 |
+| B27 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2026-12-30 02:38 |
+| B28 | Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách | ok | 2/2 testů | 2026-12-30 02:36 |
+| B29 | Studio: souběžní agenti, PR, postupy, plánované úlohy a obousměrné předání kontextu (Ctrl+Shift+J) | ok | 2/2 testů | 2026-12-30 02:36 |
 
 ## C. Nastavení a průvodce
 
@@ -65,7 +65,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-29 17:39 |
 | C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-26 20:35 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-26 20:35 |
-| C4 | Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu) | ok | 2/2 testů | 2026-12-30 02:20 |
+| C4 | Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu) | ok | 2/2 testů | 2026-12-30 02:37 |
 | C5 | Nastavení appky krok za krokem a připomínka v chatu, dokud není hotové | ok | 2/2 testů | 2026-12-29 17:38 |
 | C6 | Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam | ok | 1/1 testů | 2026-12-26 20:35 |
 | C7 | Přehled využití (dnes, po limitu) | ok | 4/4 testů | 2026-12-29 17:39 |

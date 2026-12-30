@@ -23,7 +23,7 @@ function fixture(){
    focus(){doc.activeElement=this;emit('focusin',{target:this});}};
  }
  const outside=el('outside'),destination=el('destination');
- const c={el,document:doc,window:{__czekOpenSettings:s=>{calls.push(s);destination.focus();}},
+ const c={trees:null,tools:null,threads:{control:()=>el('div')},el,document:doc,window:{__czekOpenSettings:s=>{calls.push(s);destination.focus();}},
   T:{search:'Search',newChat:'New chat',profile:'Profile',settings:'Settings',keys:'Keys',sync:'Sync',help:'Help'},
   tx:s=>s,paintProfile(){}};
  vm.runInNewContext(src.slice(start,end)+';globalThis.buildProfile=build;',c);

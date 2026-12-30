@@ -9,6 +9,7 @@
 const workspaceCore = require('./workspaceCore');
 const installWorkspace = require('./ocWorkspace');
 const installQuick = require('./ocQuick');
+const worktrees = require('./ocWorktrees');
 const { installQueue } = require('./ocQueue');
 const { internal } = require('./guard/task-kind.cjs');
 
@@ -18,7 +19,7 @@ const TEXT = {
 };
 
 // Běží ve stránce (serializuje se přes toString), nesmí používat nic z okolí.
-function page(T, core, initWorkspace, initQuick, initQueue) {
+function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees) {
   if (window.__czekChats) return;
   window.__czekChats = true;
   const en = T.chats === 'Chats';
@@ -207,9 +208,17 @@ function page(T, core, initWorkspace, initQuick, initQueue) {
         : (index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       items[next]?.focus({ preventScroll: true });
     });
+    const newChat = el('a', { 'data-czek-new': '', 'data-czek-only-chats': '' }, el('i', { 'aria-hidden': 'true' }), el('span', {}, T.newChat), el('small', {}));
+    const row = (item, action, attrs, title, text) => {
+      if (!action) return item;
+      const b = el('button', { type: 'button', ...attrs, 'aria-label': title, title }, el('i', { 'aria-hidden': 'true' }), text);
+      b.onclick = action;
+      return el('div', { 'data-czek-row': '', ...(item === newChat ? { 'data-czek-only-chats': '' } : {}) }, item, b);
+    };
     const root = el('div', { 'data-czek-chats': '' },
-      el('a', { 'data-czek-new': '', 'data-czek-only-chats': '' }, el('i', { 'aria-hidden': 'true' }), el('span', {}, T.newChat), el('small', {})),
-      search,
+      row(newChat, trees?.show, { 'data-czek-trees': '' }, trees?.title, ''),
+      row(search, studio, { 'data-czek-studio': '', 'aria-keyshortcuts': 'Control+Shift+J' },
+        tx('Studio · parallel agents and Git', 'Studio · souběžní agenti a Git') + ' · Ctrl Shift J', 'Studio'),
       tabs,
       el('div', { 'data-czek-list': '', 'data-czek-only-chats': '' }),
       el('div', { 'data-czek-foot': '', 'data-czek-only-chats': '' }, menu, profile, context));
@@ -531,7 +540,18 @@ function page(T, core, initWorkspace, initQuick, initQueue) {
   const review = initWorkspace({ el, tx, core, here, go, href,
     busy: id => activity.get(id) === 'running' || activity.get(id) === 'waiting' || isBusy(id, here().dir),
   });
-  const quick = initQuick({ el, tx, core, here, T, href, go, pin, pinned, review,
+  const trees = initWorktrees({ el, tx, here, go, href, chats: () => chats, activity });
+  const studio = window.__ZDARMA__?.openStudio ? id => window.__ZDARMA__.openStudio(id) : null;
+  const projectTools = el('div', { 'data-czek-project-tools': '' });
+  if (trees && studio) {
+    const branch = el('button', { type: 'button', title: trees.title, 'aria-label': trees.title, 'data-czek-trees': '' }, el('i', { 'aria-hidden': 'true' }));
+    branch.onclick = trees.show;
+    const launch = el('button', { type: 'button', title: 'Studio · Ctrl Shift J', 'aria-label': 'Studio',
+      'aria-keyshortcuts': 'Control+Shift+J', 'data-czek-studio': '' }, el('i', { 'aria-hidden': 'true' }), el('span', {}, 'Studio'));
+    launch.onclick = () => studio();
+    projectTools.append(branch, launch);
+  }
+  const quick = initQuick({ el, tx, core, here, T, href, go, pin, pinned, review, trees, studio,
     chats: () => [...chats.filter(c => pinned.has(c.id)), ...chats.filter(c => !pinned.has(c.id))],
     activity,
     busy: id => activity.get(id) === 'running' || (!activity.has(id) && isBusy(id, here().dir)),
@@ -539,6 +559,8 @@ function page(T, core, initWorkspace, initQuick, initQueue) {
 
   function tick() {
     slimContext();
+    const left = document.querySelector('header > div.grid > div:first-child');
+    if (left && projectTools.childElementCount && projectTools.parentElement !== left) left.append(projectTools);
     document.querySelectorAll('[data-component="sidebar-nav-desktop"], [data-component="sidebar-nav-mobile"]').forEach((nav) => {
       const root = nav.querySelector(':scope > [data-czek-chats]') || build(nav);
       // zavřený panel = jen úzký pruh OpenCode, ten necháváme. Šířka <nav> se zavřením nemění (hlavní plocha ho
@@ -564,8 +586,13 @@ function page(T, core, initWorkspace, initQuick, initQueue) {
   load();
 }
 
-const CHATS_CSS = require('./ocWorkspaceStyle') + `
+const CHATS_CSS = require('./ocWorkspaceStyle') + worktrees.css + `
 [data-czek-chats] { display: none; }
+[data-czek-project-tools]{display:flex;align-items:center;gap:3px;flex-shrink:0;-webkit-app-region:no-drag;app-region:no-drag;margin-left:4px}
+[data-czek-project-tools] button{border:0;border-radius:6px;display:inline-flex;align-items:center;gap:6px;padding:0 7px;height:28px;background:none;color:var(--text-weak);font:inherit;cursor:pointer}
+[data-czek-project-tools] button:hover{background:var(--surface-base-hover);color:var(--text-strong)}
+body:has([data-component="sidebar-nav-desktop"][data-czek-open]) [data-czek-project-tools]{display:none}
+@media(max-width:1050px){[data-czek-project-tools] span{display:none}}
 [data-czek-open] > [data-czek-chats] {
   position: absolute;
   inset: 0;
@@ -712,6 +739,6 @@ body:has([data-component="sidebar-nav-desktop"][data-czek-open]) header button:h
 `;
 
 const chatsScript = (lang) => `(${page})(${JSON.stringify(TEXT[lang] || TEXT.cs)},
-  (${workspaceCore})(${internal}), ${installWorkspace}, ${installQuick}, ${installQueue});`;
+  (${workspaceCore})(${internal}), ${installWorkspace}, ${installQuick}, ${installQueue}, ${worktrees.installWorktrees});`;
 
 module.exports = { CHATS_CSS, chatsScript };

@@ -70,10 +70,48 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     await until(`document.body.innerText.includes('Done FIFO start')`, 'first response');
     await wait(1500);
     assert.deepEqual(queueLog(), ['FIFO start'], 'pause holds queued messages');
+    const composer = `document.querySelector('[data-component="prompt-input"]')`;
+    const edit = `[...document.querySelectorAll('[data-component="session-followup-dock"] button')].find(b=>/^(Upravit|Edit)$/.test(b.textContent.trim()))`;
+    await ev(`${composer}.focus();document.execCommand('insertText',false,'Rozepsaná zpráva')`);
+    await wait(350);
+    await ev(edit + '.click()');
+    await wait(350);
+    assert.equal(await ev(composer + '.innerText.trim()'), 'Rozepsaná zpráva', 'Edit preserves the current draft');
+    assert.equal(await ev(items + '.length'), 2, 'Edit did not consume the queue item');
+    const original = await ev('location.pathname');
+    const other = await ev(`fetch('/session?directory='+encodeURIComponent(${JSON.stringify(proj)}), {
+      method:'POST',headers:{'Content-Type':'application/json'},body:'{"title":"Druhý chat"}'
+    }).then(r=>r.json()).then(s=>s.id)`);
+    assert.match(other, /^ses/);
+    const go = async route => {
+      await ev(`(()=>{const a=document.createElement('a');a.href=${JSON.stringify(route)};document.body.append(a);a.click();a.remove()})()`);
+      await until(`location.pathname===${JSON.stringify(route)} && !!${composer}`, 'switch chat');
+    };
+    await go(original.replace(/[^/]+$/, other));
+    await until(`!${items}.length && !${composer}.innerText.trim() && !document.querySelector('[data-cw-pause]')`, 'no draft or queue in second chat');
+    await go(original);
+    await until(`${items}.length===2 && ${composer}.innerText.includes('Rozepsaná zpráva')`, 'restore queue and draft');
+    assert.deepEqual(queueLog(), ['FIFO start'], 'switching does not resume a paused queue');
+    const navigation = await ev('performance.timeOrigin');
+    await ev('setTimeout(()=>location.reload(), 50)');
+    await until(`performance.timeOrigin!==${navigation} && location.pathname===${JSON.stringify(original)}
+      && ${items}.length===2 && ${composer}.innerText.includes('Rozepsaná zpráva')
+      && document.querySelector('[data-cw-pause]')?.innerText==='Pokračovat'`, 'restore paused queue and draft after reload');
+    await wait(900);
+    assert.deepEqual(queueLog(), ['FIFO start'], 'reload does not resume a paused queue');
+    await ev(`${composer}.focus();document.execCommand('selectAll');document.execCommand('delete')`);
+    await until(`!${composer}.innerText.trim()`, 'clear draft');
+    await ev(edit + '.click()');
+    await until(`${items}.length===1 && ${composer}.innerText.trim()==='FIFO A'`, 'edit into empty composer');
+    await send(' edited');
+    await until(items + '.length===2', 'requeue edited item');
+    await ev(items + '[0].children[1].click()');
+    await until(items + '[0].parentElement.innerText.includes("FIFO A edited")', 'move down');
+    assert.deepEqual(queueLog(), ['FIFO start'], 'editing does not restart the paused queue');
     await ev(`document.querySelector('[data-cw-pause]').click()`);
     await until(`document.body.innerText.includes('Done FIFO B') && !${items}.length`, 'drain queue');
-    assert.deepEqual(queueLog(), ['FIFO start', 'FIFO A', 'FIFO B']);
-    console.log('app-queue OK (steer toggle, pause, reorder, remove, resume, exactly once)');
+    assert.deepEqual(queueLog(), ['FIFO start', 'FIFO A edited', 'FIFO B']);
+    console.log('app-queue OK (steer toggle, pause, reorder, remove, switch chats, reload, draft protection, edit, resume, exactly once)');
   } catch (e) { console.error('app-agents FAILED:', e.message); await shot('chyba').catch(() => {}); try { console.error(String(await ev('document.body.innerText')).slice(0, 900)); } catch {} process.exitCode = 1; }
   finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); } await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch {} process.exit(); }
 })();

@@ -48,6 +48,8 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
 - **Ctrl+F** prohledá historii chatu. U konkrétního zadání vyber **Vytvořit větev chatu**. Nový chat převezme historii po vybranou odpověď. Oba chaty pracují se stejnými soubory.
 - **Ctrl+Alt+R** otevře změny za celý chat, zadání nebo pracovní složku. Klikni na řádek, ulož připomínku a zvol **Vložit do zprávy**. Zprávu odešleš až po kontrole.
 - V **Prohlížeči** vyber telefon, tablet nebo počítač. Náhled můžeš otočit. **Vybrat prvek** vloží po potvrzení do rozepsané zprávy CSS selektor, rozměry a polohu.
+- **Pracovní kopie Gitu (worktrees)** u tlačítka nového chatu vytvoří vedle projektu samostatnou složku pro novou větev, takže víc agentů může pracovat souběžně bez přepisování rozdělaných souborů.
+- **Studio (Ctrl+Shift+J)** otevře volitelné okno pro souběžné agenty, pull requesty, postupy a plánované úlohy s obousměrným předáním kontextu do konceptu zprávy (neoficiální integrace nad ověřeným vydáním [T3 Code](https://github.com/pingdotgg/t3code); czek-ai není spojená se společností T3 Tools, Inc.).
 
 ## Stažení (Linux x64, od 0.15.42)
 

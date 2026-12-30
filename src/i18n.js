@@ -737,6 +737,7 @@
     'menu.monitor': ['Monitor modelů a appky', 'Models and app monitor'],
     'win.monitor': ['Monitor · czek-ai', 'Monitor · czek-ai'],
     'menu.design': ['Plátno (návrhy)', 'Canvas (designs)'],
+    'menu.studio': ['Studio · agenti a Git', 'Studio · agents and Git'],
     'oc.fcTitle': ['Plátno', 'Canvas'],
     'oc.fcBtnTitle': ['Plátno – návrhy ve FigCraftu vedle chatu (Ctrl+Shift+G). Agent ho ovládá nástrojem design.', 'Canvas – designs in FigCraft next to the chat (Ctrl+Shift+G). The agent drives it with the design tool.'],
     'oc.fcClose': ['Zavřít plátno', 'Close the canvas'],

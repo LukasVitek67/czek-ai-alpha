@@ -451,7 +451,7 @@ Patch czek-ai automatickou synchronizaci neruší. Tik obnoví jen cache pluginu
 
 ### 9.3 Čekání na katalog v czek-ai (main.js)
 
-Na straně czek-ai `waitOmniCatalog` (`src/main.js:1745`) čeká, až `/v1/models` vrátí aspoň jeden model: smyčka až 60 s (`src/main.js:1759`), každé dotazování s `AbortSignal.timeout(10000)` (`src/main.js:1761`), mezi pokusy pauza 2 s (`src/main.js:1767`). Čekání se přeskočí jen při nule povolených poskytovatelů (`src/blankRecovery.js:197` «return enabledProviders > 0;»); počítají se `PROVIDERS` a vlastní poskytovatelé s `id` a `baseUrl`, u kterých `enabled !== false` (`src/main.js:1750`). Vrací `true` po prvním neprázdném seznamu, `false` po 60 s nebo při přeskočení. Volá ji jen otevírání okna OpenCode, když je OmniRoute připravený a disková cache pluginu neexistuje (`src/main.js:2131` «omni.apiKey || savedOmniKey())) await waitOmniCatalog();»).
+Na straně czek-ai `waitOmniCatalog` (`src/main.js:1745`) čeká, až `/v1/models` vrátí aspoň jeden model: smyčka až 60 s (`src/main.js:1759`), každé dotazování s `AbortSignal.timeout(10000)` (`src/main.js:1761`), mezi pokusy pauza 2 s (`src/main.js:1767`). Čekání se přeskočí jen při nule povolených poskytovatelů (`src/blankRecovery.js:197` «return enabledProviders > 0;»); počítají se `PROVIDERS` a vlastní poskytovatelé s `id` a `baseUrl`, u kterých `enabled !== false` (`src/main.js:1750`). Vrací `true` po prvním neprázdném seznamu, `false` po 60 s nebo při přeskočení. Volá ji jen otevírání okna OpenCode, když je OmniRoute připravený a disková cache pluginu neexistuje (`src/main.js:2175` «omni.apiKey || savedOmniKey())) await waitOmniCatalog();»).
 
 ---
 
@@ -610,9 +610,9 @@ Konstanty pluginu (`or:` = `@omniroute/opencode-plugin`):
 | DEFAULT_MODEL | opencode-omniroute/zdarma-max | model | výchozí model nových relací | `src/opencode.js:50` «const DEFAULT_MODEL = 'opencode-omniroute/zdarma-max';» |
 | doporučený model kontrolního subagenta | opencode-omniroute/zdarma-high | model | `applyReviewers` | `src/opencode.js:969` «applyReviewers(cfg, o.reviewer !== false» |
 | značka lehkého katalogu | czek-ai-short-list | text | značka v `enabled_providers` | `src/opencode.js:742` «const LEAN_MARK = 'czek-ai-short-list';» |
-| timeout čekání na katalog (main) | 60000 | ms | `waitOmniCatalog` smyčka | `src/main.js:1925` «while (Date.now() - t0 < 60000) {» |
-| dotaz na katalog (main) | 10000 | ms | `AbortSignal.timeout` | `src/main.js:1927` «AbortSignal.timeout(10000)» |
-| pauza mezi dotazy (main) | 2000 | ms | `setTimeout(res, 2000)` | `src/main.js:1933` «await new Promise((res) => setTimeout(res, 2000));» |
+| timeout čekání na katalog (main) | 60000 | ms | `waitOmniCatalog` smyčka | `src/main.js:1969` «while (Date.now() - t0 < 60000) {» |
+| dotaz na katalog (main) | 10000 | ms | `AbortSignal.timeout` | `src/main.js:1971` «AbortSignal.timeout(10000)» |
+| pauza mezi dotazy (main) | 2000 | ms | `setTimeout(res, 2000)` | `src/main.js:1977` «await new Promise((res) => setTimeout(res, 2000));» |
 
 ## Tabulka vypínačů
 

@@ -54,7 +54,12 @@ contextBridge.exposeInMainWorld('__ZDARMA__', {
   pickFolder: (opts) => ipcRenderer.invoke('oc:pickFolder', { title: String(opts?.title || ''), multiple: !!opts?.multiple }),
   openSettings: (page) => ipcRenderer.invoke('oc:openSettings', page || 'providers'),
   openMonitor: () => ipcRenderer.invoke('oc:openMonitor'),
+  openStudio: id => ipcRenderer.send('oc:studio', typeof id === 'string' ? id : undefined),
+  worktrees: request => request && !navigator.userActivation.isActive
+    ? Promise.resolve({ error: 'create' }) : ipcRenderer.invoke('oc:worktrees', request && { ...request, dir: currentDir() }),
 });
+ipcRenderer.on('oc:studio-threads', (_e, rows) => window.dispatchEvent(new CustomEvent('czek:studio-threads', { detail: JSON.stringify(rows) })));
+window.addEventListener('czek:studio-ready', () => ipcRenderer.send('oc:studio-ready'));
 
 // texty přeložené hlavním procesem (Nastavení → Obecné → Jazyk)
 const T = (k, v) => String((PREFS.strings || {})[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (v && v[x] != null ? String(v[x]) : m));

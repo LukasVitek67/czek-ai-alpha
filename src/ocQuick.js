@@ -1,7 +1,7 @@
 'use strict';
 
 // Shares the sidebar snapshot. Opening or filtering the switcher performs no I/O.
-function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href, go, review, pin, T }) {
+function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href, go, review, pin, T, trees, studio }) {
   const box = el('dialog', { 'data-czek-workspace': 'quick', 'aria-label': tx('Switch chat or run a command', 'Přejít na chat nebo spustit příkaz') });
   const title = tx('Search chats, folders or commands', 'Hledat chaty, složky nebo příkazy');
   const input = el('input', { placeholder: title, 'aria-label': title, role: 'combobox', 'aria-autocomplete': 'list',
@@ -15,6 +15,15 @@ function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href,
   document.body.append(box);
 
   let mode = '', index = 0, choices = [], last = '', previous;
+  let threads = [];
+  window.addEventListener('czek:studio-threads', e => {
+    try {
+      const rows = JSON.parse(e.detail);
+      if (!Array.isArray(rows)) return;
+      threads = rows; sync();
+    } catch {}
+  });
+  if (studio) window.dispatchEvent(new Event('czek:studio-ready'));
   const modes = [
     ['', tx('All', 'Vše')], ['here', tx('This folder', 'Tato složka')],
     ['pins', tx('Pinned', 'Připnuté')], ['running', tx('Running', 'Pracují')],
@@ -38,6 +47,8 @@ function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href,
     if (chat) add(pinned.has(chat.id) ? tx('Unpin chat', 'Odepnout chat') : tx('Pin chat', 'Připnout chat'), () => pin(chat.id));
     if (current.id) add(tx('Find in this chat', 'Hledat v tomto chatu'), () => review.open('history'), 'Ctrl F');
     if (current.dir) add(tx('Review changes', 'Zkontrolovat změny'), () => review.open('diff'), 'Ctrl Alt R');
+    if (trees && current.dir) add(trees.title + ' · worktree', trees.show);
+    if (studio) add(tx('Studio · parallel agents and Git', 'Studio · souběžní agenti a Git'), studio, 'Ctrl Shift J');
     if (window.__czekOpenSettings) {
       add(tx('Usage and limits', 'Využití a limity'), () => window.__czekOpenSettings('usage'));
       add(T.settings, () => window.__czekOpenSettings('general'));
@@ -67,7 +78,8 @@ function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href,
     const query = input.value.trim(), filter = query.startsWith('>') ? 'commands' : mode;
     const dir = here().dir;
     const attention = id => ['waiting', 'error'].includes(activity.get(id));
-    const sessions = chats(), count = sessions.filter(c => attention(c.id)).length;
+    const sessions = chats(), count = sessions.filter(c => attention(c.id)).length +
+      threads.filter(t => ['waiting', 'error'].includes(t.state)).length;
     for (const b of tabs.children) {
       b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
       if (b.dataset.filter === 'attention') {
@@ -100,6 +112,17 @@ function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href,
         add(c.title || T.newChat, c.directory, tag, c.id, () => go(href(c)), alert ? activity.get(c.id) : run ? 'run' : starred ? 'pin' : current ? 'current' : '');
       }
     }
+    if (studio && !['commands', 'pins'].includes(filter)) {
+      const matched = threads.filter(t => (!query || core.contains('Studio ' + t.title + ' ' + t.directory, query)) &&
+        (filter === 'here' ? dir === t.directory : filter === 'running' ? t.state === 'running' :
+          filter === 'attention' ? ['waiting', 'error'].includes(t.state) : true));
+      if (matched.length) list.append(el('h3', {}, 'Studio'));
+      for (const t of matched) {
+        const tag = t.state === 'waiting' ? tx('Needs your reply', 'Čeká na odpověď') :
+          t.state === 'error' ? tx('Failed', 'Chyba') : t.state === 'running' ? T.running : 'Studio';
+        add(t.title, t.directory, tag, 'studio:' + t.id, () => studio(t.id), t.state === 'running' ? 'run' : t.state);
+      }
+    }
     if (!filter || filter === 'commands') {
       const actions = commands().filter(c => core.contains(c.name, query.replace(/^>/, '')));
       if (choices.length && actions.length) list.append(el('h3', {}, tx('Commands', 'Příkazy')));
@@ -110,7 +133,7 @@ function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href,
   }
   function sync() {
     if (!box.open) return;
-    const key = JSON.stringify([location.pathname, chats().map(c => [c.id, c.title, c.directory, busy(c.id), activity.get(c.id), pinned.has(c.id)])]);
+    const key = JSON.stringify([location.pathname, threads, chats().map(c => [c.id, c.title, c.directory, busy(c.id), activity.get(c.id), pinned.has(c.id)])]);
     if (last !== key) { last = key; render(true); }
   }
   function open() {

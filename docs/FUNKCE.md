@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.147, 2026-12-29 18:12.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.147, 2026-12-30 02:21.
 
-**216 funkcí:** ok 152, omezeně 9, nelze 51, neověřeno 4. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**218 funkcí:** ok 154, omezeně 9, nelze 51, neověřeno 4. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -34,27 +34,29 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B4 | Názvy chatů | ok | 1/1 testů | 2026-12-26 20:35 |
 | B5 | Jméno a fotka profilu | ok | 2/2 testů | 2026-12-26 20:44 |
 | B6 | Výběr složky projektu (připnuté, nedávné, zapomenout) | ok | 3/3 testů | 2026-12-26 20:35 |
-| B7 | Dotaz, jestli věříš cizí složce | ok | 2/2 testů | 2026-12-26 20:35 |
+| B7 | Dotaz, jestli věříš cizí složce | ok | 2/2 testů | 2026-12-30 02:18 |
 | B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | ok | 2/2 testů | 2026-12-26 20:35 |
 | B9 | Automatické zprávy agentovi jako jeden řádek | ok | 2/2 testů | 2026-12-25 23:57 |
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-26 20:35 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-26 20:44 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-26 20:35 |
-| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-29 17:51 |
+| B13 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-30 02:18 |
 | B14 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-29 17:31 |
 | B15 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-25 23:57 |
 | B16 | Terminál v okně | ok | 1/1 testů | 2026-12-25 23:57 |
 | B17 | Prázdné okno se samo obnoví | ok | 8/8 testů | 2026-12-26 20:44 |
-| B18 | Hlídání, že chat má modely | ok | 4/4 testů | 2026-12-26 20:44 |
+| B18 | Hlídání, že chat má modely | ok | 4/4 testů | 2026-12-30 02:18 |
 | B19 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2026-12-26 20:44 |
-| B20 | Čeština a angličtina | ok | 2/2 testů | 2026-12-26 20:44 |
+| B20 | Čeština a angličtina | ok | 2/2 testů | 2026-12-30 02:18 |
 | B21 | Nabídka appky, zvětšení, celá obrazovka | ok | 1/1 testů | 2026-12-26 15:36 |
 | B22 | Vrácení a obnovení změn | ok | 3/3 testů | 2026-12-26 20:46 |
 | B23 | Webové studio: zadání webu a šablony | ok | 4/4 testů | 2026-12-26 20:35 |
 | B24 | Starší okno se seznamem relací a vlastním agentem | ok | 6/6 testů | 2026-12-26 20:35 |
-| B25 | Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami) | ok | 3/3 testů | 2026-12-29 18:12 |
-| B26 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2026-12-29 17:37 |
-| B27 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2026-12-29 18:12 |
+| B25 | Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami) | ok | 3/3 testů | 2026-12-30 02:21 |
+| B26 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2026-12-30 02:20 |
+| B27 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2026-12-30 02:21 |
+| B28 | Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách | ok | 2/2 testů | 2026-12-30 02:19 |
+| B29 | Studio: souběžní agenti, PR, postupy, plánované úlohy a obousměrné předání kontextu (Ctrl+Shift+J) | ok | 2/2 testů | 2026-12-30 02:19 |
 
 ## C. Nastavení a průvodce
 
@@ -63,7 +65,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2026-12-29 17:39 |
 | C2 | Průvodce klíči | ok | 7/7 testů | 2026-12-26 20:35 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2026-12-26 20:35 |
-| C4 | Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu) | ok | 2/2 testů | 2026-12-29 17:37 |
+| C4 | Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu) | ok | 2/2 testů | 2026-12-30 02:20 |
 | C5 | Nastavení appky krok za krokem a připomínka v chatu, dokud není hotové | ok | 2/2 testů | 2026-12-29 17:38 |
 | C6 | Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam | ok | 1/1 testů | 2026-12-26 20:35 |
 | C7 | Přehled využití (dnes, po limitu) | ok | 4/4 testů | 2026-12-29 17:39 |

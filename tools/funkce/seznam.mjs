@@ -53,6 +53,8 @@ export const OBLASTI = [
     ['Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami)', 'ocQuick.js threadActivity.js', 'thread-activity workspace-core app-workspace'],
     ['Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání)', 'ocQueue.js', 'prompt-queue app-agents'],
     ['Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F)', 'ocWorkspace.js ocWorkspaceStyle.js workspaceCore.js', 'workspace-core app-workspace'],
+    ['Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách', 'worktrees.js ocWorktrees.js', 'worktrees app-t3-studio', 'oc:worktrees'],
+    ['Studio: souběžní agenti, PR, postupy, plánované úlohy a obousměrné předání kontextu (Ctrl+Shift+J)', 'studio/main.js studio/preload.js studio/runtime.js studio/server.js studio/transfer.js studio/ui.js', 'studio-core app-t3-studio', 'oc:studio oc:studio-ready studio:action'],
   ]],
   ['C', 'Nastavení a průvodce', [
     ['Nastavení přes celé okno: všechny stránky, přepínače a tlačítka', 'ocSettings.js panelMain.js', 'app-settings app-klik app-okna', 'settings:get settings:set oc:openSettings'],

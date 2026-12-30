@@ -189,6 +189,12 @@ function session(id, title, first) {
     await ev(`(()=>{document.querySelector('[data-component="prompt-input"],form [contenteditable=true]').focus();const f=HTMLSelectElement.prototype.focus;HTMLSelectElement.prototype.focus=()=>{};setTimeout(()=>{HTMLSelectElement.prototype.focus=f},9000)})()`);
     await press('KeyR', 'r', 3);
     await until(`!${node('#czek-workspace')}.hidden`, 'Ctrl+Alt+R');
+    // OpenCode takes the caret back after a redraw; a click by the user still may leave the panel
+    await ev(`document.querySelector('[data-component="prompt-input"],form [contenteditable=true]').focus()`);
+    assert.ok(await ev(`${node('#czek-workspace')}.contains(document.activeElement)`), 'the caret stays in the panel');
+    await ev(`(()=>{const p=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');p.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));p.focus()})()`);
+    assert.ok(await ev(`!${node('#czek-workspace')}.contains(document.activeElement)`), 'a click moves the caret to the message');
+    await ev(`${node('#czek-workspace')}.focus()`);
     await press('Escape', 'Escape');
     await until(node('#czek-workspace') + '.hidden', 'Escape');
     const count = await ev(`fetch('/session/${a}/message?directory='+encodeURIComponent(${JSON.stringify(cwd)})).then(r=>r.json()).then(m=>m.length)`);

@@ -557,12 +557,19 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     }
     version++; controller?.abort(); clearTimeout(timer);
     root.removeAttribute('data-cw-review'); root.removeAttribute('data-cw-compact');
-    panel.hidden = true;
+    panel.hidden = true; holdUntil = 0;
     messages = []; changes = []; turns = []; viewed.clear();
     body.replaceChildren(); notesBox.replaceChildren(); sub.replaceChildren(); scope.replaceChildren();
     hits = []; loading = false;
     if (focus) opener()?.focus({ preventScroll: true });
   }
+  // OpenCode si po překreslení bere kurzor zpátky do pole zprávy a Escape by pak panel nezavřel. Chvíli po otevření proto zůstane tady,
+  // pokud uživatel sám neklikne jinam nebo nezmáčkne Tab.
+  let holdUntil = 0;
+  const hold = () => { panel.tabIndex = -1; panel.focus({ preventScroll: true }); if (!panel.contains(document.activeElement)) document.activeElement?.blur?.(); };
+  document.addEventListener('focusin', e => { if (performance.now() < holdUntil && !panel.hidden && !panel.contains(e.target) && e.target.closest?.('form')) hold(); });
+  document.addEventListener('pointerdown', () => { holdUntil = 0; }, true);
+  window.addEventListener('keydown', e => { if (e.key === 'Tab') holdUntil = 0; }, true);
   function open(want, useTurn = false, navigating = false) {
     if (!here().dir) return;
     if (!tool.hidden) close(false);
@@ -585,7 +592,8 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
       if (tab === 'history') { query.focus(); query.select(); }
       else scope.focus({ preventScroll: true });
       // on a slow computer the scope may not take focus yet; the caret must not stay in the message, or Escape would not close the panel
-      if (!panel.contains(document.activeElement)) { panel.tabIndex = -1; panel.focus({ preventScroll: true }); if (!panel.contains(document.activeElement)) document.activeElement?.blur?.(); }
+      if (!panel.contains(document.activeElement)) hold();
+      holdUntil = performance.now() + 2000;
     }
   }
   function showTool(name, label) {

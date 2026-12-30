@@ -1104,6 +1104,26 @@ const PRESET_CSS = `
 @media (prefers-reduced-motion:reduce){[data-zdarma-active] .dot{animation:none!important}}
 `;
 
+// Nabídka režimů ukazovala vnitřní jména agentů („Game-3d“, „Bugfix“). Text v prvku zůstává (podle něj se agent pozná), jen se místo něj
+// vykreslí název, který uživatel zná z úvodní stránky.
+function initAgentNames() {
+  const names = new Map([...(Array.isArray(PREFS.presets) ? PREFS.presets : []).filter((p) => p?.agent && p.name).map((p) => [String(p.agent).toLowerCase(), String(p.name)]), ['build', EN ? 'Build' : 'Tvorba'], ['plan', EN ? 'Plan' : 'Plán']]);
+  const style = document.createElement('style');
+  style.textContent = '[data-czek-agent-name]{font-size:0!important}[data-czek-agent-name]::after{content:attr(data-czek-agent-name);font-size:var(--font-size-small,13px);text-transform:none;white-space:nowrap}';
+  document.head.append(style);
+  const mark = (root) => {
+    for (const el of root.querySelectorAll('span,div,button')) {
+      if (el.firstElementChild || !el.textContent) continue; const name = names.get(el.textContent.trim().toLowerCase());
+      if (name && el.dataset.czekAgentName !== name) el.dataset.czekAgentName = name; else if (!name && el.dataset.czekAgentName) delete el.dataset.czekAgentName;
+    }
+  };
+  const sync = () => {
+    const t = document.querySelector('[data-action="prompt-agent"]'); if (t) mark(t.parentElement || t);
+    for (const l of document.querySelectorAll('[role="listbox"]')) if ([...l.querySelectorAll('[role="option"]')].some((o) => o.textContent.trim().toLowerCase() === 'build')) mark(l);
+  };
+  new MutationObserver(() => sync()).observe(document.body, { childList: true }); setInterval(sync, 400); sync();
+}
+
 function initPresetPicker() {
   const list = Array.isArray(PREFS.presets) ? PREFS.presets.filter((p) => p && typeof p.agent === 'string') : [];
   if (list.length < 2) return; // presety vypnuté nebo bez plánů → OpenCode beze změny
@@ -2733,7 +2753,7 @@ function initActivities() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initNoModelsWatch, initContextUsage, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initNoModelsWatch, initContextUsage, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initAgentNames, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

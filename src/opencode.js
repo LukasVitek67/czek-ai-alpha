@@ -329,7 +329,7 @@ function providerBlock(port, models, o = {}) {
   const onlyTiers = o.onlyTiers !== false && Array.isArray(o.tiers);
   return {
     npm: '@ai-sdk/openai-compatible',
-    name: 'Zdarma',
+    name: I18N.lang === 'en' ? 'Free' : 'Zdarma',
     options: {
       baseURL: `http://127.0.0.1:${port}/v1`,
       apiKey: 'zdarma', // proxy klíč nepotřebuje, SDK ho ale chce

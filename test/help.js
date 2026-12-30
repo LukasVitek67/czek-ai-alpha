@@ -1,0 +1,26 @@
+// Nápověda (src/help): každá stránka má krátkou i podrobnou verzi, obrázky v obou jazycích a motivech, tolik značek jako kroků, texty jsou
+// opravdu krátké, odkazy vedou na existující stránky a help chat pošle modelu správné stránky. Bez sítě.   node test/help.js
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { TOPICS, SECTIONS, pages } = require('../src/help/topics'), A = require('../src/help/answer'), shots = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/help/shots.json'), 'utf8')), IMG = path.join(__dirname, '../src/help/img');
+const ids = new Set(TOPICS.map((t) => t.id)), secs = new Set(SECTIONS.map((s) => s[0])); assert.strictEqual(ids.size, TOPICS.length, 'id se neopakují');
+assert.deepStrictEqual([...A.detail().keys()].sort(), [...ids].sort(), 'stejné stránky v krátké i podrobné verzi');
+const count = (s) => String(s).split(/\s+/).filter(Boolean).length, NO_PICTURE = new Set(['shortcuts', 'privacy', 'artifacts']); let total = 0;
+for (const t of TOPICS) {
+  assert.ok(secs.has(t.sec), t.id); for (const a of t.also || []) assert.ok(ids.has(a) && a !== t.id, `${t.id} → ${a}`);
+  assert.ok(t.steps.length <= 4, t.id + ': nejvýš čtyři kroky'); assert.match(t.go || 'focus', /^(settings:\w+|panel:\w+|click:\[[\w-]+\]|setup(:\w+)?|palette|focus)$/, t.id);
+  for (const k of [0, 1]) { const all = [t.t[k], t.lead[k], ...t.steps.map((s) => s[k]), t.tip?.[k] || '']; total += k ? 0 : count(all.join(' ')); assert.ok(count(t.lead[k]) <= 13, `${t.id}: dlouhý úvod (${count(t.lead[k])})`); for (const s of t.steps) assert.ok(count(s[k]) <= 13, `${t.id}: dlouhý krok „${s[k]}“`); assert.ok(count(all.join(' ')) <= 62, `${t.id}: ${count(all.join(' '))} slov`); assert.doesNotMatch(all.join(' '), /[—]|undefined/, t.id); }
+  assert.ok(count(A.detail().get(t.id)) >= 45, t.id + ': podrobná verze je opravdu podrobnější');
+  if (NO_PICTURE.has(t.id)) { assert.ok(!shots.cs[t.id]); continue; }
+  for (const lang of ['cs', 'en']) { const s = shots[lang][t.id]; assert.ok(s, `chybí obrázek ${t.id} ${lang}`); assert.ok(s.marks.length <= t.steps.length, `${t.id}: víc značek než kroků`); for (const m of s.marks) assert.ok(m[0] > -3 && m[1] > -3 && m[0] + m[2] < 103 && m[1] + m[3] < 103 && m[2] > 0, `${t.id} ${lang}: značka mimo obrázek ${m}`); for (const th of ['dark', 'light']) assert.ok(fs.statSync(path.join(IMG, `${t.id}.${lang}.${th}.webp`)).size > 1500, t.id); }
+}
+assert.deepStrictEqual(fs.readdirSync(IMG).filter((f) => !ids.has(f.split('.')[0])), [], 'žádné obrázky navíc'); assert.ok(pages(true).pages.every((p) => p.title && p.lead) && !('ai' in pages(false).pages[0]) && !JSON.stringify(pages(false)).includes('Not covered'), 'podrobná verze se do okna neposílá');
+// otázky, jak je lidé píšou → stránka, která na ně odpovídá, musí být mezi těmi, které model dostane
+const Q = [['jak vrátím změny co agent udělal', 'undo'], ['přihlásit claude', 'plans'], ['došel mi limit co teď', 'slow'], ['chci tmavý režim', 'look'], ['jak pošlu fotku', 'attach'], ['kde najdu hotový web', 'result'], ['jak otevřu složku', 'folder'], ['záloha na druhý počítač', 'sync'], ['co znamená max', 'models'], ['how do i stop the agent', 'queue'], ['zkratka pro terminál', 'terminal'], ['umí to 3d model', 'artifacts'], ['appka je bílá', 'stuck'], ['jak přidat api klíč', 'keys'], ['agent se pořád ptá na povolení', 'permissions'], ['porovnat dva modely', 'agents'], ['můžu upravit soubor sám', 'files'], ['posílá se to někam', 'privacy'], ['nová verze', 'update'], ['spustit každý den', 'tasks'], ['make the text bigger', 'look'], ['nakreslit návrh obrazovky', 'canvas']];
+for (const [q, want] of Q) { const sent = A.prompt(q, {})[0].content; assert.ok(sent.includes(`### ${want}:`), `${q} → ${want}`); assert.ok(sent.length < 16000, 'krátké zadání: ' + sent.length); }
+assert.deepStrictEqual(A.read('**PAGE: undo**\n\n1. Najeď na zprávu.', 'x'), { page: 'undo', text: '1. Najeď na zprávu.' }); assert.strictEqual(A.read('<think>PAGE: keys</think>PAGE: plans\nAhoj', 'x').page, 'plans'); assert.strictEqual(A.read('PAGE: none\nTo v nápovědě není.', 'jak otevřu složku').page, null, 'když nic nesedí, žádná fotka'); assert.strictEqual(A.read('PAGE: neexistuje\nKlikni na plus.', 'jak otevřu složku').page, 'folder', 'vymyšlená stránka → nejbližší skutečná');
+(async () => {
+  const off = await A.answer('jak vrátím změny', { chat: async () => { throw new Error('nikdo neodpověděl'); } }); assert.ok(off.offline && off.page === 'undo' && /^1\. /.test(off.text), 'bez modelu odpoví nápověda sama'); assert.strictEqual((await A.answer('xqz brk', { chat: async () => { throw new Error('x'); } })).page, null, 'k nesmyslu nic nevnucuje');
+  let got; await A.answer('a co ta druhá možnost', { en: true, history: [{ q: 'how to sign in to claude', a: 'Open Subscriptions.' }], chat: async (m) => { got = m; return { text: 'PAGE: plans\nok' }; } }); assert.ok(got.length === 4 && got[0].content.includes('### plans:'), 'navazující otázka ví, o čem byla řeč');
+  console.log(`help OK (${TOPICS.length} stránek, ${total} slov pro uživatele, ${[...A.detail().values()].reduce((n, s) => n + count(s), 0)} pro AI, ${fs.readdirSync(IMG).length} obrázků, ${Q.length} otázek)`);
+})().catch((e) => { console.error(e); process.exit(1); });

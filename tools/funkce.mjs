@@ -29,7 +29,7 @@ if (cmd === 'testy') {
 // ---- úplnost: nic v kódu nesmí zůstat bez funkce
 const files = (dir, re) => fs.readdirSync(at(dir)).filter((f) => re.test(f));
 const inSrc = new Set(items.flatMap((i) => i.src)), inTests = new Set(items.flatMap((i) => i.tests)), ipc = items.flatMap((i) => i.ipc);
-const known = [...files('src', /\.js$/), ...files('src/guard', /\.(mjs|js|cjs)$/).map((f) => 'guard/' + f), ...files('src/agents', /\.js$/).map((f) => 'agents/' + f), ...files('src/workbench', /\.js$/).map((f) => 'workbench/' + f), ...files('src/webai', /\.js$/).map((f) => 'webai/' + f), ...files('src/webai/providers', /\.js$/).map((f) => 'webai/providers/' + f)];
+const known = [...files('src', /\.js$/), ...files('src/guard', /\.(mjs|js|cjs)$/).map((f) => 'guard/' + f), ...files('src/agents', /\.js$/).map((f) => 'agents/' + f), ...files('src/workbench', /\.js$/).map((f) => 'workbench/' + f), ...files('src/help', /\.js$/).map((f) => 'help/' + f), ...files('src/webai', /\.js$/).map((f) => 'webai/' + f), ...files('src/webai/providers', /\.js$/).map((f) => 'webai/providers/' + f)];
 const calls = new Set(['src', 'src/workbench'].flatMap((dir) => files(dir, /\.js$/).flatMap((f) => [...fs.readFileSync(at(dir, f), 'utf8').matchAll(/ipcMain\.(?:handle|on)\('([^']+)'/g)].map((m) => m[1]))));
 const holes = {
   'zdroj bez funkce': known.filter((f) => !inSrc.has(f)),

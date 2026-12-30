@@ -16,7 +16,7 @@ const { installQueue } = require('./ocQueue');
 const { internal } = require('./guard/task-kind.cjs');
 
 const TEXT = {
-  cs: { search: 'Hledat', newChat: 'Nový chat', chats: 'Chaty', folders: 'Složky', today: 'Dnes', yesterday: 'Včera', week: 'Posledních 5 dní', older: 'Starší', showMore: 'Zobrazit více', showLess: 'Skrýt starší', empty: 'Zatím žádné chaty', loading: 'Načítám chaty…', settings: 'Nastavení', help: 'Pomoc', profile: 'Profil', more: 'Zobrazit všechno', less: 'Skrýt podrobnosti', running: 'pracuje', resize: 'Tažením změníš šířku, dvojklik vrátí výchozí' },
+  cs: { search: 'Hledat', newChat: 'Nový chat', chats: 'Chaty', folders: 'Složky', today: 'Dnes', yesterday: 'Včera', week: 'Posledních 5 dní', older: 'Starší', showMore: 'Zobrazit více', showLess: 'Skrýt starší', empty: 'Zatím žádné chaty', loading: 'Načítám chaty…', settings: 'Nastavení', help: 'Nápověda', profile: 'Profil', more: 'Zobrazit všechno', less: 'Skrýt podrobnosti', running: 'pracuje', resize: 'Tažením změníš šířku, dvojklik vrátí výchozí' },
   en: { search: 'Search', newChat: 'New chat', chats: 'Chats', folders: 'Folders', today: 'Today', yesterday: 'Yesterday', week: 'Last 5 days', older: 'Older', showMore: 'Show more', showLess: 'Show less', empty: 'No chats yet', loading: 'Loading chats…', settings: 'Settings', help: 'Help', profile: 'Profile', more: 'Show everything', less: 'Hide details', running: 'working', resize: 'Drag to resize, double-click to reset' },
 };
 
@@ -180,7 +180,7 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
     // klíče, zobrazení i zbytek dřívější horní lišty je v nastavení (src/ocSettings.js)
     const settingsAt = (s) => (window.__czekOpenSettings ? window.__czekOpenSettings(s) : railClick(nav, 'settings-gear'));
     item(T.settings, () => settingsAt('general'));
-    item(T.help, () => railClick(nav, 'help'));
+    item(T.help, () => (window.__czekOpenHelp ? window.__czekOpenHelp() : railClick(nav, 'help')));
     const context = el('button', { type: 'button', 'data-czek-context': '', hidden: '',
       'aria-label': tx('View context usage', 'Zobrazit využití kontextu') });
     context.title = context.getAttribute('aria-label');

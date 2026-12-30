@@ -1075,6 +1075,7 @@
     'race.paidBalanceAmounts': [' (zbývá {remain}, potřeba {need})', ' (remaining {remain}, needed {need})'],
 
     // ---- průvodce klíči (src/wizard.js)
+    'menu.help': ['Nápověda', 'Help'],
     'menu.wizard': ['Nastavení krok za krokem', 'Step-by-step setup'],
     'nav.wizard': ['Průvodce klíči', 'Key setup guide'],
     'wiz.title': ['Zapni si modely zdarma', 'Turn on the free models'],

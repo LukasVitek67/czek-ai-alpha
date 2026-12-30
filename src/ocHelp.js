@@ -140,12 +140,13 @@ body:has(> [data-czek-help]) > :is([data-czek-br], [data-czek-fc]) { visibility:
 [data-czek-help] button { font: inherit; cursor: pointer; }
 [data-czek-help] :is(button, input):focus-visible { outline: 2px solid var(--czek-accent); outline-offset: 2px; }
 [data-czek-help] h1 { outline: none; }
-[data-czek-help] nav { display: flex; flex-direction: column; flex: 0 0 248px; padding: 34px 10px 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong-base) transparent; border-right: 1px solid var(--v2-border-border-muted); background: var(--v2-background-bg-deep); font-size: 13px; }
+[data-czek-help] nav { display: flex; flex-direction: column; flex: 0 0 248px; padding: 34px 10px 20px; scroll-padding: 76px 0 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong-base) transparent; border-right: 1px solid var(--v2-border-border-muted); background: var(--v2-background-bg-deep); font-size: 13px; }
 [data-czek-help] nav strong { padding: 18px 10px 6px; color: var(--text-weak); font-size: 12px; line-height: 16px; font-weight: 500; }
 [data-czek-help] nav button { flex: none; min-height: 30px; padding: 5px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-base); text-align: left; }
 [data-czek-help] nav button:hover { background: var(--surface-base-hover); color: var(--text-strong); }
 [data-czek-help] nav button[data-active] { background: var(--surface-base-active); color: var(--text-strong); font-weight: 600; }
-[data-czek-help] nav [data-back] { position: sticky; top: 0; z-index: 1; margin-bottom: 14px; background: var(--v2-background-bg-deep); }
+[data-czek-help] nav [data-back], [data-czek-help] nav [data-back]:hover { position: sticky; top: 0; z-index: 1; margin-bottom: 14px; background: var(--v2-background-bg-deep); }
+[data-czek-help] nav [data-back]::before { content: ''; position: absolute; inset: -34px 0 100%; background: var(--v2-background-bg-deep); } /* nad tlačítkem nesmí při posunu nic prosvítat */
 [data-czek-help] main { flex: 1; min-width: 0; margin-top: var(--czek-tools-top, 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: var(--border-strong-base) transparent; }
 [data-czek-help] [data-col] { box-sizing: border-box; width: 100%; margin: 0 auto; padding: 12px 32px 56px; }
 [data-czek-help] [data-col="home"] { max-width: 1040px; }
@@ -231,7 +232,7 @@ body:has(> [data-czek-help]) > :is([data-czek-br], [data-czek-fc]) { visibility:
 @media (max-width: 760px) {
   [data-czek-help] { flex-direction: column; }
   [data-czek-help] nav { flex: 0 0 auto; flex-direction: row; align-items: center; margin-top: var(--czek-tools-top, 40px); padding: 6px 10px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--v2-border-border-muted); scrollbar-width: none; }
-  [data-czek-help] nav strong { display: none; } [data-czek-help] nav [data-back] { margin: 0; } [data-czek-help] nav button { white-space: nowrap; }
+  [data-czek-help] nav strong { display: none; } [data-czek-help] nav [data-back], [data-czek-help] nav [data-back]:hover { position: static; margin: 0; } [data-czek-help] nav [data-back]::before { display: none; } [data-czek-help] nav { scroll-padding: 0 10px; } [data-czek-help] nav button { white-space: nowrap; }
   [data-czek-help] main { margin-top: 0; } [data-czek-help] [data-col] { padding: 16px 18px 40px; }
   [data-czek-help] [data-cards] { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }

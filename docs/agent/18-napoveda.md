@@ -36,4 +36,4 @@ zeptá. **Ukázat v appce** okno zavře, otevře dané místo a na 2,6 s ho orá
 Text modelu se vykresluje jen jako text, HTML se nevykoná. Otázka se nepíše do běžného logu.
 
 **Změřeno 30. 12. 2026** (`node tools/help-bench.js`, 16 otázek napsaných jako v běžné řeči, skutečné modely zdarma): správná stránka 16 z 16, správný postup
-16 z 16, medián 3,3 s a 28 slov. Odpovídal hlavně DeepSeek V4.1 Flash.
+16 z 16, medián 3 s a 32 slov. Odpovídal hlavně DeepSeek V4.1 Flash.

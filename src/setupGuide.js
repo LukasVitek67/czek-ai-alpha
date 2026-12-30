@@ -185,13 +185,14 @@ function page(en) {
         el('span', { 'data-pips': true, 'aria-hidden': 'true' }, info.steps.map((s) => el('i', { 'data-on': s.done }))),
         el('p', {}, el('b', {}, L('You are not using czek-ai to the full.', 'Nevyužíváš czek-ai naplno.')), ' ', L('Still to set up: ', 'Zbývá nastavit: ') + missing.join(', ') + '.'),
         btn(L('Finish setup', 'Dokončit nastavení'), () => open(), { 'data-remind-go': true }),
-        btn('×', async () => { info.remind = false; place(); await ask('setupLater'); }, { 'data-remind-hide': true, title: L('Hide until the next start', 'Skrýt do dalšího spuštění'), 'aria-label': L('Hide until the next start', 'Skrýt do dalšího spuštění') }));
+        btn('×', async () => { asked++; info.remind = false; place(); await ask('setupLater'); }, { 'data-remind-hide': true, title: L('Hide until the next start', 'Skrýt do dalšího spuštění'), 'aria-label': L('Hide until the next start', 'Skrýt do dalšího spuštění') }));
       old?.remove();
     }
     const target = document.querySelector('[data-czek-result]') || box; // řádek s výsledkem práce zůstává těsně u pole
     if (bar.nextElementSibling !== target) target.before(bar);
   }
-  async function refresh() { const r = await ask('setup'); if (r && !r.error) info = r; place(); return info; }
+  let asked = 0; // odpověď vyžádaná před zavřením připomínky by ji vrátila zpátky
+  async function refresh() { const n = ++asked, r = await ask('setup'); if (n === asked && r && !r.error) info = r; place(); return info; }
   setInterval(() => { if (!document.hidden) place(); }, 700); setInterval(() => { if (!document.hidden && !root) refresh(); }, 30000);
   window.__czekOpenSetup = open; window.__czekSetupRefresh = refresh;
   sure('setup').then((r) => { if (r) info = r; place(); if (r?.at) open(r.at); else if (r?.auto) { const t0 = Date.now(), w = () => { if (boxOf() || Date.now() - t0 > 20000) { ask('setupSeen'); open(); } else setTimeout(w, 400); }; w(); } });

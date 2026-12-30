@@ -141,7 +141,7 @@ module.exports = function installWorkbench(opts, modules, visual) {
   const when = date => date ? new Date(date).toLocaleString(tx('en-GB', 'cs-CZ'), { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const empty = (name, title, desc = '') => div('wb-empty', icon(name, 25), el('strong', {}, title), ...(desc ? [span(desc)] : []));
   const selectModel = (choices, selection, onChange = () => {}) => {
-    const modes = choose(tx('Mode', 'Režim'), choices.agents.map(id => [id, ['build', 'plan'].includes(id) ? t[id] : id]),
+    const modes = choose(tx('Mode', 'Režim'), choices.agents.map(id => [id, ['build', 'plan'].includes(id) ? t[id] : tx(choices.names?.[id]?.en, choices.names?.[id]?.cs) || id]),
       selection.agent || 'plan', value => { selection.agent = value; onChange(); });
     const models = el('select', { 'aria-label': t.model, 'data-wb-model': '' });
     const groups = new Map();
@@ -175,6 +175,7 @@ module.exports = function installWorkbench(opts, modules, visual) {
     const key = commands[name] || (name === 'diff' ? 'Ctrl Alt R' : 'Ctrl F');
     const b = mini(name, t[name] + ' · ' + key, () => setOpen(name));
     b.dataset.wbTab = name;
+    b.dataset.tip = t[name] + '  ' + key.replaceAll(' ', '+'); b.removeAttribute('title');
     b.setAttribute('aria-controls', 'czek-workspace');
     b.setAttribute('aria-keyshortcuts', key.replace('Ctrl', 'Control').replaceAll(' ', '+'));
     b.replaceChildren(icon(name === 'project' ? 'terminal' : name, 18));
@@ -183,6 +184,7 @@ module.exports = function installWorkbench(opts, modules, visual) {
   document.body.append(rail);
   const devices = mini('device', t.device, () => setOpen('device'));
   devices.dataset.wbTab = 'device';
+  devices.dataset.tip = t.device; devices.removeAttribute('title');
   devices.setAttribute('aria-controls', 'czek-workspace');
   items.set('device', devices); rail.append(devices); keys.push('device');
   function cleanup() {

@@ -254,7 +254,7 @@ module.exports = function agentPanel() {
           for (const m of detail.messages) {
             children.push(div('wb-bubble wb-' + m.role, span(m.role === 'user' ? tx('You', 'Ty') : 'Agent', 'wb-muted'), message(m)));
           }
-        } else children.push(div('wb-answer', answer ? message(answer) : status === 'running' ? t.wait : tx('No response yet', 'Zatím bez odpovědi')));
+        } else children.push(div('wb-answer', answer ? message(answer) : status === 'running' ? tx('Working on it, the answer will appear here.', 'Pracuje, odpověď se ukáže tady.') : tx('No response yet', 'Zatím bez odpovědi')));
         for (const child of detail.children || []) {
           children.push(taskRow({ ...child, dir: job.dir }, state(child.id, child), tx('Subagent', 'Podagent')));
         }

@@ -8,7 +8,7 @@ const MIN = 60000, HOUR = 60 * MIN;
 
 // [model (bez z-), { minute, day: dotazů; tokMinute, tokDay: tokenů }, sdílí ho celý účet]
 const LIMITS = [
-  // „up to 5 requests per minute, 100 requests per day, and a daily token allowance of 1 million“ (aihubmix.com/model/coding-glm-5.4-free)
+  // „up to 5 requests per minute, 100 requests per day, and a daily token allowance of 1 million“ (aihubmix.com/model/coding-glm-5.3-free), od 30. 12. 2026 jen po dobití účtu → block()
   [/^aihubmix\/coding-minimax-m3-free$/, { minute: 5, day: 500, tokDay: 1e6 }],
   [/^aihubmix\/.*-free$/, { minute: 5, day: 100, tokDay: 1e6 }],
   [/^openrouter\/(?:~|.*(?::free|\/free)$)/, { minute: 20, day: 50 }, true],
@@ -29,10 +29,10 @@ const nextReset = (id, t) => Date.parse(dayOf(id, t) + 'T00:00:00Z') + 24 * HOUR
 
 function createQuota({ file = null, delay = 2000, clock = Date.now } = {}) {
   const on = () => process.env.CZEK_QUOTA !== '0';
-  let days = {}, learned = {}, over = {}, today = null, timer = null;
+  let days = {}, learned = {}, over = {}, unpaid = {}, today = null, timer = null;
   const recent = new Map(); // účet nebo model → [{ t, tok }] za poslední minutu
-  try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); days = j.days || {}; learned = j.learned || {}; over = j.over || {}; today = j.today || null; } catch { /* první spuštění */ }
-  const write = () => { clearTimeout(timer); timer = null; if (!file) return; try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ days, learned, over, today })); } catch { /* jen počítadlo */ } };
+  try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); days = j.days || {}; learned = j.learned || {}; over = j.over || {}; unpaid = j.unpaid || {}; today = j.today || null; } catch { /* první spuštění */ }
+  const write = () => { clearTimeout(timer); timer = null; if (!file) return; try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ days, learned, over, unpaid, today })); } catch { /* jen počítadlo */ } };
   const save = () => { if (file && !timer) { timer = setTimeout(write, delay); timer.unref?.(); } };
 
   function rule(ref) {
@@ -45,6 +45,10 @@ function createQuota({ file = null, delay = 2000, clock = Date.now } = {}) {
   const dayRow = (key, id, t) => { const d = dayOf(id, t); if (days[key]?.d !== d) days[key] = { d, req: 0, tok: 0 }; return days[key]; };
   const minuteList = (key, t) => { const l = (recent.get(key) || []).filter((x) => t - x.t < MIN); recent.set(key, l); return l; };
 
+  /** Služba chce nejdřív dobít účet: do té doby od ní appka nic nečeká. Zkusí to znovu po `ms`; první odpověď blok zruší. */
+  const owner = (ref) => plain(ref).split('/')[0], blockedTill = (ref) => (unpaid[owner(ref)] > clock() ? unpaid[owner(ref)] : 0);
+  function block(ref, ms) { unpaid[owner(ref)] = clock() + ms; save(); }
+
   /** Dotaz odchází (počítá se i ten, který závod zruší). Vrací záznam pro done/back. */
   function sent(ref, tok = 0) {
     const t = clock(), { id, key } = rule(ref), e = { t, tok, key, id, d: dayOf(id, t) };
@@ -54,6 +58,7 @@ function createQuota({ file = null, delay = 2000, clock = Date.now } = {}) {
   /** Skutečné tokeny z odpovědi místo odhadu. */
   function done(e, tok) {
     if (!e || !(tok > 0)) return;
+    delete unpaid[owner(e.id)];
     const row = days[e.key]; if (row?.d === e.d) row.tok += tok - e.tok;
     e.tok = tok;
     const lim = rule(e.id).lim;
@@ -75,6 +80,7 @@ function createQuota({ file = null, delay = 2000, clock = Date.now } = {}) {
    */
   function left(ref, need = 0) {
     if (!on()) return null;
+    const till = blockedTill(ref); if (till) return { req: 0, reqOf: rule(ref).lim.day || 1, tok: null, tokOf: null, until: till, wait: 0, out: true, learned: false, low: true, tight: true, pay: true };
     const { id, key, lim, known, learned: guess } = rule(ref); if (!known) return null;
     const t = clock(), row = dayRow(key, id, t), list = minuteList(key, t);
     const req = lim.day ? Math.max(0, lim.day - row.req) : null, tok = lim.tokDay ? Math.max(0, lim.tokDay - row.tok) : null;
@@ -102,11 +108,11 @@ function createQuota({ file = null, delay = 2000, clock = Date.now } = {}) {
       seen.add(key);
       const p = id.split('/')[0], r = per.get(p) || { req: null, reqOf: null, tok: null, tokOf: null, models: 0, until: l.until };
       for (const k of ['req', 'reqOf', 'tok', 'tokOf']) if (l[k] !== null) r[k] = (r[k] || 0) + l[k];
-      r.models++; r.guess = r.guess || l.learned; per.set(p, r);
+      r.models++; if (l.pay) r.pay = true; r.guess = r.guess || l.learned; per.set(p, r);
     }
     const n = new Date(clock()), d = `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`;
     return { left: Object.fromEntries(per), today: today?.d === d ? { ...today } : null };
   }
-  return { sent, done, refused, left, step, view, write };
+  return { sent, done, refused, block, left, step, view, write };
 }
 module.exports = { createQuota, LIMITS, nextReset };

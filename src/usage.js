@@ -7,6 +7,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 // Klíč projektu: složka bez ohledu na lomítka a velikost písmen (Windows).
 const projKey = (dir) => String(dir || '').trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 
+const { QUOTA_RE } = require('./usageView');
+
 class Usage {
   /**
    * @param {string|null} file          denní využití (usage.json)
@@ -68,6 +70,11 @@ class Usage {
     }
     m.lastError = e.ok ? null : { kind: e.kind || 'other', message: String(e.error || '').slice(0, 200) };
     if (e.tier) m.tier = e.tier;
+    if (e.direct) { // mimo OmniRoute, v jeho záznamech tahle volání nejsou
+      const d = (m.direct ||= { calls: 0, ok: 0, errors: 0, tokens: 0, okAt: 0, quotaAt: 0 });
+      d.calls++; d.tokens += tin + tout;
+      if (e.ok) { d.ok++; d.okAt = Date.now(); } else { d.errors++; if (e.kind === 'quota' || QUOTA_RE.test(String(e.error || ''))) d.quotaAt = Date.now(); }
+    }
     this.recordProject(e, tin, tout);
     this.scheduleSave();
   }
@@ -91,6 +98,13 @@ class Usage {
     if (!p) return null;
     const models = Object.entries(p.models).map(([key, m]) => ({ key, ...m })).sort((a, b) => (b.tokensIn + b.tokensOut) - (a.tokensIn + a.tokensOut));
     return { ...p, models };
+  }
+
+  /** Dnešní volání, která nešla přes OmniRoute (start appky, vlastní směrování), ve tvaru pro přehled Využití. */
+  direct() {
+    this.rollDay(); const models = [];
+    for (const [id, p] of Object.entries(this.data.providers)) for (const [key, m] of Object.entries(p.models)) if (m.direct) models.push({ key: key.startsWith(id + '/') ? key : `${id}/${key}`, providerName: p.name, ...m.direct });
+    return models;
   }
 
   /** Součet přes všechny projekty od začátku. */

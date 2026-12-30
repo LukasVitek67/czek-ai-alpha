@@ -1077,6 +1077,9 @@ async function stopProxy() {
   if (s) await new Promise((r) => { s.close(() => r()); s.closeAllConnections?.(); });
 }
 
+/** Otisk složky s daty: proxy jiného profilu by odpovídala přes jeho klíče a limity. */
+const profileId = () => require('crypto').createHash('sha256').update(path.resolve(DATA()).toLowerCase()).digest('hex').slice(0, 16);
+
 async function proxyHealth(port) {
   try { return await (await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) })).json(); } catch { return null; }
 }
@@ -1094,7 +1097,7 @@ async function startProxy(o = {}) {
   const port = Number(settings.proxyPort) || DEFAULTS.proxyPort;
   usageTracker ||= new Usage(path.join(DATA(), 'usage.json'), path.join(DATA(), 'usage-projects.json'));
   const server = createProxy({
-    registry, getSettings: () => settings, version: VERSION, usage: usageTracker,
+    registry, getSettings: () => settings, version: VERSION, profile: profileId(), usage: usageTracker,
     omni: () => (omni?.ready ? omni : null),
     trace: (rec) => {
       (traceWrite ||= diag.traceWriter(DIAG_DIR()))(rec);
@@ -1127,14 +1130,14 @@ async function startProxy(o = {}) {
     proxy.error = proxy.portBusy ? I18N.t('main.portBusy', { port }) : e.message;
     if (e.code === 'EADDRINUSE' && o.fallbackPort) {
       const h = await proxyHealth(port);
-      const same = h?.name === 'zdarma-proxy' && h.version === VERSION; // stejná Zdarma: proxy půjčit
+      const same = h?.name === 'zdarma-proxy' && h.version === VERSION && h.profile === profileId(); // jen druhé okno téhož profilu; cizí profil má jiné klíče a limity
       if (!same) {
         try {
           proxy.port = await listen(server, 0);
           proxy.server = server;
           writeEndpoint();
           proxy.error = '';
-          proxy.note = h?.name === 'zdarma-proxy'
+          proxy.note = h?.name === 'zdarma-proxy' && h.version !== VERSION
             ? I18N.t('main.portOld', { port, v: h.version, p: proxy.port })
             : I18N.t('main.portOther', { port, p: proxy.port });
         } catch (e2) { proxy.error = e2.message; }
@@ -3375,7 +3378,8 @@ async function usageNow() {
   const refs = [...(omni?.baseLists?.values() || [])].flat().map((m) => m.ref);
   const q = quotaBook().view((refs.length ? refs : (await registry.list().catch(() => ({ models: [] }))).models.map((m) => m.key)).filter((ref) => { const i = registry.provider(ref.split('/')[0].replace(/^z-/, '')); return i && i.enabled !== false && (!i.p?.needsKey || i.key); }));
   for (const [id, l] of Object.entries(q.left)) l.name = nameOf(id);
-  return { ...require('./usageView').usageView(await omniToday(), await monitorSnapshot().catch(() => null), nameOf), ...q };
+  const view = require('./usageView');
+  return { ...view.usageView(view.withDirect(await omniToday(), usageTracker?.direct()), await monitorSnapshot().catch(() => null), nameOf), ...q };
 }
 /** Tiery pro Využití: vše z paměti, nikam se neptá (src/tierView.js). */
 async function tierSnapshot() {
@@ -4555,6 +4559,15 @@ app.on('will-quit', () => { try { agents.stop(); } catch {} try { webBridge?.clo
 let quitting = false;
 app.on('before-quit', () => { quitting = true; try { folderTrust.adopt(); } catch {} usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });
 app.on('before-quit', () => { workbench?.close(); quotas?.write(); });
+// Servery k náhledu, které spustil agent, skončí s appkou (src/guard/launch.mjs). Jinak drží port a složku projektu do restartu počítače.
+process.env.CZEK_APP_PID = String(process.pid);
+let launchMod = null; import('./guard/launch.mjs').then((m) => { launchMod = m; }).catch(() => {});
+app.on('before-quit', () => {
+  try {
+    const script = launchMod?.stopServers(process.pid), bash = script && (process.platform === 'win32' ? findGitBash() : '/bin/bash');
+    if (bash) { require('child_process').spawn(bash, ['-c', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); logLine('[app] servery k náhledu ukončeny'); }
+  } catch (e) { logLine('[app] servery k náhledu:', e.message); }
+});
 app.on('render-process-gone', (_e, wc, d) => logLine('[app] renderer skončil', d?.reason, d?.exitCode, wc?.getURL?.() || ''));
 app.on('child-process-gone', (_e, d) => logLine('[app] podproces skončil', d?.type, d?.reason, d?.exitCode, d?.name || ''));
 process.on('uncaughtException', (e) => { try { logLine('[app] nezachycená chyba', e?.stack || String(e)); } catch {} });

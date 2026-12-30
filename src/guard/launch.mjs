@@ -201,6 +201,16 @@ export function isLongRunning(command) {
   return true;
 }
 
+// `python -m http.server` se na Windows tiše posadí i na port, na kterém už běží jiný program (oba pak dostávají cizí dotazy), a poslouchá
+// do celé sítě. 30. 12. 2026 tak agent obsadil port jiného serveru uživatele. Proto jen na tomhle počítači a jen na volném portu.
+const PY_HTTP = /(\bpy(?:thon)?[\d.]*(?:\.exe)?\s+(?:-\w\s+)*-m\s+http\.server\b)((?:[ \t]+(?:--?[\w-]+(?:[= ][^\s;&|<>]+)?|\d+))*)/;
+export function safeServer(body) {
+  const m = PY_HTTP.exec(body); if (!m) return { body, guard: '' };
+  const args = m[2], port = (args.replace(/--?[a-z][\w-]*[= ][^\s;&|<>]+/g, ' ').match(/\b\d{2,5}\b/) || ['8000'])[0];
+  const bound = /(?:^|\s)(?:--bind|-b)\b/.test(args) ? body : body.slice(0, m.index) + m[1] + args + ' --bind 127.0.0.1' + body.slice(m.index + m[0].length);
+  return { body: bound, guard: `if (exec 3<>/dev/tcp/127.0.0.1/${port}) 2>/dev/null; then echo "[czek-guard] Port ${port} is already used by another running program, so this server was NOT started. Pick a different free port and use it in the URLs too."; exit 98; fi` };
+}
+
 /**
  * Přepíše dlouho běžící příkaz na spuštění na pozadí. Vrací { command, log, note } nebo null.
  * @param {string} command původní příkaz
@@ -230,9 +240,13 @@ export function backgroundize(command, o = {}) {
   // dev server: do adresy (ready/localhost); appka (.exe): 6 s stačí na pád při startu.
   const waitS = o.waitS ?? (cargoRun ? 25 : exe ? 6 : 15);
   const ready = cargoRun ? "'Running `'" : "'ready|listening|localhost:|127\\.0\\.0\\.1:|Local:|started server|compiled'";
+  const server = safeServer(body);
+  // Server k náhledu skončí s appkou (stopServers), spuštěný program uživatele běží dál.
+  if (!launch && !cargoRun && !isApp(body, at) && process.env.CZEK_APP_PID) { try { fs.writeFileSync(path.join(dir, `${sess}-${key}.srv`), process.env.CZEK_APP_PID); } catch {} }
   const lines = [
     killPids(stop),
-    `( ${body}`,
+    ...(server.guard ? [server.guard] : []),
+    `( ${server.body}`,
     `) > ${q(log)} 2>&1 < /dev/null &`,
     `czek_pid=$!`,
     `echo "$czek_pid:$(cat /proc/$czek_pid/winpid 2>/dev/null)" > ${q(pidf)}`,
@@ -251,6 +265,18 @@ export function releaseLocks(command, o = {}) {
   if (!c.trim() || /czek-run\//.test(c)) return null;
   const pids = lockHolders(c, o.cwd, short(o.session || 'x')).filter((f) => fs.existsSync(f));
   return pids.length ? `${killPids(pids)}\n${c}` : null;
+}
+
+/** Skript, který ukončí servery spuštěné touhle appkou (dev server, náhled webu); null = žádný neběží. Bez něj běžely dál a držely port i složku. */
+export function stopServers(owner) {
+  const dir = DIR(), files = [];
+  try {
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.srv'))) {
+      const p = path.join(dir, f); try { if (fs.readFileSync(p, 'utf8') !== String(owner)) continue; fs.rmSync(p, { force: true }); } catch { continue; }
+      const pid = p.slice(0, -4) + '.pid'; if (fs.existsSync(pid)) files.push(sh(pid));
+    }
+  } catch {}
+  return files.length ? killPids(files) : null;
 }
 
 /** Staré logy (> 2 dny) pryč. */

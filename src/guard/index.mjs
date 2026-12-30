@@ -32,6 +32,7 @@ import { reviewDue, reviewText, specFiles } from './review.mjs';
 import { isAction, isRisky } from './ask.mjs';
 import { isCode, testRun } from './testrun.mjs';
 import { shapeShell, editResult } from './shape.mjs';
+import { quietGit } from './gitquiet.mjs';
 import { allowOwnDirs, backgroundize, releaseLocks, pruneLogs, findLaunch } from './launch.mjs';
 import { loadPresets, presetBlock, presetSkillsBlock, isTitleRequest, loadExtras, extrasOf, extraBlock, outputRules } from './presets.mjs';
 import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
@@ -101,7 +102,7 @@ export const CzekGuard = async (ctx, options) => {
   // ho zabil a agent ho pustil znovu (15.–17. 11.: 4× zbytečně). 10 minut = strop nástroje.
   const BUILD = /\b(?:cargo\s+(?:build|test|install|tauri\s+build)|tauri\s+build|npm\s+(?:run\s+(?:build|tauri\s+build)|install|ci|i)\b|pnpm\s+(?:build|install)|yarn\s+(?:build|install)|dotnet\s+(?:build|publish)|gradlew?\s+\w|mvn\s|go\s+build|pip\s+install)/;
   const BUILD_TIMEOUT = 600000;
-  pruneLogs();
+  pruneLogs(); quietGit(ctx?.directory);
   // Hotový web se po doběhnutí sám otevře a prokliká (webcheck.mjs); opts.webCheck === false vypne.
   // OpenCode zavře nečinné spojení po pár sekundách; první požadavek po pauze pak skončí ECONNRESET a výzva by se ztratila
   // (19. 12.: kontrola webu našla chybu, model se to nedozvěděl). Zavřené spojení nic nepřijalo → bezpečně zopakovat.

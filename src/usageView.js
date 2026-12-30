@@ -33,4 +33,16 @@ function usageView(today, snap, nameOf = (id) => id, now = Date.now()) {
   const money = (snap?.balances || []).filter((b) => Number.isFinite(b.remainingUsd)).map((b) => ({ id: b.id, name: b.name, left: b.remainingUsd, of: b.limitUsd || null }));
   return { calls: today?.calls || 0, ok: rows.reduce((n, r) => n + r.ok, 0), tokens: rows.reduce((n, r) => n + r.tokens, 0), rows, money };
 }
-module.exports = { usageView, QUOTA_RE };
+/** Záznamy OmniRoute + volání mimo něj. Bez druhé části přehled hlásil „Dnes zatím nic neodešlo“, dokud OmniRoute neběžel. */
+function withDirect(today, direct = []) {
+  if (!direct.length) return today;
+  const per = new Map((today?.models || []).map((m) => [m.key, { ...m }])); let calls = today?.calls || 0;
+  for (const d of direct) {
+    const m = per.get(d.key) || { key: d.key, calls: 0, ok: 0, errors: 0, tokens: 0 }; calls += d.calls;
+    for (const k of ['calls', 'ok', 'errors', 'tokens']) m[k] = (m[k] || 0) + (d[k] || 0);
+    for (const k of ['okAt', 'quotaAt']) m[k] = Math.max(m[k] || 0, d[k] || 0);
+    per.set(d.key, m);
+  }
+  return { ...today, calls, models: [...per.values()] };
+}
+module.exports = { usageView, withDirect, QUOTA_RE };

@@ -3,17 +3,7 @@
 // Shares the day/night palette from ocLook. All selectors belong to one of the two
 // workspace surfaces, so neither the native terminal nor the composer inherits them.
 module.exports = `
-[data-czek-work-btn] {
- order:0; display:inline-flex; gap:6px; align-items:center; min-height:26px; padding:0 10px;
- background:transparent; color:var(--text-weak); font:inherit; border:0; border-radius:6px; cursor:pointer;
-}
-[data-czek-work-btn]::before {
- content:""; width:14px; height:14px; background:currentColor;
- mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='1.5' y='1.5' width='13' height='13' rx='2'/%3E%3Cpath d='M5.5 4v4M3.5 6h4m1 4h4'/%3E%3C/svg%3E") center/contain no-repeat;
-}
-[data-czek-work-btn]:hover,[data-czek-work-btn][aria-expanded=true]{background:var(--czek-accent-weak);color:var(--text-strong)}
-[data-czek-work-btn][hidden],[data-czek-workspace][hidden],[data-czek-workspace] [hidden] {display:none!important}
-@media(max-width:1020px){[data-czek-work-btn]{font-size:0;gap:0;padding:0 6px}}
+[data-czek-workspace][hidden],[data-czek-workspace] [hidden] {display:none!important}
 html[data-cw-review]:not([data-cw-compact]) body > #root > div.bg-background-base > header + div { margin-right:var(--cw-width)!important; width:auto!important }
 [data-czek-workspace]{
  --cw-border:var(--border-weak-base);--cw-hover:var(--surface-base-hover);

@@ -23,7 +23,7 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
   ně agent narazí.
 - **Claude Code, Codex a Antigravity v jednom chatu**: máš-li Claude Pro/Max, ChatGPT Plus/Pro nebo účet Google, zapneš je v Nastavení → Připojení
   a vybereš u zprávy. Pracuje oficiální program z tvého počítače na limity tvého plánu, ne na placené API. Uprostřed chatu jde přejít k jinému.
-- **Nastavení krok za krokem**: při prvním spuštění projdeš jazyk, klíče k modelům zdarma (Gemini, OpenRouter, NVIDIA, AIHubMix, Z.ai),
+- **Nastavení krok za krokem**: při prvním spuštění projdeš jazyk, klíče k modelům zdarma (Gemini, OpenRouter, NVIDIA, Z.ai),
   předplatné, oprávnění agenta, zálohu a zkoušku. Dokud není hotové, připomíná se nad polem zprávy.
 - **Pojistky proti smyčkám** v OpenCode jsou plugin `src/guard/`.
 

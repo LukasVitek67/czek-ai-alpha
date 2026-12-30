@@ -19,11 +19,8 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     noInput: tx('Wait for the message field and try again.', 'Počkej na pole zprávy a zkus to znovu.'),
     earlier: tx('Load earlier messages', 'Načíst starší zprávy'),
   };
-  const trigger = btn(t.diff, toggle, '', tx('Review changes', 'Zkontrolovat změny') + '  ·  Ctrl Alt R');
-  trigger.setAttribute('data-czek-work-btn', '');
-  trigger.setAttribute('aria-controls', 'czek-workspace');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-keyshortcuts', 'Control+Alt+R');
+  // the button lives on the project rail (src/workbench/shell.js); a second one in the title bar said the same thing
+  const opener = () => document.querySelector('[data-czek-rail] [data-wb-tab="' + (tab === 'history' ? 'history' : 'diff') + '"]');
   const panel = el('aside', { id: 'czek-workspace', 'data-czek-workspace': 'review', hidden: '',
     'aria-label': tx('Review and chat history', 'Kontrola změn a historie chatu') });
   const scrim = el('div', { 'data-cw-shade': '', 'aria-hidden': 'true' });
@@ -51,7 +48,7 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   panel.append(drag, header, fields, body, notice, notesBox, tool);
   document.body.append(panel);
   const key = () => here().dir + '\0' + here().id;
-  let owner = '', tab = 'diff', mode = '', version = 0, controller, loading = false;
+  let owner = '', tab = 'diff', mode = '', stand = false, version = 0, controller, loading = false;
   let messages = [], turns = [], changes = [], older = '', git = null, failed = false, logFailed = false;
   let hits = [], position = -1, timer, feedbackTimer, pendingRefresh = false;
   let notes = [], editing = null, expandedNotes = false, searches = { diff: '', history: '' };
@@ -179,6 +176,8 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
       if (!Array.isArray(data)) throw new Error('diff');
       return core.files(data);
     };
+    if (kind === 'scope' || kind === 'older') stand = false;
+    else if (stand) { stand = false; if (mode === 'git' && id) mode = 'chat'; } // jen zástup, dokud chat vlastní souhrn neměl
     loading = true; failed = false; pendingRefresh = false;
     reload.disabled = true; body.setAttribute('aria-busy', 'true');
     body.replaceChildren(el('p', {}, t.wait)); sub.replaceChildren(); resetMatches();
@@ -228,6 +227,12 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
               mode = latest.id; options();
               nextFiles = latest.steps.flatMap(step => step.diffs.map(f => ({ ...f, step: step.id })));
             }
+          }
+          // OpenCode sečte změny chatu až na konci odpovědi. Do té doby ukázat pracovní složku, pod jejím názvem.
+          if (!nextFiles.length && kind !== 'scope' && git?.branch) {
+            const now = await diff('/vcs/diff', { mode: 'git', context: '3' }).catch(() => []);
+            if (!active()) return;
+            if (now.length) { mode = 'git'; stand = true; options(); nextFiles = now; }
           }
         }
       }
@@ -396,7 +401,7 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     }
     if (!changes.length) {
       const noGit = mode === 'git' && git && !git.branch;
-      const text = mode === 'chat' ? tx('No combined diff for this chat.', 'Souhrnný diff chatu není k dispozici.')
+      const text = mode === 'chat' ? tx('This chat has not changed any files yet.', 'Tenhle chat zatím nezměnil žádný soubor.')
         : noGit ? tx('No Git branch detected.', 'Git větev nebyla nalezena.')
         : tx('No changes in this view.', 'V tomto pohledu nejsou žádné změny.');
       body.append(el('p', {}, text));
@@ -552,11 +557,11 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     }
     version++; controller?.abort(); clearTimeout(timer);
     root.removeAttribute('data-cw-review'); root.removeAttribute('data-cw-compact');
-    trigger.setAttribute('aria-expanded', 'false'); panel.hidden = true;
+    panel.hidden = true;
     messages = []; changes = []; turns = []; viewed.clear();
     body.replaceChildren(); notesBox.replaceChildren(); sub.replaceChildren(); scope.replaceChildren();
     hits = []; loading = false;
-    if (focus) trigger.focus({ preventScroll: true });
+    if (focus) opener()?.focus({ preventScroll: true });
   }
   function open(want, useTurn = false, navigating = false) {
     if (!here().dir) return;
@@ -574,7 +579,6 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     query.value = searches[tab]; query.placeholder = tab === 'history' ? t.findMessage : t.findCode;
     query.setAttribute('aria-label', query.placeholder);
     panel.hidden = false; root.setAttribute('data-cw-review', ''); size();
-    trigger.setAttribute('aria-expanded', 'true');
     if (fresh) { options(); drawNotes(); }
     if (fresh || useTurn || last !== tab) load(fresh ? 'open' : useTurn || turns.length ? 'scope' : 'refresh');
     if (!navigating) {
@@ -599,9 +603,6 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   }
   function toggle() { if (panel.hidden || !tool.hidden) open('diff'); else close(true); }
   function sync() {
-    const slot = document.querySelector('header [data-czek-hdr]');
-    if (slot && trigger.parentElement !== slot) slot.prepend(trigger);
-    trigger.hidden = !here().dir;
     if (!panel.hidden) {
       if (!here().dir || root.matches('.czek-br-open,.czek-fc-open')) close(false);
       else if (!tool.hidden) { owner = key(); size(); }

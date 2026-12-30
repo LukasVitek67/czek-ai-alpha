@@ -346,6 +346,7 @@ function page(T) {
       : r.state === 'ok' ? tx('Working', 'Funguje') : tx('No answer today', 'Dnes neodpověděl'));
     // kolik dnes zbývá, u služeb se známým denním limitem: text a proužek (kratší z dotazů a tokenů)
     const fuel = (node, l, spent) => {
+      if (l?.pay) { node.querySelector('[data-text]').append(el('p', { 'data-left': '' }, tx('The service answers only after you add credit to your account. czek-ai skips it for now.', 'Služba odpovídá, až když si účet dobiješ. czek-ai ji zatím vynechává.'))); return node; }
       if (!l || spent) return node;
       const part = Math.min(l.reqOf ? l.req / l.reqOf : 1, l.tokOf ? l.tok / l.tokOf : 1), about = l.guess ? tx('about ', 'asi ') : '';
       const words = [l.reqOf ? tx(`${short(l.req)} of ${short(l.reqOf)} requests`, `${short(l.req)} z ${short(l.reqOf)} dotazů`) : '', l.tokOf ? tx(`${short(l.tok)} of ${short(l.tokOf)} tokens`, `${short(l.tok)} z ${short(l.tokOf)} tokenů`) : ''].filter(Boolean).join(tx(' and ', ' a '));

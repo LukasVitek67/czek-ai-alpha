@@ -5,6 +5,9 @@ const core = require('../workspaceCore')(internal);
 const { ocGet, opened } = require('../ocGet');
 const { safe } = require('./files');
 
+// Názvy postupů jako na úvodní stránce; jinak by výběr ukazoval jejich interní označení (game-3d).
+const names = Object.fromEntries(require('../presets/presets.json').presets.map(p => [p.agent, p.name]));
+
 function scrub(text) {
   return text.replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/gi, '[…]')
     .replace(/\b(?:sk-|nvapi-|gsk_|hf_|gh[pousr]_|github_pat_|AIza)[\w.-]{12,}/g, '[…]')
@@ -65,7 +68,7 @@ function createSessions({ origin, allowed, createTree, en, request = ocGet }) {
       .map(m => m.name).filter(name => typeof name === 'string' && name.length < 80);
     for (const name of ['plan', 'build']) if (!agents.includes(name)) agents.push(name);
     if (!options.length) throw new Error('models');
-    return { options, agents };
+    return { options, agents, names };
   }
   function validate(selection, choices) {
     if (!choices.options.some(o => o.id === selection?.model) || !choices.agents.includes(selection?.agent)) throw new Error('models');

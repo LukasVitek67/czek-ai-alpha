@@ -137,6 +137,8 @@ const COOL_OMNI_MAX_MS = 10 * 60000;
 
 // Proč vypadl + jak dlouhá pauza, na jednom místě (jeden zdroj pravdy): do monitoru putuje krátký český text
 // důvodu (jako u důvodů pauz v OmniRoute.syncCooldowns). IT 89.
+const NOTICE = require('./notice');
+const COOL_NOTICE_MS = 60 * 60000, COOL_TOPUP_MS = 24 * 3600000;
 const coolSpec = (why, resetMs, model = '') => {
   const w = String(why || '');
   if (resetMs) return { ms: Math.min(COOL_OMNI_MAX_MS, Math.max(COOL_OMNI_MIN_MS, resetMs)), why: 'pauza OmniRoute (reset_seconds)' };
@@ -147,6 +149,8 @@ const coolSpec = (why, resetMs, model = '') => {
   // Před ostatními pravidly: za stavem je připojený text služby („rate limit“, „quota“…), ten nesmí rozhodnout.
   if (/^webai (login-required|captcha)/.test(w)) return { ms: 30 * 60000, why: 'web AI potřebuje člověka (přihlášení/CAPTCHA)' };
   if (/^webai limit/.test(w)) return { ms: Math.max(60000, nextUtcMidnight() - Date.now()), why: 'limit služby web AI (do resetu)' };
+  if (/^oznámení služby/.test(w) && NOTICE.needsTopUp(w)) return { ms: COOL_TOPUP_MS, why: 'limit: služba chce nejdřív dobít účet' };
+  if (/^oznámení služby/.test(w)) return { ms: COOL_NOTICE_MS, why: 'limit: služba místo odpovědi chtěla dobít nebo přihlásit' };
   if (isGone(w)) return { ms: COOL_GONE_MS, why: 'model zmizel z katalogu' };
   // 402 / došlé kredity → 3 dny ven z závodu (kredit se sám neobnoví; stejné okno jako CREDIT_WINDOW_MS v omniroute.js,
   // který podle toho věcně vyřazuje poskytovatele z combo). Dřív generických 60 s. IT 92.
@@ -807,6 +811,11 @@ function createRaceProxy(o) {
                 continue;
               }
             }
+            // hláška brány o limitu nebo dobití místo odpovědi (src/notice.js): dokud tak text vypadá, nikdo nevyhrál
+            if (!r.plain) {
+              if (!(Array.isArray(d.tool_calls) && d.tool_calls.length) && typeof d.content === 'string' && NOTICE.maybe((r.lead || '') + d.content)) { r.lead = (r.lead || '') + d.content; r.alive = Date.now(); armFirst(); continue; }
+              r.plain = true;
+            }
             got = true; r.tFirst = Date.now(); r.whole = (d.tool_calls || []).reduce((a, t) => a + String(t.function?.arguments || '').length, 0); clearTimeout(timer); cb.onOutput(r); committedHere = !!r.onEvent;
           }
           // Když onOutput spustil commit synchronně, commit() už tuto událost poslal z bufferu (events) → neposílat
@@ -817,6 +826,10 @@ function createRaceProxy(o) {
       rs.on('end', () => {
         ended = true; r.tEnd = Date.now();
         if (got) { if (r.onEnd) r.onEnd(); return; }
+        if (r.lead?.trim() && !r.failed) {
+          if (NOTICE.isNotice(r.lead, lastUserText(body.messages))) { stats.notices = (stats.notices || 0) + 1; fail('oznámení služby místo odpovědi (limit): ' + r.lead.replace(/\s+/g, ' ').slice(0, 120)); return; }
+          got = true; r.tFirst = Date.now(); clearTimeout(timer); cb.onOutput(r); return; // krátká odpověď, která jen podobně začínala
+        }
         if (r.toolText) { fail('odpověď: volání nástroje jako text'); return; }
         // TASK C16: stream skončil, ale obsah ani volání nástroje nikdy nepřišla – jen uvažování → vypadl
         if (r.reasoning && NOREASON) { stats.reasoningOnly++; fail('odpověď: jen uvažování bez obsahu'); return; }
@@ -1259,6 +1272,7 @@ function createRaceProxy(o) {
         const spec = coolSpec(why, r.resetMs, r.model);
         const quota = !!(r.status === 429 || r.resetMs || /^HTTP 429\b/.test(why));
         if (quota || r.status >= 400 || /cooling down|rate.?limit/i.test(String(why))) o.quota?.refused(r.q, String(why));
+        if (/^oznámení služby/.test(String(why)) && NOTICE.needsTopUp(why)) o.quota?.block(r.model, COOL_TOPUP_MS); // platí pro celý účet
         if (quota) lag.delete(r.model);
         if (/^bez odpovědi/.test(String(why || ''))) hear(r.model, Date.now() - r.tStart, false);
         let ms = r.resetMs ? spec.ms : (r.retryAfterMs ?? spec.ms);

@@ -1,4 +1,6 @@
 'use strict';
+const NOTICE = require('./notice');
+const { lastUserText } = require('./race');
 // Lokální OpenAI-kompatibilní server: OpenCode (nebo jiný klient) → Zdarma → free modely.
 // Model "auto" = stejné střídání jako v aplikaci (při limitu/chybě se vezme další free model),
 // "auto-unfiltered" = jen necenzurované modely. Konkrétní model "poskytovatel/model" jde taky,
@@ -337,7 +339,7 @@ async function callModel({ registry, prov, model, body, tools, signal, onDelta, 
  * @param {() => object} o.getSettings
  * @param {(entry: object, chatAnswer?: object) => void} [o.onLog]
  */
-function createProxy({ registry, getSettings, onLog = () => {}, version = "0", usage: tracker = null, trace = null, omni = () => null, capture = null, live = null, diagApi = null }) {
+function createProxy({ registry, getSettings, onLog = () => {}, version = "0", profile = '', usage: tracker = null, trace = null, omni = () => null, capture = null, live = null, diagApi = null }) {
   // Plné zachycení pro rozbor: co OpenCode poslal (zprávy, nástroje, parametry) a co se vrátilo.
   const paramsOf = (body) => Object.fromEntries(Object.entries(body || {}).filter(([k]) => !['messages', 'tools'].includes(k)));
   const cap = (rec) => { if (!capture) return; try { capture(rec); } catch {} };
@@ -481,6 +483,8 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
     };
     let upstreamStreamError = null;
     let textAcc = '', reasonAcc = '';
+    // Hláška brány o limitu místo odpovědi (src/notice.js): nic se neposlalo → model dostane pauzu a odpoví vlastní směrování.
+    const notice = () => { if (!tc.length && !reasonAcc && NOTICE.isNotice(textAcc, lastUserText(messages))) throw Object.assign(new Error('služba místo odpovědi poslala oznámení o limitu: ' + textAcc.replace(/\s+/g, ' ').slice(0, 160)), { notice: true }); };
     const countText = (d) => {
       if (typeof d.content === 'string') { content += d.content.length; if (textAcc.length < 200000) textAcc += d.content; }
       const rs = d.reasoning_content ?? d.reasoning;
@@ -500,21 +504,25 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
             c.finish_reason = 'tool_calls';
           }
           finish = c.finish_reason || null;
+          notice();
         }
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'X-Zdarma-Model': key });
         res.end(JSON.stringify(j));
       } else {
-        res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Zdarma-Model': key });
+        const write = (t) => { if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Zdarma-Model': key }); res.write(t); };
+        let held = []; // dokud začátek textu může být hláška o limitu; null = odchází rovnou
+        const release = () => { if (!held) return; const h = held; held = null; for (const o of h) send(o); };
         const dec = new TextDecoder();
         let buf = '';
         let base = null; // id/created/model z odpovědi pro vlastní kusy
         let flushed = false;
         let doneSent = false;
-        const send =(o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+        const send = (o) => { if (held) held.push(o); else write(`data: ${JSON.stringify(o)}\n\n`); };
         // celá volání nástrojů + konec tahu
         const flush = (reason) => {
           if (flushed) return;
           flushed = true;
+          if (held) { notice(); release(); }
           const calls = done();
           const b = base || { id: 'chatcmpl-omni', object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: key };
           if (calls.length) send({ ...b, choices: [{ index: 0, delta: { tool_calls: calls.map((t, k) => ({ index: k, ...t })) }, finish_reason: null }] });
@@ -525,7 +533,7 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
           const line = ev.split('\n').find((l) => l.startsWith('data:'));
           const data = line ? line.slice(5).trim() : '';
           if (!data) return;
-          if (data === '[DONE]') { flush(); if (!doneSent) res.write('data: [DONE]\n\n'); doneSent = true; return; }
+          if (data === '[DONE]') { flush(); if (!doneSent) write('data: [DONE]\n\n'); doneSent = true; return; }
           let o;
           try { o = JSON.parse(data); } catch { return; }
           if (doneSent) return;
@@ -546,6 +554,7 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
             delete d.name;
             if (c.finish_reason) { reason = c.finish_reason; c.finish_reason = null; }
           }
+          if (held && (tc.length || reasonAcc || (textAcc && !NOTICE.maybe(textAcc)))) release();
           const useful = choices.some((c) => { const d = c.delta || {}; return d.role || d.content || d.reasoning_content || d.reasoning; });
           if (useful) send({ ...o, usage: undefined });
           if (reason) flush(reason);
@@ -559,7 +568,7 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
         }
         if (buf.trim()) emit(buf);
         flush(); // upstream skončil bez finish_reason
-        if (!doneSent) res.write('data: [DONE]\n\n');
+        if (!doneSent) write('data: [DONE]\n\n');
         res.end();
       }
       stopWatch();
@@ -567,6 +576,13 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
       const idle = timedOut();
       stopWatch();
       if (ctrl.signal.aborted) return 'done';
+      if (e.notice && !res.headersSent) {
+        tracker?.record({ provider: provId, providerName: pname, model: key, ok: false, kind: 'quota', error: e.message, tier, project });
+        if (key !== combo) registry.cool(key, 60 * 60000, 'limit: oznámení místo odpovědi [proxy]');
+        if (tr) { try { trace({ ...tr, ok: false, model: key, error: e.message.slice(0, 160), ms: Date.now() - t0 }); } catch {} }
+        onLog({ at: Date.now(), ok: false, requested, model: key, ms: Date.now() - t0, tried: [combo], error: e.message.slice(0, 300) });
+        return 'fallback';
+      }
       if (idle && !upstreamStreamError) e = new Error(`model ${key} přestal odpovídat (${Math.round(OMNI_IDLE_MS / 1000)} s ticha)`);
       try {
         if (!res.headersSent) fail(res, 400, `OmniRoute: ${e.message}. Zkus to znovu.`, 'zdarma_no_model_available');
@@ -699,12 +715,13 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
       const prov = registry.provider(model.provider);
       used = model;
       const pname = prov.p.name || model.providerName || model.provider;
+      let lead = ''; // začátek textu, který by mohl být hláška brány o limitu místo odpovědi (src/notice.js); null = už odchází
       activity.current.set(rid, { requested, model: model.key, providerName: pname, tier: model.tier || null, since: Date.now(), project });
       try {
         const { textMode, res: r } = await callModel({
           skill: tiers.isTier(route, settings) ? taskSkill : null,
           registry, prov, model, body: effortInjected && !EFFORT_PROVIDERS.has(model.provider) ? { ...clean, reasoning_effort: undefined } : effortInjected ? { ...clean, reasoning_effort: effortFor(model.id) || clean.reasoning_effort } : clean, tools, signal: ctrl.signal, maxOut: candidateOut,
-          onDelta: (d) => delta({ content: d }),
+          onDelta: (d) => { if (lead === null) return delta({ content: d }); lead += d; if (!NOTICE.maybe(lead)) { delta({ content: lead }); lead = null; } },
           onReasoning: (d) => delta({ reasoning_content: d }),
         });
         let content = r.content || '';
@@ -722,13 +739,15 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
           return out;
         });
         if (!content.trim() && !toolCalls.length) throw new ProviderError('Model vrátil prázdnou odpověď', { kind: 'server' });
+        if (!toolCalls.length && lead !== null && NOTICE.isNotice(content, lastUserText(messages))) throw new ProviderError('Služba místo odpovědi poslala oznámení o limitu: ' + content.replace(/\s+/g, ' ').slice(0, 160), { kind: 'quota' });
+        if (lead && !textMode && prov.p.kind !== 'horde') { delta({ content: lead }); lead = null; }
         tr?.attempts.push({ model: model.key, ok: true, ms: Date.now() - t0, finish: r.finishReason || null, textMode, maxOut: candidateOut, content: content.length, reasoning: String(r.reasoning || '').length, toolCalls: toolCalls.length, badArgs: toolCalls.filter((t) => !argsOk(t.function.arguments)).length, fixedArgs, inTok: r.usage?.prompt_tokens ?? null, outTok: r.usage?.completion_tokens ?? null });
 
         const used = r.usage || usage_est(estTok, content, toolCalls);
         const finish = r.finishReason === 'length' ? 'length' : toolCalls.length ? 'tool_calls' : 'stop';
         tried.push(model.key);
         registry.noteUnitedSuccess?.(model.key);
-        tracker?.record({ provider: model.provider, providerName: pname, model: model.key, ok: true, usage: used, rate: r.rate, tier: model.tier, project });
+        tracker?.record({ provider: model.provider, providerName: pname, model: model.key, direct: true, ok: true, usage: used, rate: r.rate, tier: model.tier, project });
         activity.last = { session: activity.sessions.get(rid), requested, model: model.key, providerName: pname, tier: model.tier || null, at: Date.now(), ms: Date.now() - t0, ok: true, project };
         if (tr) { try { trace({ ...tr, ok: true, model: model.key, ms: Date.now() - t0 }); } catch {} }
         cap({ rid, via: 'zdarma', requested, model: model.key, ms: Date.now() - t0, ok: true, project, params: paramsOf(body), tools: names, messages, out: { content, reasoning: r.reasoning || '', toolCalls, finish: r.finishReason || null, usage: r.usage || null, fixedArgs } });
@@ -757,7 +776,7 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
         lastErr = { model: model.key, err };
         tried.push(model.key);
         tr?.attempts.push({ model: model.key, ok: false, kind: err.kind, ms: Date.now() - t0, msg: String(err.message).slice(0, 140) });
-        tracker?.record({ provider: model.provider, providerName: pname, model: model.key, ok: false, kind: err.kind, error: err.message, rate: err.rate, tier: model.tier, project });
+        tracker?.record({ provider: model.provider, providerName: pname, model: model.key, direct: true, ok: false, kind: err.kind, error: err.message, rate: err.rate, tier: model.tier, project });
         if (started) {
           // Část odpovědi už odešla – jiný model by navázal nesmyslně. Pošleme chybu, klient zkusí znovu.
           onLog({ at: Date.now(), ok: false, requested, model: model.key, ms: Date.now() - t0, tried, error: err.message.slice(0, 300) });
@@ -827,7 +846,7 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", u
       if (req.headers.origin) return fail(res, 403, 'Požadavky z prohlížeče nejsou povolené');
       const url = new URL(req.url, 'http://localhost');
       const p = url.pathname.replace(/\/+$/, '');
-      if (req.method === 'GET' && (p === '' || p === '/health')) return json(res, 200, { ok: true, name: 'zdarma-proxy', version });
+      if (req.method === 'GET' && (p === '' || p === '/health')) return json(res, 200, { ok: true, name: 'zdarma-proxy', version, profile });
       if (req.method === 'GET' && (p === '/v1/models' || p === '/models')) return await listModels(res);
       if (req.method === 'POST' && (p === '/v1/chat/completions' || p === '/chat/completions')) {
         if (!/application\/json/i.test(req.headers['content-type'] || '')) return fail(res, 415, 'Content-Type musí být application/json');

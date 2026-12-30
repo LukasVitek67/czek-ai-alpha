@@ -9,7 +9,7 @@ process.env.CDP_TIMEOUT_MS ||= '150000'; // stránka se stovkou dovedností se p
 const cdp = require('./app-cdp');
 const root = path.join(__dirname, '..'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => Number(execFileSync(process.execPath, ['-e', 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'], { encoding: 'utf8' }));
-const CDP = freePort(), OC_PORT = freePort(), only = process.argv.slice(2);
+let CDP, OC_PORT; const only = process.argv.slice(2);
 const SKIP = /ukončit|quit|nainstal|instalovat|install|stáhn|download|benchmark|změřit|measure|vygenerovat|generate|postavit web|build|restart|nahrát video/i;
 const PAGES = ['wizard', 'providers', 'models', 'tiers', 'opencode', 'sites', 'craft', 'general', 'advanced', 'diag', 'about'];
 
@@ -28,6 +28,7 @@ const CLICK = `(async(skipSrc)=>{const skip=new RegExp(skipSrc,'i'),wait=ms=>new
 const BAD = [[/\bundefined\b|\[object |\bNaN\b/, 'nevyplněná hodnota'], [/(?:^|\s)(?:menu|oc|nav|set|wiz|diag|tier|mon|adv|gen|skills)\.[a-z][A-Za-z.]+(?:\s|$)/, 'klíč překladu místo textu']];
 
 async function session(lang) {
+  CDP = freePort(); OC_PORT = freePort(); // po ukončení první appky může její port ještě chvíli držet mrtvý proces
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-okna-')), x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; }, ud = x('userdata');
   fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang, providers: {}, wizardDone: true, lastCwd: x('projekt') }));
   const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_BRIDGE_PORT: String(freePort()), ZDARMA_HIDDEN: '1', ZDARMA_SKIP_NET: '1', CZEK_NO_AUTO_UPDATE: '1', CZEK_KEYS_FILE: path.join(base, 'keys.json') };

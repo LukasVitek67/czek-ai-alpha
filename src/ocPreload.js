@@ -667,6 +667,8 @@ function initContextUsage() {
         if (spent) {
           label = it.row.until ? tx('Limit, back ', 'Po limitu, zpět ') + clock(it.row.until) : tx('Limit used up', 'Po limitu');
           bar = fuelBar(0, true);
+        } else if (l?.pay) {
+          label = tx('Needs credit', 'Chce dobít účet');
         } else if (l && (l.reqOf || l.tokOf)) {
           const part = Math.min(l.reqOf ? l.req / l.reqOf : 1, l.tokOf ? l.tok / l.tokOf : 1);
           const pickTok = l.tokOf && (!l.reqOf || l.tok / l.tokOf < l.req / l.reqOf);

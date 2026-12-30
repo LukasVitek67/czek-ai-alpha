@@ -8,7 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { makeReplica, launch, killTree } = require('./app-replica');
+const { makeReplica, launch, killTree, waitForModel } = require('./app-replica');
 const cdp = require('./app-cdp');
 const { KEY_RES } = require('../src/fullLog');
 
@@ -37,6 +37,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     console.log('seznam úkolů v okně appky: display =', todoHidden);
     assert.strictEqual(todoHidden, 'none', 'todo dock is visible in the app window');
+    assert.ok(await waitForModel(u, work), 'modely se nenačetly'); // okno je dřív než OmniRoute
     const s = await (await fetch(u + '/session' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
     const prompt = 'Reply with exactly the text LOG-TEST-OK and nothing else. Do not use any tools.';
     const r = await fetch(u + `/session/${s.id}/message` + q, {
@@ -73,6 +74,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       // 0.15.21: krok agenta (s nástroji) jde přes proxy závodu na 3 modely tieru (src/race.js)
       'závod modelů (vítěz)': has('race', 'race', /vyhrál|selhalo → dotaz na celé combo/),
     };
+    for (const x of recs.filter((y) => /error/.test(y.kind))) console.log('  chyba:', (x.msg + ' ' + JSON.stringify(x.data || '')).slice(0, 600));
+    for (const x of recs.filter((y) => y.src === 'app' && y.kind === 'log')) console.log('  log:', x.msg.slice(0, 220));
     for (const x of recs.filter((y) => y.src === 'race').slice(0, 4)) console.log('  závod:', x.msg.slice(0, 160));
     for (const [k, v] of Object.entries(checks)) console.log(`  ${v ? 'OK ' : 'CHYBÍ'} ${k}`);
     const leaks = KEY_RES.flatMap((re) => raw.match(new RegExp(re.source, 'g')) || []);

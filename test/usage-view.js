@@ -24,4 +24,12 @@ assert.deepEqual(usageView(null, null), { calls: 0, ok: 0, tokens: 0, rows: [], 
 const q = (id, okAt, quotaAt) => usageView({ calls: 1, models: [{ key: id + '/m', calls: 1, ok: 1, okAt, quotaAt }] }, { models: [{ model: id + '/m', provider: id }] }, undefined, now).rows[0];
 assert.deepEqual([q('openrouter', now - H, now).state, new Date(q('openrouter', now - H, now).until).getUTCHours()], ['limit', 0], 'naposledy odmítl kvůli kvótě → po limitu do půlnoci UTC');
 assert.equal(new Date(q('gemini', 1, 2).until).getUTCHours(), 8); assert.equal(q('openrouter', now, now - H).state, 'ok', 'od té doby zase odpověděl'); assert.equal(q('zai', 1, 2).until, null);
+// Volání mimo OmniRoute (start, vlastní směrování): počítají se, přes OmniRoute se nepočítají dvakrát.
+const { withDirect } = require('../src/usageView'), { Usage } = require('../src/usage'), u = new Usage(null);
+const rec = (o) => u.record({ provider: 'kilo', providerName: 'Kilo', model: 'kilo/glyph', ok: true, usage: { prompt_tokens: 100, completion_tokens: 20 }, ...o });
+rec({ direct: true }); rec({ direct: true, ok: false, kind: 'quota', usage: null }); rec({}); // poslední šlo přes OmniRoute, je v jeho záznamech
+const w = usageView(withDirect(null, u.direct()), null);
+assert.deepEqual([w.calls, w.ok, w.tokens, w.rows.map((r) => r.id)], [2, 1, 120, ['kilo']]);
+assert.deepEqual(withDirect({ calls: 3, models: [{ key: 'kilo/glyph', calls: 3, ok: 3, tokens: 5 }] }, u.direct()).models.map((m) => [m.calls, m.ok, m.tokens]), [[5, 4, 125]]);
+assert.equal(withDirect(null, []), null);
 console.log('usage-view OK');

@@ -33,6 +33,10 @@ const GLM = 'z-aihubmix/coding-glm-5.4-free', M3 = 'z-aihubmix/coding-minimax-m3
   const v = q.view([GLM, M3, 'nvidia/a', 'nvidia/b']);
   assert.deepEqual([v.left.aihubmix.reqOf, v.left.aihubmix.models, v.left.nvidia.reqOf], [600, 2, 10000], 'modely se sčítají, limit účtu jen jednou');
   assert.deepEqual([v.today.steps, v.today.tok, v.today.cached, v.today.extra], [1, 1000, 800, 1]);
+  // služba chce dobít účet → vynechává se celá, přežije to restart a první odpověď to zruší
+  q.block(M3, 24 * 3600000); let p = q.left(GLM, 10); assert.deepEqual([p.out, p.pay, p.req], [true, true, 0], 'platí pro všechny její modely'); assert.equal(q.left('nvidia/a').pay, undefined);
+  assert.equal(q.view([GLM, 'nvidia/a']).left.aihubmix.pay, true); q.write(); assert.ok(createQuota({ file, clock }).left(M3).pay); now += 25 * 3600000; assert.ok(!q.left(GLM).pay, 'za den se zkusí znovu');
+  q.block(GLM, 3600000); q.done(q.sent(M3, 10), 10); assert.ok(!q.left(GLM).pay, 'odpověděla → účet je dobitý');
   process.env.CZEK_QUOTA = '0'; assert.equal(q.left(GLM), null); delete process.env.CZEK_QUOTA;
   assert.ok(Array.isArray(usageView({ models: [] }, null).rows));
 }

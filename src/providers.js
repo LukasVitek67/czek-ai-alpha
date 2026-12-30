@@ -263,10 +263,10 @@ const PROVIDERS = [
     baseUrl: 'https://aihubmix.com/v1',
     needsKey: true,
     keyUrl: 'https://console.aihubmix.com/workspaces/default/keys',
-    note: 'GLM 5.4, GLM 5.3, MiMo V2.6 Pro, MiniMax M3 a další zdarma, bez karty. Každý model má vlastní limit: 100 dotazů denně (MiniMax M3 500), 1 milion tokenů denně, 5 dotazů za minutu.',
+    note: 'Bez dobití účtu jen 10 dotazů na zkoušku. Po dobití GLM 5.3, MiMo V2.6 Pro, MiniMax M3 a další zdarma, každý model s vlastním limitem: 100 dotazů denně (MiniMax M3 500), 1 milion tokenů denně, 5 dotazů za minutu.',
     headers: (key) => bearer(key),
     listModels(key) {
-      const mine = ['coding-glm-5.4-free', 'coding-glm-5.3-free', 'xiaomi-mimo-v2.6-pro-free', 'coding-minimax-m3-free', 'coding-glm-5.2-free', 'coding-glm-5.3-flash-free', 'xiaomi-mimo-v2.6-flash-free', 'coding-glm-5.1-free', 'coding-minimax-m2.7-free'];
+      const mine = ['coding-glm-5.3-free', 'xiaomi-mimo-v2.6-pro-free', 'coding-minimax-m3-free', 'coding-glm-5.2-free', 'coding-glm-5.3-flash-free', 'xiaomi-mimo-v2.6-flash-free', 'coding-glm-5.1-free', 'coding-minimax-m2.7-free'];
       const long = /glm-5\.[2-9]|minimax-m3|mimo-v2\.[5-9]/;
       return keyedList(this, key, (m) => /^(coding-(glm-(5|\d{2})|minimax-m(2\.7|[3-9]))|xiaomi-mimo-v(2\.[6-9]|[3-9])).*-free$/.test(m.id), mine)
         .then((l) => l.map((m) => ({ ...m, tools: true, context: m.context || (long.test(m.id) ? 1000000 : 200000) })));
@@ -1116,7 +1116,7 @@ const EN = {
   modelscope: ['About ~125 free requests/day (~250 daily magic-grain quota), DeepSeek/Qwen/GLM. NOTE: requires an Alibaba Cloud CHINA-site (cn) account with Chinese real-name verification; unbound tokens return 401.'],
   cheapllm: ['Free host for DeepSeek V4.1 Flash (deepseek-v4.1-flash-1017). Email sign-up, no card. Queues under load instead of returning 429.'],
   dlnew: ['DeepSeek V4.1 Flash free: 10 million tokens a week (a repeated start of the request counts only 2%), resets on Monday. GitHub sign-in, no card. Long agent steps fit.'],
-  aihubmix: ['GLM 5.4, GLM 5.3, MiMo V2.6 Pro, MiniMax M3 and more free, no card. Every model has its own limit: 100 requests a day (MiniMax M3 500), 1 million tokens a day, 5 requests a minute.'],
+  aihubmix: ['Only 10 trial requests until you add credit. After that GLM 5.3, MiMo V2.6 Pro, MiniMax M3 and more are free, each model with its own limit: 100 requests a day (MiniMax M3 500), 1 million tokens a day, 5 requests a minute.'],
   freeinference: ['GLM 5.3 Flash and DeepSeek V4 Flash with a 1M context from researchers at Harvard, no card, the daily allowance resets at 0:00 UTC. Adults only. Requests and replies are stored for research and may be published after anonymisation, so do not send anything private.'],
   dahl: ['100 million tokens once, a username is enough (no e-mail, no card): GLM 5.3 Flash, DeepSeek V4 Flash, MiniMax M2.7. After signing up, move tokens to the key on the account page, otherwise it returns error 402. The rest expires after 7 days without a request. Requests are processed by independent operators.'],
   zro: ['DeepSeek V4.1 Flash free every day, 256k context, no card. The size of the daily allowance is not stated. Requests from the free allowance may be stored.'],

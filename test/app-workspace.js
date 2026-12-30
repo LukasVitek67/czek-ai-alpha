@@ -97,7 +97,10 @@ function session(id, title, first) {
     app = launch(rep, process.env.APP_EXE || 'none');
     await until("document.readyState==='complete' && document.querySelector('header')!=null", 'app', 100000);
     await ev(`location.href = '/${Buffer.from(cwd).toString('base64url')}/session/${a}'`);
-    await until(`!!${node('.cr-fail .cr-go')} && !!${node('[data-czek-work-btn]')} && !!${node('[data-czek-chat-id="'+b+'"]')}`, 'fixtures and failed tests', 65000);
+    await until(`!!${node('.cr-fail .cr-go')} && !!${node('[data-czek-rail] [data-wb-tab="diff"]')} && !!${node('[data-czek-chat-id="'+b+'"]')}`, 'fixtures and failed tests', 65000);
+    // Změny a Agenti jsou v pravé liště; nahoře by byly podruhé (uživatel 30. 12. 2026)
+    assert.deepEqual(await ev(`[...document.querySelectorAll('header button, header [role=button]')].filter(b=>b.offsetParent).map(b=>(b.getAttribute('aria-label')||b.innerText||'').trim()).filter(t=>/^(Změny|Changes|Agenti|Agents)$/.test(t))`), [], 'žádné druhé tlačítko v horní liště');
+    assert.ok(await ev(`[...document.querySelectorAll('[data-czek-rail] button')].every(b=>b.dataset.tip)`), 'každá ikona lišty má popisek');
     await ev(`${draft}.focus();document.execCommand('insertText',false,'Můj rozepsaný úkol')`);
     await click('.cr-fail .cr-go'); await click('.cr-fail .cr-go');
     const before = await ev(draft + '.innerText');
@@ -150,7 +153,7 @@ function session(id, title, first) {
     assert.doesNotMatch(await ev(draft + '.innerText'), /Můj rozepsaný/);
     await press('Tab', 'Tab', 2);
     await until(`location.pathname.endsWith('${a}') && !!${draft} && ${draft}.innerText.includes('Můj rozepsaný')`, 'Ctrl+Tab restores draft');
-    if (await ev(node('#czek-workspace') + '.hidden')) await click('[data-czek-work-btn]');
+    if (await ev(node('#czek-workspace') + '.hidden')) await click('[data-czek-rail] [data-wb-tab="diff"]');
     await until('!!' + node('.cw-notes .cw-primary'), 'review belongs to first chat');
     await click('.cw-notes .cw-primary');
     const after = await ev(draft + '.innerText');

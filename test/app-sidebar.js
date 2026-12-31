@@ -14,8 +14,9 @@ const x = (n) => { const d = path.join(base, n); fs.mkdirSync(d, { recursive: tr
 const ud = x('userdata');
 const project = x('projekt');
 const shots = process.env.SHOTS || base;
-const CDP = Number(process.env.SIDEBAR_CDP_PORT) || 9377;
-const OC_PORT = Number(process.env.SIDEBAR_OC_PORT) || 4377;
+const free = () => Number(require('child_process').execFileSync(process.execPath, ['-e', 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'], { encoding: 'utf8' })); // na pevném portu zůstávala mrtvá zásuvka po starším běhu
+const CDP = Number(process.env.SIDEBAR_CDP_PORT) || free();
+const OC_PORT = Number(process.env.SIDEBAR_OC_PORT) || free();
 const OC = `127.0.0.1:${OC_PORT}`;
 fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true }));
 const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),

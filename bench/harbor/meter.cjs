@@ -15,6 +15,7 @@ http.createServer((q, r) => { const all = []; q.on('data', (c) => all.push(c)).o
     if (u.status === 429 || u.status >= 500) { waits++; await u.body?.cancel(); await sleep(Math.min(30000, 3000 + i * 3000)); continue; }
     if (!u.ok) { const t = (await u.text()).slice(0, 600); fs.appendFileSync(log, JSON.stringify({ arm, trial, status: u.status, t }) + '\n'); return fail(u.status, t); }
     if (arm === 'czek') E.expandResponse(r); r.writeHead(200, { 'content-type': 'text/event-stream' }); let tail = ''; try { for await (const c of u.body) { tail = (tail + Buffer.from(c).toString('utf8')).slice(-4000); r.write(Buffer.from(c)); } } catch {} r.end();
-    const us = /"usage":(\{[^\n]*?\})\s*(?:,"|\}\s*\n|\}$)/.exec(tail)?.[1]; let use = null; try { use = JSON.parse(us); } catch {} fs.appendFileSync(log, JSON.stringify({ arm, trial, at: t0, ms: Date.now() - t0, waits, in: use?.prompt_tokens ?? null, out: use?.completion_tokens ?? null }) + '\n'); return; }
+    let use = null; for (const l of tail.split('\n')) if (l.startsWith('data: {')) { try { use = JSON.parse(l.slice(6)).usage || use; } catch {} }
+    fs.appendFileSync(log, JSON.stringify({ arm, trial, at: t0, ms: Date.now() - t0, waits, in: use?.prompt_tokens ?? null, out: use?.completion_tokens ?? null }) + '\n'); return; }
   fail(503, 'upstream limit'); } finally { running--; }
 }); }).listen(Number(port), '0.0.0.0', () => console.log('proxy', port));

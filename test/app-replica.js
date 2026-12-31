@@ -18,6 +18,8 @@ const REAL_OC_DATA = path.join(os.homedir(), '.local', 'share', 'opencode');
 
 /** První port od `from`, na kterém nic neposlouchá (synchronně). Windows: netstat; Linux/macOS: ss – dřív jen
  *  netstat → na Linuxu selhával a vždy vracel `from`, takže sirotek držel 9341 a test na něm visel (IT 22 dluh). */
+/** Port, o který se nepoperou dva testy spuštěné ve stejnou chvíli (pevný 4419 je 31. 12. 2026 spojil s cizím OpenCode a okno zůstalo prázdné). */
+const ownPort = (from) => freePort(from + (process.pid % 900) * 3);
 function freePort(from) {
   const busy = new Set();
   if (process.platform === 'win32') {
@@ -124,10 +126,10 @@ function makeReplica(o = {}) {
   const ocFiles = fakeOmni ? [] : ['auth.json', ...(o.sessions !== false ? ['opencode.db', 'opencode.db-wal', 'opencode.db-shm'] : [])];
   for (const f of ocFiles) cp(path.join(REAL_OC_DATA, f), path.join(ocData, f));
   // OpenCode konfiguraci napíše appka sama (do dočasného XDG_CONFIG_HOME)
-  const ocPort = o.ocPort || Number(process.env.REPLICA_OC_PORT) || 4419; // 4096 = stejný původ jako u uživatele → jeho localStorage webu OpenCode platí
+  const ocPort = o.ocPort || Number(process.env.REPLICA_OC_PORT) || ownPort(44100); // 4096 = stejný původ jako u uživatele → jeho localStorage webu OpenCode platí
   // Port CDP: první volný od 9341. Po násilně ukončeném běhu zůstává port „LISTENING“ pod neexistujícím PID
   // (zásuvku zdědil potomek) a Electron se na něj nepřipojí → test pak čeká na okno, které nevidí (15. 11. 2×).
-  const cdpPort = o.cdpPort || Number(process.env.REPLICA_CDP_PORT) || freePort(9341);
+  const cdpPort = o.cdpPort || Number(process.env.REPLICA_CDP_PORT) || ownPort(39300);
   const env = {
     ...process.env,
     ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: path.join(base, 'data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
@@ -171,7 +173,7 @@ async function waitForModel(url, dir, seconds = 180) {
   return false;
 }
 
-module.exports = { makeReplica, launch, freePort, killTree, waitForModel };
+module.exports = { makeReplica, launch, freePort, ownPort, killTree, waitForModel };
 
 if (require.main === module) {
   const rep = makeReplica();

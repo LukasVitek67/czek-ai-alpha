@@ -10,7 +10,7 @@ const path = require('path');
 const { makeReplica, launch, killTree } = require('./app-replica');
 const cdp = require('./app-cdp');
 
-const OC_PORT = Number(process.env.REPLICA_OC_PORT) || 4419;
+const OC_PORT = Number(process.env.REPLICA_OC_PORT) || require('./app-replica').ownPort(44100);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const b64 = (d) => Buffer.from(d).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 

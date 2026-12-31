@@ -30,7 +30,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const { makeReplica, launch, killTree } = require('./app-replica');
 const cdp = require('./app-cdp');
 
-const OC_PORT = Number(process.env.REPLICA_OC_PORT) || 4419;
+const OC_PORT = Number(process.env.REPLICA_OC_PORT) || require('./app-replica').ownPort(44100);
 const EV = process.env.EVIDENCE_DIR || '';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const scrub = (t) => String(t).replace(/(sk-or-v1-|nvapi-|gsk_|hf_|ghp_|AIza)[A-Za-z0-9_-]+/g, 'sk-***');

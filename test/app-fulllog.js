@@ -12,7 +12,7 @@ const { makeReplica, launch, killTree, waitForModel } = require('./app-replica')
 const cdp = require('./app-cdp');
 const { KEY_RES } = require('../src/fullLog');
 
-const OC_PORT = Number(process.env.REPLICA_OC_PORT) || 4419;
+const OC_PORT = Number(process.env.REPLICA_OC_PORT) || require('./app-replica').ownPort(44100);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {

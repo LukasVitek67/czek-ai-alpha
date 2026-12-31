@@ -115,12 +115,13 @@ Vstup: `(tool, args)`. Změny se dělají na místě. Vrací pole popisů (jen p
 
 Pořadí v `fixArgs` (`src/guard/args.mjs:21-33` «export function fixArgs(tool, args) {»):
 
-1. Argument není objekt nebo je pole → nic (`src/guard/args.mjs:23` «if (!args»).
-2. Aliasy (`ALIAS[tool]`): pokud `args[klíč]` není `undefined`, přeskočí se. Jinak se hledá první jméno z pole, jehož hodnota je řetězec (u `replaceAll` i boolean). Hodnota se přesune na klíč a původní jméno se smaže (`src/guard/args.mjs:24-28` «for (const [key, names] of Object.entries(ALIAS[to»).
-3. Volitelné (`OPTIONAL[tool]`): hodnota `null`, nebo prázdný řetězec (kromě `path`), se smaže (`src/guard/args.mjs:29` «for (const key of OPTIONAL[tool]»).
-4. Čísla (`NUM[tool]`): řetězec odpovídající `/^\s*\d+(?:\.\d+)?\s*$/` se převede na `Number` (`src/guard/args.mjs:30` «for (const key of NUM[tool]»).
-5. Logické hodnoty (`BOOL[tool]`, jen `edit.replaceAll`): řetězec odpovídající `/^(?:true|false)$/i` (po `trim`) se převede na boolean (`src/guard/args.mjs:31` «for (const key of BOOL[tool]»).
-6. `task.task_id`, pokud je řetězec a nezačíná na `ses`, se smaže (`src/guard/args.mjs:32` «if (tool === 'task' && typeof args.task_id === 'st»).
+1. Argument není objekt nebo je pole → nic (`src/guard/args.mjs:28` «if (!args»).
+2. Aliasy (`ALIAS[tool]`): pokud `args[klíč]` není `undefined`, přeskočí se. Jinak se hledá první jméno z pole, jehož hodnota je řetězec (u `replaceAll` i boolean). Hodnota se přesune na klíč a původní jméno se smaže (`src/guard/args.mjs:29` «for (const [key, names] of Object.entries(ALIAS[to»).
+3. Volitelné (`OPTIONAL[tool]`): hodnota `null`, nebo prázdný řetězec (kromě `path`), se smaže (`src/guard/args.mjs:34` «for (const key of OPTIONAL[tool]»).
+4. Čísla (`NUM[tool]`): řetězec odpovídající `/^\s*\d+(?:\.\d+)?\s*$/` se převede na `Number` (`src/guard/args.mjs:35` «for (const key of NUM[tool]»).
+5. Logické hodnoty (`BOOL[tool]`, jen `edit.replaceAll`): řetězec odpovídající `/^(?:true|false)$/i` (po `trim`) se převede na boolean (`src/guard/args.mjs:36` «for (const key of BOOL[tool]»).
+6. `task.task_id`, pokud je řetězec a nezačíná na `ses`, se smaže (`src/guard/args.mjs:38` «if (tool === 'task' && typeof args.task_id === 'st»).
+   Před tím ještě cesty (`PATHS[tool]`): uvozovky poslané jako součást cesty (`"src/sort.js"`) se odstraní a tabulátor nebo nový řádek, který JSON přečetl z `src\test.js`, se vrátí na zpětné lomítko.
 
 Hned po `fixArgs` se u nástroje `bash` na Windows opraví cesty se zpětnými lomítky mimo uvozovky (`winpath.mjs`,
 `src/guard/winpath.mjs:13` «export function fixWinPaths(command, cwd»): bash lomítka spolkne, takže `cd C:\Users\x && npm test` propadne

@@ -41,4 +41,9 @@ try {
   assert.strictEqual(noSnapshot(cfg, proj), true); assert.deepStrictEqual(cfg, { snapshot: false });
   cfg = { snapshot: true }; assert.strictEqual(noSnapshot(cfg, proj), false); assert.strictEqual(cfg.snapshot, true, 'volba uživatele platí');
 } finally { fs.rmSync(base, { recursive: true, force: true }); }
+{ // uvozovky jako součást cesty a lomítko přečtené jako tabulátor nebo nový řádek
+  const { fixArgs } = await import('../src/guard/args.mjs');
+  for (const [tool, key, bad, good] of [['edit', 'filePath', '"src/sort.js"', 'src/sort.js'], ['read', 'filePath', "'C:\\a b\\c.js'", 'C:\\a b\\c.js'], ['write', 'filePath', 'src\test.js', 'src\\test.js'], ['bash', 'workdir', '`C:/x`', 'C:/x'], ['grep', 'path', 'src\new', 'src\\new']]) { const x = { [key]: bad }; assert.strictEqual(fixArgs(tool, x).length, 1, bad); assert.strictEqual(x[key], good); }
+  for (const p of ['src/a.js', "it's.txt", 'C:\\a\\b.js', '"', '']) { const x = { filePath: p }; fixArgs('edit', x); assert.strictEqual(x.filePath, p, p); }
+}
 console.log('guard-args OK');

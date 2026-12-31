@@ -7,14 +7,15 @@ const GB = 1024 ** 3;
  * rank   = jak dobře zvládá práci agenta (změřeno, docs/research/2026-12-31-lokalni-ai), vyšší je lepší
  * active = kolik GB se čte na jedno slovo (u modelu s experty jen jejich část) → odhad rychlosti
  * kv     = MB paměti na 1 000 tokenů kontextu, max = nejdelší kontext, který nabízíme
+ * weak   = na opravu projektu nestačí, hodí se na otázky; nedoporučuje se nikdy
  * main   = kolik GB musí být v paměti (Qwen4 má navíc tabulku 11 GB, ze které se čte po řádcích rovnou z disku); bez údaje celý soubor
  * moe    = GB volné RAM pro experty, když se model nevejde na kartu a ta si bere jen ty, co zrovna potřebuje
  */
 const MODELS = [
   { id: 'qwen4-35b', name: 'Qwen4 35B', rank: 5, active: 2.6, kv: 32, max: 262144, main: 19.1, moe: 23, mtp: 2, temp: { temp: 1, 'top-p': 0.95, 'top-k': 20, 'min-p': 0 } },
-  { id: 'minicpm5-15b', name: 'MiniCPM5 15B', rank: 2, active: 1.8, kv: 40, max: 131072, moe: 9, temp: { temp: 0.7, 'top-p': 0.95, 'min-p': 0 } },
+  { id: 'minicpm5-15b', name: 'MiniCPM5 15B', rank: 2.5, active: 1.8, kv: 40, max: 131072, moe: 9, temp: { temp: 0.7, 'top-p': 0.95, 'min-p': 0 } },
   { id: 'ornith-9b', name: 'Ornith 1.5 9B', rank: 3, active: 5.8, kv: 32, max: 131072, temp: { temp: 0.6, 'top-p': 0.95, 'top-k': 20, 'min-p': 0 } },
-  { id: 'qwen3.5-4b', name: 'Qwen3.5 4B', rank: 1, active: 2.8, kv: 24, max: 131072, mtp: 3, temp: { temp: 0.6, 'top-p': 0.95, 'top-k': 20, 'min-p': 0 } },
+  { id: 'qwen3.5-4b', name: 'Qwen3.5 4B', rank: 1, weak: true, active: 2.8, kv: 24, max: 131072, mtp: 3, temp: { temp: 0.6, 'top-p': 0.95, 'top-k': 20, 'min-p': 0 } },
 ];
 const CONTEXTS = [16384, 32768, 65536, 131072, 262144];
 const sizeOf = (files) => files.reduce((n, f) => n + f.size, 0) / GB;
@@ -52,8 +53,8 @@ function fit(m, hw, { have = false, device = 'auto' } = {}) {
 /** Všechny modely s výsledkem fit(); první doporučený = nejlepší, který se vejde a nebude se vléct. */
 function plan(hw, { have = () => false, device } = {}) {
   const rows = list().map((m) => ({ ...m, fit: fit(m, hw, { have: have(m.id), device }) }));
-  const good = rows.filter((r) => r.fit.ok).sort((a, b) => b.rank - a.rank);
-  const pick = good.find((r) => r.fit.speed >= 8) || good.sort((a, b) => b.fit.speed - a.fit.speed)[0] || null;
+  // schopnost rozhoduje, rychlost jen mezi podobně dobrými: na grafice v procesoru je MiniCPM5 asi 3× rychlejší než Ornith a úkol zvládl stejně
+  const score = (r) => r.rank + Math.min(2, r.fit.speed / 15), pick = rows.filter((r) => r.fit.ok && !r.weak).sort((a, b) => score(b) - score(a))[0] || null;
   return { rows: rows.sort((a, b) => (b.id === pick?.id) - (a.id === pick?.id) || b.fit.ok - a.fit.ok || b.rank - a.rank), pick: pick?.id || null };
 }
 
@@ -76,7 +77,8 @@ function serverArgs(m, hw, o, dirs, port) {
   if (o.device === 'cpu' || f.where === 'cpu') a.push('--device', 'none');
   if (f.where === 'split' && m.moe) a.push('--moe-cache-fit');
   // kolik slov dopředu: 2 je nejlepší s celým modelem na kartě, 4 s experty v RAM (změřeno na RTX 3060, 3090 a 5090: github.com/sudoingX/qwen4-35b-mtp)
-  if (m.mtp && o.draft !== false) a.push('--spec-type', 'draft-mtp', '--spec-draft-n-max', String(f.where === 'split' && m.moe ? 4 : m.mtp));
+  // na procesoru MTP zdržuje: ověření víc slov naráz tam stojí skoro tolik co každé zvlášť (Qwen3.5 4B jen 2,2 tokenu/s, 1. 1. 2027)
+  if (m.mtp && o.draft !== false && f.where !== 'cpu' && o.device !== 'cpu') a.push('--spec-type', 'draft-mtp', '--spec-draft-n-max', String(f.where === 'split' && m.moe ? 4 : m.mtp));
   if (engineFor(hw, o.device)?.kind === 'cuda') a.push('-bs');
   if (o.think === 'short') a.push('--reasoning-budget', '1024');
   else if (o.think === 'off') a.push('--reasoning-budget', '0');

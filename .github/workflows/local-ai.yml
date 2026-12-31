@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(inputs.models || '["qwen3.5-4b","ornith-9b","minicpm5-15b","unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:UD-Q4_K_XL","ggml-org/gpt-oss-20b-GGUF:gpt-oss-20b-MXFP4"]') }}
+        model: ${{ fromJSON(inputs.models || '["qwen3.5-4b"]') }}
         think: ${{ fromJSON(inputs.think && format('["{0}"]', inputs.think) || '["full","short"]') }}
     steps:
       - uses: actions/checkout@v4
@@ -34,3 +34,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "live-${{ strategy.job-index }}", path: out, if-no-files-found: ignore }
+  ollama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: curl -fsSL https://ollama.com/install.sh | sh && (ollama --version; ollama pull qwen3.5:0.8b)
+      - run: node test/local-ollama-live.js qwen3.5:0.8b

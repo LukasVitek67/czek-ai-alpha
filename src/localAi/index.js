@@ -143,7 +143,7 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
 
   async function status({ refresh = false } = {}) {
     const h = refresh ? (hw = await detect(root())) : await hwNow(), s = state(); if (refresh || !servers.checked) { servers = await findServers({ fetchFn, base: serverBase }); servers.checked = true; }
-    const p = catalog.plan(h, { have: (id) => have(find(id)), device: device() }), row = (m, f) => ({ id: m.id, name: m.name, gb: Math.round(m.size * 1.0737 * 10) / 10, ready: have(find(m.id)), custom: !!m.custom, repo: m.repo, license: m.license || null, fit: f, stats: s.stats[m.id] || null });
+    const p = catalog.plan(h, { have: (id) => have(find(id)), device: device() }), row = (m, f) => ({ id: m.id, name: m.name, gb: Math.round(m.size * 1.0737 * 10) / 10, ready: have(find(m.id)), custom: !!m.custom, repo: m.repo, license: m.license || null, weak: !!m.weak, fit: f, stats: s.stats[m.id] || null });
     return {
       supported: !!catalog.engineFor(h), hw: h, pick: p.pick, model: s.model || null, options: s.options, contexts: catalog.CONTEXTS,
       models: [...p.rows.map((m) => row(m, m.fit)), ...all().filter((m) => m.custom).map((m) => row(m, catalog.fit(m, h, { have: have(m), device: device() })))],

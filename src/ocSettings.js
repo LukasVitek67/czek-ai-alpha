@@ -539,7 +539,7 @@ function page(T) {
     const modelRow = (m) => {
       const mine = job?.id === m.id, live = lai.running?.id === m.id, s = m.stats, first = m.id === lai.pick && !any;
       const about = [m.ready ? null : tx(`${gbText(m.gb)} download`, `${gbText(m.gb)} ke stažení`), mine ? null : live ? WHERE[lai.running.where] : m.fit.ok ? WHERE[m.fit.where] : tx(`tight: wants ${m.fit.needGb} GB of RAM`, `natěsno: chce ${m.fit.needGb} GB RAM`), tx(`context ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`, `kontext ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`),
-        s?.tps ? tx(`${Math.round(s.tps)} tokens/s`, `${Math.round(s.tps)} tokenů/s`) : null, s?.tools === false ? tx('struggles with tools, better for chat than for work in files', 'nástroje mu nejdou, hodí se spíš na povídání než na práci v souborech') : null].filter(Boolean).join(' · ');
+        s?.tps ? tx(`${Math.round(s.tps)} tokens/s`, `${Math.round(s.tps)} tokenů/s`) : null, m.weak || s?.tools === false ? tx('for questions, too weak for work in files', 'na otázky, na práci v souborech je slabý') : null].filter(Boolean).join(' · ');
       const side = el('div', { 'data-keyline': '' });
       if (mine) { const box = el('div', { 'data-lai-job': '', role: 'status' }, el('span', {}, stepText(job)), job.total ? el('progress', { max: job.total, value: job.got }) : null); side.append(box, laiButton(tx('Cancel', 'Zrušit'), 'cancel')); }
       else if (live) side.append(laiButton(tx('Stop', 'Zastavit'), 'stop'));

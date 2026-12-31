@@ -11,7 +11,7 @@ Nastavení → Lokální AI → **Stáhnout a spustit** u prvního modelu. Appka
 - Windows: jeden dotaz PowerShellu. Velikost paměti karty je z registru ovladače (`HardwareInformation.qwMemorySize`), protože `Win32_VideoController` hlásí nejvýš 4 GB. Virtuální obrazovky se vynechají. Grafika v procesoru se pozná podle jména nebo podle vlastní paměti pod 2,5 GB a počítá se s RAM.
 - `fit()` vrátí, kde model poběží: `gpu` (celý na kartě), `split` (karta a RAM), `shared` (grafika v procesoru), `cpu`, nebo proč ne (`ram`, `disk`). Od RAM se odečítá 4,5 GB pro Windows, appku a prohlížeč.
 - Model s experty (`moe`) může mít na kartě jen část: experti zůstanou v RAM a karta si drží ty, které právě potřebuje (`--moe-cache-fit`).
-- Doporučený je nejlepší (`rank`) z těch, které se vejdou a podle odhadu píšou aspoň 8 tokenů za sekundu. Odhad se uživateli neukazuje; čísla vedle modelu jsou vždy změřená na jeho počítači.
+- Doporučený model rozhoduje schopnost (`rank` podle skutečných běhů), rychlost jen mezi podobně dobrými. Model `weak` se nabízí, ale nedoporučí. Odhad rychlosti se uživateli neukazuje; čísla vedle modelu jsou vždy změřená na jeho počítači.
 - Přesné soubory (revize, velikost, SHA-256) jsou v `files.json`. Obnoví je `node tools/local-models.mjs --write`.
 
 ## 3. Motor (`engine.js`)
@@ -21,7 +21,7 @@ Nastavení → Lokální AI → **Stáhnout a spustit** u prvního modelu. Appka
 - `--cache-ram` a `--cache-disk`: zpracovaný začátek chatu (pokyny a nástroje, tisíce tokenů) zůstane po uspání i restartu, takže se nečte znovu.
 - `--sleep-idle-seconds 300`: po pěti minutách klidu se model z paměti uvolní, další zpráva ho načte.
 - Nedostatek paměti: poloviční kontext až po 16 384, pak jen procesor. Co fungovalo, si appka pamatuje (`learned`) a OpenCode dostane skutečný kontext.
-- MTP (`--spec-type draft-mtp`) jen u modelů, které mají hlavu uvnitř souboru.
+- MTP (`--spec-type draft-mtp`) jen u modelů, které mají hlavu uvnitř souboru, a jen s grafikou; na procesoru zdržuje.
 
 ## 4. Brána (`gateway.js`)
 

@@ -1,0 +1,16 @@
+# Web czek-ai (GitHub Pages)
+
+Produktová stránka na <https://lukasvitek67.github.io/czek-ai-alpha/>, česky a anglicky (`/en/`). Bez knihoven; jediný cizí dotaz je na GitHub kvůli nejnovější verzi.
+
+```bash
+node web/serve.mjs                       # náhled na http://127.0.0.1:4880, po obnovení se sestaví znovu
+node web/build.mjs                       # sestaví web/dist
+node web/publish.mjs                     # sestaví a nahraje na větev gh-pages
+```
+
+- **Texty a stavba:** `build.mjs` (funkce `t(česky, anglicky)`), vzhled `style.css`, graf propojení `app.js`. Počty funkcí, testů, pojistek a dovedností se berou z repozitáře při sestavení.
+- **Commity:** `node web/stats.mjs <repo se soukromou historií>` → `data.json`. Ukládá se jen den a kdo je pod commitem podepsaný.
+- **Snímky:** `node tools/help-shots.js --scenes web/scenes.js --size 1440x900 --raw <složka> --theme dark`, pak `python web/shots.py <složka>`. Fotka kavárny v ukázce je volná (CC0).
+- **Verze ke stažení:** `release.json` je záloha, stránka si nejnovější vydání načte sama.
+- **Značky:** ikony služeb jsou z OpenCode (MIT) a Simple Icons (CC0), OmniRoute a FigCraft z jejich repozitářů. **Logo T3 Code sem nepatří:** jejich pravidla dovolují jen pravdivou zmínku textem a jasné „není součástí“.
+- **Tvrzení:** každé číslo a každý řádek srovnání musí jít doložit (měření `docs/research`, dokumentace projektů). Co jsme nenašli, tak se i jmenuje.

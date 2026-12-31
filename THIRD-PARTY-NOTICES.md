@@ -17,6 +17,8 @@ u každé části je napsáno, co je jinak. Autoři těchto projektů za czek-ai
 | `src/agents/setup.js` | [T3 Code](https://github.com/pingdotgg/t3code) (`ClaudeAuth.ts`, `vendorCliInstall.ts`), © 2026 T3 Tools Inc. | MIT | postup přihlášení a příkazy instalátorů; kód je vlastní |
 | `src/workbench/projects.js`, `history.js` | [T3 Code](https://github.com/pingdotgg/t3code), © 2026 T3 Tools Inc. | MIT | kompatibilita s formátem `t3.json` a čtení historie ze staršího Studia. czek-ai má vlastní rozhraní i běhové prostředí. T3 Tools, Inc. aplikaci neprovozuje ani nepodporuje. |
 
+Web (`web/`): písma Special Gothic Expanded One a Atkinson Hyperlegible Next (SIL Open Font License 1.1, texty ve `web/fonts/`), ikony služeb z [OpenCode](https://github.com/anomalyco/opencode) (MIT) a [Simple Icons](https://simpleicons.org) (CC0), ikony [OmniRoute](https://github.com/diegosouzapw/OmniRoute) (MIT) a [FigCraft](https://github.com/storytold/figcraft) (Apache-2.0), fotka v ukázkovém webu z Wikimedia Commons (CC0). Názvy a znaky patří svým vlastníkům a jen označují službu.
+
 Apache License 2.0: <https://www.apache.org/licenses/LICENSE-2.0>
 
 ## MIT License

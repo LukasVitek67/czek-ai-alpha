@@ -8,6 +8,8 @@
 > - Free modely mají limity, které se mění ze dne na den; občas prostě nic neodpoví.
 > - Chyby a nápady hlas v [Issues](../../issues) – přesně kvůli tomu je repo veřejné.
 
+**[Web s ukázkou a stažením](https://lukasvitek67.github.io/czek-ai-alpha/)**
+
 **czek-ai** je desktopový kódovací agent (podobně jako Claude Code nebo Codex) nad **free modely** z mnoha
 poskytovatelů. Vznikl pro naši třídu, když jsme přišli o placené AI nástroje. Cílem je, aby měl každý spolužák zdarma
 agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla společně vylepšovat.

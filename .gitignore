@@ -27,3 +27,4 @@ site/.env.local
 docs/research/loop-czek-*/results/
 docs/research/2026-11-26-presets/
 docs/research/2026-11-27-preset-combo/
+web/dist/

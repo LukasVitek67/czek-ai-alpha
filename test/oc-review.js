@@ -46,7 +46,7 @@ const W = (f) => ['write', { filePath: f, content: f + '\n' }];
   const lazy = (n, t) => (t.startsWith('czek-ai: before you finish') ? (lazy.done ? 'Hotovo, všechny tři body.' : ((lazy.done = true), [W('c.txt')])) : n === 1 ? [W('a.txt'), W('b.txt')] : 'Hotovo.');
   const a = await scenario('nedodělaný úkol', 'udělej prosím docs/UKOL.md', lazy);
   assert.strictEqual(a.reviews, 1, 'jedna kontrola'); assert.strictEqual(a.files, 'a.txt,b.txt,c.txt', 'chybějící bod se dodělal'); assert.strictEqual(a.result?.writes, 1, 'v logu je, co kontrola přinesla');
-  assert.match(a.prompt, /udělej prosím docs\/UKOL\.md/, 'zadání doslova'); assert.match(a.prompt, /requirements are in docs\/UKOL\.md: read it again/, 'soubor se zadáním');
+  assert.match(a.prompt, /udělej prosím docs\/UKOL\.md/, 'zadání doslova'); assert.match(a.prompt, /the whole docs\/UKOL\.md as it is now[^]*1\. a\.txt/, 'soubor se zadáním');
   // malá úprava kódu v projektu, jehož README chce ke každé změně řádek do CHANGELOG.md a ten je starý
   const kod = await scenario('malá úprava s domluvami', 'oprav cenu v ceny.js', (n) => (n === 1 ? [['write', { filePath: 'ceny.js', content: 'module.exports = 2;\n' }]] : 'Opraveno.'), { waitMs: 3500, changelog: true }); assert.strictEqual(kod.reviews, 1, 'domluvy projektu'); assert.match(kod.prompt, /not changed CHANGELOG\.md yet/);
   const small = await scenario('malá úprava', 'oprav překlep v a.txt', (n) => (n === 1 ? [W('a.txt')] : 'Opraveno.'), { waitMs: 3500 }); assert.strictEqual(small.reviews, 0, 'malá úprava bez kontroly');

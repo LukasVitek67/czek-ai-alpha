@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Finish, echoOnly, finishTool, FINISH_PREFIX } from '../src/guard/finish.mjs';
 
 for (const c of ['echo "Task complete"', "echo 'Done - all 15 tests pass'", 'cd "C:/a b" && echo "Done"', 'echo Done', 'echo "a" && echo "b"', 'printf "hotovo\\n"', 'echo "Český text: Všech 15 testů projde (0 selhání)."', 'echo "=== FINAL ===" ; echo "HTML: 284 lines"']) assert.ok(echoOnly(c), c);
-for (const c of ['echo $PATH', 'echo "x" > a.txt', 'echo "x" >> a.txt', 'echo "$(git log -1)"', 'echo `date`', 'echo "y" | npm init', 'npm test && echo ok', 'echo "=== X ===" && node build.js', 'cat a.txt', '', 'echo "a" | tee b.txt', 'echoes']) assert.ok(!echoOnly(c), c);
+for (const c of ['echo $PATH', 'echo "x" > a.txt', 'echo "x" >> a.txt', 'echo "$(git log -1)"', 'echo `date`', 'echo "y" | npm init', 'npm test && echo ok', 'echo "=== X ===" && node build.js', 'cat a.txt', 'printf "%s" "sleep 1;"', '', 'echo "a" | tee b.txt', 'echoes']) assert.ok(!echoOnly(c), c);
 for (const t of ['finish', 'done', 'attempt_completion', 'task_complete', 'final_answer', 'submit']) assert.ok(finishTool(t), t);
 for (const t of ['ls', 'tail', 'agent-browser', 'read_file', 'finish_line_chart']) assert.ok(!finishTool(t), t);
 

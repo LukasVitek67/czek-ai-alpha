@@ -14,7 +14,7 @@ const ECHO = new RegExp(String.raw`^\s*(?:cd\s+${QUOTED}\s*(?:&&|;)\s*)?(?:(?:ec
 const LOOK = /^\s*(?:cd\s+(?:"[^"]*"|\S+)\s*(?:&&|;)\s*)?(?:cat|head|tail|less|ls|dir|pwd|grep|rg|find|sed\s+-n|wc|awk|stat|file|which|git\s+(?:status|diff|log|show|branch))\b/;
 const READS = /^(?:read|read_many|grep|glob|skill|look|webfetch|websearch|css_find|css_inspect|question|todowrite|invalid)$/;
 
-export const echoOnly = (command) => ECHO.test(String(command || ''));
+export const echoOnly = (command) => ECHO.test(String(command || '')) && !/\bprintf\b[^;&]*%/.test(command); // printf s formátem není ohlášení konce
 export const finishTool = (name) => FINISH_TOOL.test(String(name || ''));
 
 const already = (key, n) => `\`${key}\` already passed${n ? ` (${n} tests)` : ''} and no file changed since. Do not run it again. If everything the user asked for is done, answer them in plain text with no tool call, that ends the task.`;

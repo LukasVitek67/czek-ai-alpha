@@ -16,7 +16,7 @@ const dirOf = (p) => Buffer.from(p.split('/')[1] || '', 'base64url').toString('u
   try {
     await until(BOX, 'pole pro zprávu bez jediného kliknutí', 90); const s = ((Date.now() - t0) / 1000).toFixed(1), at = await ev('location.pathname');
     assert.strictEqual(fs.realpathSync.native(dirOf(at)), path.join(docs, 'czek-ai'), 'nový chat ve vlastní složce, ne v celých Dokumentech'); assert.match(at, /\/session$/);
-    assert.match(await ev('document.body.innerText'), /Co má být hotové\?/); if (process.env.FIRST_SHOT) await cdp.shot(CDP, OC, process.env.FIRST_SHOT);
+    await until('/Co má být hotové\\?/.test(document.body.innerText)', 'nadpis prázdného chatu', 15); if (process.env.FIRST_SHOT) await cdp.shot(CDP, OC, process.env.FIRST_SHOT);
     // zpráva odeslaná hned, dřív než jsou modely: žádné „Vyberte agenta a model“, odešle se sama
     const early = !(await ev(`!!document.querySelector('[data-action="prompt-model"]')`));
     await ev(`(()=>{const b=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');b.focus();document.execCommand('insertText',false,'Napiš jen slovo ahoj.')})()`); await wait(250);

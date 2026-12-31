@@ -2,6 +2,7 @@ import { inspectPage } from './render-check.mjs';
 import effortRules from './effort.cjs';
 import { SlowBuilds } from './slowbuild.mjs';
 import { Plans, planSchema, hidden } from './plan.mjs';
+import { scanLimit, restoreLost } from './timedout.mjs';
 import { READ_DESC, READ_SCHEMA, splitRead, readRest, cleanReads } from './readlist.mjs';
 import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
@@ -749,7 +750,7 @@ export const CzekGuard = async (ctx, options) => {
       r.trimmed += rs.trimmed; r.saved += rs.saved;
       watch();
       if (r.trimmed && !trimLogged) { trimLogged = true; glog('trim', `starší výstupy nástrojů zkrácené: ${r.trimmed}, ušetřeno ${r.saved} znaků`, r); }
-    } finally { if (readList) cleanReads(output?.messages); } }, // až po všem, co v historii hledá přečtené soubory
+    } finally { restoreLost(output?.messages); if (readList) cleanReads(output?.messages); } }, // až po všem, co v historii hledá přečtené soubory
     // preset relace: povinné skills + plán postupu na konec systémového promptu (titulek relace ne)
     'experimental.chat.system.transform': async (input, output) => {
       if (!Array.isArray(output?.system) || isTitleRequest(output.system)) return;
@@ -885,6 +886,8 @@ export const CzekGuard = async (ctx, options) => {
         pendingCall.widened = g.takeWidened(output.args);
         glog('widen', `příkaz s uříznutým výstupem rozšířen: ${cmdBefore} → ${output.args.command}`, { session: input.sessionID, from: cmdBefore, to: output.args.command });
       }
+      const scan = input.tool === 'bash' && scanLimit(output?.args);
+      if (scan) { glog('timeout', `hledání po složkách dostalo limit ${scan / 1000} s: ${String(output.args.command).slice(0, 160)}`, { session: input.sessionID, command: output.args.command }); output.args.timeout = scan; }
       // Normalize the existing build timeout before comparing the effective call.
       if (input.tool === 'bash' && typeof output.args?.command === 'string' && BUILD.test(output.args.command) && !(Number(output.args.timeout) >= BUILD_TIMEOUT)) {
         glog('timeout', `build dostal limit ${BUILD_TIMEOUT / 60000} min místo ${Math.round((Number(output.args.timeout) || 120000) / 1000)} s: ${output.args.command}`, { session: input.sessionID, command: output.args.command });

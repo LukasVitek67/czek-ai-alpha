@@ -87,6 +87,7 @@ Každý program si vede vlastní seznam, czek-ai ho jen ukáže nad polem zpráv
 ## 4. Pasti
 
 - **Krok svítil jako „Failed“, i když program pracoval dál** (31. 12. 2026): spojení pluginu s appkou se přerušilo. Server teď používá spojení na jedno použití a plugin se na krok zeptá znovu; teprve po 8 s ticha appka program zastaví. Zastavení uživatelem hlásí plugin sám (`/stop`) a krok pak není chyba, ale „Stopped by the user.“.
+- **Chat stál 10 hodin** (31. 12. 2026): Antigravity u `update_steps` neposlala konec, OpenCode čekalo na krok a Antigravity na svolení, které se nemohlo ukázat. `moved()` v `src/agents/index.js` proto uzavře krok bez konce, když program zjevně pokračuje: 10 s, u příkazu 30 s a jen když začal další krok. Test: `ztracený konec` v `test/oc-agents.js`.
 - **Agent zastavil sám sebe:** skript, kterým Antigravity zkoušela okenní appku, poslal Esc do okna czek-ai. Esc v poli zprávy proto zastavuje až napodruhé do 3 s (`src/ocQueue.js`), čtvereček hned.
 
 - **Appka spuštěná z Claude Code** zdědí jeho proměnné; `src/agents/proc.js` je odstraní. Klíče, které czek-ai přidává do svého

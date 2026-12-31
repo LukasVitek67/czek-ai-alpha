@@ -174,6 +174,7 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
     assert.equal(fs.readFileSync(path.join(cwd, 'local.txt'), 'utf8'), 'different');
     await capture(oc, 'conflict');
     await open('git');
+    await see('[data-wb-git=changes]');
     await tap('[data-wb-git=changes]'); // záložka si pamatuje „Kopie projektu“ z minula
     await see('[data-wb-action=stage]');
     await tap('[data-wb-action=stage]');

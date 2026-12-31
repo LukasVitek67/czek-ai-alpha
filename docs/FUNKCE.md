@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.155, 2026-12-31 16:24.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.155, 2026-12-31 16:41.
 
-**238 funkcí:** ok 167, omezeně 8, zčásti 2, nelze 55, neověřeno 6. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**239 funkcí:** ok 167, omezeně 8, zčásti 2, nelze 55, neověřeno 7. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -227,25 +227,26 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I1 | Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai | ok | 6/6 testů | 2026-12-31 02:45 |
 | I2 | glob a grep: rychlé hledání | ok | 3/3 testů | 2026-12-31 02:40 |
 | I3 | read se seznamem: víc souborů a částí jedním voláním | zčásti | 1/3 testů; nespuštěno: guard-plan, oc-plan | 2026-12-31 02:40 |
-| I4 | Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu | neověřeno | 0/1 testů; nespuštěno: guard-slowbuild |  |
-| I5 | bash: servery a appky na pozadí | ok | 2/2 testů | 2026-12-31 02:45 |
-| I6 | Náhledový server: ne na cizí port, ne do sítě, konec s appkou | ok | 1/1 testů | 2026-12-31 02:41 |
-| I7 | Pracovní soubory agenta mimo změny v Gitu | ok | 1/1 testů | 2026-12-31 02:40 |
-| I8 | look: agent vidí okno appky | ok | 1/1 testů | 2026-12-31 02:40 |
-| I9 | photos: volné fotky | ok | 1/1 testů | 2026-12-31 02:40 |
-| I10 | site_start: základ webu | ok | 2/2 testů | 2026-12-31 02:40 |
-| I11 | game_start: základ hry | ok | 1/1 testů | 2026-12-31 02:40 |
-| I12 | clone_site: kopie cizího webu | ok | 2/2 testů | 2026-12-31 02:40 |
-| I13 | css_find, css_inspect, css_conditions | ok | 3/3 testů | 2026-12-30 18:45 |
-| I14 | browser: prohlížeč agenta | ok | 7/7 testů | 2026-12-31 02:40 |
-| I15 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2026-12-30 18:56 |
-| I16 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-31 02:44 |
-| I17 | Náhled webu pro telefon, tablet a počítač, otočení a výběr prvku do zprávy | ok | 2/2 testů | 2026-12-30 19:56 |
-| I18 | design: plátno FigCraft | ok | 9/9 testů | 2026-12-30 19:56 |
-| I19 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2026-12-30 18:56 |
-| I20 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-30 18:56 |
-| I21 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2026-12-30 18:47 |
-| I22 | REA: zpětná analýza programů | ok | 1/1 testů | 2026-12-30 20:15 |
+| I4 | Příkaz, kterému vypršel čas: výpis se neztratí, hledání po složkách má limit 40 s | neověřeno | 0/2 testů; nespuštěno: guard-timedout, oc-timeout |  |
+| I5 | Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu | neověřeno | 0/1 testů; nespuštěno: guard-slowbuild |  |
+| I6 | bash: servery a appky na pozadí | ok | 2/2 testů | 2026-12-31 02:45 |
+| I7 | Náhledový server: ne na cizí port, ne do sítě, konec s appkou | ok | 1/1 testů | 2026-12-31 02:41 |
+| I8 | Pracovní soubory agenta mimo změny v Gitu | ok | 1/1 testů | 2026-12-31 02:40 |
+| I9 | look: agent vidí okno appky | ok | 1/1 testů | 2026-12-31 02:40 |
+| I10 | photos: volné fotky | ok | 1/1 testů | 2026-12-31 02:40 |
+| I11 | site_start: základ webu | ok | 2/2 testů | 2026-12-31 02:40 |
+| I12 | game_start: základ hry | ok | 1/1 testů | 2026-12-31 02:40 |
+| I13 | clone_site: kopie cizího webu | ok | 2/2 testů | 2026-12-31 02:40 |
+| I14 | css_find, css_inspect, css_conditions | ok | 3/3 testů | 2026-12-30 18:45 |
+| I15 | browser: prohlížeč agenta | ok | 7/7 testů | 2026-12-31 02:40 |
+| I16 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2026-12-30 18:56 |
+| I17 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-31 02:44 |
+| I18 | Náhled webu pro telefon, tablet a počítač, otočení a výběr prvku do zprávy | ok | 2/2 testů | 2026-12-30 19:56 |
+| I19 | design: plátno FigCraft | ok | 9/9 testů | 2026-12-30 19:56 |
+| I20 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2026-12-30 18:56 |
+| I21 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-30 18:56 |
+| I22 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2026-12-30 18:47 |
+| I23 | REA: zpětná analýza programů | ok | 1/1 testů | 2026-12-30 20:15 |
 
 ## J. Kontroly a pojistky agenta
 

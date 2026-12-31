@@ -18,7 +18,7 @@ const { autoEffort } = require('../guard/effort.cjs');
 
 const ADAPTERS = [require('./claude'), require('./codex'), require('./antigravity')];
 const PROVIDER = (id) => 'agent-' + id;
-const IDLE_MS = 5 * 60000, READS_MS = 1500, BATCH_MS = 80, CONTEXT = 24000, KEEP_CHATS = 300, LONELY_MS = 8000;
+const IDLE_MS = 5 * 60000, READS_MS = 1500, BATCH_MS = 80, CONTEXT = 24000, KEEP_CHATS = 300, LONELY_MS = 8000, LOST_MS = Number(process.env.CZEK_LOST_MS) || 10000;
 const hash = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
 const clean = (s) => String(s || '').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
 const textOf = (c) => (typeof c === 'string' ? c : (c || []).filter((p) => p.type === 'text').map((p) => p.text).join('\n'));
@@ -202,14 +202,26 @@ function createAgents(o) {
       if (!this.on || this.starting) return; // chyba při startu patří begin(), ne do chatu
       if (e.t === 'plan') return o.plan?.(this.sid, e.items);
       if (e.t === 'usage') { this.used = e.used; this.size = e.size || this.size; return; }
-      if (e.t === 'tool') { if (this.steps.has(e.id)) return; const s = { ...e, asks: [], done: false, wait: [] }; this.steps.set(e.id, s); this.queue.push({ t: 'tool', s }); return this.pump(); }
+      if (e.t !== 'end') this.moved(e);
+      if (e.t === 'tool') { if (this.steps.has(e.id)) return; const s = { ...e, asks: [], done: false, wait: [], at: Date.now() }; this.steps.set(e.id, s); this.queue.push({ t: 'tool', s }); return this.pump(); }
       if (e.t === 'ask' && e.kind === 'edit' && this.plan) { this.conn?.answer(e.key, false, 'Plan mode: do not change anything, describe the plan in the chat.'); return; }
-      if (e.t === 'ask') { let s = this.steps.get(e.id); if (!s) { s = { id: e.id || e.key, kind: e.kind, title: e.title, input: e.input, asks: [], done: false, wait: [], own: true }; this.steps.set(s.id, s); this.queue.push({ t: 'tool', s }); } s.asks.push({ key: e.key, kind: e.kind, title: e.title || s.title, input: { ...s.input, ...e.input } }); s.now = true; this.wake(s); return this.pump(); }
+      if (e.t === 'ask') { let s = this.steps.get(e.id); if (!s) { s = { id: e.id || e.key, kind: e.kind, title: e.title, input: e.input, asks: [], done: false, wait: [], own: true, at: Date.now() }; this.steps.set(s.id, s); this.queue.push({ t: 'tool', s }); } s.asks.push({ key: e.key, kind: e.kind, title: e.title || s.title, input: { ...s.input, ...e.input } }); s.now = true; this.wake(s); return this.pump(); }
       if (e.t === 'toolEnd') { const s = this.steps.get(e.id); if (s) { s.done = true; s.ok = e.ok; s.output = e.output || s.output; this.wake(s); } return; }
       if (e.t === 'end') { this.used = e.used || this.used; this.size = e.size || this.size; this.out = e.out || 0; for (const s of this.steps.values()) if (!s.done) { s.done = true; s.ok = !!e.ok; this.wake(s); } }
       this.queue.push(e); this.pump();
     }
     wake(s) { for (const f of s.wait.splice(0)) f(); }
+    /**
+     * Program pokračuje, ale u dřívějšího kroku neřekl, že skončil → krok uzavřít. Antigravity jednou „hotovo“ neposlala (31. 12. 2026):
+     * OpenCode čekalo na krok, další příkaz programu na svolení, které se nemohlo ukázat, a chat stál 10 hodin. Úprava, čtení a pomocné
+     * nástroje trvají okamžik; příkaz může běžet dlouho na pozadí, tam rozhodne až další krok, který nezačal spolu s ním.
+     */
+    moved(e) {
+      for (const s of this.steps.values()) {
+        if (s.done || s.lost || s.asks.length || s.id === e.id || (s.kind === 'bash' && !(/^(?:tool|ask)$/.test(e.t) && Date.now() - s.at > LOST_MS * 0.3))) continue;
+        s.lost = setTimeout(() => { s.lost = 0; if (s.done || s.asks.length || this.steps.get(s.id) !== s) return; log(`[programy] ${this.a.name}: krok bez konce uzavřen (${String(s.title).slice(0, 80)})`); s.done = true; s.ok = true; this.wake(s); }, s.kind === 'bash' ? LOST_MS * 3 : LOST_MS); s.lost.unref?.();
+      }
+    }
 
     attach(res, body) {
       clearTimeout(this.lonely);

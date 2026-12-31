@@ -68,7 +68,7 @@ const merge = (dir) => git(dir, ['merge', '--ff-only', '--quiet', UP]);
 function helperScript({ dir, pid, exe, args = [], log }) {
   const q = (s) => `"${String(s).replace(/"/g, '')}"`;
   return [
-    '@echo off', 'chcp 65001 >nul', 'title czek-ai dev - aktualizace', 'echo Aktualizuji czek-ai dev, za chvili se spusti sama. Znovu nespoustej.', 'set GIT_TERMINAL_PROMPT=0', 'set GCM_INTERACTIVE=never',
+    '@echo off', 'chcp 65001 >nul', 'title czek-ai dev - aktualizace', 'echo Aktualizuji czek-ai dev, za chvili se spusti samo. Znovu nespoustej.', 'set GIT_TERMINAL_PROMPT=0', 'set GCM_INTERACTIVE=never',
     `cd /d ${q(dir)}`,
     `:wait`, `tasklist /FI "PID eq ${pid}" 2>nul | find "${pid}" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)`,
     `echo [%date% %time%] dev aktualizace se závislostmi >> ${q(log)}`,

@@ -17,7 +17,7 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
 ## Jak to funguje
 
 - **Agent** je [OpenCode](https://opencode.ai), **směrování mezi modely** dělá [OmniRoute](https://github.com/diegosouzapw/OmniRoute).
-  czek-ai oboje sama nainstaluje, nastaví a spustí (Windows).
+  czek-ai oboje samo nainstaluje, nastaví a spustí (Windows).
 - **Tierlisty** (Max, High, …) skládají free modely podle síly. Pořadí se řídí **měřením na skutečných úlohách**
   (`src/evidence.js`, `src/model-evidence.json`), ne názvem modelu.
 - **Závod modelů** (`src/race.js`): krok agenta jde nejdřív vedoucímu modelu; když mlčí nebo vypadne, hned nastoupí další.

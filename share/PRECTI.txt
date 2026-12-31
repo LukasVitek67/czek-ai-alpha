@@ -14,7 +14,7 @@ Instalace (Windows 10/11)
    správce, zástupce na ploše) a pak startuje za 2 s místo asi 20 s.
    czek-ai.exe se totiž při každém spuštění celá rozbaluje.
 
-Co na počítači chybí, si czek-ai při prvním startu stáhne sama do své
+Co na počítači chybí, si czek-ai při prvním startu stáhne samo do své
 složky (%APPDATA%\czek-ai), bez práv správce a bez zásahu do systému.
 Vždy oficiální verze ověřené kontrolním součtem:
 - OpenCode (agent), asi 75 MB, a Git Bash (příkazy agenta), asi 60 MB.

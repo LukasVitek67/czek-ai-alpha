@@ -1,13 +1,13 @@
 'use strict';
-// Graf propojení: čáry mezi uzly a cesta zprávy podle toho, odkud přijde model. Bez skriptu zůstanou uzly a kroky čitelné.
+// Graf propojení: čáry mezi uzly a cesta zprávy podle toho, odkud přijde model. Bez skriptu zůstanou uzly a popis čitelné.
 (() => {
   const graf = document.getElementById('graf'), svg = graf.querySelector('.spoje'), NS = 'http://www.w3.org/2000/svg', el = (id) => graf.querySelector(`[data-n="${id}"]`);
   const WIRES = [['ty', 'chat'], ['chat', 'agent'], ['prohlizec', 'agent'], ['platno', 'agent'], ['soubory', 'agent'], ['agent', 'pojistky'], ['agent', 'zavod'], ['zavod', 'omni'], ['omni', 'zdarma'], ['agent', 'claude'], ['agent', 'codex'], ['agent', 'agy'], ['claude', 'predplatne'], ['codex', 'predplatne'], ['agy', 'predplatne'], ['agent', 'mistni'], ['mistni', 'pocitac']];
-  // cesta zprávy: hlavní větev pro tečku, zbytek jen svítí; čísla = po kolikátém úseku se rozsvítí další krok
+  // cesta zprávy: hlavní větev pro tečku, zbytek jen svítí
   const WAY = {
-    zdarma: { main: ['ty', 'chat', 'agent', 'zavod', 'omni', 'zdarma'], on: ['pojistky'], steps: [0, 1, 2, 3, 4] },
-    predplatne: { main: ['ty', 'chat', 'agent', 'claude', 'predplatne'], on: ['codex', 'agy'], steps: [0, 1, 2, 3] },
-    pocitac: { main: ['ty', 'chat', 'agent', 'mistni', 'pocitac'], on: ['pojistky'], steps: [0, 2, 2, 3] },
+    zdarma: { main: ['ty', 'chat', 'agent', 'zavod', 'omni', 'zdarma'], on: ['pojistky'] },
+    predplatne: { main: ['ty', 'chat', 'agent', 'claude', 'predplatne'], on: ['codex', 'agy'] },
+    pocitac: { main: ['ty', 'chat', 'agent', 'mistni', 'pocitac'], on: ['pojistky'] },
   };
   const calm = matchMedia('(prefers-reduced-motion: reduce)'); let mode = 'zdarma', run = 0;
   const box = (id) => { const r = el(id).getBoundingClientRect(), g = graf.getBoundingClientRect(); return { l: r.left - g.left, t: r.top - g.top, r: r.right - g.left, b: r.bottom - g.top, x: r.left - g.left + r.width / 2, y: r.top - g.top + r.height / 2 }; };
@@ -21,12 +21,10 @@
   const lit = (w) => { const set = new Set(); for (let i = 1; i < w.main.length; i++) set.add(w.main[i - 1] + '>' + w.main[i]); for (const n of w.on) for (const [a, b] of WIRES) if ((a === 'agent' && b === n) || (a === n && w.main.includes(b))) set.add(a + '>' + b); return set; };
   const wide = () => getComputedStyle(graf).gridTemplateColumns.split(' ').length > 3;
   function layout() { const all = wide(), on = lit(WAY[mode]); for (const [k, p] of wires) { const [a, b] = k.split('>'), show = all || on.has(k); p.style.display = show ? '' : 'none'; if (show) p.setAttribute('d', line(a, b)); } }
-  const stepsOf = () => [...document.querySelectorAll(`[data-kroky="${mode}"] li`)];
   function paint(upto = Infinity) {
     const w = WAY[mode], on = lit(w), reached = new Set(w.main.slice(0, upto + 1));
     for (const n of graf.querySelectorAll('.uzel')) n.classList.toggle('tece', reached.has(n.dataset.n) || (w.on.includes(n.dataset.n) && upto >= 2));
     for (const [k, p] of wires) { const i = w.main.indexOf(k.split('>')[1]), main = i > 0 && w.main[i - 1] === k.split('>')[0]; const go = on.has(k) && (main ? i <= upto : upto >= 2); p.classList.toggle('spoj-tece', go); if (go) svg.append(p); }
-    stepsOf().forEach((li, i) => li.classList.toggle('tece', w.steps[i] <= upto));
   }
   async function send() {
     const my = ++run, w = WAY[mode]; svg.querySelector('.zprava')?.remove(); if (calm.matches) return paint(); paint(0);
@@ -40,7 +38,7 @@
   }
   for (const b of document.querySelectorAll('[data-cesta]')) b.addEventListener('click', () => {
     mode = b.dataset.cesta; for (const o of document.querySelectorAll('[data-cesta]')) o.setAttribute('aria-pressed', String(o === b));
-    for (const s of document.querySelectorAll('[data-kroky]')) s.hidden = s.dataset.kroky !== mode; layout(); send();
+    for (const s of document.querySelectorAll('[data-popis]')) s.hidden = s.dataset.popis !== mode; layout(); send();
   });
   layout(); paint(); new ResizeObserver(() => { layout(); }).observe(graf); document.fonts?.ready.then(layout);
   const seen = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { seen.disconnect(); send(); } }, { threshold: .45 }); seen.observe(graf);

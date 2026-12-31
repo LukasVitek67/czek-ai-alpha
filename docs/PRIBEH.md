@@ -28,7 +28,7 @@ Dělá to tak, že spojuje dva hotové open-source projekty:
 - **OmniRoute**: směrovač, který drží klíče k desítkám free poskytovatelů AI (NVIDIA, OpenRouter, Gemini, Z.ai, Groq,
   Mistral…) a přepíná mezi nimi.
 
-czek-ai obojí sama nainstaluje, nastaví, spustí a hlídá. Vlastní kód píšeme jen tam, kde hotový software něco
+czek-ai obojí samo nainstaluje, nastaví, spustí a hlídá. Vlastní kód píšeme jen tam, kde hotový software něco
 nedělá.
 
 Proč je to těžké:

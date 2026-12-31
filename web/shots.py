@@ -2,7 +2,7 @@
 import sys, os
 from PIL import Image
 src, here = sys.argv[1], os.path.dirname(os.path.abspath(__file__)); out = os.path.join(here, 'img'); os.makedirs(out, exist_ok=True)
-CROP = {'okno': None, 'agenti': (1236, 62, 2160, 850), 'zmeny': (1236, 62, 2160, 670), 'vyuziti': (640, 50, 1880, 1200)}
+CROP = {n: None for n in ('okno', 'agenti', 'zmeny', 'git', 'vyuziti')}
 for lang in ('cs', 'en'):
     for name, box in CROP.items():
         i = Image.open(os.path.join(src, f'{name}.{lang}.dark.png')).convert('RGB'); i = i.crop(box) if box else i

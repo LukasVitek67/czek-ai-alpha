@@ -1180,9 +1180,7 @@ function renderTiers() {
 }
 
 // Plný automatický režim: zapnutí jen přes červené varování a výslovné potvrzení
-$('#optVideoDock').onchange = async (e) => { S.settings = await window.api.setSettings({ videoDock: e.target.checked }); };
 function renderAutoAllow() {
-  $('#optVideoDock').checked = S.settings?.videoDock !== false;
   const on = S.settings?.ocAutoAllow === true;
   $('#optAutoAllow').checked = on;
   $('#autoAllowOn').hidden = !on;

@@ -15,6 +15,9 @@ async function status(bin) {
   return { state: 'in', plan: planName(j.subscriptionType), email: String(j.email || '') };
 }
 const login = ['auth', 'login'], logout = ['auth', 'logout'], update = ['update'], ARTIFACTS = '2.1.281'; // od téhle verze umí stránky na claude.ai
+// Nové modely zná jen nový program: 2.1.183 nabízí Opus 4.8, od 2.1.354 Opus 5.6 (code.claude.com/docs/en/model-config, ověřeno 31. 12. 2026). Starší → ve výběru
+// modelu je tlačítko na aktualizaci. Při vydání zkontrolovat obojí.
+const FRESH = '2.1.354', NEWEST = 'Opus 5.6, Fable 5.2, Sonnet 5.6';
 // Artifacts na claude.ai umí jen původní okno Claude Code, v režimu bez okna je Anthropic vypíná (code.claude.com/docs/en/artifacts). Když si o něj
 // uživatel řekne v chatu, Claude zavolá nástroj claude_artifact (MCP server czek-ai v src/agents/index.js) a czek-ai otevře původní okno
 // se stejnou konverzací a tímhle zadáním. Žádná vlastní napodobenina artifactů.
@@ -34,7 +37,7 @@ const HIDE = /^(?:TodoWrite|TodoRead|ToolSearch|Skill|Task(?:Create|Update|List|
 
 /** @returns ovladač relace: turn(text, obrázky), answer(klíč, povolit, důvod), interrupt(), close() */
 function open({ bin, cwd, resume, model, effort, plan, extra, onEvent, onExit }) {
-  let session = resume || null, req = 0, ready, readyNo, used = 0, size = 200000, over = false;
+  let session = resume || null, req = 0, tuned = null, ready, readyNo, used = 0, size = 200000, over = false;
   const asks = new Map(), hidden = new Set(), started = new Promise((ok, no) => { ready = ok; readyNo = no; });
   started.catch(() => {});
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio',
@@ -43,7 +46,7 @@ function open({ bin, cwd, resume, model, effort, plan, extra, onEvent, onExit })
   const line = talk(bin, args, { cwd, env: extra?.env, onMessage, onExit: (code, err) => { over = true; readyNo(new Error(err || 'Claude Code skončil')); onExit(code, err); } });
   line.send({ type: 'control_request', request_id: 'init', request: { subtype: 'initialize' } });
   function onMessage(m) {
-    if (m.type === 'control_response') { if (m.response?.request_id === 'init') { if (m.response.subtype === 'success') ready(m.response.response || {}); else readyNo(new Error(m.response.error || 'inicializace selhala')); } return; }
+    if (m.type === 'control_response') { if (m.response?.request_id === 'init') { if (m.response.subtype === 'success') ready(m.response.response || {}); else readyNo(new Error(m.response.error || 'inicializace selhala')); } else if (/^effort/.test(m.response?.request_id || '')) tuned?.(m.response.subtype === 'success'); return; }
     if (m.type === 'control_request') {
       const r = m.request || {};
       if (r.subtype !== 'can_use_tool') return line.send({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: 'unsupported' } });
@@ -78,6 +81,8 @@ function open({ bin, cwd, resume, model, effort, plan, extra, onEvent, onExit })
       const i = await started; if (i.account && (i.account.apiKeySource || !i.account.subscriptionType)) throw Object.assign(new Error('api'), { api: true });
       line.send({ type: 'user', message: { role: 'user', content: images.length ? [...images.map((x) => ({ type: 'image', source: { type: 'base64', media_type: x.mime, data: x.data } })), { type: 'text', text }] : text }, parent_tool_use_id: null });
     },
+    /** Jiný effort bez nového spuštění (2.1.183 i 2.1.358 to umí, ověřeno 31. 12. 2026). false = spustit znovu. */
+    tune(level) { if (!level) return false; return new Promise((ok) => { const t = setTimeout(ok, 3000, false); tuned = (v) => { clearTimeout(t); tuned = null; ok(v); }; line.send({ type: 'control_request', request_id: 'effort' + ++req, request: { subtype: 'apply_flag_settings', settings: { effortLevel: level } } }); }); },
     steer() { return false; }, // zpráva poslaná během práce počká na konec tahu
     answer(key, yes, why) { const input = asks.get(key); if (!input) return; asks.delete(key); line.send({ type: 'control_response', response: { subtype: 'success', request_id: key, response: yes ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: why || 'The user declined this action.' } } }); },
     interrupt() { line.send({ type: 'control_request', request_id: 'stop' + ++req, request: { subtype: 'interrupt' } }); },
@@ -87,10 +92,22 @@ function open({ bin, cwd, resume, model, effort, plan, extra, onEvent, onExit })
 
 // starší verze: jméno „Sonnet“, popis „Sonnet 4.6 · …“; novější: jméno „Sonnet 5.6“, popis je jen věta
 const nameOf = (m) => [m.displayName, String(m.description || '').split(' · ')[0].trim()].find((s) => /\d/.test(s || '')) || m.displayName || m.value;
+// Starší modely program v seznamu neukazuje, celým jménem je ale spustí (`--model claude-opus-4-8`). Každý vyzkoušený 31. 12. 2026 na plánu
+// Pro; Sonnet 4.5 už neprošel. Starší Fable tu schválně není: podle plánu může čerpat placené kredity (docs/en/model-config).
+// [id, jméno, úrovně effortu, od které verze programu]
+const E5 = ['low', 'medium', 'high', 'xhigh', 'max'], E4 = ['low', 'medium', 'high', 'max'], OLDER = [
+  ['claude-opus-5-5', 'Opus 5.5', E5, '2.1.280'], ['claude-opus-5', 'Opus 5', E5, '2.1.219'], ['claude-opus-4-8', 'Opus 4.8', E5, '2.1.154'], ['claude-opus-4-7', 'Opus 4.7', E5, ''], ['claude-opus-4-6', 'Opus 4.6', E4, ''], ['claude-opus-4-5', 'Opus 4.5', [], ''],
+  ['claude-sonnet-5-5', 'Sonnet 5.5', E5, '2.1.284'], ['claude-sonnet-5', 'Sonnet 5', E5, '2.1.197'], ['claude-sonnet-4-6', 'Sonnet 4.6', E4, ''], ['claude-haiku-4-5', 'Haiku 4.5', [], ''],
+];
+const before = (v, min) => !!min && (!v || v.split('.').map(Number).reduce((r, n, i) => r || n - +min.split('.')[i], 0) < 0);
+/** K seznamu programu přidá starší modely, které v něm nejsou a program je umí. */
+function withOlder(list, version) { const have = new Set(list.map((m) => m.name)); return [...list, ...OLDER.filter(([, name, , min]) => !have.has(name) && !before(version, min)).map(([id, name, efforts]) => ({ id, name, efforts, context: 200000, image: true }))]; }
+
 /** Modely, které plán nabízí. Ptá se jen samotného programu, modelu nic neposílá. */
-async function models(bin, cwd) {
+async function models(bin, cwd, version) {
   let s; const got = await new Promise((ok) => { const t = setTimeout(() => ok(null), 20000); s = open({ bin, cwd, onEvent: () => {}, onExit: () => {} }); s.started.then((i) => { clearTimeout(t); ok(i); }, () => { clearTimeout(t); ok(null); }); }); s.close();
   if (!got) return null;
-  return (got.models || []).filter((m) => m.value !== 'default').map((m) => ({ id: m.value, name: nameOf(m), efforts: m.supportedEffortLevels || [], context: /\[1m\]/.test(m.value) ? 1000000 : 200000, image: true }));
+  const list = (got.models || []).filter((m) => m.value !== 'default').map((m) => ({ id: m.value, name: nameOf(m), efforts: m.supportedEffortLevels || [], context: /\[1m\]/.test(m.value) ? 1000000 : 200000, image: true }));
+  return list.length ? withOlder(list, version) : list;
 }
-module.exports = { id: 'claude', name: 'Claude Code', tool: 'claude_code', who: 'Claude', plans: 'Claude Pro, Max', install: 'https://code.claude.com/docs/en/setup', find, status, login, logout, update, terminal, hookFile, mcpFile, ARTIFACTS, models, open };
+module.exports = { id: 'claude', name: 'Claude Code', tool: 'claude_code', who: 'Claude', plans: 'Claude Pro, Max', install: 'https://code.claude.com/docs/en/setup', find, status, login, logout, update, terminal, hookFile, mcpFile, ARTIFACTS, FRESH, NEWEST, OLDER, withOlder, models, open };

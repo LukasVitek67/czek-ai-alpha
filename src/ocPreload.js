@@ -5,7 +5,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 // Preload běží v sandboxu (sandbox: true): require funguje jen pro 'electron', ne pro vlastní soubory. Dřív tu bylo
 // načítání ./pollCadence → „module not found“ a celý preload od 0.15.28 nefungoval (výběr složky, rozvržení,
-// panel Limity, přehrávač). Kopie src/pollCadence.js; shodu hlídá test/poll-cadence.js.
+// panel Limity). Kopie src/pollCadence.js; shodu hlídá test/poll-cadence.js.
 const ACTIVE_MS = 1000, IDLE_MS = 2500, HIDDEN_MS = 5000, LIMITS_MS = 8000;
 const activeCadence = (hidden, running) => (hidden ? { poll: false, delay: HIDDEN_MS } : { poll: true, delay: running ? ACTIVE_MS : IDLE_MS });
 const limitsCadence = (hidden) => ({ poll: !hidden, delay: LIMITS_MS });
@@ -302,6 +302,7 @@ function initActive() {
       box.after(pill);
     }
     const c = a.current?.[0];
+    const eff = (m) => (a.effort && m.providerName === a.effort.provider ? ` · effort ${a.effort.level}${a.effort.auto ? ' (auto)' : ''}` : '');
     const dot = el('span', 'dot');
     let text;
     if (c?.pending) {
@@ -310,11 +311,11 @@ function initActive() {
     } else if (c) {
       dot.dataset.s = 'live';
       const more = (a.current?.length || 0) > 1 ? ` · ${T('oc.mlRace', { n: a.current.length - 1 })}` : '';
-      text = `${T('oc.mlNow')}: ${c.model} · ${c.providerName} · ${Math.round((a.now - c.since) / 1000)} s${more}`;
+      text = `${T('oc.mlNow')}: ${c.model} · ${c.providerName}${eff(c)} · ${Math.round((a.now - c.since) / 1000)} s${more}`;
       pill.title = T('oc.now', { model: c.model }) + (c.tier ? T('oc.nowTier', { t: a.tierNames[c.tier] || c.tier }) : '');
     } else if (a.last) {
       if (!a.last.ok) dot.dataset.s = 'bad';
-      text = a.last.ok ? `${T('oc.mlLast')}: ${a.last.model} · ${a.last.providerName}` : T('oc.error', { e: a.last.error || '' });
+      text = a.last.ok ? `${T('oc.mlLast')}: ${a.last.model} · ${a.last.providerName}${eff(a.last)}` : T('oc.error', { e: a.last.error || '' });
       pill.title = a.last.ok ? T('oc.last', { model: a.last.model, s: (a.last.ms / 1000).toFixed(1) }) : (a.last.error || '');
       if (a.last.ok && a.last.quotaFallbackToMax) {
         text += ` · ${T('oc.quotaFallbackMax')}`;
@@ -438,81 +439,6 @@ function initNoModelsWatch() {
     ipcRenderer.send('oc:noModels');
   };
   onDom(check, 1000);
-}
-
-// ------------------------------------------------------------ Mini přehrávač v pravém panelu (u Kontextu)
-// Uživatel 14. 11.: okénko nad promptovacím polem vpravo, objeví se po každém spuštění, tři videa, přepínání,
-// zvuk zap/vyp (výchozí vypnutý). Od 10. 12. není nad promptem, ale dole v pravém panelu u Kontextu. YouTube v rámečku (youtube-nocookie), ovládání přes IFrame API (postMessage).
-const VIDEOS = [
-  { id: 'YAgJ9XugGBo', title: 'Spinning fish' },
-  { id: 'coaN2VBNgYA', title: 'chip' },
-  { id: 'mFZ7Rcx80X4', title: 'niche deep house' },
-];
-function initVideoDock() {
-  if (PREFS.videoDock === false) return;
-  let idx = 0;
-  let muted = true;
-  let hidden = false;
-  const W = 256;
-  const wrap = el('div');
-  wrap.setAttribute('data-czek-video', '');
-  wrap.style.cssText = `position:fixed;z-index:40;width:${W}px;border-radius:6px;overflow:hidden;background:#000;border:1px solid var(--border-weak-base,rgba(127,127,127,.3));box-shadow:0 6px 20px rgba(0,0,0,.35);display:none`;
-  const frame = document.createElement('iframe');
-  frame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
-  frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-  frame.setAttribute('title', 'video');
-  frame.style.cssText = `display:block;width:${W}px;height:${Math.round(W * 9 / 16)}px;border:0;background:#000`;
-  const bar = el('div');
-  bar.style.cssText = 'display:flex;align-items:center;gap:4px;padding:3px 6px;background:var(--background-base,#141414);font-size:12px;color:var(--text-weak,#aaa)';
-  const btn = (label, title, fn) => {
-    const b = el('button', null, label);
-    b.title = title;
-    b.style.cssText = 'background:transparent;border:0;color:inherit;cursor:pointer;padding:1px 5px;border-radius:6px;font-size:12px;line-height:18px';
-    b.onmouseenter = () => { b.style.background = 'rgba(127,127,127,.18)'; };
-    b.onmouseleave = () => { b.style.background = 'transparent'; };
-    b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); fn(); };
-    return b;
-  };
-  const name = el('span');
-  name.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center';
-  const src = () => `https://www.youtube-nocookie.com/embed/${VIDEOS[idx].id}?autoplay=1&mute=${muted ? 1 : 0}&loop=1&playlist=${VIDEOS[idx].id}&controls=0&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
-  const cmd = (func) => { try { frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); } catch {} };
-  const sound = btn('', '', () => { muted = !muted; cmd(muted ? 'mute' : 'unMute'); if (!muted) cmd('playVideo'); paint(); });
-  const paint = () => {
-    name.textContent = `${idx + 1}/${VIDEOS.length} · ${VIDEOS[idx].title}`;
-    sound.textContent = muted ? '🔇' : '🔊';
-    sound.title = muted ? T('oc.videoUnmute') : T('oc.videoMute');
-    wrap.dataset.idx = String(idx);
-    wrap.dataset.muted = muted ? '1' : '0';
-  };
-  const go = (d) => { idx = (idx + d + VIDEOS.length) % VIDEOS.length; frame.src = src(); paint(); };
-  bar.append(btn('◀', T('oc.videoPrev'), () => go(-1)), name, btn('▶', T('oc.videoNext'), () => go(1)), sound, btn('✕', T('oc.videoHide'), () => { hidden = true; frame.src = 'about:blank'; wrap.style.display = 'none'; const v = document.querySelector('#review-panel .scroll-view__viewport'); if (v) v.style.paddingBottom = ''; }));
-  wrap.append(frame, bar);
-  document.body.append(wrap);
-  // src až po „load“ okna: rámeček s adresou nastavenou dřív je součástí načítání stránky, takže když YouTube neodpovídá
-  // (školní síť zahazuje pakety, skryté okno), OpenCode „dokončí načtení“ až po ~5 min timeoutu a vše, co na to čeká
-  // (hlídač instance…), se zdrží (26. 11.: did-finish-load za 4 min 47 s, ERR_TIMED_OUT youtube-nocookie.com).
-  // Load media only when the context pane is actually visible.
-  paint();
-  // poloha: dole v pravém panelu na záložce Kontext; jinde (Recenze, zavřený panel) schované
-  const place = () => {
-    if (hidden) return;
-    const view = document.querySelector('#review-panel .scroll-view__viewport > div > div.grid')?.closest('.scroll-view__viewport');
-    const r = view?.getBoundingClientRect();
-    if (!r || r.width < 200 || r.height < 200 || r.right > window.innerWidth + 1) { wrap.style.display = 'none'; return; }
-    if (document.readyState === 'complete' && !document.hidden && !frame.hasAttribute('src')) frame.src = src();
-    const w = Math.min(Math.round(r.width) - 32, 420);
-    wrap.style.display = 'block';
-    wrap.style.width = `${w}px`;
-    frame.style.width = `${w}px`;
-    frame.style.height = `${Math.round(w * 9 / 16)}px`;
-    wrap.style.left = `${Math.round(r.left + (r.width - w) / 2)}px`;
-    wrap.style.top = `${Math.round(r.bottom - wrap.offsetHeight - 16)}px`;
-    // místo pod obsahem Kontextu, ať se dá doscrollovat nad video
-    view.style.paddingBottom = `${wrap.offsetHeight + 32}px`;
-  };
-  setInterval(place, 400);
-  window.addEventListener('resize', place);
 }
 
 // ------------------------------------------------------------ Rychlý přehled Využití v panelu Kontext
@@ -2502,9 +2428,9 @@ const BLANK_CSS = `[data-czek-blank]{position:fixed;inset:0;z-index:60;display:g
 function initBlankWatch() {
   const start = Date.now();
   let card = null; let auto = false; let busy = false;
-  // obsah OpenCode bez vlastních prvků czek-ai (tento stav, přehrávač, lišty) – jinak by se stav sám „vyplnil“ a blikal
+  // obsah OpenCode bez vlastních prvků czek-ai (tento stav, lišty) – jinak by se stav sám „vyplnil“ a blikal
   // noscript: jeho text („You need to enable JavaScript…“) innerText vrací, i když se nekreslí → prázdná stránka by nebyla prázdná
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-workspace],[data-czek-ctx-usage],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-workspace],[data-czek-ctx-usage],dialog[data-czek-cpe]';
   const empty = () => {
     const b = document.body;
     if (!b) return true;
@@ -2766,7 +2692,7 @@ function initActivities() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initNoModelsWatch, initContextUsage, initVideoDock, initUpgradeBar, initBrainstormCard, initResultBar, initAgentNames, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initNoModelsWatch, initContextUsage, initUpgradeBar, initBrainstormCard, initResultBar, initAgentNames, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

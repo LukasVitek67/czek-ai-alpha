@@ -312,15 +312,14 @@ const state = () => ev(`(() => {
     const out = path.join(root, 'docs', 'research', '2026-11-26-presets');
     fs.mkdirSync(out, { recursive: true });
     await cdp.shot(CDP, OC, path.join(out, 'app-presets.png')).catch((e) => console.log('snímek nevyšel:', e.message));
-    // regrese 26. 11.: iframe videa (YouTube) se src nastaveným před „load“ zdržel načtení okna OpenCode o ~5 min
+    // cizí rámeček nastavený před „load“ jednou zdržel načtení okna OpenCode o ~5 min (26. 11.)
     const lg = readLog();
     const at = (re) => { const m = re.exec(lg); return m ? Date.parse(m[1]) : null; };
     const ready = at(/^(\S+) \[opencode\] dom-ready http:\/\/127\.0\.0\.1:\d+\//m);
     const fin = at(/^(\S+) \[opencode\] did-finish-load http:\/\/127\.0\.0\.1:\d+\//m);
     console.log('okno OpenCode: load', ready && fin ? `${fin - ready} ms po dom-ready` : 'neměřeno');
-    if (ready && fin) assert.ok(fin - ready < 60000, 'video (iframe) nezdržuje načtení okna OpenCode');
-    const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|console\((3|error)\)|TypeError|ReferenceError/i.test(l))
-      .filter((l) => !/Permissions policy violation: compute-pressure/.test(l)); // hlásí vložený přehrávač YouTube (cizí stránka) po odeslání zprávy
+    if (ready && fin) assert.ok(fin - ready < 60000, 'nic nezdržuje načtení okna OpenCode');
+    const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|console\((3|error)\)|TypeError|ReferenceError/i.test(l));
     console.log('chyby v logu:', errs.length); for (const e of errs.slice(0, 8)) console.log('  ', e.slice(0, 300));
     assert.deepStrictEqual(errs, [], 'žádné chyby v logu');
     console.log('app-presets OK');

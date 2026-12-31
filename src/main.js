@@ -387,6 +387,7 @@ function loadSettings() {
   // Vždy používat moderní czek-ai rozložení s chaty vlevo (původní přepínač uživatele odřízl od nastavení).
   s.ocClassicLayout = true;
   if (s.ocLook === 'opencode') delete s.ocLook;
+  delete s.videoDock;
   settings = require('./providers').renameChosen(s);
   lastOmniSettingsSig = omniSettingsSig(settings);
   I18N.setLang(s.lang);
@@ -1220,7 +1221,7 @@ let ocHealthySince = 0; // kdy stránka naposledy poprvé objevila obsah v kuse 
 const OC_TEXT_PROBE_JS = `(() => {
   const b = document.body;
   if (!b) return 0;
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-workspace],[data-czek-ctx-usage],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-workspace],[data-czek-ctx-usage],dialog[data-czek-cpe]';
   const vis = (e) => (typeof e.checkVisibility === 'function' ? e.checkVisibility({ checkVisibilityCSS: true }) : !!e.getClientRects().length);
   const pb = document.querySelector('[data-component="prompt-input"], [aria-label="Prompt"], form [contenteditable="true"]');
   if (pb && vis(pb)) return 1;
@@ -2596,15 +2597,6 @@ function installOcPatch() {
   ocPatchInstalled = true;
   const ses = session.fromPartition(OC_PARTITION); // jen okno OpenCode, ostatní okna se nedotkne
   ses.setPermissionCheckHandler((_wc, perm) => perm !== 'notifications'); // konec práce hlásí appka sama (doneNotice)
-  // Mini přehrávač: YouTube odmítá vložené video, když stránka rodiče je místní adresa (http://127.0.0.1) –
-  // chyba 153 / „This video is unavailable“ (ověřeno 14. 11. i v běžném Chromiu; na https stránce hraje).
-  // Jen u požadavků na domény YouTube se místní referrer nahradí https adresou přehrávače.
-  ses.webRequest.onBeforeSendHeaders({ urls: ['https://*.youtube-nocookie.com/*', 'https://*.youtube.com/*'] }, (d, cb) => {
-    const h = d.requestHeaders;
-    const ref = h.Referer || h.referer || '';
-    if (!ref || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(ref)) { delete h.referer; h.Referer = 'https://www.youtube-nocookie.com/'; }
-    cb({ requestHeaders: h });
-  });
   ses.protocol.handle('http', async (req) => {
     if (nextPty && req.method === 'POST' && req.url.startsWith(ocOrigin()) && new URL(req.url).pathname === '/pty') {
       const { spec, until } = nextPty; nextPty = null;
@@ -2613,12 +2605,11 @@ function installOcPatch() {
     const dir = req.url.startsWith(ocOrigin()) ? requestDir(req) : null;
     if (dir && !(await folderTrust.check(dir))) return new Response(JSON.stringify({ name: 'UnknownError', data: { message: I18N.t('oc.trustDenied') } }), { status: 403, headers: { 'content-type': 'application/json' } });
     const res = await require('./ocFetch').ocFetch(ses, req);
-    // mini přehrávač nad promptem (ocPreload.initVideoDock): rámeček YouTube; plátno (FigCraft v panelu): server plátna
+    // plátno (FigCraft v panelu) běží na vlastním serveru, stránka ho smí vložit
     const csp = res.headers.get('content-security-policy');
-    if (csp && req.url.startsWith(ocOrigin()) && !/frame-src/i.test(csp)) {
+    if (csp && designCanvas?.server?.port && req.url.startsWith(ocOrigin()) && !/frame-src/i.test(csp)) {
       const headers = new Headers(res.headers);
-      const canvas = designCanvas?.server?.port ? ` http://127.0.0.1:${designCanvas.server.port}` : '';
-      headers.set('content-security-policy', csp + '; frame-src https://www.youtube-nocookie.com https://www.youtube.com' + canvas);
+      headers.set('content-security-policy', `${csp}; frame-src http://127.0.0.1:${designCanvas.server.port}`);
       headers.delete('content-length');
       headers.delete('content-encoding');
       return new Response(await res.arrayBuffer(), { status: res.status, headers });
@@ -2706,7 +2697,6 @@ ipcMain.on('oc:prefs', (e) => {
       threads: threadActivity.snapshot(),
       autoRe: require('./guard/task-kind.cjs').internal.source, // zprávy, které agentovi posílá czek-guard (initAutoMessages)
       bypassPermissionNotices: bypassPermissionNotices(),
-      videoDock: settings.videoDock !== false,
       lang: I18N.lang,
       locale: I18N.locale(),
       strings,
@@ -3235,7 +3225,6 @@ ipcMain.handle('settings:set', (_e, patch) => {
     if (ocWin && !ocWin.isDestroyed()) { ocWin.setMenu(opencodeMenu()); ocWin.webContents.reload(); } // menu i panel v OpenCode
     setTimeout(() => refreshOpencodeModels().catch(() => {}), 0); // názvy tierlistů v nabídce modelů OpenCode (restart až v klidu)
   }
-  if ('videoDock' in p) { settings.videoDock = p.videoDock !== false; logLine('[video]', settings.videoDock ? 'mini přehrávač zapnutý' : 'vypnutý'); }
   if ('ocAutoAllow' in p) { settings.ocAutoAllow = p.ocAutoAllow === true; logLine('[povolit vše]', settings.ocAutoAllow ? 'ZAPNUTO' : 'vypnuto'); }
   if ('ocFullAuto' in p && !!p.ocFullAuto !== !!settings.ocFullAuto) {
     settings.ocFullAuto = p.ocFullAuto === true;
@@ -3404,7 +3393,7 @@ function activeInfo(sid) {
   if (sid !== undefined) {
     const view = chatModels.read(sid, monitor.sessions.get(sid), raceProxy?.active() || [], a);
     const setup = earlyOpened && omniInstall.running ? I18N.t('oc.setupRun', { pct: omniInstall.pct || 1 }) : '';
-    return { ...view, setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
+    return { ...view, effort: agents?.effortOf?.(sid) || null, setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
   }
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
@@ -4155,7 +4144,7 @@ async function diagData(sessionId) {
     models: { usable: (models.models || []).filter((m) => m.usable).length, total: (models.models || []).length },
     cooling: [...registry.cooldown.entries()].filter(([, v]) => v.until > Date.now()).map(([k, v]) => ({ key: k, until: v.until, reason: v.reason })),
     version: VERSION, electron: process.versions.electron, node: process.versions.node, platform: `${process.platform} ${require('os').release()}`,
-    settings: { router: settings.router, lang: settings.lang, ocFullAuto: !!settings.ocFullAuto, ocAutoAllow: !!settings.ocAutoAllow, videoDock: settings.videoDock !== false, ocOnlyTiers: settings.ocOnlyTiers !== false, ocProviders: settings.ocProviders !== false, showUnfiltered: !!settings.showUnfiltered, preferFamilies: settings.preferFamilies, proxyPort: settings.proxyPort, model: settings.model },
+    settings: { router: settings.router, lang: settings.lang, ocFullAuto: !!settings.ocFullAuto, ocAutoAllow: !!settings.ocAutoAllow, ocOnlyTiers: settings.ocOnlyTiers !== false, ocProviders: settings.ocProviders !== false, showUnfiltered: !!settings.showUnfiltered, preferFamilies: settings.preferFamilies, proxyPort: settings.proxyPort, model: settings.model },
   };
   return {
     at: Date.now(), health, stats, requests: records.slice(-200).reverse(), omniAttempts, providers: provStatus,

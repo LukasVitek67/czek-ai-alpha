@@ -1,5 +1,5 @@
 'use strict';
-// CELÁ appka: levý panel (pořadí záložek, plus, jméno a fotka profilu) a video v pravém panelu u Kontextu.
+// CELÁ appka: levý panel (pořadí záložek, plus, jméno a fotka profilu).
 //   OPENCODE_BIN=<opencode> node test/app-sidebar.js
 const assert = require('assert');
 const fs = require('fs');
@@ -49,17 +49,7 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
     await fetch(`http://${OC}/session/${made.id}/message?directory=${encodeURIComponent(project)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ noReply: true, parts: [{ type: 'text', text: 'ahoj' }] }) });
     await ev(`location.href = '/${Buffer.from(project).toString('base64url')}/session/${made.id}'; 1`);
     await wait(3000);
-    let where = null;
-    for (let i = 0; i < 30 && !where; i++) {
-      await ev(`(() => { if (document.querySelector('#review-panel .scroll-view__viewport > div > div.grid')) return; const c = [...document.querySelectorAll('button,[role=tab]')].find((b) => /^\\s*(Context|Kontext)\\s*$/i.test(b.innerText) || /(con|kon)text/i.test(b.getAttribute('aria-label') || '')); c?.click(); })()`).catch(() => {});
-      await wait(1500);
-      where = await ev(`(() => { const v = document.querySelector('[data-czek-video]'); const p = document.getElementById('review-panel'); if (!v || !p || getComputedStyle(v).display === 'none') return null; const a = v.getBoundingClientRect(), b = p.getBoundingClientRect(); return { video: [a.left, a.top, a.right, a.bottom].map(Math.round), panel: [b.left, b.top, b.right, b.bottom].map(Math.round) }; })()`).catch(() => null);
-    }
     await cdp.shot(CDP, OC, path.join(shots, 'sidebar.png')).catch(() => {});
-    if (!where) console.log('stránka:', await ev(`JSON.stringify({ panel: !!document.getElementById('review-panel'), buttons: [...document.querySelectorAll('button[aria-label]')].map((b) => b.getAttribute('aria-label')) })`));
-    assert.ok(where, 'video je vidět v pravém panelu');
-    console.log('video:', JSON.stringify(where));
-    assert.ok(where.video[0] >= where.panel[0] && where.video[2] <= where.panel[2] && where.video[3] <= where.panel[3], 'video leží uvnitř pravého panelu');
     // otevřít levý panel a vyfotit
     // v okně užším než 1024 px (i zvětšení Windows 150 %) otevírá totéž tlačítko mobilní podobu panelu
     const OPEN = `[...document.querySelectorAll('[data-component="sidebar-nav-desktop"][data-czek-open], [data-component="sidebar-nav-mobile"][data-czek-open]')].some((n) => { const r = n.getBoundingClientRect(); return r.width > 150 && r.left >= 0 && getComputedStyle(n).visibility !== 'hidden'; })`;

@@ -63,7 +63,7 @@ function page(en) {
     for (const g of out.values()) {
       if (g.id === 'czek') continue; const best = new Map(); // z každé řady nejnovější, starší až po rozbalení
       for (const m of g.main) { const n = nameOf(m).name, f = family(n), h = best.get(f); if (!h || version(n) > version(nameOf(h).name)) best.set(f, m); }
-      const main = g.main.filter((m) => best.get(family(nameOf(m).name)) === m || same(m, now)); if (main.length < g.main.length) { g.more = g.main.filter((m) => !main.includes(m)); g.main = main; }
+      const main = g.main.filter((m) => best.get(family(nameOf(m).name)) === m || same(m, now)); if (main.length < g.main.length) { const rows = [...best.keys()], fam = (m) => rows.indexOf(family(nameOf(m).name)); g.more = g.main.filter((m) => !main.includes(m)).sort((a, b) => fam(a) - fam(b) || version(nameOf(b).name) - version(nameOf(a).name)); g.main = main; }
     }
     return [...out.values()];
   }
@@ -75,7 +75,7 @@ function page(en) {
   const ask = (op, arg) => new Promise((ok) => { const n = 'models-' + ++seq; waiting.set(n, ok); postMessage({ czekReq: { n, op, arg } }, location.origin); });
   const settings = (p) => { close(false); window.__czekOpenSettings?.(p); };
   function close(focus = true) { if (!root) return false; root.remove(); root = null; anchor?.setAttribute('aria-expanded', 'false'); if (focus) (document.querySelector('form [contenteditable=true], [data-component="prompt-input"]') || anchor)?.focus(); return true; }
-  const LEVEL = { default: L('Default', 'Výchozí'), none: L('Off', 'Vypnuto'), minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' }, levelName = (v) => LEVEL[v] || v[0].toUpperCase() + v.slice(1);
+  const LEVEL = { default: 'Auto', none: L('Off', 'Vypnuto'), minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' }, levelName = (v) => LEVEL[v] || v[0].toUpperCase() + v.slice(1);
   const bars = (i, n) => el('i', { 'data-bars': true, 'aria-hidden': 'true' }, Array.from({ length: n }, (_x, k) => el('b', { 'data-on': k <= i, style: `height:${Math.round(5 + (8 * k) / Math.max(1, n - 1))}px` })));
   function pick(m, done) { const s = sel(); if (!s) return; s.set({ providerID: m.provider.id, modelID: m.id }, { recent: true }); if (done || !Object.keys(m.variants || {}).length) close(); else draw(); }
   const hit = (m) => { const q = plainText(query), n = nameOf(m), t = tierOf(m); return q.split(/\s+/).every((w) => plainText([n.name, n.title, m.id, t?.[1], t?.[2], groupOf(m).name].join(' ')).includes(w)); }, plainText = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -88,6 +88,12 @@ function page(en) {
   }
   function mark(i, scroll) { active = Math.max(0, Math.min(rows.length - 1, i)); root?.querySelectorAll('[data-i]').forEach((e) => e.toggleAttribute('data-active', Number(e.dataset.i) === active)); const e = root?.querySelector(`[data-i="${active}"]`); root?.querySelector('input')?.setAttribute('aria-activedescendant', e?.id || ''); if (scroll) e?.scrollIntoView({ block: 'nearest' }); }
   const planOf = (g) => plans?.find((p) => p.id === g.plan);
+  // starší program nové modely nezná (src/agents/claude.js FRESH) → aktualizace rovnou odsud
+  function outdated(g) {
+    const p = planOf(g), busy = p?.job?.kind === 'update'; if (!p?.oldModels && !busy) return null;
+    return el('div', { 'data-old': true, role: 'status' }, el('p', {}, busy ? L(`Updating ${p.name}…`, `Aktualizuji ${p.name}…`) : p.failed ? L('The update failed: ', 'Aktualizace selhala: ') + p.failed : L(`${p.oldModels} need a newer ${p.name}. You have ${p.version}.`, `${p.oldModels} umí až novější ${p.name}. Máš ${p.version}.`)),
+      !busy && action(L('Update', 'Aktualizovat'), async () => { p.job = { kind: 'update' }; draw(); let r = await ask('agentUpdate', g.plan); while (r?.list && root) { plans = r.list; draw(); if (!planOf(g)?.job) break; await new Promise((ok) => setTimeout(ok, 1500)); r = await ask('agents'); } }));
+  }
   function connect(g) {
     const p = planOf(g), off = p?.state === 'in' && !p.on, wait = p?.on && p.state === 'in';
     const say = !plans ? L('Checking your account…', 'Zjišťuji stav účtu…') : wait ? L('Turned on. Models are loading…', 'Zapnuto. Modely se načítají…') : off ? L(`Signed in${p.plan ? ' with ' + p.plan : ''}, but turned off here.`, `Přihlášeno${p.plan ? ' (' + p.plan + ')' : ''}, jen je tady vypnuté.`) : L(`Use the ${g.name} plan you already pay for.`, `Použij předplatné ${g.name}, které už platíš.`);
@@ -108,12 +114,13 @@ function page(en) {
         if (more) kids.push(el('div', { 'data-sep': true, role: 'presentation' }, g.id === 'czek' ? L('Individual models', 'Jednotlivé modely') : L('Older models', 'Starší modely')), ...g.more.map((m) => row(m, g, now)));
         const sw = action([el('span', {}, g.id === 'czek' ? L('Advanced view', 'Podrobný výběr') : L('Older models', 'Starší modely')), el('i', { 'data-knob': true })], () => { setMore(g.id, !more); draw(); const sep = root.querySelector('[data-sep]'); if (!more && sep) { mark(g.main.length); sep.scrollIntoView({ block: 'start' }); } else mark(0); }, { role: 'switch', 'aria-checked': String(more), 'data-more': true }); foot.append(sw);
       }
+      const old = g.plan && outdated(g); if (old) kids.push(old);
       if (g.id === 'czek' && more) foot.append(action(L('Manage', 'Spravovat'), () => settings('models')));
     }
     foot.hidden = !foot.childNodes.length; list.replaceChildren(...kids);
     // effort vybraného modelu; tiery ho nemají, tak sloupec není
     const lv = !query && now && groupOf(now).id === at ? s.variant.list() : [], cur = s?.variant.current() ?? 'default'; side.hidden = !lv.length;
-    side.replaceChildren(...(lv.length ? [el('h3', { id: 'czek-eff' }, 'Effort'), el('div', { role: 'radiogroup', 'aria-labelledby': 'czek-eff' }, ['default', ...lv].map((v) => action([bars(v === 'default' ? -1 : lv.indexOf(v), lv.length), el('span', {}, levelName(v)), v === cur && ICON.check()], () => { sel()?.variant.set(v === 'default' ? undefined : v); close(); }, { role: 'radio', 'aria-checked': String(v === cur), 'data-level': v, tabindex: v === cur ? '0' : '-1' })))] : []));
+    side.replaceChildren(...(lv.length ? [el('h3', { id: 'czek-eff' }, 'Effort'), el('div', { role: 'radiogroup', 'aria-labelledby': 'czek-eff' }, ['default', ...lv].map((v) => action([v !== 'default' && bars(lv.indexOf(v), lv.length), el('span', {}, levelName(v)), v === cur && ICON.check()], () => { sel()?.variant.set(v === 'default' ? undefined : v); close(); }, { role: 'radio', 'aria-checked': String(v === cur), 'data-level': v, title: v === 'default' ? L('Picks the effort by the task. Opus 5 and newer always gets Medium.', 'Zvolí effort podle úkolu. Opus 5 a novější má vždy Medium.') : null, tabindex: v === cur ? '0' : '-1' })))] : []));
     mark(active);
   }
   function place() {
@@ -127,7 +134,7 @@ function page(en) {
     root = el('div', { 'data-czek-models': true, role: 'dialog', 'aria-label': L('Choose a model', 'Vybrat model') }, el('div', { 'data-rail': true, role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': L('Services', 'Služby') }), el('div', { 'data-body': true }, el('label', { 'data-find': true }, ICON.search(), input), el('div', { role: 'listbox', id: 'czek-mlist', 'aria-label': L('Models', 'Modely') }), el('footer')), el('div', { 'data-effort': true, hidden: true }));
     input.addEventListener('input', () => { query = input.value.trim(); active = 0; draw(); }); root.addEventListener('keydown', onKey); document.body.append(root); anchor.setAttribute('aria-expanded', 'true'); draw(); mark(Math.max(0, rows.findIndex((r) => same(r.m, now))), true); place(); input.focus();
     if (!order) ask('tiers').then((r) => { if (!Array.isArray(r?.united)) return; const map = (l) => new Map((l || []).map((x, i) => [x, i])); order = { united: map(r.united), native: map(r.native) }; if (root) draw(); });
-    ask('agents').then((r) => { if (r?.list) { plans = r.list; if (root && !query && !groups().find((x) => x.id === at)?.main.length) draw(); } }); return true;
+    ask('agents').then((r) => { if (r?.list) { plans = r.list; if (root && !query && (!groups().find((x) => x.id === at)?.main.length || plans.some((p) => p.oldModels || p.job))) draw(); } }); return true;
   }
   function onKey(e) {
     if (e.isComposing) return; const input = root.querySelector('input'), stop = () => { e.preventDefault(); e.stopPropagation(); }, in_ = (q) => e.target.closest?.(q), move = (q, d) => { const l = [...root.querySelectorAll(q)], i = l.indexOf(document.activeElement); l[(i + d + l.length) % l.length]?.focus(); };
@@ -141,7 +148,7 @@ function page(en) {
   function face() {
     const s = sel(), m = s?.current(); if (!m) return;
     for (const b of document.querySelectorAll('[data-action="prompt-model"]')) {
-      const t = tierOf(m), n = nameOf(m), v = s.variant.list().length ? s.variant.current() : null, g = groupOf(m), k = [keyOf(m), t?.[1] || n.name, v].join('|'); let f = b.querySelector(':scope > [data-czek-face]'); if (f?.dataset.k === k) continue;
+      const t = tierOf(m), n = nameOf(m), v = s.variant.list().length ? s.variant.current() || 'default' : null, g = groupOf(m), k = [keyOf(m), t?.[1] || n.name, v].join('|'); let f = b.querySelector(':scope > [data-czek-face]'); if (f?.dataset.k === k) continue;
       const fresh = el('span', { 'data-czek-face': true, 'data-k': k }, iconOf(g), el('span', { 'data-name': true }, t ? t[1] : n.name), v && el('small', {}, levelName(v)), ICON.down()); if (f) f.replaceWith(fresh); else b.append(fresh); b.setAttribute('data-czek-faced', ''); b.closest('[data-component="prompt-model-control"]')?.setAttribute('data-czek-faced-in', ''); b.title = [g.name, t ? t[1] + ' · ' + t[2] : n.name, v && 'Effort: ' + levelName(v)].filter(Boolean).join(' · ');
     }
   }
@@ -191,6 +198,7 @@ const MODELS_CSS = `
 [data-czek-models] [data-effort] { flex: 0 0 160px; padding: 6px; overflow-y: auto; border-left: 1px solid var(--v2-border-border-muted, var(--border-weak-base)); } [data-czek-models] h3 { margin: 0; padding: 7px 10px 9px; color: var(--text-weak); font-size: 12px; font-weight: 500; line-height: 18px; }
 [data-czek-models] [data-level] { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border-radius: 7px; text-align: left; } [data-czek-models] [data-level] > span { flex: 1; } [data-czek-models] [data-level]:hover { background: var(--surface-base-hover); color: var(--text-strong); } [data-czek-models] [data-level][aria-checked="true"] { background: var(--surface-base-active); color: var(--text-strong); font-weight: 550; } [data-czek-models] [data-level] svg { width: 15px; height: 15px; color: var(--czek-accent-strong); }
 [data-czek-models] [data-bars] { display: flex; align-items: flex-end; gap: 2px; height: 13px; } [data-czek-models] [data-bars] b { width: 3px; border-radius: 1px; background: var(--border-strong-base); } [data-czek-models] [data-bars] b[data-on] { background: var(--text-strong); }
+[data-czek-models] [data-old] { display: flex; align-items: center; gap: 12px; margin: 8px 4px 4px; padding: 10px 6px 4px; border-top: 1px solid var(--v2-border-border-muted, var(--border-weak-base)); } [data-czek-models] [data-old] p { flex: 1; margin: 0; color: var(--text-weak); font-size: 12px; line-height: 17px; } [data-czek-models] [data-old] button { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--border-base, var(--border-weak-base)); border-radius: 7px; color: var(--text-strong); font-weight: 500; } [data-czek-models] [data-old] button:hover { background: var(--surface-base-hover); }
 [data-czek-models] [data-connect] { display: grid; justify-items: center; gap: 8px; padding: 44px 24px 0; text-align: center; } [data-czek-models] [data-connect] > svg { width: 32px; height: 32px; } [data-czek-models] [data-connect] p { max-width: 230px; margin: 0; } [data-czek-models] [data-main] { height: 34px; margin-top: 6px; padding: 0 16px; border-radius: 7px; background: var(--czek-accent-strong); color: var(--czek-on-accent, #1b1c1e); font-weight: 600; }
 @media (max-width: 580px) { [data-czek-models]:has([data-effort]:not([hidden])) { width: calc(100vw - 16px); } [data-czek-models] [data-effort] { flex-basis: 128px; } }
 `;

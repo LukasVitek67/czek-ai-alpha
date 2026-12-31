@@ -91,7 +91,9 @@ function installQueue({ el, tx, here }) {
     const box = field?.closest('form')?.parentElement;
     if (!box || !state || (!state.busy && !state.ids.length)) { bar.remove(); return; }
     const dock = document.querySelector('[data-component="session-followup-dock"]');
-    const anchor = dock || box;
+    // Pevné pořadí shora: připomínka nastavení, fronta, zařazené zprávy, výsledek práce, pole. Dokud se fronta i výsledek stavěly „hned nad
+    // pole“, vyměňovaly si místo dokola (31. 12. 2026).
+    const result = box.previousElementSibling?.matches('[data-czek-result]') ? box.previousElementSibling : null, anchor = dock || result || box;
     if (bar.nextElementSibling !== anchor) anchor.before(bar);
     const queue = root.dataset.czekFollowup === 'queue';
     mode.setAttribute('aria-pressed', String(queue));

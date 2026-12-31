@@ -188,7 +188,8 @@ function page(en) {
         btn('×', async () => { muted = true; place(); await ask('setupLater'); }, { 'data-remind-hide': true, title: L('Hide until the next start', 'Skrýt do dalšího spuštění'), 'aria-label': L('Hide until the next start', 'Skrýt do dalšího spuštění') }));
       old?.remove();
     }
-    const target = document.querySelector('[data-czek-result]') || box; // řádek s výsledkem práce zůstává těsně u pole
+    const above = (s) => { const e = document.querySelector(s); return e?.parentElement === box.parentElement ? e : null; }; // fronta a výsledek práce zůstávají blíž u pole (pořadí v src/ocQueue.js)
+    const target = above('[data-czek-workspace="queue"]') || above('[data-component="session-followup-dock"]') || above('[data-czek-result]') || box;
     if (bar.nextElementSibling !== target) target.before(bar);
   }
   let asked = 0; // platí jen poslední vyžádaná odpověď

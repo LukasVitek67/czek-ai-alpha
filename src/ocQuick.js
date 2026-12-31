@@ -38,7 +38,7 @@ function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href,
     if (chat) add(pinned.has(chat.id) ? tx('Unpin chat', 'Odepnout chat') : tx('Pin chat', 'Připnout chat'), () => pin(chat.id));
     if (current.id) add(tx('Find in this chat', 'Hledat v tomto chatu'), () => review.open('history'), 'Ctrl F');
     if (current.dir) add(tx('Review changes', 'Zkontrolovat změny'), () => review.open('diff'), 'Ctrl Alt R');
-    if (trees && current.dir) add(trees.title + ' · worktree', trees.show);
+    if (trees && tools && current.dir) add(trees.title + ' · worktree', () => tools.open('git', { page: 'trees' }));
     if (tools && current.dir) tools.commands(add);
     if (window.__czekOpenHelp) { add(tx('Help', 'Nápověda'), () => window.__czekOpenHelp(), 'F1'); add(tx('Help chat', 'Zeptat se nápovědy'), () => window.__czekOpenHelp('ask')); }
     if (window.__czekOpenSettings) {

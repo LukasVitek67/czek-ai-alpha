@@ -1,4 +1,5 @@
 import { inspectPage } from './render-check.mjs';
+import effortRules from './effort.cjs';
 import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
 // Pozor: OpenCode zavolá KAŽDÝ export souboru pluginu jako plugin → tady smí být jen jeden export.
@@ -251,6 +252,7 @@ export const CzekGuard = async (ctx, options) => {
     }, ZEN_WATCHDOG_MS);
     w.timer.unref?.();
   };
+  const { autoEffort } = effortRules, autoLevel = new Map(); // sessionID → { text, model, level } pro effort „Auto“
   const nativeRoute = new Map(); // sessionID → native model and the tier selected by the user
   const zenFail = new Map(); // sessionID → důvod selhání Zen (při nečinnosti relace → pokračování na tieru Max)
   const zenAborted = new Set(); // relace, kde opakování na Zen zastavil guard (ne uživatel)
@@ -569,6 +571,11 @@ export const CzekGuard = async (ctx, options) => {
     },
     'chat.params': async (input, output) => {
       if (gate.keep(input?.sessionID, input?.message)) glog('toolgate-keep', `relace ${input.sessionID}: zpráva bez seznamu nástrojů (zkrácená historie) → doplněn`, { session: input.sessionID });
+      const auto = autoLevel.get(input?.sessionID), can = input?.model?.variants;
+      if (auto && can && output?.options && auto.model === input.model.id && !input.message?.model?.variant && !['title', 'summary', 'compaction'].includes(input.agent)) {
+        if (auto.level === undefined) { auto.level = autoEffort({ text: auto.text, name: `${input.model.name || ''} ${input.model.id}`, levels: Object.keys(can).filter((k) => !can[k]?.disabled), plan: auto.plan, before: auto.before }); glog('auto-effort', `relace ${input.sessionID}: ${input.model.id} → ${auto.level || 'bez změny'}`, { session: input.sessionID, model: input.model.id, level: auto.level }); }
+        if (auto.level) Object.assign(output.options, can[auto.level]);
+      }
       if (!effort || effort === 'off' || !output?.options) return;
       if (input?.model?.providerID !== 'opencode-omniroute' || input?.agent === 'title') return;
       if (output.options.reasoningEffort == null) output.options.reasoningEffort = effort;
@@ -626,6 +633,11 @@ export const CzekGuard = async (ctx, options) => {
             lastModel.set(input.sessionID, { ...native, agent: input.agent });
             glog('zen-tier', `relace ${input.sessionID}: ${selected.modelID} → ${native.modelID}`, { session: input.sessionID, tier: selected.modelID, model: native.modelID });
           }
+        }
+        // effort „Auto“: model si uživatel vybral sám a úroveň nechal na nás; tiery a programy s předplatným si ho řídí jinde
+        if (said && !ownText && opts.autoEffort !== false) {
+          const m = output?.message?.model, own = m && !m.variant && !nativeRoute.has(input.sessionID) && !/^(?:opencode-omniroute|zdarma|czek-local|agent-.*)$/.test(m.providerID);
+          if (own) { autoLevel.set(input.sessionID, { text: said, model: m.modelID, plan: input.agent === 'plan', before: autoLevel.get(input.sessionID)?.level }); if (autoLevel.size > 200) autoLevel.delete(autoLevel.keys().next().value); } else autoLevel.delete(input.sessionID);
         }
         if (said && !ownText) {
           const action = continuing ? !!askOf.get(input.sessionID)?.action : isAction(said) || repeatedComplaint(said); // „stále to nejde“ je taky úkol

@@ -37,7 +37,7 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     // dialog oprávnění OpenCode: úprava souboru a příkaz
     const allow = `[...document.querySelectorAll('button')].find(b=>/^(?:Povolit jednou|Allow once)$/i.test(b.innerText.trim()))`; let asked = 0;
     for (const t = Date.now(); Date.now() - t < 60000 && !/soubor je na místě/.test(await ev('document.body.innerText').catch(() => '')); await wait(300)) if (await ev(`!!${allow}`).catch(() => false)) { if (!asked) await shot('opravneni'); asked++; await ev(click(allow)); await wait(700); }
-    await until(`/soubor je na místě/.test(document.body.innerText)`, 'odpověď programu', 5); await until(`/GPT-6\\.3 Astra · Codex/.test(document.body.innerText)`, 'kdo odpověděl', 15); await shot('chat');
+    await until(`/soubor je na místě/.test(document.body.innerText)`, 'odpověď programu', 5); await until(`/GPT-6\\.3 Astra · Codex/.test(document.body.innerText)`, 'kdo odpověděl', 15); await until(`/GPT-6\\.3 Astra · Codex · effort low \\(auto\\)/.test(document.querySelector('[data-zdarma-active]')?.innerText||'')`, 'skutečný effort v řádku pod chatem', 15); await shot('chat');
     const log = fs.readFileSync(flog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)); assert.strictEqual(log.filter((l) => l.text).length, 1, 'jedna zpráva, žádné naše výzvy'); assert.strictEqual(log.find((l) => l.text).text, 'udělej práci'); assert.ok(!log.some((l) => l.who === 'claude' && l.text), 'program s placeným API nic nedostal');
     assert.ok(fs.existsSync(path.join(log.find((l) => l.text).cwd, 'nový soubor.txt')), 'soubor ve složce projektu'); const set = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8')); assert.ok(set.agents.codex.on && !set.agents.claude?.on);
     console.log(`app-agents OK (zapnuté v Připojení, v nabídce modelů, dotazů na oprávnění: ${asked}, Využití ukazuje zbytek plánu)`);
@@ -50,11 +50,18 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     const items = `document.querySelectorAll('[data-cw-actions]')`;
     const queueLog = () => fs.readFileSync(flog, 'utf8').trim().split('\n').map(l => JSON.parse(l))
       .filter(x => x.text?.startsWith('FIFO ') || x.steer).map(x => x.steer || x.text);
+    const composer0 = `document.querySelector('[data-component="prompt-input"]')`;
     await send('FIFO start');
     await until(`document.body.innerText.includes('FIFO ready') && !!document.querySelector('[data-cw-mode]')`, 'active queue');
     await ev(`document.querySelector('[data-cw-mode]').click()`);
     assert.equal(await ev('localStorage.getItem("czek.followup")'), 'steer');
     await ev(`document.querySelector('[data-cw-mode]').click()`);
+    // řádek s výsledkem práce (ocPreload.js place) je vždy těsně nad polem, fronta nad ním a nic se nepřesouvá
+    const order = await ev(`(async()=>{const box=${composer0}.closest('form').parentElement,r=document.createElement('div');r.setAttribute('data-czek-result','');r.textContent='Hledej.exe';
+      const put=()=>{if(r.nextElementSibling!==box)box.before(r)};put();const w=new MutationObserver(put);w.observe(document.body,{childList:true,subtree:true});await new Promise(k=>setTimeout(k,1500));
+      let moves=0;const c=new MutationObserver(l=>{for(const m of l)for(const n of m.addedNodes)if(n===r||n.matches?.('[data-czek-workspace=queue]'))moves++});c.observe(box.parentElement,{childList:true});await new Promise(k=>setTimeout(k,2500));
+      const kids=[...box.parentElement.children],at=[kids.findIndex(k=>k.matches('[data-czek-workspace=queue]')),kids.indexOf(r),kids.indexOf(box)];w.disconnect();c.disconnect();r.remove();return JSON.stringify({moves,at})})()`).then(JSON.parse);
+    assert.strictEqual(order.moves, 0, 'řádky se nepřesouvají'); assert.ok(order.at[0] >= 0 && order.at[0] < order.at[1] && order.at[1] === order.at[2] - 1, 'fronta, výsledek, pole: ' + order.at);
     await send('FIFO B'); await send('FIFO A'); await send('FIFO discard');
     await until(items + '.length===3', '3 queued items', 10);
     await ev(`document.querySelector('[data-cw-pause]').click()`);

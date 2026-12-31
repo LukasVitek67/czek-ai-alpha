@@ -55,20 +55,23 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
       ZDARMA_BRIDGE_PORT: String(freePort(47061)), CZEK_KEYS_FILE: path.join(rep.base, 'keys.json') });
     app = launch(rep, process.env.APP_EXE || 'none', { log: 'app.log' });
     console.log('replica', rep.base, port);
-    await until(oc, '!!' + q('[data-czek-agents]'), 'native UI', 110000);
+    await until(oc, '!!' + q('[data-wb-tab="agents"]'), 'native UI', 110000);
     if (await run(oc, 'location.pathname') !== pathOf(cwd)) await run(oc, 'location.href=' + JSON.stringify(pathOf(cwd)));
-    await until(oc, '!!' + q(input) + ' && !!' + q('[data-czek-trees]'), 'composer');
-    await click(oc, '[data-czek-trees]');
-    await until(oc, '!!' + q('.ct-tree') + ' && !' + q('[data-czek-workspace=trees] form') + '.hidden', 'worktrees');
+    await until(oc, '!!' + q(input) + ' && !!' + q('[data-wb-tab="git"]'), 'composer');
+    // pracovní složky jsou záložka ve Správě verzí; samostatná ikona vlevo ani nahoře není
+    assert.equal(await run(oc, 'document.querySelectorAll("[data-czek-trees],[data-czek-agents]").length'), 0);
+    const trees = async () => { if (!await run(oc, '!!' + q('[data-cw-tool="git"]'))) await click(oc, '[data-wb-tab="git"]'); await until(oc, '!!' + q('[data-wb-git="trees"]'), 'záložka'); await click(oc, '[data-wb-git="trees"]'); };
+    await trees();
+    await until(oc, '!!' + q('.ct-tree') + ' && !' + q('[data-czek-trees-view] form') + '.hidden', 'worktrees');
     await capture(oc, 'branches');
     const submit = 'document.querySelector(".ct-fields input").value="feature/native";document.querySelector(".ct-primary").click()';
     await call(await page(port, oc), 'Runtime.evaluate', { expression: submit, userGesture: true });
-    await until(oc, 'location.pathname !== ' + JSON.stringify(pathOf(cwd)) + ' && !' + q('[data-czek-workspace=trees]') + '.open', 'new worktree');
+    await until(oc, 'location.pathname !== ' + JSON.stringify(pathOf(cwd)), 'new worktree');
     const created = fs.readdirSync(root).find(name => name.includes('--feature-native-'));
     assert.ok(created, 'new checkout exists');
     assert.equal(git(['branch','--show-current']), 'main');
     assert.equal(fs.readFileSync(path.join(cwd, 'local.txt'), 'utf8'), 'pending work');
-    await click(oc, '[data-czek-trees]');
+    await trees();
     await until(oc, '!!' + q('.ct-tree:not(:disabled)'), 'original folder');
     await click(oc, '.ct-tree:not(:disabled)');
     await until(oc, 'location.pathname === ' + JSON.stringify(pathOf(cwd)) + ' && !!' + q(input), 'return to original');
@@ -92,7 +95,7 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
       await tap('[data-wb-tab="' + name + '"]');
       await see('[data-cw-tool="' + name + '"]');
     };
-    await tap('[data-czek-agents]');
+    await tap('[data-wb-tab="agents"]');
     await see('[data-wb-prompt]', 65000);
     await capture(oc, 'agents');
     assert.equal(await run(oc, 'typeof window.__ZDARMA__.openStudio'), 'undefined');

@@ -93,7 +93,7 @@ const vm = require('node:vm');
   // --- 3. initNoModelsWatch() v src/ocPreload.js ---
   const preloadSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'ocPreload.js'), 'utf8');
   const i0 = preloadSrc.indexOf('function initNoModelsWatch()');
-  const i1 = preloadSrc.indexOf('\nconst VIDEOS =', i0);
+  const i1 = preloadSrc.indexOf('\n// ------', i0);
   const fnCode = preloadSrc.slice(i0, i1);
   let sentCount = 0, observerCb = null, nowMs = 100000, activeDom = { unpaid: false, all: [], searchVal: '' };
   vm.runInNewContext(fnCode + '\ninitNoModelsWatch();', {

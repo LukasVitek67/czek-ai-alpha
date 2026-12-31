@@ -211,16 +211,8 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
       items[next]?.focus({ preventScroll: true });
     });
     const newChat = el('a', { 'data-czek-new': '', 'data-czek-only-chats': '' }, el('i', { 'aria-hidden': 'true' }), el('span', {}, T.newChat), el('small', {}));
-    const row = (item, action, attrs, title, text) => {
-      if (!action) return item;
-      const b = el('button', { type: 'button', ...attrs, 'aria-label': title, title }, el('i', { 'aria-hidden': 'true' }), text);
-      b.onclick = action;
-      return el('div', { 'data-czek-row': '', ...(item === newChat ? { 'data-czek-only-chats': '' } : {}) }, item, b);
-    };
     const root = el('div', { 'data-czek-chats': '' },
-      row(newChat, trees?.show, { 'data-czek-trees': '' }, trees?.title, ''),
-      row(search, tools?.agents, { 'data-czek-agents': '', 'aria-keyshortcuts': 'Control+Shift+J' },
-        tx('Parallel agents', 'Souběžní agenti') + ' · Ctrl Shift J', tx('Agents', 'Agenti')),
+      search, newChat, // Agenti a Správa verzí jsou jen v pravé liště (uživatel 31. 12. 2026)
       tabs, threads.control(),
       el('div', { 'data-czek-list': '', 'data-czek-only-chats': '' }),
       el('div', { 'data-czek-foot': '', 'data-czek-only-chats': '' }, menu, profile, context));
@@ -549,16 +541,6 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
   const trees = initWorktrees({ el, tx, here, go, href, chats: () => chats, activity });
   const tools = initWorkbench({ el, tx, here, go, href, load, review, trees, activity, chats: () => chats, core, pin, pinned });
   const threads = initThreads({ el, tx, here, tick, activity, folder, tools });
-  const projectTools = el('div', { 'data-czek-project-tools': '' });
-  if (trees && tools) {
-    const branch = el('button', { type: 'button', title: trees.title, 'aria-label': trees.title, 'data-czek-trees': '' }, el('i', { 'aria-hidden': 'true' }));
-    branch.onclick = trees.show;
-    const agents = tx('Agents', 'Agenti');
-    const launch = el('button', { type: 'button', title: agents + ' · Ctrl Shift J', 'aria-label': agents,
-      'aria-keyshortcuts': 'Control+Shift+J', 'data-czek-agents': '' }, el('i', { 'aria-hidden': 'true' }), el('span', {}, agents));
-    launch.onclick = tools.agents;
-    projectTools.append(branch, launch);
-  }
   const quick = initQuick({ el, tx, core, here, T, href, go, pin, pinned, review, trees, tools,
     chats: () => [...chats.filter(c => pinned.has(c.id)), ...chats.filter(c => !pinned.has(c.id))],
     activity,
@@ -567,8 +549,6 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
 
   function tick() {
     slimContext();
-    const left = document.querySelector('header > div.grid > div:first-child');
-    if (left && projectTools.childElementCount && projectTools.parentElement !== left) left.append(projectTools);
     document.querySelectorAll('[data-component="sidebar-nav-desktop"], [data-component="sidebar-nav-mobile"]').forEach((nav) => {
       const root = nav.querySelector(':scope > [data-czek-chats]') || build(nav);
       // zavřený panel = jen úzký pruh OpenCode, ten necháváme. Šířka <nav> se zavřením nemění (hlavní plocha ho
@@ -597,11 +577,6 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
 
 const CHATS_CSS = require('./ocWorkspaceStyle') + worktrees.css + workbench.css + `
 [data-czek-chats] { display: none; }
-[data-czek-project-tools]{display:flex;align-items:center;gap:3px;flex-shrink:0;-webkit-app-region:no-drag;app-region:no-drag;margin-left:4px}
-[data-czek-project-tools] button{border:0;border-radius:6px;display:inline-flex;align-items:center;gap:6px;padding:0 7px;height:28px;background:none;color:var(--text-weak);font:inherit;cursor:pointer}
-[data-czek-project-tools] button:hover{background:var(--surface-base-hover);color:var(--text-strong)}
-html[data-czek-nav-open] [data-czek-project-tools]{display:none}
-@media(max-width:1050px){[data-czek-project-tools] span{display:none}}
 [data-czek-open] > [data-czek-chats] {
   position: absolute;
   inset: 0;

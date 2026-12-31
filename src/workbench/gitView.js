@@ -60,9 +60,7 @@ module.exports = function sourcePanel() {
     branchBtn.dataset.wbBranch = '';
     const counts = span('↑' + status.ahead + '  ↓' + status.behind, 'wb-muted wb-code');
     counts.title = status.upstream || tx('No upstream', 'Bez vzdálené větve');
-    const bar = div('wb-repo', branchBtn, counts, space(), repoPath
-      ? button(repoPath, () => open('project'), 'wb-link wb-ellipsis', 'folder')
-      : button(tx('Worktrees', 'Pracovní složky'), () => trees.show(), 'wb-link', 'tree'));
+    const bar = div('wb-repo', branchBtn, counts, space(), ...(repoPath ? [button(repoPath, () => open('project'), 'wb-link wb-ellipsis', 'folder')] : []));
     content.replaceChildren(bar, tabs, box);
     const page = data.page || 'changes';
     function tab(name, text) {
@@ -77,8 +75,10 @@ module.exports = function sourcePanel() {
     } else {
       tab('changes', t.diff + (status.total ? ' · ' + status.total : ''));
       tab('history', tx('History', 'Historie'));
+      if (trees && !repoPath) tab('trees', tx('Worktrees', 'Pracovní složky'));
       if (status.repo) { tab('pr', pr); tab('issue', issue); }
     }
+    if (page === 'trees') return trees.mount(box);
 
     let writing = false;
     async function change(action, params = {}) {

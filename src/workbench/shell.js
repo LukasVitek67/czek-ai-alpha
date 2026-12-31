@@ -320,7 +320,7 @@ module.exports = function installWorkbench(opts, modules, visual) {
     }
     open('agents', { page: 'thread', job: { id: chat.id, dir: chat.directory, title: chat.title } });
   };
-  return { sync, beside, agents: activateAgents, commands: add => {
+  return { sync, beside, open, agents: activateAgents, commands: add => {
     for (const key of keys) add(key === 'agents' ? tx('Parallel agents', 'Souběžní agenti') : t[key], () => open(key), commands[key]);
   } };
 };

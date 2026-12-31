@@ -85,6 +85,7 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
       const t = await r.call('turn/start', { threadId: thread, input: [{ type: 'text', text }, ...files.map((f) => ({ type: 'localImage', path: f }))], ...(model ? { model } : {}), ...(effort ? { effort } : {}), summary: 'auto' }, 120000);
       turnId = t?.turn?.id || turnId; if (stopping) this.interrupt();
     },
+    tune(level) { effort = level; return true; }, // posílá se s každou zprávou
     steer(text) { if (!turnId) return false; r.call('turn/steer', { threadId: thread, input: [{ type: 'text', text }], expectedTurnId: turnId }).catch(() => {}); return true; },
     answer(key, yes) { if (!asks.has(key)) return; r.reply(asks.get(key), { decision: yes ? 'accept' : 'decline' }); asks.delete(key); },
     interrupt() { stopping = true; if (turnId) r.call('turn/interrupt', { threadId: thread, turnId }).catch(() => {}); },

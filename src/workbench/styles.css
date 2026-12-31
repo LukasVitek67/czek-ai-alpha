@@ -18,7 +18,6 @@ html[data-wb-rail] #czek-workspace{right:var(--wb-rail)}
 [data-czek-rail] button[data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);
  padding:5px 9px;border-radius:6px;background:var(--surface-raised-stronger-non-alpha,var(--background-stronger));color:var(--text-strong);border:1px solid var(--border-weak-base);
  font:500 12px/1.4 var(--font-family-sans,system-ui,sans-serif);white-space:pre;pointer-events:none;z-index:60}
-html[data-wb-rail] header [data-czek-agents]{display:none!important}
 [data-czek-rail] [data-wb-tab=device]{margin-top:auto;margin-bottom:8px}
 @media(max-height:455px){[data-czek-rail]{overflow-y:auto;gap:2px}[data-czek-rail] button{flex-shrink:0}}
 [data-czek-rail] [aria-pressed=true]{color:var(--text-strong);background:var(--czek-accent-weak)}
@@ -202,7 +201,6 @@ html[data-wb-rail] header [data-czek-agents]{display:none!important}
  .wb .wb-pick{gap:4px}
 }
 @media(max-width:650px){html[data-wb-rail]{--wb-rail:36px}}
-@media(max-width:850px){html[data-wb-rail] header [data-czek-project-tools]{display:none!important}}
 @media(max-width:570px){
  html[data-wb-rail] header [data-czek-hdr]{gap:2px}
  html[data-wb-rail] header [data-czek-terminal]{display:none!important}

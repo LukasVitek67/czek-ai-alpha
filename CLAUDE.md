@@ -135,7 +135,7 @@ APP_EXE=none INDUCE=startup node test/app-models.js   # OmniRoute při startu ne
 APP_EXE=none node test/app-models-restart.js          # 2. start bez OmniRoute → modely z diskové cache pluginu
 node test/app-fulllog.js                              # úplný log v celé appce se skutečným dotazem (12 kontrol, 0 klíčů) + skrytý seznam úkolů
 node test/fulllog.js                                  # jádro úplného logu
-APP_EXE=none node test/app-ui.js                      # přehrávač nad promptem, skrytý seznam úkolů, součty v Kontextu, lišta nové verze
+APP_EXE=none node test/app-ui.js                      # skrytý seznam úkolů, lišta nové verze
 node test/upgrade.js                                  # přechod na novější czek-ai-X.Y.Z.exe z plochy (zamčená exe; i když běží czek-ai-X.Y.Z.exe)
 node test/oc-caveman.js                               # skill caveman trvale zapnutý: pravidla v systémovém promptu každého dotazu
 node test/omni-dead.js && node test/omni-limited.js && node test/omni-rebalance.js  # mrtvé/visící modely ven z combo (visí dál → 20 min/2 h/12 h)

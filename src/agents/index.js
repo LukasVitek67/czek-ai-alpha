@@ -14,6 +14,7 @@ const path = require('path');
 const localSummary = require('../localSummary');
 const { command, undoEnv, ask } = require('./proc');
 const setup = require('./setup');
+const { autoEffort } = require('../guard/effort.cjs');
 
 const ADAPTERS = [require('./claude'), require('./codex'), require('./antigravity')];
 const PROVIDER = (id) => 'agent-' + id;
@@ -56,8 +57,8 @@ function createAgents(o) {
       const bin = a.find(); if (!bin) return { state: 'missing' };
       const [s, v] = await Promise.all([a.status(bin), a.login ? version(bin) : '']), saved = S()[a.id]; s.version = v;
       let models = s.models; delete s.models;
-      if (s.state === 'in' && !models && (force || !saved?.models?.length || !(Date.now() - (saved.at || 0) < 12 * 3600000))) models = await a.models(bin, path.dirname(o.file())).catch(() => null);
-      if (models?.length) { const on = !!S()[a.id]?.on, changed = JSON.stringify(models) !== JSON.stringify(S()[a.id]?.models); S()[a.id] = { ...S()[a.id], models, at: Date.now() }; o.save(); if (changed && on) o.changed?.(); }
+      if (s.state === 'in' && !models && (force || !saved?.models?.length || (v && saved.version !== v) || !(Date.now() - (saved.at || 0) < 12 * 3600000))) models = await a.models(bin, path.dirname(o.file()), v).catch(() => null);
+      if (models?.length) { const on = !!S()[a.id]?.on, changed = JSON.stringify(models) !== JSON.stringify(S()[a.id]?.models); S()[a.id] = { ...S()[a.id], models, version: v, at: Date.now() }; o.save(); if (changed && on) o.changed?.(); }
       return s;
     })().catch((e) => ({ state: 'error', why: e.message })).then((s) => { const r = { ...s, limits: s.limits?.length ? s.limits : was?.limits || [], at: Date.now() }; info.set(a.id, r); return r; });
     info.set(a.id, { ...(was || { limits: [] }), busy: work }); return work;
@@ -72,7 +73,7 @@ function createAgents(o) {
     const j = jobs.get(a.id);
     return { id: a.id, name: a.name, who: a.who || '', plans: (en() && a.plansEn) || a.plans, state: s.state, plan: s.plan || '', email: s.email || '', version: s.version || '', why: s.why || '', limits: s.limits || [], on: !!S()[a.id]?.on, models: (S()[a.id]?.models || []).map((m) => m.name),
       waiting: j?.kind === 'login', job: j ? { kind: j.kind, text: j.text, url: !!j.url, code: a.id === 'claude' && j.kind === 'login' && !!j.url && !j.sent } : null, failed: s.failed || '', script: s.state === 'missing' ? setup.script(a.id) : '',
-      own: !!a.terminal && s.state !== 'missing', noArtifacts: !!a.ARTIFACTS && older(s.version, a.ARTIFACTS) };
+      own: !!a.terminal && s.state !== 'missing', noArtifacts: !!a.ARTIFACTS && older(s.version, a.ARTIFACTS), oldModels: !!a.FRESH && s.state === 'in' && older(s.version, a.FRESH) ? a.NEWEST : '' };
   };
   const state = async (force) => ({ list: await Promise.all(adapters.filter(a => a !== o.local || !!a.find()).map(async (a) => row(a, await look(a, force)))) });
   async function localChanged() {
@@ -166,7 +167,9 @@ function createAgents(o) {
     async begin(body, who, dir) {
       clearTimeout(this.idle); this.on = true; this.n++; const n = this.n, turns = turnsOf(body.messages), now = turns.at(-1);
       this.count = turns.length; this.model = body.model;
-      const model = String(body.model || ''), effort = body.reasoning_effort || '', plan = who === 'plan', k = [model, effort, plan, dir].join('|');
+      const model = String(body.model || ''), plan = who === 'plan', m = S()[this.a.id]?.models?.find((x) => x.id === model); // bez zvolené úrovně = Auto (src/guard/effort.cjs)
+      const effort = body.reasoning_effort || autoEffort({ text: now?.text, name: `${m?.name || ''} ${model}`, levels: m?.efforts || [], plan, before: this.level }); this.level = effort; this.auto = !body.reasoning_effort; this.levelAt = Date.now();
+      const k = [model, plan, dir].join('|');
       try {
         if (!now) throw new Error('prázdný dotaz');
         if (this.skip) await Promise.race([this.skip.done, new Promise((r) => setTimeout(r, 4000))]);
@@ -174,6 +177,8 @@ function createAgents(o) {
         const seen = this.mem.seen, h = turns.map((t) => hash(t.text)), known = this.mem.native && seen.length < h.length && seen.every((x, i) => x === h[i]);
         let missed = known ? turns.slice(seen.length, -1) : turns.slice(0, -1);
         if (this.conn && (this.key !== k || this.conn.over || !known)) { this.conn.close(); this.conn = null; }
+        if (this.conn && this.tuned !== effort && !await this.conn.tune?.(effort)) { this.conn?.close(); this.conn = null; } // jiný effort: za běhu, a když to program neumí, spustit znovu se stejnou konverzací
+        this.tuned = effort;
         if (!this.conn) {
           const bin = this.a.find(); if (!bin) throw new Error('missing');
           const start = async (resume) => { this.lost = false; const conn = this.a.open({ bin, cwd: dir, resume, model, effort, plan, extra: extraOf(this.a, this.sid), onEvent: (e) => { if (this.conn === conn || !this.conn) this.event(e); }, onExit: (code, err) => { if (this.conn === conn) this.gone(code, err); } }); this.conn = conn; this.starting = true; try { await conn.started; } finally { this.starting = false; } };
@@ -317,6 +322,6 @@ function createAgents(o) {
   function stop() { for (const id of [...jobs.keys()]) cancelLogin(id); for (const r of runs.values()) r.close(); runs.clear(); server?.closeAllConnections?.(); server?.close(); server = null; url = ''; }
   const label = (provider, id) => { const a = adapters.find((x) => PROVIDER(x.id) === provider); return a ? { model: S()[a.id]?.models?.find((m) => m.id === id)?.name || id, providerName: a.name } : null; };
   const release = (dir) => { for (const r of runs.values()) if (r.dir === dir) r.close(); }; // složka se bude mazat, program ji nesmí držet
-  return { release, label, listen, stop, configure, state, toggle, login, loginCode, cancelLogin, install, update, logout, terminal, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, ids: adapters.map((a) => PROVIDER(a.id)) };
+  return { release, label, listen, stop, configure, state, toggle, login, loginCode, cancelLogin, install, update, logout, terminal, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, effortOf: (sid) => { const r = [...runs.values()].filter((x) => x.sid === sid && x.level).sort((x, y) => (y.levelAt || 0) - (x.levelAt || 0))[0]; return r ? { level: r.level, auto: r.auto, provider: r.a.name } : null; }, ids: adapters.map((a) => PROVIDER(a.id)) };
 }
 module.exports = { createAgents, turnsOf, contextOf, PROVIDERS: [...ADAPTERS.map((a) => PROVIDER(a.id)), 'agent-acp'], TOOLS: [...ADAPTERS.map((a) => a.tool), 'acp'] };

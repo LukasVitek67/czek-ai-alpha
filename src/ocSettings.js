@@ -148,7 +148,8 @@ function page(T) {
     const save = async () => {
       if (!input.value.trim()) return;
       if (p.explicit) connectionChanged = true;
-      const r = await act('key', { id: p.id, key: input.value });
+      const key = input.value; input.value = ''; const r = await act('key', { id: p.id, key });
+      if (r?.error) { const again = root && [...root.querySelectorAll('[data-provider]')].find((e) => e.dataset.provider === p.id)?.querySelector('input[type=password]'); if (again && !again.value) again.value = key; }
       if (r && r.keyFor) testKey(r.keyFor); // hned říct, jestli klíč funguje
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
@@ -178,7 +179,7 @@ function page(T) {
   T.agent = tx('Skills & permissions', 'Dovednosti a oprávnění');
   const detail = (title, hint, page) => row(title, hint, button(T.open, () => act('page', page)));
   let filter = '', savedOnly = false;
-  let connectionChanged = false;
+  let connectionChanged = false, drawn = '';
   // Předplatné, které uživatel už má: přihlášení proběhne v jeho prohlížeči (src/ocAccounts.js)
   let accounts = null, accTimer = 0;
   const loadAccounts = async (op = 'accounts', arg) => {
@@ -690,8 +691,11 @@ function page(T) {
     const main = root.querySelector('[data-main]');
     const scroll = main.scrollTop, had = document.activeElement;
     if (!state) { main.replaceChildren(el('div', { 'data-column': '' }, el('p', { 'data-lead': '' }, message || T.loading))); return; }
+    // rozepsaný klíč překreslení nesmaže (uložení jednoho klíče chvíli trvá a uživatel mezitím píše další)
+    const keyOf = (i) => i?.closest?.('[data-provider]')?.dataset.provider, typed = drawn === section ? new Map([...main.querySelectorAll('[data-provider] input')].filter((i) => i.value && i.type === 'password').map((i) => [keyOf(i), i.value])) : new Map(), inKey = drawn === section && had?.type === 'password' ? keyOf(had) : ''; drawn = section;
     main.replaceChildren(el('div', { 'data-column': '' }, el('h1', { 'data-top': '' }, T[section]),
       message ? el('p', { 'data-warn': '', role: 'status' }, message) : null, ...sections[section]().filter(Boolean)));
+    for (const r of typed.size || inKey ? main.querySelectorAll('[data-provider]') : []) { const i = r.querySelector('input[type=password]'); if (!i) continue; if (typed.has(r.dataset.provider)) i.value = typed.get(r.dataset.provider); if (inKey === r.dataset.provider) i.focus({ preventScroll: true }); }
     main.scrollTop = scroll;
     if (had?.isConnected && main.contains(had) && document.activeElement !== had) had.focus({ preventScroll: true }); // přehled tierů se jen přesune, fokus s ním
   }

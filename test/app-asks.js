@@ -138,7 +138,7 @@ function readLog(rep) {
       //       skrytý → reálný produkční stav „obsah prázdný, UI appky živé" → jaký innerText vidí main-probe?
       //   (2) extreme: skryto i vlastní prvky appky → uvidí main-probe 0 → spustí se větev „prázdná"?
       const diag = (extraHide) => {
-        const own = extraHide ? "" : ":not([data-czek-video]):not([data-czek-teacher]):not([data-czek-upgrade]):not([data-czek-blank])";
+        const own = extraHide ? "" : ":not([data-czek-teacher]):not([data-czek-upgrade]):not([data-czek-blank])";
         const expr = `(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(script):not(style):not(noscript)${own}{display:none!important}'; document.head.append(st); const b = document.body; if (!b) return { raw: -1, parts: [], noscript: null }; const parts = [...b.children].map((c) => { const t = (c.innerText || '').replace(/\\s+/g, ' ').trim(); return t ? c.tagName + (c.id ? '#' + c.id : '') + (c.getAttributeNames().filter((a) => a.startsWith('data-czek')).map((a) => '[' + a + ']').join('')) + ':' + t.slice(0, 40) : null; }).filter(Boolean); const ns = b.querySelector('noscript'); return { raw: b.innerText.trim().length, parts, noscript: ns ? (ns.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60) : null }; })()`;
         return cdp.evaluate(rep.cdpPort, `127.0.0.1:${OC_PORT}`, expr);
       };

@@ -65,6 +65,7 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
       r.call('session/prompt', { sessionId: session, prompt: [...images.map((x) => ({ type: 'image', mimeType: x.mime, data: x.data })), { type: 'text', text }] }, 0)
         .then((x) => onEvent({ t: 'end', ok: x?.stopReason === 'end_turn', error: x?.stopReason === 'end_turn' ? '' : x?.stopReason || '', used, size, out: x?.usage?.outputTokens || 0 }), (e) => onEvent({ t: 'end', ok: false, error: e.message, used, size }));
     },
+    tune(level) { return r.call('session/set_model', { sessionId: session, modelId: model + (level ? '-' + level : '') }, 20000).then(() => true, () => false); }, // úroveň je součást jména modelu
     steer() { return false; },
     answer(key, yes) { const a = asks.get(key); if (!a) return; asks.delete(key); const o = a.options.find((x) => x.kind === (yes ? 'allow_once' : 'reject_once')) || a.options.find((x) => String(x.kind).startsWith(yes ? 'allow' : 'reject')); r.reply(a.id, { outcome: o ? { outcome: 'selected', optionId: o.optionId } : { outcome: 'cancelled' } }); },
     interrupt() { for (const a of asks.values()) r.reply(a.id, { outcome: { outcome: 'cancelled' } }); asks.clear(); if (session) r.note('session/cancel', { sessionId: session }); },

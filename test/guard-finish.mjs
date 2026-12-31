@@ -18,6 +18,10 @@ const run = (f, [tool, args], out = '', exit = 0) => { const stop = f.before('s'
   const { stop } = run(f, sh('echo "Task complete"')); assert.ok(stop.startsWith(FINISH_PREFIX)); assert.match(stop, /`npm test` passed \(15 tests\)/);
   f.turn('s', true); assert.equal(f.before('s', ...sh('echo "Done"')), null, 'po naší výzvě se nezastavuje podruhé');
 }
+{ // výpis uříznutý tak, že výsledek není vidět: po prošlých testech bez úpravy je to zase jen ohlašování, jinak ne
+  const f = new Finish(); assert.equal(run(f, sh('npm test 2>&1 | tail -2'), 'ℹ duration_ms 90').note, ''); run(f, sh('npm test'), OK);
+  assert.match(run(f, sh('npm test 2>&1 | grep -E "(pass|fail)"'), 'nic').note, /already passed/); assert.match(run(f, sh('npm test 2>&1 | tail -2'), 'ℹ duration_ms 90').note, /already passed/); assert.ok(run(f, sh('npm test 2>&1 | tail -1'), '').stop);
+}
 { // echo bez testů: konec bez tvrzení o testech
   const f = new Finish(); run(f, sh('echo "Done"')); run(f, sh('echo "Done."')); const { stop } = run(f, sh('echo "All done"')); assert.ok(stop); assert.doesNotMatch(stop, /passed/);
 }

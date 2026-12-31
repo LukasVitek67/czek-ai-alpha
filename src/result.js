@@ -146,7 +146,7 @@ async function testState(messages) {
     const inp = p.state.input || {};
     if (WRITE.has(p.tool)) { if (isCode(inp.filePath || inp.path)) { wrote = true; last = null; } continue; }
     if (p.tool !== 'bash') continue;
-    const t = testRun(inp.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) last = t && { state: t.state, what: t.what, n: t.n };
+    const t = testRun(inp.command, p.state.output, p.state.metadata?.exit); if (t !== undefined && (t || last?.state !== 'ok')) last = t && { state: t.state, what: t.what, n: t.n };
   }
   return wrote ? last : null;
 }

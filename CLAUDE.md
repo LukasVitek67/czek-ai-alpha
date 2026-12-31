@@ -78,7 +78,7 @@ node test/bench-real/repo.mjs . opencode/deepseek-v4.1-flash-free <složka>  # s
 OPENCODE_BIN=<opencode> node test/oc-accounts.js      # přihlášení k předplatnému přes vlastní přihlášení OpenCode (ChatGPT, Copilot, SuperGrok, Poe, GitLab)
 OPENCODE_BIN=<opencode> node test/oc-providers.js     # krátký seznam poskytovatelů v konfiguraci → /provider 1,2 s → 0,4 s (CZEK_LEAN_CATALOG=0 vypne)
 node test/guard-signals.mjs && OPENCODE_BIN=<opencode> node test/oc-signals.js  # zpráva a obrázky přežijí zkrácení historie, „…nebo jedu?“ → práce, „stále to nejde“ → nejdřív najít proč; PART=1|2|3 jen část, PRED=1 = staré chování (CZEK_KEEP_REQUEST=0, CZEK_COMPLAINTS=0 vypnou)
-node test/guard-args.mjs && OPENCODE_BIN=<opencode> node test/oc-args.js  # čísla poslaná jako text a jiné názvy argumentů projdou; velká složka nebo složka cizích repozitářů bez snímků (CZEK_BIGDIR=0 vypne)
+node test/guard-args.mjs && node test/guard-winpath.mjs && OPENCODE_BIN=<opencode> node test/oc-args.js  # čísla poslaná jako text a jiné názvy argumentů projdou; velká složka nebo složka cizích repozitářů bez snímků (CZEK_BIGDIR=0 vypne)
 node test/guard-snapshots.mjs && OPENCODE_BIN=<opencode> node test/oc-snapshots.js  # složka se fotí jednou za zprávu na pozadí (src/guard/snapshots.mjs): mezi kroky 2,4 s → 0,08 s, „vrátit zpět“ i seznam změn stejné jako od OpenCode (CZEK_LAZY_SNAP=0 vypne)
 node test/oc-fallback.js                              # výpadek OmniRoute a zpět: záložní režim má použitelný model a stejné pokyny; úpravy kopie pluginu OmniRoute se v nové verzi všechny našly
 node test/race-rescue.js && node test/race-nalezy.js  # záchranář z minulého kroku startuje hned s ostatními (ZDARMA_RACE_RESCUE=0 vypne); drobné opravy závodu
@@ -113,6 +113,7 @@ node test/guard-widekill.mjs                          # `taskkill /IM node.exe|e
 node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:\\` a podobně se neprovede; mazání v projektu a dočasných složkách ano (CZEK_WIDEDELETE=0 vypne)
 node test/guard-ask.mjs                               # co je úkol a co otázka (src/guard/ask.mjs) a výsledek testů z výstupu (testrun.mjs): s neprošlými testy agent neskončí
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
+node test/guard-finish.mjs && OPENCODE_BIN=<opencode> node test/oc-finish.js  # model, který má hotovo a neumí skončit (echo „Task complete“, nástroj finish, tytéž testy): poznámka a pak závěrečná zpráva bez nástrojů (src/guard/finish.mjs; CZEK_FINISH=0 vypne)
 node test/folder-trust.js && OPENCODE_BIN=<opencode> node test/app-folder-trust.js  # CELÁ appka: složka s vlastními pluginy, MCP nebo programy se bez souhlasu neotevře a nic nespustí (src/folderTrust.js)
 node test/race-mute.js && node test/race-effort.js    # závod: mlčící modely ven, hotová odpověď nečeká na mlčící, v Max/Code vede ten, kdo úkol nejspíš dokončí dřív (kroky z měření × rychlost)
 node test/race-working.js && node test/race-spare.js   # závod: na vedoucího, který píše velký soubor, se počká (ZDARMA_RACE_WORKING=0 vypne); zbude-li jen mlčící model, zkusí se krátce odložené

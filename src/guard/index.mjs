@@ -62,6 +62,7 @@ import { webCheck, webText, MAX_ROUNDS } from './webcheck.mjs';
 import { taskKind, isInternalPrompt, isQuestion } from './task-kind.mjs';
 import { keepRequest } from './keep-request.mjs';
 import { fixArgs } from './args.mjs';
+import { fixWinPaths } from './winpath.mjs';
 import { fixEdit } from './edit-fix.mjs';
 import { noSnapshot } from './big-dir.mjs';
 import { LazySnapshots, Shots, savePart } from './snapshots.mjs';
@@ -875,6 +876,8 @@ export const CzekGuard = async (ctx, options) => {
       await snaps?.before(input.sessionID, input.tool);
       const planMoved = plans?.take(input.sessionID, own), readMore = input.tool === 'read' && many ? splitRead(output?.args, ctx?.directory || process.cwd(), own.files ?? own.paths) : [];
       const fixed = fixArgs(input.tool, output?.args);
+      const winPath = input.tool === 'bash' && process.platform === 'win32' ? fixWinPaths(output?.args?.command, path.resolve(ctx?.directory || process.cwd(), typeof output?.args?.workdir === 'string' ? output.args.workdir : '.')) : null;
+      if (winPath) { glog('win-path', `relace ${input.sessionID}: cesta z Windows bez uvozovek opravena: ${output.args.command.slice(0, 160)}`, { session: input.sessionID, from: output.args.command, to: winPath }); output.args.command = winPath; }
       keepBefore(webTurn.get(input.sessionID), input.tool, output?.args);
       if (many) { stepCalls.set(input.sessionID, (stepCalls.get(input.sessionID) || 0) + 1); if (stepCalls.size > 200) stepCalls.delete(stepCalls.keys().next().value); }
       if (fixed.length) glog('args', `relace ${input.sessionID}: ${input.tool} – opravené argumenty: ${fixed.join(', ')}`, { session: input.sessionID, tool: input.tool, fixed });
@@ -1297,7 +1300,7 @@ export const CzekGuard = async (ctx, options) => {
         let rec = partsOf.get(p.sessionID);
         if (!rec || rec.messageID !== p.messageID) { rec = { messageID: p.messageID, texts: new Map(), tool: false }; partsOf.set(p.sessionID, rec); }
         // „od února stojí víkend 320“ není rozkaz, ale model kvůli tomu mění kód → je to úkol
-        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { a.test = t; if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
+        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { if (t || a.test?.state !== 'ok') a.test = t; /* uříznutý výpis (| tail -5) už doložený výsledek neruší */ if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
         else if (typeof p.text === 'string') rec.texts.set(p.id, p.text.slice(p.type === 'text' ? -300000 : -4000));
         if (partsOf.size > 200) partsOf.delete(partsOf.keys().next().value);
       }

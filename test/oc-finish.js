@@ -15,7 +15,8 @@ const OFF = process.env.CZEK_FINISH === '0', CAP = 40, sleep = (ms) => new Promi
   const proj = x('proj'); env.PWD = proj; fs.mkdirSync(path.join(proj, 'test'));
   fs.writeFileSync(path.join(proj, 'package.json'), '{"name":"a","scripts":{"test":"node --test"}}'); fs.writeFileSync(path.join(proj, 'test/a.test.js'), "require('node:test')('ok', () => {});\n");
   const bash = (command) => ({ name: 'bash', arguments: { command, description: 'x' } });
-  const script = [bash('npm test 2>&1'), bash('echo "Task complete"'), { name: 'finish', arguments: { result: 'done' } }, bash('npm test 2>&1 | tail -4'), bash('echo "Done - all tests pass"')];
+  const script = [bash(`cd ${proj} && npm test 2>&1`), // cesta s lomítky bez uvozovek: bez winpath.mjs propadne a testy by neprošly
+    bash('echo "Task complete"'), { name: 'finish', arguments: { result: 'done' } }, bash('npm test 2>&1 | tail -4'), bash('echo "Done - all tests pass"')];
   const seen = [];
   const up = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
     if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[]}'); return; }
@@ -41,6 +42,7 @@ const OFF = process.env.CZEK_FINISH === '0', CAP = 40, sleep = (ms) => new Promi
     assert.ok(n <= 7, 'volání modelu: ' + n); assert.match(text, /^Hotovo/); assert.equal(seen.at(-1).tools.length, 0, 'závěrečná zpráva bez nástrojů: ' + seen.at(-1).tools);
     assert.ok(seen.some((r) => /user does not see it/.test(r.last)), 'poznámka k echo'); assert.ok(seen.some((r) => /no `finish` tool and none is needed/.test(r.last)), 'poznámka k nástroji finish');
     await go(s.id, 'A teď ještě přidej druhou funkci.'); assert.ok(seen[n].tools.includes('bash'), 'další zpráva uživatele má nástroje zpátky');
+    if (process.platform === 'win32') assert.match(seen[1].last, /pass 1/, 'příkaz s cestou z Windows proběhl: ' + seen[1].last.slice(0, 300));
     console.log(`oc-finish OK (${n} volání modelu, bez opravy strop ${CAP})`);
   } finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} up.close(); setTimeout(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} process.exit(); }, 1200); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

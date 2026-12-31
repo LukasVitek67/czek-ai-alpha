@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.157, 2026-12-31 22:07.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.158, 2026-12-31 22:59.
 
-**246 funkcí:** ok 166, omezeně 8, zčásti 6, nelze 55, neověřeno 11. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**246 funkcí:** ok 165, omezeně 8, zčásti 7, nelze 55, neověřeno 11. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -35,7 +35,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B5 | Jméno a fotka profilu | ok | 2/2 testů | 2026-12-30 23:59 |
 | B6 | Výběr složky projektu (připnuté, nedávné, zapomenout) | ok | 3/3 testů | 2026-12-30 18:35 |
 | B7 | Dotaz, jestli věříš cizí složce | ok | 2/2 testů | 2026-12-30 19:26 |
-| B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | ok | 2/2 testů | 2026-12-30 19:26 |
+| B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | ok | 2/2 testů | 2026-12-31 22:59 |
 | B9 | Automatické zprávy agentovi jako jeden řádek | ok | 2/2 testů | 2026-12-30 19:26 |
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 2/2 testů | 2026-12-30 19:24 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2026-12-30 18:50 |
@@ -261,12 +261,12 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | J1 | Hotový web se sám otevře a proklikne | ok | 4/4 testů | 2026-12-31 02:42 |
 | J2 | Kontrola po úpravě: překlad a chyby hned | ok | 2/2 testů | 2026-12-31 02:44 |
-| J3 | Na konci porovnání se zadáním a s testy | ok | 7/7 testů | 2026-12-31 02:44 |
-| J4 | Smyčky: opakování téhož se zastaví | ok | 10/10 testů | 2026-12-31 22:07 |
+| J3 | Na konci porovnání se zadáním a s testy | zčásti | 8/9 testů; nespuštěno: oc-finish | 2026-12-31 22:59 |
+| J4 | Smyčky: opakování téhož se zastaví | ok | 10/10 testů | 2026-12-31 22:59 |
 | J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2026-12-31 02:40 |
 | J6 | Zástupný kód místo práce | ok | 1/1 testů | 2026-12-31 02:40 |
 | J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2026-12-31 02:40 |
-| J8 | Oprava špatných parametrů a nepovedených úprav | ok | 5/5 testů | 2026-12-31 02:44 |
+| J8 | Oprava špatných parametrů a nepovedených úprav | ok | 6/6 testů | 2026-12-31 22:59 |
 | J9 | Zápis naslepo přes cizí soubor | ok | 1/1 testů | 2026-12-31 02:40 |
 | J10 | Ochrana před velkým mazáním | ok | 1/1 testů | 2026-12-31 02:41 |
 | J11 | Ochrana před ukončením všech programů | ok | 1/1 testů | 2026-12-31 02:41 |

@@ -2,7 +2,7 @@
 //   node web/build.mjs [výstupní složka]   (výchozí web/dist)         obrázky: web/shots.py ze snímků tools/help-shots.js, commity: web/stats.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), out = path.resolve(process.argv[2] || path.join(here, 'dist')), require = createRequire(import.meta.url);
-const read = (f) => fs.readFileSync(path.join(here, f), 'utf8'), data = JSON.parse(read('data.json')), rel = JSON.parse(read('release.json')), har = JSON.parse(read('harness.json')).models[0], loops = JSON.parse(read('smycky.json')), logo = require('../src/logo.js');
+const read = (f) => fs.readFileSync(path.join(here, f), 'utf8'), data = JSON.parse(read('data.json')), rel = JSON.parse(read('release.json')), bench = JSON.parse(read('benchmark.json')), har = JSON.parse(read('harness.json')).models[0], loops = JSON.parse(read('smycky.json')), logo = require('../src/logo.js');
 const REPO = 'https://github.com/LukasVitek67/czek-ai-alpha', PAGE = 'https://lukasvitek67.github.io/czek-ai-alpha/';
 const count = { guard: fs.readdirSync(path.join(root, 'src/guard')).filter((f) => /\.(m|c)?js$/.test(f)).length, fun: Number(/\*\*(\d+) funkcí/.exec(fs.readFileSync(path.join(root, 'docs/FUNKCE.md'), 'utf8'))[1]), skills: fs.readdirSync(path.join(root, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).length, tests: fs.readdirSync(path.join(root, 'test')).filter((f) => /\.(m|c)?js$/.test(f)).length };
 const local = new Set(['ollama', 'lmstudio', 'freellmapi', 'omniroute']), online = require('../src/providers.js').PROVIDERS.filter((p) => !local.has(p.id)).length;
@@ -84,17 +84,23 @@ function page(lang) {
     ['git', t('Git bez příkazů', 'Git without commands'), t('Commity, větve, worktree i pull requesty.', 'Commits, branches, worktrees and pull requests.'), t('Panel Správa verzí se změněnými soubory', 'The Source control panel with changed files')],
     ['vyuziti', t('Kolik ti ještě zbývá', 'How much you have left'), t('Limity všech modelů a předplatných.', 'Limits of all models and plans.'), t('Stránka Využití s modely a zbytkem předplatného', 'The Usage page with models and the rest of the plan')],
   ];
-  // Políčka jsou doložená: OpenCode a czek-ai měřením (test/oc-loop-compare.js), ostatní z jejich zdrojáků a dokumentace 31. 12. 2026
-  // (rozpis v docs/research/2026-12-31-harness-open/README.md).
+  // Políčka jsou doložená: skóre z veřejných dat (web/benchmark.mjs), zacyklení u OpenCode a czek-ai měřením (test/oc-loop-compare.js), ostatní ze
+  // zdrojáků a dokumentace 1. 1. 2027 (rozpis v docs/research/2026-12-31-harness-open/README.md).
   const yes = t('Ano', 'Yes'), no = t('Ne', 'No'), agent = t('podle agenta', 'up to the agent'), tick = `<svg class="fajfka" viewBox="0 0 24 18" role="img" aria-label="${yes}"><path d="M2 9.5 8.5 16 22 2"/></svg>`, dash = `<span class="pomlcka" role="img" aria-label="${no}"></span>`;
-  const COLS = ['czek-ai', 'OpenCode', 'T3 Code', 'Oppi', 'DeepSeek Harness', 'Qwen Code', 'harness2'], all3 = 'Win, Mac, Linux';
+  const COLS = ['czek-ai', 'OpenCode', 'Codex', 'T3 Code', 'Oppi', 'DeepSeek Harness', 'Qwen Code'], all3 = 'Win, Mac, Linux', notYet = t('neměřeno', 'not measured'), waits = t('čeká', 'waits'), byHand = t('ručně', 'by hand'), goes = t('nezastaví', 'doesn’t stop');
+  const tasks = Object.values(bench.tasks).reduce((a, b) => a + b);
+  const score = (b) => { const s = bench.scores[b], ids = ['opencode', 'codex', null, 'oppi', 'deepseek-harness', 'qwen-code'], top = Math.max(...ids.filter(Boolean).map((k) => s[k])); return [notYet, ...ids.map((k) => (k ? (s[k] === top ? `<b>${Math.round(s[k])} %</b>` : `${Math.round(s[k])} %`).replace(' %', cs ? ' %' : '%') : agent))]; };
   const table = [
-    [t('Co to je', 'What it is'), 'AI hub', 'agent', t('okno', 'window'), t('doplněk pro Pi', 'Pi extension'), 'agent', 'agent', t('ladění harnessu', 'harness tuning')],
-    [t('Zacyklený model', 'Looping model'), t('zastaví', 'stops it'), t('nezastaví', 'doesn’t stop'), agent, t('nezastaví', 'doesn’t stop'), t('připomene', 'reminds'), t('až po 1 000 voláních', 'after 1,000 calls'), agent],
-    [t('Model na limitu', 'Model at its limit'), t('další model', 'next model'), t('čeká', 'waits'), agent, t('čeká', 'waits'), dash, t('další model', 'next model'), agent],
-    [t('Víc modelů na krok', 'Several models per step'), tick, dash, dash, dash, dash, dash, dash],
-    ['Local model', tick, tick, dash, tick, tick, tick, 'Vertex AI'],
-    [t('Běží na', 'Runs on'), 'Windows', all3, all3 + t(', telefon', ', phone'), all3, all3, all3, 'Linux'],
+    ['Terminal-Bench', ...score('terminal-bench-2.1')],
+    ['DeepSWE', ...score('deep-swe')],
+    [t('Zacyklený model', 'Looping model'), t('do 29 volání', 'within 29 calls'), goes, goes, agent, goes, t('připomene', 'reminds'), t('po 1 000 voláních', 'after 1,000 calls')],
+    [t('Model na limitu', 'Model at its limit'), t('další model', 'next model'), waits, waits, agent, waits, waits, t('další model', 'next model')],
+    [t('Víc modelů naráz', 'Models in parallel'), tick, dash, dash, dash, dash, dash, dash],
+    [t('Modely bez účtu', 'Without an account'), tick, tick, dash, dash, dash, dash, dash],
+    [t('Předplatné', 'Your plan'), 'Claude, ChatGPT, Gemini', 'Claude, ChatGPT, Copilot', 'ChatGPT', 'Claude, ChatGPT, Gemini', 'ChatGPT, Copilot, Gemini', dash, 'Qwen'],
+    ['Local model', t('nainstaluje', 'installs it'), 'Ollama', 'Ollama', agent, byHand, byHand, byHand],
+    [t('Prohlížeč u chatu', 'Built-in browser'), tick, tick, tick, tick, dash, dash, dash],
+    [t('Běží na', 'Runs on'), 'Windows', all3, all3, all3 + t(', telefon', ', phone'), all3, all3, all3],
   ];
   const title = t('czek-ai: all-in-one AI hub', 'czek-ai: the all-in-one AI hub'), desc = t(`Open modely, local AI, Claude, ChatGPT a Gemini v jedné appce. Harness, který se stejným modelem potřebuje o ${faster} % méně času než OpenCode. Open source, Windows.`, `Open models, local AI, Claude, ChatGPT and Gemini in one app. A harness that needs ${faster}% less time than OpenCode with the same model. Open source, Windows.`);
 
@@ -142,7 +148,7 @@ function page(lang) {
 <section class="srovnani" id="srovnani"><div>
   <h2>${t('Proti ostatním', 'Against the others')}</h2>
   <div class="posuv" tabindex="0" role="region" aria-label="${t('Srovnání', 'Comparison')}"><table><thead><tr><td></td>${COLS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${table.map(([h, ...c]) => `<tr><th scope="row">${h}</th>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="pozn">${t('Podle zdrojáků a dokumentace z 31. 12. 2026.', 'According to source code and documentation, 31 December 2026.')}</p>
+  <p class="pozn">${t(`Skóre: ${bench.model}, ${tasks} úloh po třech bězích, <a href="${bench.source}">Harness Leaderboard</a>, czek-ai v něm zatím není. Ostatní: zdrojáky a dokumentace, 1. 1. 2027.`, `Scores: ${bench.model}, ${tasks} tasks, three runs each, <a href="${bench.source}">Harness Leaderboard</a>, czek-ai is not on it yet. The rest: source code and docs, 1 Jan 2027.`)}</p>
 </div></section>
 
 <section class="funkce" id="funkce"><div>

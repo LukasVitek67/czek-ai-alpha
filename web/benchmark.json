@@ -1,0 +1,30 @@
+{
+ "source": "https://huggingface.co/spaces/harness-hub/harness-leaderboard",
+ "release": "0.1.25",
+ "model": "DeepSeek V4.1 Flash",
+ "effort": "high",
+ "tasks": {
+  "terminal-bench-2.1": 87,
+  "deep-swe": 108
+ },
+ "scores": {
+  "terminal-bench-2.1": {
+   "opencode": 74.7,
+   "codex": 76.3,
+   "oppi": 82,
+   "deepseek-harness": 74,
+   "qwen-code": 74.3,
+   "pi": 73.2,
+   "claude-code": 77.4
+  },
+  "deep-swe": {
+   "opencode": 64.5,
+   "codex": 64.8,
+   "oppi": 67,
+   "deepseek-harness": 69.1,
+   "qwen-code": 57.4,
+   "pi": 63.6,
+   "claude-code": 63
+  }
+ }
+}

@@ -35,17 +35,23 @@ for k in 1 2; do for f in feature bugfix repo; do for arm in cisty .; do BENCH_F
 node web/harness.mjs <složka> DeepSeek,Nemotron,MiMo      # → web/harness.json
 ```
 
-## 3. Tabulka „Proti ostatním“
+## 3. Tabulka „Proti ostatním“ (stav 1. 1. 2027)
+**Skóre** jsou z veřejných dat [Harness Leaderboardu](https://huggingface.co/spaces/harness-hub/harness-leaderboard) 0.1.25 (`cells.csv`, stahuje `web/benchmark.mjs`): DeepSeek V4.1 Flash, úsilí high, Terminal-Bench 2.1 (87 úloh) a DeepSWE 1.1 (108 úloh), každá třikrát. Interval spolehlivosti je asi ±9 bodů, proto jsou na webu celá procenta. T3 Code agenta nemá, spouští cizí. Sloupec harness2 zmizel: je to ladicí nástroj a skoro všude by stálo „podle agenta“; místo něj je Codex.
+
 | Tvrzení | Doklad |
 |---|---|
 | OpenCode po limitu čeká | `session/retry.ts`: 5 opakování téhož modelu, náhradní model není |
-| T3 Code: local model ne | jejich FAQ: „Does T3 Code support local models? No. T3 Code focuses on frontier coding agents.“ |
-| Oppi: smyčky nezastaví, po limitu čeká | `extension/oppi.ts` (416 řádků) nic takového nemá; Pi podle rozboru Qwen Code detektor nemá, opakuje podle `rpc-commands.md` |
-| DeepSeek Harness připomene | `packages/guard/repeat-tool-reminder`: „The reminder is advisory: it never blocks“ |
-| Qwen Code: až po 1 000 voláních, další model | `docs/design/2026-11-25-remove-loop-detection.md` (detekce odstraněna, strop `maxToolCallsPerTurn` 1000), `modelFallbacks` v nastavení |
-| harness2: Linux, Vertex AI, podle agenta | `docs/SETUP.md`; spouští OpenCode nebo Codex a ladí jejich nastavení na úlohu. **Kód z něj nemáme.** |
+| Codex: smyčky nezastaví, po limitu čeká | v `codex-rs/core/src` žádné hlídání opakování není; `UsageLimitReached` práci ukončí, `begin_model_fallback` je zatím nepoužitý kód („used by the sampling loop in the next PR“) |
+| Oppi: smyčky nezastaví, po limitu čeká | `extension/oppi.ts` (416 řádků) nic takového nemá; Pi detektor nemá, opakuje podle `rpc-commands.md` |
+| DeepSeek Harness připomene, po limitu čeká | `packages/guard/repeat-tool-reminder`: „The reminder is advisory: it never blocks“; náhradní model jen při zkracování historie |
+| Qwen Code: až po 1 000 voláních, další model | `docs/design/2026-11-25-remove-loop-detection.md`, `modelFallbacks` v nastavení |
+| Modely bez účtu | OpenCode: „free models that you can use without creating an account“ (opencode.ai/download); ostatní chtějí účet nebo klíč |
+| Předplatné | OpenCode `docs/providers` (Claude přes Claude Code, ChatGPT, Copilot), Codex jen ChatGPT, T3 Code `docs/user/providers-*.md`, Pi `docs/subscriptions.md` (Oppi je doplněk do Pi; nejznámější tři z tabulky), DeepSeek Harness jen klíče (`providers.md`), Qwen Code `auth.md` |
+| Local model | OpenCode a Codex (`--oss`) najdou běžící Ollamu nebo LM Studio, Pi, DeepSeek Harness a Qwen Code přes adresu serveru v nastavení, T3 Code přes agenta |
+| Prohlížeč u chatu | OpenCode Desktop „built-in browser“, aplikace Codexu (learn.chatgpt.com/codex/browser), T3 Code `docs/user/browser.md`; Qwen Code ovládá cizí Chrome přes rozšíření, DeepSeek Harness má jen balík pro připojení |
+| Běží na | stránky ke stažení a dokumentace každého programu |
 | co máme od koho | `THIRD-PARTY-NOTICES.md` |
 
 ## Co tím doložené není
-Že je czek-ai nejlepší ze všech. S Oppi, DeepSeek Harness, Qwen Code a harness2 jsme se na úlohách neměřili a na veřejném
-[Harness Leaderboardu](https://huggingface.co/spaces/harness-hub/harness-leaderboard) czek-ai není.
+Že je czek-ai nejlepší ze všech. S Codexem, Oppi, DeepSeek Harness a Qwen Code jsme se na stejných úlohách neměřili a na veřejném
+Harness Leaderboardu czek-ai není. Přidat se dá jako komunitní harness (složka `community/<id>/manifest.json` s instalací pro Linux).

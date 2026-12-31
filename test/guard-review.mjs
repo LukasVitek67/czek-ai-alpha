@@ -18,4 +18,7 @@ assert.ok(isInternalPrompt(t), 'zpráva guardu, ne uživatele'); assert.equal(ta
   const r = projectRules(d); assert.equal(r.file, 'README.md'); assert.ok(r.text.includes('haléřích') && !r.text.includes('nic')); for (const f of ['test/a.test.js', 'CHANGELOG.md']) fs.utimesSync(path.join(d, f), old, old);
   const since = Date.now() - 20000; assert.deepEqual(untouched(d, r, since), ['test/', 'CHANGELOG.md']); w('test/b.test.js', '1'); assert.deepEqual(untouched(d, r, since), ['CHANGELOG.md']); w('CHANGELOG.md', '# Z\n- x\n'); assert.deepEqual(untouched(d, r, since), []); assert.deepEqual(untouched(d, null, since), []);
   const t2 = reviewText({ request: 'x', rules: r, missed: ['CHANGELOG.md'] }); assert.match(t2, /rules of this project \(README\.md\)/); assert.match(t2, /not changed CHANGELOG\.md yet/); fs.rmSync(d, { recursive: true, force: true }); }
+{ const { langOf, finalForm } = await import('../src/guard/lang.mjs');
+  for (const [t, l] of [['klientka si stěžuje že jí to pustilo na kurt, oprav to', 'Czech'], ['jo a to zaokrouhlení jsem popletl', 'Czech'], ['udelej to znova', 'Czech'], ['urob mi web pre kaviareň', 'Slovak'], ['please add a filter', 'English'], ['fix `přidej()` in app.js', 'English'], ['index.html', '']]) assert.equal(langOf(t), l, t);
+  assert.match(finalForm('oprav to'), /in Czech/); assert.match(reviewText({ request: 'přidej filtr' }), /Write it in Czech/); assert.match(reviewText({ request: '#1' }), /in the user's language/); }
 console.log('guard-review OK');

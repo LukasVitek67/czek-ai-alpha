@@ -12,7 +12,7 @@ Sousední kapitoly: `05-opencode-nastroje.md` (nástroje OpenCode), `06-guard-ri
 
 | Objekt | Tvar | Zápis | Mazání |
 |---|---|---|---|
-| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:849` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:939` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1249` «pending.delete(key);»); nad 200 položek nejstarší |
+| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:849` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:939` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1251` «pending.delete(key);»); nad 200 položek nejstarší |
 | `userSaid` | sessionID → poslední vlastní zpráva uživatele (nesyntetické textové části spojené mezerou) | `chat.message`, `src/guard/index.mjs:582` «userSaid.set(input.sessionID, said)» | nad 300 položek nejstarší |
 | `readStreak` | sessionID → číslo (kladné = série čtení, záporné = série úprav) | `messages.transform` | nuluje se po připomenutí; nad 200 nejstarší |
 | `stepCalls` | sessionID → počet nástrojů volaných od posledního kroku modelu | `tool.execute.before` | `messages.transform`; nad 200 nejstarší |
@@ -101,7 +101,7 @@ Pořadí:
 
 ### 4.1 Chyba nástroje (hook `event`)
 
-Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1251` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
+Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1253` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
 
 ## 5. Hook `tool.definition`
 
@@ -397,7 +397,7 @@ czek-ai: this release build took DOBA (N in this chat, SOUČET together). You do
 ```
 Závorka je jen při `n > 1`. Doba: pod 60 s `S s`, jinak `M min` a při nenulovém zbytku ` S s`. `LIVE` pro Tauri: `runs the development version: changes in the HTML/CSS/JS show up in the open window within a second, Rust changes recompile much faster than a release build`; pro Electron: `starts the app straight from the source in seconds`.
 
-**Neprohlédnuté okno** `DeskTurn` (`src/guard/desktop.mjs:101` «export class DeskTurn {»): `edited()` uloží záznam (`seen: false`, `asked` se zachová), jen když soubor odpovídá `FRONT` = `/\.(?:html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|astro)$/i` a cesta od kořene neodpovídá `NOT_WINDOW` = `/(?:^|[\\/])(?:tests?|__tests__|e2e|scripts?|tools?|node_modules|dist|target|build)[\\/]|\.(?:test|spec|config)\.[cm]?[jt]sx?$/i`. `looked(sid, live)` nastaví `seen`, kromě `live` u Electronu. `due()` vrátí text jen když záznam existuje, není `seen` ani `asked`, a nastaví `asked`. `start()` záznam smaže při nové zprávě uživatele, která není pokračováním. `due` se volá po doběhnutí odpovědi, když je `tools.browser` (`src/guard/index.mjs:1157` «const see = desk && tools.browser ? desk.turn.due»; podmínky větve v `06-guard-rizeni.md`), a text se pošle jako automatické pokračování s důvodem `desktop`:
+**Neprohlédnuté okno** `DeskTurn` (`src/guard/desktop.mjs:101` «export class DeskTurn {»): `edited()` uloží záznam (`seen: false`, `asked` se zachová), jen když soubor odpovídá `FRONT` = `/\.(?:html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|astro)$/i` a cesta od kořene neodpovídá `NOT_WINDOW` = `/(?:^|[\\/])(?:tests?|__tests__|e2e|scripts?|tools?|node_modules|dist|target|build)[\\/]|\.(?:test|spec|config)\.[cm]?[jt]sx?$/i`. `looked(sid, live)` nastaví `seen`, kromě `live` u Electronu. `due()` vrátí text jen když záznam existuje, není `seen` ani `asked`, a nastaví `asked`. `start()` záznam smaže při nové zprávě uživatele, která není pokračováním. `due` se volá po doběhnutí odpovědi, když je `tools.browser` (`src/guard/index.mjs:1159` «const see = desk && tools.browser ? desk.turn.due»; podmínky větve v `06-guard-rizeni.md`), a text se pošle jako automatické pokračování s důvodem `desktop`:
 ```
 czek-ai: you changed the window of a desktop app (SOUBOR), but nobody has looked at it running since the last change. Open it with browser open app="APP" and do there exactly what the user asked for, with real input: click it, drag it, type into it. Fix what does not work, check it again and then tell the user what you saw. If the app cannot run here, say that you could not check it.
 ```
@@ -681,7 +681,7 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | dlouhý výpis (desktop) | 2000 | znaky | rozdíl pro log `shape` | `src/guard/index.mjs:1027` «output.output.length - shaped.length > 2000» |
 | paměť `userSaid` | 300 | položky | poslední zprávy uživatele | `src/guard/index.mjs:582` «if (userSaid.size > 300)» |
 | paměť `omitBlocks` | 200 | položky | počty odmítnutí | `src/guard/index.mjs:888` «if (omitBlocks.size > 200)» |
-| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1246` «if (failedSeen.size > 500)» |
+| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1248` «if (failedSeen.size > 500)» |
 | `footYearSeen` | 500 | položky | jednou na soubor | `src/guard/footyear.mjs:30` «if (seen.size > 500)» |
 | `app_release` | 5000 | ms | zavření appky v prohlížeči před buildem | `src/guard/browser.mjs:198` «'app_release', {}, 5000» |
 | audit HTML | 7500 | ms | limit `render_check` | `src/guard/render-check.mjs:18` «AbortSignal.timeout(7500)» |

@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { namedDocs, gapLines } from './contract.mjs';
+import { finalForm } from './lang.mjs';
 
 export const REVIEW_PREFIX = 'czek-ai: before you finish, check your work once against the request.';
 const MIN_WRITES = 2, MIN_CALLS = 8; // menší úprava (překlep, jedna barva) kontrolu nepotřebuje
@@ -59,6 +60,6 @@ export function reviewText({ request = '', files = [], see = '', test = null, ga
     '1. Go through every single requirement, also limits, exact texts and names, formats, edge cases and "do not" rules. For each one find the code or the output that proves it. Something you only assume is not done.',
     '2. Do what is missing or wrong. Leave alone what already works: no refactoring, no extra features. Look at your own changes too: put back anything nobody asked for (renamed labels or columns, other formats of values, restyled parts).',
     see ? `3. ${see}` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result.',
-    'Then finish with 2-5 sentences in the user\'s language: what is done, how you checked it, and plainly what is not done or not checked. If all of this is already proven by output you saw after your last change, change nothing and just write that message.',
+    `Then finish with the message for the user: what is done, how you checked it, and plainly what is not done or not checked. ${finalForm(t)} If all of this is already proven by output you saw after your last change, change nothing and just write that message.`,
   ].filter(Boolean).join('\n');
 }

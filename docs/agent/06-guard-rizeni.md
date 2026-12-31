@@ -121,7 +121,7 @@ Vše níže jsou hodnoty z kódu; delší texty posílané modelu jsou v §13.
 | `LOOP_TEXT` | `src/guard/index.mjs:425` «const LOOP_TEXT = (tool, what) =>» | §13 |
 | `effort` | `src/guard/index.mjs:455` «const effort = opts.reasoningEffort ?? 'medium';» | výchozí `reasoning_effort` `'medium'` |
 | `maxRetries` | `src/guard/index.mjs:167` «const maxRetries = Number(opts.maxRetries ?? 3);» | 3 |
-| `MAX_ROUNDS` | `src/guard/webcheck.mjs:14` «export const MAX_ROUNDS = 3;» | 3 kola kontroly webu na zprávu uživatele |
+| `MAX_ROUNDS` | `src/guard/webcheck.mjs:15` «export const MAX_ROUNDS = 3;» | 3 kola kontroly webu na zprávu uživatele |
 | `SHELL_ENV` | `src/guard/guard-core.mjs:338` «export const SHELL_ENV = {» | viz §16 |
 
 ### 3a. Regulární výrazy doslova
@@ -199,10 +199,10 @@ Konstanty a časy v `index.mjs`, které nejsou v tabulce výše:
 | okno duplicitní idle | `src/guard/index.mjs:396` «if (all.length && now - all[all.length - 1] < 2000)» | 2000 ms | dedupe pokračování po chybě validace |
 | limit „broken“ | `src/guard/index.mjs:388` «if (hour.length >= 3)» | 3× / 1 h | |
 | limit „toolval“ | `src/guard/index.mjs:398` «if (hour.length >= 2)» | 2× / 1 h | |
-| zpoždění zkrácení | `src/guard/index.mjs:1184` «}, 300);» | 300 ms | `session.summarize` |
-| limit zkrácení | `src/guard/index.mjs:1180` «if (recent.length < 2) {» | 2× / 10 min | `compacted` |
+| zpoždění zkrácení | `src/guard/index.mjs:1186` «}, 300);» | 300 ms | `session.summarize` |
+| limit zkrácení | `src/guard/index.mjs:1182` «if (recent.length < 2) {» | 2× / 10 min | `compacted` |
 | okno guardSent | `src/guard/index.mjs:311` «guardSent.set(id, [...(guardSent.get(id) || []).filter((g) => now - g.at < 600000)» | 600000 ms, max 4 starých + 1 nový | |
-| okno compactionBlocked | `src/guard/index.mjs:1169` «if (cb && Date.now() - cb < 600000» | 600000 ms | falešné přetečení |
+| okno compactionBlocked | `src/guard/index.mjs:1171` «if (cb && Date.now() - cb < 600000» | 600000 ms | falešné přetečení |
 | okno transientSeen | `src/guard/index.mjs:816` «(transientSeen.get(sid) || 0) < 120000» | 120000 ms | |
 | okno toolvalSeen | `src/guard/index.mjs:1129` «Date.now() - (toolvalSeen.get(id) || 0) < 120000» | 120000 ms | |
 | zpoždění výzvy ralph a po smyčce | `src/guard/index.mjs:361` «setTimeout(() => { sendPrompt» | 300 ms | další kolo, `sendLoopNudge` |
@@ -407,7 +407,7 @@ Otisky (`src/guard/guard-core.mjs:11` «const norm = (v, exact = false) =>», `s
 1. Sedí-li `wait` (regex v §3a): číslo musí být konečné a > 0. Bez zbytku → polling. Se zbytkem po `;` nebo `&&` se dál testuje jen ten zbytek (musí to být čtení níže).
 2. Sedí `read`: jeden soubor (holý, v uvozovkách nebo apostrofech), volitelně `-N`, `-n N`, `--lines N`, `--`, `2>/dev/null`. Jméno po oříznutí nesmí být prázdné ani začínat `-`. `tail` projde vždy, `cat` jen bez volby a se souborem končícím `.log`.
 
-`Guard.fail` (volá se z `message.part.updated` se stavem `error`, `src/guard/index.mjs:1251` «.fail(p.tool, args, p.state.error)»): chyba obsahující `Blocked by czek-guard` se ignoruje. Jinak `n++`, záznam do `calls` (`file: ''`, `tiny: false`, `check: ''`), ořez na 60, pro jiný nástroj než `todowrite` `todoRun = 0`, a u `edit|multiedit|apply_patch` (ne `write`) `failed[file] += 1`. `blockRun` se chybou nenuluje.
+`Guard.fail` (volá se z `message.part.updated` se stavem `error`, `src/guard/index.mjs:1253` «.fail(p.tool, args, p.state.error)»): chyba obsahující `Blocked by czek-guard` se ignoruje. Jinak `n++`, záznam do `calls` (`file: ''`, `tiny: false`, `check: ''`), ořez na 60, pro jiný nástroj než `todowrite` `todoRun = 0`, a u `edit|multiedit|apply_patch` (ne `write`) `failed[file] += 1`. `blockRun` se chybou nenuluje.
 
 ### 8b. Poznámky v `Guard.after` (`src/guard/guard-core.mjs:248` «after(tool, args, output,»)
 
@@ -432,7 +432,7 @@ Pořadí:
 
 `<label>` je cesta tak, jak ji poslal model. Výsledek: `'\n\n<system-reminder>\n' + poznámky spojené '\n' + '\n</system-reminder>'`, bez poznámek `''`.
 
-`widen` a `checkHead`: viz §12a. `announcesNext` (`src/guard/guard-core.mjs:347` «export const announcesNext = (text) =>»): text po oříznutí neprázdný a nekončící `?`; poslední věta = poslední neprázdný kus s písmenem po rozdělení `/(?<=[.!:…])\s+|\n+/`; true, když má méně než 300 znaků a sedí `NEXT_EN` (s `’` nahrazeným `'`) nebo `NEXT_CS`; jinak true, když posledních 300 znaků textu sedí `/(?:^|[.!\n]\s*)(?:next steps?|další (?:krok|fáze)|následuje)\s*[:\-–]\s*\S[^\n]{0,240}$/iu`.
+`widen` a `checkHead`: viz §12a. `announcesNext` (`src/guard/guard-core.mjs:353` «export const announcesNext = (text) =>»): text po oříznutí neprázdný a nekončící `?`; poslední věta = poslední neprázdný kus s písmenem po rozdělení `/(?<=[.!:…])\s+|\n+/`; true, když má méně než 300 znaků a sedí `NEXT_EN` (s `’` nahrazeným `'`) nebo `NEXT_CS`; jinak true, když posledních 300 znaků textu sedí `/(?:^|[.!\n]\s*)(?:next steps?|další (?:krok|fáze)|následuje)\s*[:\-–]\s*\S[^\n]{0,240}$/iu`.
 
 ### 8c. Zastavení smyček (`loopVerdict`, `breakLoop`, `sendLoopNudge`)
 
@@ -511,7 +511,7 @@ Pořadí (`src/guard/index.mjs:1010`):
 9. Pokud `toCompact` má záznam: smaže ho; pokud `compacted` v posledních 10 min má < 2 záznamy, za 300 ms
    `session.summarize({path, body: {...body, auto: true}})`. Jinak log `compact-skip`.
 
-Kompresní větev běží po hlavní větvi bez ohledu na `finish` a vyžaduje `!overflowIdle` a nezměněnou délku `continued` (`src/guard/index.mjs:1169` «if (cb && Date.now() - cb < 600000 && !overflowIdle»).
+Kompresní větev běží po hlavní větvi bez ohledu na `finish` a vyžaduje `!overflowIdle` a nezměněnou délku `continued` (`src/guard/index.mjs:1171` «if (cb && Date.now() - cb < 600000 && !overflowIdle»).
 
 #### c) `retry` (chyba opakování OpenCode)
 
@@ -532,7 +532,7 @@ existuje `ctx.directory` a relace není podagent (`session.get().parentID`). Po 
 - `sig === w.last`: totéž vložení a log `webcheck-stop`, konec.
 - Jinak `w.last = sig`, `w.rounds++`, `text = webText(pages, w.rounds)`, zápis do `guardSent`, `sendPrompt` (bez zpoždění); model jen když je `la.providerID` i `la.modelID`, `agent` když je.
 
-Chyba se zapíše jako `webcheck-error`. Text (`src/guard/webcheck.mjs:420` «export const webText = (pages, round, request = '') =>»), `WEB_PREFIX` = `czek-ai opened your page in a real browser`: «czek-ai opened your page in a real browser and clicked through it. These things do not work:\n<soubor>\n- <problém>\n…\n\nFix the causes in the files. The page is checked again when you finish.» a původní zadání, na které má závěrečná zpráva odpovědět Při `round >= 3` se přidá « This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.».
+Chyba se zapíše jako `webcheck-error`. Text (`src/guard/webcheck.mjs:421` «export const webText = (pages, round, request = '') =>»), `WEB_PREFIX` = `czek-ai opened your page in a real browser`: «czek-ai opened your page in a real browser and clicked through it. These things do not work:\n<soubor>\n- <problém>\n…\n\nFix the causes in the files. The page is checked again when you finish.» a původní zadání, na které má závěrečná zpráva odpovědět Při `round >= 3` se přidá « This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.».
 
 #### e) Domluvené názvy a domluvy projektu (contract.mjs, review.mjs)
 
@@ -543,7 +543,10 @@ Přidáno 31. 12. 2026 podle zkoušky šesti zadání po sobě (`test/bench-real
 - **Domluvy projektu.** `projectRules` najde v CONTRIBUTING nebo README oddíl s domluvami, pravidly nebo konvencemi (nejvýš 1 600 znaků, „pravidla hry“ ne) a kontrola ho modelu připomene. `untouched` z řádků „ke každé / vždy / every“ vybere soubory a složky v obrácených apostrofech, které se od zprávy uživatele nezměnily; když agent měnil kód a něco takového chybí, kontrola přijde i po malé úpravě (`ruleDue`).
 - **Rozbité testy.** `okTests` si pamatuje, kolik testů v chatu už prošlo. Když stejný příkaz po změně neprojde, kontrola řekne, že je rozbila změna, ne prostředí.
 - **Úkol bez rozkazu.** Když model kvůli zprávě změní kód („od 1. února stojí víkend 320“), bere se jako úkol (`ask.action = true`). „Z plánu“ a „podle docs/PLAN.md“ není přání jen plánovat (`WANTS_PLAN`).
-- **Závěrečná odpověď.** Výzva z kontroly webu a z porovnání názvů nese původní zadání a chce, aby poslední zpráva odpovídala na něj, ne na výzvu.
+- **Závěrečná odpověď.** Výzva z kontroly webu a z porovnání názvů nese původní zadání a chce, aby poslední zpráva odpovídala na něj, ne na výzvu. Jazyk se jmenuje přímo („Write it in Czech“, `langOf` v `lang.mjs`), obecné „in the user's language“ slabší modely přehlížely; bez nadpisů a odškrtávacích seznamů (`finalForm`).
+- **Jen plán místo práce.** U úkolu agent něco přečetl, nic nezapsal a skončil větami „Přidám… Ověřím…“ (`plansOnly` v `guard-core.mjs`) → jednou za zadání výzva `announced`.
+
+Změřeno 31. 12. 2026, šest zadání, 38 skrytých kontrol (stará = 0.15.152 → nová). Tier Max: 35, 32 → 37, 25 z 38; stejný model kolísá víc, než kolik je rozdíl, takže **vyšší počet splněných kontrol prokázaný není**. Prokázané je to, co hlídač řeší přímo: řádek v CHANGELOG podle domluv projektu mělo 6 z 27 zadání staré verze a 16 ze 17 nové (jen doběhlé běhy). Zbytečná výzva z kontroly webu přišla ve 3 z 5 běhů staré verze, v nové v žádném ze 3. Vlastních testů bylo na konci u Flash-Lite 7 → 13, u Max 7 a 19 → 25 a 23.
 
 Testy: `guard-contract`, `guard-review`, `guard-webcheck-server`, `oc-review`.
 
@@ -710,7 +713,7 @@ Níže vše, co čtou; proměnné modulů, které plugin volá, jsou v §15c.
 | `CZEK_BROWSER_URL` | `src/guard/index.mjs:515` «(process.env.CZEK_BROWSER_URL || opts.browserUrl)» | zapne browser a browser_js; též `inspectPage` (`src/guard/index.mjs:886`) |
 | `CZEK_WEBAIL_URL` | `src/guard/index.mjs:527` «(process.env.CZEK_WEBAIL_URL || opts.webaiUrl)» | zapne web_ai |
 | `CZEK_ROUTE_URL` | `src/guard/zen-tiers.mjs:43` «const route = process.env.CZEK_ROUTE_URL;» | lokální router tierů |
-| `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` | `src/guard/index.mjs:1254` «for (const name of ['CZEK_STRATA_LOCAL_KEY'» | nastaveny na `''` v `shell.env` |
+| `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` | `src/guard/index.mjs:1256` «for (const name of ['CZEK_STRATA_LOCAL_KEY'» | nastaveny na `''` v `shell.env` |
 | `SHELL_ENV` hodnoty | `src/guard/guard-core.mjs:339` «CI: '1', GIT_EDITOR: 'true'» | doplní se, pokud shell proměnnou nemá (§16) |
 
 ### 15b. Volby `options` pluginu (`opts.*`)
@@ -862,13 +865,13 @@ Log `CZEK_GUARD_LOG` (JSON řádky) s `kind`: `start`, `search-fallback`, `searc
 | limit broken | 3 | za 1 h | pokračování kvůli překladu | `src/guard/index.mjs:388` «if (hour.length >= 3)» |
 | limit toolval | 2 | za 1 h | po chybě validace | `src/guard/index.mjs:398` «if (hour.length >= 2)» |
 | dedupe toolval | 2000 | ms | duplicitní idle | `src/guard/index.mjs:396` «- all[all.length - 1] < 2000» |
-| limit zkrácení | 2 | za 10 min | session.summarize | `src/guard/index.mjs:1180` «if (recent.length < 2) {» |
+| limit zkrácení | 2 | za 10 min | session.summarize | `src/guard/index.mjs:1182` «if (recent.length < 2) {» |
 | okno transientSeen | 120000 | ms | vypnutí syntetické zprávy | `src/guard/index.mjs:816` «< 120000» |
 | okno toolvalSeen | 120000 | ms | pokračování po validaci | `src/guard/index.mjs:1129` «< 120000» |
-| okno compactionBlocked | 600000 | ms | pokračování po kompresi | `src/guard/index.mjs:1169` «cb < 600000» |
+| okno compactionBlocked | 600000 | ms | pokračování po kompresi | `src/guard/index.mjs:1171` «cb < 600000» |
 | pending převzetí | 900000 | ms | učitel a kombinace presetů | `src/guard/teacher.mjs:13` «const PENDING_MS = 15 * 60e3;» |
 | rezerva webTurn.at | 1500 | ms | začátek kola pro kontrolu webu | `src/guard/index.mjs:647` «Date.now() - 1500» |
-| MAX_ROUNDS | 3 | kol | kontrola webu | `src/guard/webcheck.mjs:14` «MAX_ROUNDS = 3» |
+| MAX_ROUNDS | 3 | kol | kontrola webu | `src/guard/webcheck.mjs:15` «MAX_ROUNDS = 3» |
 | DEFAULT_MAX | 10 | kol | /ralph | `src/guard/ralph.mjs:6` «const DEFAULT_MAX = 10;» |
 | window / repeat / block | 10 / 3 / 5 | volání | smyčky | `src/guard/guard-core.mjs:18` «window: 10, repeat: 3, block: 5» |
 | tiny* | 3 / 3 / 8 | řádky / edity / volání | drobné edity | `src/guard/guard-core.mjs:18` «tinyLines: 3, tinyEdits: 3» |

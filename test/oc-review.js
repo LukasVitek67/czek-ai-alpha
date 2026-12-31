@@ -67,5 +67,8 @@ const W = (f) => ['write', { filePath: f, content: f + '\n' }];
   const env = (n, t) => { if (t.startsWith('czek-ai: before you finish')) { env.k = (env.k || 0) + 1; if (env.k === 1) env.first = t; return env.k === 1 ? [T(true), run] : env.k === 2 ? 'Selhání způsobuje časové pásmo.' : env.k === 3 ? [T(false), run] : 'Opraveno, 15 z 15.'; } return n === 1 ? [P, T(false), run] : n === 2 ? [T(true), run] : 'Hotovo, selhání nesouvisí se změnou.'; };
   const h = await scenario('rozbité testy', 'od 1. února stojí víkend 320 místo 280', env, { waitMs: 14000 });
   assert.match(env.first, /passed earlier in this chat \(15 passing\), so your changes broke them/); assert.strictEqual(h.reviews, 2, 'nejvýš dvakrát'); assert.ok(env.k >= 4, 'po druhé kontrole testy prošly');
+  // přečte plán, napíše, co udělá, a skončí beze změny (31. 12. 2026, tier Max) → pošle se dál a práci udělá
+  const talk = (n, t) => (/^You announced the next step/.test(t) ? (talk.done ? 'Hotovo.' : ((talk.done = true), [W('c.txt')])) : n === 1 ? [['read', { filePath: 'docs/PLAN.md' }]] : 'Přidám opakování do `pridej` v `src/rezervace.js:35`. Ověřím `npm test`.');
+  const p = await scenario('jen plán místo práce', 'přidej opakování jak je v docs/PLAN.md', talk, { waitMs: 4500 }); assert.strictEqual(p.files, 'c.txt', 'práce se udělala');
   console.log('oc-review OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

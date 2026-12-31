@@ -3,6 +3,7 @@
 // napsal procházející test a ohlásil hotovo. Názvy polí a cesty API jde porovnat bez modelu, takže se porovnají a chybějící se vypíšou.
 import fs from 'node:fs';
 import path from 'node:path';
+import { finalForm } from './lang.mjs';
 
 const plain = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const words = (s) => plain(s).match(/[a-z0-9]{4,}/g) || [];
@@ -89,4 +90,4 @@ export function contractGaps(request, dir, docs) {
 
 export const CONTRACT_PREFIX = 'czek-ai compared the agreed names with your code.';
 export const gapLines = (gaps) => gaps.map((g) => `- ${g.doc}, "${g.section}": ${g.names.map((n) => `\`${n}\``).join(', ')}`).join('\n');
-export const contractText = (gaps, request) => `${CONTRACT_PREFIX} These exact names are in the document but nowhere in the project's code (tests and comments do not count):\n${gapLines(gaps)}\n\nOther people build on these names, so a similar word (another ending, plural or translation) breaks them. Read that section again, use the exact names in the code and fix your tests to expect them. If a name is really not needed for this request, leave it out and say so in one sentence.\nThen write the final message for the user again. It answers their request, not this note:\n"""\n${String(request).trim().slice(0, 1500)}\n"""`;
+export const contractText = (gaps, request) => `${CONTRACT_PREFIX} These exact names are in the document but nowhere in the project's code (tests and comments do not count):\n${gapLines(gaps)}\n\nOther people build on these names, so a similar word (another ending, plural or translation) breaks them. Read that section again, use the exact names in the code and fix your tests to expect them. If a name is really not needed for this request, leave it out and say so in one sentence.\nThen write the final message for the user again. It answers their request, not this note. ${finalForm(request)}\n"""\n${String(request).trim().slice(0, 1500)}\n"""`;

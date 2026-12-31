@@ -1,6 +1,6 @@
 // czek-guard: jádro detekce smyček (src/guard/guard-core.mjs). Scénáře podle skutečných případů.
 import assert from 'node:assert';
-import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
+import { Guard, announcesNext, plansOnly } from '../src/guard/guard-core.mjs';
 
 // S1: 10× stejný read se stejným výsledkem → poznámka po 3., blok nejpozději u 5. volání
 {
@@ -136,6 +136,8 @@ import { Guard, announcesNext } from '../src/guard/guard-core.mjs';
 }
 // oznámený, ale neudělaný krok (4. 12.)
 for (const t of ["Now the deal for sections. Let me run the deal line and photos pick.", 'OK, now I’ll write index.html.', 'Návrh je jasný. Teď vytvořím index.html:', 'Next, let me check the page.', 'Dále přidám mapu.', "I'll build the page now."]) assert.ok(announcesNext(t), t);
+for (const t of ['Přidám opakování do `pridej` v `src/rezervace.js:35` a `src/app.js:31`. Ověřím `npm test` a `GET /api/rezervace` s `den=2027-03-05` (za 10 týdnů).', 'Plán:\n1. Upravím ceny.js\n2. Spustím testy', "I'll add the field to the form and run the tests.", 'Chyba je v obsazeno. Opravím to.']) assert.ok(plansOnly(t), t);
+for (const t of ['Hotovo. Přidám ještě, že testy prošly.', 'Můžu začít?', 'Přidám to, až mi napíšeš barvu.', 'Kurt se blokuje, protože se porovnává jen začátek. Opravím to na požádání.', 'Funkce vrací cenu v haléřích.', 'Let me know if you want it.', '']) assert.ok(!plansOnly(t), 'ne: ' + t);
 for (const t of ['Hotovo, stránka je v index.html.', 'The page is done. Let me know if you want changes.', 'Let me ask: which colour?', 'Web je hotový. Teď ho můžeš otevřít v prohlížeči.', 'Teď funguje i na mobilu.', "Let me explain what I did.\n\nThe bug was in main.js and it is fixed.", "I'll be happy to adjust it.", 'Opravil jsem chybu. Dále stačí spustit npm start.', '']) assert.ok(!announcesNext(t), 'ne: ' + t);
 console.log('guard OK');
 

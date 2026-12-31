@@ -147,7 +147,7 @@ export const OBLASTI = [
   ['J', 'Kontroly a pojistky agenta', [
     ['Hotový web se sám otevře a proklikne', 'guard/webcheck.mjs guard/cdp.mjs guard/render-check.mjs', 'guard-webcheck guard-webcheck-server oc-webcheck guard-fixes'],
     ['Kontrola po úpravě: překlad a chyby hned', 'guard/autocheck.mjs', 'guard-autocheck oc-autocheck'],
-    ['Na konci porovnání se zadáním a s testy', 'guard/review.mjs guard/contract.mjs guard/acceptance.mjs guard/testrun.mjs', 'guard-review guard-contract oc-review acceptance acceptance-artifacts acceptance-discovery acceptance-live oc-acceptance'],
+    ['Na konci porovnání se zadáním a s testy', 'guard/review.mjs guard/contract.mjs guard/lang.mjs guard/acceptance.mjs guard/testrun.mjs', 'guard-review guard-contract oc-review acceptance acceptance-artifacts acceptance-discovery acceptance-live oc-acceptance'],
     ['Smyčky: opakování téhož se zastaví', 'guard/guard-core.mjs guard/same-output.mjs', 'guard guard-same-output doomloop oc-guard oc-guard-fail oc-guard-retry oc-guard-widen oc-guard-resume oc-loop-stop'],
     ['Nedokončená odpověď: agent pokračuje', 'guard/index.mjs', 'guard-continuation oc-length oc-promised guard-savings'],
     ['Zástupný kód místo práce', 'guard/lazy.mjs', 'guard-lazy'],

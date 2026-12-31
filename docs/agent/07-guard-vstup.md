@@ -50,7 +50,7 @@ Model nevidí zdrojáky pluginu, vidí jen výsledek hooků. Každý zásah prot
 | `tool.execute.before` | `src/guard/index.mjs:824` «'tool.execute.before': async (input, output) => {» | `args`, výjimka | každé volání nástroje |
 | `tool.execute.after` | `src/guard/index.mjs:931` «'tool.execute.after': async (input, output) => {» | `output.output`, `output.metadata` | každé dokončené volání |
 | `event` | `src/guard/index.mjs:1045` «event: async ({ event }) => {» | `session.promptAsync` | `message.updated`, `session.error`, `session.status`, `message.part.updated` |
-| `shell.env` | `src/guard/index.mjs:1253` «'shell.env': async (_input, output) => {» | proměnné prostředí shellu | vždy |
+| `shell.env` | `src/guard/index.mjs:1255` «'shell.env': async (_input, output) => {» | proměnné prostředí shellu | vždy |
 | `config` | `src/guard/index.mjs:555` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg,» | jen log (`snapshot`) | start |
 
 Pořadí v rámci jednoho kroku modelu v OpenCode 1.19.5: `chat.message` (jen při zprávě uživatele) → `tool.definition` pro každý nástroj (při sestavení nástrojů) → `messages.transform` (`oc:packages/opencode/src/session/prompt.ts:1255` «"experimental.chat.messages.transform"») → `system.transform` (`oc:packages/opencode/src/session/llm/request.ts:69` «"experimental.chat.system.transform",») → `chat.params` → `chat.headers` → model → pro každé volání `tool.execute.before` → nástroj → `tool.execute.after`. Hook `event` běží asynchronně.
@@ -75,7 +75,7 @@ Hodnota se pak v OmniRoute převede pro každého poskytovatele zvlášť (komen
 3. Pro `zdarma` a `opencode-omniroute`, pokud agent není `title`, `summary`, `compaction`: `output.headers['x-czek-session'] = input.sessionID` (`src/guard/index.mjs:565` «if (['zdarma', 'opencode-omniroute'].includes(inpu»).
 
 ### shell.env
-Pro `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` nastaví prázdný řetězec (`src/guard/index.mjs:1254` «for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK»). Ostatní položky `SHELL_ENV` se doplní jen tam, kde chybí (`src/guard/index.mjs:1255` «for (const [k, v] of Object.entries(SHELL_ENV)) if»).
+Pro `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` nastaví prázdný řetězec (`src/guard/index.mjs:1256` «for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK»). Ostatní položky `SHELL_ENV` se doplní jen tam, kde chybí (`src/guard/index.mjs:1257` «for (const [k, v] of Object.entries(SHELL_ENV)) if»).
 
 ---
 
@@ -364,19 +364,19 @@ Při `busy` se spustí `armZenWatch` (`src/guard/index.mjs:1108` «if (st?.type 
       - `lazy`: `lazyEnding(text)` vrátí frázi, `ask.action && !ask.lazySent && agent !== 'plan' && !summary`.
       - `broken`: `broken.count(id) > 0` a text nekončí `?`.
    f. Pokud žádná větev neodeslala (počet `continued` se nezměnil), není `ralph`, `summary`, `plan` a text nekončí `?`: pokud `desk.turn.due(...)` vrátí text → `'desktop'`; jinak `finishWeb(id, la)` (kontrola webu, `webcheck.mjs`, mimo rozsah, max `MAX_ROUNDS`).
-3. Pokud `compactionBlocked[sid]` je mladší než 600 000 ms a není `overflowIdle` a počet `continued` se nezměnil → `autoContinue(..., 'compaction')` (`src/guard/index.mjs:1168` «const cb = compactionBlocked.get(id);»).
+3. Pokud `compactionBlocked[sid]` je mladší než 600 000 ms a není `overflowIdle` a počet `continued` se nezměnil → `autoContinue(..., 'compaction')` (`src/guard/index.mjs:1170` «const cb = compactionBlocked.get(id);»).
 4. `partsOf` se smaže (`src/guard/index.mjs:1111` «partsOf.delete(id);»).
-5. Pokud `toCompact[sid]`: nejvýše 2× za 600 000 ms `session.summarize({ auto: true })` po 300 ms (`src/guard/index.mjs:1175` «if (st?.type === 'idle' && toCompact.has(id)) {»).
+5. Pokud `toCompact[sid]`: nejvýše 2× za 600 000 ms `session.summarize({ auto: true })` po 300 ms (`src/guard/index.mjs:1177` «if (st?.type === 'idle' && toCompact.has(id)) {»).
 
-**`retry`** (`src/guard/index.mjs:1187` «if (st?.type !== 'retry') { if (st?.type === 'idle»): po `st.type === 'retry'`:
-- `Zen` (providerID `opencode`, ještě ne `zenAborted`) → `zenAborted` a `session.abort`. Pokračuje se přes `route.fallback` nebo `ZEN_FALLBACK` (`src/guard/index.mjs:1189` «if (id && lastAsst.get(id)?.providerID === 'openco»).
-- `paidEmpty` (regex `/token quota is not enough|czek_paid_balance|…/`) → `abort`, bez opakování (`src/guard/index.mjs:1199` «const paidEmpty = /token quota is not enough|czek_»).
-- `maxRetries > 0 && st.attempt >= maxRetries` (výchozí 3) → `abort` a `scheduleRetryResume(id, st.message)` (`src/guard/index.mjs:1206` «if (maxRetries > 0 && st.attempt >= maxRetries &&»). Čekání `[5, 30, 90, 240]` s, pokračování textem `RESUME_TEXT` (`src/guard/index.mjs:261` «const RESUME_TEXT = (why) => `The previous attempt», `:241`, `:252–258`). Počet pokusů nejvýš `resumeWaits.length`.
+**`retry`** (`src/guard/index.mjs:1189` «if (st?.type !== 'retry') { if (st?.type === 'idle»): po `st.type === 'retry'`:
+- `Zen` (providerID `opencode`, ještě ne `zenAborted`) → `zenAborted` a `session.abort`. Pokračuje se přes `route.fallback` nebo `ZEN_FALLBACK` (`src/guard/index.mjs:1191` «if (id && lastAsst.get(id)?.providerID === 'openco»).
+- `paidEmpty` (regex `/token quota is not enough|czek_paid_balance|…/`) → `abort`, bez opakování (`src/guard/index.mjs:1201` «const paidEmpty = /token quota is not enough|czek_»).
+- `maxRetries > 0 && st.attempt >= maxRetries` (výchozí 3) → `abort` a `scheduleRetryResume(id, st.message)` (`src/guard/index.mjs:1208` «if (maxRetries > 0 && st.attempt >= maxRetries &&»). Čekání `[5, 30, 90, 240]` s, pokračování textem `RESUME_TEXT` (`src/guard/index.mjs:261` «const RESUME_TEXT = (why) => `The previous attempt», `:241`, `:252–258`). Počet pokusů nejvýš `resumeWaits.length`.
 
-### 10.4 `message.part.updated` (`src/guard/index.mjs:1214` «if (event?.type !== 'message.part.updated') return»)
-- Pro `text`, `reasoning`, `tool` se uloží do `partsOf[sid]` (text až `-300000` znaků, uvažování `-4000`). U `tool` se nastaví `rec.tool = true`; u dokončeného `WRITES` nastaví `ask.wrote = true` (`src/guard/index.mjs:1222` «if (p.type === 'tool') { rec.tool = true; const a»).
-- Stav Zen watchdogu (`zenWatch`): `running` ruší časovač; `completed|error` znovu ho nastaví (`src/guard/index.mjs:1226` «if (p?.sessionID && p.type === 'tool' && p.callID)»).
-- Chyba nástroje (`state.status === 'error'`, jednou na `callID`): `guardOf(...).fail(tool, args, error)` (`src/guard/index.mjs:1244` «if (!p || p.type !== 'tool' || p.state?.status !==»).
+### 10.4 `message.part.updated` (`src/guard/index.mjs:1216` «if (event?.type !== 'message.part.updated') return»)
+- Pro `text`, `reasoning`, `tool` se uloží do `partsOf[sid]` (text až `-300000` znaků, uvažování `-4000`). U `tool` se nastaví `rec.tool = true`; u dokončeného `WRITES` nastaví `ask.wrote = true` (`src/guard/index.mjs:1224` «if (p.type === 'tool') { rec.tool = true; const a»).
+- Stav Zen watchdogu (`zenWatch`): `running` ruší časovač; `completed|error` znovu ho nastaví (`src/guard/index.mjs:1228` «if (p?.sessionID && p.type === 'tool' && p.callID)»).
+- Chyba nástroje (`state.status === 'error'`, jednou na `callID`): `guardOf(...).fail(tool, args, error)` (`src/guard/index.mjs:1246` «if (!p || p.type !== 'tool' || p.state?.status !==»).
 
 ### Jednotné texty výzev (`autoContinue`, `src/guard/index.mjs:380` «const autoContinue = (id, la, why = 'length') => {»)
 
@@ -610,7 +610,7 @@ Popis je podle kódu. Předpona = části dotazu, které se posílají beze změ
 | limit `toolval` | 2 | ×/h | pokračování po chybě validace nástroje | `src/guard/index.mjs:398` «if (hour.length >= 2) {» |
 | dedup `toolval` | 2000 | ms | duplicitní idle událost | `src/guard/index.mjs:396` «now - all[all.length - 1] < 2000» |
 | okno přechodné chyby | 120000 | ms | `transientSeen`/`toolvalSeen` | `src/guard/index.mjs:816` «Date.now() - (transientSeen.get(sid) || 0) < 120000» |
-| okno `compactionBlocked` | 600000 | ms | pokračování po falešném přetečení | `src/guard/index.mjs:1169` «Date.now() - cb < 600000» |
+| okno `compactionBlocked` | 600000 | ms | pokračování po falešném přetečení | `src/guard/index.mjs:1171` «Date.now() - cb < 600000» |
 | okno `guardSent` | 600000 | ms | poznávání vlastních zpráv guardu | `src/guard/index.mjs:580` «Date.now() - g.at < 600000» |
 | prefix `guardSent` | 80 | znaků | porovnání textu zprávy s výzvou | `src/guard/index.mjs:580` «said.startsWith(g.text.slice(0, 80))» |
 | zpoždění výzvy | 300 | ms | čekání před `promptAsync` | `src/guard/index.mjs:361` «setTimeout(() => { sendPrompt(» |

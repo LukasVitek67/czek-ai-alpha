@@ -617,7 +617,7 @@ Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního vol
 | read_many: připomínka série | každé 3. | čtení v řadě | `STREAK_NOTE` | `src/guard/readmany.mjs:126` «export const STREAK_NOTE = (n) =>» |
 | úpravy: připomínka série | každá 2., 5., 8. | úprav v řadě | `EDIT_STREAK_NOTE` | `src/guard/index.mjs:1037` «if (edits % 3 === 2)» |
 | omission: počet zablokování | 2 | pokusů | třetí pokus se pustí | `src/guard/index.mjs:889` «if (n <= 2) {» |
-| MAX_ROUNDS (webcheck) | 3 | kol | kontrola webu | `src/guard/webcheck.mjs:14` «export const MAX_ROUNDS = 3;» |
+| MAX_ROUNDS (webcheck) | 3 | kol | kontrola webu | `src/guard/webcheck.mjs:15` «export const MAX_ROUNDS = 3;» |
 
 ## 25. Vypínače
 

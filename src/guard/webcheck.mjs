@@ -10,6 +10,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openBrowser, findBrowser } from './cdp.mjs';
 import { desktopRoot } from './desktop.mjs';
+import { finalForm } from './lang.mjs';
 
 export const MAX_ROUNDS = 3;
 const SKIP = /^(node_modules|\.git|\.czek|\.claude|\.opencode|dist|build|target|vendor|\.next|\.venv|__pycache__)$/i;
@@ -417,4 +418,4 @@ export async function webCheck(dir, since, { userText = '', timeoutMs = 75000, b
 }
 
 export const WEB_PREFIX = 'czek-ai opened your page in a real browser';
-export const webText = (pages, round, request = '') => `${WEB_PREFIX} and clicked through it. These things do not work:\n${pages.filter((p) => p.problems.length).map((p) => `${p.file}\n${p.problems.map((x) => `- ${x}`).join('\n')}`).join('\n')}${pages.some((p) => p.incomplete) ? '\n(The check ran out of time and is not complete: there may be more problems.)' : ''}\n\nFix the causes in the files. The page is checked again when you finish.${request ? ` Then write the final message for the user again. It answers their request below (what is done, how you checked it), not this note; mention these fixes in half a sentence at most:\n"""\n${String(request).trim().slice(0, 1500)}\n"""` : ' Then finish with a short message in the user\'s language.'}${round >= MAX_ROUNDS ? ' This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.' : ''}`;
+export const webText = (pages, round, request = '') => `${WEB_PREFIX} and clicked through it. These things do not work:\n${pages.filter((p) => p.problems.length).map((p) => `${p.file}\n${p.problems.map((x) => `- ${x}`).join('\n')}`).join('\n')}${pages.some((p) => p.incomplete) ? '\n(The check ran out of time and is not complete: there may be more problems.)' : ''}\n\nFix the causes in the files. The page is checked again when you finish.${request ? ` Then write the final message for the user again. It answers their request below (what is done, how you checked it), not this note; mention these fixes in half a sentence at most. ${finalForm(request)}\n"""\n${String(request).trim().slice(0, 1500)}\n"""` : ' Then finish with a short message in the user\'s language.'}${round >= MAX_ROUNDS ? ' This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.' : ''}`;

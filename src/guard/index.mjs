@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
-import { Guard, SHELL_ENV, announcesNext } from './guard-core.mjs';
+import { Guard, SHELL_ENV, announcesNext, plansOnly } from './guard-core.mjs';
 import { autoCheck, CompilerEvidence } from './autocheck.mjs';
 import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
@@ -1147,6 +1147,8 @@ export const CzekGuard = async (ctx, options) => {
             else if (text != null && ask?.action && !ask.wrote && !ask.plan && !ask.risky && !ask.startSent && !la.summary && la.agent !== 'plan' && opts.asksToStart !== false && asksToStart(text)) { ask.startSent = true; autoContinue(id, la, 'start'); }
             // po práci s nástroji oznámil další krok („Let me run…“) a skončil → pokračovat (stačí strop 2× za 10 min)
             else if (text != null && ask?.tool && la.agent !== 'plan' && announcesNext(text)) autoContinue(id, la, 'announced');
+            // u úkolu jen popsal, co udělá („Přidám… Ověřím…“), a nic nezapsal → jednou za zadání pokračovat
+            else if (text != null && ask?.action && ask.tool && !ask.wrote && !ask.plan && !ask.plansSent && !la.summary && la.agent !== 'plan' && plansOnly(text)) { ask.plansSent = true; autoContinue(id, la, 'announced'); }
             // kus práce přehodil na uživatele („pro stručnost…“, „you can add the remaining pages“) → jednou za zadání dodělat
             else if (lazy) { ask.lazySent = true; autoContinue(id, { ...la, lazyPhrase: lazy }, 'lazy'); }
             // projekt nejde přeložit a model se uživatele neptá → pokračovat

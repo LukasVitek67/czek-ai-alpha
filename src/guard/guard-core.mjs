@@ -344,6 +344,12 @@ export const SHELL_ENV = {
 // 4. 12.: web pro kavárnu skončil po 17 nástrojích touhle větou a index.html nevznikl. Rozhoduje jen poslední věta.
 const NEXT_EN = /^(?:(?:ok(?:ay)?|now|next|then|first|so|great|good|perfect|alright)\b[,:.! ]*)*(?:let me|let'?s|i'?ll|i will|i'?m going to|i am going to|i need to)\s+(?!(?:know|be|wait|leave|stop|help|assist|explain|ask)\b)/i;
 const NEXT_CS = /^(?:(?:a|tak|dobře|ok|super)[, ]+)*(?:teď|nyní|dále|následně|jdu|pojďme|začnu|pokračuji|pokračuju)(?![\p{L}])(?!.*(?:můžeš|máš|je hotov|funguje|stačí))/iu;
+// Jen plán místo práce: „Přidám opakování do pridej v src/rezervace.js. Ověřím npm test.“ a konec, soubory beze změny (31. 12. 2026, tier Max).
+// Volat jen u zadání, kde agent ještě nic nezapsal; jinak je budoucí čas běžná součást vysvětlení.
+const WILL_CS = /(?:^|[.!?:]\s+|\n\s*(?:[-*]|\d+[.)])?\s*)(?:(?:tak|teď|nyní|nejprve|nejdřív|pak|potom|dále|a)\s+)*(?:(?:to|ho|ji|je|tam|si|se)\s+)?(?:přidám|přidáme|upravím|opravím|doplním|vytvořím|udělám|napíšu|změním|přepíšu|nahradím|odstraním|smažu|zavedu|implementuji|implementuju|nastavím|ověřím|spustím|zkontroluji|zkontroluju|projdu|prohlédnu|podívám|zjistím|začnu)(?!\p{L})/iu;
+const WILL_EN = /(?:^|[.!?:]\s+|\n\s*(?:[-*]|\d+[.)])?\s*)(?:(?:now|next|then|first|so)[, ]+)?(?:i'?ll|i will|i'?m going to|i am going to|let me)\s+(?!(?:know|be|wait|leave|stop|help|assist|explain|ask|need)\b)/i;
+const DONE_ALREADY = /(?<!\p{L})(?:hotovo|hotov[áéý]?|přidal|upravil|opravil|doplnil|vytvořil|změnil|zjistil|příčin|důvod|protože|done|finished|fixed|because|the (?:cause|reason))/iu;
+export const plansOnly = (text) => { const t = String(text || '').trim().replace(/’/g, "'"); return !!t && t.length < 1500 && !/\?\s*$/.test(t) && !DONE_ALREADY.test(t) && !/(?:až|když|pokud|jestli)\s+(?:mi|to|budeš|chceš|napíšeš|potvrdíš)|if you|once you|let me know/i.test(t) && (WILL_CS.test(t) || WILL_EN.test(t)); };
 export const announcesNext = (text) => {
   const t = String(text || '').trim();
   if (!t || /\?$/.test(t)) return false;

@@ -182,6 +182,14 @@ export class Guard {
     return ++this.loopStops === 1 ? 'nudge' : 'stop';
   }
 
+  /** Volání, se kterými se opakování srovnává. Kontrola nebo čtení po úpravě souboru není opakování, ale ověření: ze 36 výtek
+   * „opakuješ tentýž příkaz“ v měření 31. 12. 2026 jich 32 přišlo hned po úpravě a radilo modelu testy nespouštět. */
+  since(tool) {
+    const recent = this.calls.slice(-this.o.window); if (EDIT_TOOLS.test(tool)) return recent;
+    let i = recent.length - 1; while (i >= 0 && !recent[i].file) i--;
+    return recent.slice(i + 1);
+  }
+
   /** Před voláním: vrátí text chyby, když se má volání zablokovat. */
   before(tool, args) {
     const msg = this.check(tool, args);
@@ -192,7 +200,7 @@ export class Guard {
   check(tool, args) {
     if (tool === 'bash' && isPolling(args?.command)) return null;
     const input = callHash(tool, args, this.directory);
-    const recent = this.calls.slice(-this.o.window);
+    const recent = this.since(tool);
     const same = recent.filter((c) => c.input === input);
     if (same.length >= this.o.block - 1 && new Set(same.map((c) => c.pair)).size === 1) {
       return `${OURS}: this exact ${tool} call already ran ${same.length} times with the same result. Repeating it cannot help. Do something different: read the full error, change the approach, or tell the user what is blocking you.`;
@@ -265,7 +273,7 @@ export class Guard {
     if (poll) return '';
     const cut = tool === 'bash' && widened?.key === shellCommandKey(args, this.directory) ? widened.lines : null;
 
-    const recent = this.calls.slice(-this.o.window);
+    const recent = this.since(tool);
     const notes = [];
     const once = (key, every, text) => {
       const last = this.warned.get(key);
@@ -314,7 +322,7 @@ export class Guard {
       const c = (this.turn.get(file) || 0) + 1;
       this.turn.set(file, c);
       if (c >= this.o.turnEdits) {
-        once('turn:' + file, this.o.turnEdits, `You have changed ${label} ${c} times for this request. If you are fixing it piece by piece, stop: read the whole file once, list every problem, then fix them in one larger edit or rewrite the file with write.`);
+        once('turn:' + file, this.o.turnEdits, `You have changed ${label} ${c} times for this request. If you are fixing it piece by piece, stop: read the whole file once, list every problem, then fix them together in one edit call.`);
       }
     }
 

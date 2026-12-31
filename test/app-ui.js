@@ -28,6 +28,7 @@ const b64 = (d) => Buffer.from(d).toString('base64').replace(/\+/g, '-').replace
     for (let i = 0; i < 300 && !ok; i++) { ok = !!(await cdp.page(rep.cdpPort, P)); if (!ok) await wait(1000); }
     assert.ok(ok, 'OpenCode window did not appear');
     const sessions = await (await fetch(`http://${P}/session`)).json();
+    if (!Array.isArray(sessions) || !sessions.length) { const { DatabaseSync } = require('node:sqlite'), f = path.join(rep.env.XDG_DATA_HOME, 'opencode', 'opencode.db'); const d = new DatabaseSync(f, { readOnly: true }); console.log('kopie profilu: chatů v databázi', d.prepare('select count(*) n from session').get().n, d.prepare('pragma quick_check').get(), JSON.stringify(sessions).slice(0, 300), await (await fetch(`http://${P}/path`)).text()); d.close(); }
     const last = sessions.sort((a, b) => b.time.updated - a.time.updated)[0];
     // jiný port než 4096 = jiný původ, bez localStorage uživatele → OpenCode by kreslilo nové rozvržení; appka
     // u uživatele jede v klasickém (stejně jako při prvním spuštění: newLayoutDesigns false)

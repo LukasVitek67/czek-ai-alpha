@@ -122,7 +122,7 @@ Vše níže jsou hodnoty z kódu; delší texty posílané modelu jsou v §13.
 | `effort` | `src/guard/index.mjs:464` «const effort = opts.reasoningEffort ?? 'medium';» | výchozí `reasoning_effort` `'medium'` |
 | `maxRetries` | `src/guard/index.mjs:174` «const maxRetries = Number(opts.maxRetries ?? 3);» | 3 |
 | `MAX_ROUNDS` | `src/guard/webcheck.mjs:15` «export const MAX_ROUNDS = 3;» | 3 kola kontroly webu na zprávu uživatele |
-| `SHELL_ENV` | `src/guard/guard-core.mjs:338` «export const SHELL_ENV = {» | viz §16 |
+| `SHELL_ENV` | `src/guard/guard-core.mjs:346` «export const SHELL_ENV = {» | viz §16 |
 
 ### 3a. Regulární výrazy doslova
 
@@ -398,9 +398,9 @@ Otisky (`src/guard/guard-core.mjs:11` «const norm = (v, exact = false) =>», `s
 - `shellCommandKey` = `JSON.stringify([dir ?? null, args.workdir ?? null, args.command ?? ''])`.
 
 1. `bash` a `isPolling(command)` → null (čekání `sleep N` nebo `tail`/`cat` jednoho `.log` souboru je vždy povoleno).
-2. Stejný vstup: v posledních 10 záznamech `calls` (`window`) je `same.length >= block-1` (= 4) a všechny mají stejný `pair` (`new Set(pairs).size === 1`) → blok, text v §13 (`src/guard/guard-core.mjs:198` «call already ran»).
-3. `edit|multiedit|apply_patch`: `failed.get(file) >= 3` (`failEdits`) → blok (text §13, kotva `src/guard/guard-core.mjs:208` «have failed in a row»).
-4. `todowrite` a `todoRun >= 3` → blok (kotva `src/guard/guard-core.mjs:212` «todowrite was called»).
+2. Stejný vstup: v posledních 10 záznamech `calls` (`window`) je `same.length >= block-1` (= 4) a všechny mají stejný `pair` (`new Set(pairs).size === 1`) → blok, text v §13 (`src/guard/guard-core.mjs:206` «call already ran»).
+3. `edit|multiedit|apply_patch`: `failed.get(file) >= 3` (`failEdits`) → blok (text §13, kotva `src/guard/guard-core.mjs:216` «have failed in a row»).
+4. `todowrite` a `todoRun >= 3` → blok (kotva `src/guard/guard-core.mjs:220` «todowrite was called»).
 
 `isPolling` (`src/guard/guard-core.mjs:75` «function isPolling(command) {»): příkaz je řetězec do 8192 znaků bez `\r`, `\n`, U+2028, U+2029; po oříznutí mezer a tabulátorů:
 
@@ -409,7 +409,7 @@ Otisky (`src/guard/guard-core.mjs:11` «const norm = (v, exact = false) =>», `s
 
 `Guard.fail` (volá se z `message.part.updated` se stavem `error`, `src/guard/index.mjs:1305` «.fail(p.tool, args, p.state.error)»): chyba obsahující `Blocked by czek-guard` se ignoruje. Jinak `n++`, záznam do `calls` (`file: ''`, `tiny: false`, `check: ''`), ořez na 60, pro jiný nástroj než `todowrite` `todoRun = 0`, a u `edit|multiedit|apply_patch` (ne `write`) `failed[file] += 1`. `blockRun` se chybou nenuluje.
 
-### 8b. Poznámky v `Guard.after` (`src/guard/guard-core.mjs:248` «after(tool, args, output,»)
+### 8b. Poznámky v `Guard.after` (`src/guard/guard-core.mjs:256` «after(tool, args, output,»)
 
 Pořadí:
 
@@ -426,13 +426,13 @@ Pořadí:
 | 2 | v celém `calls` poslední 4 vstupy A,B,A,B a A≠B | `pingpong`, 4 | `You are alternating between the same two calls. Stop and decide on one change that would make progress.` |
 | 3 | `tiny && file`; v posledních 8 záznamech drobných editů téhož souboru >= 3 | `tiny:<file>`, 3 | `This is your <N>th one-line edit of <label> in a row. Each step re-sends the whole conversation, so this is slow. Collect ALL remaining problems first (full compiler/test output, not just the first lines), then fix them together: several edits in one step (call the edit tool multiple times in one response) or rewrite the affected function in one edit.` |
 | 3b | `edit` s řetězci `oldString`, `newString`, různými, a v `edits` je záznam téhož souboru s opačnou dvojicí (SHA-256 z `JSON.stringify` textu; `edits` max 30) | `undo:<file>:<hash([old,new], true)>`, 1 | `This edit reverses the requested text of one of your earlier edits of <label>. This may be intentional; verify the desired result against the actual file or test output before editing <label> again.` |
-| 3c | editační nástroj s `file`; počítadlo `turn[file]` (od zprávy uživatele) >= 8 | `turn:<file>`, 8 | `You have changed <label> <N> times for this request. If you are fixing it piece by piece, stop: read the whole file once, list every problem, then fix them in one larger edit or rewrite the file with write.` |
+| 3c | editační nástroj s `file`; počítadlo `turn[file]` (od zprávy uživatele) >= 8 | `turn:<file>`, 8 | `You have changed <label> <N> times for this request. If you are fixing it piece by piece, stop: read the whole file once, list every problem, then fix them together in one edit call.` |
 | 4a | `bash` a doklad rozšíření `widened.key` = `shellCommandKey(args)` | bez `once` | `czek-guard widened this command (output was cut to <L> lines in the requested command; the limit is now 200). More diagnostics may still be missing. Review the full check output if needed, fix confirmed related errors together, and run the check again.` |
 | 4b | jinak `check`, `limit <= 40` a v posledních 12 záznamech stejný `check` >= 2 | `check:<check>`, 4 | `You ran this check <N> times with output limited to <L> lines. More diagnostics may be missing. Inspect the complete check output without a head limit, or its saved log, then fix related confirmed problems together.` |
 
 `<label>` je cesta tak, jak ji poslal model. Výsledek: `'\n\n<system-reminder>\n' + poznámky spojené '\n' + '\n</system-reminder>'`, bez poznámek `''`.
 
-`widen` a `checkHead`: viz §12a. `announcesNext` (`src/guard/guard-core.mjs:353` «export const announcesNext = (text) =>»): text po oříznutí neprázdný a nekončící `?`; poslední věta = poslední neprázdný kus s písmenem po rozdělení `/(?<=[.!:…])\s+|\n+/`; true, když má méně než 300 znaků a sedí `NEXT_EN` (s `’` nahrazeným `'`) nebo `NEXT_CS`; jinak true, když posledních 300 znaků textu sedí `/(?:^|[.!\n]\s*)(?:next steps?|další (?:krok|fáze)|následuje)\s*[:\-–]\s*\S[^\n]{0,240}$/iu`.
+`widen` a `checkHead`: viz §12a. `announcesNext` (`src/guard/guard-core.mjs:361` «export const announcesNext = (text) =>»): text po oříznutí neprázdný a nekončící `?`; poslední věta = poslední neprázdný kus s písmenem po rozdělení `/(?<=[.!:…])\s+|\n+/`; true, když má méně než 300 znaků a sedí `NEXT_EN` (s `’` nahrazeným `'`) nebo `NEXT_CS`; jinak true, když posledních 300 znaků textu sedí `/(?:^|[.!\n]\s*)(?:next steps?|další (?:krok|fáze)|následuje)\s*[:\-–]\s*\S[^\n]{0,240}$/iu`.
 
 ### 8c. Zastavení smyček (`loopVerdict`, `breakLoop`, `sendLoopNudge`)
 
@@ -714,7 +714,7 @@ Níže vše, co čtou; proměnné modulů, které plugin volá, jsou v §15c.
 | `CZEK_WEBAIL_URL` | `src/guard/index.mjs:540` «(process.env.CZEK_WEBAIL_URL || opts.webaiUrl)» | zapne web_ai |
 | `CZEK_ROUTE_URL` | `src/guard/zen-tiers.mjs:43` «const route = process.env.CZEK_ROUTE_URL;» | lokální router tierů |
 | `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` | `src/guard/index.mjs:1308` «for (const name of ['CZEK_STRATA_LOCAL_KEY'» | nastaveny na `''` v `shell.env` |
-| `SHELL_ENV` hodnoty | `src/guard/guard-core.mjs:339` «CI: '1', GIT_EDITOR: 'true'» | doplní se, pokud shell proměnnou nemá (§16) |
+| `SHELL_ENV` hodnoty | `src/guard/guard-core.mjs:347` «CI: '1', GIT_EDITOR: 'true'» | doplní se, pokud shell proměnnou nemá (§16) |
 
 ### 15b. Volby `options` pluginu (`opts.*`)
 
@@ -825,7 +825,7 @@ Log `CZEK_GUARD_LOG` (JSON řádky) s `kind`: `start`, `search-fallback`, `searc
 
 | Situace | Práh | Reakce |
 |---|---|---|
-| stejný vstup i výsledek, 5. volání | 4 shodná v posledních 10 | blok (guard-core check) |
+| stejný vstup i výsledek, 5. volání | 4 shodná v posledních 10; u jiných nástrojů než zápisů se počítá až od poslední úpravy souboru (`Guard.since`), kontrola po úpravě není opakování | blok (guard-core check) |
 | stejný vstup i výsledek v posledních 10 | 3 | poznámka (after) |
 | stejný vstup | 3 z 10 | poznámka |
 | A-B-A-B | 4 volání | poznámka |

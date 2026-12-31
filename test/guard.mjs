@@ -277,6 +277,13 @@ for(const [tool,args] of [
   assert.match(g.before('other',{command:'echo  text'}),/exact other call/);
 }
 
+// Kontrola po úpravě souboru není opakování (i se stejným výsledkem); bez úpravy ano.
+{
+  const g=new Guard(), t={command:'npm test'};
+  for(let i=0;i<9;i++){assert.equal(g.before('bash',t),null);assert.doesNotMatch(g.after('bash',t,'1 failing'),/this exact bash call/);g.after('edit',{filePath:'a.js',oldString:'a'+i,newString:'b'+i},'ok');}
+  for(let i=0;i<4;i++)g.after('bash',t,'1 failing');
+  assert.match(g.before('bash',t),/exact bash call/);
+}
 // Shell quoting, line breaks and workdir are execution inputs, not prose.
 for(const [a,b] of [
   [{command:"printf '%s' 'a b'"},{command:"printf '%s' 'a  b'"}],

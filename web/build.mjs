@@ -29,7 +29,7 @@ function page(lang) {
     ${node('platno', icon('figcraft.png'), t('Plátno', 'Canvas'), 'FigCraft', 'https://github.com/storytold/figcraft')}
     ${node('soubory', icon('si-git.svg'), t('Soubory a Git', 'Files and Git'), t('změny a historie', 'changes and history'))}
     ${node('t3', '', 'T3 Code', t('předloha, není součástí', 'inspiration, not included'), 'https://github.com/pingdotgg/t3code', 'uzel-predloha')}
-    ${node('agent', icon('opencode.svg'), t('Agent OpenCode', 'OpenCode agent'), t('píše a spouští kód', 'writes and runs code'), 'https://github.com/anomalyco/opencode', 'uzel-velky')}
+    ${node('agent', mark(), t('Náš harness', 'Our harness'), t('jádro OpenCode a postupy z 9 dalších harnessů', 'OpenCode core, techniques from 9 other harnesses'), REPO + '/blob/main/THIRD-PARTY-NOTICES.md', 'uzel-velky')}
     ${node('pojistky', mark(), t('Pojistky', 'Safeguards'), t('kontrolují práci agenta', 'check the agent’s work'), '', 'uzel-velky')}
     ${node('zavod', mark(), t('Závod modelů', 'Model race'), t('platí první odpověď', 'first answer counts'))}
     ${node('omni', icon('omniroute.svg'), 'OmniRoute', t('klíče a limity', 'keys and limits'), 'https://github.com/diegosouzapw/OmniRoute')}

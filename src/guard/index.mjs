@@ -3,6 +3,7 @@ import effortRules from './effort.cjs';
 import { SlowBuilds } from './slowbuild.mjs';
 import { Plans, planSchema, hidden } from './plan.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
+import { StepOrder } from './order.mjs';
 import { READ_DESC, READ_SCHEMA, splitRead, readRest, cleanReads } from './readlist.mjs';
 import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
@@ -468,6 +469,7 @@ export const CzekGuard = async (ctx, options) => {
   const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení (záporně: jediná úprava)
   const stepCalls = new Map(); // relace → kolik nástrojů už zavolala tahle zpráva
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
+  const order = new StepOrder(); // příkaz počká na úpravy ze stejného kroku
   // seznam souborů bere přímo read (readlist.mjs); zvláštní read_many je pak navíc
   const readList = many && opts.readList !== false && process.env.CZEK_READ_LIST !== '0', plans = opts.plan !== false && process.env.CZEK_PLAN !== '0' ? new Plans() : null;
   if (many && !readList) { const plug = await loadPluginApi().catch(() => null); if (plug?.tool?.schema) tools.read_many = readManyTool(plug, ctx, { grep: tools.grep || null }); }
@@ -846,6 +848,9 @@ export const CzekGuard = async (ctx, options) => {
       if (plans && output) output.jsonSchema = planSchema(input?.toolID, output.jsonSchema);
     },
     'tool.execute.before': (input, output) => hidden(output?.args, async (own) => {
+      order.begin(input.sessionID, input.callID, input.tool); // před prvním await
+      try {
+      const waited = await order.before(input.sessionID, input.tool); if (waited > 50) glog('order', `relace ${input.sessionID}: ${input.tool} počkal ${waited} ms na úpravy ze stejného kroku`, { session: input.sessionID, tool: input.tool, waited });
       gate.used(input?.sessionID, input?.tool);
       await snaps?.before(input.sessionID, input.tool);
       const planMoved = plans?.take(input.sessionID, own), readMore = input.tool === 'read' && many ? splitRead(output?.args, ctx?.directory || process.cwd(), own.files ?? own.paths) : [];
@@ -956,8 +961,10 @@ export const CzekGuard = async (ctx, options) => {
           if (dollars.size > 200) dollars.delete(dollars.keys().next().value);
         }
       }
+      } catch (e) { order.end(input.sessionID, input.callID); throw e; }
     }),
     'tool.execute.after': (input, output) => hidden(input.args, async () => {
+      order.end(input.sessionID, input.callID);
       const key = pendingKey(input.sessionID, input.callID);
       const before = pending.get(key);
       const args = input.args ?? before?.args;
@@ -1279,6 +1286,7 @@ export const CzekGuard = async (ctx, options) => {
           await savePart(ctx)(p).catch((e) => glog('edit-dollar-error', `text editu v historii se nepovedlo vrátit: ${e?.message || e}`, { session: p.sessionID }));
         }
       }
+      if (p?.type === 'tool' && p.state?.status === 'error') order.end(p.sessionID || event.properties?.sessionID, p.callID);
       if (!p || p.type !== 'tool' || p.state?.status !== 'error' || failedSeen.has(p.callID)) return;
       failedSeen.add(p.callID);
       if (failedSeen.size > 500) failedSeen.delete(failedSeen.values().next().value);

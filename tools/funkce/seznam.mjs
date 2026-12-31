@@ -131,6 +131,7 @@ export const OBLASTI = [
     ['glob a grep: rychlé hledání', 'guard/search.mjs', 'guard-search oc-search oc-search-e2e'],
     ['read se seznamem: víc souborů a částí jedním voláním', 'guard/readlist.mjs guard/readmany.mjs', 'guard-readmany guard-plan oc-plan'],
     ['Příkaz, kterému vypršel čas: výpis se neztratí, hledání po složkách má limit 40 s', 'guard/timedout.mjs', 'guard-timedout oc-timeout'],
+    ['Pořadí v jednom kroku: příkaz a čtení počkají na úpravy poslané před nimi', 'guard/order.mjs', 'guard-order oc-order'],
     ['Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu', 'guard/slowbuild.mjs', 'guard-slowbuild'],
     ['bash: servery a appky na pozadí', 'guard/launch.mjs', 'guard-launch oc-launch'],
     ['Náhledový server: ne na cizí port, ne do sítě, konec s appkou', 'guard/launch.mjs', 'guard-server-port'],

@@ -97,7 +97,7 @@ function page(lang) {
     [t('Model na limitu', 'Model at its limit'), t('další model', 'next model'), waits, waits, agent, waits, waits, t('další model', 'next model')],
     [t('Víc modelů naráz', 'Models in parallel'), tick, dash, dash, dash, dash, dash, dash],
     [t('Modely bez účtu', 'Without an account'), tick, tick, dash, dash, dash, dash, dash],
-    [t('Předplatné', 'Your plan'), 'Claude, ChatGPT, Gemini', 'Claude, ChatGPT, Copilot', 'ChatGPT', 'Claude, ChatGPT, Gemini', 'ChatGPT, Copilot, Gemini', dash, 'Qwen'],
+    [t('Předplatné', 'Your plan'), 'Claude, ChatGPT, Gemini', 'Claude, ChatGPT, Copilot, Go', 'ChatGPT', 'Claude, ChatGPT, Gemini', 'ChatGPT, Copilot, Gemini', dash, 'Qwen'],
     ['Local model', 'Strata / Ollama', 'Ollama', 'Ollama', agent, byHand, byHand, byHand],
     [t('Prohlížeč u chatu', 'Built-in browser'), tick, tick, tick, tick, dash, dash, dash],
     [t('Běží na', 'Runs on'), 'Windows', all3, all3, all3 + t(', telefon', ', phone'), all3, all3, all3],

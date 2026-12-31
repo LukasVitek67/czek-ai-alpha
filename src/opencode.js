@@ -528,6 +528,7 @@ const AGENT_TIPS = `# Working rules (added by Zdarma)
 - Keep reasoning short. Write a large file in several smaller write/edit calls (output-token limit per reply).
 - For an app with a window, "it built and started" is not "it works". After any change to a GUI start it and look at it: \`look\` (screenshot described by a vision model) or \`browser open app=…\`. A blank window means a JavaScript error at startup: load the app-debugging skill, its \`scripts/cdp-console.cjs --dist ./dist\` prints the exception. Never say a GUI works without having looked.
 - Images the user sends reach you as text: the file is saved in the project (\`.czek/obrazky/…\`) and a vision model describes it.
+- The task ends when you answer in plain text without a tool call. There is no finish tool, and text in \`echo\` never reaches the user.
 - When you finish something the user opens or runs, end your reply with its full path.
 
 ## Second opinion

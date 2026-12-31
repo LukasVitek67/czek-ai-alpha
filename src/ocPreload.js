@@ -828,7 +828,7 @@ const AUTO_CSS = `
 function initAutoMessages() {
   if (!PREFS.autoRe) return;
   const re = new RegExp(PREFS.autoRe), MSG = '[data-component="user-message"]';
-  const labels = [[/^czek-ai: before you finish/, T('oc.autoReview')], [/^czek-ai: you changed the window/, T('oc.autoWindow')], [/^czek-ai opened your page/, T('oc.autoPage')], [/^(?:czek-ai stopped a loop)/, T('oc.autoLoop')], [/./, T('oc.autoGoOn')]];
+  const labels = [[/^czek-ai: before you finish/, T('oc.autoReview')], [/^czek-ai: the work is finished/, T('oc.autoFinal')], [/^czek-ai: you changed the window/, T('oc.autoWindow')], [/^czek-ai opened your page/, T('oc.autoPage')], [/^(?:czek-ai stopped a loop)/, T('oc.autoLoop')], [/./, T('oc.autoGoOn')]];
   const st = el('style'); st.textContent = AUTO_CSS; document.head.append(st);
   const sync = () => {
     for (const m of document.querySelectorAll(MSG)) {

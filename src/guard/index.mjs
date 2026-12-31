@@ -53,6 +53,7 @@ import { SameOutput } from './same-output.mjs';
 import { readManyTool, readOnly, singleReads, isEdit, STREAK_NOTE, EDIT_STREAK_NOTE } from './readmany.mjs';
 import { trimCut, trimToolOutputs, trimReasoning } from './trim.mjs';
 import { toolDescHook } from './tooldesc.mjs';
+import { Finish, FINISH_PREFIX } from './finish.mjs';
 import { basePromptTrim } from './baseprompt.mjs';
 import { omission, OMIT_TEXT, lazyEnding, LAZY_TEXT } from './lazy.mjs';
 import { parseRalph, promisedDone, roundText, STOP_TAG } from './ralph.mjs';
@@ -434,6 +435,16 @@ export const CzekGuard = async (ctx, options) => {
   const LOOP_PREFIX = 'czek-ai stopped a loop';
   const LOOP_TEXT = (tool, what) => `${LOOP_PREFIX}: you kept calling ${tool} (${what}) after it was blocked, so nothing new happened. Do not call it again. Use the results you already have in this conversation and take a different next step. If the task is done, say so in a few sentences. If something blocks you, tell the user exactly what.`;
   const loopNudge = new Map(); // sessionID → výzva, která se pošle, až se relace zastaví
+  const finish = opts.finish !== false && process.env.CZEK_FINISH !== '0' ? new Finish() : null, toolNames = new Set(['bash', 'read', 'edit', 'write', 'glob', 'grep', 'invalid']); // finish.mjs; jména nástrojů z tool.definition
+  // Hotovo, jen model neumí skončit: zastavit a jednou si říct o závěrečnou zprávu. U podagenta stačí jeho poslední výstup.
+  const askFinal = (id, text) => {
+    glog('finish', `relace ${id}: hotovo, ale model dál jen hlásí konec → výzva k závěrečné zprávě bez nástrojů`, { session: id });
+    setTimeout(async () => {
+      let child = false; try { const s = await ctx?.client?.session?.get({ path: { id } }); child = !!(s?.data ?? s)?.parentID; } catch {}
+      if (!child) loopNudge.set(id, text);
+      try { await ctx?.client?.session?.abort({ path: { id } }); } catch (e) { glog('retry-abort-error', `zastavení relace ${id} selhalo: ${e?.message || e}`, { session: id }); }
+    }, 0);
+  };
   const breakLoop = (id, verdict, tool, args) => {
     const what = String(args?.command || args?.filePath || args?.pattern || JSON.stringify(args || {})).replace(/\s+/g, ' ').slice(0, 120);
     glog('loop-stop', `relace ${id}: ${tool} se opakuje i po zablokování → ${verdict === 'nudge' ? 'zastavuji a pošlu výzvu jít jinudy' : 'zastavuji (výzva už jednou nepomohla)'}`, { session: id, tool, what, verdict });
@@ -610,7 +621,9 @@ export const CzekGuard = async (ctx, options) => {
       }
       // stav překladu jen z editů v tomto kole (dotaz uživatele bez editů → žádné pokračování „oprav build“)
       if (input?.sessionID) {
-        const own = (output?.parts || []).some((p) => p?.type === 'text' && String(p.text || '').startsWith(LOOP_PREFIX));
+        const texts = (output?.parts || []).map((p) => (p?.type === 'text' ? String(p.text || '') : '')), final = texts.some((t) => t.startsWith(FINISH_PREFIX)), own = final || texts.some((t) => t.startsWith(LOOP_PREFIX));
+        if (final && output?.message) output.message.tools = { ...output.message.tools, ...Object.fromEntries([...toolNames].map((n) => [n, false])) }; // jen u téhle zprávy
+        finish?.turn(input.sessionID, own || ownText);
         if (!own) loopNudge.delete(input.sessionID); // uživatel napsal sám → naši výzvu už neposílat
         guardOf(input.sessionID, opts, ctx.directory).userTurn(own); lastAsst.delete(input.sessionID); toolvalSeen.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
       }
@@ -847,6 +860,7 @@ export const CzekGuard = async (ctx, options) => {
     },
     // B6: popisy bash/compress/task (10 860 znaků dohromady) jsou verbose → zkrácené popisy stejné sémantiky.
     'tool.definition': async (input, output) => {
+      if (input?.toolID) toolNames.add(input.toolID);
       toolDescHook(input, output);
       if (readList && input?.toolID === 'read') { output.description = READ_DESC; output.jsonSchema = READ_SCHEMA; }
       if (plans && output) output.jsonSchema = planSchema(input?.toolID, output.jsonSchema);
@@ -902,6 +916,8 @@ export const CzekGuard = async (ctx, options) => {
         glog('timeout', `build dostal limit ${BUILD_TIMEOUT / 60000} min místo ${Math.round((Number(output.args.timeout) || 120000) / 1000)} s: ${output.args.command}`, { session: input.sessionID, command: output.args.command });
         output.args.timeout = BUILD_TIMEOUT;
       }
+      const final = finish?.before(input.sessionID, input.tool, output.args);
+      if (final) { askFinal(input.sessionID, final); throw new Error('czek-ai: the work is finished. Stop calling tools and write the final message for the user.'); }
       const msg = g.before(input.tool, output.args);
       if (msg) {
         glog('block', `ZABLOKOVÁNO ${input.tool}: ${msg}`, { session: input.sessionID, tool: input.tool, args: output.args });
@@ -1088,6 +1104,8 @@ export const CzekGuard = async (ctx, options) => {
         const lines = codeFrames.note(input.sessionID, rawOut, path.resolve(ctx?.directory || process.cwd(), args?.workdir || '.'), editCount.get(input.sessionID) || 0, lastEdited.get(input.sessionID));
         if (lines) { note = appendGuardNote(note, lines); if (/now survived/.test(lines)) glog('stuck', `relace ${input.sessionID}: stejná chyba přežila další úpravy`, { session: input.sessionID, command: args?.command }); }
       }
+      const end = finish?.after(input.sessionID, input.tool, args, rawOut, output.metadata?.exit);
+      if (end) { glog('finish-note', `relace ${input.sessionID}: ${input.tool} po hotové práci → jak skončit`, { session: input.sessionID, tool: input.tool, command: args?.command || args?.tool }); note = appendGuardNote(note, end); }
       const askPlan = plans?.ask(input.sessionID); if (askPlan) note = appendGuardNote(note, askPlan);
       if (before?.backup) note = appendGuardNote(note, `The previous version was saved as ${before.backup}. Tell the user that the old file was replaced and where the copy is.`);
       if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);

@@ -625,6 +625,7 @@
     'oc.autoReview': ['czek-ai: kontrola proti zadání', 'czek-ai: checking against your request'],
     'oc.autoWindow': ['czek-ai: vyzkoušet okno programu', 'czek-ai: trying the program window'],
     'oc.autoPage': ['czek-ai: na stránce jsou chyby, agent je opraví', 'czek-ai: the page has errors, the agent will fix them'],
+    'oc.autoFinal': ['czek-ai: hotovo, chybí závěrečná zpráva', 'czek-ai: done, asking for the final message'],
     'oc.autoLoop': ['czek-ai: zastavené opakování', 'czek-ai: stopped repeating'],
     'oc.autoGoOn': ['czek-ai: pokračovat', 'czek-ai: carry on'],
     'oc.autoHint': ['Zprávu poslalo agentovi czek-ai samo. Kliknutím ji zobrazíš.', 'czek-ai sent this message to the agent by itself. Click to show it.'],

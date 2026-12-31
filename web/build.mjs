@@ -95,7 +95,6 @@ function page(lang) {
     [t('Víc modelů na krok', 'Several models per step'), tick, dash, dash, dash, dash, dash, dash],
     ['Local model', tick, tick, dash, tick, tick, tick, 'Vertex AI'],
     [t('Běží na', 'Runs on'), 'Windows', all3, all3 + t(', telefon', ', phone'), all3, all3, all3, 'Linux'],
-    [t('Máme od něj', 'What we took'), t(`${count.guard} vlastních modulů navíc`, `plus ${count.guard} modules of our own`), t('jádro agenta', 'the agent core'), t('rozvržení panelů', 'panel layout'), t('zkracování výstupů, úvahy v historii', 'output trimming, reasoning kept in history'), t('nejdřív číst, pak psát', 'read before write'), t('stejný výstup jen jednou', 'same output only once'), dash],
   ];
   const title = t('czek-ai: all-in-one AI hub', 'czek-ai: the all-in-one AI hub'), desc = t(`Open modely, local AI, Claude, ChatGPT a Gemini v jedné appce. Harness, který se stejným modelem potřebuje o ${faster} % méně času než OpenCode. Open source, Windows.`, `Open models, local AI, Claude, ChatGPT and Gemini in one app. A harness that needs ${faster}% less time than OpenCode with the same model. Open source, Windows.`);
 
@@ -123,7 +122,7 @@ function page(lang) {
 <section class="uvod"><div>
   <div class="uvod-text"><h1>All-in-one<br>AI hub</h1>
     <ul>
-      <li>${t('<b>Nejlepší harness</b> pro open modely', '<b>The best harness</b> for open models')}</li>
+      <li>${t('<b>Nejlepší harness*</b> pro open modely', '<b>The best harness*</b> for open models')}</li>
       <li>${t('<b>Local AI</b> na tři kliknutí', '<b>Local AI</b> in three clicks')}</li>
       <li>${t('<b>Claude, ChatGPT a Gemini</b> na tvoje předplatné', '<b>Claude, ChatGPT and Gemini</b> on your own plan')}</li>
       <li>${t(`<b>${online} AI služeb</b>, po limitu naskočí další`, `<b>${online} AI services</b>, the next one takes over after a limit`)}</li>
@@ -131,6 +130,7 @@ function page(lang) {
     </ul>
     ${dl}<small>v<span data-verze>${rel.version}</span>, open source</small></div>
   ${shot('okno', features.find((x) => x[0] === 'okno')[3], true)}
+  <p class="hvezda">${t('* Konceptem a podle našich reálných testů.', '* By design and in our own real-world tests.')}</p>
 </div></section>
 
 <section class="harness" id="harness"><div>
@@ -142,7 +142,7 @@ function page(lang) {
 <section class="srovnani" id="srovnani"><div>
   <h2>${t('Proti ostatním', 'Against the others')}</h2>
   <div class="posuv" tabindex="0" role="region" aria-label="${t('Srovnání', 'Comparison')}"><table><thead><tr><td></td>${COLS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${table.map(([h, ...c]) => `<tr><th scope="row">${h}</th>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="pozn"><a href="${REPO}/blob/main/THIRD-PARTY-NOTICES.md">${t('Dál máme postupy z', 'We also use techniques from')} Pi, ZCode, Gemini CLI, fx, agy-fast ${t('a', 'and')}${N}deer-flow</a>. ${t('Podle zdrojáků a dokumentace z 31. 12. 2026.', 'According to source code and documentation, 31 December 2026.')}</p>
+  <p class="pozn">${t('Podle zdrojáků a dokumentace z 31. 12. 2026.', 'According to source code and documentation, 31 December 2026.')}</p>
 </div></section>
 
 <section class="funkce" id="funkce"><div>

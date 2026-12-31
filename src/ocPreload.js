@@ -1112,7 +1112,16 @@ function initAgentNames() {
       if (name && el.dataset.czekAgentName !== name) el.dataset.czekAgentName = name; else if (!name && el.dataset.czekAgentName) delete el.dataset.czekAgentName;
     }
   };
+  // Řádek pod zprávou uživatele: „Build · zdarma-max“ → „Tvorba · Max“
+  const meta = () => {
+    for (const el of document.querySelectorAll('[data-slot="user-message-meta"]')) {
+      const was = el.textContent; if (!was || el.dataset.czekMetaOf === was) continue; el.dataset.czekMetaOf = was;
+      const nice = was.split(/\s*·\s*/).map((x, i) => (i === 0 && names.get(x.trim().toLowerCase())) || (/^zdarma-[a-z]+$/.test(x) ? x[7].toUpperCase() + x.slice(8) : x)).join(' · ');
+      if (nice !== was && el.childNodes.length === 1 && el.firstChild.nodeType === 3) { el.firstChild.data = nice; el.dataset.czekMetaOf = nice; } // uzel zůstává OpenCode, mění se jen text
+    }
+  };
   const sync = () => {
+    meta();
     const t = document.querySelector('[data-action="prompt-agent"]'); if (t) mark(t.parentElement || t);
     for (const l of document.querySelectorAll('[role="listbox"]')) if ([...l.querySelectorAll('[role="option"]')].some((o) => o.textContent.trim().toLowerCase() === 'build')) mark(l);
   };

@@ -633,13 +633,13 @@ Odesílá souhrn volání (jen id modelu, počty a medián doby) na `<url>/api/r
 | přepočet pořadí (rebalance) | 2 min | `omni.rebalance()` | `src/main.js:796` «setInterval(() => runRebalance()» |
 | kontrola zdraví | 30 min | `probeHeads` → `syncCooldowns` → `runRebalance` | `src/main.js:794` «}, 30 * 60 * 1000);» |
 | pauzy OmniRoute | 20 s | `healExpired`, `syncCooldowns` | `src/main.js:2540` «}, 20000).unref?.();» |
-| klíče (zdraví) | 2 min po startu, pak 30 min | `omni.keyHealth({test: true})` | `src/main.js:3644` «setTimeout(() => runKeyHealth(true), 2 * 60e3);» |
+| klíče (zdraví) | 2 min po startu, pak 30 min | `omni.keyHealth({test: true})` | `src/main.js:3648` «setTimeout(() => runKeyHealth(true), 2 * 60e3);» |
 | veřejný tierlist | 10 min | ingest, flush a pull každé druhé kolo | `src/main.js:163` «publicTierTimer = setInterval» |
-| benchmark po průvodci | na žádost | `probeHeads({k: BENCH_K, force: true})` | `src/main.js:3818` «const BENCH_K = Number(process.env.ZDARMA_BENCH_K) || 15;» |
+| benchmark po průvodci | na žádost | `probeHeads({k: BENCH_K, force: true})` | `src/main.js:3822` «const BENCH_K = Number(process.env.ZDARMA_BENCH_K) || 15;» |
 | záznam volání | 10 s, jen se zapnutým úplným logem | `call-logs?limit=200` do monitoru a úplného logu | `src/main.js:2076` «omniCallTimer = setInterval(async () => {» |
 | snímek monitoru | na žádost, data starší 8 s | `call-logs?limit=300`; zůstatky vlastních API nejvýš 1× za 60 s | `src/main.js:2499` «Date.now() - omniRowsAt > 8000» |
 | rychlý přepočet po pomalé odpovědi | 5 s po požadavku přes záložní proxy delším než 40 s | `runRebalance` | `src/main.js:1128` «if (e.ms > 40000 && omni?.ready» |
-| rychlý přepočet po selhání | 1,5 s po novém chybovém řádku, nejvýš 1× za 15 s | `runRebalance` | `src/main.js:3377` «scheduleSlowRebalance(1500);» |
+| rychlý přepočet po selhání | 1,5 s po novém chybovém řádku, nejvýš 1× za 15 s | `runRebalance` | `src/main.js:3381` «scheduleSlowRebalance(1500);» |
 
 Restart OmniRoute: po pádu se spustí znovu za 3 s, nejvýš 5× za 10 min (`OMNI_RESTARTS = 5`, `src/main.js:777`; `src/main.js:779-796`). Chyba startu: nový pokus za 15 s, nejvýš 3× (`src/main.js:716-725`).
 
@@ -743,7 +743,7 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | interval kontroly zdraví | 1 800 000 | ms (30 min) | kontrola čela tierů | `src/main.js:794` «}, 30 * 60 * 1000);» |
 | interval pauz OmniRoute | 20 000 | ms | čtení pauz | `src/main.js:2540` «}, 20000).unref?.();» |
 | OMNI_RESTARTS | 5 | pádů za 10 min | strop automatických restartů OmniRoute | `src/main.js:859` «const OMNI_RESTARTS = 5;» |
-| BENCH_K | 15 | modelů | modelů na tier při benchmarku | `src/main.js:3818` «const BENCH_K = Number(process.env.ZDARMA_BENCH_K) || 15;» |
+| BENCH_K | 15 | modelů | modelů na tier při benchmarku | `src/main.js:3822` «const BENCH_K = Number(process.env.ZDARMA_BENCH_K) || 15;» |
 | sync MAX_CHAT | 95 MB | bajtů | strop jednoho chatu v synchronizaci | `src/sync.js:13` «const MAX_CHAT = 95 * 1024 * 1024;» |
 | usage uložení | 2 000 | ms | prodleva zápisu usage.json | `src/usage.js:84` «this.saveTimer = setTimeout(() => this.flush(), 2000);» |
 | billing QUOTA_UNIT | 500 000 | jednotek = 1 USD | přepočet kvóty NewAPI | `src/billing.js:5` «const QUOTA_UNIT = 500000;» |
@@ -790,7 +790,7 @@ Nesouvisí s tierlisty. Přenáší chaty, zařízení a `keys.json` do soukrom�
 | ZDARMA_MODEL_FALLBACK | zapnuto | `0` = nehádat poskytovatele podle jména modelu | `src/omniroute.js:1264` «process.env.ZDARMA_MODEL_FALLBACK === '0'» |
 | ZDARMA_OMNI_WAIT | vypnuto | `1` = OmniRoute odmítnutý dotaz sám drží a zkouší znovu (výchozí chování OmniRoute) | `src/omniroute.js:484` «process.env.ZDARMA_OMNI_WAIT !== '1'» |
 | ZDARMA_RACE_DEEPRES | zapnuto | `0` = staré výběr závodníků | `src/omniroute.js:1464` «process.env.ZDARMA_RACE_DEEPRES !== '0'» |
-| ZDARMA_BENCH_K | 15 | modelů na tier v benchmarku | `src/main.js:3818` «process.env.ZDARMA_BENCH_K» |
+| ZDARMA_BENCH_K | 15 | modelů na tier v benchmarku | `src/main.js:3822` «process.env.ZDARMA_BENCH_K» |
 | ZDARMA_PUBLIC_TIER_MS | 600 000 | interval veřejného tierlistu | `src/main.js:163` «process.env.ZDARMA_PUBLIC_TIER_MS» |
 | ZDARMA_NO_SHARE | vypnuto | `1` = neodesílat souhrn | `src/publicTier.js:108` «if (process.env.ZDARMA_NO_SHARE) return false;» |
 | ZDARMA_NO_PUBLIC_TIER | vypnuto | `1` = nestahovat veřejný souhrn | `src/publicTier.js:114` «!process.env.ZDARMA_NO_PUBLIC_TIER» |

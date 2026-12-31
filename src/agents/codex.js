@@ -48,8 +48,11 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     // sandbox se neposílá: platí volba uživatele v jeho nastavení Codexu (na některých Windows sandbox visí, 26. 12. 2026). Na příkazy
     // a úpravy se ptá czek-ai; v režimu plánu je odmítá.
     const p = { cwd, approvalPolicy: 'untrusted', ...(model ? { model } : {}) };
-    let t; if (resume) t = await r.call('thread/resume', { threadId: resume, excludeTurns: true, ...p }, 60000).catch(() => null);
-    const fresh = !t; if (!t) t = await r.call('thread/start', p, 60000);
+    // Seznam úkolů je v novém Codexu ve výchozím stavu vypnutý (0.180.0). Zapíná se jen pro tuhle konverzaci, config.toml uživatele se nemění;
+    // verze, která nastavení nezná, ho odmítne → znovu bez něj.
+    const todo = { config: { 'tools.update_plan': { enabled: true } } }, call = (m, q) => r.call(m, { ...q, ...todo }, 60000).catch((e) => (/config|update_plan|unknown|invalid/i.test(e?.message || '') ? r.call(m, q, 60000) : Promise.reject(e)));
+    let t; if (resume) t = await call('thread/resume', { threadId: resume, excludeTurns: true, ...p }).catch(() => null);
+    const fresh = !t; if (!t) t = await call('thread/start', p);
     // vlastní poskytovatel v config.toml by účtoval jinam než na plán ChatGPT
     const via = t.modelProvider || t.thread?.modelProvider; if (via && via !== 'openai') throw Object.assign(new Error('api'), { api: true });
     thread = t.thread.id; onEvent({ t: 'session', id: thread, lost: !!resume && fresh });

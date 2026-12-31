@@ -52,12 +52,15 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     if (u.sessionUpdate === 'agent_message_chunk') onEvent({ t: 'text', delta: u.content?.text || '', part: u.messageId });
     else if (u.sessionUpdate === 'agent_thought_chunk') onEvent({ t: 'think', delta: u.content?.text || '' });
     else if (u.sessionUpdate === 'plan') onEvent({ t: 'plan', items: (u.entries || []).map((x) => ({ text: x.content, status: statusOf(x.status) })).filter((x) => x.status) });
+    else if (/^tool_call/.test(u.sessionUpdate) && steps(u)) return;
     else if (u.sessionUpdate === 'tool_call') tool(u);
     else if (u.sessionUpdate === 'tool_call_update' && /^(?:completed|failed)$/.test(u.status)) { tool(u); onEvent({ t: 'toolEnd', id: u.toolCallId, ok: u.status === 'completed', output: textOf(u) }); }
     else if (u.sessionUpdate === 'usage_update') { used = u.used || used; size = u.size || size; onEvent({ t: 'usage', used, size }); }
   }
   const inputOf = (c) => { const a = c.rawInput || c.args || {}; return { command: a.CommandLine, file_path: a.Path || a.TargetFile || a.AbsolutePath || c.locations?.[0]?.path }; };
   const title = (c) => { const i = inputOf(c); return String(i.command || i.file_path || c.title || c.name || ''); };
+  // vlastní seznam úkolů posílá agy jako nástroj update_steps (ověřeno 31. 12. 2026), ne jako `plan` z ACP
+  const steps = (c) => { if (c.name !== 'update_steps') return false; const l = (c.rawInput || c.args)?.steps; if (Array.isArray(l) && c.sessionUpdate === 'tool_call') onEvent({ t: 'plan', items: l.map((x) => ({ text: x.title, status: statusOf(x.status) })).filter((x) => x.status) }); return true; };
   function tool(c) { if (seen.has(c.toolCallId)) return; seen.add(c.toolCallId); onEvent({ t: 'tool', id: c.toolCallId, kind: KIND[c.kind] || 'other', title: title(c), input: inputOf(c) }); }
   const textOf = (u) => { const t = (u.content || []).map((c) => c.content?.text || (c.type === 'diff' ? c.path || '' : '')).filter(Boolean).join('\n'); return t || (typeof u.rawOutput === 'string' ? u.rawOutput : u.rawOutput ? JSON.stringify(u.rawOutput) : ''); };
   return {

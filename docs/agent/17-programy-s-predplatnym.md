@@ -80,8 +80,9 @@ Každý program si vede vlastní seznam, czek-ai ho jen ukáže nad polem zpráv
 | Program | Odkud | Kdy ho vede |
 |---|---|---|
 | Claude Code | nástroje `TaskCreate` a `TaskUpdate`, ve starších verzích `TodoWrite` | od 2.1.268 ho sám nabízí jen starším modelům; czek-ai nastavuje `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, takže ho mají i nové ([dokumentace](https://code.claude.com/docs/en/agent-sdk/todo-tracking)) |
-| Codex | událost `turn/plan/updated` (nástroj `update_plan`) | podle uvážení modelu, nejvýš jeden krok rozdělaný |
-| Antigravity a další přes ACP | `session/update` s `plan` | podle uvážení modelu |
+| Codex | událost `turn/plan/updated` (nástroj `update_plan`) | nástroj je v 0.180.0 vypnutý, czek-ai ho zapíná jen pro svou konverzaci (`config: {'tools.update_plan': {enabled: true}}` u `thread/start` a `thread/resume`, při odmítnutí znovu bez něj); pak podle uvážení modelu, nejvýš jeden krok rozdělaný |
+| Antigravity | volání nástroje `update_steps` (`steps[].title`, `status` `pending`/`in_progress`/`done`), ne `plan` z ACP | podle uvážení modelu |
+| další programy přes ACP | `session/update` s `plan` | podle programu |
 
 ## 4. Pasti
 

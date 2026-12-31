@@ -433,3 +433,20 @@ for (const command of [
     assert.equal(g.after('bash',a,'same'),'',command);
   }
 }
+
+// Kolečko tří a víc volání (anomalyco/opencode#59339: git status → diff --stat → diff, 200× za 87 minut).
+{
+  const bash = (command) => ['bash', { command }], turn = [bash('git status --short'), bash('git diff --stat'), bash('git diff a.txt')];
+  const spin = (seq, rounds, out = (a) => 'out ' + JSON.stringify(a)) => { const g = new Guard(); for (let n = 0; n < rounds * seq.length; n++) { const [t, a] = seq[n % seq.length]; const m = g.before(t, a); if (m) return { n, m, g }; g.after(t, a, out(a, n)); } return { n: null, g }; };
+  const r = spin(turn, 60); assert.equal(r.n, 12, 'zastaví po čtyřech kolech'); assert.match(r.m, /circle of 3 calls/);
+  for (let i = 0; i < 2; i++) assert.ok(r.g.before(...turn[(i + 1) % 3]), 'i další volání kolečka'); assert.equal(r.g.loopVerdict(), 'nudge');
+  assert.equal(spin([...turn, bash('git log -1'), bash('ls'), bash('cat a.txt'), bash('cat b.txt')], 60).n, 28, 'kolečko sedmi volání');
+  // úprava tam a zpátky s testem po každé: žádný nový výsledek → taky kolečko
+  const flip = [['edit', { filePath: '/p/a.js', oldString: 'x = 1', newString: 'x = 2' }], bash('npm test'), ['edit', { filePath: '/p/a.js', oldString: 'x = 2', newString: 'x = 1' }], bash('npm test')];
+  assert.ok(spin(flip, 60).n <= 18, 'úprava tam a zpátky');
+  // co kolečko není: mezi stejnými příkazy přibývá nová práce, výsledek se mění, nebo se ptá uživatel
+  const g = new Guard(); for (let i = 0; i < 30; i++) { for (const [t, a] of [['edit', { filePath: '/p/a.js', oldString: 'a' + i, newString: 'b' + i }], bash('npm test'), bash('git status --short'), bash('git diff --stat')]) { assert.equal(g.before(t, a), null, `nová úprava ${i}`); g.after(t, a, 'same'); } }
+  assert.equal(spin(turn, 15, (a, n) => 'jiný výstup ' + n).n, null, 'výsledek se mění');
+  const u = new Guard(); for (let i = 0; i < 12; i++) { if (i && i % 3 === 0) u.userTurn(); const [t, a] = turn[i % 3]; assert.equal(u.before(t, a), null, 'každé kolo si řekl uživatel'); u.after(t, a, 'same'); }
+  assert.equal(new Guard({ cycle: false }).cycle('x'), 0);
+}

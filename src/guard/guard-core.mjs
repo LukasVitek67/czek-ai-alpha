@@ -169,7 +169,7 @@ export class Guard {
     this.todoRun = 0;
     this.blockRun = 0;
     this.blockTurn = 0;
-    if (!own) this.loopStops = 0;
+    if (!own) { this.loopStops = 0; this.turnAt = this.n; }
   }
 
   /** Po zablokovaném volání: ignoruje model blok a zkouší to dál? null = ještě ne, 'nudge' = zastavit a jednou
@@ -190,6 +190,19 @@ export class Guard {
     return recent.slice(i + 1);
   }
 
+  /** Kolečko libovolné délky (A B C A B C …): totéž volání se stejným výsledkem už `block − 1`× od zprávy uživatele a od druhého
+   * opakování nepřibylo nic nového. Pravidlo výše vidí jen posledních 10 volání, tři příkazy gitu dokola proto pustilo
+   * i 200× (test/oc-loop-compare.js, skutečný případ anomalyco/opencode#59339). Vrací délku kolečka, nebo 0. */
+  cycle(input) {
+    if (this.o.cycle === false) return 0;
+    const hist = this.calls.filter((c) => c.at > (this.turnAt || 0)), hits = hist.flatMap((c, i) => (c.input === input ? [i] : []));
+    if (hits.length < this.o.block - 1) return 0;
+    const last = hits.slice(1 - this.o.block);
+    if (new Set(last.map((i) => hist[i].pair)).size !== 1) return 0;
+    const seen = new Set(hist.slice(0, last[1]).map((c) => c.pair));
+    return hist.slice(last[1]).every((c) => seen.has(c.pair)) ? last.at(-1) - last.at(-2) : 0;
+  }
+
   /** Před voláním: vrátí text chyby, když se má volání zablokovat. */
   before(tool, args) {
     const msg = this.check(tool, args);
@@ -205,6 +218,8 @@ export class Guard {
     if (same.length >= this.o.block - 1 && new Set(same.map((c) => c.pair)).size === 1) {
       return `${OURS}: this exact ${tool} call already ran ${same.length} times with the same result. Repeating it cannot help. Do something different: read the full error, change the approach, or tell the user what is blocking you.`;
     }
+    const turn = this.cycle(input);
+    if (turn > 1) return `${OURS}: you are going in a circle of ${turn} calls. This exact ${tool} call and the ones around it already ran ${this.o.block - 1} times and every result was the same as before. You already have this information. Take a different next step, finish the task, or tell the user what is blocking you.`;
     // Issue anomalyco/opencode#25254 (komentář 20. 9.): nepovedené edity téhož souboru prokládané jinými
     // voláními vestavěný doom_loop nikdy nechytí. Po N selháních edit souboru zablokovat, dokud ho model
     // znovu nepřečte (nebo nepřepíše celý přes write).
@@ -228,7 +243,7 @@ export class Guard {
     if (err.includes(OURS)) return;
     this.n++;
     const input = callHash(tool, args, this.directory);
-    this.calls.push({ tool, input, pair: input + resultHash(tool, 'error', err), file: '', tiny: false, check: '', poll: false });
+    this.calls.push({ tool, input, pair: input + resultHash(tool, 'error', err), file: '', tiny: false, check: '', poll: false, at: this.n });
     if (this.calls.length > 60) this.calls.shift();
     if (tool !== 'todowrite') this.todoRun = 0;
     if (/^(edit|multiedit|apply_patch)$/.test(tool)) {
@@ -265,7 +280,7 @@ export class Guard {
     const tiny = tool === 'edit' && Math.max(lines(args?.oldString), lines(args?.newString)) <= this.o.tinyLines && !args?.replaceAll;
     const trunc = tool === 'bash' ? checkHead(cmd) : null;
     const check = trunc ? shellCommandKey(args, this.directory) : '';
-    this.calls.push({ tool, input, pair, file, tiny, check, poll });
+    this.calls.push({ tool, input, pair, file, tiny, check, poll, at: this.n });
     if (this.calls.length > 60) this.calls.shift();
     this.todoRun = tool === 'todowrite' ? this.todoRun + 1 : 0;
     // čerstvé čtení nebo úspěšný zápis souboru = model zná aktuální obsah → selhání se nulují

@@ -37,6 +37,18 @@ export function specFiles(request, dir) {
   return (named.length ? named : namedDocs(request, dir)).slice(0, 4); // „z plánu“ = docs/PLAN.md
 }
 
+/** Text těch souborů rovnou do kontroly: „přečti si je znovu“ stálo celý krok a tokenů stejně. Moc dlouhé nebo netextové → {} a model si je přečte sám. */
+export function specTexts(files, dir, max = 9000) {
+  const out = {}; let sum = 0;
+  for (const f of files || []) {
+    if (!/\.(?:md|txt|json|ya?ml|csv)$/i.test(f)) return {};
+    let t; try { t = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n').trim(); } catch { return {}; }
+    if (!t || t.includes('\0') || (sum += t.length) > max) return {};
+    out[f] = t;
+  }
+  return out;
+}
+
 /** Co domluvy chtějí u každé změny („ke každé změně test do `test/` a řádek do `CHANGELOG.md`“) a od `since` se to nezměnilo. */
 export function untouched(dir, rules, since) {
   const newest = (p, k = 0) => { const s = fs.statSync(p); return s.isFile() ? s.mtimeMs : k > 4 ? 0 : Math.max(0, ...fs.readdirSync(p).slice(0, 400).map((f) => { try { return newest(path.join(p, f), k + 1); } catch { return 0; } })); };
@@ -61,7 +73,7 @@ export function projectRules(dir, max = 1600) {
   return null;
 }
 
-export function reviewText({ request = '', files = [], see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false } = {}) {
+export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false } = {}) {
   const t = String(request).trim(), clip = t.length > 2400 ? `${t.slice(0, 1700)}\n…\n${t.slice(-600)}` : t;
   return [
     // agent skončil, i když poslední skutečný běh testů neprošel (25. 12. 2026: „všechny testy prošly“ při 9 z 15)
@@ -69,7 +81,8 @@ export function reviewText({ request = '', files = [], see = '', test = null, ga
       // „všechny testy procházejí“ bez jediného spuštění a dva ze tří souborů prázdné: 2 z 15 (Gemini 3.1 Flash-Lite, 31. 12. 2026)
       : unproven ? `${REVIEW_PREFIX} The tests have not been run since your last change to the code, so nobody knows whether they pass. Run them now, read the output, and fix the code until they do. Never write that tests pass without having seen it. The request was:` : `${REVIEW_PREFIX} It asked for:`,
     `"""\n${clip}\n"""`,
-    files.length ? `The requirements are in ${files.join(', ')}: read ${files.length > 1 ? 'them' : 'it'} again now.` : '',
+    ...Object.entries(texts).map(([f, x]) => `The requirements, the whole ${f} as it is now (no need to read it again):\n"""\n${x}\n"""`),
+    files.length && !Object.keys(texts).length ? `The requirements are in ${files.join(', ')}: read ${files.length > 1 ? 'them' : 'it'} again now.` : '',
     gaps.length ? `These exact names from the document are nowhere in the project's code (tests and comments do not count), so something is missing or named differently:\n${gapLines(gaps)}` : '',
     rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : '',
     '1. Go through every single requirement, also limits, exact texts and names, formats, edge cases and "do not" rules. For each one find the code or the output that proves it. Something you only assume is not done.',

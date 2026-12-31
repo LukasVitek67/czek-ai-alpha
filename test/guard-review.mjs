@@ -36,3 +36,14 @@ console.log('guard-review OK');
   assert.match(reviewText({ request: 'x', test: { state: 'ok', what: 'npm test', n: 8 } }), /3\. `npm test` already passed after your last change \(8 tests\): do not run it again/);
   assert.match(reviewText({ request: 'x' }), /3\. After your last change run the real thing/);
 }
+
+// dokument se zadáním jde do kontroly celý, ať ho model nemusí číst znovu; dlouhý, netextový nebo chybějící si přečte sám
+{
+  const { specTexts, reviewText } = await import('../src/guard/review.mjs'), fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cz-spec-')); fs.writeFileSync(path.join(d, 'ISSUE.md'), '# Export\r\n- sloupec `rok`\r\n'); fs.writeFileSync(path.join(d, 'velky.md'), 'x'.repeat(9001)); fs.writeFileSync(path.join(d, 'plan.pdf'), '%PDF');
+  const texts = specTexts(['ISSUE.md'], d), t = reviewText({ request: 'udělej ISSUE.md', files: ['ISSUE.md'], texts });
+  assert.match(t, /the whole ISSUE\.md as it is now \(no need to read it again\):\n"""\n# Export\n- sloupec `rok`\n"""/); assert.doesNotMatch(t, /again now/);
+  for (const f of [['velky.md'], ['plan.pdf'], ['neni.md'], ['ISSUE.md', 'velky.md']]) assert.deepEqual(specTexts(f, d), {}, f.join());
+  assert.match(reviewText({ request: 'x', files: ['velky.md'], texts: {} }), /The requirements are in velky\.md: read it again now\./);
+  fs.rmSync(d, { recursive: true, force: true });
+}

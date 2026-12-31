@@ -10,6 +10,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     let b = ''; for await (const c of q) b += c; const j = b ? JSON.parse(b) : null; calls.push([q.method, q.url, j]);
     const out = (o, c = 200) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
     if (q.url === '/provider/auth') return out({ openai: [{ type: 'oauth', label: 'ChatGPT (headless)' }, { type: 'oauth', label: 'ChatGPT Pro/Plus (browser)' }, { type: 'api', label: 'key' }], poe: [{ type: 'oauth', label: 'Poe' }], 'github-copilot': [{ type: 'api', label: 'key' }] });
+    if (q.url === '/config/providers') return out({ providers: connected.map((id) => ({ id, name: id, models: id === 'openai' ? { a: { id: 'gpt-6-sol' } } : {} })), default: {} });
     if (q.url === '/provider') return out({ connected, all: [{ id: 'openai', models: { a: { id: 'gpt-6-sol' }, b: { id: 'gpt-4o' }, c: { id: 'gpt-5.5', status: 'deprecated' } } }, { id: 'poe', models: {} }, { id: 'github-copilot', models: {} }] });
     if (/openai\/oauth\/authorize/.test(q.url)) return out({ url: 'https://auth.example/x', method: 'auto', instructions: 'Dokonči v prohlížeči' });
     if (/poe\/oauth\/authorize/.test(q.url)) return out({ url: 'https://poe.example/x', method: 'code', instructions: 'Opiš kód' });
@@ -28,6 +29,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await A.login('poe'); assert.equal((await A.state()).list[1].waiting.code, true); refuse = true; await assert.rejects(A.submit('poe', '123'), /odmítnuto/); assert.equal((await A.state()).list[1].error, 'odmítnuto');
   refuse = false; await A.login('poe'); await A.submit('poe', ' 456 '); assert.equal(calls.filter((c) => /poe\/oauth\/callback/.test(c[1])).pop()[2].code, '456'); assert.equal((await A.state()).list[1].connected, true);
   await assert.rejects(A.login('cizi'), /neznámý/); assert.equal((await ocAccounts({ ocUrl: () => null, openUrl() {} }).state()).ready, false); srv.close(); srv.closeAllConnections();
+  assert.equal(calls.filter((c) => c[0] === 'GET' && c[1] === '/provider').length, 1, 'celý katalog jen jednou');
   console.log('oc-accounts: falešné OpenCode OK');
   if (process.env.OPENCODE_BIN) {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-acc-')), x = (k) => { const d = path.join(base, k); fs.mkdirSync(d); return d; };

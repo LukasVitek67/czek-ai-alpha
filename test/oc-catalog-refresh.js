@@ -66,7 +66,7 @@ const vm = require('node:vm');
   try {
     const base = `http://127.0.0.1:${srv.address().port}`;
     const ses = { fetch: (req, opts) => fetch(req, { signal: opts?.signal }) };
-    const dataResp = await ocFetch(ses, new Request(base + '/provider', { headers: { accept: 'application/json' } }));
+    const dataResp = await ocFetch(ses, new Request(base + '/session', { headers: { accept: 'application/json' } }));
     assert.deepEqual(await dataResp.json(), { ok: true });
     assert.equal(refreshProviders(), 0, 'datový dotaz není SSE proud');
 

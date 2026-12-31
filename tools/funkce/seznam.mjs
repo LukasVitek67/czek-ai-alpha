@@ -40,6 +40,7 @@ export const OBLASTI = [
     ['Který model pracuje, kolik zbývá, poslední chyba', 'lastCall.js modelStatus.js', 'last-call model-status active-model-epoch', 'oc:active oc:limits'],
     ['Výběr modelu: ikony služeb, tiery a podrobný výběr, effort, hledání, zapnutí předplatného', 'ocModels.js', 'app-model-menu'],
     ['Plynulost okna: levné styly OpenCode i naše, jeden hlídač změn stránky', 'ocCss.js', 'oc-css app-smooth'],
+    ['Rychlé načtení modelů: malý seznam služeb místo celého katalogu', 'ocProviders.js', 'oc-provider-list'],
     ['Vlastní výběr modelu a agenta u zprávy', 'ocPreload.js', 'own-selector app-models app-models-restart app-tiers-back app-replica', 'oc:noModels models:list'],
     ['Otázky a povolení od agenta', 'ocPreload.js', 'app-asks agent-tool-grounding', 'permission:reply'],
     ['Přehrávač videa vedle chatu', 'ocPreload.js', 'app-ui app-sidebar'],

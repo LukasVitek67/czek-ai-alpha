@@ -31,6 +31,7 @@ const { setupScript, SETUP_CSS } = require('./setupGuide');
 const { helpScript, HELP_CSS } = require('./ocHelp');
 const { modelsScript, MODELS_CSS } = require('./ocModels');
 const { patchCss, isMainStyle } = require('./ocCss');
+const ocProviders = require('./ocProviders');
 const { withReason } = require('./lastCall');
 const { reloadDidntHelp: it32ReloadDidntHelp, healthyReset: it36HealthyReset, frozenConfirmed: it39FrozenConfirmed, frozenRecoverBlocked: it39FrozenRecoverBlocked, frozenVerdict: it41FrozenVerdict, agentBusy: it61AgentBusy, applyAskEvent: it62ApplyAskEvent, recoverProceeds: it67RecoverProceeds, rebuildPendingAsks: it68RebuildPendingAsks, blankRecover: it70BlankRecover, blockedTickLog: it72BlockedTickLog, busyLabel: it77BusyLabel, catalogWorthWaiting: it81CatalogWorthWaiting } = require('./blankRecovery'); // IT 33: rozhodnutí eskalace obnovy okna → src/blankRecovery.js (deterministicky testovatelné, test/blank-recovery.js); IT 36: healthyReset = kdy zahodit poslední obnovu; IT 39: frozenConfirmed/frozenRecoverBlocked = zmrazený renderer při načítání pod zátěží; IT 41: frozenVerdict = corroboration serverem před crashem zmrazeného rendereru; IT 61: agentBusy = signály „agent zrovna pracuje" před destruktivní obnovou; IT 62: applyAskEvent = nevyřízené žádosti modelu (question/permission); IT 67: recoverProceeds = čítač „picker chybí" resetuje jen když obnova proběhla; IT 68: rebuildPendingAsks = po reconnectu SSE množinu žádostí znovu načíst ze serveru místo slepého mazání; IT 70: blankRecover = práh 20 s větve „prázdná stránka" (stejný vzor jako IT 67); IT 72: blockedTickLog = logování zablokovaných pokusů max 1×/min s čítačem bloků (dřív každý tick = ~12 řádků/min); IT 77: busyLabel = label bloku s prioritou pendingAsks přes race (dřív race vyhrálo label → flake měření app-asks, focus #1 soudu IT 76); IT 81: catalogWorthWaiting = jest appropriate čekat na katalog OmniRoute (0 povolených poskytovatelů → katalog zůstane prázdný, focus #2 soudu IT 80)
 // The preload initializes layout before the app mounts. // IT 47: jednorázový layout-fix reload s claimem před awaitem (race = 2× reload v 2. startu, IT 46); test/test/layout-fix-guard.js
@@ -2386,7 +2387,18 @@ function warmDir(href) {
   const get = (p) => ocGet(`http://127.0.0.1:${ocServer.port}${p}${q}`, 120000);
   // nejdřív seznam modelů: čeká na něj okno a po startu si OpenCode i OmniRoute berou procesor navzájem
   setTimeout(() => get('/config/providers?').then(() => get('/skill?')).then(() => get('/file?path=.&'))
-    .then(() => { logLine(`[boot] složka připravená na první zprávu za ${Date.now() - t0} ms`); zenModels().catch(() => {}); }, () => warmDirs.delete(key)), 400);
+    .then(() => { logLine(`[boot] složka připravená na první zprávu za ${Date.now() - t0} ms`); zenModels().catch(() => {}); rememberServices(); }, () => warmDirs.delete(key)), 400);
+}
+
+// Jména služeb do dialogu „Připojit poskytovatele“ (src/ocProviders.js): až je klid, server je při tom 1,5 s zaneprázdněný.
+let servicesTimer = null;
+function rememberServices(ms = 60000) {
+  if (servicesTimer) return;
+  servicesTimer = setTimeout(async () => {
+    servicesTimer = null; if (quitting || !ocServer.url) return;
+    if (await ocWorking()) return rememberServices(5 * 60000);
+    ocProviders.remember(ocServer.url).then((n) => { if (n) logLine('[opencode] uložená jména služeb do dialogu Připojit poskytovatele'); }, (e) => logLine('[opencode] jména služeb se nenačetla', e.message));
+  }, ms);
 }
 
 async function ensureRemoteSkills() {
@@ -2579,6 +2591,7 @@ async function startDesign() {
 // Hlavní skript rozhraní OpenCode se při načtení upraví (viz ocPatch.js); ostatní požadavky projdou beze změny.
 let ocPatchInstalled = false;
 function installOcPatch() {
+  ocProviders.init(DATA(), require('./installer').OC_VERSION);
   if (ocPatchInstalled) return;
   ocPatchInstalled = true;
   const ses = session.fromPartition(OC_PARTITION); // jen okno OpenCode, ostatní okna se nedotkne

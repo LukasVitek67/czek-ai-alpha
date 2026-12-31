@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.152, 2026-12-31 04:05.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.153, 2026-12-31 04:57.
 
-**234 funkcí:** ok 169, omezeně 8, nelze 55, neověřeno 2. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**235 funkcí:** ok 169, omezeně 8, nelze 55, neověřeno 3. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -42,30 +42,31 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2026-12-30 20:12 |
 | B13 | Výběr modelu: ikony služeb, tiery a podrobný výběr, effort, hledání, zapnutí předplatného | neověřeno | 0/1 testů; nespuštěno: app-model-menu |  |
 | B14 | Plynulost okna: levné styly OpenCode i naše, jeden hlídač změn stránky | neověřeno | 0/2 testů; nespuštěno: oc-css, app-smooth |  |
-| B15 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-30 19:32 |
-| B16 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-30 19:33 |
-| B17 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-30 23:59 |
-| B18 | Terminál v okně | ok | 1/1 testů | 2026-12-30 19:24 |
-| B19 | Prázdné okno se samo obnoví | ok | 8/8 testů | 2026-12-30 19:35 |
-| B20 | Hlídání, že chat má modely | ok | 4/4 testů | 2026-12-30 18:50 |
-| B21 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2026-12-30 20:15 |
-| B22 | Čeština a angličtina | ok | 2/2 testů | 2026-12-31 02:44 |
-| B23 | Nabídka appky, zvětšení, celá obrazovka | ok | 1/1 testů | 2026-12-30 19:35 |
-| B24 | Vrácení a obnovení změn | ok | 3/3 testů | 2026-12-31 02:41 |
-| B25 | Webové studio: zadání webu a šablony | ok | 4/4 testů | 2026-12-30 20:15 |
-| B26 | Starší okno se seznamem relací a vlastním agentem | ok | 6/6 testů | 2026-12-30 20:12 |
-| B27 | Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami) | ok | 3/3 testů | 2026-12-31 00:03 |
-| B28 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2026-12-31 00:05 |
-| B29 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2026-12-31 00:03 |
-| B30 | Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách | ok | 2/2 testů | 2026-12-30 22:44 |
-| B31 | Souběžné úlohy v chatech, porovnání, vedlejší chat, přenos kontextu a filtry (Ctrl+Shift+J) | ok | 3/3 testů | 2026-12-30 22:44 |
-| B32 | Soubory projektu, hledání v obsahu, editor, statický náhled HTML a SVG, obnova změn a konflikty (Ctrl+Alt+E) | ok | 2/2 testů | 2026-12-30 22:44 |
-| B33 | Git, historie, větve, příprava souborů, převzetí výsledků, odeslání a GitHub (Ctrl+Alt+G) | ok | 3/3 testů | 2026-12-30 22:44 |
-| B34 | Uložené postupy a plánované úlohy (Ctrl+Alt+T) | ok | 2/2 testů | 2026-12-30 22:44 |
-| B35 | Akce projektu, vnořené repozitáře a příkazy z t3.json a package.json (Ctrl+Alt+P) | ok | 2/2 testů | 2026-12-30 22:44 |
-| B36 | Místní programy ACP v1 v nabídce modelů | ok | 2/2 testů | 2026-12-31 00:05 |
-| B37 | Uložená zadání, citace, přenos do konceptu nebo souběžného běhu (Ctrl+Alt+S) | ok | 2/2 testů | 2026-12-31 00:03 |
-| B38 | Dočasné čtení jednoho chatu a návrhy zpráv z připojeného zařízení | ok | 2/2 testů | 2026-12-30 22:44 |
+| B15 | Rychlé načtení modelů: malý seznam služeb místo celého katalogu | neověřeno | 0/1 testů; nespuštěno: oc-provider-list |  |
+| B16 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2026-12-30 19:32 |
+| B17 | Otázky a povolení od agenta | ok | 2/2 testů | 2026-12-30 19:33 |
+| B18 | Přehrávač videa vedle chatu | ok | 2/2 testů | 2026-12-30 23:59 |
+| B19 | Terminál v okně | ok | 1/1 testů | 2026-12-30 19:24 |
+| B20 | Prázdné okno se samo obnoví | ok | 8/8 testů | 2026-12-30 19:35 |
+| B21 | Hlídání, že chat má modely | ok | 4/4 testů | 2026-12-30 18:50 |
+| B22 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2026-12-30 20:15 |
+| B23 | Čeština a angličtina | ok | 2/2 testů | 2026-12-31 02:44 |
+| B24 | Nabídka appky, zvětšení, celá obrazovka | ok | 1/1 testů | 2026-12-30 19:35 |
+| B25 | Vrácení a obnovení změn | ok | 3/3 testů | 2026-12-31 02:41 |
+| B26 | Webové studio: zadání webu a šablony | ok | 4/4 testů | 2026-12-30 20:15 |
+| B27 | Starší okno se seznamem relací a vlastním agentem | ok | 6/6 testů | 2026-12-30 20:12 |
+| B28 | Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami) | ok | 3/3 testů | 2026-12-31 00:03 |
+| B29 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2026-12-31 00:05 |
+| B30 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2026-12-31 00:03 |
+| B31 | Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách | ok | 2/2 testů | 2026-12-30 22:44 |
+| B32 | Souběžné úlohy v chatech, porovnání, vedlejší chat, přenos kontextu a filtry (Ctrl+Shift+J) | ok | 3/3 testů | 2026-12-30 22:44 |
+| B33 | Soubory projektu, hledání v obsahu, editor, statický náhled HTML a SVG, obnova změn a konflikty (Ctrl+Alt+E) | ok | 2/2 testů | 2026-12-30 22:44 |
+| B34 | Git, historie, větve, příprava souborů, převzetí výsledků, odeslání a GitHub (Ctrl+Alt+G) | ok | 3/3 testů | 2026-12-30 22:44 |
+| B35 | Uložené postupy a plánované úlohy (Ctrl+Alt+T) | ok | 2/2 testů | 2026-12-30 22:44 |
+| B36 | Akce projektu, vnořené repozitáře a příkazy z t3.json a package.json (Ctrl+Alt+P) | ok | 2/2 testů | 2026-12-30 22:44 |
+| B37 | Místní programy ACP v1 v nabídce modelů | ok | 2/2 testů | 2026-12-31 00:05 |
+| B38 | Uložená zadání, citace, přenos do konceptu nebo souběžného běhu (Ctrl+Alt+S) | ok | 2/2 testů | 2026-12-31 00:03 |
+| B39 | Dočasné čtení jednoho chatu a návrhy zpráv z připojeného zařízení | ok | 2/2 testů | 2026-12-30 22:44 |
 
 ## C. Nastavení a průvodce
 

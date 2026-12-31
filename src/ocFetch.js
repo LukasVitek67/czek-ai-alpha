@@ -11,6 +11,7 @@
 // zapamatuje přerušení a složka zůstane bez modelů, agentů nebo nástrojů (src/ocGet.js, test/oc-cancel.js). Data proto jdou
 // přes fetch z Node.js, který nemá strop 6 spojení na adresu, takže opuštěný dotaz nové stránce nepřekáží.
 const { note } = require('./ocGet');
+const { shortUrl, widen } = require('./ocProviders');
 const live = new Set();
 const streams = new Set(); // otevřené SSE proudy (/global/event, /event) okna OpenCode pro živé obnovení katalogu
 const REFRESH_PROVIDERS_SSE = new TextEncoder().encode(
@@ -35,10 +36,22 @@ let onBroken = null, brokenAt = 0; // server vrací 499 na všechno → main.js 
 const hold = (p) => { const mine = Promise.resolve(p).catch(() => {}).then(() => { if (held === mine) held = null; }); held = mine; };
 const whenBroken = (fn) => { onBroken = fn; };
 
+// Okno se na seznam služeb a agentů ptá víckrát v jedné chvíli a server každou odpověď skládá znovu (agenti 300 ms, 455 kB). Dotazy
+// do 150 ms od sebe dostanou jednu odpověď; pozdější ne, mezitím se seznam mohl změnit.
+const SAME_MS = 150, same = new Map();
+function together(key, run) {
+  const had = same.get(key); if (had && Date.now() - had.at < SAME_MS) return had.once();
+  const got = run().then(async (r) => ({ status: r.status, statusText: r.statusText, headers: r.headers, body: await r.arrayBuffer() }));
+  const it = { at: Date.now(), once: () => got.then((r) => new Response(r.body.byteLength ? r.body : null, r)) }; same.set(key, it);
+  const gone = () => { if (same.get(key) === it) same.delete(key); }; got.then(gone, gone); return it.once();
+}
+
 /** Dotaz na data: když se stránka přestane ptát, vyhodí chybu, ale na serveru doběhne. */
-function finish(req, signal) {
+function finish(req, signal, short) {
   const headers = new Headers(req.headers); headers.set('accept-encoding', 'identity');
-  const run = fetch(req.url, { headers, redirect: 'manual' });
+  // celý katalog modelů by server na 1,5 s zastavil, okno dostane jen připojené služby (src/ocProviders.js)
+  const ask = () => (!short ? fetch(req.url, { headers, redirect: 'manual' }) : fetch(short, { headers, redirect: 'manual' }).then(async (r) => (r.ok ? Response.json(widen(await r.json())) : r)));
+  const run = short || new URL(req.url).pathname === '/agent' ? together(req.url + '|' + (headers.get('x-opencode-directory') || ''), ask) : ask();
   return new Promise((ok, no) => {
     const left = () => { no(signal.reason || new Error('zrušeno')); run.then((r) => r.body?.cancel(), () => {}).catch(() => {}); };
     if (signal.aborted) return left();
@@ -52,7 +65,7 @@ async function ocFetch(ses, req) {
   if (req.method !== 'GET') return ses.fetch(req, { bypassCustomProtocolHandlers: true });
   // stránka sama a její soubory patří i té nové → nikdy nerušit ani nezdržovat
   const accept = req.headers.get('accept') || '', at = new URL(req.url).pathname, own = /text\/html/i.test(accept) || at.startsWith('/assets/');
-  const data = !own && !/text\/event-stream/i.test(accept) && !/\/event$/.test(at);
+  const data = !own && !/text\/event-stream/i.test(accept) && !/\/event$/.test(at), short = data ? shortUrl(req.url) : null;
   for (;;) {
     if (!own && held) await held;
     if (!own && leaving && await leaving) return Response.error();
@@ -62,7 +75,7 @@ async function ocFetch(ses, req) {
     let res;
     try {
       const signal = AbortSignal.any([stop.signal, req.signal]);
-      res = await (data ? finish(req, signal) : ses.fetch(req, { bypassCustomProtocolHandlers: true, signal }));
+      res = await (data ? finish(req, signal, short) : ses.fetch(req, { bypassCustomProtocolHandlers: true, signal }));
     } catch (e) {
       end();
       if (held && !stop.signal.aborted && !req.signal.aborted) { await held; continue; } // stránka se načítá během restartu serveru → počkat, ne prázdné okno

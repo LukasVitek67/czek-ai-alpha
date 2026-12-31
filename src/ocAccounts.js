@@ -17,6 +17,9 @@ function ocAccounts(o) {
   const log = o.log || (() => {});
   let pending = null; // { id, url, code: potřebuje opsat kód, text, stop, method }
   const last = new Map(); // id → poslední chyba
+  // Celý katalog (/provider) server na 1,5 s zastaví (src/ocProviders.js) → jednou; kdo je připojený, řekne pokaždé malý seznam.
+  // Přihlášení, které OpenCode načte až po restartu, si do té doby pamatuje `fresh`.
+  let known = null; const fresh = new Map();
   const api = async (method, p, body, ms = 15000, signal) => {
     const base = o.ocUrl(); if (!base) throw new Error('OpenCode neběží');
     // zrušit jde jen čekání na přihlášení (signal); obyčejný dotaz se nechá doběhnout
@@ -28,9 +31,14 @@ function ocAccounts(o) {
   const methodOf = (a, list) => { const m = (list || []).map((x, i) => ({ ...x, i })).filter((x) => x.type === 'oauth'); return (a.prefer && m.find((x) => a.prefer.test(x.label || ''))) || m[0] || null; };
 
   async function state() {
-    let auth, prov;
-    try { [auth, prov] = await Promise.all([api('GET', '/provider/auth'), api('GET', '/provider')]); } catch (e) { return { ready: false, error: e.message, list: [] }; }
-    const on = new Set(prov?.connected || []), all = new Map((prov?.all || []).map((p) => [p.id, p]));
+    let auth, now, all;
+    try {
+      [auth, now] = await Promise.all([api('GET', '/provider/auth'), api('GET', '/config/providers')]); const mine = new Map((now?.providers || []).map((p) => [p.id, p]));
+      if (!known) { const full = await api('GET', '/provider'); if (!full?.all?.length) return { ready: true, list: [] }; known = new Map(full.all.filter((p) => ACCOUNTS.some((a) => a.id === p.id)).map((p) => [p.id, p])); for (const id of full.connected || []) if (!mine.has(id)) fresh.set(id, true); }
+      all = new Map([...known, ...mine]); now = new Set(mine.keys());
+    } catch (e) { return { ready: false, error: e.message, list: [] }; }
+    for (const [id, v] of fresh) if (now.has(id) === v) fresh.delete(id);
+    const on = { has: (id) => fresh.get(id) ?? now.has(id) };
     const list = ACCOUNTS.filter((a) => methodOf(a, auth?.[a.id]) && all.has(a.id)).map((a) => {
       const models = Object.values(all.get(a.id).models || {}).filter((m) => a.models.test(m.id) && m.status !== 'deprecated');
       return { id: a.id, name: a.name, plan: a.plan, show: a.show, connected: on.has(a.id), count: models.length, error: last.get(a.id) || '',
@@ -58,7 +66,7 @@ function ocAccounts(o) {
     try {
       await api('POST', `/provider/${p.id}/oauth/callback`, { method: p.method, ...(code ? { code } : {}) }, o.waitMs || WAIT_MS, p.stop.signal);
       if (pending === p) pending = null;
-      last.delete(p.id); log(`[účty] ${p.id}: přihlášeno`); o.onChange?.({ id: p.id, connected: true });
+      last.delete(p.id); fresh.set(p.id, true); log(`[účty] ${p.id}: přihlášeno`); o.onChange?.({ id: p.id, connected: true });
     } catch (e) {
       if (pending !== p) return; // zrušeno nebo nahrazeno jiným přihlášením
       pending = null; last.set(p.id, e.name === 'TimeoutError' ? 'přihlášení nebylo dokončené do 10 minut' : e.message);
@@ -70,7 +78,7 @@ function ocAccounts(o) {
   async function logout(id) {
     if (!ACCOUNTS.some((x) => x.id === id)) throw new Error('neznámý účet');
     if (pending?.id === id) cancel();
-    await api('DELETE', `/auth/${id}`); last.delete(id); log(`[účty] ${id}: odhlášeno`); o.onChange?.({ id, connected: false });
+    await api('DELETE', `/auth/${id}`); last.delete(id); fresh.set(id, false); log(`[účty] ${id}: odhlášeno`); o.onChange?.({ id, connected: false });
   }
   return { state, login, submit, logout, cancel, get pending() { return pending?.id || null; } };
 }

@@ -81,7 +81,7 @@ export function reviewText({ request = '', files = [], texts = {}, see = '', tes
       // „všechny testy procházejí“ bez jediného spuštění a dva ze tří souborů prázdné: 2 z 15 (Gemini 3.1 Flash-Lite, 31. 12. 2026)
       : unproven ? `${REVIEW_PREFIX} The tests have not been run since your last change to the code, so nobody knows whether they pass. Run them now, read the output, and fix the code until they do. Never write that tests pass without having seen it. The request was:` : `${REVIEW_PREFIX} It asked for:`,
     `"""\n${clip}\n"""`,
-    ...Object.entries(texts).map(([f, x]) => `The requirements, the whole ${f} as it is now (no need to read it again):\n"""\n${x}\n"""`),
+    ...Object.entries(texts).map(([f, x]) => `The requirements, the whole ${f} as it is now (no need to read it again; if the request is about one part of it, only that part counts):\n"""\n${x}\n"""`),
     files.length && !Object.keys(texts).length ? `The requirements are in ${files.join(', ')}: read ${files.length > 1 ? 'them' : 'it'} again now.` : '',
     gaps.length ? `These exact names from the document are nowhere in the project's code (tests and comments do not count), so something is missing or named differently:\n${gapLines(gaps)}` : '',
     rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : '',

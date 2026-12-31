@@ -97,8 +97,8 @@ const vm = require('node:vm');
   const fnCode = preloadSrc.slice(i0, i1);
   let sentCount = 0, observerCb = null, nowMs = 100000, activeDom = { unpaid: false, all: [], searchVal: '' };
   vm.runInNewContext(fnCode + '\ninitNoModelsWatch();', {
+    onDom: (fn) => { observerCb = fn; }, // společný hlídač změn stránky (nejdřív za 1 s) ověřuje test/app-smooth.js
     Date: { now: () => nowMs },
-    MutationObserver: class { constructor(cb) { observerCb = cb; } observe() {} },
     ipcRenderer: { send: (ch) => { if (ch === 'oc:noModels') sentCount++; } },
     document: {
       documentElement: {},

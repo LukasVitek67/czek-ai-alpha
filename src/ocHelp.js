@@ -134,7 +134,8 @@ const helpScript = (lang) => `(${page.toString()})(${lang === 'en'});`;
 
 const HELP_CSS = `
 [data-czek-help] { position: fixed; inset: 0; z-index: 212; display: flex; background: var(--background-base); color: var(--text-base); font-size: 14px; line-height: 20px; -webkit-app-region: no-drag; app-region: no-drag; }
-body:has(> [data-czek-help]) > :is([data-czek-br], [data-czek-fc]) { visibility: hidden; }
+body:has(> [data-czek-help]) { --czek-panels: hidden; }
+body > :is([data-czek-br], [data-czek-fc]) { visibility: var(--czek-panels, inherit); }
 [data-czek-help] [hidden] { display: none !important; }
 [data-czek-help] :is(h1, h2, p, ol, ul) { margin: 0; }
 [data-czek-help] button { font: inherit; cursor: pointer; }

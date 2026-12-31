@@ -29,6 +29,8 @@ const { chatsScript } = require('./ocChats');
 const { settingsScript } = require('./ocSettings');
 const { setupScript, SETUP_CSS } = require('./setupGuide');
 const { helpScript, HELP_CSS } = require('./ocHelp');
+const { modelsScript, MODELS_CSS } = require('./ocModels');
+const { patchCss, isMainStyle } = require('./ocCss');
 const { withReason } = require('./lastCall');
 const { reloadDidntHelp: it32ReloadDidntHelp, healthyReset: it36HealthyReset, frozenConfirmed: it39FrozenConfirmed, frozenRecoverBlocked: it39FrozenRecoverBlocked, frozenVerdict: it41FrozenVerdict, agentBusy: it61AgentBusy, applyAskEvent: it62ApplyAskEvent, recoverProceeds: it67RecoverProceeds, rebuildPendingAsks: it68RebuildPendingAsks, blankRecover: it70BlankRecover, blockedTickLog: it72BlockedTickLog, busyLabel: it77BusyLabel, catalogWorthWaiting: it81CatalogWorthWaiting } = require('./blankRecovery'); // IT 33: rozhodnutí eskalace obnovy okna → src/blankRecovery.js (deterministicky testovatelné, test/blank-recovery.js); IT 36: healthyReset = kdy zahodit poslední obnovu; IT 39: frozenConfirmed/frozenRecoverBlocked = zmrazený renderer při načítání pod zátěží; IT 41: frozenVerdict = corroboration serverem před crashem zmrazeného rendereru; IT 61: agentBusy = signály „agent zrovna pracuje" před destruktivní obnovou; IT 62: applyAskEvent = nevyřízené žádosti modelu (question/permission); IT 67: recoverProceeds = čítač „picker chybí" resetuje jen když obnova proběhla; IT 68: rebuildPendingAsks = po reconnectu SSE množinu žádostí znovu načíst ze serveru místo slepého mazání; IT 70: blankRecover = práh 20 s větve „prázdná stránka" (stejný vzor jako IT 67); IT 72: blockedTickLog = logování zablokovaných pokusů max 1×/min s čítačem bloků (dřív každý tick = ~12 řádků/min); IT 77: busyLabel = label bloku s prioritou pendingAsks přes race (dřív race vyhrálo label → flake měření app-asks, focus #1 soudu IT 76); IT 81: catalogWorthWaiting = jest appropriate čekat na katalog OmniRoute (0 povolených poskytovatelů → katalog zůstane prázdný, focus #2 soudu IT 80)
 // The preload initializes layout before the app mounts. // IT 47: jednorázový layout-fix reload s claimem před awaitem (race = 2× reload v 2. startu, IT 46); test/test/layout-fix-guard.js
@@ -2314,13 +2316,14 @@ async function createOpencodeWindow() {
   projectTools();
   opened.on('closed', () => { if (ocWin === opened) { ocWin = null; workbench?.revoke(); } clearInterval(titleTimer); clearTimeout(watchTimer); });
   // vzhled czek-ai (src/ocLook.js) je výchozí; menu Zobrazení → Vzhled czek-ai ho vypne
-  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? require('./ocSettings').SETTINGS_CSS : LOOK_CSS) + SETUP_CSS + HELP_CSS + (frame.on() ? frame.OC_FRAME_CSS : '')).catch(() => {}); });
+  ocWin.webContents.on('dom-ready', () => { ocWin?.webContents.insertCSS(ocPatch.OC_CSS + (settings.ocTodo === true ? '' : ocPatch.TODO_HIDE_CSS) + (settings.ocLook === 'opencode' ? require('./ocSettings').SETTINGS_CSS : LOOK_CSS + MODELS_CSS) + SETUP_CSS + HELP_CSS + (frame.on() ? frame.OC_FRAME_CSS : '')).catch(() => {}); });
   // se vzhledem Claude není horní lišta okna: její nabídky jsou pod „Profil“ v levém panelu (zkratky platí dál)
   ocWin.webContents.on('dom-ready', () => { ocWin?.setMenuBarVisibility(settings.ocLook === 'opencode'); });
   // bez horní lišty okna není ani řádek nabídek: s původním vzhledem OpenCode je pod tlačítkem Menu v hlavičce
   ocWin.webContents.on('dom-ready', () => { if (frame.on() && ocWin) ocWin.__czekStatus = ''; if (frame.on()) ocWin?.webContents.send('oc:frame-on', { menu: settings.ocLook === 'opencode' }); });
   // nastavení přes celé okno (src/ocSettings.js, hlavní proces src/panelMain.js)
-  ocWin.webContents.on('dom-ready', () => { const page = reopenPanel; reopenPanel = null; ocWin?.webContents.executeJavaScript(settingsScript(I18N.lang) + setupScript(I18N.lang) + helpScript(I18N.lang) + (page ? `window.__czekOpenSettings(${JSON.stringify(page)});` : '')).catch((e) => logLine(`[vzhled] nastavení: ${e.message}`)); });
+  ocWin.webContents.on('dom-ready', () => { const page = reopenPanel; reopenPanel = null; if (!page) setPanelOpen(false); // nová stránka nastavení nemá: bez toho by změny čekaly na jeho zavření napořád
+    ocWin?.webContents.executeJavaScript(settingsScript(I18N.lang) + setupScript(I18N.lang) + helpScript(I18N.lang) + (settings.ocLook === 'opencode' ? '' : modelsScript(I18N.lang)) + (page ? `window.__czekOpenSettings(${JSON.stringify(page)});` : '')).catch((e) => logLine(`[vzhled] nastavení: ${e.message}`)); });
   // levý panel s chaty ze všech složek a šířka pravého panelu (src/ocChats.js), součást stejného vzhledu
   ocWin.webContents.on('dom-ready', () => { if (settings.ocLook !== 'opencode') ocWin?.webContents.executeJavaScript(chatsScript(I18N.lang)).catch((e) => logLine(`[vzhled] panel chatů: ${e.message}`)); });
   // Při úplně prvním spuštění OpenCode jednorázově přepne nové instalace na nové rozvržení (a přepíše
@@ -2606,6 +2609,10 @@ function installOcPatch() {
       headers.delete('content-length');
       headers.delete('content-encoding');
       return new Response(await res.arrayBuffer(), { status: res.status, headers });
+    }
+    if (res.ok && isMainStyle(req.url) && req.url.startsWith(ocOrigin())) { // styly OpenCode bez pravidel, která sekají okno (src/ocCss.js)
+      const { css, done, all } = patchCss(await res.text()); if (done < all) logLine(`[opencode] styly: přepsáno ${done} z ${all} drahých pravidel`);
+      const headers = new Headers(res.headers); headers.delete('content-length'); headers.delete('content-encoding'); return new Response(css, { status: res.status, headers });
     }
     if (!res.ok || !ocPatch.isMainBundle(req.url) || !req.url.startsWith(ocOrigin())) return res;
     const { code, patched } = ocPatch.patchBundle(await res.text());

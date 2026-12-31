@@ -68,7 +68,7 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
     }
   })()`);
   await settle(`document.querySelectorAll('[data-czek-activity]').length === 2`);
-  assert.equal(await js(`!!document.querySelector('[data-czek-welcome-panel]')`),false);
+  assert.ok(await settle(`!document.querySelector('[data-czek-welcome-panel]')`), 'úvod nového chatu po odeslání zmizí');
   const ui = `[...document.querySelectorAll('[data-czek-activity]')].find(e=>/Working|UI edit/.test(e.textContent))`;
   const visibility = id => js(`getComputedStyle(document.querySelector('[data-timeline-part-id="${id}"]')).display !== 'none'`);
   assert.match(await js(ui+'.textContent'),/Working.*4 actions/, 'běžící skupina: co se děje a kolik toho je');

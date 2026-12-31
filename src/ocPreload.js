@@ -407,6 +407,20 @@ function initSendWhenReady() {
   window.addEventListener('submit', hold, true);
 }
 
+// Jediný hlídač změn stránky. Do 31. 12. 2026 jich běželo pět a každý při každém slově odpovědi i při posunu chatu znovu
+// prohledal celé okno. První změna se vyřídí hned v dalším snímku, další nejdřív za `every` ms.
+const domJobs = []; let domWatch = null;
+const domSoon = (job) => {
+  if (job.due) return; job.due = true;
+  const run = () => { job.due = false; job.at = Date.now(); try { job.fn(); } catch (e) { console.error('[czek-ai]', e); } }, left = job.at + job.every - Date.now(), frame = () => (document.hidden ? setTimeout(run, 16) : requestAnimationFrame(run));
+  if (left > 0) setTimeout(frame, left); else frame();
+};
+function onDom(fn, every) {
+  const job = { fn, every, at: 0, due: false }; domJobs.push(job);
+  if (!domWatch) { domWatch = new MutationObserver(() => { for (const j of domJobs) domSoon(j); }); domWatch.observe(document.body || document.documentElement, { childList: true, subtree: true }); }
+  return () => domSoon(job);
+}
+
 function initNoModelsWatch() {
   let sent = 0;
   const check = () => {
@@ -423,7 +437,7 @@ function initNoModelsWatch() {
     sent = Date.now();
     ipcRenderer.send('oc:noModels');
   };
-  new MutationObserver(() => check()).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  onDom(check, 1000);
 }
 
 // ------------------------------------------------------------ Mini přehrávač v pravém panelu (u Kontextu)
@@ -717,12 +731,8 @@ function initContextUsage() {
       });
     }
   };
-  let obsQueued = false;
-  new MutationObserver(() => {
-    if (obsQueued || (document.hidden && !feeds.some((f) => f.at === 0))) return;
-    obsQueued = true;
-    (document.hidden ? (fn) => setTimeout(fn, 16) : requestAnimationFrame)(() => { obsQueued = false; refresh(); });
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-hidden'] });
+  const again = onDom(() => { if (!document.hidden || feeds.some((f) => f.at === 0)) refresh(); }, 300);
+  new MutationObserver(again).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-hidden'] });
   setInterval(() => refresh(false), IDLE_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
   refresh(true);
@@ -1447,7 +1457,7 @@ function initPresetPicker() {
       }
     }
     if (!nowNew) {
-      document.querySelectorAll('[data-czek-welcome]').forEach(x=>x.removeAttribute('data-czek-welcome'));
+      if (welcome) for (const k of ['data-czek-welcome', 'data-czek-welcome-host', 'data-czek-welcome-main']) document.querySelectorAll(`[${k}]`).forEach((x) => x.removeAttribute(k));
       welcome?.remove();
       welcome = null;
       host = null;
@@ -1465,14 +1475,10 @@ function initPresetPicker() {
       welcome.append(host);
     }
     if (welcome.nextElementSibling !== dock) dock.before(welcome);
+    dock.parentElement.setAttribute('data-czek-welcome-host', ''); welcome.closest('main')?.setAttribute('data-czek-welcome-main', '');
     update();
   };
-  let queued = false;
-  new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; if (!busy) check(); });
-  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  onDom(() => { if (!busy) check(); }, 150);
   check();
 }
 
@@ -1809,9 +1815,9 @@ html[data-czek-tight] header button:has([data-component="keybind"]){visibility:h
 [data-czek-title-lift]>div>*{pointer-events:auto}
 [data-czek-title-lift]>div>:first-child{flex:0 1 auto!important;min-width:0}
 /* názvu v liště už konverzace nahoře nedrží místo → první zpráva by se lepila na okraj */
-:has(>[data-czek-title-lift]){padding-top:20px}
+[data-czek-title-host]{padding-top:20px}
 /* hlavní plocha má contain:strict → „fixed“ by zůstalo uvnitř ní a ořízlo se; layout a paint proto vynechat */
-main:has([data-czek-title-lift]){contain:size style!important}
+main[data-czek-title-main]{contain:size style!important}
 /* nápověda v poli: OpenCode střídá vykané programátorské příklady („Opravte TODO v kódové základně“) */
 [data-czek-ph]{font-size:0!important}
 [data-czek-ph]::after{content:attr(data-czek-ph);font-size:14px;line-height:25.2px}`;
@@ -1829,14 +1835,18 @@ function headerSlotPlace() {
 }
 // Keep the native session title (including rename/menu handlers) in the unused
 // classic titlebar lane. Narrow or populated lanes keep the original layout.
+// Proměnná na <html> přepočítá styl celé stránky, proto se zapisuje jen změněná hodnota.
+const rootVars = new Map();
+const rootVar = (k, v) => { if (rootVars.get(k) !== v) { rootVars.set(k, v); document.documentElement.style.setProperty(k, v); } };
+const markOne = (attr, target) => { for (const e of document.querySelectorAll(`[${attr}]`)) if (e !== target) e.removeAttribute(attr); if (target && !target.hasAttribute(attr)) target.setAttribute(attr, ''); };
 function syncTitleLane() {
-  const root = document.documentElement;
+  const root = document.documentElement; markOne('data-czek-review-side', document.getElementById('review-panel')?.previousElementSibling);
   const slot = headerSlotPlace();
   const header = slot?.row.closest('header');
   const h = header?.getBoundingClientRect();
   const title = document.querySelector('[data-session-title]');
   const lane = header?.querySelector(':scope > div.grid > div:nth-child(2)');
-  if (h?.height) root.style.setProperty('--czek-tools-top', Math.ceil(h.bottom) + 'px');
+  if (h?.height) rootVar('--czek-tools-top', Math.ceil(h.bottom) + 'px');
   // vedle otevřeného panelu je hlavička úzká: hledání by leželo přes „Prohlížeč“ (Ctrl+P platí dál)
   const find = header?.querySelector('button:has([data-component="keybind"])')?.getBoundingClientRect(), tools = header?.querySelector('[data-czek-hdr]')?.getBoundingClientRect();
   root.toggleAttribute('data-czek-tight', !!(find?.width && tools?.width && find.right > tools.left - 8));
@@ -1852,12 +1862,12 @@ function syncTitleLane() {
   const end = Math.min(h?.right || 0, ...[...rects(lane), ...rects(lane?.nextElementSibling)].map(r=>r.left));
   const width = Math.min(540, Math.floor(end - x - 8));
   if (!h || !lane || width < 140 || !title.getBoundingClientRect().height) {
-    title.removeAttribute('data-czek-title-lift'); return;
+    title.removeAttribute('data-czek-title-lift'); markOne('data-czek-title-host'); markOne('data-czek-title-main'); return;
   }
-  title.setAttribute('data-czek-title-lift',''); // nejdřív styl, pak měřit: bez něj má název vlastní odsazení a vyšel by moc vysoko
-  root.style.setProperty('--czek-title-y', Math.max(h.top, h.top + (h.height - title.offsetHeight)/2) + 'px');
-  root.style.setProperty('--czek-title-x', x + 'px');
-  root.style.setProperty('--czek-title-width', width + 'px');
+  if (!title.hasAttribute('data-czek-title-lift')) title.setAttribute('data-czek-title-lift',''); markOne('data-czek-title-host', title.parentElement); markOne('data-czek-title-main', title.closest('main')); // nejdřív styl, pak měřit: bez něj má název vlastní odsazení a vyšel by moc vysoko
+  rootVar('--czek-title-y', Math.max(h.top, h.top + (h.height - title.offsetHeight)/2) + 'px');
+  rootVar('--czek-title-x', x + 'px');
+  rootVar('--czek-title-width', width + 'px');
 }
 function placeHeaderBtns() {
   const at = headerSlotPlace();
@@ -1869,7 +1879,6 @@ function placeHeaderBtns() {
   if (slot.parentNode !== row || slot.nextElementSibling !== ref) row.insertBefore(slot, ref);
   for (const b of hdrBtns) if (b.parentNode !== slot) slot.append(b);
 }
-let hdrQueued = false;
 function headerBtn(btn) {
   hdrBtns.push(btn); placeHeaderBtns();
   if (hdrBtns.length > 1) return;
@@ -1877,10 +1886,13 @@ function headerBtn(btn) {
   // Opening a dock changes the header width without inserting DOM or resizing the window.
   new MutationObserver(() => requestAnimationFrame(syncTitleLane))
     .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  new MutationObserver(() => {
-    if (hdrQueued) return; hdrQueued = true;
-    requestAnimationFrame(() => { hdrQueued = false; syncTitleLane(); const at = headerSlotPlace(); const s = at?.row.querySelector(':scope > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); });
-  }).observe(document.body, { childList: true, subtree: true });
+  // měření rozměrů je drahé: při posouvání chatu a psaní odpovědi se hlavička nemění, takže se přeskočí
+  let laneKey = [];
+  onDom(() => {
+    const head = headerSlotPlace()?.row.closest('header'), title = document.querySelector('[data-session-title]'), nav = document.querySelector('[data-component="sidebar-nav-desktop"]'), side = document.getElementById('review-panel');
+    const key = [head, title, title?.textContent, title?.childElementCount, head?.textContent, head?.querySelectorAll('button,a').length, innerWidth, document.documentElement.className, nav?.getAttribute('data-czek-open'), nav?.getAttribute('style'), side, side?.getAttribute('style'), title?.hasAttribute('data-czek-title-lift')];
+    if (key.some((x, i) => x !== laneKey[i])) { laneKey = key; syncTitleLane(); laneKey[laneKey.length - 1] = document.querySelector('[data-session-title]')?.hasAttribute('data-czek-title-lift'); }
+    const at = headerSlotPlace(); const s = at?.row.querySelector(':scope > [data-czek-hdr]'); if (!s || hdrBtns.some((b) => b.parentNode !== s)) placeHeaderBtns(); }, 200);
 }
 
 // Delegate to OpenCode's PTY toggle: no second terminal, synthetic shortcut, or shell IPC.
@@ -1903,9 +1915,7 @@ function initTerminalControl() {
   };
   btn.addEventListener('click', () => { const target = native(); if (target && !target.disabled) target.click(); sync(); });
   headerBtn(btn);
-  let queued = false;
-  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; sync(); }); } })
-    .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-controls','aria-expanded','disabled']});
+  new MutationObserver(onDom(sync, 300)).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-controls', 'aria-expanded', 'disabled'] });
   sync();
 }
 
@@ -1950,7 +1960,8 @@ function initProgram() {
   ipcRenderer.on('oc:program', (_e, h) => { due.set(String(h.sid), String(h.id)); sync(); });
   headerBtn(btn);
   const sync = () => {
-    const name = / · (Claude Code|Codex|Antigravity)\s*$/.exec(document.querySelector('[data-action="prompt-model"]')?.innerText || '')?.[1], id = IDS[name] || '';
+    const b = document.querySelector('[data-action="prompt-model"]'), agent = /^agent-(claude|codex|antigravity):/.exec(b?.querySelector('[data-czek-face]')?.dataset.k || '')?.[1];
+    const name = agent ? Object.keys(IDS).find((k) => IDS[k] === agent) : b?.querySelector('[data-czek-face]') ? '' : / · (Claude Code|Codex|Antigravity)\s*$/.exec(b?.innerText || '')?.[1], id = IDS[name] || '';
     if (btn.dataset.czekProgram !== id) { btn.dataset.czekProgram = id; btn.textContent = name || ''; btn.title = name ? L(`Continue this chat in the original ${name}, at the bottom of the window`, `Pokračovat v tomhle chatu v původním programu ${name} dole v okně`) + (id === 'claude' ? L('. Artifacts on claude.ai work there.', '. Fungují tam i artifacts na claude.ai.') : '') : ''; }
     const sid = sidNow(); if (sid && due.has(sid) && term() && !busy) { const what = due.get(sid); due.delete(sid); open(what); }
     const off = !id || !term(); if (btn.hidden !== off) btn.hidden = off;
@@ -2733,15 +2744,17 @@ function initActivities() {
       if (!quiet.has(slot)) slot.removeAttribute('data-czek-activity-quiet');
     }
   };
-  let queued = false;
+  let queued = false, at = 0;
   const schedule = () => {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; sync(); });
+    const run = () => { queued = false; at = Date.now(); sync(); }, left = at + 120 - Date.now();
+    if (left > 0) setTimeout(() => requestAnimationFrame(run), left); else requestAnimationFrame(run); // při psaní odpovědi nejvýš 8× za sekundu
   };
   const relevant = node => node.nodeType === 1 &&
     (node.matches(ASSISTANT_TIMELINE) || node.querySelector(ASSISTANT_TIMELINE));
   new MutationObserver(records => {
+    if (queued) return;
     if (records.some(r => {
       const target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
       return !!target?.closest(ASSISTANT_TIMELINE) ||

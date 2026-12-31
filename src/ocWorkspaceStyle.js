@@ -4,7 +4,7 @@
 // workspace surfaces, so neither the native terminal nor the composer inherits them.
 module.exports = `
 [data-czek-workspace][hidden],[data-czek-workspace] [hidden] {display:none!important}
-html[data-cw-review]:not([data-cw-compact]) body > #root > div.bg-background-base > header + div { margin-right:var(--cw-width)!important; width:auto!important }
+html[data-cw-review]:not([data-cw-compact]) body > #root > div.bg-background-base > header:where([data-tauri-drag-region]) + div { margin-right:var(--cw-width)!important; width:auto!important }
 [data-czek-workspace]{
  --cw-border:var(--border-weak-base);--cw-hover:var(--surface-base-hover);
  --cw-green:var(--syntax-string,#76cb98);--cw-red:var(--syntax-critical,#f39c90);

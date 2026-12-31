@@ -344,15 +344,15 @@ nav[data-component="sidebar-nav-desktop"], nav[data-component="sidebar-nav-deskt
 [data-component="sidebar-rail"] { background: var(--v2-background-bg-deep) !important; }
 nav[data-component="sidebar-nav-desktop"] .border-border-weaker-base { border-color: transparent !important; }
 main.bg-background-base { overflow: hidden; border-color: var(--v2-border-border-muted) !important; border-inline-width: 0 !important; border-radius: 0 !important; }
-main.bg-background-base:has([data-czek-presets]) { border-color: transparent !important; }
+main[data-czek-welcome-main] { border-color: transparent !important; }
 
 /* konverzace a prompt ve sloupci 768 px */
 .md\\:max-w-200 { max-width: min(768px, 100%) !important; }
 @media (min-width: 1536px) { .\\32xl\\:max-w-\\[1000px\\] { max-width: min(768px, 100%) !important; } }
 
 /* nový chat: nabídka a pole promptu tvoří jeden celek uprostřed okna, ne u spodní hrany */
-div:has(> [data-czek-welcome-panel]) > :first-child { flex: 5 1 0 !important; }
-div:has(> [data-czek-welcome-panel])::after { content: ''; flex: 4 1 0; }
+[data-czek-welcome-host] > :first-child { flex: 5 1 0 !important; }
+[data-czek-welcome-host]::after { content: ''; flex: 4 1 0; }
 
 /* kód v textu: neutrální, ať barva zůstane tomu, na co se kliká */
 body [data-component="markdown"] :not(pre) > code {
@@ -394,7 +394,7 @@ body [data-component="markdown"] :not(pre) > code {
   font-weight: 400 !important;
 }
 [data-component="tool-part-wrapper"] :is([data-slot="basic-tool-tool-title"], [data-slot="message-part-title-text"]) { color: var(--text-base) !important; }
-:has(> [data-slot="context-tool-group-label"]), :has(> [data-slot="context-tool-group-label"]) :not([data-slot="text-shimmer-char-shimmer"]) { color: var(--text-weak) !important; font-weight: 400 !important; }
+[data-slot="context-tool-group-title"], [data-slot="context-tool-group-title"] :not([data-slot="text-shimmer-char-shimmer"]) { color: var(--text-weak) !important; font-weight: 400 !important; }
 
 [data-timeline-row="AssistantPart"]:has([data-czek-activity], [data-component="tool-part-wrapper"], [data-component="context-tool-group-trigger"]) { padding-top: 2px !important; }
 [data-timeline-row="AssistantPart"]:has([data-czek-step]):not(:has([data-czek-activity])) { padding-top: 0 !important; }
@@ -411,13 +411,13 @@ button.group[class*="w-10"] > div.backdrop-blur-\\[0\\.75px\\] { background: var
 
 /* prompt = jedna karta: pole + spodní lišta s agentem a modelem (OpenCode má lištu jako „šuplík“ pod formulářem;
    kartou je jejich společný obal, formulář i lišta jsou uvnitř průhledné) */
-[data-component="session-prompt-dock"] div:has(> form) {
+[data-component="session-prompt-dock"] div.relative.size-full:has(> form) {
   background: var(--surface-raised-base);
   border: 1px solid var(--border-base);
   border-radius: 10px;
 }
 [data-component="session-prompt-dock"] { padding-bottom: 6px !important; }
-[data-component="session-prompt-dock"] div:has(> form):focus-within { border-color: var(--text-weaker); }
+[data-component="session-prompt-dock"] div.relative.size-full:has(> form):focus-within { border-color: var(--text-weaker); }
 [data-component="session-prompt-dock"] form {
   background: transparent !important;
   border: 0 !important;
@@ -428,12 +428,12 @@ button.group[class*="w-10"] > div.backdrop-blur-\\[0\\.75px\\] { background: var
   background: linear-gradient(to bottom, transparent, var(--surface-raised-base)) !important;
 }
 /* spodní lišta (agent, model); mezi formulář a lištu vkládá czek-ai řádek s modelem [data-zdarma-active] */
-[data-component="session-prompt-dock"] form ~ div:not([data-zdarma-active]) {
+[data-component="session-prompt-dock"] form:where([data-dock-surface]) ~ div:not([data-zdarma-active]) {
   background: transparent !important;
   border: 0 !important;
   margin-top: -6px !important;
 }
-[data-component="session-prompt-dock"] form ~ div:not([data-zdarma-active]) > div { padding-top: 2px !important; padding-bottom: 6px !important; }
+[data-component="session-prompt-dock"] form:where([data-dock-surface]) ~ div:not([data-zdarma-active]) > div { padding-top: 2px !important; padding-bottom: 6px !important; }
 [data-component="session-prompt-dock"] form + [data-zdarma-active] { margin: 0 14px 4px !important; position: relative; z-index: 11; }
 /* Odeslat: jediná žlutá plocha okna, a jen když je co odeslat */
 [data-component="session-prompt-dock"] form button[type="submit"]:not(:disabled) {

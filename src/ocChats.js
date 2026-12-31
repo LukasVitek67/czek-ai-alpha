@@ -580,6 +580,7 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
       if (!nav.czekWidth) { nav.czekWidth = new ResizeObserver(navWidth); nav.czekWidth.observe(nav); }
       fill(root);
     });
+    document.documentElement.toggleAttribute('data-czek-nav-open', !!document.querySelector('[data-component="sidebar-nav-desktop"][data-czek-open]')); // místo body:has(…), které se přepočítávalo s každou změnou stránky
     navWidth();
     moveContext();
     review.sync(); quick.sync(); queue.sync(); tools?.sync();
@@ -599,7 +600,7 @@ const CHATS_CSS = require('./ocWorkspaceStyle') + worktrees.css + workbench.css 
 [data-czek-project-tools]{display:flex;align-items:center;gap:3px;flex-shrink:0;-webkit-app-region:no-drag;app-region:no-drag;margin-left:4px}
 [data-czek-project-tools] button{border:0;border-radius:6px;display:inline-flex;align-items:center;gap:6px;padding:0 7px;height:28px;background:none;color:var(--text-weak);font:inherit;cursor:pointer}
 [data-czek-project-tools] button:hover{background:var(--surface-base-hover);color:var(--text-strong)}
-body:has([data-component="sidebar-nav-desktop"][data-czek-open]) [data-czek-project-tools]{display:none}
+html[data-czek-nav-open] [data-czek-project-tools]{display:none}
 @media(max-width:1050px){[data-czek-project-tools] span{display:none}}
 [data-czek-open] > [data-czek-chats] {
   position: absolute;
@@ -733,14 +734,14 @@ header .ml-14 { margin-left: 0 !important; }
 [data-czek-more] { align-self: flex-start; padding: 6px 12px; border: 1px solid var(--v2-border-border-base); border-radius: 6px; background: transparent; color: var(--text-base); font-size: 12px; cursor: pointer; }
 [data-czek-more]:hover { background: var(--surface-base-hover); color: var(--text-strong); }
 /* hledání je v levém panelu; v horní liště zůstává jen se zavřeným panelem */
-body:has([data-component="sidebar-nav-desktop"][data-czek-open]) header button:has([data-component="keybind"]) { visibility: hidden; }
+html[data-czek-nav-open] header button:has([data-component="keybind"]) { visibility: hidden; }
 
 /* pravý panel (Recenze, Kontext): poloviční šířka. „width: auto“ má OpenCode jen u otevřeného panelu s recenzí */
 @media (min-width: 768px) {
   /* 370 px = nejmíň, kam se vejde lišta recenze (Git změny, Jednotný/Rozdělit, Rozbalit vše) */
   #review-panel[style*="width: auto"] { flex: 0 0 var(--czek-side-w, clamp(370px, 31%, 480px)) !important; }
-  div:has(+ #review-panel[style*="width: auto"]) { flex: 1 1 0% !important; width: auto !important; min-width: 0; }
-  div:has(+ #review-panel[style*="width: auto"]) [data-component="resize-handle"][data-direction="horizontal"] { display: none; }
+  [data-czek-review-side]:has(+ #review-panel[style*="width: auto"]) { --czek-resize: none; flex: 1 1 0% !important; width: auto !important; min-width: 0; }
+  [data-czek-review-side] [data-component="resize-handle"][data-direction="horizontal"] { display: var(--czek-resize, block); }
   #review-panel[style*="width: auto"] > [data-czek-grip] { position: absolute; top: 0; bottom: 0; left: 0; z-index: 30; width: 6px; cursor: col-resize; touch-action: none; }
   #review-panel > [data-czek-grip]:hover { background: var(--czek-accent-weak); }
 }

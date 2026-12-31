@@ -112,7 +112,7 @@ function page(en) {
   };
 
   function keyCard(k) {
-    const open = openKey === k.id, head = el('button', { type: 'button', 'aria-expanded': String(open), 'data-keyhead': k.id }, el('span', { 'data-dot': k.has ? (k.test && !k.test.good && !k.test.busy ? 'bad' : 'ok') : '' }), el('b', {}, k.name), el('span', {}, k.has ? (k.test?.text || L('Key saved', 'Klíč uložený')) : k.short), el('i', { 'aria-hidden': 'true' }));
+    const open = openKey === k.id, head = el('button', { type: 'button', 'aria-expanded': String(open), 'data-keyhead': k.id }, el('span', { 'data-dot': k.has ? (k.test && !k.test.good && !k.test.busy ? 'bad' : 'ok') : '' }), el('b', { 'data-kn': true }, k.name), el('span', {}, k.has ? (k.test?.text || L('Key saved', 'Klíč uložený')) : k.short), el('i', { 'aria-hidden': 'true' }));
     head.addEventListener('click', () => { openKey = open ? '' : k.id; draw(); if (!open) root.querySelector(`[data-keyhead="${k.id}"]`)?.focus(); });
     if (!open) return el('section', { 'data-key': k.id }, head);
     const input = el('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: k.has ? L('Paste a new key to replace it', 'Vlož nový klíč, když ho chceš vyměnit') : L('Paste the copied key here', 'Sem vlož zkopírovaný klíč'), 'aria-label': L('Key for ', 'Klíč pro ') + k.name });
@@ -201,7 +201,7 @@ const setupScript = (lang) => `(${page.toString()})(${lang === 'en'});`;
 
 const SETUP_CSS = `
 [data-czek-setup] { position: fixed; inset: 0; z-index: 210; display: flex; background: var(--background-base); color: var(--text-base); font-size: 14px; line-height: 20px; -webkit-app-region: no-drag; app-region: no-drag; }
-body:has(> [data-czek-setup]) > [data-czek-br] { z-index: 211; }
+body:has(> [data-czek-setup]) { --czek-br-z: 211; }
 [data-czek-setup] [hidden] { display: none !important; }
 [data-czek-setup] nav { display: flex; flex-direction: column; flex: 0 0 264px; padding: 34px 14px 16px; border-right: 1px solid var(--v2-border-border-muted); background: var(--v2-background-bg-deep); }
 [data-czek-setup] nav strong { padding: 0 10px; color: var(--text-strong); font-size: 17px; line-height: 24px; font-weight: 650; letter-spacing: -.01em; }
@@ -259,7 +259,7 @@ body:has(> [data-czek-setup]) > [data-czek-br] { z-index: 211; }
 [data-czek-setup] [data-keyhead] { display: grid; grid-template-columns: 8px minmax(110px, auto) minmax(0, 1fr) 10px; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--text-weak); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 [data-czek-setup] [data-keyhead]:hover b { text-decoration: underline; text-underline-offset: 3px; }
 [data-czek-setup] [data-keyhead] b { color: var(--text-strong); font-size: 14px; font-weight: 500; }
-[data-czek-setup] [data-keyhead] b + span { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+[data-czek-setup] [data-keyhead] b:where([data-kn]) + span { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 [data-czek-setup] [data-dot] { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-base-active); }
 [data-czek-setup] [data-dot="ok"] { background: var(--icon-success-base, #5fae6e); }
 [data-czek-setup] [data-dot="bad"] { background: var(--icon-critical-base, #d5544a); }

@@ -25,10 +25,14 @@ Until everything is done, a line "Nevyužíváš czek-ai naplno" stays above the
 The app also works with zero keys, only with lower limits, because services without a key share the limit per internet address (bad in a classroom).
 
 ## models
-Click the model name in the message field. Groups ("tiers"): Max = strongest verified models, default; Code = specialists for code; Context = models that take very long texts; Fast = small quick models; Reserve = backups and local models; Auto = picks by task. Under them are single models and, when signed in, models named "… · Claude Code", "… · Codex", "… · Antigravity".
-In a group the app starts with the best available model; when it is silent, overloaded or out of its limit, the next one takes over, so a group is more reliable than one model. A single model has no such backup.
-Buttons in the header of the menu: Předplatné (Subscriptions) and Připojení (Connections = free keys). Typing filters the list. The model can be changed in the middle of a chat; the new one sees the conversation.
+Click the model button in the message field (or Ctrl+' , or the command /model). A window opens with service icons on the left: czek-ai, Claude, ChatGPT, Gemini, below them other connected services; the plus at the bottom left adds a service (Nastavení → Připojení). A grey icon = that subscription is not connected yet; click it and "Přihlásit" (Sign in) or "Zapnout" (Turn on) is right there.
+Under the czek-ai icon there are only groups ("tiers"): Max = strongest verified models, default; Code = specialists for code; Context = models that take very long texts; Fast = small quick models; Reserve = backups and local models; Auto = picks by task. In a group the app starts with the best available model; when it is silent, overloaded or out of its limit, the next one takes over, so a group is more reliable than one model. The switch "Podrobný výběr" (Advanced view) at the bottom adds single models, strongest first; a single model has no such backup.
+Under Claude, ChatGPT and Gemini there are the current main models; the switch "Starší modely" (Older models) shows the rest. Typing searches all services at once. Keyboard: arrows, Enter to pick, Left = services, Right = effort, Esc closes. The model can be changed in the middle of a chat; the new one sees the conversation.
 Order of models in groups: Nastavení → Modely → Pořadí v tierech. Below the chat a line "Naposledy: …" shows who answered.
+
+## effort
+Effort = how long the model thinks before it answers. It is the right column of the model window and shows only for models that have it (Claude, ChatGPT, Gemini and some others): Výchozí (Default), Low, Medium, High, some also Max or Extra high. The chosen level is written next to the model name on the button.
+Higher effort = better on hard bugs, design and long tasks, but slower and it uses the plan limit faster. Low = quick small edits. Default is fine for most work. The groups Max, Code… have no effort, czek-ai sets it itself.
 
 ## plan
 The button Tvorba (Build) in the message field switches the mode. Tvorba (Build) = the agent edits files and runs commands. Plán (Plan) = it only reads and proposes, it does not change files. Shortcut Ctrl+. switches between modes. Good workflow: Plán for a bigger task, read the proposal, then switch to Tvorba and write "udělej to" (do it).
@@ -77,14 +81,14 @@ AIHubMix is not free any more: without topping up it gives only 10 trial request
 ## plans
 Nastavení → Předplatné (Settings → Subscriptions). Three cards: Claude (program Claude Code; plans Pro, Max), ChatGPT (program Codex; Plus, Pro), Gemini (program Antigravity; free, Google AI Pro, Ultra). Gemini CLI ended for personal accounts on 18 June 2026, that is why Gemini works through Antigravity.
 "Nainstalovat a přihlásit" (Install and sign in) runs the maker's official installer, then opens the sign-in page in the normal browser. "Přihlásit" only signs in. If Claude's page shows a code, paste it into the field on the card and press Potvrdit. czek-ai never sees the password and stores no sign-in, the program does.
-The switch offers its models in the chat. Then pick a model ending with "· Claude Code", "· Codex" or "· Antigravity". The work is done by the original program with the limits of the plan, never through the paid API; if the program is set to an API key, czek-ai refuses to send work and says so.
+The switch offers its models in the chat. Then click the model button in the message field, the Claude, ChatGPT or Gemini icon, and pick a model. The work is done by the original program with the limits of the plan, never through the paid API; if the program is set to an API key, czek-ai refuses to send work and says so.
 Links on the card: Otevřít Claude Code (opens the original program in a terminal at the bottom, in the same conversation), Aktualizovat (Update), Odhlásit nebo změnit účet (Sign out or switch account; signs out on the whole computer).
 Section "Další předplatné, přes OpenCode": ChatGPT, GitHub Copilot and similar, where the plan supplies only the model and the czek-ai agent does the work.
 When the plan's limit is reached, the chat says when it resets; switching to another model continues the same chat.
 
 ## artifacts
 Real Claude artifacts are pages on claude.ai: interactive pages, visualisations, apps, 3D models (type 3D Builds with files for printing). They need a paid Claude plan and Claude Code 2.1.281 or newer: Nastavení → Předplatné → Claude → Aktualizovat.
-How: choose a model "… · Claude Code", write e.g. "Udělej artifact: 3D model držáku na telefon". Claude hands the request over, the original Claude Code opens at the bottom of the window in the same conversation and makes the artifact. Its page opens in the Browser panel next to the chat.
+How: choose a model under the Claude icon, write e.g. "Udělej artifact: 3D model držáku na telefon". Claude hands the request over, the original Claude Code opens at the bottom of the window in the same conversation and makes the artifact. Its page opens in the Browser panel next to the chat.
 First time: 1) Claude Code asks whether you trust the folder; the preselected answer is "No, exit", choose "Yes, I trust this folder". 2) The Browser panel needs one sign-in to claude.ai, because the artifact is private and visible only to its owner. Sharing is done on claude.ai.
 Later changes: write them in the original window, or in the chat and ask for the artifact again. Close the original window (Ctrl+D twice or the cross on its tab) before continuing in the chat. Other models cannot make claude.ai artifacts; they make a normal HTML file in the project instead.
 
@@ -95,7 +99,7 @@ A small ring next to the chat title and near the profile opens Kontext: how much
 Most free limits reset at midnight UTC (1:00 or 2:00 in Czechia), Google at about 9:00.
 
 ## local
-Nastavení → Lokální AI installs Strata (64 MB service) and runs a Qwen model on this computer; then choose the provider "Lokální AI" in the model menu. Needs a graphics card with enough memory (roughly 12 GB for a useful model) and tens of GB on the disk; otherwise it is very slow.
+Nastavení → Lokální AI installs Strata (64 MB service) and runs a Qwen model on this computer; then choose it in the model window under its own icon on the left. Needs a graphics card with enough memory (roughly 12 GB for a useful model) and tens of GB on the disk; otherwise it is very slow.
 Already have Ollama or LM Studio? Start it, the app finds its models by itself; they are in the group Reserve. Local models are weaker than Max but have no limits and send nothing out.
 
 ## browser

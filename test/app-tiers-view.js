@@ -23,17 +23,9 @@ const card = (id) => `document.querySelector('[data-tv-card="${id}"]')`, text = 
   const child = spawn(exe || require('electron'), exe ? args : require('./electron-args').srcArgs(['.', ...args]), { cwd: root, env, stdio: 'ignore' });
   try {
     await until(`!!window.__czekOpenSettings && !!document.querySelector('[data-action="prompt-model"]')`, 'okno', 120);
-    await ev(`document.querySelector('[data-action="prompt-model"]').click()`);
-    const active = `document.querySelector('[data-slot="list-item"][data-active="true"]')?.dataset.key`;
-    await until(`${active} === 'zdarma:max'`, 'výběr začíná na Max', 12);
-    await wait(800);
-    assert.ok(await ev(`document.querySelector('[data-slot="list-scroll"]').scrollTop < 2`), 'špička není schovaná pod horní hranou');
-    const key = (k) => ev(`document.querySelector('[data-slot="list-search"] input').dispatchEvent(new KeyboardEvent('keydown',{key:'${k}',bubbles:true,cancelable:true}))`);
-    await key('ArrowDown');
-    await until(`${active} === 'zdarma:high'`, 'šipka dolů na Code', 4);
-    await key('ArrowUp');
-    await until(`${active} === 'zdarma:max'`, 'šipka nahoru na Max', 4);
-    await key('Escape');
+    const M = `document.querySelector('[data-czek-models]')`; await until(`window.__czekModel?.()?.list().some(m=>/max$/.test(m.id))&&window.__czekPickModel()&&!!${M}`, 'výběr modelu', 60);
+    const active = `${M}?.querySelector('[role=option][data-active] strong')?.innerText`, key = (k) => ev(`${M}.querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'${k}',bubbles:true,cancelable:true}))`);
+    await until(`${active} === 'Max'`, 'výběr začíná na Max', 12); await key('ArrowDown'); await until(`${active} === 'Code'`, 'šipka dolů na Code', 4); await key('ArrowUp'); await until(`${active} === 'Max'`, 'šipka nahoru na Max', 4); await key('Escape'); await until(`!${M}`, 'Escape zavře', 4);
     // Přes izolovaný preload a skutečný IPC handler až na stránku Využití.
     const project = x('projekt');
     const made = await fetch(`http://${OC}/session?directory=${encodeURIComponent(project)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Zkouška' }) }).then((r) => r.json());

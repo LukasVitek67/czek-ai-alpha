@@ -25,6 +25,8 @@ agenta, který umí opravdu pracovat na kódu – a aby ho celá třída mohla s
   a vybereš u zprávy. Pracuje oficiální program z tvého počítače na limity tvého plánu, ne na placené API. Uprostřed chatu jde přejít k jinému.
   Tlačítko s jeho jménem nahoře otevře původní program dole v okně a pokračuje ve stejné konverzaci. Řekneš-li si Claudovi o artifact, otevře se samo a
   udělá skutečný artifact na claude.ai, i 3D model; jeho stránka se ukáže vedle chatu.
+- **Výběr modelu**: vlevo ikony služeb (czek-ai, Claude, ChatGPT, Gemini), vedle jen hlavní modely a jejich effort. U czek-ai jsou jen tiery,
+  jednotlivé modely ukáže Podrobný výběr. Nepřipojené předplatné zapneš rovnou odsud.
 - **Nápověda s obrázky a help chat** (F1): krátké návody s číslovanými kroky přímo na snímcích appky. Napiš, co potřebuješ, a levný model
   poradí, ukáže fotku a odkáže na správnou stránku. Tlačítko **Ukázat v appce** tě tam rovnou přenese.
 - **Nastavení krok za krokem**: při prvním spuštění projdeš jazyk, klíče k modelům zdarma (Gemini, OpenRouter, NVIDIA, Z.ai),

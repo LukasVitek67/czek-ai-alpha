@@ -1,6 +1,6 @@
 # 17 · Programy s předplatným: Claude Code, Codex, Antigravity
 
-Uživatel má v nabídce modelů skupiny **Claude Code**, **Codex** a **Antigravity**. Když z nich vybere, celou práci udělá oficiální
+Uživatel má ve výběru modelu ikony **Claude**, **ChatGPT** a **Gemini** (programy Claude Code, Codex a Antigravity; `src/ocModels.js`). Když z nich vybere, celou práci udělá oficiální
 program z jeho počítače, vlastními nástroji a na jeho plán (Claude Pro/Max, ChatGPT Plus/Pro, účet Google). czek-ai je okno: ukazuje
 text a kroky, ptá se na oprávnění, umí zastavit a vrátit změny. Do tierů ani do závodu tyhle programy nepatří.
 

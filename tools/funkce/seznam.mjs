@@ -38,6 +38,8 @@ export const OBLASTI = [
     ['Co agent právě dělá (Pracuji, Upravuji soubory…)', 'ocPreload.js', 'chat-activity-ui app-ui'],
     ['Upozornění, že je hotovo nebo se agent ptá', 'doneNotice.js', 'done-notice oc-bypass-notifications'],
     ['Který model pracuje, kolik zbývá, poslední chyba', 'lastCall.js modelStatus.js', 'last-call model-status active-model-epoch', 'oc:active oc:limits'],
+    ['Výběr modelu: ikony služeb, tiery a podrobný výběr, effort, hledání, zapnutí předplatného', 'ocModels.js', 'app-model-menu'],
+    ['Plynulost okna: levné styly OpenCode i naše, jeden hlídač změn stránky', 'ocCss.js', 'oc-css app-smooth'],
     ['Vlastní výběr modelu a agenta u zprávy', 'ocPreload.js', 'own-selector app-models app-models-restart app-tiers-back app-replica', 'oc:noModels models:list'],
     ['Otázky a povolení od agenta', 'ocPreload.js', 'app-asks agent-tool-grounding', 'permission:reply'],
     ['Přehrávač videa vedle chatu', 'ocPreload.js', 'app-ui app-sidebar'],

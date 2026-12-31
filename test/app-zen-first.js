@@ -15,7 +15,7 @@ const guard = async () => { try { return fs.readFileSync(path.join(ud, 'logs', '
   const exe = process.env.APP_EXE && process.env.APP_EXE !== 'none' ? process.env.APP_EXE : '', args = ['--password-store=basic', `--remote-debugging-port=${CDP}`];
   const child = spawn(exe || require('electron'), exe ? args : require('./electron-args').srcArgs(['.', ...args]), { cwd: root, env, stdio: 'ignore' });
   try {
-    await until(`/Tier ·/.test(document.querySelector('button[data-action="prompt-model"]')?.innerText || '')`, 'tier ve výběru modelu', 240); await wait(4000);
+    await until(`/^(Tier ·|Max)/.test(document.querySelector('button[data-action="prompt-model"]')?.innerText.trim() || '') && /omniroute/.test(window.__czekModel?.()?.current()?.provider.id || '')`, 'tier ve výběru modelu', 240); await wait(4000);
     await ev(`(()=>{const b=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');b.focus();document.execCommand('insertText',false,'Napiš jen slovo ahoj.')})()`); await wait(300);
     await ev(`document.querySelector('[data-component="prompt-input"],form [contenteditable=true]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`); const t0 = Date.now();
     const line = await until(async () => /"kind":"zen-tier"[^\n]*/.exec(await guard())?.[0], 'tier předal zprávu volnému modelu OpenCode', 60), model = /"model":"([^"]+)"/.exec(line)[1];

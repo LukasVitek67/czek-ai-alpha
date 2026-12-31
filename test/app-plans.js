@@ -36,9 +36,9 @@ const log = () => { try { return fs.readFileSync(path.join(prog, 'setup.jsonl'),
     await ev(click(btn(L('Update', 'Aktualizovat')))); await until(`/2\\.1\\.400/.test(${text}) && !/${L('Update it to use artifacts', 'aktualizuj ho')}/.test(${text})`, 'nová verze', 20);
     // chat: model z předplatného vybraný a odpovídá
     await ev('document.querySelector("[data-czek-settings] [data-back]").click()');
-    const pick = `(async()=>{const b=document.querySelector('[data-action="prompt-model"]');if(!b)return null;const t=b.matches('button')?b:b.querySelector('button')||b;if(!document.querySelector('[data-slot="list-search"] input')){${click('t')};}await new Promise(r=>setTimeout(r,900));return !!document.querySelector('[data-slot="list-item"][data-key^="agent-claude:"]')})()`;
-    await until(pick, 'Claude Code v nabídce modelů', 90); assert.strictEqual(await ev(`document.querySelector('[data-czek-keys-btn="plans"]')?.innerText`), L('Subscriptions', 'Předplatné'), 'odkaz v nabídce modelů');
-    await ev(click(`document.querySelector('[data-slot="list-item"][data-key^="agent-claude:"]')`)); await until(`/Claude Code/.test(document.querySelector('[data-action="prompt-model"]')?.innerText||'')`, 'vybraný model');
+    const M = `document.querySelector('[data-czek-models]')`; await until(`window.__czekModel?.()?.list().some(m=>m.provider.id==='agent-claude')&&!!document.querySelector('[data-action="prompt-model"] [data-czek-face]')`, 'Claude Code v okně', 90);
+    await ev('window.__czekPickModel()'); await ev(`${M}.querySelector('[data-group=claude]').click()`); await ev(`${M}.querySelector('[data-model="agent-claude:haiku"]').click()`); if (await ev(`!!${M}`)) await ev(`${M}.querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`);
+    await until(`/^agent-claude:/.test(document.querySelector('[data-action="prompt-model"] [data-czek-face]')?.dataset.k||'')`, 'vybraný model');
     const P = `document.querySelector('[data-czek-program]')`; await until(`${P} && !${P}.hidden && ${P}.innerText==='Claude Code'`, 'tlačítko původního programu', 15);
     await type('udělej práci'); const allow = `[...document.querySelectorAll('button')].find(b=>/^(?:Povolit jednou|Allow once)$/i.test(b.innerText.trim()))`;
     for (const t = Date.now(); Date.now() - t < 60000 && !/soubor je na místě/.test(await ev('document.body.innerText').catch(() => '')); await wait(300)) if (await ev(`!!${allow}`).catch(() => false)) { await ev(click(allow)); await wait(700); }

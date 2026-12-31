@@ -325,7 +325,7 @@ function page(T) {
     lastNow = lead ? t.id + lead.ref : '';
     const next = el('div', { 'data-tv-side': 'next' }, el('h3', {}, tx('Next', 'Další')), queue.length ? el('ol', {}, ...queue.map((m) => el('li', { 'data-tv-piece': '' }, ...small(m, [m.ms ? secs(m.ms) : ''])))) : el('p', {}, tx('Nobody else is ready', 'Nikdo další není připravený')));
     const floor = el('div', { 'data-strip': '', 'aria-hidden': 'true' }, ...t.models.map((m) => el('i', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: `${m.model} · ${m.provider} · ${stateText(m)}` })));
-    const line = (m, n) => el('li', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: m.ref }, el('small', {}, n || ''), el('i', { 'aria-hidden': 'true' }), el('b', {}, m.model), el('span', {}, m.provider), el('span', { 'data-ms': '', title: tx('Usual time to the first word', 'Obvyklý čas do prvního slova') }, m.ms ? secs(m.ms) : ''), el('span', { 'data-say': '' }, m.next && m.state === 'ready' ? tx('Next', 'Další na řadě') : stateText(m), m.left && m.state !== 'limit' ? el('small', {}, leftText(m.left)) : null));
+    const line = (m, n) => el('li', { 'data-s': m.state, ...(m.next ? { 'data-next': '' } : {}), title: m.ref }, el('small', {}, n || ''), el('i', { 'aria-hidden': 'true' }), el('b', {}, m.model), el('span', { 'data-from': '' }, m.provider), el('span', { 'data-ms': '', title: tx('Usual time to the first word', 'Obvyklý čas do prvního slova') }, m.ms ? secs(m.ms) : ''), el('span', { 'data-say': '' }, m.next && m.state === 'ready' ? tx('Next', 'Další na řadě') : stateText(m), m.left && m.state !== 'limit' ? el('small', {}, leftText(m.left)) : null));
     const list2 = () => {
       const can = t.models.filter((m) => m.state === 'now' || m.state === 'ready' || m.state === 'flaky' || m.state === 'slow'), back = t.backup || [], not = t.models.filter((m) => !can.includes(m)); let n = 0;
       return el('div', { 'data-tv-list': '' }, el('ol', {}, ...can.map((m) => line(m, String(++n)))), back.length ? el('p', {}, tx('Backup straight in OpenCode, when nothing above keeps up', 'Záloha přímo v OpenCode, když nahoře nikdo nestíhá')) : null, back.length ? el('ol', {}, ...back.map((m) => line(m))) : null, not.length ? el('p', {}, tx('Not available now', 'Teď nejdou')) : null, not.length ? el('ol', { 'data-off': '' }, ...not.map((m) => line(m))) : null);
@@ -690,7 +690,7 @@ function page(T) {
     const main = root.querySelector('[data-main]');
     const scroll = main.scrollTop, had = document.activeElement;
     if (!state) { main.replaceChildren(el('div', { 'data-column': '' }, el('p', { 'data-lead': '' }, message || T.loading))); return; }
-    main.replaceChildren(el('div', { 'data-column': '' }, el('h1', {}, T[section]),
+    main.replaceChildren(el('div', { 'data-column': '' }, el('h1', { 'data-top': '' }, T[section]),
       message ? el('p', { 'data-warn': '', role: 'status' }, message) : null, ...sections[section]().filter(Boolean)));
     main.scrollTop = scroll;
     if (had?.isConnected && main.contains(had) && document.activeElement !== had) had.focus({ preventScroll: true }); // přehled tierů se jen přesune, fokus s ním
@@ -739,11 +739,11 @@ function settingsScript(lang) {
 
 const SETTINGS_CSS = `
 /* Automatické focus() z OpenCode nemá opustit nastavení ani v neaktivním okně. */
-body:has(> [data-czek-settings]) [data-component="prompt-input"],
-body:has(> [data-czek-settings]) form [contenteditable="true"]:not([data-czek-settings] *) { interactivity: inert; }
+body:has(> [data-czek-settings]) { --czek-inert: inert; --czek-br-z: 201; }
+[data-component="prompt-input"], form [contenteditable="true"]:not([data-czek-settings] *) { interactivity: var(--czek-inert, inherit); }
 [data-czek-settings] { position: fixed; inset: 0; z-index: 200; display: flex; background: var(--background-base); color: var(--text-base); font-size: 14px; line-height: 20px; outline: none; -webkit-app-region: no-drag; app-region: no-drag; }
 /* Native browser content already sits above Settings. Its toolbar must sit there too. */
-body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
+body > [data-czek-br] { z-index: var(--czek-br-z, 44); }
 [data-czek-settings] [hidden] { display: none !important; }
 /* nabídka: stejný tón a stejné řádky jako panel chatů */
 [data-czek-settings] [data-nav] { display: flex; flex-direction: column; gap: 1px; flex: 0 0 232px; padding: 12px 10px; overflow-y: auto; border-right: 1px solid var(--v2-border-border-muted); background: var(--v2-background-bg-deep); font-size: 13px; }
@@ -756,7 +756,7 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-column] { max-width: 760px; margin: 0 auto; padding: 8px 32px 64px; }
 [data-czek-settings] h1 { margin: 0 0 12px; color: var(--text-strong); font-size: 24px; line-height: 30px; font-weight: 650; letter-spacing: -.01em; }
 [data-czek-settings] h2 { margin: 32px 0 4px; color: var(--text-strong); font-size: 15px; line-height: 20px; font-weight: 600; }
-[data-czek-settings] h1 + h2 { margin-top: 20px; }
+[data-czek-settings] h1:where([data-top]) + h2 { margin-top: 20px; }
 [data-czek-settings] [data-update-action]:not(:empty) { margin-left: 8px; }
 [data-czek-settings] [data-lead] { max-width: 68ch; margin: 0 0 8px; color: var(--text-weak); font-size: 13px; }
 [data-czek-settings] [data-warn] { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--czek-accent); border-radius: 6px; color: var(--text-strong); }
@@ -858,7 +858,7 @@ body:has(> [data-czek-settings]) > [data-czek-br] { z-index: 201; }
 [data-czek-settings] [data-tv-list] li[data-next] [data-say] { color: var(--text-strong); }
 [data-czek-settings] [data-off] li > i { background: var(--v2-border-border-base); }
 [data-czek-settings] [data-off] li b { color: var(--text-weak); }
-@media (max-width: 720px) { [data-czek-settings] [data-tv-list] li { grid-template-columns: 20px 7px minmax(0, 1fr) auto; } [data-czek-settings] [data-tv-list] li :is([data-ms], b + span) { display: none; } [data-czek-settings] [data-tv-tabs] { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } [data-czek-settings] [data-tv-board] { grid-template-columns: minmax(0, 1fr); } [data-czek-settings] [data-tv-now] { order: -1; border-width: 0 0 1px; } }
+@media (max-width: 720px) { [data-czek-settings] [data-tv-list] li { grid-template-columns: 20px 7px minmax(0, 1fr) auto; } [data-czek-settings] [data-tv-list] li :is([data-ms], [data-from]) { display: none; } [data-czek-settings] [data-tv-tabs] { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } [data-czek-settings] [data-tv-board] { grid-template-columns: minmax(0, 1fr); } [data-czek-settings] [data-tv-now] { order: -1; border-width: 0 0 1px; } }
 [data-czek-settings] [data-shortcuts] { display: flex; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; }
 [data-czek-settings] [data-filter] { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 [data-czek-settings] [data-filter] input { flex: 1; min-width: 160px; }

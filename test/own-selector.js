@@ -28,11 +28,12 @@ const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-video],[data-cze
 // - data-czek-result: řádek nad polem promptu, bez pole (prázdná stránka) se nevykreslí.
 // - data-czek-trust: otázka před otevřením cizí složky. Stránka na odpověď čeká schválně, nesmí se brát jako prázdná.
 // - data-czek-auto, data-czek-auto-btn: uvnitř zprávy v chatu, na prázdné stránce žádná není.
-// - data-czek-ph, data-czek-welcome, data-czek-title-lift: jen značky na prvcích OpenCode, vlastní text nemají.
+// - data-czek-ph, data-czek-welcome, data-czek-welcome-host, data-czek-welcome-main, data-czek-title-lift: jen značky na prvcích OpenCode, vlastní text nemají.
 // - data-czek-welcome-panel: úvod nového chatu, je součástí obsahu stránky; data-czek-terminal: tlačítko v liště
 //   dolního panelu; data-czek-activity: souhrn kroků v chatu. Na prázdné stránce nic z toho není.
-const EXCEPTIONS = new Set(['data-czek-presets', 'data-czek-totals', 'data-czek-keys-btn', 'data-czek-popup-bar', 'data-czek-result', 'data-czek-trust', 'data-czek-auto', 'data-czek-auto-btn',
-  'data-czek-ph', 'data-czek-welcome', 'data-czek-title-lift', 'data-czek-welcome-panel', 'data-czek-terminal', 'data-czek-activity']);
+// - data-czek-program: tlačítko uvnitř slotu [data-czek-hdr], ten v OWN je; data-czek-program-note: hláška na 9 s po jeho stisku.
+const EXCEPTIONS = new Set(['data-czek-program', 'data-czek-program-note', 'data-czek-presets', 'data-czek-totals', 'data-czek-keys-btn', 'data-czek-popup-bar', 'data-czek-result', 'data-czek-trust', 'data-czek-auto', 'data-czek-auto-btn',
+  'data-czek-ph', 'data-czek-welcome', 'data-czek-welcome-host', 'data-czek-welcome-main', 'data-czek-title-lift', 'data-czek-welcome-panel', 'data-czek-terminal', 'data-czek-activity']);
 
 const srcDir = path.join(__dirname, '..', 'src');
 const mainSrc = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8');

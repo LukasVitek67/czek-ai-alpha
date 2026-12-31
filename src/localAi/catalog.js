@@ -75,7 +75,8 @@ function serverArgs(m, hw, o, dirs, port) {
   if (o.idle !== 0) a.push('--sleep-idle-seconds', String(o.idle || 300));
   if (o.device === 'cpu' || f.where === 'cpu') a.push('--device', 'none');
   if (f.where === 'split' && m.moe) a.push('--moe-cache-fit');
-  if (m.mtp && o.draft !== false) a.push('--spec-type', 'draft-mtp', '--spec-draft-n-max', String(m.mtp));
+  // kolik slov dopředu: 2 je nejlepší s celým modelem na kartě, 4 s experty v RAM (změřeno na RTX 3060, 3090 a 5090: github.com/sudoingX/qwen4-35b-mtp)
+  if (m.mtp && o.draft !== false) a.push('--spec-type', 'draft-mtp', '--spec-draft-n-max', String(f.where === 'split' && m.moe ? 4 : m.mtp));
   if (engineFor(hw, o.device)?.kind === 'cuda') a.push('-bs');
   if (o.think === 'short') a.push('--reasoning-budget', '1024');
   else if (o.think === 'off') a.push('--reasoning-budget', '0');

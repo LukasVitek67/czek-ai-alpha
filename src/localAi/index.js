@@ -11,7 +11,7 @@ const hardware = require('./hardware');
 const { fetchFile } = require('./fetchFile');
 const { startServer, killTree } = require('./engine');
 const { createGateway } = require('./gateway');
-const { findServers, prepareOllama, NEED } = require('./servers');
+const { findServers, readServer, prepareOllama, NEED } = require('./servers');
 
 const PROVIDER = 'czek-local', KEY_ENV = 'CZEK_LOCAL_KEY';
 const say = (message, en, code) => Object.assign(new Error(message), { en, code });
@@ -136,6 +136,8 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
     remove: async ({ id }) => { const m = find(id); if (!m) return; if (engine?.id === id) await stopEngine(); await fsp.rm(modelDir(m), { recursive: true, force: true }); const s = state(); s.custom = s.custom.filter((x) => x.id !== id); delete s.stats[id]; delete s.learned[id]; if (s.model === id) delete s.model; save(); onChange('model'); },
     custom: async ({ text }) => { const m = await addCustom(text); return { added: m.id }; },
     options: async (o) => { const s = state(), ok = { context: [0, 16384, 32768, 65536, 131072, 262144], think: ['full', 'short', 'off'], device: ['auto', 'cpu'], idle: [0, 300, 1800, 7200] }; for (const [k, v] of Object.entries(o || {})) if (ok[k]?.includes(v)) s.options[k] = v; s.learned = {}; save(); await stopEngine(); onChange('options'); },
+    connect: async ({ address, key }) => { const x = await readServer(String(address || ''), String(key || '').trim(), { fetchFn }).catch(() => ({ status: 0 })); if (!x) throw say('Napiš adresu serveru, třeba 192.168.1.20:8080.', 'Write the server address, e.g. 192.168.1.20:8080.', 'address'); if (!x.models) throw x.status === 401 || x.status === 403 ? say('Server chce klíč, nebo ten zadaný neuznal.', 'The server needs a key, or did not accept this one.', 'key') : say('Na téhle adrese žádný server s modely neodpovídá.', 'No model server answers at this address.', 'address'); if (!x.models.length) throw say('Server běží, ale nemá načtený žádný model.', 'The server runs but has no model loaded.', 'address'); const s = state(); (s.net ||= {})[x.id] = x; save(); onChange('servers'); return { added: x.id }; },
+    disconnect: ({ id }) => { const s = state(); if (s.net) delete s.net[id]; save(); onChange('servers'); },
     server: async ({ id, on }) => { const s = state(); if (on && id === 'ollama') { servers = await findServers({ fetchFn, base: serverBase }); const list = servers.find((x) => x.id === 'ollama')?.models.filter((m) => !m.use).map((m) => m.id) || [], bad = await prepareOllama(list, { fetchFn, base: serverBase }); if (bad.length && bad.length === list.length) throw say('Ollama modely nepřipravila. Aktualizuj ji a zkus to znovu.', 'Ollama did not prepare the models. Update it and try again.', 'ollama'); } if (on) s.servers[id] = true; else delete s.servers[id]; servers = await findServers({ fetchFn, base: serverBase }); s.known = Object.fromEntries(servers.map((x) => [x.id, x])); save(); onChange('servers'); },
   };
 
@@ -147,6 +149,7 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
       models: [...p.rows.map((m) => row(m, m.fit)), ...all().filter((m) => m.custom).map((m) => row(m, catalog.fit(m, h, { have: have(m), device: device() })))],
       running: engine ? { id: engine.id, context: engine.context, where: engine.where } : null, activity,
       job: job && { op: job.op, id: job.id, step: job.step, got: job.got, total: job.total, speed: Math.round(job.speed), left: job.speed > 0 ? Math.round((job.total - job.got) / job.speed) : null }, error,
+      net: Object.values(s.net || {}).map((x) => ({ id: x.id, name: x.name, models: x.models.map((m) => m.name), context: x.models[0]?.context || null, key: !!x.key })),
       servers: servers.map((x) => ({ id: x.id, name: x.name, on: !!s.servers[x.id], count: x.models.length, short: x.models.filter((m) => m.context && m.context < NEED).length })),
     };
   }
@@ -157,16 +160,17 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
     const extra = await actions[op](input || {}); return { ...await status(), ...(extra || {}) };
   }
 
+  const outside = () => [...Object.values(state().known || {}), ...Object.values(state().net || {})];
   /** Modely pro chat: stažené, z připojených programů a Strata. */
   function offered() {
     const s = state(), out = all().filter(have).map((m) => ({ id: m.id, name: m.name, context: hw ? contextOf(m, hw) : Math.min(32768, m.max || 32768), out: 8192 }));
-    for (const x of Object.values(s.known || {})) if (s.servers[x.id]) for (const m of x.models) if (m.use) out.push({ id: `${x.id}/${m.use}`, name: `${m.name} · ${x.name}`, context: m.context || NEED });
+    for (const x of outside()) if (x.net || s.servers[x.id]) for (const m of x.models) if (m.use) out.push({ id: `${x.id}/${m.use}`, name: `${m.name} · ${x.name}`, context: m.context || NEED });
     if (strataInfo) out.push(strataInfo.model);
     return out;
   }
   async function resolve(id, signal) {
     if (strataInfo && id === strataInfo.model.id) return { url: strataInfo.url, key: strataInfo.key };
-    const ext = Object.values(state().known || {}).find((x) => String(id).startsWith(x.id + '/')); if (ext) return { url: ext.url + '/v1', model: id.slice(ext.id.length + 1) };
+    const ext = outside().find((x) => String(id).startsWith(x.id + '/')); if (ext) return { url: ext.url + '/v1', key: ext.key || undefined, model: id.slice(ext.id.length + 1) };
     const e = await ensure(id, signal); return { url: `http://127.0.0.1:${e.port}/v1`, key: state().key, own: true };
   }
   const gateway = createGateway({ key: () => state().key, models: () => offered().map((m) => ({ id: m.id, object: 'model', context_length: m.context })), resolve, onActivity: (a) => { if (a.phase === 'done') noteTimings(a.model, a.timings); else { activity = a; onActivity(a); } } });

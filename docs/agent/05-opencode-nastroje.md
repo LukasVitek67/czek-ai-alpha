@@ -556,7 +556,7 @@ Přidávají se do `tools` v `src/guard/index.mjs:489` (`...(Object.keys(tools).
 | `clone_site` | `opts.cloneSite !== false` | `src/guard/index.mjs:543` «if (opts.cloneSite !== false) {» |
 | `web_ai` | `CZEK_WEBAIL_URL` nebo `opts.webaiUrl`; výchozí stav vypnuto | `src/guard/index.mjs:559` «Výchozí stav VYPNUTO» |
 
-Při volání `task` nebo `web_ai` na modelu `czek-local` se volání zablokuje textem `This tool uses another AI model. Continue with the selected local model and the available tools.` (`src/guard/index.mjs:758`).
+Při volání `task`, `web_ai`, `brainstorm` nebo `look` na modelu `czek-local` se volání zablokuje textem `CLOUD_BLOCK` (`src/guard/local.mjs`); model je běžně ani nedostane.
 
 ### 23.6 Textový protokol pro modely bez nativních nástrojů
 

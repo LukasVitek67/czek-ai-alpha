@@ -507,13 +507,13 @@ function page(T) {
   }
 
   // ---- Lokální AI (src/localAi): co je v počítači → doporučený model → jedno tlačítko
-  let lai = null, laiTimer = 0, laiSig = '', laiText = '';
+  let lai = null, laiTimer = 0, laiSig = '', laiText = '', netText = ['', ''];
   let localForm, localPlan, strataMore = false;
   const gbText = (n) => n < 1 ? Math.round(n * 1000) + ' MB' : (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString(T.title === 'Settings' ? 'en' : 'cs') + ' GB', laiLeft = (s) => s === null ? '' : s < 90 ? tx(`${Math.max(5, Math.round(s / 5) * 5)} s left`, `ještě ${Math.max(5, Math.round(s / 5) * 5)} s`) : tx(`${Math.round(s / 60)} min left`, `ještě ${Math.round(s / 60)} min`);
   const WHERE = { gpu: tx('on the graphics card', 'na grafice'), split: tx('graphics card and RAM together', 'na grafice a v RAM'), shared: tx('on the graphics in the processor', 'na grafice v procesoru'), cpu: tx('on the processor', 'na procesoru') };
   const stepText = (j) => j.total && (j.step === 'model' || j.step === 'engine') ? [j.step === 'engine' ? tx('Engine', 'Motor') : tx('Model', 'Model'), `${gbText(j.got / 1e9)} / ${gbText(j.total / 1e9)}`, j.speed > 1e5 ? `${(j.speed / 1e6).toFixed(j.speed > 2e7 ? 0 : 1).replace('.', T.title === 'Settings' ? '.' : ',')} MB/s` : '', j.speed > 1e5 ? laiLeft(j.left) : ''].filter(Boolean).join(' · ')
     : { check: tx('Checking the download…', 'Kontroluji stažený soubor…'), start: tx('Loading into memory…', 'Načítám do paměti…'), test: tx('Trying a tool call…', 'Zkouším volání nástroje…') }[j.step] || tx('Preparing…', 'Připravuji…');
-  const laiShape = (s) => JSON.stringify([s.error, s.job && [s.job.id, s.job.op, s.job.step === 'model' || s.job.step === 'engine' ? 'load' : s.job.step], s.running, s.model, s.options, s.models?.map((m) => [m.id, m.ready, m.stats?.at]), s.servers, s.strata?.phase, s.strata?.running, s.strata?.installed]);
+  const laiShape = (s) => JSON.stringify([s.error, s.job && [s.job.id, s.job.op, s.job.step === 'model' || s.job.step === 'engine' ? 'load' : s.job.step], s.running, s.model, s.options, s.models?.map((m) => [m.id, m.ready, m.stats?.at]), s.servers, s.net, s.strata?.phase, s.strata?.running, s.strata?.installed]);
   const laiPaint = () => { const j = lai?.job, box = root?.querySelector('[data-lai-job]'); if (!j || !box) return; box.querySelector('span').textContent = stepText(j); const bar = box.querySelector('progress'); if (bar && j.total) { bar.max = j.total; bar.value = j.got; } };
   async function laiRefresh(arg) {
     clearTimeout(laiTimer); const r = await ask('localAiStatus', arg); if (!r) return; if (r.error && !r.models) lai = { failed: r.error }; else lai = r;
@@ -562,6 +562,13 @@ function page(T) {
 
     for (const s of lai.servers) out.push(row(s.name, [tx(`running, ${s.count} models`, `běží, modelů: ${s.count}`), s.id === 'ollama' && !s.on && s.count ? tx('Ollama cuts long prompts; turning it on adds a copy of the settings with a 32K context, the model is not downloaded again', 'Ollama dlouhé zadání uřízne; zapnutím si appka přidá kopii nastavení s kontextem 32K, model se znovu nestahuje') : null, s.id !== 'ollama' && s.short ? tx('context under 32K, the agent needs more: raise it in the program', 'kontext pod 32K, agent potřebuje víc: zvyš ho v programu') : null].filter(Boolean).join(' · '), toggle(tx(`${s.name} in the chat`, `${s.name} v chatu`), s.on, (on) => laiDo('server', { id: s.id, on }))));
     if (!lai.servers.length) out.push(row('Ollama, LM Studio', tx('When one of them runs, its models show up here.', 'Když některý běží, jeho modely se objeví tady.')));
+
+    // jiný počítač v síti: třeba domácí server s grafickou kartou
+    for (const n of lai.net || []) out.push(row(n.name, [n.models.slice(0, 3).join(', ') + (n.models.length > 3 ? '…' : ''), n.context ? tx(`context ${Math.round(n.context / 1024)}K`, `kontext ${Math.round(n.context / 1024)}K`) : null].filter(Boolean).join(' · '), laiButton(tx('Disconnect', 'Odpojit'), 'disconnect', { id: n.id })));
+    const addr = el('input', { type: 'text', placeholder: '192.168.1.20:8080', 'aria-label': tx('Server address', 'Adresa serveru'), spellcheck: 'false' }), pass = el('input', { type: 'password', placeholder: tx('key, if it has one', 'klíč, když ho má'), 'aria-label': tx('Server key', 'Klíč serveru') });
+    [addr, pass].forEach((e, i) => { e.value = netText[i]; e.addEventListener('input', () => { netText[i] = e.value; }); e.addEventListener('keydown', (k) => { if (k.key === 'Enter') join(); }); });
+    const join = async () => { if (!addr.value.trim()) return; const r = await laiDo('connect', { address: addr.value, key: pass.value }); if (r?.added) { netText = ['', '']; draw(); } };
+    out.push(row(tx('Another computer in the network', 'Jiný počítač v síti'), tx('llama-server, Strata, vLLM or anything with the OpenAI API. The chat then goes to that computer.', 'llama-server, Strata, vLLM nebo cokoliv s OpenAI API. Chat pak jde do toho počítače.'), el('div', { 'data-keyline': '' }, addr, pass, button(tx('Connect', 'Připojit'), join))));
 
     const pick = (key, title, desc, values) => { const sel = el('select', { 'aria-label': title }, ...values.map(([v, n]) => el('option', { value: String(v) }, n))), now = lai.options[key] ?? values[0][0]; sel.value = String(now); sel.disabled = !!job; sel.addEventListener('change', () => { const v = values.find(([x]) => String(x) === sel.value)[0]; laiDo('options', { [key]: v }); }); return row(title, desc, sel); };
     out.push(el('h2', {}, tx('Options', 'Možnosti')),

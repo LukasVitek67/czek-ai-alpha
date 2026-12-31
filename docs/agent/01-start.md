@@ -333,7 +333,7 @@ Adresa okna OpenCode: `ocServer.url` = `http://127.0.0.1:<port>/`. Pracovní slo
 | `CZEK_ORIGINS_FILE`, `CZEK_DEVICE_ID`, `CZEK_DEVICE_NAME` | `panel.env(process.env)` v `startRace` | `src/panelMain.js:526` «env.CZEK_ORIGINS_FILE» |
 | `CZEK_DESIGN_URL` | po startu serveru plátna | `src/designMain.js:565` «process.env.CZEK_DESIGN_URL» |
 | `CZEK_GUARD_LOG` | úplný log zapnutý (`logs/guard.jsonl`) | `src/main.js:2089` «process.env.CZEK_GUARD_LOG» |
-| `CZEK_STRATA_LOCAL_KEY` | místní poskytovatel Strata, v `syncOpencodeConfig` | `src/main.js:1690` «process.env[STRATA_KEY_ENV]» |
+| `CZEK_LOCAL_KEY` | brána místních modelů (kapitola 19), v `syncOpencodeConfig` | `src/main.js:1697` «process.env[localKeyEnv] = local.key;» |
 | proměnné klíčů chat poskytovatelů | `chatProviders.configure` v `syncOpencodeConfig` | `src/chatProviders.js:39` «env[source.keyEnv] = key;» |
 | `PATH` (agent-browser, rea), `AGENT_BROWSER_EXECUTABLE_PATH`, `AGENT_BROWSER_SKILLS_DIR` | `setLocalToolDirs` | `src/agentBrowser.js:49` «env[key] = [d» |
 | `SHELL`, `OPENCODE_DATA_DIR` | `serveEnv` (sekce 4.4) | `src/opencodeServer.js:49` «env.SHELL = b;» |

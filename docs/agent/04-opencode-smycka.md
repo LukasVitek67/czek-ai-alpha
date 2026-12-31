@@ -655,7 +655,7 @@ Poznámky k místům volání:
 - `tool.definition` (`src/guard/index.mjs:885` «'tool.definition': async (input, output) => {»): `toolDescHook` zkracuje popisy nástrojů `bash`, `compress`, `task` (`src/guard/index.mjs:884` «// B6: popisy bash/compress/task (10 860 znaků dohromady) js»).
 - `tool.execute.before` (`src/guard/index.mjs:891` «'tool.execute.before': (input, output) => hidden(»), v pořadí:
   1. `fixArgs` opraví argumenty (`src/guard/index.mjs:898` «const fixed = fixArgs(input.tool, output?.args);») a počítá kroky (`stepCalls`).
-  2. U `task` a `web_ai` s modelem `czek-local` vyhodí chybu (`src/guard/index.mjs:890` «if (lastModel.get(input.sessionID)?.providerID === 'czek-loc»).
+  2. U `task`, `web_ai`, `brainstorm` a `look` s modelem `czek-local` vyhodí chybu (`src/guard/index.mjs:904` «if (localChat(input.sessionID) && CLOUD_TOOLS»).
   3. Plátno: pro `write`, `edit`, `apply_patch`, `site_start` u HTML/CSS/JSX souborů vyhodí jednorázovou výzvu, nejprve nakreslit návrh (`src/guard/index.mjs:913` «throw new Error('czek-ai: Before coding, use design draft»).
   4. U `edit` může doplnit `oldString` podle souboru (`fixEdit`, `src/guard/index.mjs:919` «const editFix = input.tool === 'edit' && opts.editFix !== fa»).
   5. `bash` s `wholeDisk(...)` vyhodí `WHOLE_DISK_NOTE` (`src/guard/index.mjs:926` «if (input.tool === 'bash' && wholeDisk(output.args?.command)»), s `wideKill(...)` vyhodí `wideKillNote` (`src/guard/index.mjs:927` «const killed = input.tool === 'bash' && wideKill(output.args»).

@@ -2,6 +2,7 @@
 // Brána mezi OpenCode a modelem v počítači. Model spustí, až když ho chat potřebuje, a během načítání a čtení zadání drží spojení,
 // takže první dotaz neskončí chybou „server neběží“ ani vypršením. Průběh čtení (kolik procent) ukazuje okno.
 const http = require('node:http');
+const https = require('node:https');
 const crypto = require('node:crypto');
 
 const same = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
@@ -37,7 +38,7 @@ function createGateway(o) {
       if (to.own && stream) body.return_progress = true;
       act('reading', { pct: 0 });
       await new Promise((resolve, reject) => {
-        const data = Buffer.from(JSON.stringify(body)), up = http.request(to.url + '/chat/completions', { method: 'POST', agent: false, signal: gone.signal, headers: { 'content-type': 'application/json', 'content-length': data.length, ...(to.key ? { authorization: `Bearer ${to.key}` } : {}) } }, (r) => {
+        const data = Buffer.from(JSON.stringify(body)), up = (to.url.startsWith('https:') ? https : http).request(to.url + '/chat/completions', { method: 'POST', agent: false, signal: gone.signal, headers: { 'content-type': 'application/json', 'content-length': data.length, ...(to.key ? { authorization: `Bearer ${to.key}` } : {}) } }, (r) => {
           r.on('error', reject);
           if (r.statusCode !== 200 || !stream) {
             const all = []; r.on('data', (c) => all.push(c)); r.on('end', () => {

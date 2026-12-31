@@ -1189,6 +1189,7 @@ const localStrata = require('./localStrata').createLocalStrata(DATA);
 const localKeyEnv = require('./localAi').KEY_ENV;
 let localDoing = null;
 const localAi = require('./localAi').createLocalAi({
+  ...(process.env.ZDARMA_SKIP_NET ? { fetchFn: (u, o) => (/^https?:\/\/(?:127\.0\.0\.1|localhost)[:/]/.test(String(u)) ? fetch(u, o) : Promise.reject(Object.assign(new Error('bez sítě'), { fatal: true }))) } : {}),
   ...(process.env.CZEK_LOCAL_FAKE && process.env.ZDARMA_HIDDEN ? require(process.env.CZEK_LOCAL_FAKE) : {}), // jen test/app-local-ai.js: napodobenina motoru a stahování
   data: DATA, strata: localStrata, log: (m) => logLine(m), logDir: () => path.join(app.getPath('userData'), 'logs'), onActivity: (a) => { localDoing = { ...a, at: Date.now() }; },
   onChange: (why) => { logLine('[lokální AI] změna nabídky:', why); refreshOpencodeModels(true, { fresh: false }).catch((e) => logLine('[lokální AI] obnova modelů:', e.message)); },

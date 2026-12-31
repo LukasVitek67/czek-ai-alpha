@@ -29,4 +29,15 @@ async function prepareOllama(names, { fetchFn = fetch, base = BASE } = {}) {
   return bad;
 }
 
-module.exports = { findServers, prepareOllama, aliasOf, BASE, NEED };
+/** Server v síti (domácí počítač s grafikou): „192.168.1.20:8080“ nebo celá adresa → { id, name, url, key, models } */
+async function readServer(address, key, { fetchFn = fetch } = {}) {
+  let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(address.trim()) ? address.trim() : 'http://' + address.trim()); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username) return null;
+  const root = u.origin + u.pathname.replace(/\/+$/, '').replace(/\/v1$/, ''), headers = key ? { authorization: `Bearer ${key}` } : {};
+  const ask = async (p) => { const r = await fetchFn(root + p, { headers, redirect: 'error', signal: AbortSignal.timeout(6000) }); return { status: r.status, body: r.ok ? await r.json().catch(() => null) : null }; };
+  const list = await ask('/v1/models'); if (!Array.isArray(list.body?.data)) return { status: list.status };
+  const ctx = (await ask('/props').catch(() => null))?.body?.default_generation_settings?.n_ctx || null;
+  return { id: 'net-' + (u.host + u.pathname).replace(/[^\w]+/g, '-').replace(/-+$/, '').toLowerCase(), name: u.host, url: root, key: key || null, net: true, models: list.body.data.filter((m) => m?.id && !NOT_CHAT.test(m.id)).slice(0, 40).map((m) => ({ id: m.id, name: String(m.id).split(/[\\/]/).pop().replace(/\.gguf$/i, ''), context: ctx || m.context_length || m.max_model_len || m.meta?.n_ctx || null, use: m.id })) };
+}
+
+module.exports = { readServer, findServers, prepareOllama, aliasOf, BASE, NEED };

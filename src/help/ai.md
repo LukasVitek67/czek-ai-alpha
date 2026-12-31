@@ -108,6 +108,7 @@ Nastavení → Lokální AI (Settings → Local AI) shows what is in the compute
 What fits: 16 GB RAM without a graphics card = models of 3 to 9 GB; a 12 GB card with 32 GB RAM = Qwen4 35B (34 GB download), the strongest one. Under 9 GB of RAM no model that can work with files fits. The first message in a project is slow because the model reads the whole instructions; the line under the message field shows how far it is.
 "Vlastní model" (Your own model) adds any GGUF file from Hugging Face as author/name:variant or a link. Možnosti (Options): Kontext (context length), Přemýšlení (thinking: full, short, off; short is faster on a weak computer), Počítá (graphics or processor only), Uvolnit paměť (when to free the memory), folder with the files.
 Ollama, LM Studio or llama-server: when it runs, a switch on the same page puts its models into the chat. Ollama cuts long prompts, so the switch adds a copy of the settings with a 32K context.
+"Jiný počítač v síti" (Another computer in the network): the address of a server with a model, e.g. a home PC with a graphics card running llama-server or Strata, plus its key; its models then appear in the chat and the messages go only to that computer.
 Strata, another engine for large models on strong cards, is at the bottom of the page (shown with a graphics card).
 Nothing from a chat with a local model leaves the computer: tools that ask other AI models are switched off there. Local models are weaker than Max but have no limits.
 

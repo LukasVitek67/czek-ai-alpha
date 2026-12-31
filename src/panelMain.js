@@ -350,7 +350,7 @@ function createPanel(app) {
       if (op === 'accountCancel') { app.accounts.cancel(); return sawAccounts(await app.accounts.state()); }
       if (op === 'localAiStatus') return await app.localAiStatus(arg || {});
       if (op === 'localAiAction') {
-        const known = arg?.engine === 'strata' ? ['install', 'plan', 'start', 'stop'] : ['get', 'start', 'stop', 'cancel', 'remove', 'custom', 'options', 'server', 'reveal'];
+        const known = arg?.engine === 'strata' ? ['install', 'plan', 'start', 'stop'] : ['get', 'start', 'stop', 'cancel', 'remove', 'custom', 'options', 'server', 'connect', 'disconnect', 'reveal'];
         if (!known.includes(arg?.op)) return { error: 'Invalid Local AI action.' };
         try { return await app.localAiAction(arg.op, arg.options, arg.engine); } catch (e) { return { error: (app.I18N.lang === 'en' && e.en) || e.message }; }
       }

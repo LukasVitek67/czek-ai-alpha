@@ -495,7 +495,7 @@ Stavový řádek (`busy`, `guard`, `nabíhá`, `neodezva`, `zdravá`, `prázdná
 | Panel chatů | tik 500 ms, načtení po 4000 ms | `ocLook !== 'opencode'` | `src/ocChats.js:574` «}, 500);» |
 | Nastavení: čekání na přihlášení účtu | 2500 ms | otevřený oddíl Klíče | `src/ocSettings.js:275` «}, 2500);» |
 | Nastavení: využití | 15000 ms | otevřený oddíl Využití | `src/ocSettings.js:375` «}, 15000);» |
-| Nastavení: stav synchronizace | 1500 ms | `partial` nebo běžící sync | `src/ocSettings.js:697` «}, 1500);» |
+| Nastavení: stav synchronizace | 1500 ms | `partial` nebo běžící sync | `src/ocSettings.js:704` «}, 1500);» |
 | Titulek okna | 1000 ms | okno existuje | `src/main.js:2314` «const titleTimer = setInterval(() => {» |
 | Hlídač stavu okna | 5000 ms | — | `src/main.js:1442` «ocWatchTick++;» |
 | Kontrola zamrznutí | 5000 ms | `ocHangSince` starší 45000 ms | `src/main.js:1386` «ocHangSince = 0;» |

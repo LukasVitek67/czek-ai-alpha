@@ -71,7 +71,7 @@ Hodnota se pak v OmniRoute převede pro každého poskytovatele zvlášť (komen
 
 ### chat.headers
 1. Pokud `input.model.providerID` je `czek-puter` nebo `czek-free-llm-router` a poslední model relace je jiný → výjimka `Select this connection directly in the chat model picker.` (`src/guard/index.mjs:593` «if (['czek-puter', 'czek-free-llm-router'].include»).
-2. Pokud poslední model relace je `czek-local` a nový není → výjimka `This Local AI turn can only use the selected Strata model.` (`src/guard/index.mjs:593` «if (lastModel.get(input.sessionID)?.providerID ===»).
+2. Pokud poslední model relace je `czek-local` a nový není → výjimka `This chat runs on a model on this computer; nothing from it goes to another model.` (`src/guard/index.mjs:597` «if (localChat(input.sessionID) && !isLocal(input.model))»).
 3. Pro `zdarma` a `opencode-omniroute`, pokud agent není `title`, `summary`, `compaction`: `output.headers['x-czek-session'] = input.sessionID` (`src/guard/index.mjs:601` «if (['zdarma', 'opencode-omniroute'].includes(inpu»).
 
 ### shell.env
@@ -282,7 +282,7 @@ Pořadí kroků (`src/guard/index.mjs:891` «'tool.execute.before': (input, outp
 
 1. `fixArgs(input.tool, output.args)` (`src/guard/args.mjs`, mimo rozsah): opravené argumenty se zapíšou do logu `args`.
 2. Pokud `many`: `stepCalls[sid] += 1`.
-3. Pokud je relace na `czek-local` a nástroj je `task` nebo `web_ai` → výjimka `This tool uses another AI model. Continue with the selected local model and the available tools.` (`src/guard/index.mjs:890` «if (lastModel.get(input.sessionID)?.providerID ===»).
+3. Pokud je relace na `czek-local` a nástroj je `task`, `web_ai`, `brainstorm` nebo `look` → výjimka `CLOUD_BLOCK` (`src/guard/index.mjs:904` «if (localChat(input.sessionID) && CLOUD_TOOLS»).
 4. Plátno (jednorázově): pokud je `canvasDue` a `!canvas.reminded`, nástroj je `write`, `edit`, `apply_patch` nebo `site_start`, a cesta končí na `.html/.htm/.css/.scss/.tsx/.jsx/.vue/.svelte/.astro` (u `site_start` vždy), nastaví `reminded = true` a vyhodí výjimku s textem `Before coding, use design draft with desktop and mobile boards…` (`src/guard/index.mjs:908` «const canvas = canvasDue.get(input.sessionID);»). Při druhém pokusu se pokračuje.
 5. `compilerEdit = autoCheck !== false && ^(edit|write|multiedit)$` a `compilerTurn = broken.turn(sid)` (`src/guard/index.mjs:915` «const compilerEdit = opts.autoCheck !== false && /»).
 6. Pro `edit` s povoleným `CZEK_EDIT_FIX`: `fixEdit(args, dir)` (`src/guard/edit-fix.mjs`, mimo rozsah) může dosadit `oldString` podle souboru (zapíše log `edit-fix`, `index.mjs:772–773`).

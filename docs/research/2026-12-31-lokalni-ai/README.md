@@ -13,7 +13,24 @@
 
 `.github/workflows/local-ai.yml`: 4 vlákna procesoru, 16 GB RAM, žádná grafika. Appka sama stáhne motor a model, spustí ho a agent opraví projekt se šesti chybami (`bugfix`, 8 testů, limit 40 minut).
 
-TABULKA
+| Model | Přemýšlení | Testy | Čas | Kroků | Píše | Čte |
+|---|---|---|---|---|---|---|
+| gpt-oss-20b (12,1 GB) | celé | **8/8** | 1195 s | 13 | 4,8 t/s | 14 t/s |
+| gpt-oss-20b (12,1 GB) | krátké | **8/8** | 1026 s | 16 | 6 t/s | 22 t/s |
+| MiniCPM5 15B (9,1 GB) | celé | **8/8** | 1142 s | 9 | 5,2 t/s | 25 t/s |
+| MiniCPM5 15B (9,1 GB) | krátké | **8/8** | 1310 s | 7 | 4,7 t/s | 14 t/s |
+| Ornith 1.5 9B (5,8 GB) | celé | **8/8** | 2026 s | 12 | 2,5 t/s | 23 t/s |
+| Ornith 1.5 9B (5,8 GB) | krátké | **8/8** | 1543 s | 7 | 2,6 t/s | 27 t/s |
+| Qwen3.5 4B (2,8 GB), s MTP | celé | 5/8 (vypršel čas) | 2400 s | 26 | 2,2 t/s | 16 t/s |
+| Qwen3.5 4B (2,8 GB), s MTP | krátké | 6/8 (vypršel čas) | 2401 s | 15 | 1,8 t/s | 17 t/s |
+| Nemotron 3.5 Bolt E4B (5,1 GB) | celé | 7/8 | 1250 s | 10 | 5,3 t/s | 79 t/s |
+| Nemotron 3.5 Bolt E4B (5,1 GB) | krátké | 5/8 | 1328 s | 13 | 5,1 t/s | 70 t/s |
+
+- **Na opravu projektu stačí** MiniCPM5 15B, Ornith 1.5 9B a gpt-oss-20b, každý 2 z 2. MiniCPM5 je z nich nejrychlejší a vejde se do 16 GB, proto ho appka doporučí tam, kde není samostatná karta.
+- **Nestačí** Nemotron Bolt E4B (v seznamu není) a Qwen3.5 4B (v seznamu zůstal s poznámkou „na otázky“).
+- **MTP na procesoru zdržuje:** Qwen3.5 4B psal 2,2 tokenu/s, dvakrát větší Ornith bez MTP 2,6. Bez grafiky se teď nezapíná.
+- **Krátké přemýšlení** úspěšnost nezměnilo a čas zkrátilo jen někdy.
+- Zkouška našla i chybu: otevření brány po prvním stažení ukončilo právě spuštěný motor (`src/localAi/index.js`, `listen`).
 
 Rychlost je tady nejnižší možná: čtyři vlákna sdíleného procesoru bez grafiky.
 

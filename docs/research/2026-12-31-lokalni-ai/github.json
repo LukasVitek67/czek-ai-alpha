@@ -1,0 +1,122 @@
+[
+{
+"model": "ggml-org/gpt-oss-20b-GGUF:gpt-oss-20b-MXFP4",
+"think": "full",
+"testy": "8/8",
+"vyprselo": false,
+"s": 1195,
+"kroku": 13,
+"tps": "4.8",
+"cteni": "14",
+"priprava_s": "312",
+"konec": "success"
+},
+{
+"model": "ggml-org/gpt-oss-20b-GGUF:gpt-oss-20b-MXFP4",
+"think": "short",
+"testy": "8/8",
+"vyprselo": false,
+"s": 1026,
+"kroku": 16,
+"tps": "6",
+"cteni": "22",
+"priprava_s": "252",
+"konec": "success"
+},
+{
+"model": "minicpm5-15b",
+"think": "full",
+"testy": "8/8",
+"vyprselo": false,
+"s": 1142,
+"kroku": 9,
+"tps": "5.2",
+"cteni": "25",
+"priprava_s": "119",
+"konec": "success"
+},
+{
+"model": "minicpm5-15b",
+"think": "short",
+"testy": "8/8",
+"vyprselo": false,
+"s": 1310,
+"kroku": 7,
+"tps": "4.7",
+"cteni": "14",
+"priprava_s": "127",
+"konec": "success"
+},
+{
+"model": "ornith-9b",
+"think": "full",
+"testy": "8/8",
+"vyprselo": false,
+"s": 2026,
+"kroku": 12,
+"tps": "2.5",
+"cteni": "23",
+"priprava_s": "75",
+"konec": "success"
+},
+{
+"model": "ornith-9b",
+"think": "short",
+"testy": "8/8",
+"vyprselo": false,
+"s": 1543,
+"kroku": 7,
+"tps": "2.6",
+"cteni": "27",
+"priprava_s": "66",
+"konec": "success"
+},
+{
+"model": "qwen3.5-4b",
+"think": "full",
+"testy": "5/8",
+"vyprselo": true,
+"s": 2400,
+"kroku": 26,
+"tps": "2.2",
+"cteni": "16",
+"priprava_s": "38",
+"konec": "success"
+},
+{
+"model": "qwen3.5-4b",
+"think": "short",
+"testy": "6/8",
+"vyprselo": true,
+"s": 2401,
+"kroku": 15,
+"tps": "1.8",
+"cteni": "17",
+"priprava_s": "43",
+"konec": "success"
+},
+{
+"model": "unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:UD-Q4_K_XL",
+"think": "full",
+"testy": "7/8",
+"vyprselo": false,
+"s": 1250,
+"kroku": 10,
+"tps": "5.3",
+"cteni": "79",
+"priprava_s": "40",
+"konec": "success"
+},
+{
+"model": "unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:UD-Q4_K_XL",
+"think": "short",
+"testy": "5/8",
+"vyprselo": false,
+"s": 1328,
+"kroku": 13,
+"tps": "5.1",
+"cteni": "70",
+"priprava_s": "38",
+"konec": "success"
+}
+]

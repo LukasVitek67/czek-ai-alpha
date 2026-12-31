@@ -62,4 +62,5 @@ Z repozitáře jsou změřená nastavení, ne kód.
 ## Neověřeno
 
 - Běh na skutečné grafice (Vulkan na Radeonu 760M, CUDA na NVIDII): na GitHubu žádná není.
-- Skutečná Ollama a LM Studio: jen napodobeniny podle jejich dokumentace.
+- Skutečné LM Studio: jen napodobenina podle dokumentace. Skutečná Ollama 0.40.26 ověřená (`test/local-ollama-live.js`): zadání o 7 735 tokenech přečetla celé a heslo z jeho začátku našla.
+- Rychlost Qwen3.5 4B na procesoru bez MTP: měří se.

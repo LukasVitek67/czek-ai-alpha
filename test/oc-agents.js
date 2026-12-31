@@ -20,9 +20,10 @@ async function main() {
   const fake = path.join(__dirname, 'fixtures/agent-fake.js'), flog = path.join(base, 'fake.jsonl'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const real = !!process.env.REAL; if (real) for (const k of Object.keys(process.env)) if (/^(?:ANTHROPIC_|CLAUDE)/.test(k)) delete process.env[k]; // spuštěno z Claude Code
   if (!real) Object.assign(process.env, { FAKE_LOG: flog, CZEK_CLAUDE_BIN: fake, CZEK_CODEX_BIN: fake, CZEK_AGY_BIN: fake });
+  const servers = [], make = http.createServer; http.createServer = (...a) => { const s = make(...a); servers.push(s); return s; };
   const { createAgents } = require('../src/agents'), { findOpencode, serveEnv } = require('../src/opencodeServer'); require('./opencode-bin').requireOpencode();
   const settings = {}, plans = [], agents = createAgents({ plan: (_sid, items) => plans.push(items.map((i) => i.status).join(' ')), settings: () => settings, save: () => {}, file: () => path.join(base, 'agents.json'), log: (...a) => process.env.V && console.log(...a) });
-  await agents.listen(); await agents.toggle(only, true); const st = (await agents.state()).list.find((a) => a.id === only);
+  await agents.listen(); http.createServer = make; await agents.toggle(only, true); const st = (await agents.state()).list.find((a) => a.id === only);
   assert.strictEqual(st.state, 'in'); assert.ok(st.on && st.models.length, 'zapnutý, modely známé');
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: path.join(os.tmpdir(), 'czek-real-cache') });
   delete env.OPENCODE_CONFIG_DIR; delete env.OPENCODE_DATA_DIR; env.CZEK_GUARD_LOG = path.join(base, 'guard.jsonl');
@@ -69,7 +70,11 @@ async function main() {
     off = replier('once'); await say('smaž všechno'); off(); assert.strictEqual(texts((await all()).at(-1)), 'Nesmím.'); assert.ok(!perms.some((p) => /rm -rf/.test(p.patterns[0])), 'na smazání domovské složky se ani neptá');
     fs.unlinkSync(file); off = replier('reject'); await say('udělej práci znovu').catch(() => {}); off(); assert.ok(!fs.existsSync(file), 'zamítnutá úprava neproběhla'); await until(async () => !Object.keys(await J('/session/status')).length, 'klid po zamítnutí');
     // 5) Stop zastaví program a další zpráva zase funguje
-    const wait = say('běž dlouho').catch(() => {}); await until(() => log().some((l) => /dlouho/.test(l.text || '')), 'dlouhá práce'); await sleep(700); await post(`/session/${ses.id}/abort`, {}); await wait; await until(() => log().some((l) => l.interrupt), 'přerušení programu');
+    const wait = say('běž dlouho').catch(() => {}); await until(() => log().some((l) => /dlouho/.test(l.text || '')), 'dlouhá práce'); await sleep(700);
+    servers.at(-1).closeAllConnections(); await sleep(1500); const running = (await all()).at(-1).parts.filter((p) => p.type === 'tool').at(-1); // přerušené spojení mezi pluginem a appkou práci nezastaví a krok nezčervená
+    assert.strictEqual(running.state.status, 'running', JSON.stringify(running.state)); assert.ok(!log().some((l) => l.interrupt), 'program běží dál');
+    await post(`/session/${ses.id}/abort`, {}); await wait; await until(() => log().some((l) => l.interrupt), 'přerušení programu');
+    const halted = (await all()).at(-1).parts.filter((p) => p.type === 'tool').at(-1); assert.deepStrictEqual([halted.state.status, halted.state.output], ['completed', 'Stopped by the user.'], 'zastavený krok není chyba');
     await say('co víš po zastavení?'); assert.match(texts((await all()).at(-1)), /^Vím: jen svoje/);
     // 6) limit plánu lidsky, chat žije dál
     await say('limit'); assert.match(texts((await all()).at(-1)), /narazil na limit/); 

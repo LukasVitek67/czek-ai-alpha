@@ -68,6 +68,11 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
       let moves=0;const c=new MutationObserver(l=>{for(const m of l)for(const n of m.addedNodes)if(n===r||n.matches?.('[data-czek-workspace=queue]'))moves++});c.observe(box.parentElement,{childList:true});await new Promise(k=>setTimeout(k,2500));
       const kids=[...box.parentElement.children],at=[kids.findIndex(k=>k.matches('[data-czek-workspace=queue]')),kids.indexOf(r),kids.indexOf(box)];w.disconnect();c.disconnect();r.remove();return JSON.stringify({moves,at})})()`).then(JSON.parse);
     assert.strictEqual(order.moves, 0, 'řádky se nepřesouvají'); assert.ok(order.at[0] >= 0 && order.at[0] < order.at[1] && order.at[1] === order.at[2] - 1, 'fronta, výsledek, pole: ' + order.at);
+    // Esc: jeden stisk (třeba od skriptu, kterým agent zkouší svou appku) práci nezastaví, jen se ozve; nabídku příkazů zavře jako dřív
+    const esc = async () => { const t = await cdp.page(CDP, OC); for (const type of ['keyDown', 'keyUp']) await cdp.call(t, 'Input.dispatchKeyEvent', { type, code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 }); await wait(400); };
+    const alive = `!!document.querySelector('[data-czek-workspace=queue]') && document.querySelector('[data-cw-mode]')?.innerText==='Fronta' && !/Přerušeno|Interrupted/.test(document.body.innerText)`;
+    await ev(`${composer0}.focus()`); await esc(); assert.match(await ev(`document.querySelector('[data-czek-workspace=queue] [role=status]').innerText`), /dalším stiskem Esc/); assert.ok(await ev(alive), 'první Esc nezastaví'); await wait(3300);
+    assert.match(await ev(`document.querySelector('[data-czek-workspace=queue] [role=status]').innerText`), /Enter zařadí/); await esc(); assert.ok(await ev(alive), 'pozdější Esc je zase první'); await wait(3300);
     await send('FIFO B'); await send('FIFO A'); await send('FIFO discard');
     await until(items + '.length===3', '3 queued items', 10);
     await ev(`document.querySelector('[data-cw-pause]').click()`);
@@ -120,6 +125,8 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     await ev(`document.querySelector('[data-cw-pause]').click()`);
     await until(`document.body.innerText.includes('Done FIFO B') && !${items}.length`, 'drain queue');
     assert.deepEqual(queueLog(), ['FIFO start', 'FIFO A edited', 'FIFO B']);
+    await send('běž dlouho'); await until(`!!document.querySelector('[data-czek-plan] li')`, 'dlouhá práce', 25); await wait(1200); await ev(`${composer0}.focus()`); await esc(); await esc();
+    await until(`!document.querySelector('[data-czek-workspace=queue]')`, 'dvakrát Esc zastaví', 15); await wait(800); assert.ok(!/Selhalo|Failed/.test(await ev('document.body.innerText')), 'zastavený krok nesvítí jako chyba'); await shot('zastaveno');
     console.log('app-queue OK (steer toggle, pause, reorder, remove, switch chats, reload, draft protection, edit, resume, exactly once)');
   } catch (e) { console.error('app-agents FAILED:', e.message); await shot('chyba').catch(() => {}); try { console.error(String(await ev('document.body.innerText')).slice(0, 900)); } catch {} try { console.error(fs.readFileSync(path.join(ud, 'zdarma.log'), 'utf8').split('\n').slice(-25).map((l) => l.slice(11, 260)).join('\n')); } catch {} process.exitCode = 1; }
   finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); } await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch {} process.exit(); }

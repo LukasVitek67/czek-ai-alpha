@@ -2281,7 +2281,8 @@ async function createOpencodeWindow() {
   ocWin.webContents.setWindowOpenHandler(({ url: u }) => { if (u.startsWith(ocOrigin())) return { action: 'allow' }; external(u); return { action: 'deny' }; });
   ocWin.webContents.on('will-navigate', (e, u) => { if (!u.startsWith(ocOrigin())) { e.preventDefault(); external(u); } });
   ocWin.webContents.on('page-title-updated', (e) => { e.preventDefault(); });
-  // Titulek okna: který model právě pracuje (nebo naposledy pracoval).
+  // Titulek okna: který model právě pracuje (nebo naposledy pracoval). Je vidět v náhledu na hlavním panelu; varování o povoleních ani
+  // emoji tam nepatří (uživatel 31. 12. 2026), režim ukazuje řádek pod polem zprávy.
   const shortModel = (k) => String(k || '').slice(String(k || '').indexOf('/') + 1);
   const titleTimer = setInterval(() => {
     if (!ocWin || ocWin.isDestroyed()) { clearInterval(titleTimer); return; }
@@ -2291,10 +2292,8 @@ async function createOpencodeWindow() {
     if (c?.pending) t += ' · ' + I18N.t('oc.selecting');
     else if (c) t = I18N.t('win.working', { model: shortModel(c.model), prov: c.providerName, s: Math.round((a.now - c.since) / 1000) });
     else if (a?.last?.ok) t = I18N.t('win.last', { model: shortModel(a.last.model), prov: a.last.providerName });
-    if (settings.ocFullAuto) t = `⚠ ${I18N.t('oc.fullAuto')} · ` + t;
-    else if (settings.ocAutoAllow) t = `⚠ ${I18N.t('oc.autoAllow')} · ` + t;
     const installing = omniInstall.running ? I18N.t('win.omniInstalling', { min: Math.floor((Date.now() - omniInstall.started) / 60000) }) : '';
-    if (installing) t = `⏳ ${installing} · ` + t;
+    if (installing) t = `${installing} · ` + t;
     // titulek je bez horní lišty vidět jen na hlavním panelu → průběh instalace i v hlavičce okna
     if (frame.on() && installing !== ocWin.__czekStatus) { ocWin.__czekStatus = installing; ocWin.webContents.send('oc:frame-status', installing); }
     t = withVersion(t);

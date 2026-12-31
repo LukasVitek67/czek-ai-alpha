@@ -841,6 +841,7 @@ function createProxy({ registry, getSettings, onLog = () => {}, version = "0", p
   }
 
   const server = http.createServer(async (req, res) => {
+    res.setHeader('connection', 'close'); // zavírané nečinné spojení shazovalo dotazy na ECONNRESET (src/agents/index.js listen)
     try {
       // Jen lokální klienti, žádné webové stránky z prohlížeče (ty posílají Origin).
       if (req.headers.origin) return fail(res, 403, 'Požadavky z prohlížeče nejsou povolené');

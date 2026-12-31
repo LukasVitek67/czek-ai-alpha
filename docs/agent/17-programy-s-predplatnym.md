@@ -86,6 +86,9 @@ Každý program si vede vlastní seznam, czek-ai ho jen ukáže nad polem zpráv
 
 ## 4. Pasti
 
+- **Krok svítil jako „Failed“, i když program pracoval dál** (31. 12. 2026): spojení pluginu s appkou se přerušilo. Server teď používá spojení na jedno použití a plugin se na krok zeptá znovu; teprve po 8 s ticha appka program zastaví. Zastavení uživatelem hlásí plugin sám (`/stop`) a krok pak není chyba, ale „Stopped by the user.“.
+- **Agent zastavil sám sebe:** skript, kterým Antigravity zkoušela okenní appku, poslal Esc do okna czek-ai. Esc v poli zprávy proto zastavuje až napodruhé do 3 s (`src/ocQueue.js`), čtvereček hned.
+
 - **Appka spuštěná z Claude Code** zdědí jeho proměnné; `src/agents/proc.js` je odstraní. Klíče, které czek-ai přidává do svého
   prostředí pro poskytovatele, se k programům nedostanou (`OS_ENV` se uloží jako první věc v `src/main.js`).
 - **Codex z Microsoft Store** (`…\WindowsApps\OpenAI.Codex_…\app\resources\codex.exe`) jde spustit přímo, ale zápisy do AppData mu Windows

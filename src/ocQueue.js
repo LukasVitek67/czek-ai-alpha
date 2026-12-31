@@ -84,6 +84,19 @@ function installQueue({ el, tx, here }) {
     protectedUntil = Date.now() + 3500;
     sync();
   }, true);
+  // Esc zastaví agenta až napodruhé. Skript, kterým si agent zkouší okenní appku, posílá klávesy do okna, které je zrovna vpředu; když to byla
+  // czek-ai, jeho Esc zastavil jeho samotného (živě 31. 12. 2026). Čtvereček zastavuje hned.
+  let escAt = 0; const ESC_MS = 3000;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.repeat || event.isComposing || !event.isTrusted) return;
+    const field = event.target.closest?.('[data-component="prompt-input"],form [contenteditable="true"]');
+    if (!field || !window.__czekQueue?.read(here().id)?.busy) return;
+    // otevřená nabídka (modely, příkazy, soubory): Esc patří jí; skryté nabídky ve stránce zůstávají, proto jen viditelné
+    if ([...document.querySelectorAll('[data-czek-models],[role="listbox"],[role="menu"],[class*="-translate-y-full"][class*="max-h-80"]')].some(n => n.checkVisibility())) return;
+    if (Date.now() - escAt < ESC_MS) { escAt = 0; return; }
+    event.preventDefault(); event.stopImmediatePropagation();
+    escAt = Date.now(); sync(); setTimeout(sync, ESC_MS + 50);
+  }, true);
   function sync() {
     const id = here().id, api = window.__czekQueue;
     const state = api?.read(id);
@@ -100,7 +113,8 @@ function installQueue({ el, tx, here }) {
     update(mode, queue ? tx('Queue', 'Fronta') : tx('Send now', 'Poslat hned'));
     mode.title = queue ? tx('Switch to immediate sending', 'Přepnout na okamžité odesílání') : tx('Queue follow-ups', 'Řadit zprávy do fronty');
     mode.disabled = state.blocked;
-    update(hint, Date.now() < protectedUntil ? tx('Clear your draft before editing', 'Nejdřív uvolni pole zprávy')
+    update(hint, Date.now() - escAt < ESC_MS ? tx('Press Esc again to stop the agent', 'Agenta zastavíš dalším stiskem Esc')
+      : Date.now() < protectedUntil ? tx('Clear your draft before editing', 'Nejdřív uvolni pole zprávy')
       : state.failed ? tx('Send failed. Retry with Send now.', 'Odeslání selhalo. Zkus Poslat nyní.')
       : state.paused ? tx('Paused', 'Pozastaveno')
       : state.blocked ? tx('Waiting for reply', 'Čeká na odpověď')

@@ -53,7 +53,7 @@ Claude Code, Codex and Antigravity use the same cards.
 ## queue
 While the agent works, a small bar above the message field shows the mode: "Fronta" (Queue): Enter puts the message after the current task. Click switches to "Poslat hned" (Send now): the message goes to the agent immediately and it takes it into account during the work. The choice is remembered.
 Queued messages are listed; they can be edited, moved up and down, removed, or the queue can be paused ("Pozastavit").
-The send arrow becomes a square while working: it stops the agent, and so does Esc in the message field. Files changed so far stay; undo them with Vrátit zprávu. Claude Code and Antigravity read a message sent now at the end of their current turn.
+The send arrow becomes a square while working: it stops the agent at once. Esc in the message field stops it on the second press within 3 seconds, so a key sent by the agent's own test script cannot stop it by accident. Files changed so far stay; undo them with Vrátit zprávu. Claude Code and Antigravity read a message sent now at the end of their current turn.
 
 ## progress
 For a task with several steps a list "Postup" (Progress) appears above the message field: a tick = done, the yellow circle = the step the agent works on now, an empty circle = waiting. A click on the heading collapses it to one line with the current step; the choice is remembered. When the work is finished it folds to "Hotovo 5 z 5" (Done) and the next message removes it. After an error or Stop it stays where the work ended ("Zastaveno").

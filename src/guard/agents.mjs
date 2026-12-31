@@ -22,26 +22,32 @@ export function permissionFor(ask, tool, dir) {
 
 export function agentTools(plug, { url, key, names, saidOf = () => '', log = () => {}, fetchFn = fetch }) {
   const { tool } = plug, z = tool.schema, out = {};
-  const post = async (p, body, signal) => { const r = await fetchFn(url + p, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify(body), signal }); if (!r.ok) throw new Error('czek-ai: HTTP ' + r.status); return r.json(); };
+  const post = async (p, body, signal) => { for (let i = 0; ; i++) {
+    let r; try { r = await fetchFn(url + p, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify(body), signal }); } catch (e) { if (signal?.aborted || i >= 12) throw e; log('agent-again', `spojení s appkou se přerušilo (${e.code || e.message}) → znovu`, { path: p, try: i + 1 }); await new Promise((ok) => setTimeout(ok, 250)); continue; } // program pracuje dál, jen se ptáme na jeho krok
+    if (!r.ok) throw new Error('czek-ai: HTTP ' + r.status); return r.json(); } };
   for (const name of names) out[name] = tool({
     description: 'Internal: shows a step that the external program has already started. Never call it yourself.',
     args: { description: z.string(), id: z.array(z.string()) },
     async execute(args, c) {
       const me = { session: c.sessionID, tool: name };
       c.metadata?.({ title: args.description });
-      for (;;) {
-        const r = await post('/step', { ...me, id: args.id }, c.abort);
-        if (r.done) return r.output || (r.ok ? 'OK' : 'failed');
-        if (!r.ask) continue;
-        const cmd = r.ask.kind === 'bash' ? r.ask.input?.command || r.ask.title : '';
-        const wiped = cmd && wideDelete(cmd, { dir: c.directory, said: saidOf(c.sessionID) }), killed = cmd && !wiped && wideKill(cmd, saidOf(c.sessionID));
-        let yes = true, why = '';
-        if (wiped || killed) { yes = false; why = wiped ? wideDeleteNote(wiped) : wideKillNote(killed); log('agent-denied', `relace ${c.sessionID}: ${name} neprovedeno: ${cmd.slice(0, 200)}`, { session: c.sessionID, command: cmd }); }
-        else try { await c.ask(permissionFor(r.ask, name, c.directory)); } catch (e) { if (c.abort?.aborted) throw e; yes = false; why = 'The user declined this action.' + (/feedback|message/i.test(e?.message || '') ? ' ' + e.message : ''); }
-        await post('/answer', { ...me, key: r.ask.key, yes, why }, c.abort);
-      }
+      // zastavil uživatel: krok není chyba, ať u něj nesvítí červené „Failed“
+      try { return await follow(args, c, me); } catch (e) { if (!c.abort?.aborted) throw e; await post('/stop', me).catch(() => {}); return 'Stopped by the user.'; }
     },
   });
+  async function follow(args, c, me) {
+    for (;;) {
+      const r = await post('/step', { ...me, id: args.id }, c.abort);
+      if (r.done) return r.output || (r.ok ? 'OK' : 'failed');
+      if (!r.ask) continue;
+      const cmd = r.ask.kind === 'bash' ? r.ask.input?.command || r.ask.title : '';
+      const wiped = cmd && wideDelete(cmd, { dir: c.directory, said: saidOf(c.sessionID) }), killed = cmd && !wiped && wideKill(cmd, saidOf(c.sessionID));
+      let yes = true, why = '';
+      if (wiped || killed) { yes = false; why = wiped ? wideDeleteNote(wiped) : wideKillNote(killed); log('agent-denied', `relace ${c.sessionID}: ${me.tool} neprovedeno: ${cmd.slice(0, 200)}`, { session: c.sessionID, command: cmd }); }
+      else try { await c.ask(permissionFor(r.ask, me.tool, c.directory)); } catch (e) { if (c.abort?.aborted) throw e; yes = false; why = 'The user declined this action.' + (/feedback|message/i.test(e?.message || '') ? ' ' + e.message : ''); }
+      await post('/answer', { ...me, key: r.ask.key, yes, why }, c.abort);
+    }
+  }
   return out;
 }
 

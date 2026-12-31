@@ -396,7 +396,7 @@
     'aa.title': ['Povolit vše (automatické potvrzování)', 'Allow all (auto-confirm)'],
     'aa.intro': ['Agent se na oprávnění dál zeptá, ale czek-ai za tebe sama klikne „povolit jednou“. Platí hned, bez restartu. Na rozdíl od plného automatu se do konfigurace nic nezapisuje.', 'The agent still asks for permission, but czek-ai clicks “allow once” for you. Takes effect immediately, no restart. Unlike full auto, nothing is written to the configuration.'],
     'aa.check': ['Automaticky povolovat žádosti agenta (jednou)', 'Automatically allow agent requests (once)'],
-    'aa.on': ['Povolit vše je ZAPNUTÉ: každá žádost o oprávnění se hned potvrdí. V titulku okna OpenCode je POVOLIT VŠE.', 'Allow all is ON: every permission request is confirmed immediately. The OpenCode window title shows ALLOW ALL.'],
+    'aa.on': ['Povolit vše je ZAPNUTÉ: každá žádost o oprávnění se hned potvrdí.', 'Allow all is ON: every permission request is confirmed immediately.'],
     'menu.bypass': ['Bypass · automaticky schvalovat oprávnění', 'Bypass · auto-approve permissions'],
     'oc.bypassWarning': ['Automaticky schvalovat nové žádosti ve všech chatech? Agent může spouštět příkazy, číst tajné údaje i měnit a mazat soubory mimo projekt. Volba zůstane zapnutá i po restartu.', 'Automatically approve new requests in all chats? Agents may run commands, read secrets and edit or delete files outside the project. This stays enabled after restart.'],
     'oc.selecting': ['Vybírám model…', 'Selecting a model…'],

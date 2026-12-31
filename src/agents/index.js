@@ -18,7 +18,7 @@ const { autoEffort } = require('../guard/effort.cjs');
 
 const ADAPTERS = [require('./claude'), require('./codex'), require('./antigravity')];
 const PROVIDER = (id) => 'agent-' + id;
-const IDLE_MS = 5 * 60000, READS_MS = 1500, BATCH_MS = 80, CONTEXT = 24000, KEEP_CHATS = 300;
+const IDLE_MS = 5 * 60000, READS_MS = 1500, BATCH_MS = 80, CONTEXT = 24000, KEEP_CHATS = 300, LONELY_MS = 8000;
 const hash = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
 const clean = (s) => String(s || '').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
 const textOf = (c) => (typeof c === 'string' ? c : (c || []).filter((p) => p.type === 'text').map((p) => p.text).join('\n'));
@@ -212,6 +212,7 @@ function createAgents(o) {
     wake(s) { for (const f of s.wait.splice(0)) f(); }
 
     attach(res, body) {
+      clearTimeout(this.lonely);
       this.res = res; this.model = body.model; this.wrote = false; this.calls = 0;
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); this.send({ role: 'assistant', content: '' });
       const beat = setInterval(() => { try { res.write(': \n\n'); } catch {} }, 10000);
@@ -289,7 +290,9 @@ function createAgents(o) {
   /** Plugin čeká na krok: buď je potřeba svolení, nebo výsledek. Nejdéle 20 s, pak se zeptá znovu. */
   async function step(req, res, b) {
     const run = [...runs.values()].find((r) => r.sid === b.session && r.a.tool === b.tool), list = (b.id || []).map((x) => run?.steps.get(x)).filter(Boolean);
-    let gone = false; res.on('close', () => { if (!res.writableEnded) { gone = true; run?.stop('zastaveno'); for (const s of list) run?.wake(s); } });
+    // Zastavení hlásí plugin sám (/stop). Přerušené spojení práci neukončí, plugin se zeptá znovu; když se do pár sekund neozve, OpenCode skončilo.
+    if (run) clearTimeout(run.lonely);
+    let gone = false; res.on('close', () => { if (!res.writableEnded) { gone = true; if (run) { clearTimeout(run.lonely); run.lonely = setTimeout(() => run.stop('zastaveno'), LONELY_MS); run.lonely.unref?.(); } for (const s of list) run?.wake(s); } });
     for (const until = Date.now() + 20000; !gone;) {
       const ask = list.flatMap((s) => s.asks.map((x) => [s, x]))[0];
       if (ask) return json(res, 200, { ask: ask[1] });
@@ -298,6 +301,7 @@ function createAgents(o) {
       await new Promise((r) => { const t = setTimeout(r, left); for (const s of list) if (!s.done) s.wait.push(() => { clearTimeout(t); r(); }); });
     }
   }
+  function halt(res, b) { const run = [...runs.values()].find((r) => r.sid === b.session && r.a.tool === b.tool); clearTimeout(run?.lonely); run?.stop('zastaveno'); json(res, 200, { ok: true }); }
   function answer(res, b) {
     const run = [...runs.values()].find((r) => r.sid === b.session && r.a.tool === b.tool);
     for (const s of run?.steps.values() || []) { const i = s.asks.findIndex((x) => x.key === b.key); if (i < 0) continue; s.asks.splice(i, 1); run.conn?.answer(b.key, !!b.yes, b.why); if (s.own || !b.yes) { s.done = true; s.ok = !!b.yes; s.output ||= b.yes ? '' : L('Declined.', 'Zamítnuto.'); run.wake(s); } }
@@ -307,12 +311,15 @@ function createAgents(o) {
     if (server) return Promise.resolve(url);
     return new Promise((ok, no) => {
       server = http.createServer((req, res) => {
+        // Spojení na jedno použití: dotaz pluginu, který přišel ve chvíli zavírání nečinného spojení, padal na ECONNRESET a krok hotového
+        // programu svítil jako chyba (živě 31. 12. 2026; v tu chvíli 11 ze 180 dotazů, takhle 0).
+        res.setHeader('connection', 'close');
         if (req.headers.authorization !== 'Bearer ' + key) return json(res, 403, { error: 'forbidden' });
         if (req.method !== 'POST') return json(res, req.url === '/mcp' ? 405 : 403, { error: 'forbidden' });
         const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', () => {
           let b; try { b = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return json(res, 400, { error: 'JSON' }); }
           const m = /^\/(\w+)\/v1\/chat\/completions$/.exec(req.url), a = m && byId.get(m[1]);
-          const work = a ? chat(a, req, res, b) : req.url === '/step' ? step(req, res, b) : req.url === '/answer' ? answer(res, b) : req.url === '/mcp' ? mcp(req, res, b) : req.url === '/artifact' ? (published(b), json(res, 200, {})) : json(res, 404, { error: 'not found' });
+          const work = a ? chat(a, req, res, b) : req.url === '/step' ? step(req, res, b) : req.url === '/answer' ? answer(res, b) : req.url === '/stop' ? halt(res, b) : req.url === '/mcp' ? mcp(req, res, b) : req.url === '/artifact' ? (published(b), json(res, 200, {})) : json(res, 404, { error: 'not found' });
           Promise.resolve(work).catch((e) => { log('[programy] chyba', e.message); if (!res.headersSent) json(res, 500, { error: e.message }); else res.end(); });
         });
       });

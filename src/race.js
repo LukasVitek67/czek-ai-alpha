@@ -1379,6 +1379,7 @@ function createRaceProxy(o) {
   const imageCache = new Map(); // otisk obrázku → text, který ho ve zprávách nahradí
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
   const server = http.createServer((req, res) => {
+    res.setHeader('connection', 'close'); // OpenCode drží spojení mezi kroky; dotaz poslaný ve chvíli zavírání nečinného spojení padal na ECONNRESET
     // REA (src/rea.js): příkaz `rea` v PATH agenta se tady zeptá, jestli je Node >= 24.22.1 a rea-agents nainstalované (první použití je stáhne)
     const route = req.method === 'GET' && /^\/czek\/free-route\/(auto|max|high|mid|low)$/.exec(req.url);
     if (route) {

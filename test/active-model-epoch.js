@@ -36,7 +36,7 @@ async function check(rejectOld, duringSwitch = false) {
   vm.runInNewContext(source.slice(start, end) + '\ninitActive();', {
     document, window: { addEventListener() {} }, el: node, T: (key) => key,
     currentSession: () => sid, activeCadence: () => ({ poll: true, delay: 1 }),
-    setTimeout() {}, PREFS: { lang: 'en' }, ipcRenderer: {
+    paintPlan() {}, setTimeout() {}, PREFS: { lang: 'en' }, ipcRenderer: {
       on() {},
       invoke(op, session) {
         assert.equal(op, 'oc:active');

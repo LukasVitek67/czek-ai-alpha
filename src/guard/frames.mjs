@@ -23,6 +23,20 @@ export function frames(output, dir) {
   return hits;
 }
 
+/** Co přesně selhalo: vlastní hláška testu (v cyklu bývá vstup, který neprošel), skutečná a čekaná hodnota. '' = nejde poznat. */
+export function facts(output) {
+  const out = String(output || '').replace(/\x1b\[[0-9;]*m/g, ''), one = (re) => (re.exec(out)?.[1] || '').trim().slice(0, 120);
+  const got = one(/^\s*actual: (.+?),?$/m) || one(/^\s*Received: +(.+)$/m), want = one(/^\s*expected: (.+?),?$/m) || one(/^\s*Expected: +(.+)$/m), own = /generatedMessage: false/.test(out) ? one(/AssertionError(?: \[ERR_ASSERTION\])?: (.+)$/m) : '';
+  return [own && `the test's own message is "${own}" (in a loop this is usually the input that failed)`, got && want && `your code returned ${got}, the test expects ${want}`].filter(Boolean).join('; ');
+}
+// Stejná věta podvanácté nepomohla (Gemini 3.1 Flash-Lite 31. 12. 2026), proto se rada s každým dalším pádem mění a nakonec práci ukončí.
+function stuckText(at, n, what) {
+  const head = `This same failure (${at}) has now survived ${n} changes${what ? `: ${what}` : ''}.`;
+  if (n >= 7) return `${head} Stop changing this code. Finish the rest of the task, then tell the user plainly which test still fails and what you tried.`;
+  if (n >= 4) return `${head} You have been fixing something else. Do not edit yet: run one short command that calls the function with exactly the failing input and prints the result of every step inside it, then find the step where the value goes wrong.`;
+  return `${head} So the idea behind the changes is wrong, not the details. Do not rewrite the file again. Take exactly that input, follow it through your code line by line and find the rule it should break but does not; then read what each argument in the marked line means (an id, an index, a count?) and change only that.`;
+}
+
 export class Frames {
   constructor() { this.seen = new Map(); }
   /** Dodatek k výpisu selhaného příkazu; '' = nic. edits = kolik úprav model v chatu zatím udělal. */
@@ -30,7 +44,7 @@ export class Frames {
     if (process.env.CZEK_FRAMES === '0') return ''; const hits = frames(output, dir); if (!hits.length) return '';
     const s = this.seen.get(sid) || new Map(); this.seen.set(sid, s); if (this.seen.size > 200) this.seen.delete(this.seen.keys().next().value);
     const h = hits[0], key = `${h.file}:${h.line}|${why(output)}`, was = s.get(key) || { runs: 0, edits: -1 }; if (edits > was.edits) was.runs++; was.edits = edits; s.set(key, was);
-    const stuck = was.runs >= 3 ? `\nThis same failure (${h.file}:${h.line}) has now survived ${was.runs - 1} changes, so the idea behind them is wrong, not the details. Do not rewrite the file again. Read the marked line and the calls above it literally: what does each argument mean there (an id, an index, a count?), and what value does the test expect after each call? Say what your code does differently, then change only that.` : '';
+    const stuck = was.runs >= 3 ? `\n${stuckText(`${h.file}:${h.line}`, was.runs - 1, facts(output))}` : '';
     return `The code this output points to:\n${hits.map((x) => `${x.file}\n${x.code}`).join('\n')}${stuck}`;
   }
 }

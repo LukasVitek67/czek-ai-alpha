@@ -22,7 +22,7 @@ assert.match(partial[0].error, /frame ID/);
 assert.deepStrictEqual(partial[1], { board: 'mobile', id: 0 });
 
 const OC_PORT = Number(process.env.DESIGN_OC_PORT) || 4461;
-const CDP = Number(process.env.DESIGN_CDP_PORT) || 9367;
+const CDP = Number(process.env.DESIGN_CDP_PORT) || require('./app-replica').ownPort(39367);
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-appdesign-'));

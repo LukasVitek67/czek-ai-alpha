@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const cdp = require('./app-cdp');
-const CDP = Number(process.env.WIZMENU_CDP_PORT) || 9363;
+const CDP = Number(process.env.WIZMENU_CDP_PORT) || require('./app-replica').ownPort(39363);
 
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

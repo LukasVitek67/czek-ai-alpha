@@ -15,7 +15,7 @@ const { spawn } = require('child_process');
 const cdp = require('./app-cdp');
 
 const root = path.join(__dirname, '..');
-const CDP = Number(process.env.WIZ_CDP_PORT) || 9353;
+const CDP = Number(process.env.WIZ_CDP_PORT) || require('./app-replica').ownPort(39353);
 const OC_PORT = Number(process.env.WIZ_OC_PORT) || 4433;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const FAKE = 'nvapi-' + 'x'.repeat(40); // falešný klíč ve formátu NVIDIA (žádný skutečný)

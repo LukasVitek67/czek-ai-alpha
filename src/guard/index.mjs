@@ -597,6 +597,7 @@ export const CzekGuard = async (ctx, options) => {
       if (localChat(input.sessionID) && !isLocal(input.model)) {
         throw new Error('This chat runs on a model on this computer; nothing from it goes to another model.');
       }
+      if (isLocal(input.model) && input.sessionID) output.headers['x-czek-session'] = input.sessionID; // brána ví, u kterého chatu ukázat průběh
       if (['zdarma', 'opencode-omniroute'].includes(input.model?.providerID) &&
           input.sessionID && !['title', 'summary', 'compaction'].includes(input.agent)) {
         output.headers['x-czek-session'] = input.sessionID;
@@ -1352,7 +1353,7 @@ export const CzekGuard = async (ctx, options) => {
       guardOf(p.sessionID || event.properties?.sessionID, opts, ctx.directory).fail(p.tool, args, p.state.error);
     },
     'shell.env': async (_input, output) => {
-      for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK_PUTER_CHAT_KEY', 'CZEK_FREE_LLM_ROUTER_KEY', 'CZEK_AGENTS_KEY']) output.env[name] = '';
+      for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK_LOCAL_KEY', 'CZEK_PUTER_CHAT_KEY', 'CZEK_FREE_LLM_ROUTER_KEY', 'CZEK_AGENTS_KEY']) output.env[name] = '';
       for (const [k, v] of Object.entries(SHELL_ENV)) if (output.env[k] == null) output.env[k] = v;
     },
   };

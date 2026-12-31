@@ -15,7 +15,7 @@ const { startFake } = require('./webai-fake/server');
 
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const CDP = Number(process.env.WEBAIL_CDP_PORT) || 9462;
+const CDP = Number(process.env.WEBAIL_CDP_PORT) || require('./app-replica').ownPort(39462);
 const OC_PORT = Number(process.env.WEBAIL_OC_PORT) || 4532;
 // Tvrdý časový strop: když CDP/uspořádané until smýlí, test nesvisí hodiny (soudce má 300 s).
 const DEADLINE_MS = Number(process.env.WEBAIL_DEADLINE_MS) || 240000;

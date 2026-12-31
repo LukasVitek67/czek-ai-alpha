@@ -11,8 +11,8 @@ const cdp = require('./app-cdp');
 
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const CDP = Number(process.env.SETTINGS_CDP_PORT) || 9461;
-const OC_PORT = Number(process.env.SETTINGS_OC_PORT) || 4531;
+const CDP = Number(process.env.SETTINGS_CDP_PORT) || require('./app-replica').ownPort(39460);
+const OC_PORT = Number(process.env.SETTINGS_OC_PORT) || require('./app-replica').ownPort(4531);
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-appset-'));
 const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
 const ud = x('userdata');

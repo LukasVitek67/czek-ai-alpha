@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.158, 2026-12-31 23:17.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.158, 2027-01-01 00:02.
 
-**247 funkcí:** ok 167, omezeně 8, zčásti 6, nelze 55, neověřeno 11. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**249 funkcí:** ok 167, omezeně 8, zčásti 6, nelze 55, neověřeno 13. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -221,8 +221,10 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H21 | Poučení z chyb pro silné modely | ok | 1/1 testů | 2026-12-30 20:12 |
 | H22 | Shrnutí dlouhého chatu bez modelu | ok | 3/3 testů | 2026-12-30 20:12 |
 | H23 | Vidění: obrázek popíše model, který ho umí | ok | 4/4 testů | 2026-12-30 20:15 |
-| H24 | Strata: místní model s nástroji | ok | 2/2 testů | 2026-12-30 18:44 |
-| H25 | Místní Qwen: ověření hardwaru a zkouška | ok | 1/1 testů | 2026-12-30 20:12 |
+| H24 | Lokální AI: výběr modelu podle počítače, stažení, motor, brána, Ollama a LM Studio | neověřeno | 0/3 testů; nespuštěno: local-ai, app-local-ai, local-ai-live |  |
+| H25 | Místní chat: nic neodchází ven, stručné pokyny pro malý model | neověřeno | 0/1 testů; nespuštěno: guard-local |  |
+| H26 | Strata: místní model s nástroji | ok | 2/2 testů | 2026-12-30 18:44 |
+| H27 | Místní Qwen: ověření hardwaru a zkouška | ok | 1/1 testů | 2026-12-30 20:12 |
 
 ## I. Nástroje agenta
 

@@ -12,7 +12,7 @@ const cdp = require('./app-cdp');
 
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const CDP = Number(process.env.STARTTIME_CDP_PORT) || 9357;
+const CDP = Number(process.env.STARTTIME_CDP_PORT) || require('./app-replica').ownPort(39357);
 const OC_PORT = Number(process.env.STARTTIME_OC_PORT) || 4439;
 const N = Number(process.argv[2]) || 2;
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-starttime-'));

@@ -104,8 +104,12 @@ A small ring next to the chat title and near the profile opens Kontext: how much
 Most free limits reset at midnight UTC (1:00 or 2:00 in Czechia), Google at about 9:00.
 
 ## local
-Nastavení → Lokální AI installs Strata (64 MB service) and runs a Qwen model on this computer; then choose it in the model window under its own icon on the left. Needs a graphics card with enough memory (roughly 12 GB for a useful model) and tens of GB on the disk; otherwise it is very slow.
-Already have Ollama or LM Studio? Start it, the app finds its models by itself; they are in the group Reserve. Local models are weaker than Max but have no limits and send nothing out.
+Nastavení → Lokální AI (Settings → Local AI) shows what is in the computer (graphics, RAM, free disk) and which model suits it. One button, "Stáhnout a spustit" (Download and start), gets the engine (llama.cpp, 31 MB, or 660 MB for NVIDIA cards) and the model, starts it and tries a tool call; a paused or broken download continues where it stopped. Then choose the model in the model window under "V tomhle počítači" (On this computer); it starts by itself with the first message and frees the memory after 5 minutes of quiet.
+What fits: 16 GB RAM without a graphics card = models of 3 to 9 GB; a 12 GB card with 32 GB RAM = Qwen4 35B (34 GB download), the strongest one. Under 9 GB of RAM no model that can work with files fits. The first message in a project is slow because the model reads the whole instructions; the line under the message field shows how far it is.
+"Vlastní model" (Your own model) adds any GGUF file from Hugging Face as author/name:variant or a link. Možnosti (Options): Kontext (context length), Přemýšlení (thinking: full, short, off; short is faster on a weak computer), Počítá (graphics or processor only), Uvolnit paměť (when to free the memory), folder with the files.
+Ollama, LM Studio or llama-server: when it runs, a switch on the same page puts its models into the chat. Ollama cuts long prompts, so the switch adds a copy of the settings with a 32K context.
+Strata, another engine for large models on strong cards, is at the bottom of the page (shown with a graphics card).
+Nothing from a chat with a local model leaves the computer: tools that ask other AI models are switched off there. Local models are weaker than Max but have no limits.
 
 ## browser
 Icon Prohlížeč (Browser, a globe) in the right rail opens a real browser in the right panel. The agent uses the same one: it opens the site, clicks, fills forms and reads errors, and the user watches or clicks too. Type an address, also http://localhost:3000.

@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync, spawn } = require('child_process');
 const cdp = require('./app-cdp');
 
-const CDP = Number(process.env.DEVUPD_CDP_PORT) || 9367;
+const CDP = Number(process.env.DEVUPD_CDP_PORT) || require('./app-replica').ownPort(39367);
 const OC_PORT = Number(process.env.DEVUPD_OC_PORT) || 4455;
 const repo = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -12,12 +12,12 @@ const { download } = require('./releaseUpdate');
 const run = promisify(execFile);
 const PROVIDER = 'czek-local';
 const KEY_ENV = 'CZEK_STRATA_LOCAL_KEY';
-const CONTROL = '0.1.85';
+const CONTROL = '0.1.100', OLDER = ['0.1.85']; // dřív nainstalovaná verze funguje dál, dokud si uživatel nevezme novou
 const RELEASE = {
   name: `strata-control-${CONTROL}-windows-x86_64.zip`,
-  url: `https://github.com/Niko1221/Strata/releases/download/v0.2.35/strata-control-${CONTROL}-windows-x86_64.zip`,
-  size: 63938706,
-  sha256: 'f31c7dc6de6d907797736df7f40160b2a53d430ef9b95dd7ed3a5656678fd1e0',
+  url: `https://github.com/Niko1221/Strata/releases/download/v0.2.48/strata-control-${CONTROL}-windows-x86_64.zip`,
+  size: 64521326,
+  sha256: '88fe52816d5f88399b0f6284516d57ca2cbd69f98b9beac4f87d1d81e05424e2',
 };
 
 const BUILDS = {
@@ -53,7 +53,7 @@ async function freePort() {
 
 function createLocalStrata(data, { fetchFn = fetch, execute = run, installArchive = download, platform = process.platform, arch = process.arch } = {}) {
   const root = () => path.join(data(), 'local-ai', 'strata');
-  const control = () => path.join(root(), CONTROL);
+  const active = () => [CONTROL, ...OLDER].find((v) => existsSync(path.join(root(), v, 'strata.py'))) || CONTROL, control = () => path.join(root(), active());
   const stateFile = () => path.join(root(), 'connection.json');
   const python = (dir) => path.join(dir, 'python', 'python.exe');
   const entry = (dir) => path.join(dir, 'strata.py');
@@ -93,8 +93,8 @@ function createLocalStrata(data, { fetchFn = fetch, execute = run, installArchiv
 
   async function install() {
     if (!supported) throw new Error('Strata extension currently requires Windows x64.');
-    if (installed()) return;
-    if (existsSync(control())) throw new Error('The Strata control directory is incomplete.');
+    if (installed() && active() === CONTROL) return;
+    if (existsSync(path.join(root(), CONTROL))) throw new Error('The Strata control directory is incomplete.');
     await fs.mkdir(root(), { recursive: true });
     const archive = await installArchive(RELEASE, root());
     const stage = await fs.mkdtemp(path.join(root(), 'install-'));
@@ -103,7 +103,7 @@ function createLocalStrata(data, { fetchFn = fetch, execute = run, installArchiv
       await execute('tar.exe', ['-xf', archive, '-C', stage], { windowsHide: true, timeout: 120000 });
       const { stdout } = await runStrata(stage, ['--version'], null, 30000);
       if (!stdout.includes(CONTROL)) throw new Error('The installed Strata control version does not match.');
-      await fs.rename(stage, control());
+      await fs.rename(stage, path.join(root(), CONTROL));
     } finally { await fs.rm(stage, { recursive: true, force: true }).catch(() => {}); }
   }
 
@@ -193,7 +193,7 @@ function createLocalStrata(data, { fetchFn = fetch, execute = run, installArchiv
   async function status() {
     const value = await connection();
     return { supported, installed: installed(), phase: busy, running: !!(await modelAt(value)), model: value.id || null,
-      options: value.options || DEFAULTS, builds: BUILDS, version: CONTROL };
+      options: value.options || DEFAULTS, builds: BUILDS, version: active(), update: installed() && active() !== CONTROL ? CONTROL : null };
   }
 
   async function provider() {

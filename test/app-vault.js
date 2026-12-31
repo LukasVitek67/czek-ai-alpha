@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 const cdp = require('./app-cdp');
 
-const CDP = Number(process.env.VAULT_CDP_PORT) || 9371;
+const CDP = Number(process.env.VAULT_CDP_PORT) || require('./app-replica').ownPort(39371);
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-appvault-'));

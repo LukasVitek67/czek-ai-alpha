@@ -1184,8 +1184,15 @@ async function trustedDir() {
   for (const d of await ocProjects()) if (isDir(d) && path.dirname(d) !== d && folderTrust.ready(d)) return d;
   return app.getPath('documents');
 }
-const { createLocalStrata, KEY_ENV: STRATA_KEY_ENV } = require('./localStrata');
-const localStrata = createLocalStrata(DATA);
+const localStrata = require('./localStrata').createLocalStrata(DATA);
+// modely v tomhle počítači (src/localAi): motor llama.cpp, Strata, Ollama a LM Studio za jednou bránou
+const localKeyEnv = require('./localAi').KEY_ENV;
+let localDoing = null;
+const localAi = require('./localAi').createLocalAi({
+  ...(process.env.CZEK_LOCAL_FAKE && process.env.ZDARMA_HIDDEN ? require(process.env.CZEK_LOCAL_FAKE) : {}), // jen test/app-local-ai.js: napodobenina motoru a stahování
+  data: DATA, strata: localStrata, log: (m) => logLine(m), logDir: () => path.join(app.getPath('userData'), 'logs'), onActivity: (a) => { localDoing = { ...a, at: Date.now() }; },
+  onChange: (why) => { logLine('[lokální AI] změna nabídky:', why); refreshOpencodeModels(true, { fresh: false }).catch((e) => logLine('[lokální AI] obnova modelů:', e.message)); },
+});
 const chatProviders = require('./chatProviders');
 let ocWin = null;
 // Auto-zotavení okna OpenCode z pádu markdown workeru: jednou za život okna, jen když neběží relace (nepřeruší
@@ -1686,9 +1693,9 @@ const agents = require('./agents').createAgents({
 });
 
 async function syncOpencodeConfig(so = {}) {
-  const local = await localStrata.provider();
-  if (local) process.env[STRATA_KEY_ENV] = local.key;
-  else delete process.env[STRATA_KEY_ENV];
+  const local = await localAi.provider().catch((e) => { logLine('[lokální AI]', e.message); return null; });
+  if (local) process.env[localKeyEnv] = local.key;
+  else delete process.env[localKeyEnv];
   const localProvider = local?.config;
   await agents.listen().catch((e) => logLine('[programy] server nenaběhl:', e.message));
   const connectedProviders = { ...chatProviders.configure(settings), ...agents.configure() };
@@ -3421,7 +3428,8 @@ function activeInfo(sid) {
   if (sid !== undefined) {
     const view = chatModels.read(sid, monitor.sessions.get(sid), raceProxy?.active() || [], a);
     const setup = earlyOpened && omniInstall.running ? I18N.t('oc.setupRun', { pct: omniInstall.pct || 1 }) : '';
-    return { ...view, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
+    const doing = localDoing && localDoing.phase !== 'idle' && (!localDoing.sid || localDoing.sid === sid) ? localDoing : null;
+    return { ...view, local: doing && { ...doing, name: localAi.nameOf(doing.model), tps: localAi.speedOf(doing.model) }, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
   }
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
@@ -3527,7 +3535,7 @@ const panel = require('./panelMain').createPanel({
     if (relAvail?.page) { shell.openExternal(relAvail.page); logLine('[update] otevřena stránka vydání (z nastavení)', relAvail.version); return { ok: true, opened: true }; }
     return { ok: false };
   },
-  localAiStatus: localStrata.status,
+  localAiStatus: async (o) => ({ ...await localAi.status(o), strata: await localStrata.status() }),
   tiersNow: tierSnapshot,
   usage: async () => usageNow(),
   accounts: require('./ocAccounts').ocAccounts({
@@ -3544,7 +3552,12 @@ const panel = require('./panelMain').createPanel({
     const ok = await refreshOpencodeModels(true, { now: true });
     return ok || !ocServer.child;
   },
-  async localAiAction(op, input) {
+  async localAiAction(op, input, engine) {
+    if (engine !== 'strata') {
+      if (op === 'reveal') { const d = path.join(DATA(), 'local-ai'); fs.mkdirSync(d, { recursive: true }); if (!process.env.ZDARMA_HIDDEN) shell.openPath(d); return { ok: true }; }
+      const r = await localAi.operation(op, input); return { ...r, strata: await localStrata.status() };
+    }
+    if (op === 'start') await localAi.stop(); // dva motory najednou by se o paměť popraly
     if (op === 'stop' && ocServer.child && (it61AgentBusy(opencodeActivity()) || await ocServer.busy().catch(() => true))) {
       throw new Error('Wait for the active chat to finish before stopping Strata.');
     }
@@ -4622,7 +4635,7 @@ app.on('second-instance', (_e, argv) => {
   }, 0);
 });
 
-app.on('will-quit', () => { try { agents.stop(); } catch {} try { webBridge?.close(); } catch {} try { designCanvas?.close(); } catch {} try { freellmGateway.stop((m) => logLine(m)); } catch {} omniInstall.abort?.abort(); ocEvAbort?.abort(); ocServer.stop(); stopOmni(); });
+app.on('will-quit', () => { try { localAi.close().catch(() => {}); } catch {} try { agents.stop(); } catch {} try { webBridge?.close(); } catch {} try { designCanvas?.close(); } catch {} try { freellmGateway.stop((m) => logLine(m)); } catch {} omniInstall.abort?.abort(); ocEvAbort?.abort(); ocServer.stop(); stopOmni(); });
 // Proč Zdarma skončila: 8. 11. 0.12.11 po 50 s zmizela a log neřekl nic (zavřené okno? pád?).
 let quitting = false;
 app.on('before-quit', () => { quitting = true; try { folderTrust.adopt(); } catch {} usageTracker?.flush(); logLine('[app] ukončení (before-quit)'); });

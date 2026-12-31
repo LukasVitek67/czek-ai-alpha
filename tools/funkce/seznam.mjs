@@ -127,6 +127,8 @@ export const OBLASTI = [
     ['Poučení z chyb pro silné modely', 'lessons.js coaching.js', 'model-skills'],
     ['Shrnutí dlouhého chatu bez modelu', 'localSummary.js', 'local-summary bench-context oc-auto-context oc-overflow'],
     ['Vidění: obrázek popíše model, který ho umí', 'vision.js', 'vision vision-warning-context oc-vision app-vision'],
+    ['Lokální AI: výběr modelu podle počítače, stažení, motor, brána, Ollama a LM Studio', 'localAi/catalog.js localAi/engine.js localAi/fetchFile.js localAi/gateway.js localAi/hardware.js localAi/index.js localAi/servers.js', 'local-ai app-local-ai local-ai-live'],
+    ['Místní chat: nic neodchází ven, stručné pokyny pro malý model', 'guard/local.mjs', 'guard-local'],
     ['Strata: místní model s nástroji', 'localStrata.js', 'local-strata strata-core-tests'],
     ['Místní Qwen: ověření hardwaru a zkouška', 'localQwen.js localQwenBenchmark.js localQwenPresets.js', 'local-qwen grade-local-qwen', 'local-qwen:*'],
   ]],

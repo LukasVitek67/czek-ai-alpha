@@ -42,7 +42,7 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
   const all = () => [...catalog.list(), ...state().custom.map((m) => ({ rank: 0, kv: 48, max: 32768, active: m.size, ...m })), ...(testModel ? [testModel] : [])], find = (id) => all().find((m) => m.id === id);
   const hwNow = async () => (hw ||= await detect(root())), device = () => state().options.device || 'auto';
   const exeOf = (kind) => { const d = engineDir(kind), n = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'; if (!fs.existsSync(path.join(d, '.ok'))) return null; for (const p of [d, ...(() => { try { return fs.readdirSync(d).map((x) => path.join(d, x)); } catch { return []; } })()]) if (fs.existsSync(path.join(p, n))) return path.join(p, n); return null; };
-  const contextOf = (m, h) => { const f = catalog.fit(m, h, { have: true, device: device() }), top = f.where === 'gpu' || f.where === 'split' ? 131072 : 32768; return Math.min(state().learned[m.id]?.context || Infinity, state().options.context || Math.min(f.context, top), m.max || Infinity); };
+  const contextOf = (m, h) => { const f = catalog.fit(m, h, { have: true, device: device() }); return Math.min(state().learned[m.id]?.context || Infinity, state().options.context || f.context, m.max || Infinity); };
 
   async function installEngine(signal, progress) {
     const e = catalog.engineFor(await hwNow(), device());
@@ -141,7 +141,7 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
 
   async function status({ refresh = false } = {}) {
     const h = refresh ? (hw = await detect(root())) : await hwNow(), s = state(); if (refresh || !servers.checked) { servers = await findServers({ fetchFn, base: serverBase }); servers.checked = true; }
-    const p = catalog.plan(h, { have: (id) => have(find(id)), device: device() }), row = (m, f) => ({ id: m.id, name: m.name, gb: Math.round(m.size * 1.0737 * 10) / 10, ready: have(m), custom: !!m.custom, repo: m.repo, license: m.license || null, fit: f, stats: s.stats[m.id] || null });
+    const p = catalog.plan(h, { have: (id) => have(find(id)), device: device() }), row = (m, f) => ({ id: m.id, name: m.name, gb: Math.round(m.size * 1.0737 * 10) / 10, ready: have(find(m.id)), custom: !!m.custom, repo: m.repo, license: m.license || null, fit: f, stats: s.stats[m.id] || null });
     return {
       supported: !!catalog.engineFor(h), hw: h, pick: p.pick, model: s.model || null, options: s.options, contexts: catalog.CONTEXTS,
       models: [...p.rows.map((m) => row(m, m.fit)), ...all().filter((m) => m.custom).map((m) => row(m, catalog.fit(m, h, { have: have(m), device: device() })))],
@@ -173,6 +173,7 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
 
   return {
     status, operation, tryModel, ensure, stop: stopEngine,
+    nameOf: (id) => offered().find((m) => m.id === id)?.name || id, speedOf: (id) => state().stats[id]?.tps || null,
     /** Před zápisem konfigurace OpenCode: brána na stejném portu jako minule, zbytek po minulém pádu pryč. */
     async listen() {
       if (gatewayPort) return gatewayPort; const s = state();

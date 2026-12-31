@@ -348,10 +348,11 @@ function createPanel(app) {
       if (op === 'accountCode') { await app.accounts.submit(String(arg?.id), arg?.code); return sawAccounts(await app.accounts.state()); }
       if (op === 'accountLogout') { await app.accounts.logout(String(arg)); return sawAccounts(await app.accounts.state()); }
       if (op === 'accountCancel') { app.accounts.cancel(); return sawAccounts(await app.accounts.state()); }
-      if (op === 'localAiStatus') return await app.localAiStatus();
+      if (op === 'localAiStatus') return await app.localAiStatus(arg || {});
       if (op === 'localAiAction') {
-        if (!['install', 'plan', 'start', 'stop'].includes(arg?.op)) return { error: 'Invalid Local AI action.' };
-        return await app.localAiAction(arg.op, arg.options);
+        const known = arg?.engine === 'strata' ? ['install', 'plan', 'start', 'stop'] : ['get', 'start', 'stop', 'cancel', 'remove', 'custom', 'options', 'server', 'reveal'];
+        if (!known.includes(arg?.op)) return { error: 'Invalid Local AI action.' };
+        try { return await app.localAiAction(arg.op, arg.options, arg.engine); } catch (e) { return { error: (app.I18N.lang === 'en' && e.en) || e.message }; }
       }
       if (op === 'refreshChatProviders') {
         return await app.refreshChatProviders() ? { ok: true } :

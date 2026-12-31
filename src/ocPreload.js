@@ -306,7 +306,11 @@ function initActive() {
     const eff = (m) => (a.effort && m.providerName === a.effort.provider ? ` · effort ${a.effort.level}${a.effort.auto ? ' (auto)' : ''}` : '');
     const dot = el('span', 'dot');
     let text;
-    if (c?.pending) {
+    if (a.local) { // model v tomhle počítači: co zrovna dělá a jak dlouho
+      dot.dataset.s = 'live'; const l = a.local, s = Math.round((a.now - l.since) / 1000);
+      text = `${l.name} · ${l.phase === 'loading' ? T('oc.localLoad') : l.phase === 'reading' ? T('oc.localRead') + (l.pct ? ` ${l.pct} %` : '') : T('oc.localWrite') + (l.tps ? ` · ${T('oc.localSpeed', { n: Math.round(l.tps) })}` : '')} · ${s} s`;
+      pill.title = T('oc.localTip');
+    } else if (c?.pending) {
       text = T('oc.selecting');
       pill.title = a.current.map(r => r.model).join(', ');
     } else if (c) {

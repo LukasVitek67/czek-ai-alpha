@@ -38,7 +38,7 @@ function fit(m, hw, { have = false, device = 'auto' } = {}) {
   const disk = have || hw.diskGb === null || hw.diskGb >= Math.ceil(m.size + 2);
   const no = (why, gb) => ({ ok: false, where: null, context: base, speed: 0, why, needGb: Math.ceil(gb) });
   if (!disk) return no('disk', m.size + 2);
-  const onCard = card && best(vram);
+  const onCard = card && Math.min(131072, best(vram) || 0);
   if (onCard >= base) return { ok: true, where: 'gpu', context: onCard, speed: Math.min(200, 300 / m.active) };
   if (card && m.moe && vram >= 5 && ram >= m.moe) return { ok: true, where: 'split', context: Math.min(131072, m.max || 131072), speed: 60 };
   if (card && !m.moe && vram >= (m.main || m.size) / 2 && best(vram + ram) >= base) return { ok: true, where: 'split', context: base, speed: 90 / m.active };
@@ -46,7 +46,7 @@ function fit(m, hw, { have = false, device = 'auto' } = {}) {
   const room = best(ram);
   if (!room) return no('ram', low + SYSTEM);
   const where = igpu ? 'shared' : 'cpu';
-  return { ok: true, where, context: Math.min(room, 65536), speed: (where === 'shared' ? 65 : 40) / m.active };
+  return { ok: true, where, context: Math.min(room, 32768), speed: (where === 'shared' ? 65 : 40) / m.active };
 }
 
 /** Všechny modely s výsledkem fit(); první doporučený = nejlepší, který se vejde a nebude se vléct. */

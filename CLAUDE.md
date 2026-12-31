@@ -5,7 +5,7 @@ tierlisty, skills, pojistky proti smyčkám). Agent je OpenCode, směrování mo
 hotový software něco nedělá. Projekt je **alpha** a vyvíjí ho třída společně – pracuj po malých krocích s pull requestem.
 
 **Než začneš:** přečti `README.md`, `CONTRIBUTING.md` a `docs/SCORECARD.md` (co je ověřené a co chybí).
-Jak agent přesně funguje, od Enteru po konec: `docs/agent/00-prehled.md` a 17 kapitol za ním. Po změně kódu spusť
+Jak agent přesně funguje, od Enteru po konec: `docs/agent/00-prehled.md` a 19 kapitol za ním. Po změně kódu spusť
 `node tools/agent-doc.mjs --oprav`; co vypíše jako špatné, je popis, který už neplatí → přepiš ho ve stejném PR.
 
 ## Tvrdá pravidla
@@ -115,6 +115,7 @@ node test/guard-ask.mjs                               # co je úkol a co otázka
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
 node test/guard-finish.mjs && OPENCODE_BIN=<opencode> node test/oc-finish.js  # model, který má hotovo a neumí skončit (echo „Task complete“, nástroj finish, tytéž testy): poznámka a pak závěrečná zpráva bez nástrojů (src/guard/finish.mjs; CZEK_FINISH=0 vypne)
 node test/guard-filelist.mjs                          # soubory projektu na začátku chatu (src/guard/filelist.mjs): malý projekt celý, velká složka první úroveň; CZEK_FILELIST=0 vypne
+node test/local-ai.js && node test/guard-local.mjs && OPENCODE_BIN=<opencode> node test/app-local-ai.js  # lokální AI (src/localAi, docs/agent/19-lokalni-ai.md): výběr modelu, stažení, motor, brána, místní chat nic neposílá ven; skutečný motor a model: .github/workflows/local-ai.yml (test/local-ai-live.js), soubory připíná node tools/local-models.mjs --write
 node test/folder-trust.js && OPENCODE_BIN=<opencode> node test/app-folder-trust.js  # CELÁ appka: složka s vlastními pluginy, MCP nebo programy se bez souhlasu neotevře a nic nespustí (src/folderTrust.js)
 node test/race-mute.js && node test/race-effort.js    # závod: mlčící modely ven, hotová odpověď nečeká na mlčící, v Max/Code vede ten, kdo úkol nejspíš dokončí dřív (kroky z měření × rychlost)
 node test/race-working.js && node test/race-spare.js   # závod: na vedoucího, který píše velký soubor, se počká (ZDARMA_RACE_WORKING=0 vypne); zbude-li jen mlčící model, zkusí se krátce odložené

@@ -21,7 +21,7 @@ const { createLocalStrata, KEY_ENV } = require('../src/localStrata');
     }
     assert.ok(opts.windowsHide);
     assert.ok(opts.env.APPDATA.startsWith(temp));
-    if (args.includes('--version')) return { stdout: 'Strata Terminal 0.1.85' };
+    if (args.includes('--version')) return { stdout: 'Strata Terminal 0.1.100' };
     if (args.includes('--plan') || args.includes('--yes')) {
       assert.equal(args[args.indexOf('--access') + 1], 'local');
       assert.equal(args[args.indexOf('--api-key-env') + 1], KEY_ENV);

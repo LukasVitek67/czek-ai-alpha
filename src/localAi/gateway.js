@@ -27,7 +27,7 @@ function createGateway(o) {
     const chunks = []; let size = 0, body;
     try { for await (const c of req) { size += c.length; if (size > LIMIT) return oops(res, false, 'request too large', 413); chunks.push(c); } body = JSON.parse(Buffer.concat(chunks)); } catch { return oops(res, false, 'invalid request', 400); }
     const gone = new AbortController(); res.on('close', () => { if (!res.writableFinished) gone.abort(new Error('client closed')); });
-    const stream = body.stream === true, act = (phase, more) => o.onActivity?.({ model: body.model, phase, ...more }); let beat = null;
+    const stream = body.stream === true, asked = body.model, sid = /^[\w-]{4,80}$/.test(req.headers['x-czek-session'] || '') ? req.headers['x-czek-session'] : null, since = Date.now(), act = (phase, more) => o.onActivity?.({ model: asked, phase, sid, since, ...more }); let beat = null;
     // hlavičky hned: OpenCode jinak čekání na načtení modelu bere jako mrtvý server
     if (stream) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); res.write(': czek-ai\n\n'); beat = setInterval(() => { if (!res.writableEnded) res.write(': wait\n\n'); }, o.beatMs || 10000); }
     try {

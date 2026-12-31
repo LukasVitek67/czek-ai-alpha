@@ -15,7 +15,7 @@ const x = (n) => { const d = path.join(base, n); fs.mkdirSync(d, { recursive: tr
 const ud = x('userdata');
 const project = x('projekt');
 // každý start vlastní porty: po taskkill na Windows drží port mrtvá zásuvka
-let CDP = Number(process.env.FAST_CDP_PORT) || 9480;
+let CDP = Number(process.env.FAST_CDP_PORT) || require('./app-replica').ownPort(39480);
 let OC_PORT = Number(process.env.FAST_OC_PORT) || 4480;
 let OC = '';
 const settingsFile = path.join(ud, 'settings.json');

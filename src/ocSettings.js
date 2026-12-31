@@ -506,83 +506,92 @@ function page(T) {
     return row(T.version, state.version, el('div', {}, check, actionWrap, status));
   }
 
-  let localForm;
-  let localPlan;
-  let localStatus;
-  let localLoading = false;
+  // ---- Lokální AI (src/localAi): co je v počítači → doporučený model → jedno tlačítko
+  let lai = null, laiTimer = 0, laiSig = '', laiText = '';
+  let localForm, localPlan, strataMore = false;
+  const gbText = (n) => n < 1 ? Math.round(n * 1000) + ' MB' : (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString(T.title === 'Settings' ? 'en' : 'cs') + ' GB', laiLeft = (s) => s === null ? '' : s < 90 ? tx(`${Math.max(5, Math.round(s / 5) * 5)} s left`, `ještě ${Math.max(5, Math.round(s / 5) * 5)} s`) : tx(`${Math.round(s / 60)} min left`, `ještě ${Math.round(s / 60)} min`);
+  const WHERE = { gpu: tx('on the graphics card', 'na grafice'), split: tx('graphics card and RAM together', 'na grafice a v RAM'), shared: tx('on the graphics in the processor', 'na grafice v procesoru'), cpu: tx('on the processor', 'na procesoru') };
+  const stepText = (j) => j.total && (j.step === 'model' || j.step === 'engine') ? [j.step === 'engine' ? tx('Engine', 'Motor') : tx('Model', 'Model'), `${gbText(j.got / 1e9)} / ${gbText(j.total / 1e9)}`, j.speed > 1e5 ? `${(j.speed / 1e6).toFixed(j.speed > 2e7 ? 0 : 1).replace('.', T.title === 'Settings' ? '.' : ',')} MB/s` : '', j.speed > 1e5 ? laiLeft(j.left) : ''].filter(Boolean).join(' · ')
+    : { check: tx('Checking the download…', 'Kontroluji stažený soubor…'), start: tx('Loading into memory…', 'Načítám do paměti…'), test: tx('Trying a tool call…', 'Zkouším volání nástroje…') }[j.step] || tx('Preparing…', 'Připravuji…');
+  const laiShape = (s) => JSON.stringify([s.error, s.job && [s.job.id, s.job.op, s.job.step === 'model' || s.job.step === 'engine' ? 'load' : s.job.step], s.running, s.model, s.options, s.models?.map((m) => [m.id, m.ready, m.stats?.at]), s.servers, s.strata?.phase, s.strata?.running, s.strata?.installed]);
+  const laiPaint = () => { const j = lai?.job, box = root?.querySelector('[data-lai-job]'); if (!j || !box) return; box.querySelector('span').textContent = stepText(j); const bar = box.querySelector('progress'); if (bar && j.total) { bar.max = j.total; bar.value = j.got; } };
+  async function laiRefresh(arg) {
+    clearTimeout(laiTimer); const r = await ask('localAiStatus', arg); if (!r) return; if (r.error && !r.models) lai = { failed: r.error }; else lai = r;
+    const sig = lai.failed || laiShape(lai); if (section === 'localai' && root) { if (sig !== laiSig) { laiSig = sig; draw(); } laiPaint(); laiTimer = setTimeout(laiRefresh, lai.job ? 700 : 4000); }
+  }
+  const laiDo = async (op, options, engine) => {
+    message = ''; const r = await ask('localAiAction', { op, options, engine }); if (r?.error && !r.models) message = String(r.error); else if (r?.models) lai = r; if (r?.plan) localPlan = r.plan; laiSig = ''; draw(); await laiRefresh(); return r;
+  };
+  const laiButton = (label, op, options, main) => { const b = button(label, () => laiDo(op, options)); if (main) b.setAttribute('data-main-btn', ''); return b; };
+
   function localAiRows() {
-    if (!localStatus && !localLoading) {
-      localLoading = true;
-      ask('localAiStatus').then(result => {
-        localStatus = result || { error: T.failed };
-        localLoading = false;
-        if (section === 'localai') draw();
-      });
-    }
-    const st = localStatus;
-    const desc = el('p', { 'data-lead': '' }, tx(
-      'Run Qwen through Strata on this computer. Choose Local AI in the chat model picker after starting a model.',
-      'Spusť Qwen přes Stratu na tomto počítači. Po spuštění vyber v chatu poskytovatele Lokální AI.'));
-    if (!st) return [desc, el('p', { role: 'status' }, T.loading)];
-    if (st.error) return [desc, el('p', { role: 'alert' }, st.error)];
-    if (!st.supported) return [desc, el('p', {}, tx('The Strata extension is available for Windows x64.', 'Rozšíření Strata je dostupné pro Windows x64.'))];
+    if (!lai) { laiRefresh(); return [el('p', { role: 'status' }, tx('Looking at what is in this computer…', 'Zjišťuji, co je v počítači…'))]; }
+    clearTimeout(laiTimer); laiTimer = setTimeout(laiRefresh, lai.job ? 700 : 4000);
+    const lead = el('p', { 'data-lead': '' }, tx('The model runs right here: no limit, no internet, and nothing from the chat leaves this computer.', 'Model běží přímo tady: bez limitu, bez internetu a z chatu nic neodchází ven.'));
+    if (lai.failed) return [lead, el('p', { role: 'alert' }, lai.failed)];
+    const hw = lai.hw, job = lai.job, out = [lead], gpu = hw.gpus.filter((g) => !g.shared), own = hw.gpus.find((g) => g.shared);
+    const parts = [...gpu.map((g) => `${g.name}, ${gbText(g.gb)}`), ...(own ? [`${own.name} (${tx('uses RAM', 'bere si RAM')})`] : []), `${gbText(hw.ramGb)} RAM`, ...(hw.diskGb === null ? [] : [tx(`${gbText(hw.diskGb)} free`, `${gbText(hw.diskGb)} volno`)])];
+    out.push(row(tx('This computer', 'Tenhle počítač'), parts.join(' · '), button(tx('Look again', 'Znovu zjistit'), () => laiRefresh({ refresh: true }).then(draw))));
+    if (lai.error) out.push(el('p', { 'data-warn': '', role: 'alert' }, T.title === 'Settings' ? lai.error.en : lai.error.message));
+    if (!lai.supported) return [...out, el('p', {}, tx('Local AI runs on Windows and Linux x64.', 'Lokální AI běží na Windows a Linuxu x64.'))];
+
+    const fits = lai.models.filter((m) => m.fit.ok || m.ready), big = lai.models.filter((m) => !m.fit.ok && !m.ready), any = fits.some((m) => m.ready);
+    const modelRow = (m) => {
+      const mine = job?.id === m.id, live = lai.running?.id === m.id, s = m.stats, first = m.id === lai.pick && !any;
+      const about = [m.ready ? null : tx(`${gbText(m.gb)} download`, `${gbText(m.gb)} ke stažení`), mine ? null : live ? WHERE[lai.running.where] : WHERE[m.fit.where], tx(`context ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`, `kontext ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`),
+        s?.tps ? tx(`${Math.round(s.tps)} tokens/s`, `${Math.round(s.tps)} tokenů/s`) : null, s?.tools === false ? tx('struggles with tools, better for chat than for work in files', 'nástroje mu nejdou, hodí se spíš na povídání než na práci v souborech') : null].filter(Boolean).join(' · ');
+      const side = el('div', { 'data-keyline': '' });
+      if (mine) { const box = el('div', { 'data-lai-job': '', role: 'status' }, el('span', {}, stepText(job)), job.total ? el('progress', { max: job.total, value: job.got }) : null); side.append(box, laiButton(tx('Cancel', 'Zrušit'), 'cancel')); }
+      else if (live) side.append(laiButton(tx('Stop', 'Zastavit'), 'stop'));
+      else if (m.ready) side.append(laiButton(tx('Start', 'Spustit'), 'start', { id: m.id }), laiButton(tx('Delete', 'Smazat'), 'remove', { id: m.id }));
+      else side.append(laiButton(tx('Download and start', 'Stáhnout a spustit'), 'get', { id: m.id }, first));
+      if (job && !mine) side.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      const r = row(m.name, about, side); r.setAttribute('data-lai-model', m.id);
+      const mark = live ? tx('running', 'běží') : m.id === lai.pick && !any ? tx('best for this computer', 'nejlepší pro tenhle počítač') : m.ready ? tx('ready', 'připravený') : null; if (mark) r.querySelector('b').append(el('span', { 'data-lai-mark': live ? 'live' : '' }, mark));
+      return r;
+    };
+    out.push(el('h2', {}, tx('Models', 'Modely')));
+    if (any && !job) out.push(el('p', { 'data-lead': '' }, tx('Choose it in the chat, in the model menu under On this computer. It starts by itself when you send a message.', 'V chatu ho vybereš v nabídce modelů pod V tomhle počítači. Spustí se sám, až pošleš zprávu.')));
+    if (!fits.length) out.push(el('p', {}, tx('None of the models that can work with files fits here.', 'Žádný z modelů, které zvládnou práci se soubory, se sem nevejde.')));
+    out.push(...fits.map(modelRow));
+    if (big.length) out.push(el('details', {}, el('summary', {}, tx('Too big for this computer', 'Na tenhle počítač moc velké')), ...big.map((m) => row(m.name, m.fit.why === 'disk' ? tx(`Needs ${m.fit.needGb} GB of free disk space.`, `Chce ${m.fit.needGb} GB volného místa na disku.`) : tx(`Needs ${m.fit.needGb} GB of RAM, or a card with ${Math.ceil(m.gb * 0.65 + 2)} GB.`, `Chce ${m.fit.needGb} GB RAM, nebo kartu s ${Math.ceil(m.gb * 0.65 + 2)} GB.`)))));
+
+    const link = el('input', { type: 'text', placeholder: 'unsloth/Qwen3.5-9B-GGUF:Q4_K_M', 'aria-label': tx('Model from Hugging Face', 'Model z Hugging Face'), spellcheck: 'false' }); link.value = laiText; link.addEventListener('input', () => { laiText = link.value; });
+    const add = async () => { if (!link.value.trim()) return; const r = await laiDo('custom', { text: link.value }); if (r?.added) { laiText = ''; draw(); } }; link.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+    out.push(row(tx('Your own model', 'Vlastní model'), tx('A GGUF file from Hugging Face: author/name:variant, or a link.', 'Soubor GGUF z Hugging Face: autor/název:varianta, nebo odkaz.'), el('div', { 'data-keyline': '' }, link, button(tx('Add', 'Přidat'), add))));
+
+    for (const s of lai.servers) out.push(row(s.name, [tx(`running, ${s.count} models`, `běží, modelů: ${s.count}`), s.id === 'ollama' && !s.on && s.count ? tx('Ollama cuts long prompts; turning it on adds a copy of the settings with a 32K context, the model is not downloaded again', 'Ollama dlouhé zadání uřízne; zapnutím si appka přidá kopii nastavení s kontextem 32K, model se znovu nestahuje') : null, s.id !== 'ollama' && s.short ? tx('context under 32K, the agent needs more: raise it in the program', 'kontext pod 32K, agent potřebuje víc: zvyš ho v programu') : null].filter(Boolean).join(' · '), toggle(tx(`${s.name} in the chat`, `${s.name} v chatu`), s.on, (on) => laiDo('server', { id: s.id, on }))));
+    if (!lai.servers.length) out.push(row('Ollama, LM Studio', tx('When one of them runs, its models show up here.', 'Když některý běží, jeho modely se objeví tady.')));
+
+    const pick = (key, title, desc, values) => { const sel = el('select', { 'aria-label': title }, ...values.map(([v, n]) => el('option', { value: String(v) }, n))), now = lai.options[key] ?? values[0][0]; sel.value = String(now); sel.disabled = !!job; sel.addEventListener('change', () => { const v = values.find(([x]) => String(x) === sel.value)[0]; laiDo('options', { [key]: v }); }); return row(title, desc, sel); };
+    out.push(el('h2', {}, tx('Options', 'Možnosti')),
+      pick('context', tx('Context', 'Kontext'), tx('How much of the project the model sees at once. Longer takes more memory.', 'Kolik z projektu model vidí najednou. Delší bere víc paměti.'), [[0, tx('Automatic', 'Automaticky')], ...lai.contexts.map((n) => [n, `${n / 1024}K`])]),
+      pick('think', tx('Thinking', 'Přemýšlení'), tx('Shorter is faster on a weak computer.', 'Na slabším počítači zrychlí odpovědi kratší.'), [['full', tx('Full', 'Celé')], ['short', tx('Short', 'Krátké')], ['off', tx('Off', 'Vypnuté')]]),
+      pick('device', tx('Runs on', 'Počítá'), '', [['auto', tx('Graphics when possible', 'Grafika, když to jde')], ['cpu', tx('Processor only', 'Jen procesor')]]),
+      pick('idle', tx('Free the memory', 'Uvolnit paměť'), tx('The next message loads the model again.', 'Další zpráva model zase načte.'), [[300, tx('After 5 minutes', 'Po 5 minutách')], [1800, tx('After 30 minutes', 'Po 30 minutách')], [7200, tx('After 2 hours', 'Po 2 hodinách')], [0, tx('Never', 'Nikdy')]]),
+      row(tx('Files', 'Soubory'), tx('Models, engine and saved prompts.', 'Modely, motor a uložené začátky chatů.'), button(tx('Open folder', 'Otevřít složku'), () => ask('localAiAction', { op: 'reveal' }))));
+    if (lai.strata?.supported && (lai.strata.installed || gpu.length)) out.push(...strataRows(lai.strata));
+    return out;
+  }
+
+  // Strata: druhý motor pro velké modely na silných kartách
+  function strataRows(st) {
     localForm ||= { ...st.options };
-    const status = el('p', { role: 'status' });
-    const run = async (op) => {
-      const initial = localStatus;
-      localStatus = { ...localStatus, phase: op };
-      draw();
-      const result = await ask('localAiAction', { op, options: localForm });
-      localStatus = result?.error ? { ...initial, phase: null } : result;
-      if (result?.plan) localPlan = result.plan;
-      if (result?.error) message = T.failed + result.error;
-      else if (result?.restartRequired) message = tx('The local model is running. Refresh the model list after the active chat finishes.', 'Lokální model běží. Po skončení aktivního chatu obnov seznam modelů.');
-      else message = '';
-      if (section === 'localai') draw();
-    };
-    const pending = { install: tx('Installing Strata…', 'Instaluji Stratu…'), plan: tx('Checking hardware…', 'Zkouším hardware…'),
-      start: tx('Preparing the model. The first download can take a while.', 'Připravuji model. První stahování může chvíli trvat.'), stop: tx('Stopping Strata…', 'Zastavuji Stratu…') };
-    status.textContent = pending[st.phase] || (st.running ? tx('Model running', 'Model běží') : st.installed ? tx('Strata installed', 'Strata je nainstalovaná') : tx('64 MB download', 'Stažení 64 MB'));
-    const action = (label, op, disabled = !!st.phase) => {
-      const b = button(label, () => run(op));
-      b.disabled = disabled;
-      return b;
-    };
-    const controls = el('div', { 'data-keyline': '' }, status);
-    if (!st.installed) {
-      controls.append(action(tx('Install extension', 'Nainstalovat rozšíření'), 'install'));
-      return [desc, row('Strata', tx('Background runtime', 'Služba na pozadí'), controls)];
-    }
-
-    const setting = (key, title, values) => {
-      const sel = el('select', { 'aria-label': title }, ...values.map(([value, name]) => el('option', { value }, name)));
-      sel.value = String(localForm[key]);
-      sel.disabled = !!st.phase || st.running;
-      sel.addEventListener('change', () => {
-        localForm[key] = sel.value;
-        if (key === 'family') localForm.build = st.builds[sel.value][0];
-        localPlan = null;
-        draw();
-      });
-      return row(title, '', sel);
-    };
-    const choices = values => values.map(v => [v, String(v)]);
-    if (st.running) controls.append(action(tx('Stop model', 'Zastavit model'), 'stop'));
-    else {
-      controls.append(action(tx('Check hardware and size', 'Ověřit hardware a velikost'), 'plan'));
-      if (localPlan && !localPlan.blocked) controls.append(action(tx('Download and start', 'Stáhnout a spustit'), 'start'));
-    }
-
-    return [desc, row('Strata', st.model || `Control ${st.version}`, controls),
-      ...(localPlan ? [el('p', { role: 'status' }, localPlan.estimated), ...localPlan.warnings.map(text => el('p', { 'data-warn': '' }, text))] : []),
-      setting('family', tx('Model family', 'Rodina modelu'), [['qwen4-35b-a3b', 'Qwen4-35B-A3B'], ['qwen36', 'Qwen3.6-35B-A3B']]),
-      setting('build', tx('Model build', 'Varianta modelu'), choices(st.builds[localForm.family])),
-      setting('context', tx('Context length', 'Délka kontextu'), [4096, 8192, 16384, 32768, 65536, 131072].map(n => [n, `${n / 1024}K`])),
-      setting('parallel', tx('Parallel requests', 'Souběžné požadavky'), choices([1, 2, 4, 8])),
-      setting('vision', tx('Image input', 'Vstup obrázků'), [['off', tx('Off', 'Vypnuto')], ['gpu', 'GPU'], ['cpu', 'CPU']]),
-      setting('kv', tx('Context cache format', 'Formát mezipaměti kontextu'), choices(['int8', 'q4_0'])),
-      setting('tune', tx('Hardware tuning', 'Ladění výkonu'), [['skip', tx('Default', 'Výchozí')], ['quick', tx('Quick', 'Rychlé')], ['thorough', tx('Thorough', 'Důkladné')]]),
-    ];
+    const pending = { install: tx('Installing Strata…', 'Instaluji Stratu…'), plan: tx('Checking hardware…', 'Zkouším hardware…'), start: tx('Preparing the model. The first download can take a while.', 'Připravuji model. První stahování může chvíli trvat.'), stop: tx('Stopping Strata…', 'Zastavuji Stratu…') };
+    const status = el('p', { role: 'status' }, pending[st.phase] || (st.running ? tx('Model running', 'Model běží') : st.installed ? tx('Installed', 'Nainstalovaná') : tx('64 MB download', 'Stažení 64 MB'))), controls = el('div', { 'data-keyline': '' }, status);
+    const action = (label, op) => { const b = button(label, () => { const p = laiDo(op, localForm, 'strata'); setTimeout(laiRefresh, 300); return p; }); b.disabled = !!st.phase; return b; };
+    const setting = (key, title, values) => { const sel = el('select', { 'aria-label': title }, ...values.map(([value, name]) => el('option', { value }, name))); sel.value = String(localForm[key]); sel.disabled = !!st.phase || st.running; sel.addEventListener('change', () => { localForm[key] = sel.value; if (key === 'family') localForm.build = st.builds[sel.value][0]; localPlan = null; draw(); }); return row(title, '', sel); };
+    const choices = (values) => values.map((v) => [v, String(v)]);
+    if (!st.installed || st.update) controls.append(action(st.update ? tx('Update', 'Aktualizovat') : tx('Install', 'Nainstalovat'), 'install'));
+    if (st.running) controls.append(action(tx('Stop', 'Zastavit'), 'stop'));
+    else if (st.installed) { controls.append(action(tx('Check hardware and size', 'Ověřit hardware a velikost'), 'plan')); if (localPlan && !localPlan.blocked) controls.append(action(tx('Download and start', 'Stáhnout a spustit'), 'start')); }
+    const box = el('details', {}, el('summary', {}, tx('Strata, another engine for large models', 'Strata, jiný motor pro velké modely')), row('Strata', st.model || `Control ${st.version}`, controls),
+      ...(localPlan ? [el('p', { role: 'status' }, localPlan.estimated), ...localPlan.warnings.map((text) => el('p', { 'data-warn': '' }, text))] : []),
+      ...(st.installed ? [setting('family', tx('Model family', 'Rodina modelu'), [['qwen4-35b-a3b', 'Qwen4-35B-A3B'], ['qwen36', 'Qwen3.6-35B-A3B']]), setting('build', tx('Model build', 'Varianta modelu'), choices(st.builds[localForm.family])),
+        setting('context', tx('Context length', 'Délka kontextu'), [4096, 8192, 16384, 32768, 65536, 131072].map((n) => [n, `${n / 1024}K`])), setting('parallel', tx('Parallel requests', 'Souběžné požadavky'), choices([1, 2, 4, 8])),
+        setting('vision', tx('Image input', 'Vstup obrázků'), [['off', tx('Off', 'Vypnuto')], ['gpu', 'GPU'], ['cpu', 'CPU']]), setting('kv', tx('Context cache format', 'Formát mezipaměti kontextu'), choices(['int8', 'q4_0'])),
+        setting('tune', tx('Hardware tuning', 'Ladění výkonu'), [['skip', tx('Default', 'Výchozí')], ['quick', tx('Quick', 'Rychlé')], ['thorough', tx('Thorough', 'Důkladné')]])] : []));
+    box.open = strataMore || st.running || !!st.phase; box.addEventListener('toggle', () => { strataMore = box.open; }); return [box];
   }
 
   const sections = {
@@ -715,7 +724,7 @@ function page(T) {
   function close() {
     if (root) { ask('settingsOpen', false); document.documentElement.removeAttribute('data-czek-over'); }
     root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; agents = null; clearTimeout(agTimer); agTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0; tierData = null; tierKey = ''; clearTimeout(tierTimer); tierTimer = 0;
-    clearTimeout(polling); polling = 0;
+    clearTimeout(polling); polling = 0; clearTimeout(laiTimer); lai = null; laiSig = '';
     document.querySelector('form [contenteditable=true]')?.focus();
   }
 
@@ -728,7 +737,7 @@ function page(T) {
       const nav = el('nav', { 'data-nav': '' }, back, el('strong', {}, T.title));
       for (const id of Object.keys(sections)) {
         const b = el('button', { type: 'button', 'data-section': id }, T[id]);
-        b.addEventListener('click', () => { section = id; message = ''; if (id === 'localai' && !localStatus?.phase) localStatus = null; draw(); root.querySelector('[data-main]').scrollTop = 0; });
+        b.addEventListener('click', () => { section = id; message = ''; if (id === 'localai') lai = null; draw(); root.querySelector('[data-main]').scrollTop = 0; });
         nav.append(b);
       }
       root = el('div', { 'data-czek-settings': '', role: 'dialog', 'aria-label': T.title }, nav, el('main', { 'data-main': '' }));
@@ -806,6 +815,16 @@ body > [data-czek-br] { z-index: var(--czek-br-z, 44); }
 [data-czek-settings] [data-agent] > [data-keyline] { flex: 0 0 auto; flex-wrap: wrap; }
 [data-czek-settings] [data-agent] code { font-size: 12px; }
 [data-czek-settings] [data-foot] { margin-top: 16px; }
+[data-czek-settings] [data-lai-mark] { margin-left: 10px; color: var(--text-weak); font-size: 12px; font-weight: 400; }
+[data-czek-settings] [data-lai-mark="live"]::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--icon-success-base, #5fae6e); }
+[data-czek-settings] [data-lai-model] > [data-keyline] { flex: 0 0 auto; align-items: center; }
+[data-czek-settings] [data-lai-job] { display: grid; gap: 6px; width: 290px; font-size: 13px; color: var(--text-base); font-variant-numeric: tabular-nums; }
+[data-czek-settings] [data-lai-job] progress { width: 100%; height: 4px; appearance: none; border: 0; border-radius: 2px; overflow: hidden; background: var(--v2-border-border-muted); }
+[data-czek-settings] [data-lai-job] progress::-webkit-progress-bar { background: var(--v2-border-border-muted); }
+[data-czek-settings] [data-lai-job] progress::-webkit-progress-value { background: var(--czek-accent); }
+[data-czek-settings] [data-btn][data-main-btn] { border-color: var(--czek-accent); background: var(--czek-accent); color: var(--czek-on-accent, #1b1c1e); }
+[data-czek-settings] [data-btn][data-main-btn]:hover { background: var(--czek-accent); filter: brightness(1.06); }
+[data-czek-settings] main details > summary { padding: 14px 0; cursor: pointer; color: var(--text-base); font-size: 13px; }
 [data-czek-settings] [data-fail] { color: var(--text-strong); }
 [data-czek-settings] [data-more] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--text-strong); }
 [data-czek-settings] [data-more] [data-btn] { height: 26px; padding: 0; border: 0; border-radius: 3px; color: var(--text-base); text-decoration: underline; text-decoration-color: var(--v2-border-border-base); text-underline-offset: 3px; }

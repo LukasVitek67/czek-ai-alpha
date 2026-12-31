@@ -10,7 +10,7 @@ const cdp = require('./app-cdp');
 // nová (rozepsaná) relace: rozvržení s taby /new-session, klasické (chaty vlevo, výchozí) /<složka>/session bez id
 const isNewPath = (p) => p.includes('new-session') || /^\/[\w-]+\/session\/?$/.test(p);
 
-const CDP = Number(process.env.PRESETS_CDP_PORT) || 9365;
+const CDP = Number(process.env.PRESETS_CDP_PORT) || require('./app-replica').ownPort(39365);
 const OC_PORT = Number(process.env.PRESETS_OC_PORT) || 4451;
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

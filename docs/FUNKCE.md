@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.151, 2026-12-31 00:07.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.152, 2026-12-31 02:00.
 
 **232 funkcí:** ok 169, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -183,7 +183,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | G3 | Kimi na webu | omezeně | 2/2 testů; chybějící přihlášení pozná za 8 s (dřív 131 s čekání); odpověď vyžaduje účet uživatele | 2026-12-30 18:37 |
 | G4 | Fronta, přihlášení a vyzkoušení služeb | ok | 3/3 testů | 2026-12-30 20:15 |
 | G5 | Nástroj web_ai pro agenta a web AI v závodě modelů | ok | 3/3 testů | 2026-12-30 20:15 |
-| G6 | Brainstorm: silný model poradí slabšímu | ok | 3/3 testů | 2026-12-30 19:44 |
+| G6 | Brainstorm: silný model poradí slabšímu | ok | 3/3 testů | 2026-12-31 01:58 |
 
 ## H. Modely: tiery, závod a směrování
 
@@ -233,7 +233,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I12 | css_find, css_inspect, css_conditions | ok | 3/3 testů | 2026-12-30 18:45 |
 | I13 | browser: prohlížeč agenta | ok | 7/7 testů | 2026-12-30 22:49 |
 | I14 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2026-12-30 18:56 |
-| I15 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-30 18:56 |
+| I15 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-31 01:57 |
 | I16 | Náhled webu pro telefon, tablet a počítač, otočení a výběr prvku do zprávy | ok | 2/2 testů | 2026-12-30 19:56 |
 | I17 | design: plátno FigCraft | ok | 9/9 testů | 2026-12-30 19:56 |
 | I18 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2026-12-30 18:56 |
@@ -245,19 +245,19 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| J1 | Hotový web se sám otevře a proklikne | ok | 3/3 testů | 2026-12-30 18:56 |
+| J1 | Hotový web se sám otevře a proklikne | ok | 4/4 testů | 2026-12-31 01:57 |
 | J2 | Kontrola po úpravě: překlad a chyby hned | ok | 2/2 testů | 2026-12-30 18:56 |
-| J3 | Na konci porovnání se zadáním a s testy | ok | 6/6 testů | 2026-12-30 18:57 |
-| J4 | Smyčky: opakování téhož se zastaví | ok | 9/9 testů | 2026-12-30 20:15 |
-| J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2026-12-30 19:00 |
+| J3 | Na konci porovnání se zadáním a s testy | ok | 7/7 testů | 2026-12-31 02:00 |
+| J4 | Smyčky: opakování téhož se zastaví | ok | 9/9 testů | 2026-12-31 01:59 |
+| J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2026-12-31 01:59 |
 | J6 | Zástupný kód místo práce | ok | 1/1 testů | 2026-12-30 18:47 |
 | J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2026-12-30 18:47 |
 | J8 | Oprava špatných parametrů a nepovedených úprav | ok | 5/5 testů | 2026-12-30 18:59 |
 | J9 | Zápis naslepo přes cizí soubor | ok | 1/1 testů | 2026-12-30 18:47 |
 | J10 | Ochrana před velkým mazáním | ok | 1/1 testů | 2026-12-30 18:47 |
 | J11 | Ochrana před ukončením všech programů | ok | 1/1 testů | 2026-12-30 18:47 |
-| J12 | Zbytečná otázka „mám začít?“ | ok | 1/1 testů | 2026-12-30 18:47 |
-| J13 | Přání, které má platit celý chat, a stížnosti | ok | 2/2 testů | 2026-12-30 19:00 |
+| J12 | Zbytečná otázka „mám začít?“ | ok | 1/1 testů | 2026-12-31 01:55 |
+| J13 | Přání, které má platit celý chat, a stížnosti | ok | 2/2 testů | 2026-12-31 01:57 |
 | J14 | Zkrácení dlouhých výstupů a menší dotaz | ok | 7/7 testů | 2026-12-30 19:00 |
 | J15 | Správný rok v patičce webu | ok | 1/1 testů | 2026-12-30 18:47 |
 | J16 | Vzájemná kontrola druhým agentem | ok | 1/1 testů | 2026-12-30 19:00 |

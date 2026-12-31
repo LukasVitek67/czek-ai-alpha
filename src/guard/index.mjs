@@ -28,7 +28,8 @@ import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
 import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
-import { reviewDue, reviewText, specFiles } from './review.mjs';
+import { reviewDue, reviewText, specFiles, projectRules, untouched } from './review.mjs';
+import { contractGaps, contractText } from './contract.mjs';
 import { isAction, isRisky } from './ask.mjs';
 import { isCode, testRun } from './testrun.mjs';
 import { shapeShell, editResult } from './shape.mjs';
@@ -125,6 +126,16 @@ export const CzekGuard = async (ctx, options) => {
     const d = desk && tools.browser ? files.reverse().map((f) => desktopRoot(path.resolve(ctx?.directory || process.cwd(), f))).find(Boolean) : null;
     return complaintNote({ claim: claim.slice(-300), earlier, look: !!tools.look, browser: !!tools.browser, app: d ? appArg(ctx?.directory, d.root) : '' });
   };
+  // obsah souborů webu před první úpravou v zadání (webcheck.mjs: nehlásit, co na stránce bylo už dřív)
+  const keepBefore = (w, tool, args) => {
+    if (!w?.before || w.before.size > 60 || !/^(?:write|edit|multiedit|apply_patch|patch)$/.test(tool)) return;
+    const files = [args?.filePath, ...(Array.isArray(args?.edits) ? args.edits.map((e) => e?.filePath) : []), ...[...String(args?.patchText || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => m[1].trim())];
+    for (const f of files) {
+      if (typeof f !== 'string' || !/\.(?:html?|css|[cm]?js)$/i.test(f)) continue;
+      const p = path.resolve(ctx?.directory || process.cwd(), f); if (w.before.has(p)) continue;
+      try { w.before.set(p, fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null); } catch {}
+    }
+  };
   const webTurn = new Map(); // sessionID → { at, text, rounds, last, running } od poslední zprávy uživatele
   const finishWeb = async (id, la) => {
     const w = webTurn.get(id);
@@ -133,7 +144,7 @@ export const CzekGuard = async (ctx, options) => {
     try {
       const info = await ctx.client?.session?.get?.({ path: { id } }).catch(() => null);
       if (info?.data?.parentID) return; // podagent: kontroluje se až hlavní relace
-      const r = await webCheck(info?.data?.directory || ctx.directory, w.at, { userText: w.text });
+      const r = await webCheck(info?.data?.directory || ctx.directory, w.at, { userText: w.text, before: /^(?:web|bugfix)$/.test(taskKind(w.text)?.id || '') || repeatedComplaint(w.text) ? null : w.before }); // stížnost na stránku: hlásit i staré chyby
       if (!r || webTurn.get(id) !== w) return; // nic k ověření, nebo uživatel mezitím napsal
       const bad = r.pages.filter((p) => p.problems.length);
       const sig = JSON.stringify(bad);
@@ -142,7 +153,7 @@ export const CzekGuard = async (ctx, options) => {
       if (!bad.length) { oneFile(); return; }
       if (sig === w.last) { oneFile(); glog('webcheck-stop', `relace ${id}: stejné chyby i po opravě → dál nevyzývám`, { session: id }); return; }
       w.last = sig; w.rounds++;
-      const text = webText(r.pages, w.rounds); skipReview(id); // opravy podle téhle kontroly už další kontrolu nespustí
+      const text = webText(r.pages, w.rounds, w.text); skipReview(id); // opravy podle téhle kontroly už další kontrolu nespustí
       remember(id, text);
       await sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], ...(la.providerID && la.modelID ? { model: { providerID: la.providerID, modelID: la.modelID } } : {}), ...(la.agent ? { agent: la.agent } : {}) } });
     } catch (e) { glog('webcheck-error', `kontrola webu relace ${id} selhala: ${e?.message || e}`, { session: id }); } finally { w.running = false; }
@@ -286,7 +297,8 @@ export const CzekGuard = async (ctx, options) => {
   const PROMISED_TEXT = 'You answered as if the task was done (or showed code in the chat), but you did not call any tool, so nothing was created or changed in the project. Do the task now with your tools: write/edit the files and run what is needed. If you truly need something from the user first, ask one concrete question.';
   const ANNOUNCED_TEXT = 'You announced the next step but ended your reply without calling a tool, so the task stopped unfinished. Do that step now with your tools and keep going until everything the user asked for exists and is checked.';
   // zadání, u kterého se má model nejdřív zeptat nebo jen navrhnout → otázku „můžu začít?“ nechat na uživateli
-  const WANTS_PLAN = /(?<!\p{L})(?:pl[aá]n(?!et)|nejd[rř][ií]v|nejprve|zeptej|ptej se|po[cč]kej|schv[aá]l|odsouhlas|jen navrhni|zat[ií]m ne)|brainstorm|\bplan\b|\bask me\b|before you|\bwait\b|don'?t (?:start|implement|code)|\bproposal\b|\bapprov/iu;
+  // „udělej přehled z plánu“ / „podle docs/PLAN.md“ je práce podle hotového plánu, ne přání jen plánovat (31. 12. 2026: kontrola proti zadání se kvůli tomu přeskočila)
+  const WANTS_PLAN = /(?<!\p{L})(?:(?<!(?:^|[^\p{L}])(?:z|ze|podle|dle|v|ve|do|the|from|per|this)\s(?:toho\s|na[sš]eho\s|dom?luven[eé]ho\s)?)pl[aá]n(?!et|\.\w)|nejd[rř][ií]v|nejprve|zeptej|ptej se|po[cč]kej|schv[aá]l|odsouhlas|jen navrhni|zat[ií]m ne)|brainstorm|(?<!(?:the|from|per|this|docs?[\\/])\s?)\bplan\b(?!\.\w)|\bask me\b|before you|\bwait\b|don'?t (?:start|implement|code)|\bproposal\b|\bapprov/iu;
   const WRITES = /^(?:write|edit|multiedit|apply_patch|patch|site_start|game_start|clone_site|design)$/;
   const askOf = new Map(); // sessionID → { action: zadání uživatele je úkol, tool: v tomto kole proběhl nástroj, wrote: něco už změnil, plan, sent }
   // IT 17 (nález IT 16 / běh 0715): zprávy, které guard sám odeslal (autoContinue). OpenCode je zpracuje
@@ -332,18 +344,37 @@ export const CzekGuard = async (ctx, options) => {
   const extrasAdopted = new Map(); // sessionID → přidané presety z rozepsaného chatu (pending)
   const extrasSeen = new Map(); // sessionID → naposledy zalogovaná kombinace
   // Kontrola proti zadání (review.mjs): jednou na zadání, ne u podagenta (jeho výsledek posoudí nadřízená relace)
+  const okTests = new Map(); // „relace|příkaz“ → kolik testů v tomhle chatu už prošlo
   const REVIEW = opts.review !== false && process.env.CZEK_FINISH_REVIEW !== '0';
   const skipReview = (id) => { const a = askOf.get(id); if (a && !a.reviewed) a.reviewed = { writes: a.writes?.size || 0, calls: a.calls?.size || 0 }; };
   const finishReview = async (id, la, ask, see) => {
     if (!la?.providerID || !la.modelID) return false;
     const request = webTurn.get(id)?.text || userSaid.get(id) || '';
     let info = null; try { const s = await ctx?.client?.session?.get({ path: { id } }); info = s?.data ?? s; } catch {}
-    if (!request || info?.parentID || askOf.get(id) !== ask || ask.reviewed) return false; // mezitím přišla nová zpráva
+    if (!request || info?.parentID || askOf.get(id) !== ask || (ask.reviewed && !reviewDue(ask))) return false; // mezitím přišla nová zpráva
+    if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const files = specFiles(request, info?.directory || ctx?.directory), text = reviewText({ request, files, see, test: ask.test });
+    const dir = info?.directory || ctx?.directory, files = specFiles(request, dir), gaps = contractGaps(request, dir, files), rules = dir ? projectRules(dir) : null, missed = untouched(dir, rules, webTurn.get(id)?.at ?? 0), text = reviewText({ request, files, see, test: ask.test, gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
     glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
     setTimeout(() => { sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], model: { providerID: la.providerID, modelID: la.modelID }, ...(la.agent ? { agent: la.agent } : {}) } }).catch((e) => glog('continue-error', `kontrola relace ${id} selhala: ${e?.message || e}`, { session: id })); }, 300);
+    return true;
+  };
+  // malá úprava kontrolu nedostane, ale když domluvy projektu chtějí ke každé změně test nebo řádek do CHANGELOG a nic takového nevzniklo, ano
+  const ruleDue = (id, ask) => { const w = webTurn.get(id); if (!w || !ctx?.directory || !ask?.action || !ask.code || ask.plan || ask.reviewed) return false; try { return untouched(ctx.directory, projectRules(ctx.directory), w.at).length > 0; } catch { return false; } };
+  // Domluvené názvy z dokumentu, které v kódu pořád nejsou (contract.mjs): jednou za zadání, i po kontrole proti zadání
+  const finishContract = async (id, la, ask) => {
+    if (!REVIEW || !ask?.action || !ask.wrote || ask.contractSent || !la?.providerID || !la.modelID) return false;
+    const request = webTurn.get(id)?.text || userSaid.get(id) || '';
+    let info = null; try { const s = await ctx?.client?.session?.get({ path: { id } }); info = s?.data ?? s; } catch {}
+    const dir = info?.directory || ctx?.directory, gaps = request && !info?.parentID ? contractGaps(request, dir, specFiles(request, dir)) : [];
+    if (!gaps.length || askOf.get(id) !== ask) return false;
+    ask.contractSent = true; skipReview(id);
+    const text = contractText(gaps, request);
+    glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')} → výzva`, { session: id, gaps });
+    remember(id, text);
+    await sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], model: { providerID: la.providerID, modelID: la.modelID }, ...(la.agent ? { agent: la.agent } : {}) } });
     return true;
   };
   const autoContinue = (id, la, why = 'length') => {
@@ -613,7 +644,7 @@ export const CzekGuard = async (ctx, options) => {
         if (said && !ownText && !said.startsWith(LOOP_PREFIX)) {
           const previous = continuing ? webTurn.get(input.sessionID) : null;
           if (!continuing) desk?.turn.start(input.sessionID);
-          webTurn.set(input.sessionID, { at: previous?.at ?? Date.now() - 1500, text: previous?.text ?? said, rounds: 0, last: '', running: false });
+          webTurn.set(input.sessionID, { at: previous?.at ?? Date.now() - 1500, text: previous?.text ?? said, rounds: 0, last: '', running: false, before: previous?.before ?? new Map() });
           if (webTurn.size > 200) webTurn.delete(webTurn.keys().next().value);
         }
         if (askOf.size > 200) askOf.delete(askOf.keys().next().value);
@@ -794,6 +825,7 @@ export const CzekGuard = async (ctx, options) => {
       gate.used(input?.sessionID, input?.tool);
       await snaps?.before(input.sessionID, input.tool);
       const fixed = fixArgs(input.tool, output?.args);
+      keepBefore(webTurn.get(input.sessionID), input.tool, output?.args);
       if (many) { stepCalls.set(input.sessionID, (stepCalls.get(input.sessionID) || 0) + 1); if (stepCalls.size > 200) stepCalls.delete(stepCalls.keys().next().value); }
       if (fixed.length) glog('args', `relace ${input.sessionID}: ${input.tool} – opravené argumenty: ${fixed.join(', ')}`, { session: input.sessionID, tool: input.tool, fixed });
       if (lastModel.get(input.sessionID)?.providerID === 'czek-local' && ['task', 'web_ai'].includes(input.tool)) {
@@ -1124,9 +1156,9 @@ export const CzekGuard = async (ctx, options) => {
               // okno desktopové appky změněné a neprohlédnuté → jednou za zprávu uživatele výzva; jinak vyzkoušet stránku
               const see = desk && tools.browser ? desk.turn.due(id, ctx?.directory) : '';
               if (ask?.reviewed) glog('review-result', `relace ${id}: po kontrole proti zadání ${(ask.writes?.size || 0) - ask.reviewed.writes} úprav`, { session: id, writes: (ask.writes?.size || 0) - ask.reviewed.writes, calls: (ask.calls?.size || 0) - ask.reviewed.calls });
-              const review = text != null && REVIEW && reviewDue(ask);
-              if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishWeb(id, la); } });
-              else if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishWeb(id, la);
+              const review = text != null && REVIEW && (reviewDue(ask) || ruleDue(id, ask)), finishRest = () => finishContract(id, la, ask).catch(() => false).then((sent) => { if (!sent) finishWeb(id, la); });
+              if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest(); } });
+              else if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest();
             }
           }
           // Falešné přetečení (IT 12): kompresi guard podstoupil, ale syntetickou zprávu „media attachments“
@@ -1186,7 +1218,8 @@ export const CzekGuard = async (ctx, options) => {
       if (p?.sessionID && p.messageID && (p.type === 'text' || p.type === 'reasoning' || p.type === 'tool')) {
         let rec = partsOf.get(p.sessionID);
         if (!rec || rec.messageID !== p.messageID) { rec = { messageID: p.messageID, texts: new Map(), tool: false }; partsOf.set(p.sessionID, rec); }
-        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (isCode(p.state.input?.filePath)) a.test = null; } else if (p.tool === 'bash') { const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) a.test = t; } } } }
+        // „od února stojí víkend 320“ není rozkaz, ale model kvůli tomu mění kód → je to úkol
+        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { a.test = t; if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
         else if (typeof p.text === 'string') rec.texts.set(p.id, p.text.slice(p.type === 'text' ? -300000 : -4000));
         if (partsOf.size > 200) partsOf.delete(partsOf.keys().next().value);
       }

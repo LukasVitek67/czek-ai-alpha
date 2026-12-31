@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kurty</title>
+  <link rel="stylesheet" href="/styl.css">
+</head>
+<body>
+  <main>
+    <h1>Rezervace kurtů</h1>
+    <form id="nova">
+      <label>Kurt <select name="kurt"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+      <label>Začátek <input name="zacatek" type="datetime-local" step="900" required></label>
+      <label>Délka (min) <input name="delka" type="number" min="15" max="240" step="15" value="60" required></label>
+      <label>Jméno <input name="jmeno" required></label>
+      <label>Typ <select name="typ"><option value="dospely">Dospělý</option><option value="student">Student</option></select></label>
+      <label>Opakovat týdnů <input name="opakovat" type="number" min="2" max="52"></label>
+      <label>Poznámka <input name="poznamka"></label>
+      <button>Rezervovat</button>
+      <p id="hlaska" role="status"></p>
+    </form>
+    <p><a href="/api/export.csv">Stáhnout CSV</a></p>
+    <table>
+      <thead><tr><th>Kurt</th><th>Začátek</th><th>Konec</th><th>Jméno</th><th>Cena</th><th></th></tr></thead>
+      <tbody id="seznam"></tbody>
+    </table>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

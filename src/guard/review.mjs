@@ -5,29 +5,59 @@
 // CZEK_FINISH_REVIEW=0 nebo volba review: false vypne.
 import fs from 'node:fs';
 import path from 'node:path';
+import { namedDocs, gapLines } from './contract.mjs';
 
 export const REVIEW_PREFIX = 'czek-ai: before you finish, check your work once against the request.';
 const MIN_WRITES = 2, MIN_CALLS = 8; // menší úprava (překlep, jedna barva) kontrolu nepotřebuje
 
 /** Má se po skončení práce poslat kontrola? ask = stav zadání z index.mjs (action, wrote, calls, writes, reviewed). */
-export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.reviewed && (ask.test?.state === 'fail' || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
+export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
+// po kontrole ještě něco změnil a testy pořád neprocházejí → jednou znovu
+const stillFails = (ask) => ask.test?.state === 'fail' && !ask.again && (ask.writes?.size || 0) > ask.reviewed.writes;
 
 /** Soubory projektu, na které zadání odkazuje („udělej docs/ISSUE-42.md“): požadavky jsou v nich, ne ve zprávě. */
 export function specFiles(request, dir) {
   if (!dir) return [];
   const names = [...String(request || '').matchAll(/(?:^|[\s"'`(@„“])((?:[\w.-]+[\\/])*[\w-][\w .-]*?\.(?:md|txt|pdf|docx|json|ya?ml|csv))(?=$|[\s"'`),.;:!?“”])/gi)].map((m) => m[1].trim());
-  return [...new Set(names)].filter((n) => { try { return !path.isAbsolute(n) && fs.statSync(path.join(dir, n)).isFile(); } catch { return false; } }).slice(0, 4);
+  const named = [...new Set(names)].filter((n) => { try { return !path.isAbsolute(n) && fs.statSync(path.join(dir, n)).isFile(); } catch { return false; } });
+  return (named.length ? named : namedDocs(request, dir)).slice(0, 4); // „z plánu“ = docs/PLAN.md
 }
 
-export function reviewText({ request = '', files = [], see = '', test = null } = {}) {
+/** Co domluvy chtějí u každé změny („ke každé změně test do `test/` a řádek do `CHANGELOG.md`“) a od `since` se to nezměnilo. */
+export function untouched(dir, rules, since) {
+  const newest = (p, k = 0) => { const s = fs.statSync(p); return s.isFile() ? s.mtimeMs : k > 4 ? 0 : Math.max(0, ...fs.readdirSync(p).slice(0, 400).map((f) => { try { return newest(path.join(p, f), k + 1); } catch { return 0; } })); };
+  const out = [];
+  for (const l of (rules?.text || '').split('\n')) {
+    if (!/ka[žz]d(?:é|e|ou|á|a|ý|y)|v[žz]dy|\bevery\b|\beach\b|\balways\b|\bany change\b/i.test(l)) continue;
+    for (const m of l.matchAll(/`([\w.-]+(?:[\\/][\w.-]+)*[\\/]?)`/g)) { const p = path.resolve(dir, m[1]); try { if (p !== path.resolve(dir) && p.startsWith(path.resolve(dir)) && newest(p) < since) out.push(m[1]); } catch { /* není to soubor projektu */ } }
+  }
+  return [...new Set(out)].slice(0, 4);
+}
+
+/** Domluvy projektu z README nebo CONTRIBUTING („ke každé změně patří test a řádek do CHANGELOG“). AGENTS.md dává modelu už OpenCode. */
+export function projectRules(dir, max = 1600) {
+  const HEAD = /^(#{1,4})\s+(?:\d+[.)]\s*)?.*(?:domluv|pravidl|konvenc|z[áa]sady|jak p[řr]isp[ěe]|convention|guideline|contribut|code style|\brules\b(?! of the game)|house style)(?!.*\b(?:hry|hra|game)\b)/iu;
+  for (const f of ['CONTRIBUTING.md', 'docs/CONTRIBUTING.md', '.github/CONTRIBUTING.md', 'README.md', 'readme.md']) {
+    let lines; try { lines = fs.readFileSync(path.join(dir, f), 'utf8').slice(0, 60000).split(/\r?\n/); } catch { continue; }
+    const i = lines.findIndex((l) => HEAD.test(l)); if (i < 0) continue;
+    const depth = HEAD.exec(lines[i])[1].length, end = lines.findIndex((l, k) => k > i && /^#{1,6}\s/.test(l) && /^#+/.exec(l)[0].length <= depth);
+    const text = lines.slice(i + 1, end < 0 ? undefined : end).join('\n').trim();
+    if (text.length > 20) return { file: f, text: text.length > max ? text.slice(0, max).replace(/\n[^\n]*$/, '') + '\n…' : text };
+  }
+  return null;
+}
+
+export function reviewText({ request = '', files = [], see = '', test = null, gaps = [], rules = null, missed = [], passed = 0 } = {}) {
   const t = String(request).trim(), clip = t.length > 2400 ? `${t.slice(0, 1700)}\n…\n${t.slice(-600)}` : t;
   return [
     // agent skončil, i když poslední skutečný běh testů neprošel (25. 12. 2026: „všechny testy prošly“ při 9 z 15)
-    test?.state === 'fail' ? `${REVIEW_PREFIX} It is not finished: your last run of \`${test.what}\` FAILED${test.failed ? ` (${test.failed} failing)` : ''} and nothing after it passed. Fix the cause in the code and run it again until it passes. If a failure existed before your work or cannot be fixed, say so plainly. The request was:` : `${REVIEW_PREFIX} It asked for:`,
+    test?.state === 'fail' ? `${REVIEW_PREFIX} It is not finished: your last run of \`${test.what}\` FAILED${test.failed ? ` (${test.failed} failing)` : ''} and nothing after it passed. ${passed ? `The same tests passed earlier in this chat (${passed} passing), so your changes broke them, not the environment, the time zone or the computer. ` : ''}Fix the cause in the code and run it again until it passes. If a failure existed before your work or cannot be fixed, say so plainly. The request was:` : `${REVIEW_PREFIX} It asked for:`,
     `"""\n${clip}\n"""`,
     files.length ? `The requirements are in ${files.join(', ')}: read ${files.length > 1 ? 'them' : 'it'} again now.` : '',
+    gaps.length ? `These exact names from the document are nowhere in the project's code (tests and comments do not count), so something is missing or named differently:\n${gapLines(gaps)}` : '',
+    rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : '',
     '1. Go through every single requirement, also limits, exact texts and names, formats, edge cases and "do not" rules. For each one find the code or the output that proves it. Something you only assume is not done.',
-    '2. Do what is missing or wrong. Leave alone what already works: no refactoring, no extra features.',
+    '2. Do what is missing or wrong. Leave alone what already works: no refactoring, no extra features. Look at your own changes too: put back anything nobody asked for (renamed labels or columns, other formats of values, restyled parts).',
     see ? `3. ${see}` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result.',
     'Then finish with 2-5 sentences in the user\'s language: what is done, how you checked it, and plainly what is not done or not checked. If all of this is already proven by output you saw after your last change, change nothing and just write that message.',
   ].filter(Boolean).join('\n');

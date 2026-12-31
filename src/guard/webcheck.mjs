@@ -5,6 +5,7 @@
 // jasnému cíli, konkrétní chyby zpět a omezený počet pokusů.
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openBrowser, findBrowser } from './cdp.mjs';
@@ -85,6 +86,29 @@ export function builtPages(dir, files, since) {
   return found.slice(0, 3);
 }
 
+/** Stránka, kterou posílá vlastní server projektu → kořen jejích souborů, jinak null. Otevřená z disku by hlásila chyby, které nejsou:
+ *  31. 12. 2026 kvůli nim agent v projektu se server.js přepsal cesty /styl.css, skript i styly, o které nikdo nestál. */
+export function serverRoot(dir, file) {
+  const html = read(file), at = path.dirname(file);
+  const abs = [...html.matchAll(/<(?:link|script|img|source)\b[^>]*?\s(?:href|src)\s*=\s*["']?\/(?!\/)([^"'\s>?#]+)/gi)].map((m) => m[1]);
+  let root = null;
+  for (let d = at; ; d = path.dirname(d)) {
+    if (abs.some((a) => fs.existsSync(path.join(d, a)))) { root = d; break; }
+    if (path.relative(dir, d) === '' || path.dirname(d) === d) break;
+  }
+  const local = [...html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*["']?(?!https?:|\/\/)([^"'\s>?#]+)/gi)].map((m) => read(path.join(m[1].startsWith('/') ? root || at : at, m[1])));
+  const api = [html, ...local].some((t) => /(?:fetch|axios(?:\.\w+)?|EventSource|\.open)\(\s*(?:["'][A-Z]+["']\s*,\s*)?["'`]\/(?!\/)/.test(t)) || /<form\b[^>]*\saction\s*=\s*["']?\/(?!\/)/i.test(html);
+  if (!api && !root) return null;
+  for (let d = at; ; d = path.dirname(d)) {
+    if (hasServer(d)) return root || at;
+    if (path.relative(dir, d) === '' || path.dirname(d) === d) return null;
+  }
+}
+function hasServer(d) {
+  try { const j = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')); if (/\b(?:node|nodemon|tsx|ts-node|bun|deno)\s+(?!--test)\S/.test(`${j.scripts?.start || ''}\n${j.scripts?.dev || ''}`) || ['express', 'fastify', 'koa', 'hono', '@hapi/hapi', 'polka'].some((x) => x in { ...j.dependencies, ...j.devDependencies })) return true; } catch {}
+  return ['server.js', 'server.mjs', 'server.cjs', 'server.ts', 'app.py', 'main.py', 'server.py', 'manage.py', 'main.go', 'config.ru', 'artisan'].some((f) => /listen|serve|flask|fastapi|django|run\(|laravel|rack/i.test(read(path.join(d, f))));
+}
+
 function serve(root, { isolated = false } = {}) {
   const realRoot = fs.realpathSync(root);
   const csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; sandbox allow-same-origin allow-scripts allow-forms";
@@ -142,7 +166,7 @@ async function tryControl(page, c) {
 }
 
 /** Zkontroluje jednu stránku. Vrací seznam konkrétních selhání (anglicky, pro model). */
-export async function checkPage(browser, file, { direct = true, built = false, problems = [] } = {}) {
+export async function checkPage(browser, file, { direct = true, built = false, root = null, problems = [] } = {}) {
   let srv = null, url = pathToFileURL(file).href;
   let page;
   const open = async () => { await page.goto(url); await page.wait(900); };
@@ -150,11 +174,14 @@ export async function checkPage(browser, file, { direct = true, built = false, p
     if (built) {
       srv = await serve(path.dirname(file), { isolated: true });
       url = `http://127.0.0.1:${srv.port}/${encodeURIComponent(path.basename(file))}`;
+    } else if (root) { // stránka serveru: jen soubory, bez jeho API → zkouší se vzhled a chyby v kódu, ne tlačítka a data
+      srv = await serve(root);
+      url = `http://127.0.0.1:${srv.port}/${path.relative(root, file).split(path.sep).map(encodeURIComponent).join('/')}`;
     }
     page = await browser.newPage(built ? { readOnlyOrigin: new URL(url).origin } : {});
     await open();
     // moduly / fetch z disku prohlížeč zakazuje: zkusit přes http a podle toho poradit
-    if (!built && [...page.events.errors, ...page.events.failed].some((e) => /CORS policy|origin 'null'|Failed to fetch|ERR_FAILED|URL scheme "file"/i.test(e))) {
+    if (!built && !root && [...page.events.errors, ...page.events.failed].some((e) => /CORS policy|origin 'null'|Failed to fetch|ERR_FAILED|URL scheme "file"/i.test(e))) {
       if (direct) problems.push('Opened directly from disk (double-click on the file) the page does not work: the browser blocks ES modules and fetch() on file://. Use classic <script> tags and inline data so it works without a server.');
       await page.close();
       srv = await serve(path.dirname(file));
@@ -163,10 +190,11 @@ export async function checkPage(browser, file, { direct = true, built = false, p
       await open();
     }
     const missing = () => page.events.failed.filter((f) => !/favicon|ERR_ABORTED|ERR_(INTERNET|NAME|CONNECTION|ADDRESS|NETWORK|TIMED|PROXY|CERT)/.test(f) && (/^file:|127\.0\.0\.1/.test(f) || /HTTP (4|5)\d\d/.test(f)));
-    for (const e of uniq(page.events.errors).slice(0, 4)) problems.push(`JavaScript error on load: ${e}`);
-    for (const f of uniq(missing()).slice(0, 5)) problems.push(`File not loaded: ${f.replace(/^file:\/\/\/\S*\//, '').replace(/^http:\/\/127\.0\.0\.1:\d+\//, '')}`);
+    const staticFile = (f) => /\.(?:css|m?js|png|jpe?g|webp|svg|gif|ico|woff2?|mp4|webm|json)(?:[?#\s]|$)/i.test(f);
+    for (const e of uniq(page.events.errors).filter((e) => !root || (/\b(?:Syntax|Reference)Error\b/.test(e) && !/in promise|JSON/.test(e))).slice(0, 4)) problems.push(`JavaScript error on load: ${e}`);
+    for (const f of uniq(missing()).filter((f) => !root || (staticFile(f) && !/\/api\//.test(f))).slice(0, 5)) problems.push(`File not loaded: ${f.replace(/^file:\/\/\/\S*\//, '').replace(/^http:\/\/127\.0\.0\.1:\d+\//, '')}`);
     const blank = await page.eval(`!document.body||(!document.body.innerText.trim()&&!document.querySelector('canvas,svg,img,video,iframe'))`);
-    if (blank) problems.push('The page is empty: nothing is visible after it loads.');
+    if (blank && !root) problems.push('The page is empty: nothing is visible after it loads.');
 
     // slabší modely občas vloží čínský znak doprostřed latinky („měnící se龘“); stránka psaná znakově se nehlásí
     const stray = await page.eval(`(()=>{const t=document.body?.innerText||'',re=/[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}]/gu,n=(t.match(re)||[]).length;if(!n||n>12||n>Math.max(3,t.length*.02))return [];return t.split('\\n').filter(l=>l.match(re)&&/\\p{Script=Latin}{2}/u.test(l)).map(l=>l.trim().slice(0,80)).slice(0,3)})()`);
@@ -186,7 +214,7 @@ export async function checkPage(browser, file, { direct = true, built = false, p
     if (faint.length) problems.push(`Unreadable text, almost the same colour as its background: ${faint.join(', ')}. Aim for at least 4.5:1.`);
 
     // tlačítka: každé na čerstvě načtené stránce, „Start“ první
-    const list = blank ? [] : (await page.eval(CONTROLS)).filter((c) => !/^[\d.,+\-−–*×x÷/=()%^]$/.test(c.t)); // klávesy kalkulačky zkouší calcCheck příkladem
+    const list = blank || root ? [] : (await page.eval(CONTROLS)).filter((c) => !/^[\d.,+\-−–*×x÷/=()%^]$/.test(c.t)); // klávesy kalkulačky zkouší calcCheck příkladem
     const picked = [...list.filter((c) => START.test(c.t)), ...list.filter((c) => !START.test(c.t))].filter((c, i, a) => a.findIndex((x) => x.t === c.t) === i).slice(0, 12);
     for (const c of picked) {
       await page.goto(url); page.events.errors.length = 0; page.events.dialogs.length = 0;
@@ -195,7 +223,7 @@ export async function checkPage(browser, file, { direct = true, built = false, p
       if (r) problems.push(r);
       if (problems.length > 8) break;
     }
-    if (!blank && problems.length < 6) problems.push(...await calcCheck(page, url));
+    if (!blank && !root && problems.length < 6) problems.push(...await calcCheck(page, url));
     // web založený nástrojem site_start: stažené fotky, které na stránce nejsou (model na ně rád zapomene)
     const idle = blank ? [] : unusedPhotos(path.dirname(file));
     if (idle.length) problems.push(`Photos were prepared but the page does not use them: ${idle.join(', ')}. Put them in: a \`section class="half"\` with a photo beside text, or \`section class="photos"\`.`);
@@ -203,7 +231,7 @@ export async function checkPage(browser, file, { direct = true, built = false, p
     const stock = blank ? [] : stockPhotos(path.dirname(file));
     if (stock.length) for (const h of await page.eval(OWN_WORK.replace('NAMES', JSON.stringify(stock)))) problems.push(`Under "${h}" there are stock photos, so visitors would take them for this business's own work or people. Add a short visible note to that section (in Czech "Ilustrační foto"), or use text there instead.`);
     // formuláře: vyplnit, odeslat, něco se musí viditelně stát (formulář na cizí adresu se neodesílá)
-    const forms = blank ? 0 : await page.eval(`document.forms.length`);
+    const forms = blank || root ? 0 : await page.eval(`document.forms.length`);
     for (let i = 0; i < Math.min(forms, 2); i++) {
       await page.goto(url); page.events.errors.length = 0; page.events.dialogs.length = 0; await page.wait(400);
       const f = await page.eval(FILL.replace('INDEX', i));
@@ -325,7 +353,34 @@ export function unusedPhotos(dir) {
     return fs.readdirSync(path.join(dir, 'images')).filter((f) => /\.jpg$/i.test(f) && !all.includes(f)).slice(0, 4).map((f) => 'images/' + f);
   } catch { return []; }
 }
-export async function webCheck(dir, since, { userText = '', timeoutMs = 75000 } = {}) {
+// Soubory webu, jak vypadaly před prací: kopie složky stránky s vrácenými původními verzemi. null = nejde to jistě poznat.
+function pageBefore(root, before, since) {
+  const files = [], base = path.resolve(root), old = new Map([...before].map(([f, t]) => [path.resolve(f).toLowerCase(), t]));
+  let size = 0, sure = true;
+  (function walk(d) {
+    let list; try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { sure = false; return; }
+    for (const f of list) {
+      const p = path.join(d, f.name);
+      if (f.isDirectory()) { if (!SKIP.test(f.name)) walk(p); continue; }
+      if (!f.isFile()) continue;
+      let st; try { st = fs.statSync(p); } catch { sure = false; continue; }
+      if ((size += st.size) > 30e6 || files.length > 500) { sure = false; return; }
+      if (st.mtimeMs >= since && WEB_FILE.test(f.name) && !old.has(p.toLowerCase())) sure = false; // změněné mimo editační nástroje: původní verzi neznáme
+      files.push(p);
+    }
+  })(base);
+  if (!sure) return null;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-web-pred-'));
+  for (const p of files) { const t = old.get(p.toLowerCase()), to = path.join(tmp, path.relative(base, p)); if (t === null) continue; fs.mkdirSync(path.dirname(to), { recursive: true }); if (t === undefined) fs.copyFileSync(p, to); else fs.writeFileSync(to, t); }
+  return tmp;
+}
+const WEB_FILE = /\.(?:html?|css|m?js|cjs)$/i;
+/** Totéž nehezké místo před prací i po ní, i když se o pár pixelů pohnulo. */
+const sameProblem = (p) => p.replace(/\(\d+ px, caused by [^)]*\)/, '').replace(/\d+(?:\.\d+)?:1/g, '');
+
+/** `before` = Map(soubor → obsah před první úpravou v tomhle zadání, null = nebyl). S ní se nehlásí, co na stránce bylo už dřív:
+ *  kdo chce přidat pole do formuláře, nestojí o přestavbu tabulky na mobilu. */
+export async function webCheck(dir, since, { userText = '', timeoutMs = 75000, before = null } = {}) {
   if (!findBrowser()) return null;
   // stránky appek Tauri/Electron v běžném prohlížeči hlásí chyby, které v appce nejsou → ty se zkoušejí v jejím okně (desktop.mjs)
   const files = changedWebFiles(dir, since).filter((f) => !desktopRoot(f));
@@ -337,7 +392,23 @@ export async function webCheck(dir, since, { userText = '', timeoutMs = 75000 } 
   let timer;
   // chyby se sbírají průběžně, ať je vypršení času nezahodí; nedokončená stránka dostane incomplete
   const out = pages.map((f) => ({ file: path.relative(dir, f).replace(/\\/g, '/') || f, problems: [], incomplete: true }));
-  const work = (async () => { for (const [i, f] of pages.entries()) { if (Date.now() - t0 > timeoutMs / 2) break; await checkPage(browser, f, { direct, built: builds.includes(f), problems: out[i].problems }); delete out[i].incomplete; } })();
+  const work = (async () => {
+    for (const [i, f] of pages.entries()) {
+      if (Date.now() - t0 > timeoutMs / 2) break;
+      const built = builds.includes(f), root = built ? null : serverRoot(dir, f);
+      await checkPage(browser, f, { direct, built, root, problems: out[i].problems });
+      const known = before && [...before].find(([p]) => path.resolve(p).toLowerCase() === path.resolve(f).toLowerCase());
+      if (out[i].problems.length && before?.size && !built && known?.[1] !== null && Date.now() - t0 < timeoutMs / 2) {
+        const base = root || path.dirname(f), tmp = pageBefore(base, before, since);
+        if (tmp) try {
+          const old = new Set((await checkPage(browser, path.join(tmp, path.relative(base, f)), { direct, root: root && tmp })).map(sameProblem));
+          const mine = out[i].problems.filter((p) => !old.has(sameProblem(p)));
+          if (mine.length < out[i].problems.length) { out[i].earlier = out[i].problems.length - mine.length; out[i].problems.splice(0, Infinity, ...mine); }
+        } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+      }
+      delete out[i].incomplete;
+    }
+  })();
   try {
     await Promise.race([work, new Promise((ok) => { timer = setTimeout(ok, timeoutMs); })]);
     const found = out.map((p) => ({ ...p, problems: uniq(p.problems).slice(0, 8) }));
@@ -346,4 +417,4 @@ export async function webCheck(dir, since, { userText = '', timeoutMs = 75000 } 
 }
 
 export const WEB_PREFIX = 'czek-ai opened your page in a real browser';
-export const webText = (pages, round) => `${WEB_PREFIX} and clicked through it. These things do not work:\n${pages.filter((p) => p.problems.length).map((p) => `${p.file}\n${p.problems.map((x) => `- ${x}`).join('\n')}`).join('\n')}${pages.some((p) => p.incomplete) ? '\n(The check ran out of time and is not complete: there may be more problems.)' : ''}\n\nFix the causes in the files, then finish with a short message in the user's language. The page is checked again when you finish.${round >= MAX_ROUNDS ? ' This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.' : ''}`;
+export const webText = (pages, round, request = '') => `${WEB_PREFIX} and clicked through it. These things do not work:\n${pages.filter((p) => p.problems.length).map((p) => `${p.file}\n${p.problems.map((x) => `- ${x}`).join('\n')}`).join('\n')}${pages.some((p) => p.incomplete) ? '\n(The check ran out of time and is not complete: there may be more problems.)' : ''}\n\nFix the causes in the files. The page is checked again when you finish.${request ? ` Then write the final message for the user again. It answers their request below (what is done, how you checked it), not this note; mention these fixes in half a sentence at most:\n"""\n${String(request).trim().slice(0, 1500)}\n"""` : ' Then finish with a short message in the user\'s language.'}${round >= MAX_ROUNDS ? ' This was the last check: if something still cannot be fixed, tell the user plainly which of these points does not work.' : ''}`;

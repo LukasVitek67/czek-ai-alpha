@@ -9,10 +9,10 @@ require('./opencode-bin').requireOpencode();
 const freePort = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 
 /** reply(n, poslední zpráva uživatele) = text (konec), nebo [[nástroj, argumenty], …]. */
-async function scenario(name, text, reply, { env: extra = {}, waitMs = 5000 } = {}) {
+async function scenario(name, text, reply, { env: extra = {}, waitMs = 5000, changelog = false } = {}) {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-ocrev-'))); const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ...extra }); delete env.OPENCODE_CONFIG_DIR; process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME; delete process.env.OPENCODE_CONFIG_DIR;
-  const guardLog = env.CZEK_GUARD_LOG = path.join(base, 'guard.jsonl'); const proj = x('proj'); fs.mkdirSync(path.join(proj, 'docs')); fs.writeFileSync(path.join(proj, 'docs', 'UKOL.md'), '# Úkol\n1. a.txt\n2. b.txt\n3. c.txt\n');
+  const guardLog = env.CZEK_GUARD_LOG = path.join(base, 'guard.jsonl'); const proj = x('proj'); fs.mkdirSync(path.join(proj, 'docs')); fs.writeFileSync(path.join(proj, 'docs', 'UKOL.md'), '# Úkol\n1. a.txt\n2. b.txt\n3. c.txt\n'); fs.writeFileSync(path.join(proj, 'docs', 'PLAN.md'), '# Plán\n\n## Přehled\n\n`GET /api/prehled` vrátí `{ "rezervaci": 1, "trzba": 2 }`.\n\n## Něco dalšího\n\n`{ "jeste_neni": 1 }`\n'); fs.writeFileSync(path.join(proj, 'README.md'), '# X\n\n## Domluvy\n\n- Ke každé změně patří řádek do `CHANGELOG.md`.\n'); if (changelog) { const f = path.join(proj, 'CHANGELOG.md'); fs.writeFileSync(f, '# Z\n'); fs.utimesSync(f, new Date(5e11), new Date(5e11)); }
   const users = []; let n = 0;
   const up = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
     if (!req.url.includes('chat/completions')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"data":[]}'); return; }
@@ -47,6 +47,8 @@ const W = (f) => ['write', { filePath: f, content: f + '\n' }];
   const a = await scenario('nedodělaný úkol', 'udělej prosím docs/UKOL.md', lazy);
   assert.strictEqual(a.reviews, 1, 'jedna kontrola'); assert.strictEqual(a.files, 'a.txt,b.txt,c.txt', 'chybějící bod se dodělal'); assert.strictEqual(a.result?.writes, 1, 'v logu je, co kontrola přinesla');
   assert.match(a.prompt, /udělej prosím docs\/UKOL\.md/, 'zadání doslova'); assert.match(a.prompt, /requirements are in docs\/UKOL\.md: read it again/, 'soubor se zadáním');
+  // malá úprava kódu v projektu, jehož README chce ke každé změně řádek do CHANGELOG.md a ten je starý
+  const kod = await scenario('malá úprava s domluvami', 'oprav cenu v ceny.js', (n) => (n === 1 ? [['write', { filePath: 'ceny.js', content: 'module.exports = 2;\n' }]] : 'Opraveno.'), { waitMs: 3500, changelog: true }); assert.strictEqual(kod.reviews, 1, 'domluvy projektu'); assert.match(kod.prompt, /not changed CHANGELOG\.md yet/);
   const small = await scenario('malá úprava', 'oprav překlep v a.txt', (n) => (n === 1 ? [W('a.txt')] : 'Opraveno.'), { waitMs: 3500 }); assert.strictEqual(small.reviews, 0, 'malá úprava bez kontroly');
   const ask = await scenario('končí otázkou', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Jakou chceš barvu?'), { waitMs: 3500 }); assert.strictEqual(ask.reviews, 0, 'na otázku odpoví uživatel');
   const off = await scenario('vypnuto', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Hotovo.'), { waitMs: 3500, env: { CZEK_FINISH_REVIEW: '0' } }); assert.strictEqual(off.reviews, 0, 'vypínač');
@@ -55,5 +57,15 @@ const W = (f) => ['write', { filePath: f, content: f + '\n' }];
   const liar = (n, t) => (t.startsWith('czek-ai: before you finish') ? (liar.fixed ? 'Opraveno, 15 z 15.' : ((liar.fixed = true), [T(false), run])) : n === 1 ? [P, T(true), run] : 'Projekt byl dokončen a všechny testy prošly.');
   const f = await scenario('neprošlé testy', 'Dokonči tenhle projekt podle README.md, ať projdou všechny testy (npm test).', liar, { waitMs: 9000 });
   assert.strictEqual(f.reviews, 1); assert.match(f.prompt, /It is not finished: your last run of `npm test` FAILED \(6 failing\)/); assert.strictEqual(f.result?.writes, 1);
+  // „přehled z plánu“: skoro správný název pole → kontrola ho vypíše, model opravu slíbí a neudělá → ještě jednou jmenovitě, pak už ne
+  const J = (k) => ['write', { filePath: 'app.js', content: `const cesta = '/api/prehled';\nmodule.exports = () => ({ ${k}: 1, trzba: 2 }); // rezervaci v komentáři se nepočítá\n` }];
+  const almost = (n, t) => (/^czek-ai compared the agreed names/.test(t) ? (almost.fixed ? 'Přehled je hotový.' : ((almost.fixed = true), almost.asked = t, [J('rezervaci')])) : t.startsWith('czek-ai: before you finish') ? 'Zkontrolováno, vše sedí.' : n === 1 ? [J('rezervace'), W('b.txt')] : 'Hotovo.');
+  const g = await scenario('název z plánu', 'udělej přehled z plánu', almost, { waitMs: 9000 });
+  assert.match(g.prompt, /nowhere in the project's code[^]*docs\/PLAN\.md, "Přehled": `rezervaci`/); assert.ok(!g.prompt.includes('jeste_neni'), 'jiná část plánu se nehlásí'); assert.match(g.prompt, /rules of this project \(README\.md\)[^]*řádek do `CHANGELOG/);
+  assert.ok(almost.fixed, 'druhá výzva jmenovitě'); assert.match(almost.asked, /answers their request[^]*udělej přehled z plánu/); assert.strictEqual(g.reviews, 1); assert.strictEqual(g.users, 3, 'zadání, kontrola, jedna výzva');
+  // zadání bez rozkazu, testy v tomhle chatu už prošly: model je rozbije, svede to na prostředí → řekne se mu, že je rozbil on; napůl opraví → ještě jednou
+  const env = (n, t) => { if (t.startsWith('czek-ai: before you finish')) { env.k = (env.k || 0) + 1; if (env.k === 1) env.first = t; return env.k === 1 ? [T(true), run] : env.k === 2 ? 'Selhání způsobuje časové pásmo.' : env.k === 3 ? [T(false), run] : 'Opraveno, 15 z 15.'; } return n === 1 ? [P, T(false), run] : n === 2 ? [T(true), run] : 'Hotovo, selhání nesouvisí se změnou.'; };
+  const h = await scenario('rozbité testy', 'od 1. února stojí víkend 320 místo 280', env, { waitMs: 14000 });
+  assert.match(env.first, /passed earlier in this chat \(15 passing\), so your changes broke them/); assert.strictEqual(h.reviews, 2, 'nejvýš dvakrát'); assert.ok(env.k >= 4, 'po druhé kontrole testy prošly');
   console.log('oc-review OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.155, 2026-12-31 16:47.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.155, 2026-12-31 17:09.
 
-**240 funkcí:** ok 167, omezeně 8, zčásti 2, nelze 55, neověřeno 8. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**240 funkcí:** ok 166, omezeně 8, zčásti 3, nelze 55, neověřeno 8. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -16,7 +16,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A6 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2026-12-31 02:40 |
 | A7 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2026-12-30 18:49 |
 | A8 | Server OpenCode: spuštění, vlastnictví, ukončení | ok | 8/8 testů | 2026-12-30 18:50 |
-| A9 | Rychlý start okna bez čekání na modely | ok | 3/3 testů | 2026-12-30 20:12 |
+| A9 | Rychlý start okna bez čekání na modely | zčásti | 3/4 testů; nespuštěno: omni-cache-prev | 2026-12-30 20:12 |
 | A10 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2026-12-30 18:35 |
 | A11 | Přechod na novější exe z plochy | ok | 1/1 testů | 2026-12-30 18:35 |
 | A12 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů | 2026-12-30 19:11 |

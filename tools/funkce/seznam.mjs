@@ -17,7 +17,7 @@ export const OBLASTI = [
     ['Nástroj ripgrep pro hledání v projektu', 'guard/search.mjs', 'ripgrep-install guard-rg'],
     ['Najití a oprava OpenCode, čistý profil', 'opencode.js', 'opencode-bin oc-config-repair oc-lean electron-args'],
     ['Server OpenCode: spuštění, vlastnictví, ukončení', 'opencodeServer.js ocGet.js', 'opencode-server-ownership oc-blob-start oc-asks-busy oc-restart-port oc-poison oc-fetch-hold oc-cancel oc-busy-projects', 'opencode:open'],
-    ['Rychlý start okna bez čekání na modely', 'main.js', 'app-fast-start app-start-time first-byte'],
+    ['Rychlý start okna bez čekání na modely', 'main.js', 'app-fast-start app-start-time first-byte omni-cache-prev'],
     ['Složka pro třídu (instalace bez internetu)', 'installer.js', 'class-cache'],
     ['Přechod na novější exe z plochy', 'upgrade.js', 'upgrade', 'app:upgrade'],
     ['Sama nabídne a stáhne novou verzi z GitHubu', 'releaseUpdate.js', 'release-update app-update-notify', 'app:update'],

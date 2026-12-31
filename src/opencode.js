@@ -195,10 +195,19 @@ function installOmniPlugin(pluginSrc) {
   return dstEntry.replace(/\\/g, '/');
 }
 
-/** Smaže diskovou cache katalogu pluginu OmniRoute, aby OpenCode hned načetlo čerstvé sjednocené modely. */
+/** Odloží diskovou cache katalogu pluginu OmniRoute, aby OpenCode hned načetlo čerstvé sjednocené modely. Nesmazat: novou zapíše až OpenCode
+ *  a když appka mezitím skončí (tichá aktualizace, 31. 12. 2026), příští start by na OmniRoute čekal 25 s místo 5. */
 function clearOmniPluginCache() {
   for (const id of ['opencode-omniroute', 'omniroute']) {
-    try { fs.unlinkSync(path.join(DATA_DIR(), 'plugins', `omniroute-${id}.json`)); } catch {}
+    const f = path.join(DATA_DIR(), 'plugins', `omniroute-${id}.json`);
+    try { fs.renameSync(f, f + '.prev'); } catch { try { fs.unlinkSync(f); } catch {} }
+  }
+}
+/** Před rychlým startem: chybí-li cache, vrátit odloženou. Platnost a otisk ověří omniPluginCacheExists a plugin. */
+function restoreOmniPluginCache() {
+  for (const id of ['opencode-omniroute', 'omniroute']) {
+    const f = path.join(DATA_DIR(), 'plugins', `omniroute-${id}.json`);
+    try { if (!fs.existsSync(f) && fs.existsSync(f + '.prev')) fs.copyFileSync(f + '.prev', f); } catch {}
   }
 }
 
@@ -1115,4 +1124,4 @@ function isConfigured(port, omniUrl) {
   } catch { return false; }
 }
 
-module.exports = { parseJsonc, installOmniPlugin, applyCodeMode, applyFramer, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, omniSnapshotFingerprint, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, hasEmbeddedGitRepos, dirNeedsNoSnapshot, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };
+module.exports = { restoreOmniPluginCache, clearOmniPluginCache, parseJsonc, installOmniPlugin, applyCodeMode, applyFramer, CODEMODE_FILE, PRESET_MARK, presetsData, applyPresets, writeExtrasState, customPresets, CUSTOM_ID, applyZen, ZEN_CHUNK_MS, applyTeacher, writeTeacherState, TEACHER_DIR, TEACHER_MARK, teacherAvailable, AUTO_CONTEXT, COMBO_OUTPUT, DEFAULT_MODEL, SMALL_MODEL, writeConfig, isConfigured, writeOmniAuth, clearOmniPluginCache, omniPluginCacheExists, omniSnapshotFingerprint, providerBlock, modelEntries, tierEntries, unitedEntries, leanVisible, provenModelKeys, CONFIG_FILE, AUTH_FILE, PLUGIN_DIR, FULL_AUTO, PERM_BACKUP, homeInGit, hasEmbeddedGitRepos, dirNeedsNoSnapshot, SNAP_MARK, AGENT_TIPS, AGENT_TIPS_FILE, GUARD_DIR, ROUTED_FILE, CAVEMAN_FILE, cavemanInstructions, METHOD_FILE, methodInstructions, SYSTEM_FILE, systemContext };

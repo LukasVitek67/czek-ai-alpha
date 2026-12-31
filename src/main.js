@@ -727,6 +727,7 @@ async function switchToOmni() {
 async function startOmniOrWarm() {
   if (omni?.ready || omniWarming) return;
   const key = savedOmniKey();
+  opencode.restoreOmniPluginCache();
   // plugin OmniRoute použije uložený seznam modelů jen pro stejnou adresu a klíč jako minule → jiný port (obsazený) nebo cizí otisk = čekat
   if (settings.fastStart !== false && key && findOmni() && settings.warmUrl && opencode.omniPluginCacheExists(settings.warmUrl, key) && await startRace() === settings.warmUrl) {
     const st = await startProxy({ fallbackPort: true });
@@ -744,6 +745,7 @@ async function startOmniOrWarm() {
       return;
     }
   }
+  if (key && settings.warmUrl) logLine(`[start] bez rychlého startu: ${settings.fastStart === false ? 'vypnutý' : !findOmni() ? 'OmniRoute není nainstalovaný' : !opencode.omniPluginCacheExists(settings.warmUrl, key) ? 'chybí platný seznam modelů z minula' : `proxy na ${raceUrl || '?'} místo ${settings.warmUrl}`}`);
   await startOmni();
 }
 

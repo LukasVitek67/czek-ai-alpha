@@ -30,7 +30,7 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     await ev(`[...document.querySelectorAll('[data-czek-settings] button')].find(b=>/Zpět do chatu/.test(b.innerText)).click()`);
     // po zavření nastavení se nabídka modelů obnoví
     const M = `document.querySelector('[data-czek-models]')`; await until(`['agent-codex','agent-antigravity'].every(p=>window.__czekModel?.()?.list().some(m=>m.provider.id===p))&&!!document.querySelector('[data-action="prompt-model"] [data-czek-face]')`, 'modely programů v okně', 90);
-    await ev('window.__czekPickModel()'); for (const [group, model] of [['gemini', 'Gemini Neon'], ['chatgpt', 'GPT-6.3 Astra']]) { await ev(`${M}.querySelector('[data-group=${group}]').click()`); assert.ok((await ev(`${M}.querySelector('[role=listbox]').innerText`)).includes(model), model + ' ve výběru'); } await shot('nabidka');
+    await ev('window.__czekPickModel()'); for (const [group, model] of [['gemini', 'Gemini Neon'], ['chatgpt', 'GPT-6.3 Astra']]) { await ev(`${M}.querySelector('[data-group=${group}]').click()`); await until(`${M}?.querySelector('[role=listbox]').innerText.includes(${JSON.stringify(model)})`, model + ' ve výběru', 30); } await shot('nabidka');
     await ev(`[...${M}.querySelectorAll('[role=option]')].find(e=>/GPT-6\\.3 Astra/.test(e.innerText)).click()`); if (await ev(`!!${M}`)) await ev(`${M}.querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`); await until(`/GPT-6\\.3 Astra/.test(document.querySelector('[data-action="prompt-model"]')?.innerText||'')`, 'vybraný model');
     await ev(`(()=>{const b=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');b.focus();document.execCommand('insertText',false,'udělej práci')})()`); await wait(300);
     await ev(`document.querySelector('[data-component="prompt-input"],form [contenteditable=true]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
@@ -45,7 +45,7 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
       await ev(`(()=>{const b=document.querySelector('[data-component="prompt-input"],form [contenteditable=true]');b.focus();document.execCommand('insertText',false,${JSON.stringify(text)})})()`);
       await wait(250);
       await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
-      await until(`!document.querySelector('[data-component="prompt-input"]').innerText.trim()`, 'clear composer', 6);
+      await until(`!document.querySelector('[data-component="prompt-input"]').innerText.trim()`, 'clear composer', 25); // hned po obnovení stránky modely chybí až 11 s, zpráva počká a odešle se sama
     };
     const items = `document.querySelectorAll('[data-cw-actions]')`;
     const queueLog = () => fs.readFileSync(flog, 'utf8').trim().split('\n').map(l => JSON.parse(l))
@@ -108,6 +108,6 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     await until(`document.body.innerText.includes('Done FIFO B') && !${items}.length`, 'drain queue');
     assert.deepEqual(queueLog(), ['FIFO start', 'FIFO A edited', 'FIFO B']);
     console.log('app-queue OK (steer toggle, pause, reorder, remove, switch chats, reload, draft protection, edit, resume, exactly once)');
-  } catch (e) { console.error('app-agents FAILED:', e.message); await shot('chyba').catch(() => {}); try { console.error(String(await ev('document.body.innerText')).slice(0, 900)); } catch {} process.exitCode = 1; }
+  } catch (e) { console.error('app-agents FAILED:', e.message); await shot('chyba').catch(() => {}); try { console.error(String(await ev('document.body.innerText')).slice(0, 900)); } catch {} try { console.error(fs.readFileSync(path.join(ud, 'zdarma.log'), 'utf8').split('\n').slice(-25).map((l) => l.slice(11, 260)).join('\n')); } catch {} process.exitCode = 1; }
   finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { child.kill('SIGKILL'); } await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch {} process.exit(); }
 })();

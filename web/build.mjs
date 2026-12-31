@@ -59,8 +59,8 @@ function page(lang) {
   </div>`;
   // zacyklený model: počet volání, než ho harness zastaví
   const LOOP = { stejne: t('Stejné čtení dokola', 'The same read again'), stridave: t('Dvě čtení na střídačku', 'Two reads in turns'), git: t('Tři příkazy gitu dokola', 'Three git commands in a circle'), zpet: t('Úprava tam a zpátky', 'An edit there and back') };
-  const top = Math.max(...Object.values(loops).map((l) => l.oc.volani)), bar = (w, r, c) => `<div class="sloupec ${c}"><em>${w}</em><i style="--w:${Math.max(.02, r.volani / top).toFixed(3)}"></i><b>${r.volani}${r.konec === 'nezastavil' ? t(', nezastaví', ', never stops') : ''}</b></div>`, NEW = { git: '0.15.158', zpet: '0.15.158' };
-  const loopChart = `<div class="smycky">${Object.entries(LOOP).filter(([k]) => loops[k]).map(([k, n]) => `<div><h4>${n}${NEW[k] ? ` <small>${t('od', 'since')} v${NEW[k]}</small>` : ''}</h4>${bar('OpenCode', loops[k].oc, 'cizi')}${bar('czek-ai', loops[k].cz, 'nas')}</div>`).join('')}</div>`;
+  const top = Math.max(...Object.values(loops).map((l) => l.oc.volani)), bar = (w, r, c) => `<div class="sloupec ${c}"><em>${w}</em><i style="--w:${Math.max(.02, r.volani / top).toFixed(3)}"></i><b>${r.volani}${r.konec === 'nezastavil' ? t(', nezastaví', ', never stops') : ''}</b></div>`;
+  const loopChart = `<div class="smycky">${Object.entries(LOOP).filter(([k]) => loops[k]).map(([k, n]) => `<div><h4>${n}</h4>${bar('OpenCode', loops[k].oc, 'cizi')}${bar('czek-ai', loops[k].cz, 'nas')}</div>`).join('')}</div>`;
 
   // ---- čárky: jedna za každý commit ----
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), j = (k) => (rnd() - 0.5) * k, f = (n) => n.toFixed(1);

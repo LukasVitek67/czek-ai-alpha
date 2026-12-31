@@ -536,9 +536,9 @@
   },
   "edit-many": {
    "ok": true,
-   "s": 0,
-   "kdy": "2026-12-30 18:44",
-   "verze": "0.15.149"
+   "s": 1,
+   "kdy": "2026-12-31 23:17",
+   "verze": "0.15.158"
   },
   "electron-args": {
    "ok": true,
@@ -756,6 +756,12 @@
    "kdy": "2026-12-31 02:40",
    "verze": "0.15.152"
   },
+  "guard-loosejson": {
+   "ok": true,
+   "s": 0,
+   "kdy": "2026-12-31 23:16",
+   "verze": "0.15.158"
+  },
   "guard-photos": {
    "ok": true,
    "s": 1,
@@ -771,8 +777,8 @@
   "guard-readmany": {
    "ok": true,
    "s": 1,
-   "kdy": "2026-12-31 02:40",
-   "verze": "0.15.152"
+   "kdy": "2026-12-31 23:17",
+   "verze": "0.15.158"
   },
   "guard-rescue": {
    "ok": true,

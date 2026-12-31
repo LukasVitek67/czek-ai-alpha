@@ -166,7 +166,7 @@ export const OBLASTI = [
     ['Nedokončená odpověď: agent pokračuje', 'guard/index.mjs', 'guard-continuation oc-length oc-promised guard-savings'],
     ['Zástupný kód místo práce', 'guard/lazy.mjs', 'guard-lazy'],
     ['Stránka vypsaná do chatu se uloží', 'guard/rescue.mjs', 'guard-rescue'],
-    ['Oprava špatných parametrů a nepovedených úprav', 'guard/args.mjs guard/winpath.mjs guard/edit-fix.mjs guard/edit-hint.mjs', 'guard-args guard-winpath guard-edit-fix edit-hint guard-toolval oc-toolval'],
+    ['Oprava špatných parametrů a nepovedených úprav', 'guard/args.mjs guard/winpath.mjs guard/loosejson.cjs guard/edit-fix.mjs guard/edit-hint.mjs', 'guard-args guard-winpath guard-loosejson guard-edit-fix edit-hint guard-toolval oc-toolval'],
     ['Zápis naslepo přes cizí soubor', 'guard/blind-write.mjs', 'guard-blind-write'],
     ['Ochrana před velkým mazáním', 'guard/widedelete.mjs guard/wholedisk.mjs guard/big-dir.mjs guard/big-dir.cjs', 'guard-widedelete'],
     ['Ochrana před ukončením všech programů', 'guard/widekill.mjs', 'guard-widekill'],

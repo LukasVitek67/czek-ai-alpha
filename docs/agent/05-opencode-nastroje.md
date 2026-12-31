@@ -614,7 +614,7 @@ Proxy `src/proxy.js` a závod `src/race.js` dávají modelům bez nativního vol
 | search HUGE_BUDGET_MS | 8 000 | ms | strop velkých kořenů | `src/guard/search.mjs:17` «const HUGE_BUDGET_MS = 8000;» |
 | TRANSIENT (chyba limitu) | regulární výraz | — | `request too large`, `tokens per minute`, `(tpm)`, `retry_after` | `src/guard/index.mjs:192` «const TRANSIENT = /request too large» |
 | WRITES (zápisové nástroje) | regulární výraz | — | `write`, `edit`, `multiedit`, `apply_patch`, `patch`, `site_start`, `game_start`, `clone_site`, `design` | `src/guard/index.mjs:315` «const WRITES = /^(?:write|edit|multiedit» |
-| read_many: připomínka série | každé 3. | čtení v řadě | `STREAK_NOTE` | `src/guard/readmany.mjs:126` «export const STREAK_NOTE = (n, readList» |
+| read_many: připomínka série | každé 3. | čtení v řadě | `STREAK_NOTE` | `src/guard/readmany.mjs:128` «export const STREAK_NOTE = (n, readList» |
 | úpravy: připomínka série | každá 2., 5., 8. | úprav v řadě | `EDIT_STREAK_NOTE` | `src/guard/index.mjs:1112` «if (edits % 3 === 2)» |
 | omission: počet zablokování | 2 | pokusů | třetí pokus se pustí | `src/guard/index.mjs:956` «if (n <= 2) {» |
 | MAX_ROUNDS (webcheck) | 3 | kol | kontrola webu | `src/guard/webcheck.mjs:15` «export const MAX_ROUNDS = 3;» |

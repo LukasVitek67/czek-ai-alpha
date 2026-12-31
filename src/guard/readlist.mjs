@@ -4,7 +4,9 @@
 // soubory mimo projekt), zbytek přidá readMany. CZEK_READ_LIST=0 vrátí původní read a read_many.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { target, readMany, SECRET_FILE } from './readmany.mjs';
+const { looseList } = createRequire(import.meta.url)('./loosejson.cjs');
 
 export const READ_DESC = `Read files and folders. Takes a list: put EVERY file and range you need now into one call; each separate call costs the user about 10-30 seconds.
 
@@ -15,7 +17,7 @@ export const READ_DESC = `Read files and folders. Takes a list: put EVERY file a
 export const READ_SCHEMA = { type: 'object', properties: { files: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Every file or range you need now, e.g. ["src/a.js","src/b.js:120-260","test/a.test.js"]' } }, required: ['files'], additionalProperties: false };
 
 const MEDIA = /\.(?:png|jpe?g|gif|webp|bmp|avif|pdf)$/i, WIDE = 150, WHOLE = 200;
-const listOf = (v) => { if (typeof v === 'string') { const t = v.trim(); if (t.startsWith('[')) { try { return listOf(JSON.parse(t)); } catch { /* obyčejný text */ } } return t ? t.split(/\r?\n|,\s+(?=[\w./\\]+\.\w)/).map((s) => s.trim()).filter(Boolean) : []; } return Array.isArray(v) ? v.filter(Boolean) : v && typeof v === 'object' ? [v] : []; };
+const listOf = (v) => { if (typeof v === 'string') { const t = v.trim(); const l = looseList(t); if (l) return listOf(l); return t ? t.split(/\r?\n|,\s+(?=[\w./\\]+\.\w)/).map((s) => s.trim()).filter(Boolean) : []; } return Array.isArray(v) ? v.filter(Boolean).flatMap((x) => (typeof x !== 'string' ? [x] : x.trim().startsWith('[') ? looseList(x) : [x.trim().replace(/^["'`]+|["'`]+\]?$/g, '')])) : v && typeof v === 'object' ? [v] : []; };
 
 /** Úzký výřez rozšíří: model by si o vedlejší řádky řekl dalším krokem. Šířka podle 1 293 skutečných výřezů: 150 řádků ušetří 2,0 % kroků a přidá
  * 54 řádků na výřez, 220 řádků 2,7 % a 94, 600 řádků 4,0 % a 302; co se přidá, jde pak s každým dalším dotazem. */

@@ -8,6 +8,7 @@
 // pracují s jednotlivými úpravami jako vždy. V historii je model dostane zase složené do jednoho volání (foldCalls): Gemini 3.1
 // Flash-Lite s rozepsanou historií hotové úpravy poslal znovu v 7 z 9 pokusů, se složenou v 0 ze 7. CZEK_EDIT_MANY=0 vypne.
 const { StringDecoder } = require('string_decoder');
+const { looseJson, pathBack } = require('./guard/loosejson.cjs'); // cesty se zpětným lomítkem, které JSON nezná
 
 const NAME = 'edit_many', MAX_EDITS = 40;
 const SKIP = /claude|codex|gpt-[45](?!.*oss)|(?:^|[/_-])o[34](?:-|$)/i; // tyhle modely posílají víc volání v jednom kroku samy
@@ -47,18 +48,18 @@ function whole(text) {
     if (str) { if (c === '\\') i++; else if (c === '"') str = false; continue; }
     if (c === '"') str = true;
     else if (c === '{') { if (!depth++) from = i; }
-    else if (c === '}' && depth && !--depth) { try { out.push(JSON.parse(text.slice(from, i + 1))); } catch {} }
+    else if (c === '}' && depth && !--depth) { const o = looseJson(text.slice(from, i + 1)); if (o) out.push(o); }
   }
   return out;
 }
 
 /** Argumenty edit_many → [{ name: 'edit' | 'write', args }]; prázdné = nic použitelného. */
 function toCalls(raw) {
-  let j; try { j = JSON.parse(raw); } catch { j = whole(String(raw || '')); }
-  for (let k = 0; k < 2 && typeof j === 'string'; k++) { try { j = JSON.parse(j); } catch { j = whole(j); } }
+  let j = looseJson(raw) ?? whole(String(raw || ''));
+  for (let k = 0; k < 2 && typeof j === 'string'; k++) j = looseJson(j) ?? whole(j);
   let list = Array.isArray(j) ? j : j?.edits ?? j?.changes ?? (j?.filePath || j?.file_path ? [j] : []);
-  if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = whole(list); } }
-  const out = [], pathOf = (e) => e?.filePath ?? e?.file_path ?? e?.path ?? e?.file, common = pathOf(j); // soubor jednou nahoře = tvar nástroje MultiEdit
+  if (typeof list === 'string') list = looseJson(list) ?? whole(list);
+  const out = [], pathOf = (e) => pathBack(e?.filePath ?? e?.file_path ?? e?.path ?? e?.file), common = pathOf(j); // soubor jednou nahoře = tvar nástroje MultiEdit
   for (const e of (Array.isArray(list) ? list : [list]).slice(0, MAX_EDITS)) {
     const filePath = pathOf(e) ?? common; if (typeof filePath !== 'string' || !filePath) continue;
     const oldString = e.oldString ?? e.old_string, newString = e.newString ?? e.new_string, content = e.content;
@@ -76,7 +77,10 @@ class Expander {
   close() {
     const o = this.open; this.open = null; if (!o) return [];
     // „edit“ s polem edits: model si nástroje popletl (skutečný běh 25. 12.); obyčejný edit projde beze změny
-    if (o.plain) { let j = null; try { j = JSON.parse(o.args); } catch {} if (!j || typeof j !== 'object' || j.oldString != null || !j.edits) return [{ ...o.first, index: this.next++, function: { ...o.first.function, arguments: o.args } }]; }
+    if (o.plain) { const j = looseJson(o.args); if (!j || typeof j !== 'object' || j.oldString != null || !j.edits) {
+      let args = o.args; try { JSON.parse(args); } catch { if (j && typeof j === 'object') args = JSON.stringify({ ...j, ...(typeof j.filePath === 'string' ? { filePath: pathBack(j.filePath) } : {}) }); } // `src\library.js` bez zdvojeného lomítka
+      return [{ ...o.first, index: this.next++, function: { ...o.first.function, arguments: args } }];
+    } }
     const calls = toCalls(o.args), id = String(o.first.id || `call_${Date.now().toString(36)}`);
     this.onExpand(calls.length);
     if (!calls.length) return [{ ...o.first, index: this.next++, function: { ...o.first.function, name: 'edit', arguments: o.args || '{}' } }]; // OpenCode modelu napíše, co je špatně

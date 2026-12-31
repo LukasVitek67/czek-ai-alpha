@@ -36,7 +36,7 @@ Sousední kapitoly: `05-opencode-nastroje.md` (nástroje OpenCode), `06-guard-ri
 
 Pořadí:
 
-1. `sid = messageSessionID(input, messages)`. Když je zapnuté `many` a `sid` existuje, smaže `stepCalls[sid]` a uloží `readStreak[sid] = singleReads(messages) || -singleReads(messages, isEdit)` (`src/guard/index.mjs:758` «readStreak.set(sid, singleReads(output?.messages)»). `singleReads` (`src/guard/readmany.mjs:116` «export function singleReads(messages, is = readOnly)») jde od konce a skončí na první zprávě, která není od asistenta nebo nemá právě jednu část `tool`, pro kterou platí `is(tool, state.input)`. U `isEdit` skončí i na úpravě se `state.status === 'error'`.
+1. `sid = messageSessionID(input, messages)`. Když je zapnuté `many` a `sid` existuje, smaže `stepCalls[sid]` a uloží `readStreak[sid] = singleReads(messages) || -singleReads(messages, isEdit)` (`src/guard/index.mjs:758` «readStreak.set(sid, singleReads(output?.messages)»). `singleReads` (`src/guard/readmany.mjs:118` «export function singleReads(messages, is = readOnly)») jde od konce a skončí na první zprávě, která není od asistenta nebo nemá právě jednu část `tool`, pro kterou platí `is(tool, state.input)`. U `isEdit` skončí i na úpravě se `state.status === 'error'`.
 2. `putRequestBack` vrátí po zkrácení historie poslední zprávu uživatele (`keep-request.mjs`, viz `07-guard-vstup.md`).
 3. Model Claude 5.5+ (podle poslední zprávy s `modelID`, jinak `lastModel`): funkce skončí (`src/guard/index.mjs:765` «if (isClaude55Plus(msgModel»). Kroky 4–8 se neprovedou; `sameOut.see` a `blind.see` tak pro tyto modely historii nedostanou a `sameOut.check` i `blind.check` vracejí `null`.
 4. `trimCut` (`src/guard/index.mjs:769` «const cut = trimCut(output?.messages)»).
@@ -128,6 +128,13 @@ vždycky (Nemotron takhle začínal 7 % příkazů). Mění se jen slovo mimo uv
 převodu opravdu existuje; u `cd` i cesta s mezerou, když taková složka je. Obsah uvozovek a heredoc zůstává, dvojitá lomítka taky.
 Log `win-path`, vypnutí `CZEK_WINPATH=0`, test `test/guard-winpath.mjs` (ověřuje skutečným Git Bashem).
 
+Cesty s jedním zpětným lomítkem uvnitř argumentů (`loosejson.cjs`): model pošle seznam `files` nebo pole `edits` jako text
+`["C:\\Users\\x\\a.js"]` bez zdvojených lomítek, což není platný JSON. Dřív se seznam rozsekal na nesmysly (Nemotron 3.5 Super: 5 nepovedených
+čtení na začátku úkolu) a skupina úprav skončila chybou „Missing key filePath“. `looseJson` neznámé lomítko zdvojí, `looseList` vezme i
+`[a.js, b.js]` bez uvozovek a neukončené pole, `pathBack` vrátí `\t` a `\n` v cestě zpátky na text. Používá je `read` (`readlist.mjs`),
+`read_many` (`readmany.mjs`) a rozepisování `edit_many` v proxy (`src/editMany.js`), které tak opraví i jedinou úpravu s neplatným JSON.
+Test `test/guard-loosejson.mjs`.
+
 Tabulky (doslova):
 
 | Tabulka | Nástroj | Obsah |
@@ -208,7 +215,7 @@ Registrace: `readManyTool(plug, ctx, {grep})` (`src/guard/readmany.mjs:86-105` �
 
 Popis nástroje pro model (doslova, `src/guard/readmany.mjs:89-95` «description: [», spojené `\n`). První věta: `Read several files (or parts of files) and run several searches in ONE call.` Druhá: `Use it instead of read, grep, cat or sed whenever you need two or more things: every separate message costs the user about 30 seconds.` Poslední řádek: `Example: {"files":["src/index.js","src/db.js:1-120","test/db.test.js"],"searches":["createUser\\\\(","TODO"]}`. Celkem 714 znaků. Argumenty: `files` (max 20), `searches` (max 8), `path` (jen pro hledání).
 
-Vstupní seznamy (`list`, `src/guard/readmany.mjs:10-13` «const list = (v) => {»): řetězec se rozdělí na řádky (nebo se pokusí o `JSON.parse`, pokud začíná `[`); jinak (nezačíná `[` nebo `JSON.parse` selže) se řádky po `trim` bez prázdných berou jako položky; pole se vyfiltruje od `null` a prázdných řetězců; samotný objekt se zabalí do pole; jiná hodnota dá prázdný seznam. Zdroje seznamů: `args.files ?? args.paths ?? args.file` a `args.searches ?? args.search ?? args.patterns`.
+Vstupní seznamy (`list`, `src/guard/readmany.mjs:15` «const list = (v) => {»): řetězec se rozdělí na řádky (nebo se pokusí o `JSON.parse`, pokud začíná `[`); jinak (nezačíná `[` nebo `JSON.parse` selže) se řádky po `trim` bez prázdných berou jako položky; pole se vyfiltruje od `null` a prázdných řetězců; samotný objekt se zabalí do pole; jiná hodnota dá prázdný seznam. Zdroje seznamů: `args.files ?? args.paths ?? args.file` a `args.searches ?? args.search ?? args.patterns`.
 
 Adresa souboru (`target`, `src/guard/readmany.mjs:16-26` «export function target(x) {»):
 - objekt: `path`/`filePath`/`file`, `offset`/`start`/`from` (min. 1), `limit` (počet řádků), `end`/`to`;
@@ -226,9 +233,9 @@ Načtení souboru (`load`, `src/guard/readmany.mjs:31-44` «function load(t, roo
 9. `from` větší než počet řádků → `has only N lines`.
 10. Řádky se vypisují jako `N: text`. Řádek delší než 1500 znaků se zkrátí a připojí se ` … [line cut]`.
 
-Hledání (`src/guard/readmany.mjs:65-69` «const found = await Promise.all(searches.slice(0,»): každý dotaz je `pattern`, `path` (nebo `args.path`) a `include` (nebo `args.include`). Složka mimo projekt → `outside the project – use the grep tool for it`. Volá se `grep.execute` (nástroj grep z `search.mjs`); bez něj `search is not available, use the grep tool`; výjimka → `failed: …`.
+Hledání (`src/guard/readmany.mjs:70` «const found = await Promise.all(searches.slice(0,»): každý dotaz je `pattern`, `path` (nebo `args.path`) a `include` (nebo `args.include`). Složka mimo projekt → `outside the project – use the grep tool for it`. Volá se `grep.execute` (nástroj grep z `search.mjs`); bez něj `search is not available, use the grep tool`; výjimka → `failed: …`.
 
-Rozdělení rozpočtu (`shares`, `src/guard/readmany.mjs:54-58` «export function shares(sizes, total) {»): celkový limit `TOTAL = 42000` bajtů (komentář: OpenCode uřízne výstup nad 51 200 bajtů). Malé bloky se dají celé, zbytek se rozdělí rovným dílem mezi větší (seřazeno vzestupně).
+Rozdělení rozpočtu (`shares`, `src/guard/readmany.mjs:59` «export function shares(sizes, total) {»): celkový limit `TOTAL = 42000` bajtů (komentář: OpenCode uřízne výstup nad 51 200 bajtů). Malé bloky se dají celé, zbytek se rozdělí rovným dílem mezi větší (seřazeno vzestupně).
 
 Zkrácení bloku nad přidělený díl: vezmou se řádky od začátku, dokud se vejdou, zbytek se zahodí. Patička:
 - soubor: `[cut to fit; continue with "NAME:OD-DO"]` (`OD = poslední + 1`, `DO = min(total, poslední + 400)`);
@@ -241,17 +248,17 @@ Hlavičky bloků:
 - hledání: `=== search "PATTERN" ===`;
 - chyba: `=== NAME === TEXT`.
 
-Duplicity: stejný klíč (cesta, od, do) se čte jen jednou (`src/guard/readmany.mjs:67` «for (const x of files.slice(0, MAX_FILES)) { const»). Nad 20 souborů: `[only the first 20 files were read]`, nad 8 hledání: `[only the first 8 searches were run]`. Bez souborů a hledání: `Nothing to read: pass files (["src/a.js", "src/b.js:120-200"]) and/or searches (["regex"]).`
+Duplicity: stejný klíč (cesta, od, do) se čte jen jednou (`src/guard/readmany.mjs:69` «for (const x of files.slice(0, MAX_FILES)) { const»). Nad 20 souborů: `[only the first 20 files were read]`, nad 8 hledání: `[only the first 8 searches were run]`. Bez souborů a hledání: `Nothing to read: pass files (["src/a.js", "src/b.js:120-200"]) and/or searches (["regex"]).`
 
-Poznámky k sérii (`src/guard/readmany.mjs:126` «export const STREAK_NOTE = (n, readList»):
+Poznámky k sérii (`src/guard/readmany.mjs:128` «export const STREAK_NOTE = (n, readList»):
 - `STREAK_NOTE(n)`: `czek-guard: N messages in a row with a single read or search. If you already know other files, line ranges or names you need, get them all now with one read_many call ({"files":["a.js","b.js:100-180"],"searches":["name"]}).`
 - `EDIT_STREAK_NOTE(n)`: `czek-guard: N messages in a row with a single edit. If you already know the next changes, send them all in one message as separate edit/write calls (or, when the race proxy offers it, `now in one edit_many call ({"edits":[…]})`), also several for one file. Each message costs a whole round trip.`
 
-Klasifikace (`readOnly`, `isEdit`, `src/guard/readmany.mjs:109-112` «const READ_CMD = /^\s*(?:cd\s+(?:"[^"]+"»):
+Klasifikace (`readOnly`, `isEdit`, `src/guard/readmany.mjs:114` «const READ_CMD = /^\s*(?:cd\s+(?:"[^"]+"»):
 - `readOnly(tool, input)`: `/^(read|grep|glob|list)$/` nebo `bash`, jehož `command` odpovídá `READ_CMD` = `/^\s*(?:cd\s+(?:"[^"]+"|'[^']+'|\S+)\s*(?:&&|;)\s*)?(?:cat|sed\s+-n|head|tail|grep|rg|ls|find)\b[^>]*$/` (bez přesměrování `>`).
 - `isEdit(tool)`: `/^(edit|write|multiedit|apply_patch)$/`.
 
-Ve výsledcích hledání se před rozdělením místa odstraní předpona kořene (`root` + oddělovač i tvar s `/`), `src/guard/readmany.mjs:73` «const bodies = [...got.map((g) =>». Popisy argumentů: `files` `Files to read, e.g. ["src/a.js", "src/b.js:120-200"]. Max 20.`, `searches` `Regex patterns to search for, e.g. ["createUser\\("]. Max 8.`, `path` `Only for searches: folder to search in. Omit for the whole project.` Kořen je `toolCtx.directory`, `ctx.directory`, `process.cwd()`; hledání volá `grep.execute` se stejným `toolCtx`.
+Ve výsledcích hledání se před rozdělením místa odstraní předpona kořene (`root` + oddělovač i tvar s `/`), `src/guard/readmany.mjs:75` «const bodies = [...got.map((g) =>». Popisy argumentů: `files` `Files to read, e.g. ["src/a.js", "src/b.js:120-200"]. Max 20.`, `searches` `Regex patterns to search for, e.g. ["createUser\\("]. Max 8.`, `path` `Only for searches: folder to search in. Omit for the whole project.` Kořen je `toolCtx.directory`, `ctx.directory`, `process.cwd()`; hledání volá `grep.execute` se stejným `toolCtx`.
 
 ### 6.3 edit-fix.mjs: oprava oldString podle souboru
 
@@ -653,13 +660,13 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 
 | Jméno | Hodnota | Jednotka | Význam | Kotva |
 |---|---|---|---|---|
-| `TOTAL` (read_many) | 42000 | bajty | strop výstupu read_many (OpenCode uřízne nad 51 200) | `src/guard/readmany.mjs:9` «const TOTAL = 42000, LINE = 1500» |
-| `LINE` (read_many) | 1500 | znaky | nejdelší řádek v read_many | `src/guard/readmany.mjs:9` «LINE = 1500, MAX_FILES = 20» |
-| `MAX_FILES` | 20 | soubory | nejvýš souborů v jednom read_many | `src/guard/readmany.mjs:9` «MAX_FILES = 20, MAX_SEARCH = 8» |
-| `MAX_SEARCH` | 8 | hledání | nejvýš hledání v read_many | `src/guard/readmany.mjs:9` «MAX_SEARCH = 8, NODE_BIG = 5e6» |
-| `NODE_BIG` | 5e6 | bajty | soubor větší se v read_many nečte | `src/guard/readmany.mjs:9` «NODE_BIG = 5e6» |
-| okno kontextu čtení | −20 / +100 | řádky | rozsah u `soubor:N` bez konce | `src/guard/readmany.mjs:28` «from: Math.max(1, from - 20), to: from + 100» |
-| binární detekce | 4000 | bajty | prvních N bajtů se hledá nulový bajt | `src/guard/readmany.mjs:42` «buf.subarray(0, 4000)» |
+| `TOTAL` (read_many) | 42000 | bajty | strop výstupu read_many (OpenCode uřízne nad 51 200) | `src/guard/readmany.mjs:11` «const TOTAL = 42000, LINE = 1500» |
+| `LINE` (read_many) | 1500 | znaky | nejdelší řádek v read_many | `src/guard/readmany.mjs:11` «LINE = 1500, MAX_FILES = 20» |
+| `MAX_FILES` | 20 | soubory | nejvýš souborů v jednom read_many | `src/guard/readmany.mjs:11` «MAX_FILES = 20, MAX_SEARCH = 8» |
+| `MAX_SEARCH` | 8 | hledání | nejvýš hledání v read_many | `src/guard/readmany.mjs:11` «MAX_SEARCH = 8, NODE_BIG = 5e6» |
+| `NODE_BIG` | 5e6 | bajty | soubor větší se v read_many nečte | `src/guard/readmany.mjs:11` «NODE_BIG = 5e6» |
+| okno kontextu čtení | −20 / +100 | řádky | rozsah u `soubor:N` bez konce | `src/guard/readmany.mjs:30` «from: Math.max(1, from - 20), to: from + 100» |
+| binární detekce | 4000 | bajty | prvních N bajtů se hledá nulový bajt | `src/guard/readmany.mjs:44` «buf.subarray(0, 4000)» |
 | `LIMIT` (edit-fix) | 0.1 | podíl | nejvýš 10 % znaků jinak | `src/guard/edit-fix.mjs:10` «const LIMIT = 0.1;» |
 | `SPACE` | 0.1 | váha | rozdíl jen v mezerách | `src/guard/edit-fix.mjs:11` «const SPACE = 0.1;» |
 | `MIN` (edit-fix) | 10 | znaky | kratší oldString se neopravuje | `src/guard/edit-fix.mjs:12` «const MIN = 10;» |

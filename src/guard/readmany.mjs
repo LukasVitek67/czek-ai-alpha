@@ -5,13 +5,15 @@
 // Soubory mimo projekt a .env nechává nástroji read, který se ptá na povolení. CZEK_READ_MANY=0 vypne.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+const { looseList } = createRequire(import.meta.url)('./loosejson.cjs');
 
 const TOTAL = 42000, LINE = 1500, MAX_FILES = 20, MAX_SEARCH = 8, NODE_BIG = 5e6; // OpenCode uřízne výstup nad 51 200 bajtů
 // soubory s tajemstvím: stejné pravidlo platí pro read_many i grep (search.mjs)
 export const SECRET_FILE = /^\.env(?!\.(?:example|sample|template)$)/i;
 export const SECRET_NOTE = 'secrets file – use the read tool, the user decides';
 const list = (v) => {
-  if (typeof v === 'string') { const t = v.trim(); if (t.startsWith('[')) { try { return list(JSON.parse(t)); } catch {} } return t ? t.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : []; }
+  if (typeof v === 'string') { const t = v.trim(); const l = looseList(t); if (l) return list(l); return t ? t.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : []; }
   return Array.isArray(v) ? v.filter((x) => x != null && x !== '') : v && typeof v === 'object' ? [v] : [];
 };
 

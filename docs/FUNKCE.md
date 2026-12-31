@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.158, 2026-12-31 23:14.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.158, 2026-12-31 23:17.
 
 **247 funkcí:** ok 167, omezeně 8, zčásti 6, nelze 55, neověřeno 11. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -215,7 +215,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H15 | Reklama nebo hláška o limitu místo odpovědi: odpoví další model | ok | 1/1 testů | 2026-12-30 20:26 |
 | H16 | Záložní proxy bez OmniRoute | ok | 5/5 testů | 2026-12-30 20:28 |
 | H17 | Free modely OpenCode Zen | ok | 4/4 testů | 2026-12-30 22:51 |
-| H18 | Víc úprav jedním voláním (edit_many) | ok | 1/1 testů | 2026-12-30 18:44 |
+| H18 | Víc úprav jedním voláním (edit_many) | ok | 1/1 testů | 2026-12-31 23:17 |
 | H19 | Celá historie pro Gemini | ok | 1/1 testů | 2026-12-30 20:12 |
 | H20 | Předchozí úvahy a míra přemýšlení | ok | 2/2 testů | 2026-12-30 20:15 |
 | H21 | Poučení z chyb pro silné modely | ok | 1/1 testů | 2026-12-30 20:12 |
@@ -230,7 +230,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | I1 | Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai | ok | 6/6 testů | 2026-12-31 02:45 |
 | I2 | glob a grep: rychlé hledání | ok | 3/3 testů | 2026-12-31 02:40 |
-| I3 | read se seznamem: víc souborů a částí jedním voláním | zčásti | 1/3 testů; nespuštěno: guard-plan, oc-plan | 2026-12-31 02:40 |
+| I3 | read se seznamem: víc souborů a částí jedním voláním | zčásti | 1/3 testů; nespuštěno: guard-plan, oc-plan | 2026-12-31 23:17 |
 | I4 | Příkaz, kterému vypršel čas: výpis se neztratí, hledání po složkách má limit 40 s | neověřeno | 0/2 testů; nespuštěno: guard-timedout, oc-timeout |  |
 | I5 | Pořadí v jednom kroku: příkaz a čtení počkají na úpravy poslané před nimi | neověřeno | 0/2 testů; nespuštěno: guard-order, oc-order |  |
 | I6 | Selhaný příkaz ukáže řádky kódu, na které chyba míří; po třetím stejném pádu upozornění | neověřeno | 0/2 testů; nespuštěno: guard-frames, oc-frames |  |
@@ -266,7 +266,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2026-12-31 02:40 |
 | J6 | Zástupný kód místo práce | ok | 1/1 testů | 2026-12-31 02:40 |
 | J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2026-12-31 02:40 |
-| J8 | Oprava špatných parametrů a nepovedených úprav | ok | 6/6 testů | 2026-12-31 23:14 |
+| J8 | Oprava špatných parametrů a nepovedených úprav | ok | 7/7 testů | 2026-12-31 23:16 |
 | J9 | Zápis naslepo přes cizí soubor | ok | 1/1 testů | 2026-12-31 02:40 |
 | J10 | Ochrana před velkým mazáním | ok | 1/1 testů | 2026-12-31 02:41 |
 | J11 | Ochrana před ukončením všech programů | ok | 1/1 testů | 2026-12-31 02:41 |

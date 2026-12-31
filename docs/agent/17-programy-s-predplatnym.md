@@ -90,7 +90,7 @@ Krok programu je volání nástroje pluginu, takže ho OpenCode kreslilo jako �
 
 ## 3c. Obnova seznamu modelů
 
-30 s po startu a při novější verzi programu se seznam modelů načte znovu (`look` v `src/agents/index.js`). `changed` pak dostane `{ name, added }`: konfigurace se jen zapíše a okno se kvůli přidaným modelům restartuje, až v něm aspoň minutu nikdo není (`src/quietRestart.js`: okno bez fokusu, nic rozepsaného, agent nepracuje, nastavení zavřené). Po přihlášení nebo zapnutí (`changed` bez údaje) se restartuje hned v klidu. Dřív se okno 30 s po startu načetlo podruhé i uprostřed psaní. Test `test/app-quiet-start.js`.
+30 s po startu a při novější verzi programu se seznam modelů načte znovu (`look` v `src/agents/index.js`). `changed` pak dostane `{ name, added }`: konfigurace se jen zapíše a okno se kvůli přidaným modelům restartuje, až v něm aspoň minutu nikdo není (`src/quietRestart.js`: okno bez fokusu, nic rozepsaného, agent nepracuje, nastavení zavřené). Po přihlášení, zapnutí nebo aktualizaci tlačítkem (`changed` bez údaje) se restartuje hned, jak agent nepracuje: na výsledek uživatel čeká. Dřív se okno 30 s po startu načetlo podruhé i uprostřed psaní. Test `test/app-quiet-start.js`.
 
 ## 4. Pasti
 

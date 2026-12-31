@@ -51,14 +51,15 @@ function createAgents(o) {
   const remember = () => { const m = chats(), k = Object.keys(m); for (const x of k.slice(0, Math.max(0, k.length - KEEP_CHATS))) delete m[x]; try { fs.mkdirSync(path.dirname(o.file()), { recursive: true }); fs.writeFileSync(o.file(), JSON.stringify(m)); } catch (e) { log('[programy] paměť chatů se neuložila', e.message); } };
 
   // ---- stav, přihlášení, modely ----
-  async function look(a, force) {
+  /** quiet = obnova na pozadí po startu: okno se kvůli ní nesmí načíst uživateli pod rukama. */
+  async function look(a, force, quiet) {
     const was = info.get(a.id); if (was?.busy) return was.busy; if (was && !force && Date.now() - was.at < 60000) return was;
     const work = (async () => {
       const bin = a.find(); if (!bin) return { state: 'missing' };
       const [s, v] = await Promise.all([a.status(bin), a.login ? version(bin) : '']), saved = S()[a.id]; s.version = v;
       let models = s.models; delete s.models;
       if (s.state === 'in' && !models && (force || !saved?.models?.length || (v && saved.version !== v) || !(Date.now() - (saved.at || 0) < 12 * 3600000))) models = await a.models(bin, path.dirname(o.file()), v).catch(() => null);
-      if (models?.length) { const on = !!S()[a.id]?.on, had = new Set((S()[a.id]?.models || []).map((x) => x.id)), changed = JSON.stringify(models) !== JSON.stringify(S()[a.id]?.models); S()[a.id] = { ...S()[a.id], models, version: v, at: Date.now() }; o.save(); if (changed && on) o.changed?.({ name: a.name, added: models.filter((x) => !had.has(x.id)).length }); }
+      if (models?.length) { const on = !!S()[a.id]?.on, had = new Set((S()[a.id]?.models || []).map((x) => x.id)), changed = JSON.stringify(models) !== JSON.stringify(S()[a.id]?.models); S()[a.id] = { ...S()[a.id], models, version: v, at: Date.now() }; o.save(); if (changed && on) o.changed?.(quiet ? { name: a.name, added: models.filter((x) => !had.has(x.id)).length } : undefined); }
       return s;
     })().catch((e) => ({ state: 'error', why: e.message })).then((s) => { const r = { ...s, limits: s.limits?.length ? s.limits : was?.limits || [], at: Date.now() }; info.set(a.id, r); return r; });
     info.set(a.id, { ...(was || { limits: [] }), busy: work }); return work;
@@ -349,6 +350,6 @@ function createAgents(o) {
   function stop() { for (const id of [...jobs.keys()]) cancelLogin(id); for (const r of runs.values()) r.close(); runs.clear(); server?.closeAllConnections?.(); server?.close(); server = null; url = ''; }
   const label = (provider, id) => { const a = adapters.find((x) => PROVIDER(x.id) === provider); return a ? { model: S()[a.id]?.models?.find((m) => m.id === id)?.name || id, providerName: a.name } : null; };
   const release = (dir) => { for (const r of runs.values()) if (r.dir === dir) r.close(); }; // složka se bude mazat, program ji nesmí držet
-  return { release, label, listen, stop, configure, state, toggle, login, loginCode, cancelLogin, install, update, logout, terminal, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, effortOf: (sid) => { const r = [...runs.values()].filter((x) => x.sid === sid && x.level).sort((x, y) => (y.levelAt || 0) - (x.levelAt || 0))[0]; return r ? { level: r.level, auto: r.auto, provider: r.a.name } : null; }, ids: adapters.map((a) => PROVIDER(a.id)) };
+  return { release, label, listen, stop, configure, state, toggle, login, loginCode, cancelLogin, install, update, logout, terminal, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, effortOf: (sid) => { const r = [...runs.values()].filter((x) => x.sid === sid && x.level).sort((x, y) => (y.levelAt || 0) - (x.levelAt || 0))[0]; return r ? { level: r.level, auto: r.auto, provider: r.a.name } : null; }, ids: adapters.map((a) => PROVIDER(a.id)) };
 }
 module.exports = { createAgents, turnsOf, contextOf, PROVIDERS: [...ADAPTERS.map((a) => PROVIDER(a.id)), 'agent-acp'], TOOLS: [...ADAPTERS.map((a) => a.tool), 'acp'] };

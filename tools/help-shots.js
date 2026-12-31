@@ -8,9 +8,10 @@ const fs = require('fs'), os = require('os'), path = require('path'), { spawnSyn
 const { makeReplica, launch, killTree, freePort } = require('../test/app-replica'), cdp = require('../test/app-cdp');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'src', 'help'), IMG = path.join(OUT, 'img'), args = process.argv.slice(2), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const opt = (k) => { const i = args.indexOf('--' + k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf('--' + k); return i >= 0 && !!args.splice(i, 1); };
-const langs = [opt('lang')].filter(Boolean), themes = [opt('theme')].filter(Boolean), raw = opt('raw'), hold = flag('hold'), only = args;
-const W = 1280, H = 800, SCALE = 1.5;
+const langs = [opt('lang')].filter(Boolean), themes = [opt('theme')].filter(Boolean), raw = opt('raw'), hold = flag('hold');
+const scenes = opt('scenes') || './help-scenes', [W, H] = (opt('size') || '1280x800').split('x').map(Number), SCALE = 1.5; // --scenes <soubor> --size 1440x900 = jiné obrazovky (web/scenes.js)
 
+const only = args;
 async function run(lang) {
   const en = lang === 'en', tx = (e, c) => (en ? e : c), base = path.join(process.env.PUBLIC || os.tmpdir(), 'Documents', tx('Projects', 'Projekty') + ' czek-ai'), cwd = path.join(base, tx('Bridge Cafe', 'Kavárna U Mostu'));
   fs.rmSync(base, { recursive: true, force: true }); fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
@@ -48,7 +49,7 @@ async function run(lang) {
     const x = { site, ev, until, press, click, type, go, wait, tx, en, home, cwd, D, theme, send, rep, chat: home + '/' + D.sessions[0].info.id, reset: async () => { await ev(`document.querySelector('[data-czek-settings] [data-back]')?.click();document.querySelector('[data-czek-help] [data-back]')?.click()`); for (let i = 0; i < 2; i++) await press('Escape', 'Escape'); await ev(`document.activeElement?.blur()`); await wait(250); } };
     const photo = async (id, th, clip) => { const r = await send('Page.captureScreenshot', { format: raw ? 'png' : 'webp', quality: 72, clip: { ...clip, scale: 1 } }); if (!r.result) throw new Error(JSON.stringify(r.error)); const f = path.join(raw || IMG, `${id}.${lang}.${th}.${raw ? 'png' : 'webp'}`); fs.mkdirSync(path.dirname(f), { recursive: true }); for (let i = 0; ; i++) { try { fs.writeFileSync(f, Buffer.from(r.result.data, 'base64')); break; } catch (e) { if (i > 8) throw e; await wait(400); } } /* Windows soubor občas na chvíli drží */  return fs.statSync(f).size; };
     if (hold) { fs.writeFileSync(path.join(raw || os.tmpdir(), 'hold.json'), JSON.stringify({ cdp: rep.cdpPort, oc: OC, home, chat: x.chat, ud: rep.ud })); console.log('drží', rep.cdpPort, OC); while (!fs.existsSync(path.join(raw || os.tmpdir(), 'stop'))) await wait(500); return shots; }
-    for (const s of require('./help-scenes')) {
+    for (const s of require(scenes.startsWith('.') ? scenes : path.resolve(scenes))) {
       if (only.length && !only.includes(s.id)) continue;
       try {
         await send('Emulation.setDeviceMetricsOverride', { width: W, height: s.h || H, deviceScaleFactor: SCALE, mobile: false }); await x.reset(); await s.go(x); await wait(s.settle || 500); let bytes = 0;

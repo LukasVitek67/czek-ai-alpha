@@ -5,6 +5,7 @@ import { Plans, planSchema, hidden } from './plan.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
 import { StepOrder } from './order.mjs';
 import { Frames } from './frames.mjs';
+import { KeepTests } from './keep-tests.mjs';
 import { READ_DESC, READ_SCHEMA, splitRead, readRest, cleanReads } from './readlist.mjs';
 import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
@@ -470,6 +471,7 @@ export const CzekGuard = async (ctx, options) => {
   const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení (záporně: jediná úprava)
   const stepCalls = new Map(); // relace → kolik nástrojů už zavolala tahle zpráva
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
+  const keepTests = new KeepTests(); // „testy neměň“
   const codeFrames = new Frames(), editCount = new Map(); // řádky, na které ukazuje chyba; počet úprav v chatu
   const order = new StepOrder(); // příkaz počká na úpravy ze stejného kroku
   // seznam souborů bere přímo read (readlist.mjs); zvláštní read_many je pak navíc
@@ -597,7 +599,7 @@ export const CzekGuard = async (ctx, options) => {
       const said = (output?.parts || []).filter(p => p?.type === 'text' && !p.synthetic).map(p => p.text || '').join(' ').trim();
       const fromGuard = !!said && (guardSent.get(input?.sessionID) || []).some(g => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
       const ownText = fromGuard || isInternalPrompt(said);
-      if (said && !ownText) { userSaid.set(input.sessionID, said); if (userSaid.size > 300) userSaid.delete(userSaid.keys().next().value); }
+      if (said && !ownText) { keepTests.said(input.sessionID, said); userSaid.set(input.sessionID, said); if (userSaid.size > 300) userSaid.delete(userSaid.keys().next().value); }
       const continuing = isContinuation(said);
       const fresh = !!said && !ownText && !continuing;
       const request = fresh ? taskKind(said) : null;
@@ -907,6 +909,8 @@ export const CzekGuard = async (ctx, options) => {
         if (verdict) breakLoop(input.sessionID, verdict, input.tool, output.args);
         throw new Error(msg);
       }
+      const kept = await keepTests.checkAll(input.sessionID, input.tool, output.args, ctx?.directory, async (id) => { const s = await ctx?.client?.session?.get({ path: { id } }); return (s?.data ?? s)?.parentID || ''; });
+      if (kept) { glog('keep-tests', `relace ${input.sessionID}: úprava testu zastavena, uživatel ji zakázal`, { session: input.sessionID, tool: input.tool }); throw new Error('czek-ai: ' + kept); }
       // cizí soubor, který model v chatu neviděl → jednou zastavit, podruhé pustit a původní uložit stranou
       if (blind && input.tool === 'write') {
         const b = blind.check(input.sessionID, output.args, ctx?.directory);

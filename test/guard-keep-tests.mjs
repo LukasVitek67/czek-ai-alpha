@@ -1,0 +1,16 @@
+// „Testy neměň“ (src/guard/keep-tests.mjs).   node test/guard-keep-tests.mjs
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { testsRule, KeepTests } from '../src/guard/keep-tests.mjs';
+for (const t of ['Dokonči projekt, ať projdou všechny testy (npm test). Testy neměň.', 'oprav chybu, testy neupravuj', 'neměň testy', 'Neměňte prosím testy', 'na testy nesahej', 'Testy se nesmí měnit', "Fix it but don't change the tests", 'do not modify any test files', 'make it pass without editing the tests', 'uprav kód, bez změny testů']) assert.equal(testsRule(t), true, t);
+for (const t of ['uprav testy podle nového chování', 'můžeš změnit i testy, oprav testy', 'update the tests too']) assert.equal(testsRule(t), false, t);
+for (const t of ['ať projdou testy', 'přidej testy', 'Neměň vzhled. Spusť testy.', 'don\'t change the design, run the tests afterwards. ', 'pokračuj', '']) assert.notEqual(testsRule(t), true, t);
+const d = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-kt-'));
+try {
+  fs.mkdirSync(path.join(d, 'test')); fs.mkdirSync(path.join(d, 'src')); for (const f of ['test/q.test.js', 'src/q.js', 'src/latest.js', 'src/a.spec.ts']) fs.writeFileSync(path.join(d, f), 'x');
+  const k = new KeepTests(), no = (tool, args) => assert.match(k.check('s', tool, args, d) || '', /must not be changed/, JSON.stringify(args)), ok = (tool, args) => assert.equal(k.check('s', tool, args, d), null, JSON.stringify(args));
+  ok('edit', { filePath: path.join(d, 'test/q.test.js') }); k.said('s', 'Testy neměň.');
+  no('edit', { filePath: path.join(d, 'test/q.test.js') }); no('write', { filePath: 'src/a.spec.ts' }); no('bash', { command: "npm test; sed -i 's/5/4/' test/q.test.js" }); no('bash', { command: 'echo x > "test/q.test.js"' }); no('bash', { command: 'rm test/q.test.js' }); no('apply_patch', { patchText: '*** Begin Patch\n*** Update File: test/q.test.js\n@@' });
+  ok('edit', { filePath: path.join(d, 'src/q.js') }); ok('write', { filePath: 'src/latest.js' }); ok('write', { filePath: 'test/novy.test.js' }); ok('read', { filePath: 'test/q.test.js' }); ok('bash', { command: 'node --test test/q.test.js > out.txt 2>&1' }); ok('bash', { command: 'cat test/q.test.js | grep 5' }); ok('bash', { command: 'cp test/q.test.js /tmp/x.js' }); ok('bash', { command: 'git checkout test/q.test.js' });
+  { const e = { filePath: 'test/q.test.js' }, par = (id) => async (x) => (x === 'dite' ? id : ''); assert.match(await k.checkAll('dite', 'edit', e, d, par('s')), /must not be changed/); assert.equal(await k.checkAll('dite', 'edit', e, d, par('jiná')), null); assert.equal(await k.checkAll('dite', 'edit', { filePath: 'src/q.js' }, d, () => { throw new Error('zbytečný dotaz'); }), null); assert.equal(await k.checkAll('dite', 'edit', e, d, async () => { throw new Error('spadlo'); }), null); }
+  k.said('s', 'pokračuj'); no('edit', { filePath: 'test/q.test.js' }); k.said('s', 'dobře, uprav testy'); ok('edit', { filePath: 'test/q.test.js' }); assert.equal(k.check('jiná', 'edit', { filePath: 'test/q.test.js' }, d), null);
+  console.log('guard-keep-tests OK');
+} finally { fs.rmSync(d, { recursive: true, force: true }); }

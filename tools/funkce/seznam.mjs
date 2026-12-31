@@ -134,6 +134,7 @@ export const OBLASTI = [
     ['Příkaz, kterému vypršel čas: výpis se neztratí, hledání po složkách má limit 40 s', 'guard/timedout.mjs', 'guard-timedout oc-timeout'],
     ['Pořadí v jednom kroku: příkaz a čtení počkají na úpravy poslané před nimi', 'guard/order.mjs', 'guard-order oc-order'],
     ['Selhaný příkaz ukáže řádky kódu, na které chyba míří; po třetím stejném pádu upozornění', 'guard/frames.mjs', 'guard-frames oc-frames'],
+    ['„Testy neměň“: existující testy model nepřepíše, ani příkazem', 'guard/keep-tests.mjs', 'guard-keep-tests oc-frames'],
     ['Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu', 'guard/slowbuild.mjs', 'guard-slowbuild'],
     ['bash: servery a appky na pozadí', 'guard/launch.mjs', 'guard-launch oc-launch'],
     ['Náhledový server: ne na cizí port, ne do sítě, konec s appkou', 'guard/launch.mjs', 'guard-server-port'],

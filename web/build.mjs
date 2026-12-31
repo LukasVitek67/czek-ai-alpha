@@ -76,6 +76,8 @@ function page(lang) {
   const tally = days.map(([d, s]) => { const rows = [], per = s.length <= 60 ? 60 : Math.ceil(s.length / Math.ceil(s.length / 60) / 5) * 5; for (let i = 0; i < s.length; i += per) rows.push(strokes(s.slice(i, i + per))); return `<li><time datetime="${d}">${day(d)}</time><div>${rows.map(({ by, w }) => `<svg viewBox="0 0 ${w} 24" width="${Math.round(w * 0.51)}" height="12" aria-hidden="true">${Object.entries(by).map(([k, p]) => `<path class="car car-${k}" d="${p}"/>`).join('')}</svg>`).join('')}</div><b>${s.length}</b></li>`; }).join('');
 
   const features = [
+    ['local', t('Local AI na tři kliknutí', 'Local AI in three clicks'), t('Nainstalovat, ověřit hardware, spustit Qwen 4.', 'Install, check the hardware, start Qwen 4.'), t('Nastavení Lokální AI s modelem Qwen4-35B-A3B', 'The Local AI settings with Qwen4-35B-A3B')],
+    ['predplatne', t('Předplatné, které už máš', 'The plans you already have'), t('Claude Code, Codex a Antigravity přímo v chatu.', 'Claude Code, Codex and Antigravity right in the chat.'), t('Stránka Předplatné s přihlášeným Claude a ChatGPT', 'The Subscriptions page with Claude and ChatGPT signed in')],
     ['okno', t('Výsledek vedle chatu', 'The result next to the chat'), t('Prvek ze stránky pošleš klikem do chatu.', 'Click an element to send it to the chat.'), t('czek-ai s otevřeným prohlížečem: vlevo zadání a odpověď agenta, vpravo web kavárny', 'czek-ai with the browser open: the task and the answer on the left, the cafe website on the right')],
     ['agenti', t('Víc modelů na jeden úkol', 'Several models on one task'), t('Každý ve své kopii projektu.', 'Each in its own copy of the project.'), t('Panel Agenti s vybraným modelem Opus 5.6 a GPT-6.3 Astra', 'The Agents panel with Opus 5.6 and GPT-6.3 Astra selected')],
     ['zmeny', t('Změny řádek po řádku', 'Changes line by line'), t('Poznámka k řádku jde rovnou agentovi.', 'A note on a line goes straight to the agent.'), t('Panel Změny s přidanými a smazanými řádky', 'The Changes panel with added and removed lines')],
@@ -87,7 +89,7 @@ function page(lang) {
   const yes = t('Ano', 'Yes'), no = t('Ne', 'No'), agent = t('podle agenta', 'up to the agent'), tick = `<svg class="fajfka" viewBox="0 0 24 18" role="img" aria-label="${yes}"><path d="M2 9.5 8.5 16 22 2"/></svg>`, dash = `<span class="pomlcka" role="img" aria-label="${no}"></span>`;
   const COLS = ['czek-ai', 'OpenCode', 'T3 Code', 'Oppi', 'DeepSeek Harness', 'Qwen Code', 'harness2'], all3 = 'Win, Mac, Linux';
   const table = [
-    [t('Co to je', 'What it is'), t('agent i okno', 'agent and window'), 'agent', t('okno', 'window'), t('doplněk pro Pi', 'Pi extension'), 'agent', 'agent', t('ladění harnessu', 'harness tuning')],
+    [t('Co to je', 'What it is'), 'AI hub', 'agent', t('okno', 'window'), t('doplněk pro Pi', 'Pi extension'), 'agent', 'agent', t('ladění harnessu', 'harness tuning')],
     [t('Zacyklený model', 'Looping model'), t('zastaví', 'stops it'), t('nezastaví', 'doesn’t stop'), agent, t('nezastaví', 'doesn’t stop'), t('připomene', 'reminds'), t('až po 1 000 voláních', 'after 1,000 calls'), agent],
     [t('Model na limitu', 'Model at its limit'), t('další model', 'next model'), t('čeká', 'waits'), agent, t('čeká', 'waits'), dash, t('další model', 'next model'), agent],
     [t('Víc modelů na krok', 'Several models per step'), tick, dash, dash, dash, dash, dash, dash],
@@ -95,7 +97,7 @@ function page(lang) {
     [t('Běží na', 'Runs on'), 'Windows', all3, all3 + t(', telefon', ', phone'), all3, all3, all3, 'Linux'],
     [t('Máme od něj', 'What we took'), t(`${count.guard} vlastních modulů navíc`, `plus ${count.guard} modules of our own`), t('jádro agenta', 'the agent core'), t('rozvržení panelů', 'panel layout'), t('zkracování výstupů, úvahy v historii', 'output trimming, reasoning kept in history'), t('nejdřív číst, pak psát', 'read before write'), t('stejný výstup jen jednou', 'same output only once'), dash],
   ];
-  const title = t('czek-ai: harness pro open modely', 'czek-ai: a harness for open models'), desc = t(`Zastaví zacyklený model, po limitu přejde na další a se stejným modelem potřebuje o ${faster} % méně času než OpenCode. Open source, Windows.`, `Stops looping models, moves on after a limit and needs ${faster}% less time than OpenCode with the same model. Open source, Windows.`);
+  const title = t('czek-ai: all-in-one AI hub', 'czek-ai: the all-in-one AI hub'), desc = t(`Open modely, local AI, Claude, ChatGPT a Gemini v jedné appce. Harness, který se stejným modelem potřebuje o ${faster} % méně času než OpenCode. Open source, Windows.`, `Open models, local AI, Claude, ChatGPT and Gemini in one app. A harness that needs ${faster}% less time than OpenCode with the same model. Open source, Windows.`);
 
   return `<!doctype html>
 <html lang="${lang}">
@@ -119,19 +121,22 @@ function page(lang) {
   <span class="lista-konec"><a href="${REPO}">GitHub</a><a href="${cs ? 'en/' : '../'}" lang="${cs ? 'en' : 'cs'}" hreflang="${cs ? 'en' : 'cs'}">${cs ? 'English' : 'Česky'}</a></span></div></header>
 <main id="obsah">
 <section class="uvod"><div>
-  <div class="uvod-text"><h1>${t('Nejlepší harness pro open modely', 'The best harness for open models')}</h1>
+  <div class="uvod-text"><h1>All-in-one<br>AI hub</h1>
     <ul>
-      <li>${t(`Stejný model, <b>o ${faster} % méně času</b> než OpenCode`, `Same model, <b>${faster}% less time</b> than OpenCode`)}</li>
-      <li>${t(`Zacyklený model <b>zastaví po ${loops.stejne.cz.volani} voláních</b>`, `A looping model is <b>stopped after ${loops.stejne.cz.volani} calls</b>`)}</li>
-      <li>${t('Postupy z <b>10 harnessů</b> v jednom', 'Techniques from <b>10 harnesses</b> in one')}</li>
+      <li>${t('<b>Nejlepší harness</b> pro open modely', '<b>The best harness</b> for open models')}</li>
+      <li>${t('<b>Local AI</b> na tři kliknutí', '<b>Local AI</b> in three clicks')}</li>
+      <li>${t('<b>Claude, ChatGPT a Gemini</b> na tvoje předplatné', '<b>Claude, ChatGPT and Gemini</b> on your own plan')}</li>
+      <li>${t(`<b>${online} AI služeb</b>, po limitu naskočí další`, `<b>${online} AI services</b>, the next one takes over after a limit`)}</li>
+      <li>${t('<b>Prohlížeč, plátno, Git a terminál</b> v jednom okně', '<b>Browser, canvas, Git and terminal</b> in one window')}</li>
     </ul>
     ${dl}<small>v<span data-verze>${rel.version}</span>, open source</small></div>
-  ${shot('okno', features[0][3], true)}
+  ${shot('okno', features.find((x) => x[0] === 'okno')[3], true)}
 </div></section>
 
 <section class="harness" id="harness"><div>
-  <div><h2>${t('Zacyklený model', 'A looping model')}</h2><p>${t('Volání, než ho harness zastaví (limit 8 minut).', 'Calls before the harness stops it (8-minute limit).')} <a href="https://github.com/anomalyco/opencode/issues/59339">${t('Skutečný případ z OpenCode', 'A real case from OpenCode')}</a>${t(': 200 volání, 87 minut.', ': 200 calls, 87 minutes.')}</p>${loopChart}</div>
-  <div><h2>${t(`Stejný model, o ${faster} % méně času`, `Same model, ${faster}% less time`)}</h2><p>${har.name}, ${t(`${har.oc.length} dvojic běhů: ${oc} s v OpenCode, ${cz} s v czek-ai. Všechny testy prošly v obou.`, `${har.oc.length} pairs of runs: ${oc} s in OpenCode, ${cz} s in czek-ai. All tests passed in both.`)}</p>${chart}</div>
+  <h2>${t('Nejlepší harness pro open modely', 'The best harness for open models')}</h2>
+  <div><h3>${t('Zacyklený model', 'A looping model')}</h3><p>${t('Volání, než ho harness zastaví (limit 8 minut).', 'Calls before the harness stops it (8-minute limit).')} <a href="https://github.com/anomalyco/opencode/issues/59339">${t('Skutečný případ z OpenCode', 'A real case from OpenCode')}</a>${t(': 200 volání, 87 minut.', ': 200 calls, 87 minutes.')}</p>${loopChart}</div>
+  <div><h3>${t(`Stejný model, o ${faster} % méně času`, `Same model, ${faster}% less time`)}</h3><p>${har.name}, ${t(`${har.oc.length} dvojic běhů: ${oc} s v OpenCode, ${cz} s v czek-ai. Všechny testy prošly v obou.`, `${har.oc.length} pairs of runs: ${oc} s in OpenCode, ${cz} s in czek-ai. All tests passed in both.`)}</p>${chart}</div>
 </div></section>
 
 <section class="srovnani" id="srovnani"><div>

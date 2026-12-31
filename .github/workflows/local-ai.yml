@@ -1,0 +1,36 @@
+# Lokální AI na čistých Windows bez grafiky: stáhne skutečný motor a modely a nechá agenta opravit projekt.
+# Spouští se ručně (Actions → local-ai) nebo pushem do větve ci/local-ai. Žádné klíče nepotřebuje.
+name: local-ai
+on:
+  workflow_dispatch:
+    inputs:
+      models: { description: 'JSON seznam modelů', default: '["qwen3.5-4b","minicpm5-15b"]' }
+      fixtures: { description: 'úlohy', default: 'bugfix' }
+      think: { description: 'full | short | off', default: 'full' }
+  push:
+    branches: ['ci/local-ai']
+permissions: { contents: read }
+jobs:
+  live:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(inputs.models || '["qwen3.5-4b","ornith-9b","minicpm5-15b","unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:UD-Q4_K_XL","ggml-org/gpt-oss-20b-GGUF:gpt-oss-20b-MXFP4"]') }}
+        think: ${{ fromJSON(inputs.think && format('["{0}"]', inputs.think) || '["full","short"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm i --prefix "$RUNNER_TEMP/oc" opencode-ai@1.19.5 && npm i --no-save --ignore-scripts @opencode-ai/plugin@1.19.5
+        shell: bash
+      - run: node test/local-ai.js
+      - run: |
+          export OPENCODE_BIN="$(cygpath -m "$RUNNER_TEMP")/oc/node_modules/opencode-windows-x64/bin/opencode.exe"
+          node test/local-ai-live.js "${{ matrix.model }}" out
+        shell: bash
+        env: { FIXTURES: "${{ inputs.fixtures || 'bugfix' }}", THINK: "${{ matrix.think }}", LIMIT_MIN: '40' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "live-${{ strategy.job-index }}", path: out, if-no-files-found: ignore }

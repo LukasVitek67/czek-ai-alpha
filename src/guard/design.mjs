@@ -98,7 +98,7 @@ export function designTool(plug, ctx, o = {}) {
         let text = r.text || 'ok';
         const q = String(args.question || '').trim();
         if (a === 'screenshot' && q && r.png) {
-          const vurl = (o.visionUrl || (() => process.env.CZEK_VISION_URL))();
+          const vurl = (o.visionUrl || (() => process.env.CZEK_VISION_URL))(toolCtx?.sessionID);
           if (vurl) {
             try { const v = await describe(vurl, r.png, DESIGN_PROMPT + `\n\nThe designer asks: ${q}\nAnswer that explicitly at the end.`); text += `\n\nWhat a vision model (${v.model}) sees:\n${v.text}`; }
             catch (e) { text += `\n\n(vision model failed: ${e.message}; if your model reads images, open the PNG with the read tool)`; }

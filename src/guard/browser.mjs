@@ -81,7 +81,7 @@ export function browserTools(plug, ctx, o = {}) {
       text = r.text || 'ok';
       if (action === 'shot' && r.png) {
         const q = String(args.question || '').trim();
-        const vurl = (o.visionUrl || (() => process.env.CZEK_VISION_URL))();
+        const vurl = (o.visionUrl || (() => process.env.CZEK_VISION_URL))(sid);
         if (q && vurl) {
           try { const v = await describe(vurl, r.png, SHOT_PROMPT + `\n\nThe developer asks: ${q}\nAnswer that explicitly at the end.`); text += `\n\nWhat a vision model (${v.model}) sees:\n${v.text}`; }
           catch (e) { text += `\n(vision model failed: ${e.message}; if your model reads images, open the PNG with the read tool)`; }

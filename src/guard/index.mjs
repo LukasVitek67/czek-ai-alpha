@@ -48,6 +48,7 @@ import { cssTool, cssFindTool, cssConditionsTool } from './css-tool.mjs';
 import { PENDING_MS, loadTeacher, sessionState, stripKit, hasKit, onBlock, OFF_BLOCK } from './teacher.mjs';
 import { originNote } from './origin.mjs';
 import { compactSkillList, dropSkillIntro } from './skilllist.mjs';
+import { isLocal, isLean, localTools, localSystem, localTitle, CLOUD_TOOLS, CLOUD_BLOCK } from './local.mjs';
 import { BlindWrites } from './blind-write.mjs';
 import { SameOutput } from './same-output.mjs';
 import { readManyTool, readOnly, singleReads, isEdit, STREAK_NOTE, EDIT_STREAK_NOTE } from './readmany.mjs';
@@ -439,6 +440,7 @@ export const CzekGuard = async (ctx, options) => {
   const LOOP_PREFIX = 'czek-ai stopped a loop';
   const LOOP_TEXT = (tool, what) => `${LOOP_PREFIX}: you kept calling ${tool} (${what}) after it was blocked, so nothing new happened. Do not call it again. Use the results you already have in this conversation and take a different next step. If the task is done, say so in a few sentences. If something blocks you, tell the user exactly what.`;
   const loopNudge = new Map(); // sessionID → výzva, která se pošle, až se relace zastaví
+  const localSeen = new Set(), titled = new Set(); // local.mjs
   const finish = opts.finish !== false && process.env.CZEK_FINISH !== '0' ? new Finish() : null, toolNames = new Set(['bash', 'read', 'edit', 'write', 'glob', 'grep', 'invalid']); // finish.mjs; jména nástrojů z tool.definition
   // Hotovo, jen model neumí skončit: zastavit a jednou si říct o závěrečnou zprávu. U podagenta stačí jeho poslední výstup.
   const askFinal = (id, text) => {
@@ -479,6 +481,8 @@ export const CzekGuard = async (ctx, options) => {
   // Volba pluginu reasoningEffort: 'medium' (výchozí), 'low' / 'high', 'off' = neposílat.
   const effort = opts.reasoningEffort ?? 'medium';
   // glob/grep přes rg bez node_modules (search.mjs); search:false vypne
+  // místní chat: snímek obrazovky ani stránky nesmí k modelu na internetu
+  const localChat = (sid) => isLocal(lastModel.get(sid)), visionUrl = (sid) => (localChat(sid) ? '' : opts.visionUrl || process.env.CZEK_VISION_URL);
   const tools = opts.search === false ? {} : await searchTools(ctx).catch(() => ({}));
   // read_many: víc čtení a hledání jedním voláním (readmany.mjs); readMany:false nebo CZEK_READ_MANY=0 vypne
   const sameOut = opts.sameOutput !== false && process.env.CZEK_SAME_OUTPUT !== '0' ? new SameOutput() : null; // same-output.mjs
@@ -516,12 +520,12 @@ export const CzekGuard = async (ctx, options) => {
   // look: snímek okna appky + popis od modelu s viděním (look.mjs); look:false vypne
   if (opts.look !== false && process.platform === 'win32') {
     const plug = await loadPluginApi().catch(() => null);
-    if (plug?.tool?.schema) tools.look = lookTool(plug, ctx, { lastApp: (id) => lastApp.get(id) || null, canDrive: () => !!tools.browser });
+    if (plug?.tool?.schema) tools.look = lookTool(plug, ctx, { visionUrl, lastApp: (id) => lastApp.get(id) || null, canDrive: () => !!tools.browser });
   }
   // design: plátno czek-ai (design.mjs); design:false vypne. Jen když běží v czek-ai (CZEK_DESIGN_URL) nebo v testu.
   if (opts.design !== false && (process.env.CZEK_DESIGN_URL || opts.designUrl)) {
     const plug = await loadPluginApi().catch(() => null);
-    if (plug?.tool?.schema) tools.design = designTool(plug, ctx, { designUrl: () => opts.designUrl || process.env.CZEK_DESIGN_URL });
+    if (plug?.tool?.schema) tools.design = designTool(plug, ctx, { visionUrl, designUrl: () => opts.designUrl || process.env.CZEK_DESIGN_URL });
   }
   // photos: skutečné fotky (CC0) do projektu + paleta z nich, photos.mjs; photos:false vypne
   if (opts.photos !== false) {
@@ -546,7 +550,7 @@ export const CzekGuard = async (ctx, options) => {
   if (opts.browser !== false && (process.env.CZEK_BROWSER_URL || opts.browserUrl)) {
     const plug = await loadPluginApi().catch(() => null);
     if (plug?.tool?.schema) {
-      const bt = browserTools(plug, ctx, { browserUrl: () => opts.browserUrl || process.env.CZEK_BROWSER_URL });
+      const bt = browserTools(plug, ctx, { visionUrl, browserUrl: () => opts.browserUrl || process.env.CZEK_BROWSER_URL });
       Object.assign(tools, bt.tools);
       browserBudget = bt.budget; releaseBrowserApp = bt.releaseApp; browserAppOpen = bt.appOpen;
     }
@@ -590,8 +594,8 @@ export const CzekGuard = async (ctx, options) => {
           lastModel.get(input.sessionID)?.providerID !== input.model.providerID) {
         throw new Error('Select this connection directly in the chat model picker.');
       }
-      if (lastModel.get(input.sessionID)?.providerID === 'czek-local' && input.model?.providerID !== 'czek-local') {
-        throw new Error('This Local AI turn can only use the selected Strata model.');
+      if (localChat(input.sessionID) && !isLocal(input.model)) {
+        throw new Error('This chat runs on a model on this computer; nothing from it goes to another model.');
       }
       if (['zdarma', 'opencode-omniroute'].includes(input.model?.providerID) &&
           input.sessionID && !['title', 'summary', 'compaction'].includes(input.agent)) {
@@ -600,6 +604,7 @@ export const CzekGuard = async (ctx, options) => {
     },
     'chat.params': async (input, output) => {
       if (gate.keep(input?.sessionID, input?.message)) glog('toolgate-keep', `relace ${input.sessionID}: zpráva bez seznamu nástrojů (zkrácená historie) → doplněn`, { session: input.sessionID });
+      if (isLocal(input?.model) && input.message) input.message.tools = localTools(input.message.tools, isLean(input.model?.limit?.context), gate.groups(input.sessionID));
       const auto = autoLevel.get(input?.sessionID), can = input?.model?.variants;
       if (auto && can && output?.options && auto.model === input.model.id && !input.message?.model?.variant && !['title', 'summary', 'compaction'].includes(input.agent)) {
         if (auto.level === undefined) { auto.level = autoEffort({ text: auto.text, name: `${input.model.name || ''} ${input.model.id}`, levels: Object.keys(can).filter((k) => !can[k]?.disabled), plan: auto.plan, before: auto.before }); glog('auto-effort', `relace ${input.sessionID}: ${input.model.id} → ${auto.level || 'bez změny'}`, { session: input.sessionID, model: input.model.id, level: auto.level }); }
@@ -633,6 +638,10 @@ export const CzekGuard = async (ctx, options) => {
         guardOf(input.sessionID, opts, ctx.directory).userTurn(own); lastAsst.delete(input.sessionID); toolvalSeen.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
       }
       if (input?.sessionID && input.model?.providerID && input.model?.modelID) { lastModel.set(input.sessionID, { providerID: input.model.providerID, modelID: input.model.modelID, agent: input.agent }); if (lastModel.size > 200) lastModel.delete(lastModel.keys().next().value); }
+      if (fresh && isLocal(input.model) && !titled.has(input.sessionID)) { // titulek by psal model na internetu → vezme se ze zprávy
+        titled.add(input.sessionID); const sid = input.sessionID, title = localTitle(said);
+        if (title) ctx.client?.session?.get?.({ path: { id: sid } }).then((r) => { const now = r?.data?.title ?? r?.title; if (/^(?:New session|Child session) - \d{4}-/.test(now || '')) return ctx.client.session.update({ path: { id: sid }, body: { title } }); }).catch((e) => glog('local-title', String(e?.message || e), { session: sid }));
+      }
       if (input?.sessionID && resumeTimers.has(input.sessionID)) {
         if (!said.startsWith('The previous attempt failed because the model provider')) { clearTimeout(resumeTimers.get(input.sessionID)); resumeTimers.delete(input.sessionID); resumeCount.delete(input.sessionID); glog('retry-resume-cancel', `relace ${input.sessionID}: uživatel napsal → automatické pokračování zrušeno`, { session: input.sessionID }); }
       }
@@ -799,6 +808,10 @@ export const CzekGuard = async (ctx, options) => {
           if (output.system[i].length < lenBefore) baseSaved += lenBefore - output.system[i].length;
         }
       }
+      if (isLocal(input?.model) || localChat(input?.sessionID)) {
+        const lean = isLean(input?.model?.limit?.context), cut = localSystem(output.system, lean);
+        if (cut && input?.sessionID && !localSeen.has(input.sessionID)) { localSeen.add(input.sessionID); glog('local-prompt', `relace ${input.sessionID}: místní model, pokyny kratší o ${cut} znaků${lean ? ' (stručná verze)' : ''}`, { session: input.sessionID, cut, lean }); }
+      }
       if (baseSaved && !baseTrimLogged) { baseTrimLogged = true; glog('baseprompt', `základní prompt OpenCode zkrácen o ${baseSaved} znaků (B6)`); }
       const elsewhere = input?.sessionID ? originNote(input.sessionID, opts.originsFile || process.env.CZEK_ORIGINS_FILE) : '';
       if (elsewhere) output.system.push(elsewhere);
@@ -887,8 +900,8 @@ export const CzekGuard = async (ctx, options) => {
       keepBefore(webTurn.get(input.sessionID), input.tool, output?.args);
       if (many) { stepCalls.set(input.sessionID, (stepCalls.get(input.sessionID) || 0) + 1); if (stepCalls.size > 200) stepCalls.delete(stepCalls.keys().next().value); }
       if (fixed.length) glog('args', `relace ${input.sessionID}: ${input.tool} – opravené argumenty: ${fixed.join(', ')}`, { session: input.sessionID, tool: input.tool, fixed });
-      if (lastModel.get(input.sessionID)?.providerID === 'czek-local' && ['task', 'web_ai'].includes(input.tool)) {
-        throw new Error('This tool uses another AI model. Continue with the selected local model and the available tools.');
+      if (localChat(input.sessionID) && CLOUD_TOOLS.includes(input.tool)) {
+        throw new Error(CLOUD_BLOCK);
       }
       // One corrective turn, never a loop. A failed or unavailable canvas cannot stall the site.
       const canvas = canvasDue.get(input.sessionID);

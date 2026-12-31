@@ -1,0 +1,20 @@
+// Místní model (src/guard/local.mjs): nástroje, které by chat poslaly ven, stručné pokyny pro krátký kontext, jméno chatu.
+import assert from 'node:assert';
+import { isLocal, isLean, localTools, localSystem, localTitle, CLOUD_TOOLS } from '../src/guard/local.mjs';
+assert.ok(isLocal({ providerID: 'czek-local' }) && !isLocal({ providerID: 'zdarma' }) && !isLocal(null));
+assert.ok(isLean(32768) && !isLean(131072) && !isLean(undefined) && !isLean(0));
+process.env.CZEK_LOCAL_LEAN = '0'; assert.ok(!isLean(32768)); delete process.env.CZEK_LOCAL_LEAN;
+for (const n of ['task', 'web_ai', 'brainstorm', 'look']) assert.ok(CLOUD_TOOLS.includes(n));
+const t = localTools({ read: true, framer_exec: false }, false); assert.equal(t.read, true); assert.equal(t.framer_exec, false); assert.equal(t.brainstorm, false); assert.equal(t.skill, undefined);
+assert.equal(localTools(null, true).skill, false); assert.equal(localTools(null, true, ['web']).browser, undefined); assert.equal(localTools(null, true, ['js']).browser, false); assert.equal(localTools(null, false, []).browser, undefined);
+const own = 'Instructions from: C:\\Users\\x\\proj\\AGENTS.md\nPravidla projektu: tabulátory.';
+const text = `You are opencode.\n# Tool usage policy\n- For file search, prefer the Task tool to reduce context usage.\n- Batch calls.\n<env>\n  Platform: win32\n</env>\n${own}\nInstructions from: C:\\Users\\x\\.config\\opencode\\zdarma-coaching.md\n# Verification\nblabla\nInstructions from: C:/Users/x/.config/opencode/zdarma-agent.md\n# Working rules (added by Zdarma)\n- Shell: bash\n- For an app with a window, "it built and started" is not "it works". look\n- Images the user sends reach you as text: x\n\n## Second opinion\n- The task tool has a read-only "reviewer" x\n- A static web page is opened.\nInstructions from: C:/Users/x/.config/opencode/czek-method.md\nchange the approach; the \`brainstorm\` tool gives a second plan.\n\n<available_skills>\n  <skill>\n    <name>a</name>\n  </skill>\n</available_skills>`;
+const big = [text, 'druhý díl']; assert.ok(localSystem(big, false) > 0);
+assert.ok(!/Task tool|reviewer|brainstorm|Images the user/.test(big[0])); assert.match(big[0], /Working rules/); assert.match(big[0], /<name>a<\/name>/); assert.match(big[0], /A static web page is opened/); assert.equal(big[1], 'druhý díl');
+const small = [text, 'druhý díl']; const cut = localSystem(small, true);
+assert.ok(cut > 0 || text.length < 1500); assert.ok(!/Working rules|blabla|available_skills|zdarma-agent/.test(small[0]), small[0]); assert.match(small[0], /Pravidla projektu: tabulátory\./); assert.match(small[0], /# How you work/); assert.match(small[0], /Platform: win32/); assert.equal(small[1], 'druhý díl', 'cizí část beze změny');
+const again = [small[0]]; localSystem(again, true); assert.equal(again[0], small[0], 'podruhé beze změny');
+assert.equal(localTitle('Oprav chyby v projektu, testy (npm test) musí projít.'), 'Oprav chyby v projektu, testy (npm test) musí projít');
+assert.equal(localTitle('Ahoj. Udělej mi prosím web pro kavárnu. Díky.'), 'Ahoj. Udělej mi prosím web pro kavárnu');
+assert.ok(localTitle('slovo '.repeat(40)).length <= 61); assert.equal(localTitle('```js\nx\n```'), null); assert.equal(localTitle(''), null);
+console.log('guard-local OK');

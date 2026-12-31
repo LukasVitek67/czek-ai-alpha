@@ -70,7 +70,7 @@ export function lookTool(plug, ctx, o) {
       }
       const acted = o.canDrive?.() ? lookActionNote(args.question) : '';
       const head = `Screenshot of "${shot.title}" (${shot.process}, ${shot.width}×${shot.height} px, ${shot.method}) saved as ${shot.file}.${acted ? '\n' + acted : ''}`;
-      const url = (o.visionUrl || (() => process.env.CZEK_VISION_URL))();
+      const url = (o.visionUrl || (() => process.env.CZEK_VISION_URL))(toolCtx?.sessionID);
       if (!url) return `${head}\nNo vision model is available in this app, so nobody can describe it. If your model can read images, open the PNG with the read tool.`;
       const q = String(args.question || '').trim();
       try {

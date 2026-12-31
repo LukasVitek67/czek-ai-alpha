@@ -56,7 +56,7 @@ Do NOT use it when: you want to read a specific known file (use Read/Glob — fa
     marker: 'Performs exact string replacements in files.',
     text: `Performs exact string replacements in files.
 
-- You must have seen the exact text earlier in this conversation; output of read, read_many, grep or cat all count. Never read a file again just because you are about to edit it.
+- You must have seen the exact text earlier in this conversation; output of read, grep or cat all count. Never read a file again just because you are about to edit it.
 - When matching text from Read output, preserve exact indentation (tabs/spaces) as it appears AFTER the \`N: \` line-number prefix; never include the prefix in oldString/newString.
 - Prefer editing existing files; never write new files unless explicitly required. No emojis unless asked.
 - The edit FAILS when \`oldString\` is not found ("oldString not found in content"), or when it matches multiple times ("Found multiple matches for oldString") — then add surrounding lines to make the match unique, or use \`replaceAll\` (also for renaming a string across the file).`,
@@ -85,7 +85,7 @@ Do NOT use it when: you want to read a specific known file (use Read/Glob — fa
     marker: 'Writes a file to the local filesystem.',
     text: `Writes a file to the local filesystem.
 
-- Overwrites the existing file if there is one at the path. Before you replace an existing file, you must have seen its content once (read, read_many or cat). Do not read it again if you already have.
+- Overwrites the existing file if there is one at the path. Before you replace an existing file, you must have seen its content once (read or cat). Do not read it again if you already have.
 - Prefer editing existing files; never write new files unless explicitly required.
 - Never proactively create documentation (*.md) or README files — only when explicitly requested. No emojis unless asked.`,
   },

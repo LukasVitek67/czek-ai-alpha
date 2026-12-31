@@ -4,6 +4,7 @@
 // k modelu, proto celou práci dělá Antigravity svými nástroji. Čerpá limity účtu Google (zdarma, AI Pro, Ultra).
 const path = require('path');
 const { findBin, ask, talk, rpc, HOME, OS_ENV, WIN } = require('./proc');
+const { statusOf } = require('../planTracker');
 
 const find = () => findBin({ forced: process.env.CZEK_AGY_BIN, names: WIN ? ['agy.exe'] : ['agy'], dirs: [WIN && OS_ENV.LOCALAPPDATA && path.join(OS_ENV.LOCALAPPDATA, 'agy', 'bin'), path.join(HOME, '.agy', 'bin'), path.join(HOME, '.local', 'bin')].filter(Boolean) });
 const login = ['login'], logout = ['logout'], update = ['update'], terminal = (native, model) => [...(native ? ['--conversation', native] : []), ...(model ? ['--model', model] : [])];
@@ -50,6 +51,7 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     if (m.method !== 'session/update' || quiet || !live) return; // přehrání staré konverzace už v chatu je
     if (u.sessionUpdate === 'agent_message_chunk') onEvent({ t: 'text', delta: u.content?.text || '', part: u.messageId });
     else if (u.sessionUpdate === 'agent_thought_chunk') onEvent({ t: 'think', delta: u.content?.text || '' });
+    else if (u.sessionUpdate === 'plan') onEvent({ t: 'plan', items: (u.entries || []).map((x) => ({ text: x.content, status: statusOf(x.status) })).filter((x) => x.status) });
     else if (u.sessionUpdate === 'tool_call') tool(u);
     else if (u.sessionUpdate === 'tool_call_update' && /^(?:completed|failed)$/.test(u.status)) { tool(u); onEvent({ t: 'toolEnd', id: u.toolCallId, ok: u.status === 'completed', output: textOf(u) }); }
     else if (u.sessionUpdate === 'usage_update') { used = u.used || used; size = u.size || size; onEvent({ t: 'usage', used, size }); }

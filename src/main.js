@@ -1654,11 +1654,13 @@ async function programTerminal(req) {
   const spec = await agents.terminal(String(req.id), /^ses_\w+$/.test(req.sid || '') ? req.sid : '', dir); if (spec.error) return spec;
   nextPty = { spec, until: Date.now() + 20000 }; return { ok: true, resumed: spec.resumed };
 }
+const planTracker = new (require('./planTracker').PlanTracker)(require('./guard/task-kind.cjs').internal); // seznam úkolů nad polem zprávy
 const agents = require('./agents').createAgents({
   local: localAgents.adapter,
   settings: () => settings, save: () => saveSettings(), file: () => path.join(app.getPath('userData'), 'agents.json'), lang: () => I18N.lang, log: (...a) => logLine(...a),
   changed: () => { refreshOpencodeModels(true).catch((e) => logLine('[programy] obnova modelů', e.message)); }, // restart okna až v klidu a po zavření nastavení
   openUrl: (u) => { if (!process.env.ZDARMA_HIDDEN) shell.openExternal(u); },
+  plan: (sid, items) => planTracker.set(sid, items),
   show: (u) => showInPanel(u), // hotový artifact z claude.ai
   handoff: (h) => { if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:program', h); }, // chat chce artifact → původní Claude Code
 });
@@ -3393,7 +3395,7 @@ function activeInfo(sid) {
   if (sid !== undefined) {
     const view = chatModels.read(sid, monitor.sessions.get(sid), raceProxy?.active() || [], a);
     const setup = earlyOpened && omniInstall.running ? I18N.t('oc.setupRun', { pct: omniInstall.pct || 1 }) : '';
-    return { ...view, effort: agents?.effortOf?.(sid) || null, setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
+    return { ...view, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
   }
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
@@ -4064,7 +4066,7 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); planTracker.event(pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
           }
         }
       } catch {}

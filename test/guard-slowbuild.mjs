@@ -1,0 +1,7 @@
+// Rada při opakovaném ostrém buildu (src/guard/slowbuild.mjs) na skutečných příkazech z chatu uživatele.   node test/guard-slowbuild.mjs
+import assert from 'node:assert/strict'; import { SlowBuilds, buildKind } from '../src/guard/slowbuild.mjs';
+const T = 'cd "C:/x y/ddg-gui" && CI=false npm run tauri build 2>&1 | tail -6', k = (c) => buildKind(c)?.[0];
+assert.deepEqual([T, 'cd ddg-gui && CI=true npm run tauri build -- --no-bundle > ../b.log 2>&1; echo "exit=$?"; tail -n 10 ../b.log', 'npm run tauri build -- --debug --no-bundle', 'cargo tauri build', 'cargo build --release', 'cargo build 2>&1 | tail', 'cargo check', 'npx electron-builder --win', './gradlew assembleRelease', 'flutter build apk', 'npm run build', 'grep -rn "tauri build" docs'].map(k), ['tauri', 'tauri', undefined, 'tauri', 'cargo', undefined, undefined, 'electron', 'android', 'flutter', undefined, 'tauri']);
+const s = new SlowBuilds(), min = 60000; assert.equal(s.after('a', T, 5 * min), '', 'poprvé nic'); assert.match(s.after('a', T, 5 * min), /300 s, it is number 2 .*10 min.*--debug --no-bundle/s); assert.match(s.after('a', T, 5 * min), /number 3/);
+assert.deepEqual([4, 5, 6, 7, 8].map((n) => !!s.after('a', T, 5 * min) && n), [4, false, false, false, 8], 'pak jen občas'); assert.equal(s.after('b', T, 5 * min), '', 'jiný chat má své počítadlo'); assert.equal(s.after('a', 'grep -rn "tauri build" docs', 300), '', 'rychlý příkaz nic'); assert.equal(s.after('a', 'cargo test', 5 * min), '');
+console.log('guard-slowbuild OK');

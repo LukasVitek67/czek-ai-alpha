@@ -53,6 +53,12 @@ const A = (id) => `document.querySelector('[data-czek-settings] [data-agent="${i
     const composer0 = `document.querySelector('[data-component="prompt-input"]')`;
     await send('FIFO start');
     await until(`document.body.innerText.includes('FIFO ready') && !!document.querySelector('[data-cw-mode]')`, 'active queue');
+    // seznam úkolů programu nad polem: hotové, právě teď, čeká; sbalí se na jeden řádek a pořadí řádků drží
+    const P = `document.querySelector('[data-czek-plan]')`; await until(`${P}?.querySelectorAll('li').length===4`, 'seznam úkolů', 10); // předchozí „Hotovo 3 z 3“ zmizí s novým zadáním
+    assert.deepStrictEqual(await ev(`[...${P}.querySelectorAll('li')].map(l=>l.dataset.s+':'+l.innerText.trim())`), ['done:Přečíst soubory', 'now:Zapsat nový soubor', 'todo:Ověřit výsledek', 'todo:Shrnout práci']);
+    assert.match(await ev(`${P}.querySelector('.pl-head').innerText.replace(/\\s+/g,' ')`), /Postup 1 z 4/); if (!await ev(`${P}.querySelector('ol').hidden`)) await shot('postup'); else await ev(`${P}.querySelector('.pl-head').click()`);
+    await ev(`${P}.querySelector('.pl-head').click()`); assert.deepStrictEqual(await ev(`[${P}.querySelector('ol').hidden,${P}.querySelector('.pl-now').innerText,${P}.getBoundingClientRect().height<=40]`), [true, 'Zapsat nový soubor', true]); await shot('postup-sbaleny'); await ev(`${P}.querySelector('.pl-head').click()`);
+    assert.ok(await ev(`(()=>{const k=[...${P}.parentElement.children],i=k.indexOf(${P});return i>=0&&k[i+1]?.matches('[data-czek-workspace=queue]')})()`), 'postup je hned nad frontou');
     await ev(`document.querySelector('[data-cw-mode]').click()`);
     assert.equal(await ev('localStorage.getItem("czek.followup")'), 'steer');
     await ev(`document.querySelector('[data-cw-mode]').click()`);

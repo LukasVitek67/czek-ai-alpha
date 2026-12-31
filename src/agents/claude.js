@@ -4,6 +4,7 @@
 // plánu (support.claude.com/en/articles/15036540). Kdyby program používal placený klíč, czek-ai mu úkol nepošle.
 const path = require('path');
 const { findBin, ask, talk, HOME, OS_ENV, WIN } = require('./proc');
+const { statusOf } = require('../planTracker');
 
 const find = () => findBin({ forced: process.env.CZEK_CLAUDE_BIN, names: WIN ? ['claude.exe', 'claude.cmd'] : ['claude'], dirs: [path.join(HOME, '.local', 'bin'), WIN && OS_ENV.APPDATA && path.join(OS_ENV.APPDATA, 'npm')].filter(Boolean) });
 const planName = (s) => (s ? 'Claude ' + String(s).replace(/^claude\s+/i, '').replace(/^./, (c) => c.toUpperCase()) : '');
@@ -38,12 +39,22 @@ const HIDE = /^(?:TodoWrite|TodoRead|ToolSearch|Skill|Task(?:Create|Update|List|
 /** @returns ovladač relace: turn(text, obrázky), answer(klíč, povolit, důvod), interrupt(), close() */
 function open({ bin, cwd, resume, model, effort, plan, extra, onEvent, onExit }) {
   let session = resume || null, req = 0, tuned = null, ready, readyNo, used = 0, size = 200000, over = false;
+  // TodoWrite (starší) posílá celý seznam, TaskCreate a TaskUpdate (novější) po jednom; číslo úkolu přijde až ve výsledku
+  const tasks = new Map(), showTasks = () => onEvent({ t: 'plan', items: [...tasks.values()].filter((x) => x.status) });
+  const todo = (b) => {
+    const i = b.input || {};
+    if (b.name === 'TodoWrite' && Array.isArray(i.todos)) return onEvent({ t: 'plan', items: i.todos.map((x) => ({ text: x.content, status: statusOf(x.status) })).filter((x) => x.status) });
+    if (b.name === 'TaskCreate' && i.subject) { tasks.set(b.id, { text: i.subject, status: 'todo' }); return showTasks(); }
+    if (b.name === 'TaskUpdate') { const x = tasks.get(String(i.taskId ?? i.task_id ?? i.id ?? '')); if (!x) return; if (i.subject) x.text = i.subject; if (i.status) x.status = statusOf(i.status); showTasks(); }
+  };
+  const taskId = (b, m) => { const x = tasks.get(b.tool_use_id); if (!x) return; const id = m.tool_use_result?.task?.id ?? /#(\d+)/.exec(textOf(b.content))?.[1]; if (id != null) { tasks.delete(b.tool_use_id); tasks.set(String(id), x); } };
   const asks = new Map(), hidden = new Set(), started = new Promise((ok, no) => { ready = ok; readyNo = no; });
   started.catch(() => {});
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio',
     '--permission-mode', plan ? 'plan' : 'default', ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(resume ? ['--resume', resume] : []),
     ...(extra?.mcp ? ['--mcp-config', extra.mcp, '--allowedTools', TOOL, '--append-system-prompt', NOTE] : []), '--disallowedTools', 'AskUserQuestion']; // otázky napíše do chatu, tam na ně uživatel odpoví
-  const line = talk(bin, args, { cwd, env: extra?.env, onMessage, onExit: (code, err) => { over = true; readyNo(new Error(err || 'Claude Code skončil')); onExit(code, err); } });
+  // seznam úkolů nabízí Claude Code od 2.1.268 novým modelům jen na požádání (code.claude.com/docs/en/agent-sdk/todo-tracking)
+  const line = talk(bin, args, { cwd, env: { CLAUDE_CODE_ENABLE_TODO_TOOLS: '1', ...extra?.env }, onMessage, onExit: (code, err) => { over = true; readyNo(new Error(err || 'Claude Code skončil')); onExit(code, err); } });
   line.send({ type: 'control_request', request_id: 'init', request: { subtype: 'initialize' } });
   function onMessage(m) {
     if (m.type === 'control_response') { if (m.response?.request_id === 'init') { if (m.response.subtype === 'success') ready(m.response.response || {}); else readyNo(new Error(m.response.error || 'inicializace selhala')); } else if (/^effort/.test(m.response?.request_id || '')) tuned?.(m.response.subtype === 'success'); return; }
@@ -69,10 +80,10 @@ function open({ bin, cwd, resume, model, effort, plan, extra, onEvent, onExit })
       return;
     }
     if (m.type === 'assistant' && !sub) {
-      for (const b of m.message?.content || []) if (b.type === 'tool_use') { if (HIDE.test(b.name)) hidden.add(b.id); else onEvent({ t: 'tool', id: b.id, kind: kindOf(b.name), title: String(what(b.name, b.input)), name: b.name, input: b.input || {} }); }
+      for (const b of m.message?.content || []) if (b.type === 'tool_use') { if (HIDE.test(b.name)) { hidden.add(b.id); todo(b); } else onEvent({ t: 'tool', id: b.id, kind: kindOf(b.name), title: String(what(b.name, b.input)), name: b.name, input: b.input || {} }); }
       return;
     }
-    if (m.type === 'user' && !sub) { for (const b of [].concat(m.message?.content || [])) if (b?.type === 'tool_result' && !hidden.has(b.tool_use_id)) onEvent({ t: 'toolEnd', id: b.tool_use_id, ok: !b.is_error, output: textOf(b.content) }); return; }
+    if (m.type === 'user' && !sub) { for (const b of [].concat(m.message?.content || [])) if (b?.type === 'tool_result' && hidden.has(b.tool_use_id)) taskId(b, m); else if (b?.type === 'tool_result') onEvent({ t: 'toolEnd', id: b.tool_use_id, ok: !b.is_error, output: textOf(b.content) }); return; }
     if (m.type === 'result') { for (const v of Object.values(m.modelUsage || {})) if (v?.contextWindow) size = v.contextWindow; onEvent({ t: 'end', ok: !m.is_error && m.subtype === 'success', text: typeof m.result === 'string' ? m.result : '', error: m.is_error || m.subtype !== 'success' ? String(m.result || m.subtype || '') : '', used, size, out: m.usage?.output_tokens || 0 }); }
   }
   return {

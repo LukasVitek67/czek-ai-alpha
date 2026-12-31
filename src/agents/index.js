@@ -200,6 +200,7 @@ function createAgents(o) {
       if (e.t === 'limit') { const i = info.get(this.a.id) || { limits: [], at: 0 }, l = { id: e.id, used: e.used, resetsAt: e.resetsAt }; if (e.used !== null) i.limits = [...(i.limits || []).filter((x) => x.id !== e.id || x.group), l]; if (e.hit) this.hit = l; info.set(this.a.id, i); return; }
       if (this.skip) { if (e.t === 'end') { this.skip.ok(); this.skip = null; this.rest(); } return; } // zbytek zastaveného tahu
       if (!this.on || this.starting) return; // chyba při startu patří begin(), ne do chatu
+      if (e.t === 'plan') return o.plan?.(this.sid, e.items);
       if (e.t === 'usage') { this.used = e.used; this.size = e.size || this.size; return; }
       if (e.t === 'tool') { if (this.steps.has(e.id)) return; const s = { ...e, asks: [], done: false, wait: [] }; this.steps.set(e.id, s); this.queue.push({ t: 'tool', s }); return this.pump(); }
       if (e.t === 'ask' && e.kind === 'edit' && this.plan) { this.conn?.answer(e.key, false, 'Plan mode: do not change anything, describe the plan in the chat.'); return; }

@@ -8,7 +8,7 @@ module.exports = function installWorkbench(opts, modules, visual) {
   const composerText = () => (document.querySelector('[data-component="prompt-input"][contenteditable="true"], form [contenteditable="true"][aria-label="Prompt"]')?.innerText || '').trim();
   const t = {
     agents: tx('Agents', 'Agenti'), files: tx('Files', 'Soubory'), git: tx('Source control', 'Správa verzí'),
-    tasks: tx('Tasks', 'Úlohy'), project: tx('Project actions', 'Akce projektu'), diff: tx('Changes', 'Změny'), history: tx('In chat', 'V chatu'),
+    tasks: tx('Tasks', 'Úlohy'), project: tx('Project actions', 'Akce projektu'), diff: tx('Changes', 'Změny'), history: tx('Chat history', 'Historie chatu'), browser: tx('Browser', 'Prohlížeč'), canvas: tx('Canvas', 'Plátno'),
     prompts: tx('Saved prompts', 'Uložená zadání'),
     device: tx('Share chat', 'Sdílet chat'),
     reload: tx('Refresh', 'Aktualizovat'), close: tx('Close', 'Zavřít'), open: tx('Open chat', 'Otevřít chat'),
@@ -87,6 +87,8 @@ module.exports = function installWorkbench(opts, modules, visual) {
     terminal: 'M3 4h18v16H3zM6 9l3 3-3 3m6 0h5', send: 'M4 12h15m-6-6 6 6-6 6',
     workflow: 'M3 3h6v6H3zM15 15h6v6h-6zM9 6h6q3 0 3 3v6', remove: 'M3 6h18M9 3h6M6 6l1 15h10l1-15M10 10v7m4-7v7',
     tree: 'M5 5h14v5H5zM7 10v8h5m0-3h8v6h-8z', inbox: 'M3 13 6 4h12l3 9v7H3zM3 13h5l2 3h4l2-3h5',
+    browser: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9s.5-6 3.500-9',
+    canvas: 'M12 3a9 9 0 1 0 0 18c1.700 0 2-1.200 1.300-2.300-.8-1.300 0-2.700 1.700-2.700h2.500A3.500 3.500 0 0 0 21 12.500C21 7 17 3 12 3M7.500 12v.01M9.500 7.800v.01M14.500 7.800v.01',
     pull: 'M6 8v8M4 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0m0 14a2 2 0 1 0 4 0 2 2 0 1 0-4 0m12 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0m2-3V8q0-3-3-3h-3m3-3-3 3 3 3',
   };
   function icon(name, size = 16) {
@@ -167,17 +169,18 @@ module.exports = function installWorkbench(opts, modules, visual) {
   const keys = Object.keys(commands), items = new Map();
   function setOpen(name) {
     if (review.active === name) { review.close(false); items.get(name)?.focus(); }
-    else if (name === 'diff' || name === 'history') review.open(name);
-    else open(name);
+    else review.activate(name); // už otevřená záložka se jen přepne
     sync();
   }
-  for (const name of ['agents', 'files', 'git', 'diff', 'history', 'tasks', 'project', 'prompts']) {
-    const key = commands[name] || (name === 'diff' ? 'Ctrl Alt R' : 'Ctrl F');
-    const b = mini(name, t[name] + ' · ' + key, () => setOpen(name));
+  for (const name of ['agents', 'files', 'git', 'diff', 'history', 'browser', 'canvas', 'tasks', 'project', 'prompts']) {
+    if (name === 'browser' && window.__CZEK_WEB__) continue; // ve VS Code panel Prohlížeč ani Plátno nejsou
+    if (name === 'canvas' && window.__CZEK_WEB__) continue;
+    const key = commands[name] || { diff: 'Ctrl Alt R', history: 'Ctrl F', canvas: 'Ctrl Shift G' }[name] || '';
+    const b = mini(name, t[name] + (key ? ' · ' + key : ''), () => setOpen(name));
     b.dataset.wbTab = name;
-    b.dataset.tip = t[name] + '  ' + key.replaceAll(' ', '+'); b.removeAttribute('title');
+    b.dataset.tip = t[name] + (key ? '  ' + key.replaceAll(' ', '+') : ''); b.removeAttribute('title');
     b.setAttribute('aria-controls', 'czek-workspace');
-    b.setAttribute('aria-keyshortcuts', key.replace('Ctrl', 'Control').replaceAll(' ', '+'));
+    if (key) b.setAttribute('aria-keyshortcuts', key.replace('Ctrl', 'Control').replaceAll(' ', '+'));
     b.replaceChildren(icon(name === 'project' ? 'terminal' : name, 18));
     items.set(name, b); rail.append(b);
   }
@@ -187,19 +190,24 @@ module.exports = function installWorkbench(opts, modules, visual) {
   devices.dataset.tip = t.device; devices.removeAttribute('title');
   devices.setAttribute('aria-controls', 'czek-workspace');
   items.set('device', devices); rail.append(devices); keys.push('device');
+  /** Podoba nástroje pro návrat na záložku. */
+  function keep() { if (active?.content?.isConnected && !active.content.hidden && !active.content.querySelector(':scope > .wb-loading')) shots.set(active.dir + '\0' + active.name, { data: active.data, node: active.content, top: active.content.scrollTop }); }
   function cleanup() {
-    version++;
+    version++; keep();
     const old = active; active = null;
     for (const cb of old?.dispose || []) cb();
   }
   window.addEventListener('czek:tool-closed', cleanup);
-  function open(name, data = {}) {
+  // Záložky: `last` = kde v nástroji uživatel byl, `shots` = jak naposledy vypadal. Vrátí se hned a čerstvá data ho nahradí, až jsou.
+  const last = new Map(), shots = new Map();
+  function open(name, data) {
     const { dir, id } = here();
     if (!dir || !keys.includes(name)) return;
-    const stayWide = review.wide && active?.name === name;
+    const place = dir + '\0' + name; data ??= last.get(place) || {};
+    if (active?.name === name && active.dir === dir) keep();
+    const shot = shots.get(place)?.data === data ? shots.get(place) : null; shots.delete(place); last.set(place, data);
     const panel = review.showTool(name, t[name]);
     if (!panel) return;
-    if (stayWide) review.maximize(true);
     const stamp = ++version;
     const current = () => version === stamp && here().dir === dir && review.active === name;
     const content = div('wb-body', div('wb-loading', t.wait));
@@ -207,22 +215,14 @@ module.exports = function installWorkbench(opts, modules, visual) {
     const notice = el('div', { class: 'wb-notice', hidden: '', role: 'status' });
     const refresh = () => { if (current()) { modelCache = null; open(name, data); } };
     const close = () => { review.close(false); items.get(name)?.focus(); sync(); };
-    const reload = mini('reload', t.reload, refresh);
-    const zoom = mini('expand', tx('Expand panel', 'Rozšířit panel'), () => review.maximize(!review.wide));
-    zoom.dataset.cwZoom = '';
-    function drawZoom() {
-      zoom.title = review.wide ? tx('Restore panel width', 'Obnovit šířku panelu') : tx('Expand panel', 'Rozšířit panel');
-      zoom.setAttribute('aria-label', zoom.title);
-      zoom.setAttribute('aria-pressed', String(review.wide));
-      zoom.replaceChildren(icon(review.wide ? 'shrink' : 'expand'));
-    }
-    drawZoom();
-    const header = div('wb-head', icon(name === 'project' ? 'terminal' : name, 17), el('strong', {}, t[name]), space(), actions, reload, zoom, mini('close', t.close + ' · Esc', close));
-    panel.replaceChildren(header, content, notice);
+    panel.replaceChildren(actions, content, notice); // jméno, obnovení a šířka jsou v pruhu záložek
     const dispose = [];
-    window.addEventListener('czek:panel-width', drawZoom);
-    dispose.push(() => window.removeEventListener('czek:panel-width', drawZoom));
-    active = { name, dir, id, notice, dispose, data, setDevice: state => {
+    if (shot) {
+      const ready = () => { clearTimeout(late); seen.disconnect(); if (!shot.node.isConnected) return; const top = shot.node.scrollTop; shot.node.remove(); content.hidden = false; content.scrollTop = top; };
+      const seen = new MutationObserver(() => { if (!content.querySelector(':scope > .wb-loading')) requestAnimationFrame(ready); }), late = setTimeout(ready, 2500);
+      shot.node.inert = true; content.hidden = true; content.before(shot.node); shot.node.scrollTop = shot.top; seen.observe(content, { childList: true }); dispose.push(ready);
+    }
+    active = { name, dir, id, notice, dispose, data, refresh, content, setDevice: state => {
       if (state.on) devices.dataset.badge = state.suggestions?.length ? String(state.suggestions.length) : '•';
       else delete devices.dataset.badge;
     } };
@@ -245,7 +245,7 @@ module.exports = function installWorkbench(opts, modules, visual) {
       else tell(tx('Open the chat composer and try again.', 'Otevři pole zprávy a zkus to znovu.'), true);
     };
     const view = { ...opts, t, dir, id, panel, actions, content, active, data, api, current, refresh, models, visual, composerText,
-      cleanup: cb => dispose.push(cb), tell, report, msg, open, close, add, icon, div, span, row, space, label, field,
+      cleanup: cb => dispose.push(cb), tell, report, msg, open: (n, d = {}) => open(n, d), close, add, icon, div, span, row, space, label, field,
       choose, button, mini, pill, when, empty, selectModel };
     views[name](view).catch(e => {
       if (!current() || e.message === 'cancelled') return;
@@ -253,6 +253,8 @@ module.exports = function installWorkbench(opts, modules, visual) {
     });
     sync();
   }
+  review.host({ open: name => open(name), icon: name => icon(name === 'project' ? 'terminal' : name, 15), refresh: () => active?.refresh(),
+    closed: name => { for (const m of [last, shots]) for (const k of [...m.keys()]) if (k.endsWith('\0' + name)) m.delete(k); } });
   const views = Object.fromEntries(Object.entries(modules).map(([name, fn]) => [name, fn()]));
   review.editor((path, line) => open('files', { path: path.replaceAll('\\', '/'), line }));
   function sync() {
@@ -262,7 +264,7 @@ module.exports = function installWorkbench(opts, modules, visual) {
       open('agents');
       return;
     }
-    const visible = !!dir && !root.matches('.czek-br-open,.czek-fc-open') && !document.querySelector('[data-czek-settings]:not([hidden])');
+    const visible = !!dir && !document.querySelector('[data-czek-settings]:not([hidden])');
     root.toggleAttribute('data-wb-rail', visible);
     rail.hidden = !visible;
     if (!visible) return;

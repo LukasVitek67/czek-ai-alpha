@@ -293,6 +293,7 @@ function initActive() {
     if (request !== latestRequest || sid !== currentSession()) return false;
     let pill = document.querySelector('[data-zdarma-active]');
     const form = formOf();
+    paintPlan(a?.plan, sid, form);
     if (!form || !a) { pill?.remove(); return false; }
     const box = form.parentElement; // rámeček chatu = formulář + řada s presetem a modelem
     if (!pill || pill.previousElementSibling !== box) {
@@ -864,6 +865,64 @@ const RES_CSS = `
 [data-czek-result]{container-type:inline-size}
 @container (max-width:460px){[data-czek-result] .cr-dir{display:none}}
 `;
+// Seznam úkolů běžící práce (src/planTracker.js): co je hotové, co se dělá teď a co čeká. Data nese oc:active, tady se jen kreslí.
+const PLAN_CSS = `
+[data-czek-plan]{margin:0 2px 6px;font-size:13px;line-height:20px;color:var(--text-weak,#8a8a8a)}
+[data-czek-plan] .pl-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:0 6px;border-radius:6px;cursor:pointer}
+[data-czek-plan] .pl-head:hover{background:var(--surface-base-hover,rgba(127,127,127,.12))}
+[data-czek-plan] .pl-head:focus-visible{outline:2px solid var(--czek-accent,#f2b632);outline-offset:-2px}
+[data-czek-plan] .pl-title{flex:none;font-weight:600;color:var(--text-strong,#ededed)}
+[data-czek-plan] .pl-count{flex:none;font-variant-numeric:tabular-nums}
+[data-czek-plan] .pl-now{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-czek-plan] .pl-head::after{content:"";flex:none;width:5px;height:5px;margin:0 4px 0 auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-135deg) translate(-1px,-1px)}
+[data-czek-plan] .pl-head[aria-expanded="true"]::after{transform:rotate(45deg) translate(-1px,-1px)}
+[data-czek-plan] ol{list-style:none;margin:0;padding:2px 6px 4px;max-height:min(208px,30vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+[data-czek-plan] ol[hidden]{display:none}
+[data-czek-plan] li{display:flex;gap:8px;min-height:24px;align-items:flex-start;padding:2px 0}
+[data-czek-plan] li span{min-width:0;overflow-wrap:anywhere}
+[data-czek-plan] li svg{flex:none;width:14px;height:14px;margin-top:3px;fill:none;stroke:currentColor;stroke-width:1.5}
+[data-czek-plan] li[data-s="now"]{color:var(--text-strong,#ededed);font-weight:550}
+[data-czek-plan] li[data-s="now"] svg{color:var(--czek-accent,#f2b632)}
+[data-czek-plan] li[data-s="now"] svg circle:last-child{fill:currentColor;stroke:none}
+`;
+const PLAN_MARK = { done: '<path d="M3 7.5 6 10.5 11.5 4"/>', now: '<circle cx="7" cy="7" r="5.25"/><circle cx="7" cy="7" r="2.25"/>', todo: '<circle cx="7" cy="7" r="5.25"/>' };
+let planBox = null, planKey = '';
+function paintPlan(plan, sid, form) {
+  const box = form?.parentElement;
+  if (!plan?.items?.length || !box) { planBox?.remove(); planBox = null; planKey = ''; return; }
+  const { items, over, failed } = plan, done = items.filter((i) => i.status === 'done').length, all = done === items.length;
+  const key = JSON.stringify([sid, plan]);
+  if (!planBox) {
+    if (!document.querySelector('style[data-czek-plan-css]')) { const st = el('style'); st.setAttribute('data-czek-plan-css', ''); st.textContent = PLAN_CSS; document.head.append(st); }
+    planBox = el('section'); planBox.setAttribute('data-czek-plan', ''); planBox.setAttribute('aria-label', T('oc.plan'));
+    const head = el('button', 'pl-head'); head.type = 'button'; head.title = T('oc.planToggle');
+    head.append(el('span', 'pl-title'), el('span', 'pl-count'), el('span', 'pl-now'));
+    head.onclick = () => { const open = head.getAttribute('aria-expanded') !== 'true'; if (!planBox.dataset.over) try { localStorage.setItem('czek.plan.open', open ? '1' : '0'); } catch {} show(open); };
+    planBox.append(head, el('ol'));
+  }
+  const head = planBox.firstChild, list = planBox.lastChild;
+  function show(open) { head.setAttribute('aria-expanded', String(open)); list.hidden = !open; head.querySelector('.pl-now').hidden = open; }
+  if (key !== planKey) {
+    const fresh = !planKey.startsWith(JSON.stringify([sid]).slice(0, -1)), wasOver = planBox.dataset.over || ''; planKey = key;
+    planBox.dataset.over = over ? '1' : '';
+    head.children[0].textContent = T(over && all ? 'oc.planDone' : over && failed ? 'oc.planStopped' : 'oc.plan');
+    head.children[1].textContent = T('oc.planOf', { n: done, m: items.length });
+    head.children[2].textContent = (items.find((i) => i.status === 'now') || items.find((i) => i.status === 'todo'))?.text || '';
+    list.replaceChildren(...items.map((i) => {
+      const li = el('li'); li.dataset.s = i.status;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 14 14'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', T(i.status === 'done' ? 'oc.planDoneItem' : i.status === 'now' ? 'oc.planNowItem' : 'oc.planTodoItem')); svg.innerHTML = PLAN_MARK[i.status];
+      li.append(svg, el('span', null, i.text)); return li;
+    }));
+    // při práci rozbalený (na nízkém okně jen řádek), po dokončení se sbalí; ruční volba platí dál
+    if (fresh || wasOver !== planBox.dataset.over) { let want = null; try { want = localStorage.getItem('czek.plan.open'); } catch {} show(over ? !all : want ? want === '1' : innerHeight >= 720); }
+    const now = list.querySelector('[data-s="now"]'); if (now && !list.hidden) list.scrollTop = Math.max(0, now.offsetTop - list.offsetTop - 48);
+  }
+  // pořadí shora: připomínka nastavení, postup, fronta, zařazené zprávy, výsledek, pole (src/ocQueue.js)
+  const above = (s) => { const e = document.querySelector(s); return e?.parentElement === box.parentElement ? e : null; };
+  const target = above('[data-czek-workspace="queue"]') || above('[data-component="session-followup-dock"]') || above('[data-czek-result]') || box;
+  if (planBox.nextElementSibling !== target) target.before(planBox);
+}
+
 function initResultBar() {
   const style = el('style'); style.textContent = RES_CSS; document.head.append(style);
   let sid = null, items = [], tests = null, bar = null, asked = 0;
@@ -2360,6 +2419,8 @@ function initBrowserDock() {
     for (const type of endEvents) grip.addEventListener(type, finish);
   });
   addEventListener('resize', () => { layoutW(); report(); });
+  // panel se záložkami (src/ocWorkspace.js) mění místo i šířku; při tažení musí nativní stránka pryč, jinak polyká myš
+  addEventListener('czek:panel-width', () => requestAnimationFrame(report)); addEventListener('czek:panel-drag', () => { dragging = root.hasAttribute('data-cw-dragging'); report(); });
   new ResizeObserver(() => report()).observe(view);
   setTimeout(placeBtn, 500); setTimeout(placeBtn, 3000);
 }

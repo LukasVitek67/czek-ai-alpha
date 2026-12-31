@@ -24,7 +24,9 @@ html[data-wb-rail] #czek-workspace{right:var(--wb-rail)}
 [data-czek-rail] [aria-pressed=true]::before{content:"";position:absolute;left:-5px;top:8px;bottom:8px;width:2px;background:var(--czek-accent);border-radius:1px}
 [data-czek-rail] [data-badge]::after{content:attr(data-badge);position:absolute;right:-2px;top:-2px;
  background:var(--czek-accent-strong);color:var(--czek-on-accent);border-radius:8px;font:600 10px/15px system-ui;min-width:15px}
-#czek-workspace[data-cw-tool]>:not(.cw-drag,.wb){display:none!important}
+#czek-workspace[data-cw-tool]>:not(.cw-drag,.cw-head,.wb){display:none!important}
+.wb>.wb-actions{flex:none;justify-content:flex-end;gap:6px;padding:8px 12px;border-bottom:1px solid var(--cw-border)}
+.wb>.wb-actions:empty{display:none}
 #czek-workspace .wb{--wb-mono:var(--font-family-mono,Consolas,monospace);--wb-base:var(--background-base);
  --wb-panel:var(--surface-base);--wb-subtle:color-mix(in srgb,var(--text-base) 5%,transparent);
  display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;overflow:hidden;font-size:13px;
@@ -32,10 +34,8 @@ html[data-wb-rail] #czek-workspace{right:var(--wb-rail)}
 .wb :is(button,input,textarea,select,div,label,strong,span){min-width:0}
 .wb svg{flex-shrink:0;align-self:center}
 .wb strong{font-weight:550;color:var(--text-strong)}
-.wb :is(.wb-head,.wb-row,.wb-actions,.wb-btn,.wb-entry,.wb-repo,.wb-sync,.wb-center,.wb-search,.wb-tabs,.wb-filetab,.wb-check){
+.wb :is(.wb-row,.wb-actions,.wb-btn,.wb-entry,.wb-repo,.wb-sync,.wb-center,.wb-search,.wb-tabs,.wb-filetab,.wb-check){
  display:flex;align-items:center;gap:7px;min-width:0}
-.wb .wb-head{min-height:45px;padding:7px 10px 7px 15px;border-bottom:1px solid var(--cw-border);color:var(--text-weak);flex-shrink:0}
-.wb .wb-head strong{font-size:13.5px}
 .wb :is(.wb-actions,.wb-entry,.wb-filetab){gap:2px}
 .wb .wb-center{justify-content:center}
 .wb .wb-space{flex:1}

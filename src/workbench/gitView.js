@@ -51,7 +51,7 @@ module.exports = function sourcePanel() {
       setup(true);
       return;
     }
-    const staged = tx('Staged', 'Připravené'), unstaged = tx('Working tree', 'Pracovní složka');
+    const staged = tx('Staged', 'Připravené'), unstaged = tx('Changed files', 'Změněné soubory');
     const stage = tx('Stage', 'Připravit'), unstage = tx('Unstage', 'Odebrat z přípravy');
     const reviewLabel = tx('Review', 'Kontrola'), pr = tx('Pull requests', 'Pull requesty'), issue = tx('Issues', 'Úkoly');
     const branch = status.branch === '(detached)' ? status.head.slice(0, 9) : status.branch;
@@ -73,9 +73,9 @@ module.exports = function sourcePanel() {
       tabs.append(button(t.agents, () => open('agents', data.back), 'wb-link', 'back'),
         span(tx('Review worktree', 'Kontrola pracovní kopie'), 'wb-tab'));
     } else {
-      tab('changes', t.diff + (status.total ? ' · ' + status.total : ''));
+      tab('changes', 'Commit' + (status.total ? ' · ' + status.total : ''));
       tab('history', tx('History', 'Historie'));
-      if (trees && !repoPath) tab('trees', tx('Worktrees', 'Pracovní složky'));
+      if (trees && !repoPath) tab('trees', tx('Worktrees', 'Kopie projektu'));
       if (status.repo) { tab('pr', pr); tab('issue', issue); }
     }
     if (page === 'trees') return trees.mount(box);

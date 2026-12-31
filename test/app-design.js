@@ -54,7 +54,7 @@ const evAt = (part, expr) => Promise.race([cdp.evaluate(CDP, part, expr), wait(1
     const toProj = () => evAt(OC, `location.href = '/' + btoa(unescape(encodeURIComponent(${JSON.stringify(proj)}))).split('+').join('-').split('/').join('_').replace(/=+$/, '') + '/session'`);
     for (let i = 0; i < 240 && !box; i++) { await wait(1000); box = await evAt(OC, `!!document.querySelector('[aria-label="Prompt"], form [contenteditable="true"]')`) === true; if (!box && i >= 20 && i % 30 === 20) await toProj(); }
     console.log('okno OpenCode s polem promptu:', box);
-    const btn = await evAt(OC, `(() => { const b = document.querySelector('[data-czek-fc-btn]'); return b ? { text: b.textContent, shown: b.getBoundingClientRect().width > 0 } : null; })()`);
+    const btn = await evAt(OC, `(() => { const b = document.querySelector('[data-wb-tab="canvas"]'); return b ? { text: b.dataset.tip, shown: b.getBoundingClientRect().width > 0 } : null; })()`);
     console.log('tlačítko Plátno:', JSON.stringify(btn));
     assert.ok(btn?.shown, 'tlačítko Plátno v okně OpenCode');
     const api = async (action, body) => { const t = Date.now(); const r = await (await fetch(`${info.api}/${action}`, { method: 'POST', body: JSON.stringify({ dir: proj, ...body }) })).json(); console.log(`  ${action} ${Date.now() - t} ms: ${String(r.text || r.error).replace(/\s+/g, ' ').slice(0, 220)}`); return r; };
@@ -85,7 +85,7 @@ const evAt = (part, expr) => Promise.race([cdp.evaluate(CDP, part, expr), wait(1
 
     const n = await api('new', { template: 'landing-page' });
     assert.ok(!n.error, n.error);
-    const panel = await evAt(OC, `(() => { const d = document.querySelector('[data-czek-fc]'); const f = d && d.querySelector('iframe'); const r = d && d.getBoundingClientRect(); return { open: document.documentElement.classList.contains('czek-fc-open'), iframe: !!f, src: f && f.src.replace(/fc\\/[0-9a-f]+/, 'fc/<t>'), w: r && Math.round(r.width), vw: innerWidth, bodyW: Math.round(document.body.getBoundingClientRect().width) }; })()`);
+    const panel = await evAt(OC, `(() => { const d = document.querySelector('[data-czek-fc]'); const f = d && d.querySelector('iframe'); const r = d && d.getBoundingClientRect(); return { open: document.documentElement.classList.contains('czek-fc-open'), iframe: !!f, src: f && f.src.replace(/fc\\/[0-9a-f]+/, 'fc/<t>'), w: r && Math.round(r.width), vw: innerWidth, bodyW: Math.round(document.querySelector('header + div').getBoundingClientRect().width) }; })()`);
     console.log('panel:', JSON.stringify(panel));
     assert.ok(panel.open && panel.iframe && /index\.html\?control/.test(panel.src), 'FigCraft v panelu okna OpenCode');
     assert.ok(panel.bodyW + panel.w <= panel.vw + 2, 'chat se zúžil, panel ho nepřekrývá');
@@ -125,9 +125,9 @@ const evAt = (part, expr) => Promise.race([cdp.evaluate(CDP, part, expr), wait(1
       console.log('ladění:', fr ? JSON.stringify(d.result?.value || d).slice(0, 1800) : 'rám není cíl CDP');
     }
     assert.notStrictEqual(after, mtime, 'Ctrl+S v editoru uložil do projektu');
-    await cdp.click(CDP, OC, '[data-czek-fc] .fc-x');
+    await cdp.click(CDP, OC, '[data-cw-tab="canvas"] .cw-tab-x');
     assert.strictEqual(await evAt(OC, `document.documentElement.classList.contains('czek-fc-open')`), false);
-    await cdp.click(CDP, OC, '[data-czek-fc-btn]');
+    await cdp.click(CDP, OC, '[data-wb-tab="canvas"]');
     assert.strictEqual(await evAt(OC, `document.documentElement.classList.contains('czek-fc-open')`), true);
     const errs = readLog().split('\n').filter((l) => /renderer gone|renderer skončil|nezachycen|uncaught|unhandled|preload-error|TypeError|ReferenceError/i.test(l));
     console.log('chyby v logu:', errs.length); for (const e of errs.slice(0, 8)) console.log('  ', e.slice(0, 300));

@@ -21,7 +21,7 @@ async function main() {
   const real = !!process.env.REAL; if (real) for (const k of Object.keys(process.env)) if (/^(?:ANTHROPIC_|CLAUDE)/.test(k)) delete process.env[k]; // spuštěno z Claude Code
   if (!real) Object.assign(process.env, { FAKE_LOG: flog, CZEK_CLAUDE_BIN: fake, CZEK_CODEX_BIN: fake, CZEK_AGY_BIN: fake });
   const { createAgents } = require('../src/agents'), { findOpencode, serveEnv } = require('../src/opencodeServer'); require('./opencode-bin').requireOpencode();
-  const settings = {}, agents = createAgents({ settings: () => settings, save: () => {}, file: () => path.join(base, 'agents.json'), log: (...a) => process.env.V && console.log(...a) });
+  const settings = {}, plans = [], agents = createAgents({ plan: (_sid, items) => plans.push(items.map((i) => i.status).join(' ')), settings: () => settings, save: () => {}, file: () => path.join(base, 'agents.json'), log: (...a) => process.env.V && console.log(...a) });
   await agents.listen(); await agents.toggle(only, true); const st = (await agents.state()).list.find((a) => a.id === only);
   assert.strictEqual(st.state, 'in'); assert.ok(st.on && st.models.length, 'zapnutý, modely známé');
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: path.join(os.tmpdir(), 'czek-real-cache') });
@@ -50,8 +50,8 @@ async function main() {
       console.log(`${st.plan}, ${model}: úkol ${((t1 - t0) / 1000).toFixed(1)} s, dotaz ${((Date.now() - t1) / 1000).toFixed(1)} s, oprávnění ${perms.map((p) => p.permission + ':' + p.patterns[0].slice(-60)).join(' | ')}`);
       assert.strictEqual(fs.readFileSync(path.join(proj, 'hello.txt'), 'utf8').trim(), 'ahoj'); assert.match(texts((await all()).at(-1)), /hello\.txt/); console.log(`oc-agents ${only} SKUTEČNÝ OK`); return;
     }
-    // 1) práce s povolením: kroky, pořadí, výsledek
-    let off = replier('once'); await say('udělej práci'); off(); let ms = (await all()).filter((m) => m.info.role === 'assistant'), tools = ms.flatMap((m) => m.parts.filter((p) => p.type === 'tool'));
+    // 1) práce s povolením: kroky, pořadí, výsledek; vlastní seznam úkolů programu jde do okna, ne mezi kroky
+    let off = replier('once'); await say('udělej práci'); off(); assert.ok(plans.includes('now todo todo') && plans.at(-1) === 'done done now', 'seznam úkolů: ' + plans.join(' | ')); let ms = (await all()).filter((m) => m.info.role === 'assistant'), tools = ms.flatMap((m) => m.parts.filter((p) => p.type === 'tool'));
     assert.deepStrictEqual(perms.map((p) => p.permission), ['edit', 'bash'], 'dvě žádosti o oprávnění'); assert.deepStrictEqual(perms[1].patterns, ['node --version']);
     assert.strictEqual(fs.readFileSync(file, 'utf8').trim(), 'od programu ' + (only === 'antigravity' ? 'agy' : only));
     assert.deepStrictEqual(tools.map((t) => t.tool), [tool, tool, tool]); assert.ok(tools.every((t) => t.state.status === 'completed'), JSON.stringify(tools.map((t) => t.state)));

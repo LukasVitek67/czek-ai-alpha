@@ -170,6 +170,14 @@ function session(id, title, first) {
     await until(node('.cw-count') + ".textContent==='1'", 'line search');
     await capture('git');
     console.log('OK · session isolation, draft handoff, Git vs chat');
+    // jeden panel, jeden pruh záložek: co je otevřené, se podruhé jen přepne; Prohlížeč je záložka jako každá jiná a lišta zůstává
+    const tabs = () => ev(`JSON.stringify([...document.querySelectorAll('[data-cw-tab]')].map(e=>[e.dataset.cwTab,e.firstChild.getAttribute('aria-selected')==='true']))`).then(JSON.parse), railBtn = n => click(`[data-wb-tab="${n}"]`), on = n => until(`!!document.querySelector('[data-cw-tab="${n}"] [aria-selected=true]')`, 'záložka ' + n);
+    await railBtn('git'); await on('git'); await railBtn('files'); await on('files'); await railBtn('browser'); await on('browser'); await until(`document.documentElement.classList.contains('czek-br-open')`, 'Prohlížeč');
+    assert.ok(await ev(`(()=>{const d=document.querySelector('[data-czek-br]').getBoundingClientRect(),h=document.querySelector('#czek-workspace .cw-head').getBoundingClientRect(),r=document.querySelector('[data-czek-rail]').getBoundingClientRect();return r.width>30&&Math.abs(d.top-h.bottom)<=1&&d.right<=r.left+1&&d.left>=h.left-1})()`), 'Prohlížeč pod záložkami, vedle lišty');
+    await railBtn('git'); await on('git'); assert.equal(await ev(`document.documentElement.classList.contains('czek-br-open')`), false); let now = await tabs(); assert.equal(now.filter(x => x[0] === 'git').length, 1, 'podruhé se otevře ta samá záložka'); assert.deepEqual(now.filter(x => x[1]), [['git', true]]); for (const n of ['files', 'browser', 'diff']) assert.ok(now.some(x => x[0] === n), n);
+    await click('[data-cw-tab="files"] .cw-tab'); await on('files'); await click('[data-cw-tab="files"] .cw-tab-x'); await until(`!document.querySelector('[data-cw-tab="files"]')`, 'zavřená záložka'); assert.equal((await tabs()).filter(x => x[1]).length, 1, 'po zavření je vybraná sousední');
+    await click('[data-cw-hide]'); assert.equal(await ev(node('#czek-workspace') + '.hidden'), true); await railBtn('diff'); await on('diff'); now = await tabs(); assert.ok(now.some(x => x[0] === 'git') && now.some(x => x[0] === 'browser'), 'schovaný panel si záložky pamatuje');
+    assert.ok(await ev(`[...document.querySelectorAll('header [data-czek-br-btn],header [data-czek-fc-btn]')].every(b=>!b.offsetParent)`), 'nahoře nejsou podruhé'); await capture('tabs'); console.log('OK · panel se záložkami');
     const t = await target();
     // A one-shot CDP call detaches immediately and Chromium drops emulation on detach.
     viewport = new WebSocket(t.webSocketDebuggerUrl);
@@ -180,9 +188,9 @@ function session(id, title, first) {
       viewport.onerror = reject;
     });
     await until("document.documentElement.hasAttribute('data-cw-compact')", 'small layout');
-    assert.ok(await ev(`${node('.cw-head button:last-child')}.getBoundingClientRect().right <= innerWidth`), 'close control reachable');
+    assert.ok(await ev(`${node('[data-cw-hide]')}.getBoundingClientRect().right <= innerWidth`), 'close control reachable');
     await capture('compact');
-    await click('.cw-head button:last-child');
+    await click('[data-cw-hide]');
     assert.equal(await ev(node('#czek-workspace') + '.hidden'), true);
     viewport.close(); await until('innerWidth>700', 'desktop restored');
     // slow computer: the scope is not ready yet, the caret is in the message; Escape must close the panel anyway

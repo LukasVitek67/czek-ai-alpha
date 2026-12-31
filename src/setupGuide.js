@@ -157,7 +157,7 @@ function page(en) {
     root.querySelector('[data-sg-foot]').replaceChildren(...[back, el('span'), p.next ? btn(p.next[1], () => next(p.next[0]), { 'data-main': true, 'data-sg-next': true }) : btn(L('Skip for now', 'Teď přeskočit'), onward, { 'data-sg-skip': true })].filter(Boolean));
     main.scrollTop = top; if (key) root.querySelector(`[data-keyhead="${key}"]`)?.focus({ preventScroll: true });
   }
-  function close() { navSeq++; clearTimeout(timer); root?.remove(); root = null; at = null; accounts = null; programs = null; clearTimeout(progTimer); smoke = null; ask('setupAt', null); ask('settingsOpen', false); refresh(); document.querySelector('form [contenteditable=true]')?.focus(); }
+  function close() { navSeq++; clearTimeout(timer); root?.remove(); root = null; at = null; accounts = null; programs = null; clearTimeout(progTimer); smoke = null; ask('setupAt', null); ask('settingsOpen', false); document.documentElement.removeAttribute('data-czek-over'); refresh(); document.querySelector('form [contenteditable=true]')?.focus(); }
   let opening = false;
   async function open(id) {
     if (root || opening) return;
@@ -167,7 +167,7 @@ function page(en) {
       el('nav', { 'aria-label': L('Steps', 'Kroky') }, el('strong', {}, L('Set up czek-ai', 'Nastavení czek-ai')), el('p', { 'data-sg-count': true }), el('ol', { 'data-sg-steps': true }), later),
       el('main', {}, el('div', { 'data-sg-main': true }), el('footer', { 'data-sg-foot': true })));
     root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
-    document.body.append(root); bar?.remove(); bar = null; ask('settingsOpen', true);
+    document.body.append(root); bar?.remove(); bar = null; ask('settingsOpen', true); document.documentElement.setAttribute('data-czek-over', '');
     go(info.steps.some((s) => s.id === id) || id === 'done' ? id : info.steps.find((s) => !s.done)?.id || 'look');
   }
   // OpenCode si po načtení modelů bere kurzor do pole zprávy; vložený klíč by skončil v chatu
@@ -189,7 +189,7 @@ function page(en) {
       old?.remove();
     }
     const above = (s) => { const e = document.querySelector(s); return e?.parentElement === box.parentElement ? e : null; }; // fronta a výsledek práce zůstávají blíž u pole (pořadí v src/ocQueue.js)
-    const target = above('[data-czek-workspace="queue"]') || above('[data-component="session-followup-dock"]') || above('[data-czek-result]') || box;
+    const target = above('[data-czek-plan]') || above('[data-czek-workspace="queue"]') || above('[data-component="session-followup-dock"]') || above('[data-czek-result]') || box;
     if (bar.nextElementSibling !== target) target.before(bar);
   }
   let asked = 0; // platí jen poslední vyžádaná odpověď

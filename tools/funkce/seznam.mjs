@@ -55,6 +55,7 @@ export const OBLASTI = [
     ['Webové studio: zadání webu a šablony', 'siteDocument.js siteSave.js htmlAudit.js designHtml.js', 'app-studio site-studio html-render html-festival studio-rules', 'site-studio:save-html'],
     ['Starší okno se seznamem relací a vlastním agentem', 'agent.js tools.js llm.js', 'run coerce agent-outcap agent-provider-disabled outcap tools-grep-path tools-read-file-lines cdp-console app-cdp', 'agent:* sessions:*'],
     ['Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami)', 'ocQuick.js threadActivity.js', 'thread-activity workspace-core app-workspace'],
+    ['Postup práce: seznam úkolů nad polem zprávy (vlastní seznam Claude Code, Codexu a Antigravity, u ostatních modelů parametry plan a step)', 'planTracker.js guard/plan.mjs ocPreload.js', 'plan-tracker guard-plan oc-plan oc-agents app-agents'],
     ['Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání)', 'ocQueue.js', 'prompt-queue app-agents'],
     ['Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F)', 'ocWorkspace.js ocWorkspaceStyle.js workspaceCore.js', 'workspace-core app-workspace'],
     ['Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách', 'worktrees.js ocWorktrees.js', 'worktrees app-workbench', 'oc:worktrees'],
@@ -128,7 +129,8 @@ export const OBLASTI = [
   ['I', 'Nástroje agenta', [
     ['Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai', 'guard/index.mjs', 'oc-args oc-harness oc-shim oc-providers oc-agent-config tool-desc'],
     ['glob a grep: rychlé hledání', 'guard/search.mjs', 'guard-search oc-search oc-search-e2e'],
-    ['read_many: víc souborů najednou', 'guard/readmany.mjs', 'guard-readmany'],
+    ['read se seznamem: víc souborů a částí jedním voláním', 'guard/readlist.mjs guard/readmany.mjs', 'guard-readmany guard-plan oc-plan'],
+    ['Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu', 'guard/slowbuild.mjs', 'guard-slowbuild'],
     ['bash: servery a appky na pozadí', 'guard/launch.mjs', 'guard-launch oc-launch'],
     ['Náhledový server: ne na cizí port, ne do sítě, konec s appkou', 'guard/launch.mjs', 'guard-server-port'],
     ['Pracovní soubory agenta mimo změny v Gitu', 'guard/gitquiet.mjs', 'guard-gitquiet'],

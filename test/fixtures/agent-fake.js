@@ -23,6 +23,7 @@ async function play(text, images, S) {
   const full = text; text = text.replace(/<conversation_so_far>[\s\S]*<\/conversation_so_far>/, '');
   if (process.env.FAKE_QUEUE && text.startsWith('FIFO ')) {
     if (text === 'FIFO start') {
+      await S.plan?.(['completed', 'in_progress', 'pending', 'pending']);
       await S.text('FIFO ready');
       for (let i = 0; i < 600 && !fs.existsSync(process.env.FAKE_QUEUE) && !halted; i++) await sleep(100);
     }
@@ -36,26 +37,28 @@ async function play(text, images, S) {
   }
   if (/limit/.test(text)) return S.end(false, 'You have hit your limit');
   if (/co víš/.test(text)) { await S.text('Vím: ' + (/<conversation_so_far>/.test(full) ? 'dosavadní rozhovor' : 'jen svoje') + ', zpráva ' + n + '.'); return S.end(true); }
-  if (/dlouho/.test(text)) { await S.text('Čekám.'); await S.tool('bash', { command: 'sleep 999' }); await halt; return S.end(false, 'interrupted'); }
+  if (/dlouho/.test(text)) { await S.plan(['completed', 'completed', 'in_progress', 'pending'], /^Test/.test(text) ? ['Go through the files', 'Run the tests', 'Click through the site on a phone', 'Write a summary'] : ['Projít soubory', 'Spustit testy', 'Proklikat web na telefonu', 'Napsat shrnutí']); await S.text('Čekám.'); await S.tool('bash', { command: 'sleep 999' }); await halt; return S.end(false, 'interrupted'); }
   if (/smaž všechno/.test(text)) { const ok = await S.ask('bash', { command: 'rm -rf ~' }); await S.text(ok ? 'SMAZÁNO' : 'Nesmím.'); return S.end(true); }
   if (/mimo projekt/.test(text)) { const f = path.resolve('..', 'mimo-' + who + '.txt'), ok = await S.ask('edit', { file_path: f }); if (ok) { fs.writeFileSync(f, 'x'); await S.done('zapsáno'); } await S.text(ok ? 'Zapsal jsem mimo projekt.' : 'Zůstal jsem v projektu.'); return S.end(true); }
-  await S.think('Přemýšlím.'); await S.text('Začínám. ');
+  await S.think('Přemýšlím.'); await S.plan(['in_progress', 'pending', 'pending']); await S.text('Začínám. ');
   await S.tool('read', { file_path: path.resolve('a.txt') }, 'obsah a'); await S.tool('read', { file_path: path.resolve('b.txt') }, 'obsah b');
   const f = path.resolve('nový soubor.txt'); if (await S.ask('edit', { file_path: f })) { fs.writeFileSync(f, 'od programu ' + who + '\n'); await S.done('zapsáno'); }
   if (await S.ask('bash', { command: 'node --version' })) await S.done('v24.0.0');
+  await S.plan(['completed', 'completed', 'in_progress']);
   await sleep(150); if (halted) return S.end(false, 'interrupted');
   await S.text('Hotovo, '); await sleep(60); await S.text('soubor je na místě.'); S.end(true);
 }
-let last = '';
+let last = ''; const STEPS = ['Přečíst soubory', 'Zapsat nový soubor', 'Ověřit výsledek', 'Shrnout práci'];
 const lines = (f) => { let b = ''; process.stdin.setEncoding('utf8').on('data', (d) => { b += d; let i; while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i).trim(); b = b.slice(i + 1); if (l) f(JSON.parse(l)); } }).on('end', () => process.exit(0)); };
 
 if (who === 'claude') {
-  const T = { bash: 'Bash', edit: 'Write', read: 'Read' }, tid = () => (last = 'toolu_' + ++seq);
+  const T = { bash: 'Bash', edit: 'Write', read: 'Read', make: 'TaskCreate', move: 'TaskUpdate' }, tid = () => (last = 'toolu_' + ++seq); let made = 0;
   const S = {
     text: (t) => out({ type: 'stream_event', session_id: id, parent_tool_use_id: null, event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } } }),
     think: (t) => out({ type: 'stream_event', session_id: id, parent_tool_use_id: null, event: { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: t } } }),
     call: (k, input) => out({ type: 'assistant', session_id: id, parent_tool_use_id: null, message: { role: 'assistant', content: [{ type: 'tool_use', id: tid(), name: T[k], input }] } }),
     done: (o, bad) => out({ type: 'user', session_id: id, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: last, content: o, is_error: !!bad }] } }),
+    async plan(st, steps = STEPS) { if (!made) for (const t of steps.slice(0, st.length)) await S.tool('make', { subject: t }, `Task #${++made} created successfully: ${t}`); for (const [i, s] of st.entries()) if (s !== 'pending') await S.tool('move', { taskId: String(i + 1), status: s }, 'Updated task #' + (i + 1)); },
     async tool(k, input, o) { S.call(k, input); await sleep(30); if (o) S.done(o); },
     async ask(k, input) { S.call(k, input); const rid = 'r' + ++seq; out({ type: 'control_request', request_id: rid, request: { subtype: 'can_use_tool', tool_name: T[k], input, tool_use_id: last } }); const r = await wait(rid); if (r.behavior !== 'allow') S.done(r.message, true); return r.behavior === 'allow'; },
     end: (ok, e) => out({ type: 'result', subtype: ok ? 'success' : 'error_during_execution', is_error: !ok, result: ok ? 'x' : e, session_id: id, usage: { output_tokens: 50 }, modelUsage: { x: { contextWindow: 200000 } } }),
@@ -72,7 +75,7 @@ if (who === 'codex') {
   const note2 = (method, params) => out({ method, params: { threadId: id, turnId: 't1', ...params } }); let cur = null, msg = 0;
   const item = (k, i) => (k === 'edit' ? { type: 'fileChange', changes: [{ path: i.file_path, diff: '+x' }] } : { type: 'commandExecution', command: i.command ? `"pwsh.exe" -NoProfile -Command '${i.command}'` : 'cat ' + i.file_path, commandActions: k === 'read' ? [{ type: 'read', path: i.file_path }] : [{ type: 'unknown' }] });
   const S = {
-    text: (t) => { if (!msg) { msg = ++seq; note2('item/started', { item: { type: 'agentMessage', id: 'm' + msg } }); } note2('item/agentMessage/delta', { itemId: 'm' + msg, delta: t }); }, think: (t) => note2('item/reasoning/summaryTextDelta', { delta: t }),
+    text: (t) => { if (!msg) { msg = ++seq; note2('item/started', { item: { type: 'agentMessage', id: 'm' + msg } }); } note2('item/agentMessage/delta', { itemId: 'm' + msg, delta: t }); }, think: (t) => note2('item/reasoning/summaryTextDelta', { delta: t }), plan: async (st, steps = STEPS) => note2('turn/plan/updated', { explanation: null, plan: st.map((s, i) => ({ step: steps[i], status: s === 'in_progress' ? 'inProgress' : s })) }),
     done: (o, bad) => { note2('item/completed', { item: { ...cur, aggregatedOutput: o, status: bad ? 'declined' : 'completed' } }); },
     async tool(k, i, o) { msg = 0; cur = { id: 'i' + ++seq, ...item(k, i) }; note2('item/started', { item: cur }); await sleep(30); if (o) S.done(o); },
     async ask(k, i) { await S.tool(k, i); const rid = 900 + ++seq; out({ id: rid, method: k === 'edit' ? 'item/fileChange/requestApproval' : 'item/commandExecution/requestApproval', params: { threadId: id, turnId: 't1', itemId: cur.id, command: cur.command } }); const r = await wait(rid); if (r.decision !== 'accept') S.done('', true); return r.decision === 'accept'; },
@@ -94,7 +97,7 @@ if (who === 'codex') {
 if (who === 'agy') {
   const up = (u) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: id, update: u } }), K = { bash: 'execute', edit: 'edit', read: 'read' }; let cur = null, prompt = null;
   const S = {
-    text: (t) => up({ sessionUpdate: 'agent_message_chunk', messageId: 's' + n, content: { type: 'text', text: t } }), think: (t) => up({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: t } }),
+    text: (t) => up({ sessionUpdate: 'agent_message_chunk', messageId: 's' + n, content: { type: 'text', text: t } }), think: (t) => up({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: t } }), plan: async (st, steps = STEPS) => up({ sessionUpdate: 'plan', entries: st.map((status, i) => ({ content: steps[i], priority: 'medium', status })) }),
     done: (o, bad) => up({ ...cur, sessionUpdate: 'tool_call_update', status: bad ? 'failed' : 'completed', content: [{ type: 'content', content: { type: 'text', text: o } }] }),
     async tool(k, i, o) { cur = { toolCallId: 'c' + ++seq, kind: K[k], title: i.command || i.file_path, rawInput: { CommandLine: i.command, Path: i.file_path } }; up({ ...cur, sessionUpdate: 'tool_call', status: 'in_progress' }); await sleep(30); if (o) S.done(o); },
     async ask(k, i) { await S.tool(k, i); const rid = 'p' + ++seq; out({ jsonrpc: '2.0', id: rid, method: 'session/request_permission', params: { sessionId: id, toolCall: cur, options: [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }] } }); const r = await wait(rid); const yes = r.outcome.optionId === 'allow'; if (!yes) S.done('', true); return yes; },

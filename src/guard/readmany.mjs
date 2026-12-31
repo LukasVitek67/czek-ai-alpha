@@ -123,6 +123,6 @@ export function singleReads(messages, is = readOnly) {
   }
   return n;
 }
-export const STREAK_NOTE = (n) => `czek-guard: ${n} messages in a row with a single read or search. If you already know other files, line ranges or names you need, get them all now with one read_many call ({"files":["a.js","b.js:100-180"],"searches":["name"]}).`;
+export const STREAK_NOTE = (n, readList = false) => readList ? `czek-guard: ${n} messages in a row with a single read or search. If you already know other files or line ranges you need, get them all now with one read call ({"files":["a.js","b.js:100-300"]}) and send searches as several grep calls in the same message.` : `czek-guard: ${n} messages in a row with a single read or search. If you already know other files, line ranges or names you need, get them all now with one read_many call ({"files":["a.js","b.js:100-180"],"searches":["name"]}).`;
 /** many = model má nástroj edit_many (přidává ho proxy závodu, src/editMany.js) */
 export const EDIT_STREAK_NOTE = (n, many = false) => `czek-guard: ${n} messages in a row with a single edit. If you already know the next changes, send them all ${many ? 'now in one edit_many call ({"edits":[{"filePath":"a.js","oldString":"…","newString":"…"},…]})' : 'in one message as separate edit/write calls'}, also several for one file. Each message costs a whole round trip.`;

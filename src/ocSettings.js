@@ -131,7 +131,9 @@ function page(T) {
   };
 
   // Zkouška klíče: výsledek se mění jen ve svém řádku, ať se nesmaže klíč rozepsaný u jiné služby
+  const tested = new Map(); // poslední výsledek; starší odpověď o stavu ho nesmí vrátit na „Zkouším klíč…“
   const showTest = (id, test) => {
+    tested.set(id, test);
     const p = state?.providers?.find((x) => x.id === id); if (p) p.test = test;
     const r = root && [...root.querySelectorAll('[data-provider]')].find((e) => e.dataset.provider === id); if (!r) return;
     const line = r.querySelector('[data-keytest]'), dot = r.querySelector('[data-ok]');
@@ -144,6 +146,7 @@ function page(T) {
     showTest(id, (r && r.test) || null);
   };
   const providerRow = (p) => {
+    if (p.hasKey && tested.get(p.id)) p.test = tested.get(p.id);
     const input = el('input', { type: 'password', placeholder: p.hasKey ? T.saved : T.paste, 'aria-label': p.name, autocomplete: 'off', spellcheck: 'false' });
     const save = async () => {
       if (!input.value.trim()) return;
@@ -701,7 +704,7 @@ function page(T) {
   }
 
   function close() {
-    if (root) ask('settingsOpen', false);
+    if (root) { ask('settingsOpen', false); document.documentElement.removeAttribute('data-czek-over'); }
     root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; agents = null; clearTimeout(agTimer); agTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0; tierData = null; tierKey = ''; clearTimeout(tierTimer); tierTimer = 0;
     clearTimeout(polling); polling = 0;
     document.querySelector('form [contenteditable=true]')?.focus();
@@ -723,7 +726,7 @@ function page(T) {
       // OpenCode při psaní mimo pole přeskakuje do promptu – klávesy z nastavení se ven nepouští
       root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
       document.body.append(root);
-      ask('settingsOpen', true);
+      ask('settingsOpen', true); document.documentElement.setAttribute('data-czek-over', '');
       root.tabIndex = -1;
       root.focus();
     }

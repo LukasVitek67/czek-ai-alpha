@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { findBin, ask, talk, rpc, HOME, OS_ENV, WIN } = require('./proc');
+const { statusOf } = require('../planTracker');
 
 let desktop; // program přibalený v appce Codex z Microsoft Store
 function store() {
@@ -66,6 +67,7 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     if (m.method === 'item/agentMessage/delta') { told = p.itemId; return onEvent({ t: 'text', delta: p.delta || '' }); }
     if (/^item\/reasoning\/(?:summaryTextDelta|textDelta)$/.test(m.method)) return onEvent({ t: 'think', delta: p.delta || '' });
     if (m.method === 'item/reasoning/summaryPartAdded') return onEvent({ t: 'think', delta: '\n\n' });
+    if (m.method === 'turn/plan/updated') return onEvent({ t: 'plan', items: (p.plan || []).map((x) => ({ text: x.step, status: statusOf(x.status) })) });
     if (m.method === 'item/started') { if (it.type === 'agentMessage') return onEvent({ t: 'part' }); const s = step(it, cwd); if (s) onEvent({ t: 'tool', id: it.id, ...s }); return; }
     if (m.method === 'item/completed') {
       if (it.type === 'agentMessage') { if (told !== it.id && it.text) onEvent({ t: 'text', delta: it.text }); return; }

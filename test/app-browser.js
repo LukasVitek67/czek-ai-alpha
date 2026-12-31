@@ -13,8 +13,10 @@ const http = require('http');
 const { spawn } = require('child_process');
 const cdp = require('./app-cdp');
 
-const OC_PORT = Number(process.env.BROWSER_OC_PORT) || 4463;
-const CDP = Number(process.env.BROWSER_CDP_PORT) || 9369;
+// volné porty: na pevném 9369 zůstala po starším běhu mrtvá zásuvka a test 5 minut mluvil do prázdna (31. 12. 2026)
+const free = () => Number(require('child_process').execFileSync(process.execPath, ['-e', 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'], { encoding: 'utf8' }));
+const OC_PORT = Number(process.env.BROWSER_OC_PORT) || free();
+const CDP = Number(process.env.BROWSER_CDP_PORT) || free();
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-appbrowser-'));
@@ -45,7 +47,7 @@ const PAGE = '<!doctype html><title>Panel test</title><h1>Ahoj z testu</h1><butt
     const toProj = () => evAt(OC, `location.href = '/' + btoa(unescape(encodeURIComponent(${JSON.stringify(proj)}))).split('+').join('-').split('/').join('_').replace(/=+$/, '') + '/session'`);
     for (let i = 0; i < 240 && !box; i++) { await wait(1000); box = await evAt(OC, `!!document.querySelector('[aria-label="Prompt"], form [contenteditable="true"]')`) === true; if (!box && i >= 20 && i % 30 === 20) await toProj(); }
     console.log('okno OpenCode s polem promptu:', box);
-    const btn = await evAt(OC, `(() => { const b = document.querySelector('[data-czek-br-btn]'); return b ? { text: b.textContent, shown: b.getBoundingClientRect().width > 0 } : null; })()`);
+    const btn = await evAt(OC, `(() => { const b = document.querySelector('[data-wb-tab="browser"]'); return b ? { text: b.dataset.tip.trim(), shown: b.getBoundingClientRect().width > 0 } : null; })()`);
     console.log('tlačítko Prohlížeč:', JSON.stringify(btn));
     assert.ok(btn?.shown && btn.text === 'Prohlížeč', 'tlačítko Prohlížeč v okně OpenCode');
     const api = async (action, body = {}) => { const t = Date.now(); const r = await (await fetch(`${race}/czek/browser/${action}`, { method: 'POST', body: JSON.stringify({ dir: proj, ...body }) })).json(); console.log(`  ${action} ${Date.now() - t} ms: ${(r.text || r.error || '').split('\n')[0].slice(0, 140)}`); return r; };
@@ -53,7 +55,7 @@ const PAGE = '<!doctype html><title>Panel test</title><h1>Ahoj z testu</h1><butt
     const o = await api('open', { url: siteUrl });
     assert.match(o.text || '', /HTTP 200, "Panel test"/);
     await wait(1500);
-    const panel = await evAt(OC, `(() => { const d = document.querySelector('[data-czek-br]'); const v = d && d.querySelector('.br-view'); const r = v && v.getBoundingClientRect(); return { open: document.documentElement.classList.contains('czek-br-open'), url: d && d.querySelector('.br-url').value, w: r && Math.round(r.width), h: r && Math.round(r.height), bodyW: document.body.getBoundingClientRect().width, vw: innerWidth }; })()`);
+    const panel = await evAt(OC, `(() => { const d = document.querySelector('[data-czek-br]'); const v = d && d.querySelector('.br-view'); const r = v && v.getBoundingClientRect(); return { open: document.documentElement.classList.contains('czek-br-open'), url: d && d.querySelector('.br-url').value, w: r && Math.round(r.width), h: r && Math.round(r.height), bodyW: document.querySelector('header + div').getBoundingClientRect().width, vw: innerWidth }; })()`);
     console.log('panel:', JSON.stringify(panel));
     assert.ok(panel.open && panel.url === siteUrl && panel.w > 300 && panel.h > 300, 'panel otevřený s adresou stránky');
     assert.ok(panel.bodyW + panel.w <= panel.vw + 2, 'chat se zúžil, panel ho nepřekrývá');
@@ -77,7 +79,7 @@ const PAGE = '<!doctype html><title>Panel test</title><h1>Ahoj z testu</h1><butt
     assert.strictEqual(barAfter, false, 'pruh zmizel');
 
     // zavření panelu → skryté okno, screenshot dál funguje
-    await cdp.click(CDP, OC, '[data-czek-br] .br-b[aria-label="Zavřít prohlížeč"]');
+    await cdp.click(CDP, OC, '[data-cw-hide]');
     await wait(800);
     st = await api('status');
     assert.match(st.text, /panel: hidden/, 'po zavření panelu view ve skrytém okně');
@@ -85,7 +87,7 @@ const PAGE = '<!doctype html><title>Panel test</title><h1>Ahoj z testu</h1><butt
     const png = /files: (\S+\.png)/.exec(shot.text)?.[1];
     assert.ok(png && fs.statSync(path.join(proj, png)).size > 1000, 'screenshot se zavřeným panelem');
     // otevření tlačítkem znovu → view zpátky v okně
-    await evAt(OC, `document.querySelector('[data-czek-br-btn]').click()`);
+    await evAt(OC, `document.querySelector('[data-wb-tab="browser"]').click()`);
     await wait(800);
     st = await api('status');
     assert.match(st.text, /panel: shown/, 'tlačítko panel znovu otevře');

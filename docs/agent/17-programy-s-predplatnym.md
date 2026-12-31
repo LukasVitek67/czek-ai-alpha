@@ -73,6 +73,16 @@ musí být složka vyfocená, takže „vrátit zpět“ vrátí i jeho práci.
 Historii zkracuje program sám; do OpenCode se hlásí nejvýš 80 % okna, aby ji nezkracoval podruhé. `/compact` složí shrnutí czek-ai bez
 modelu a program pak začne novou konverzaci s tímhle shrnutím.
 
+## 3a. Seznam úkolů
+
+Každý program si vede vlastní seznam, czek-ai ho jen ukáže nad polem zprávy (kapitola 03 §10.4) a mezi kroky ho nepíše.
+
+| Program | Odkud | Kdy ho vede |
+|---|---|---|
+| Claude Code | nástroje `TaskCreate` a `TaskUpdate`, ve starších verzích `TodoWrite` | od 2.1.268 ho sám nabízí jen starším modelům; czek-ai nastavuje `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, takže ho mají i nové ([dokumentace](https://code.claude.com/docs/en/agent-sdk/todo-tracking)) |
+| Codex | událost `turn/plan/updated` (nástroj `update_plan`) | podle uvážení modelu, nejvýš jeden krok rozdělaný |
+| Antigravity a další přes ACP | `session/update` s `plan` | podle uvážení modelu |
+
 ## 4. Pasti
 
 - **Appka spuštěná z Claude Code** zdědí jeho proměnné; `src/agents/proc.js` je odstraní. Klíče, které czek-ai přidává do svého

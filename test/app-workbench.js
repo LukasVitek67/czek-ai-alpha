@@ -60,7 +60,7 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
     await until(oc, '!!' + q(input) + ' && !!' + q('[data-wb-tab="git"]'), 'composer');
     // pracovní složky jsou záložka ve Správě verzí; samostatná ikona vlevo ani nahoře není
     assert.equal(await run(oc, 'document.querySelectorAll("[data-czek-trees],[data-czek-agents]").length'), 0);
-    const trees = async () => { if (!await run(oc, '!!' + q('[data-cw-tool="git"]'))) await click(oc, '[data-wb-tab="git"]'); await until(oc, '!!' + q('[data-wb-git="trees"]'), 'záložka'); await click(oc, '[data-wb-git="trees"]'); };
+    const trees = async () => { await until(oc, q('[data-czek-rail]') + '?.hidden===false', 'lišta'); if (!await run(oc, '!!' + q('[data-cw-tool="git"]'))) await click(oc, '[data-wb-tab="git"]'); await until(oc, '!!' + q('[data-wb-git="trees"]'), 'záložka'); await click(oc, '[data-wb-git="trees"]'); };
     await trees();
     await until(oc, '!!' + q('.ct-tree') + ' && !' + q('[data-czek-trees-view] form') + '.hidden', 'worktrees');
     await capture(oc, 'branches');
@@ -123,11 +123,11 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
     await tap('[data-wb-page=compare]');
     await see('.wb-comparison .wb-snippet');
     const normalWidth = await run(oc, q('#czek-workspace') + '.clientWidth');
-    await tap('.wb-head [data-cw-zoom]');
+    await tap('[data-cw-zoom]');
     await see('[data-cw-wide] .wb-comparison');
     assert.ok(await run(oc, '((a,b)=>a.top===b.top&&a.right<b.left)(...Array.from(document.querySelectorAll(".wb-comparison .wb-result"),n=>n.getBoundingClientRect()))'));
     await capture(oc, 'wide');
-    await tap('.wb-head [data-cw-zoom]');
+    await tap('[data-cw-zoom]');
     assert.ok(!(await run(oc, '!!' + q('[data-cw-wide]'))));
     assert.equal(await run(oc, q('#czek-workspace') + '.clientWidth'), normalWidth);
     await capture(oc, 'compare');
@@ -135,7 +135,7 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
     await tap('.wb-result .wb-outlined');
     await until(oc, q(input) + '.innerText.includes("fake-ok")', 'handoff');
     assert.ok((await run(oc, q(input) + '.innerText')).includes('draft 123'));
-    await tap('[data-wb-side]');
+    await see('[data-wb-side]'); await tap('[data-wb-side]');
     await see('.wb-reply textarea');
     await tap('.wb-thread [data-wb-render] summary');
     await see('.wb-thread [data-wb-visual] iframe');
@@ -174,6 +174,7 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
     assert.equal(fs.readFileSync(path.join(cwd, 'local.txt'), 'utf8'), 'different');
     await capture(oc, 'conflict');
     await open('git');
+    await tap('[data-wb-git=changes]'); // záložka si pamatuje „Kopie projektu“ z minula
     await see('[data-wb-action=stage]');
     await tap('[data-wb-action=stage]');
     await see('[data-wb-action=unstage]');
@@ -268,6 +269,9 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
     await until(oc, q('[data-wb-branch]') + '?.innerText.includes("nested")', 'nested Git controls');
     assert.ok((await run(oc, q(input) + '.innerText')).includes('draft 123'));
     await open('agents');
+    await see('[data-wb-page=new]');
+    await tap('[data-wb-page=new]'); // záložka se vrátila na porovnání, odkud Připojení nevede
+    await see('[data-wb-page=connections]');
     await tap('[data-wb-page=connections]');
     await see('[data-wb-connect]');
     await capture(oc, 'connections');
@@ -296,7 +300,7 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
     await open('device');
     await see('.wb-empty');
     assert.equal(await run(oc, '!!' + q('[data-wb-share]')), false);
-    await open('agents');
+    await open('agents'); await see('[data-wb-page=new]'); await tap('[data-wb-page=new]');
     await see('[data-wb-prompt]');
     viewport = new WebSocket((await page(port, oc)).webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {

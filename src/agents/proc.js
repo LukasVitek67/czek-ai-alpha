@@ -11,7 +11,7 @@ const WIN = process.platform === 'win32';
 const OS_ENV = { ...process.env };
 // Zbytky po jiné relaci Claude Code nebo Codexu, ze které byla appka spuštěná (nejsou to přihlašovací údaje).
 const NESTED = /^(?:CLAUDECODE|CLAUDE_CODE_(?:ENTRYPOINT|SESSION_ID|CHILD_SESSION|HOST_[A-Z_]+|SSE_PORT|MESSAGING_[A-Z]+|EXECPATH|SDK_[A-Z_]+|SIMPLE)|CLAUDE_AGENT_SDK_[A-Z_]+|CLAUDE_PID|CODEX_THREAD_ID)$/;
-const cleanEnv = (extra) => { const e = { ...OS_ENV, ...extra }; for (const k of Object.keys(e)) if (NESTED.test(k)) delete e[k]; return e; };
+const cleanEnv = (extra) => { const e = { ...OS_ENV }; for (const k of Object.keys(e)) if (NESTED.test(k)) delete e[k]; return { ...e, ...extra }; };
 
 /** Terminál v okně dědí prostředí appky i s klíči poskytovatelů; tohle ho vrátí na prostředí uživatele (prázdná hodnota = nenastaveno). */
 const undoEnv = (now = process.env) => Object.fromEntries(Object.keys(now).filter((k) => NESTED.test(k) || now[k] !== OS_ENV[k]).map((k) => [k, NESTED.test(k) ? '' : OS_ENV[k] ?? '']));

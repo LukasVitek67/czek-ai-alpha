@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { talk, rpc, WIN } = require('./proc');
+const { statusOf } = require('../planTracker');
 
 const ALLOWED = { execute: 'bash', edit: 'edit', delete: 'edit', move: 'edit', read: 'read', search: 'read', fetch: 'web' };
 const safe = (s, max) => typeof s === 'string' && s.trim() && s.length <= max && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(s);
@@ -66,6 +67,8 @@ function connection({ profile, cwd, resume, model, plan, onEvent, onExit, transp
         const output = (Array.isArray(u.content) ? u.content : []).map(c => clean(c?.content?.text || c?.path)).filter(Boolean).join('\n');
         onEvent({ t: 'toolEnd', id: item.id, ok: u.status === 'completed', output: output.slice(0, 12000) });
       }
+    } else if (u.sessionUpdate === 'plan') {
+      onEvent({ t: 'plan', items: (Array.isArray(u.entries) ? u.entries : []).map(x => ({ text: clean(x?.content), status: statusOf(x?.status) })).filter(x => x.text && x.status) });
     } else if (u.sessionUpdate === 'usage_update') {
       if (Number.isFinite(u.used)) used = u.used;
       if (Number.isFinite(u.size)) size = u.size;

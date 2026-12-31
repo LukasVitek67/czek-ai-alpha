@@ -34,7 +34,9 @@ const nameOf = (t) => t?.function?.name;
 function withEditMany(tools, model = '') {
   if (!on() || !Array.isArray(tools) || SKIP.test(String(model)) || tools.some((t) => nameOf(t) === NAME)) return tools;
   const has = (name, ...p) => tools.findIndex((t) => nameOf(t) === name && p.every((k) => t.function.parameters?.properties?.[k])), i = has('edit', 'filePath', 'oldString', 'newString');
-  return i < 0 || has('write', 'filePath', 'content') < 0 ? tools : [...tools.slice(0, i + 1), TOOL, ...tools.slice(i + 1)];
+  if (i < 0 || has('write', 'filePath', 'content') < 0) return tools;
+  const step = tools[i].function.parameters.properties.step, f = TOOL.function, one = step ? { ...TOOL, function: { ...f, parameters: { ...f.parameters, properties: { ...f.parameters.properties, step } } } } : TOOL; // číslo kroku ze seznamu úkolů (src/guard/plan.mjs)
+  return [...tools.slice(0, i + 1), one, ...tools.slice(i + 1)];
 }
 
 /** Celé objekty z useknutého JSON pole: „{"edits":[{…},{…},{"file“ → první dva. */
@@ -63,6 +65,7 @@ function toCalls(raw) {
     if (typeof content === 'string' && !oldString) out.push({ name: 'write', args: { filePath, content } });
     else if (typeof oldString === 'string' && typeof newString === 'string') out.push({ name: 'edit', args: { filePath, oldString, newString, ...(e.replaceAll ?? e.replace_all ? { replaceAll: true } : {}) } });
   }
+  if (out[0] && !Array.isArray(j)) for (const k of ['plan', 'step']) if (j?.[k] !== undefined) out[0].args[k] = j[k];
   return out;
 }
 
@@ -124,7 +127,7 @@ function foldCalls(messages) {
       }
       if (!calls.some((x) => x.edits.length > 1)) { out.push(m); continue; }
       changed = true;
-      out.push({ ...m, tool_calls: calls.map((x) => (x.edits.length > 1 ? { ...x.call, function: { ...x.call.function, name: NAME, arguments: JSON.stringify({ edits: x.edits }) } } : x.call)) });
+      out.push({ ...m, tool_calls: calls.map((x) => (x.edits.length > 1 ? { ...x.call, function: { ...x.call.function, name: NAME, arguments: JSON.stringify(((e) => { const { plan, step, ...first } = e[0]; return { edits: [first, ...e.slice(1)], ...(plan === undefined ? {} : { plan }), ...(step === undefined ? {} : { step }) }; })(x.edits)) } } : x.call)) });
       for (const x of calls) if (x.edits.length > 1) { const box = { at: -1, texts: x.ids.map(() => 'no result') }; x.ids.forEach((id, n) => into.set(id, { box, n, id: x.call.id })); }
       continue;
     }

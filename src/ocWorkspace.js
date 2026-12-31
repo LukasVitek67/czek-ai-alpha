@@ -9,7 +9,7 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     b.onclick = run; return b;
   };
   const t = {
-    diff: tx('Changes', 'Změny'), history: tx('In chat', 'V chatu'), all: tx('This chat', 'Tento chat'),
+    diff: tx('Changes', 'Změny'), history: tx('Chat history', 'Historie chatu'), all: tx('This chat', 'Tento chat'),
     project: tx('Working tree', 'Pracovní složka'), branch: tx('Branch', 'Větev'),
     turn: tx('Request', 'Zadání'), write: tx('Add a comment', 'Přidat připomínku'),
     findCode: tx('Find a file or line', 'Hledat soubor nebo řádek'), findMessage: tx('Find in this chat', 'Hledat v tomto chatu'),
@@ -28,11 +28,15 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   document.body.append(scrim);
   const drag = el('div', { class: 'cw-drag', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical',
     'aria-label': tx('Resize panel', 'Změnit šířku panelu') });
-  const tabs = { diff: btn(t.diff, () => open('diff')), history: btn(t.history, () => open('history')) };
-  const reload = btn('↻', () => load(), 'cw-icon', tx('Refresh', 'Aktualizovat'));
+  // Jeden pravý panel, jeden pruh záložek pro všechno: změny, historie chatu, nástroje z src/workbench i Prohlížeč a Plátno
+  // (ty kreslí src/ocPreload.js, tady dostanou místo pod pruhem). Co je otevřené, se podruhé jen přepne (uživatel 31. 12. 2026).
+  const strip = el('div', { class: 'cw-tabs', role: 'tablist', 'aria-label': tx('Open tools', 'Otevřené nástroje') });
+  const reload = btn('↻', () => (panel.dataset.cwTool ? tools?.refresh() : load()), 'cw-icon', tx('Refresh', 'Aktualizovat'));
+  reload.setAttribute('data-cw-reload', '');
   const expand = btn('⛶', () => maximize(!wide), 'cw-icon', tx('Expand panel', 'Rozšířit panel'));
   expand.setAttribute('data-cw-zoom', '');
-  const closeBtn = btn('×', () => close(true), 'cw-icon', tx('Close', 'Zavřít') + '  ·  Esc');
+  const closeBtn = btn('»', () => close(true), 'cw-icon', tx('Hide panel', 'Skrýt panel') + '  ·  Esc');
+  closeBtn.setAttribute('data-cw-hide', '');
   const scope = el('select', { 'aria-label': tx('Compare changes', 'Porovnat změny') });
   const sub = el('div', { class: 'cw-sub' });
   const query = el('input', { type: 'search', autocomplete: 'off', spellcheck: 'false' });
@@ -42,7 +46,7 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   const body = el('div', { class: 'cw-body' });
   const notesBox = el('div', { class: 'cw-notes' });
   const notice = el('div', { class: 'cw-notice', role: 'status' });
-  const header = el('div', { class: 'cw-head' }, tabs.diff, tabs.history, el('span', {}), reload, expand, closeBtn);
+  const header = el('div', { class: 'cw-head' }, strip, reload, expand, closeBtn);
   const fields = el('div', { class: 'cw-fields' }, scope, el('div', { class: 'cw-search' }, query, total, previous, following), sub);
   const tool = el('section', { class: 'wb', hidden: '' });
   panel.append(drag, header, fields, body, notice, notesBox, tool);
@@ -55,7 +59,7 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   const viewed = new Map(), expanded = new Map();
   let split = false, openFile;
   try { split = localStorage.getItem('czek.review.layout') === 'split'; } catch {}
-  const valid = () => !panel.hidden && tool.hidden && key() === owner;
+  const valid = () => !panel.hidden && tool.hidden && !panel.dataset.cwDock && key() === owner;
   const noteKey = () => 'czek.review.v1.' + owner;
   const persist = () => {
     try {
@@ -511,7 +515,74 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   };
   scope.onchange = () => { mode = scope.value; load('scope'); };
 
-  let width = Number(localStorage.getItem('czek.review.width')) || 0, wide = false;
+  // ---- záložky ----
+  const DOCKS = { browser: { button: '[data-czek-br-btn]', open: 'czek-br-open' }, canvas: { button: '[data-czek-fc-btn]', open: 'czek-fc-open' } };
+  const order = [], names = new Map([['diff', t.diff], ['history', t.history], ['browser', tx('Browser', 'Prohlížeč')], ['canvas', tx('Canvas', 'Plátno')]]);
+  let tools = null, drawnTabs = '';
+  const activeName = () => (panel.hidden ? '' : panel.dataset.cwDock || panel.dataset.cwTool || tab);
+  const dockOpen = () => Object.keys(DOCKS).find(k => root.classList.contains(DOCKS[k].open)) || '';
+  let dockWait = 0; // tlačítko Prohlížeče a Plátna přidává preload; hned po načtení okna tu ještě nemusí být a klik by propadl
+  const pressDock = (name, tries = 40) => { clearTimeout(dockWait); const b = document.querySelector(DOCKS[name].button); if (b) b.click(); else if (tries) dockWait = setTimeout(pressDock, 150, name, tries - 1); };
+  function leaveDock() { delete panel.dataset.cwDock; for (const k of Object.keys(DOCKS)) if (root.classList.contains(DOCKS[k].open)) pressDock(k); }
+  function drawTabs() {
+    const now = activeName(), list = order.filter(n => n !== 'history' || here().id), key = [now, ...list].join('|');
+    if (key === drawnTabs && strip.childElementCount === list.length) return;
+    drawnTabs = key;
+    const held = strip.contains(document.activeElement);
+    strip.replaceChildren(...list.map(name => {
+      const label = names.get(name) || name, b = btn(label, () => activate(name), 'cw-tab');
+      b.prepend(...(tools?.icon ? [tools.icon(name)] : [])); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(name === now)); b.tabIndex = name === now ? 0 : -1;
+      const x = btn('×', e => { e.stopPropagation(); closeTab(name); }, 'cw-tab-x', tx('Close tab', 'Zavřít záložku') + ': ' + label); x.tabIndex = -1;
+      const box = el('div', { class: 'cw-tab-box', 'data-cw-tab': name, role: 'presentation' }, b, x);
+      box.onauxclick = e => { if (e.button === 1) { e.preventDefault(); closeTab(name); } };
+      return box;
+    }));
+    reload.hidden = !!panel.dataset.cwDock;
+    const mine = strip.querySelector('[data-cw-tab="' + now + '"]');
+    if (held) mine?.firstChild.focus({ preventScroll: true });
+    fitTabs(); mine?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+  /** Když se jména nevejdou, nechá je jen aktivní záložka; ostatní mají ikonu a popisek. */
+  function fitTabs() { strip.removeAttribute('data-tight'); if (strip.scrollWidth > strip.clientWidth + 1) strip.setAttribute('data-tight', ''); }
+  function remember(name, label) { if (label) names.set(name, label); if (!order.includes(name)) order.push(name); }
+  function activate(name) {
+    if (name === activeName()) return;
+    if (DOCKS[name]) { if (dockOpen() === name) showDock(name); else pressDock(name); }
+    else if (name === 'diff' || name === 'history') open(name);
+    else tools?.open(name);
+  }
+  function closeTab(name) {
+    const i = order.indexOf(name); if (i < 0) return;
+    const was = activeName() === name; order.splice(i, 1); tools?.closed(name);
+    if (!was) return drawTabs();
+    const next = order.filter(n => n !== 'history' || here().id)[Math.min(i, order.length - 1)];
+    if (next) { if (DOCKS[name]) leaveDock(); activate(next); } else close(true);
+  }
+  strip.onkeydown = e => {
+    const list = [...strip.querySelectorAll('[role=tab]')], i = list.indexOf(document.activeElement); if (i < 0) return;
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: list.length - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); activate(list[(to + list.length) % list.length].parentElement.dataset.cwTab); strip.querySelector('[aria-selected=true]')?.focus(); }
+    else if (e.key === 'Delete') { e.preventDefault(); closeTab(list[i].parentElement.dataset.cwTab); }
+  };
+  strip.addEventListener('wheel', e => { if (!e.deltaX && strip.scrollWidth > strip.clientWidth) { strip.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  /** Prohlížeč nebo Plátno se otevřely (tlačítkem, agentem, zkratkou) → jsou záložkou panelu. */
+  // Nad nastavením a průvodcem (přihlášení k Web AI) by pruh nebyl vidět → `data-czek-over` a panel si nechá vlastní lištu s křížkem.
+  function showDock(name) {
+    if (!here().dir || root.hasAttribute('data-czek-over')) return;
+    document.querySelector('button[aria-controls="review-panel"][aria-expanded="true"]')?.click();
+    if (!panel.hidden && !panel.dataset.cwDock) drop();
+    panel.dataset.cwDock = name; panel.hidden = false; remember(name); root.setAttribute('data-cw-review', ''); size(); drawTabs();
+    window.dispatchEvent(new Event('czek:panel-width'));
+  }
+  new MutationObserver(() => {
+    const now = dockOpen(), was = panel.dataset.cwDock || '';
+    if (now === was || root.hasAttribute('data-czek-over')) return;
+    if (now) showDock(now); else close(false);
+  }).observe(root, { attributes: true, attributeFilter: ['class'] });
+
+  // Plátno je celý editor, má vlastní (širší) šířku; ostatní záložky ji mají společnou, ať panel při přepínání neskáče
+  const widths = { '': Number(localStorage.getItem('czek.review.width')) || 0, canvas: Number(localStorage.getItem('czek.canvas.width')) || 0 }, slot = () => (panel.dataset.cwDock === 'canvas' ? 'canvas' : '');
+  let wide = false;
   function maximize(on) {
     wide = !!on;
     panel.toggleAttribute('data-cw-wide', wide);
@@ -525,43 +596,50 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     const nav = parseFloat(root.style.getPropertyValue('--czek-nav-w')) || 0;
     const rail = parseFloat(getComputedStyle(root).getPropertyValue('--wb-rail')) || 0;
     const available = innerWidth - rail - nav;
-    const compact = wide || available < 780;
-    const max = compact ? innerWidth - rail : Math.min(960, available - 430);
-    const w = wide ? max : Math.round(Math.min(max, Math.max(335, width || (compact ? Math.min(innerWidth, 465) : innerWidth * .38))));
+    const compact = wide || available < 700;
+    const max = compact ? innerWidth - rail : Math.min(960, available - (available < 900 ? 340 : 430));
+    const w = wide ? max : Math.round(Math.min(max, Math.max(335, widths[slot()] || (compact ? Math.min(innerWidth, 465) : innerWidth * (slot() ? .55 : .4)))));
     root.toggleAttribute('data-cw-compact', compact);
-    if (root.style.getPropertyValue('--cw-width') !== w + 'px') root.style.setProperty('--cw-width', w + 'px');
+    if (root.style.getPropertyValue('--cw-width') !== w + 'px') { root.style.setProperty('--cw-width', w + 'px'); fitTabs(); }
     drag.setAttribute('aria-valuenow', String(w));
     drag.setAttribute('aria-valuemin', String(Math.min(335, max)));
     drag.setAttribute('aria-valuemax', String(max));
     return w;
   }
-  const storeWidth = () => { try { localStorage.setItem('czek.review.width', String(width)); } catch {} };
-  drag.onpointerdown = e => { e.preventDefault(); drag.setPointerCapture(e.pointerId); };
-  drag.onpointermove = e => { if (drag.hasPointerCapture(e.pointerId)) { width = panel.getBoundingClientRect().right - e.clientX; width = size(); } };
-  drag.onlostpointercapture = storeWidth;
-  drag.ondblclick = () => { width = 0; storeWidth(); size(); };
+  const storeWidth = () => { try { localStorage.setItem(slot() ? 'czek.canvas.width' : 'czek.review.width', String(widths[slot()])); } catch {} };
+  // nativní stránka Prohlížeče by při tažení polykala myš, preload ji na tu chvíli schová
+  const dragging = on => { root.toggleAttribute('data-cw-dragging', on); window.dispatchEvent(new Event('czek:panel-drag')); };
+  drag.onpointerdown = e => { e.preventDefault(); drag.setPointerCapture(e.pointerId); dragging(true); };
+  drag.onpointermove = e => { if (drag.hasPointerCapture(e.pointerId)) { widths[slot()] = panel.getBoundingClientRect().right - e.clientX; widths[slot()] = size(); } };
+  drag.onlostpointercapture = () => { storeWidth(); dragging(false); };
+  drag.ondblclick = () => { widths[slot()] = 0; storeWidth(); size(); };
   drag.onkeydown = e => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault(); width = size() + (e.key === 'ArrowLeft' ? 30 : -30); width = size(); storeWidth();
+      e.preventDefault(); widths[slot()] = size() + (e.key === 'ArrowLeft' ? 30 : -30); widths[slot()] = size(); storeWidth();
     }
   };
   window.addEventListener('resize', () => { if (!panel.hidden) size(); });
 
-  function close(focus) {
-    if (wide) maximize(false);
+  /** Uklidí obsah aktivní záložky, panel nechá být. */
+  function drop() {
     if (!tool.hidden) {
+      window.dispatchEvent(new Event('czek:tool-closed')); // ještě s obsahem: nástroj si zapamatuje, jak vypadal
       tool.hidden = true; tool.replaceChildren();
       panel.removeAttribute('data-cw-tool');
       panel.setAttribute('aria-label', tx('Review and chat history', 'Kontrola změn a historie chatu'));
-      window.dispatchEvent(new Event('czek:tool-closed'));
     }
-    version++; controller?.abort(); clearTimeout(timer);
-    root.removeAttribute('data-cw-review'); root.removeAttribute('data-cw-compact');
-    panel.hidden = true; holdUntil = 0;
+    version++; controller?.abort(); clearTimeout(timer); holdUntil = 0;
     messages = []; changes = []; turns = []; viewed.clear();
     body.replaceChildren(); notesBox.replaceChildren(); sub.replaceChildren(); scope.replaceChildren();
     hits = []; loading = false;
-    if (focus) opener()?.focus({ preventScroll: true });
+  }
+  /** Schová panel; záložky zůstanou a příště se otevřou tam, kde byly. */
+  function close(focus) {
+    const from = activeName(); if (wide) maximize(false);
+    leaveDock(); drop();
+    root.removeAttribute('data-cw-review'); root.removeAttribute('data-cw-compact');
+    panel.hidden = true;
+    if (focus) (document.querySelector('[data-czek-rail] [data-wb-tab="' + from + '"]') || opener())?.focus({ preventScroll: true });
   }
   // OpenCode si po překreslení bere kurzor zpátky do pole zprávy a Escape by pak panel nezavřel. Chvíli po otevření proto zůstane tady,
   // pokud uživatel sám neklikne jinam nebo nezmáčkne Tab.
@@ -572,20 +650,18 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   window.addEventListener('keydown', e => { if (e.key === 'Tab') holdUntil = 0; }, true);
   function open(want, useTurn = false, navigating = false) {
     if (!here().dir) return;
-    if (!tool.hidden) close(false);
-    if (root.classList.contains('czek-br-open')) document.querySelector('[data-czek-br-btn]')?.click();
-    if (root.classList.contains('czek-fc-open')) document.querySelector('[data-czek-fc-btn]')?.click();
+    const other = panel.hidden || !tool.hidden || !!panel.dataset.cwDock;
+    if (!tool.hidden) drop();
+    leaveDock();
     document.querySelector('button[aria-controls="review-panel"][aria-expanded="true"]')?.click();
-    const fresh = panel.hidden || key() !== owner;
+    const fresh = other || key() !== owner;
     if (fresh) reset();
     const last = tab;
     tab = here().id ? want : 'diff';
-    tabs.history.hidden = !here().id;
-    for (const [k, b] of Object.entries(tabs)) b.setAttribute('aria-pressed', String(k === tab));
     scope.hidden = tab === 'history';
     query.value = searches[tab]; query.placeholder = tab === 'history' ? t.findMessage : t.findCode;
     query.setAttribute('aria-label', query.placeholder);
-    panel.hidden = false; root.setAttribute('data-cw-review', ''); size();
+    panel.hidden = false; root.setAttribute('data-cw-review', ''); size(); remember(tab); drawTabs();
     if (fresh) { options(); drawNotes(); }
     if (fresh || useTurn || last !== tab) load(fresh ? 'open' : useTurn || turns.length ? 'scope' : 'refresh');
     if (!navigating) {
@@ -598,31 +674,33 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
   }
   function showTool(name, label) {
     if (!here().dir) return;
-    if (root.classList.contains('czek-br-open')) document.querySelector('[data-czek-br-btn]')?.click();
-    if (root.classList.contains('czek-fc-open')) document.querySelector('[data-czek-fc-btn]')?.click();
+    leaveDock();
     document.querySelector('button[aria-controls="review-panel"][aria-expanded="true"]')?.click();
-    if (!panel.hidden) close(false);
+    if (!panel.hidden) drop();
     owner = key();
     panel.setAttribute('aria-label', label);
     panel.setAttribute('data-cw-tool', name);
     tool.hidden = false; panel.hidden = false;
-    root.setAttribute('data-cw-review', ''); size();
+    root.setAttribute('data-cw-review', ''); size(); remember(name, label); drawTabs();
     return tool;
   }
   function toggle() { if (panel.hidden || !tool.hidden) open('diff'); else close(true); }
   function sync() {
+    if (dockOpen() !== (panel.dataset.cwDock || '')) { if (dockOpen()) showDock(dockOpen()); else close(false); }
     if (!panel.hidden) {
-      if (!here().dir || root.matches('.czek-br-open,.czek-fc-open')) close(false);
+      if (!here().dir) close(false);
+      else if (panel.dataset.cwDock) { size(); drawTabs(); }
       else if (!tool.hidden) { owner = key(); size(); }
       else if (owner !== key()) open(tab, false, true);
       else size();
+      drawTabs();
     }
   }
   document.addEventListener('click', e => {
-    if (!panel.hidden && e.target.closest?.('[data-czek-context],button[aria-controls="review-panel"],[data-czek-br-btn],[data-czek-fc-btn],[data-session-title] button:has([data-component^="progress-circle"])')) close(false);
+    if (!panel.hidden && e.target.closest?.('[data-czek-context],button[aria-controls="review-panel"],[data-session-title] button:has([data-component^="progress-circle"])')) close(false);
   }, true);
   window.addEventListener('keydown', e => {
-    if (panel.hidden || e.isComposing || e.defaultPrevented) return;
+    if (panel.hidden || panel.dataset.cwDock || e.isComposing || e.defaultPrevented) return;
     if (e.key === 'Escape' && !e.target?.closest?.('form,.wb-create') && !document.querySelector('dialog[open],[data-czek-settings],[role="dialog"]:not([hidden]):not([data-state="closed"])')) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.target === query && query.value) { query.value = ''; query.oninput(); }
@@ -638,8 +716,8 @@ function installWorkspace({ el, tx, core, here, go, href, busy }) {
     else if (!editing && !query.value && body.scrollTop === 0) load();
     else tell(tx('New results available. Refresh to see them.', 'Jsou tu nové výsledky. Obnov přehled.'));
   });
-  return { sync, open, toggle, close, showTool, insert, maximize, get wide() { return wide; }, editor(fn) { openFile = fn; },
-    get active() { return panel.hidden ? '' : panel.dataset.cwTool || tab; } };
+  return { sync, open, toggle, close, showTool, activate, insert, maximize, get wide() { return wide; }, editor(fn) { openFile = fn; },
+    host(api) { tools = api; }, get active() { return activeName(); } };
 }
 
 module.exports = installWorkspace;

@@ -28,6 +28,8 @@ class CzekAi(OpenCode):
         await super().install(environment)
         await environment.upload_file(os.environ["CZEK_TARBALL"], "/tmp/czek.tgz")
         await self.exec_as_root(environment, command="mkdir -p /opt/czek && tar -xzf /tmp/czek.tgz -C /opt/czek && chmod -R a+rX /opt/czek && rm -f /tmp/czek.tgz")
+        # balík, který si OpenCode jinak stahuje do nastavení při prvním startu: DeepSWE pouští agenta bez internetu
+        await self.exec_as_agent(environment, command="[ -f ~/.nvm/nvm.sh ] && . ~/.nvm/nvm.sh; mkdir -p /tmp/czek-nm && cd /tmp/czek-nm && npm init -y >/dev/null && npm i --no-audit --no-fund @opencode-ai/plugin@1.19.5")
 
     @override
     @with_prompt_template

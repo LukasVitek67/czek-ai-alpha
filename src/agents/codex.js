@@ -8,6 +8,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { findBin, ask, talk, rpc, HOME, OS_ENV, WIN } = require('./proc');
 const { statusOf } = require('../planTracker');
+const { codexChange } = require('./change');
 
 let desktop; // program přibalený v appce Codex z Microsoft Store
 function store() {
@@ -74,7 +75,7 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     if (m.method === 'item/started') { if (it.type === 'agentMessage') return onEvent({ t: 'part' }); const s = step(it, cwd); if (s) onEvent({ t: 'tool', id: it.id, ...s }); return; }
     if (m.method === 'item/completed') {
       if (it.type === 'agentMessage') { if (told !== it.id && it.text) onEvent({ t: 'text', delta: it.text }); return; }
-      if (step(it, cwd)) onEvent({ t: 'toolEnd', id: it.id, ok: it.status === undefined || it.status === 'completed', output: it.aggregatedOutput || (it.type === 'fileChange' ? (it.changes || []).map((c) => c.path + '\n' + (c.diff || '')).join('\n') : it.error?.message || (it.result?.content || []).map((c) => c.text || '').join('\n') || '') });
+      if (step(it, cwd)) onEvent({ t: 'toolEnd', id: it.id, change: it.type === 'fileChange' ? codexChange(it.changes) : null, ok: it.status === undefined || it.status === 'completed', output: it.aggregatedOutput || (it.type === 'fileChange' ? (it.changes || []).map((c) => c.path + '\n' + (c.diff || '')).join('\n') : it.error?.message || (it.result?.content || []).map((c) => c.text || '').join('\n') || '') });
       return;
     }
     if (m.method === 'thread/tokenUsage/updated') { const u = p.tokenUsage || {}; used = u.last?.inputTokens || used; out = u.last?.outputTokens || out; size = u.modelContextWindow || size; return onEvent({ t: 'usage', used, size }); }

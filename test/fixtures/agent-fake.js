@@ -74,7 +74,7 @@ if (who === 'claude') {
 }
 if (who === 'codex') {
   const note2 = (method, params) => out({ method, params: { threadId: id, turnId: 't1', ...params } }); let cur = null, msg = 0;
-  const item = (k, i) => (k === 'edit' ? { type: 'fileChange', changes: [{ path: i.file_path, diff: '+x' }] } : { type: 'commandExecution', command: i.command ? `"pwsh.exe" -NoProfile -Command '${i.command}'` : 'cat ' + i.file_path, commandActions: k === 'read' ? [{ type: 'read', path: i.file_path }] : [{ type: 'unknown' }] });
+  const item = (k, i) => (k === 'edit' ? { type: 'fileChange', changes: [{ path: i.file_path, kind: { type: 'add' }, diff: 'od programu codex\n' }] } : { type: 'commandExecution', command: i.command ? `"pwsh.exe" -NoProfile -Command '${i.command}'` : 'cat ' + i.file_path, commandActions: k === 'read' ? [{ type: 'read', path: i.file_path }] : [{ type: 'unknown' }] });
   const S = {
     text: (t) => { if (!msg) { msg = ++seq; note2('item/started', { item: { type: 'agentMessage', id: 'm' + msg } }); } note2('item/agentMessage/delta', { itemId: 'm' + msg, delta: t }); }, think: (t) => note2('item/reasoning/summaryTextDelta', { delta: t }), plan: async (st, steps = STEPS) => note2('turn/plan/updated', { explanation: null, plan: st.map((s, i) => ({ step: steps[i], status: s === 'in_progress' ? 'inProgress' : s })) }),
     done: (o, bad) => { note2('item/completed', { item: { ...cur, aggregatedOutput: o, status: bad ? 'declined' : 'completed' } }); },

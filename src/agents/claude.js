@@ -5,6 +5,7 @@
 const path = require('path');
 const { findBin, ask, talk, HOME, OS_ENV, WIN } = require('./proc');
 const { statusOf } = require('../planTracker');
+const { claudeChange } = require('./change');
 
 const find = () => findBin({ forced: process.env.CZEK_CLAUDE_BIN, names: WIN ? ['claude.exe', 'claude.cmd'] : ['claude'], dirs: [path.join(HOME, '.local', 'bin'), WIN && OS_ENV.APPDATA && path.join(OS_ENV.APPDATA, 'npm')].filter(Boolean) });
 const planName = (s) => (s ? 'Claude ' + String(s).replace(/^claude\s+/i, '').replace(/^./, (c) => c.toUpperCase()) : '');
@@ -80,7 +81,7 @@ function open({ bin, cwd, resume, model, effort, plan, extra, onEvent, onExit })
       return;
     }
     if (m.type === 'assistant' && !sub) {
-      for (const b of m.message?.content || []) if (b.type === 'tool_use') { if (HIDE.test(b.name)) { hidden.add(b.id); todo(b); } else onEvent({ t: 'tool', id: b.id, kind: kindOf(b.name), title: String(what(b.name, b.input)), name: b.name, input: b.input || {} }); }
+      for (const b of m.message?.content || []) if (b.type === 'tool_use') { if (HIDE.test(b.name)) { hidden.add(b.id); todo(b); } else onEvent({ t: 'tool', id: b.id, kind: kindOf(b.name), title: String(what(b.name, b.input)), name: b.name, input: b.input || {}, change: kindOf(b.name) === 'edit' ? claudeChange(b.name, b.input, cwd) : null }); }
       return;
     }
     if (m.type === 'user' && !sub) { for (const b of [].concat(m.message?.content || [])) if (b?.type === 'tool_result' && hidden.has(b.tool_use_id)) taskId(b, m); else if (b?.type === 'tool_result') onEvent({ t: 'toolEnd', id: b.tool_use_id, ok: !b.is_error, output: textOf(b.content) }); return; }

@@ -136,6 +136,8 @@ export function editHints(messages, { root } = {}) {
     if (!err || err.includes(MARK)) continue;
     const isNotFound = NOT_FOUND_RE.test(err);
     const isMultiple = MULTIPLE_RE.test(err);
+    // úprava, která nic nemění (Gemini 3.5 Flash-Lite 31. 12. 2026: 4× za jeden běh, pokaždé se stejným omylem o příčině)
+    if (/no changes to apply/i.test(err)) { const h = `${MARK} Nothing was changed: newString is the same text as oldString, so this code already says what you wanted. The cause of your problem is therefore not here. Do not send this edit again; go back to the exact error and find which value or line differs from what you assumed.`; keep(p.callID, h); last.parts[j] = { ...p, state: { ...p.state, error: `${err}\n\n${h}` } }; added++; continue; }
     if (!isNotFound && !isMultiple) continue;
     const input = p.state.input || {};
     const filePath = input.filePath || input.file_path;

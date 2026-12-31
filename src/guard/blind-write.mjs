@@ -10,11 +10,15 @@ const MIN = 300; // kratší soubor je zanedbatelný (prázdná šablona)
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.czek|dist|build|out|coverage)(?:[\\/])/i;
 const norm = (s) => String(s || '').replace(/\\+/g, '/').toLowerCase();
 
-/** Zmínil model soubor v některém volání nástroje, nebo je ve shrnutí zkrácené historie? */
+// Příkazy, ve kterých jméno souboru zazní, ale obsah z nich model nezná. Živě 31. 12. 2026: Gemini 3.1 Flash-Lite udělala `touch docs/ISSUE-42.md`
+// a pak zadání uživatele přepsala vymyšleným textem, protože zmínka v příkazu platila za přečtení.
+const NO_LOOK = /^(?:touch|mkdir|ls|dir|stat|test|\[|find|rm|chmod|wc|file|which|du|tree|echo|printf|git\s+(?:add|rm|status|log|commit|push|checkout|restore|ls-files))\b/;
+const looked = (command, name) => String(command).split(/&&|\|\||[;\n]/).some((s) => { const c = norm(s).trim().replace(/^(?:\(|\w+=\S+\s+)+/, ''), first = c.split(/(?<!\|)\|(?!\|)/)[0]; return first.includes(name) && (/>\s*\S*$/.test(first.slice(0, first.lastIndexOf(name))) || !NO_LOOK.test(first)); });
+/** Zná model obsah souboru z tohoto chatu (četl ho nebo psal), nebo je ve shrnutí zkrácené historie? */
 export function known(messages, file) {
   const name = norm(file).split('/').pop();
   for (const m of messages || []) for (const p of m?.parts || []) {
-    if (p?.type === 'tool' && !(p.tool === 'write' && p.state?.status === 'error') && norm(JSON.stringify(p.state?.input || {})).includes(name)) return true;
+    if (p?.type === 'tool' && p.state?.status !== 'error' && !/^(?:glob|list)$/.test(p.tool) && (p.tool === 'bash' ? looked(p.state?.input?.command, name) : norm(JSON.stringify(p.state?.input || {})).includes(name))) return true;
     if (p?.type === 'text' && m.info?.role === 'assistant' && m.info.summary && norm(p.text).includes(name)) return true;
   }
   return false;

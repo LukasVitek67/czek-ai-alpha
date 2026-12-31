@@ -206,7 +206,7 @@ function createAgents(o) {
       if (e.t === 'tool') { if (this.steps.has(e.id)) return; const s = { ...e, asks: [], done: false, wait: [], at: Date.now() }; this.steps.set(e.id, s); this.queue.push({ t: 'tool', s }); return this.pump(); }
       if (e.t === 'ask' && e.kind === 'edit' && this.plan) { this.conn?.answer(e.key, false, 'Plan mode: do not change anything, describe the plan in the chat.'); return; }
       if (e.t === 'ask') { let s = this.steps.get(e.id); if (!s) { s = { id: e.id || e.key, kind: e.kind, title: e.title, input: e.input, asks: [], done: false, wait: [], own: true, at: Date.now() }; this.steps.set(s.id, s); this.queue.push({ t: 'tool', s }); } s.asks.push({ key: e.key, kind: e.kind, title: e.title || s.title, input: { ...s.input, ...e.input } }); s.now = true; this.wake(s); return this.pump(); }
-      if (e.t === 'toolEnd') { const s = this.steps.get(e.id); if (s) { s.done = true; s.ok = e.ok; s.output = e.output || s.output; this.wake(s); } return; }
+      if (e.t === 'toolEnd') { const s = this.steps.get(e.id); if (s) { s.done = true; s.ok = e.ok; s.output = e.output || s.output; s.change = e.change || s.change; this.wake(s); } return; }
       if (e.t === 'end') { this.used = e.used || this.used; this.size = e.size || this.size; this.out = e.out || 0; for (const s of this.steps.values()) if (!s.done) { s.done = true; s.ok = !!e.ok; this.wake(s); } }
       this.queue.push(e); this.pump();
     }
@@ -240,7 +240,14 @@ function createAgents(o) {
     call(list) {
       const verb = { edit: L('Edit ', 'Úprava '), read: L('Read ', 'Čtení '), web: 'Web ' }, s = list[0], rel = (t) => { const x = path.isAbsolute(t) ? path.relative(this.dir, t) : t; return !x || x.startsWith('..') ? t : x; };
       const title = ((verb[s.kind] || '') + (s.kind === 'bash' ? s.title : [...new Set(list.map((x) => rel(x.title)))].filter(Boolean).join(', '))).replace(/\s+/g, ' ').trim().slice(0, 200) || this.a.name;
-      this.send({ tool_calls: [{ index: this.calls++, id: 'call_' + crypto.randomBytes(9).toString('hex'), type: 'function', function: { name: this.a.tool, arguments: JSON.stringify({ description: title, id: list.map((x) => x.id) }) } }] });
+      this.send({ tool_calls: [{ index: this.calls++, id: 'call_' + crypto.randomBytes(9).toString('hex'), type: 'function', function: { name: this.a.tool, arguments: JSON.stringify({ description: title, id: list.map((x) => x.id), ...this.shape(list, rel) }) } }] });
+    }
+    /** Co z kroku potřebuje okno, aby ho nakreslilo jako vlastní krok OpenCode (src/stepCards.js). */
+    shape(list, rel) {
+      const s = list[0], names = [...new Set(list.map((x) => rel(x.title)))].filter(Boolean);
+      if (s.kind === 'bash') return { kind: 'bash', command: String(s.title).slice(0, 4000) };
+      if (s.kind === 'edit' || s.kind === 'read') return names.length ? { kind: s.kind, filePath: (names.length > 1 ? names.map((n) => n.split(/[\\/]/).pop()).join(', ') : names[0].replace(/\\/g, '/')).slice(0, 400) } : {};
+      return s.kind === 'web' && /^https?:/.test(s.title) ? { kind: 'web', url: String(s.title).slice(0, 1000) } : {};
     }
     /** Fronta → odpověď pro OpenCode. Čtení za sebou se ukáže jako jeden krok, nástroj odpověď ukončí. */
     pump() {
@@ -308,7 +315,7 @@ function createAgents(o) {
     for (const until = Date.now() + 20000; !gone;) {
       const ask = list.flatMap((s) => s.asks.map((x) => [s, x]))[0];
       if (ask) return json(res, 200, { ask: ask[1] });
-      if (list.every((s) => s.done)) return json(res, 200, { done: true, ok: list.every((s) => s.ok !== false), output: list.map((s) => String(s.output || '')).filter(Boolean).join('\n\n').slice(0, 20000) });
+      if (list.every((s) => s.done)) return json(res, 200, { done: true, ok: list.every((s) => s.ok !== false), change: list.length === 1 && list[0].ok !== false ? list[0].change || undefined : undefined, output: list.map((s) => String(s.output || '')).filter(Boolean).join('\n\n').slice(0, 20000) });
       const left = until - Date.now(); if (left <= 0) return json(res, 200, {});
       await new Promise((r) => { const t = setTimeout(r, left); for (const s of list) if (!s.done) s.wait.push(() => { clearTimeout(t); r(); }); });
     }

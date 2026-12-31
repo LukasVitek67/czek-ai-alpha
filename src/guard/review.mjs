@@ -11,10 +11,17 @@ import { finalForm } from './lang.mjs';
 export const REVIEW_PREFIX = 'czek-ai: before you finish, check your work once against the request.';
 const MIN_WRITES = 2, MIN_CALLS = 8; // menší úprava (překlep, jedna barva) kontrolu nepotřebuje
 
+const PASS = String.raw`(?:pro(?:ch[aá]z|[sš]l|jd)|splněn|zelen|v po[rř][aá]dku|pass(?:es|ed|ing)?\b|green\b|succeed)`;
+const TESTS = String.raw`(?:test(?:y|ů|ech|s)?\b|npm test)`, CLAIM = new RegExp(`${TESTS}[^.!?\\n]{0,60}${PASS}|${PASS}[^.!?\\n]{0,40}${TESTS}`, 'iu');
+/** Tvrdí odpověď, že testy prošly? Přiznané „nespustil jsem“ a „neprošly“ ne. */
+export const claimsTests = (text) => String(text || '').split(/(?<=[.!?])\s+|\n/).some((s) => CLAIM.test(s) && !/nepro|nespu|neov[eě][rř]|nemohl|nepoda|\bnot\b|n't\b|fail|until|dokud|aby |ať /i.test(s));
+/** Chce zadání, aby testy prošly? */
+export const wantsTests = (text) => /(?:^|\s)(?:a[tť]|aby|dokud|until|so that|make)\s[^.!?\n]{0,60}\btest[^.!?\n]{0,30}(?:pro(?:jd|[sš]l|ch[aá]z)|pass|green)|(?:^|\s)(?:a[tť]|aby)\s+pro(?:jd|[sš]l|ch[aá]z)[^.!?\n]{0,50}\btest|\btests? (?:must |should |have to )?pass\b/iu.test(String(text || ''));
+
 /** Má se po skončení práce poslat kontrola? ask = stav zadání z index.mjs (action, wrote, calls, writes, reviewed). */
-export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
+export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
 // po kontrole ještě něco změnil a testy pořád neprocházejí → jednou znovu
-const stillFails = (ask) => ask.test?.state === 'fail' && !ask.again && (ask.writes?.size || 0) > ask.reviewed.writes;
+const stillFails = (ask) => (ask.test?.state === 'fail' || ask.unproven) && !ask.again && (ask.writes?.size || 0) > ask.reviewed.writes;
 
 /** Soubory projektu, na které zadání odkazuje („udělej docs/ISSUE-42.md“): požadavky jsou v nich, ne ve zprávě. */
 export function specFiles(request, dir) {
@@ -48,11 +55,13 @@ export function projectRules(dir, max = 1600) {
   return null;
 }
 
-export function reviewText({ request = '', files = [], see = '', test = null, gaps = [], rules = null, missed = [], passed = 0 } = {}) {
+export function reviewText({ request = '', files = [], see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false } = {}) {
   const t = String(request).trim(), clip = t.length > 2400 ? `${t.slice(0, 1700)}\n…\n${t.slice(-600)}` : t;
   return [
     // agent skončil, i když poslední skutečný běh testů neprošel (25. 12. 2026: „všechny testy prošly“ při 9 z 15)
-    test?.state === 'fail' ? `${REVIEW_PREFIX} It is not finished: your last run of \`${test.what}\` FAILED${test.failed ? ` (${test.failed} failing)` : ''} and nothing after it passed. ${passed ? `The same tests passed earlier in this chat (${passed} passing), so your changes broke them, not the environment, the time zone or the computer. ` : ''}Fix the cause in the code and run it again until it passes. If a failure existed before your work or cannot be fixed, say so plainly. The request was:` : `${REVIEW_PREFIX} It asked for:`,
+    test?.state === 'fail' ? `${REVIEW_PREFIX} It is not finished: your last run of \`${test.what}\` FAILED${test.failed ? ` (${test.failed} failing)` : ''} and nothing after it passed. ${passed ? `The same tests passed earlier in this chat (${passed} passing), so your changes broke them, not the environment, the time zone or the computer. ` : ''}Fix the cause in the code and run it again until it passes. If a failure existed before your work or cannot be fixed, say so plainly. The request was:`
+      // „všechny testy procházejí“ bez jediného spuštění a dva ze tří souborů prázdné: 2 z 15 (Gemini 3.1 Flash-Lite, 31. 12. 2026)
+      : unproven ? `${REVIEW_PREFIX} The tests have not been run since your last change to the code, so nobody knows whether they pass. Run them now, read the output, and fix the code until they do. Never write that tests pass without having seen it. The request was:` : `${REVIEW_PREFIX} It asked for:`,
     `"""\n${clip}\n"""`,
     files.length ? `The requirements are in ${files.join(', ')}: read ${files.length > 1 ? 'them' : 'it'} again now.` : '',
     gaps.length ? `These exact names from the document are nowhere in the project's code (tests and comments do not count), so something is missing or named differently:\n${gapLines(gaps)}` : '',

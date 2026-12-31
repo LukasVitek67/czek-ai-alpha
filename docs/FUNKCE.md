@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.156, 2026-12-31 17:21.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.156, 2026-12-31 18:06.
 
-**240 funkcí:** ok 166, omezeně 8, zčásti 3, nelze 55, neověřeno 8. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**242 funkcí:** ok 166, omezeně 8, zčásti 4, nelze 55, neověřeno 9. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -58,17 +58,18 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B28 | Starší okno se seznamem relací a vlastním agentem | ok | 6/6 testů | 2026-12-30 20:12 |
 | B29 | Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami) | ok | 3/3 testů | 2026-12-31 00:03 |
 | B30 | Postup práce: seznam úkolů nad polem zprávy (vlastní seznam Claude Code, Codexu a Antigravity, u ostatních modelů parametry plan a step) | zčásti | 2/5 testů; nespuštěno: plan-tracker, guard-plan, oc-plan | 2026-12-31 00:05 |
-| B31 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2026-12-31 00:05 |
-| B32 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2026-12-31 00:03 |
-| B33 | Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách | ok | 2/2 testů | 2026-12-30 22:44 |
-| B34 | Souběžné úlohy v chatech, porovnání, vedlejší chat, přenos kontextu a filtry (Ctrl+Shift+J) | ok | 3/3 testů | 2026-12-30 22:44 |
-| B35 | Soubory projektu, hledání v obsahu, editor, statický náhled HTML a SVG, obnova změn a konflikty (Ctrl+Alt+E) | ok | 2/2 testů | 2026-12-30 22:44 |
-| B36 | Git, historie, větve, příprava souborů, převzetí výsledků, odeslání a GitHub (Ctrl+Alt+G) | ok | 3/3 testů | 2026-12-30 22:44 |
-| B37 | Uložené postupy a plánované úlohy (Ctrl+Alt+T) | ok | 2/2 testů | 2026-12-30 22:44 |
-| B38 | Akce projektu, vnořené repozitáře a příkazy z t3.json a package.json (Ctrl+Alt+P) | ok | 2/2 testů | 2026-12-30 22:44 |
-| B39 | Místní programy ACP v1 v nabídce modelů | ok | 2/2 testů | 2026-12-31 00:05 |
-| B40 | Uložená zadání, citace, přenos do konceptu nebo souběžného běhu (Ctrl+Alt+S) | ok | 2/2 testů | 2026-12-31 00:03 |
-| B41 | Dočasné čtení jednoho chatu a návrhy zpráv z připojeného zařízení | ok | 2/2 testů | 2026-12-30 22:44 |
+| B31 | Kroky programů s předplatným jako karty OpenCode: příkaz s výstupem, úprava s rozdílem | zčásti | 1/2 testů; nespuštěno: agent-change | 2026-12-31 00:05 |
+| B32 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2026-12-31 00:05 |
+| B33 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2026-12-31 00:03 |
+| B34 | Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách | ok | 2/2 testů | 2026-12-30 22:44 |
+| B35 | Souběžné úlohy v chatech, porovnání, vedlejší chat, přenos kontextu a filtry (Ctrl+Shift+J) | ok | 3/3 testů | 2026-12-30 22:44 |
+| B36 | Soubory projektu, hledání v obsahu, editor, statický náhled HTML a SVG, obnova změn a konflikty (Ctrl+Alt+E) | ok | 2/2 testů | 2026-12-30 22:44 |
+| B37 | Git, historie, větve, příprava souborů, převzetí výsledků, odeslání a GitHub (Ctrl+Alt+G) | ok | 3/3 testů | 2026-12-30 22:44 |
+| B38 | Uložené postupy a plánované úlohy (Ctrl+Alt+T) | ok | 2/2 testů | 2026-12-30 22:44 |
+| B39 | Akce projektu, vnořené repozitáře a příkazy z t3.json a package.json (Ctrl+Alt+P) | ok | 2/2 testů | 2026-12-30 22:44 |
+| B40 | Místní programy ACP v1 v nabídce modelů | ok | 2/2 testů | 2026-12-31 00:05 |
+| B41 | Uložená zadání, citace, přenos do konceptu nebo souběžného běhu (Ctrl+Alt+S) | ok | 2/2 testů | 2026-12-31 00:03 |
+| B42 | Dočasné čtení jednoho chatu a návrhy zpráv z připojeného zařízení | ok | 2/2 testů | 2026-12-30 22:44 |
 
 ## C. Nastavení a průvodce
 
@@ -229,25 +230,26 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I3 | read se seznamem: víc souborů a částí jedním voláním | zčásti | 1/3 testů; nespuštěno: guard-plan, oc-plan | 2026-12-31 02:40 |
 | I4 | Příkaz, kterému vypršel čas: výpis se neztratí, hledání po složkách má limit 40 s | neověřeno | 0/2 testů; nespuštěno: guard-timedout, oc-timeout |  |
 | I5 | Pořadí v jednom kroku: příkaz a čtení počkají na úpravy poslané před nimi | neověřeno | 0/2 testů; nespuštěno: guard-order, oc-order |  |
-| I6 | Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu | neověřeno | 0/1 testů; nespuštěno: guard-slowbuild |  |
-| I7 | bash: servery a appky na pozadí | ok | 2/2 testů | 2026-12-31 02:45 |
-| I8 | Náhledový server: ne na cizí port, ne do sítě, konec s appkou | ok | 1/1 testů | 2026-12-31 02:41 |
-| I9 | Pracovní soubory agenta mimo změny v Gitu | ok | 1/1 testů | 2026-12-31 02:40 |
-| I10 | look: agent vidí okno appky | ok | 1/1 testů | 2026-12-31 02:40 |
-| I11 | photos: volné fotky | ok | 1/1 testů | 2026-12-31 02:40 |
-| I12 | site_start: základ webu | ok | 2/2 testů | 2026-12-31 02:40 |
-| I13 | game_start: základ hry | ok | 1/1 testů | 2026-12-31 02:40 |
-| I14 | clone_site: kopie cizího webu | ok | 2/2 testů | 2026-12-31 02:40 |
-| I15 | css_find, css_inspect, css_conditions | ok | 3/3 testů | 2026-12-30 18:45 |
-| I16 | browser: prohlížeč agenta | ok | 7/7 testů | 2026-12-31 02:40 |
-| I17 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2026-12-30 18:56 |
-| I18 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-31 02:44 |
-| I19 | Náhled webu pro telefon, tablet a počítač, otočení a výběr prvku do zprávy | ok | 2/2 testů | 2026-12-30 19:56 |
-| I20 | design: plátno FigCraft | ok | 9/9 testů | 2026-12-30 19:56 |
-| I21 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2026-12-30 18:56 |
-| I22 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-30 18:56 |
-| I23 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2026-12-30 18:47 |
-| I24 | REA: zpětná analýza programů | ok | 1/1 testů | 2026-12-30 20:15 |
+| I6 | Selhaný příkaz ukáže řádky kódu, na které chyba míří; po třetím stejném pádu upozornění | neověřeno | 0/2 testů; nespuštěno: guard-frames, oc-frames |  |
+| I7 | Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu | neověřeno | 0/1 testů; nespuštěno: guard-slowbuild |  |
+| I8 | bash: servery a appky na pozadí | ok | 2/2 testů | 2026-12-31 02:45 |
+| I9 | Náhledový server: ne na cizí port, ne do sítě, konec s appkou | ok | 1/1 testů | 2026-12-31 02:41 |
+| I10 | Pracovní soubory agenta mimo změny v Gitu | ok | 1/1 testů | 2026-12-31 02:40 |
+| I11 | look: agent vidí okno appky | ok | 1/1 testů | 2026-12-31 02:40 |
+| I12 | photos: volné fotky | ok | 1/1 testů | 2026-12-31 02:40 |
+| I13 | site_start: základ webu | ok | 2/2 testů | 2026-12-31 02:40 |
+| I14 | game_start: základ hry | ok | 1/1 testů | 2026-12-31 02:40 |
+| I15 | clone_site: kopie cizího webu | ok | 2/2 testů | 2026-12-31 02:40 |
+| I16 | css_find, css_inspect, css_conditions | ok | 3/3 testů | 2026-12-30 18:45 |
+| I17 | browser: prohlížeč agenta | ok | 7/7 testů | 2026-12-31 02:40 |
+| I18 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2026-12-30 18:56 |
+| I19 | browser app: okna desktopových appek | ok | 3/3 testů | 2026-12-31 02:44 |
+| I20 | Náhled webu pro telefon, tablet a počítač, otočení a výběr prvku do zprávy | ok | 2/2 testů | 2026-12-30 19:56 |
+| I21 | design: plátno FigCraft | ok | 9/9 testů | 2026-12-30 19:56 |
+| I22 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2026-12-30 18:56 |
+| I23 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-30 18:56 |
+| I24 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2026-12-30 18:47 |
+| I25 | REA: zpětná analýza programů | ok | 1/1 testů | 2026-12-30 20:15 |
 
 ## J. Kontroly a pojistky agenta
 

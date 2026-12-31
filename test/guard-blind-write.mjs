@@ -15,5 +15,9 @@ try {
   assert.equal(known([tool('write', { filePath: 'index.html' }, 'error')], 'index.html'), false, 'zastavený zápis není přečtení');
   b.see('E', [user]); assert.equal(w('E', 'maly.txt'), null, 'drobný soubor'); assert.equal(w('E', 'novy.html'), null, 'nový soubor'); assert.equal(w('E', 'index.html', old), null, 'stejný obsah');
   b.see('F', [{ info: { role: 'user', time: { created: Date.now() - 60000 } }, parts: [] }]); assert.equal(w('F'), null, 'vznikl až v tomto chatu');
+  // zmínka jména není přečtení (živě: `touch docs/ISSUE-42.md` a pak přepsané zadání)
+  for (const c of ['touch index.html', 'mkdir -p x && touch index.html', 'ls -la index.html', 'find . -name index.html', 'git add index.html && git commit -m x', 'ls | grep index.html', 'test -f index.html && echo ano', 'wc -l index.html']) assert.equal(known([tool('bash', { command: c })], 'index.html'), false, c);
+  for (const c of ['cat index.html', 'cd web && sed -n "1,80p" index.html', 'head -50 index.html | cat -n', 'echo "<h1>" > index.html', "cat > index.html <<'EOF'", 'python gen.py index.html', 'touch a; grep -n title index.html']) assert.equal(known([tool('bash', { command: c })], 'index.html'), true, c);
+  assert.equal(known([tool('glob', { pattern: '**/index.html' })], 'index.html'), false, 'nalezený není přečtený'); assert.equal(known([tool('read', { files: ['index.html:1-50'] })], 'index.html'), true); assert.equal(known([tool('read', { filePath: 'index.html' }, 'error')], 'index.html'), false);
   console.log('guard-blind-write OK');
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }

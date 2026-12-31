@@ -1,6 +1,6 @@
 // Kontrola proti zadání (src/guard/review.mjs): kdy se pošle a co v ní je.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { REVIEW_PREFIX, reviewDue, reviewText, specFiles } from '../src/guard/review.mjs';
+import { REVIEW_PREFIX, reviewDue, reviewText, specFiles, claimsTests, wantsTests } from '../src/guard/review.mjs';
 import { isInternalPrompt, taskKind } from '../src/guard/task-kind.mjs';
 const S = (n) => new Set(Array.from({ length: n }, (_, i) => 'c' + i)), done = { action: true, wrote: true, writes: S(2), calls: S(3) };
 assert.ok(reviewDue(done)); assert.ok(reviewDue({ ...done, writes: S(1), calls: S(9) }), 'hodně práce s jednou úpravou');
@@ -21,4 +21,9 @@ assert.ok(isInternalPrompt(t), 'zpráva guardu, ne uživatele'); assert.equal(ta
 { const { langOf, finalForm } = await import('../src/guard/lang.mjs');
   for (const [t, l] of [['klientka si stěžuje že jí to pustilo na kurt, oprav to', 'Czech'], ['jo a to zaokrouhlení jsem popletl', 'Czech'], ['udelej to znova', 'Czech'], ['urob mi web pre kaviareň', 'Slovak'], ['please add a filter', 'English'], ['fix `přidej()` in app.js', 'English'], ['index.html', '']]) assert.equal(langOf(t), l, t);
   assert.match(finalForm('oprav to'), /in Czech/); assert.match(reviewText({ request: 'přidej filtr' }), /Write it in Czech/); assert.match(reviewText({ request: '#1' }), /in the user's language/); }
+for (const t of ['Hotovo. Všechny testy (npm test) procházejí.', 'All tests pass now.', 'Testy prošly: 15/15.', 'npm test is green.', 'Opravil jsem chybu a všechny testy jsou zelené.', '8 passing tests.']) assert.equal(claimsTests(t), true, t);
+for (const t of ['Testy jsem nespustil.', 'Dva testy neprošly.', 'Tests do not pass yet.', 'Uprav kód, ať testy projdou.', 'Spusť npm test.', 'Hotovo, tlačítko je modré.', 'The tests failed.', 'Run it until the tests pass.']) assert.equal(claimsTests(t), false, t);
+for (const t of ['Dokonči tenhle projekt podle README.md, ať projdou všechny testy (npm test).', 'udělej prosím issue a ať testy projdou', 'fix it so that all tests pass', 'make the tests pass']) assert.equal(wantsTests(t), true, t);
+for (const t of ['napiš testy', 'změň barvu tlačítka', 'proč testy neprošly?']) assert.equal(wantsTests(t), false, t);
+{ const a = { action: true, wrote: true, writes: new Set(['1']), calls: new Set(['1']) }; assert.equal(reviewDue(a), false); assert.equal(reviewDue({ ...a, unproven: true }), true, 'malá práce s neověřeným tvrzením'); assert.equal(reviewDue({ ...a, unproven: true, reviewed: { writes: 1 } }), false, 'po kontrole nic nezměnil'); assert.equal(reviewDue({ ...a, unproven: true, reviewed: { writes: 0 } }), true); assert.equal(reviewDue({ ...a, unproven: true, reviewed: { writes: 0 }, again: true }), false, 'nejvýš dvakrát'); assert.match(reviewText({ request: 'x', unproven: true }), /have not been run since your last change/); }
 console.log('guard-review OK');

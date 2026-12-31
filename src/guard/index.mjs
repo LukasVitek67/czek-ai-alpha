@@ -4,6 +4,7 @@ import { SlowBuilds } from './slowbuild.mjs';
 import { Plans, planSchema, hidden } from './plan.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
 import { StepOrder } from './order.mjs';
+import { Frames } from './frames.mjs';
 import { READ_DESC, READ_SCHEMA, splitRead, readRest, cleanReads } from './readlist.mjs';
 import { acceptance, isContinuation, messageSessionID } from './acceptance.mjs';
 // czek-guard: plugin OpenCode proti smyčkám a drobení editů (logika v guard-core.mjs).
@@ -34,7 +35,7 @@ import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
 import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
-import { reviewDue, reviewText, specFiles, projectRules, untouched } from './review.mjs';
+import { reviewDue, reviewText, specFiles, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
 import { contractGaps, contractText } from './contract.mjs';
 import { isAction, isRisky } from './ask.mjs';
 import { isCode, testRun } from './testrun.mjs';
@@ -362,9 +363,9 @@ export const CzekGuard = async (ctx, options) => {
     if (!request || info?.parentID || askOf.get(id) !== ask || (ask.reviewed && !reviewDue(ask))) return false; // mezitím přišla nová zpráva
     if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const dir = info?.directory || ctx?.directory, files = specFiles(request, dir), gaps = contractGaps(request, dir, files), rules = dir ? projectRules(dir) : null, missed = untouched(dir, rules, webTurn.get(id)?.at ?? 0), text = reviewText({ request, files, see, test: ask.test, gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    const dir = info?.directory || ctx?.directory, files = specFiles(request, dir), gaps = contractGaps(request, dir, files), rules = dir ? projectRules(dir) : null, missed = untouched(dir, rules, webTurn.get(id)?.at ?? 0), text = reviewText({ request, files, see, test: ask.test, unproven: ask.unproven, gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
-    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
+    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
     setTimeout(() => { sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], model: { providerID: la.providerID, modelID: la.modelID }, ...(la.agent ? { agent: la.agent } : {}) } }).catch((e) => glog('continue-error', `kontrola relace ${id} selhala: ${e?.message || e}`, { session: id })); }, 300);
     return true;
@@ -469,6 +470,7 @@ export const CzekGuard = async (ctx, options) => {
   const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení (záporně: jediná úprava)
   const stepCalls = new Map(); // relace → kolik nástrojů už zavolala tahle zpráva
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
+  const codeFrames = new Frames(), editCount = new Map(); // řádky, na které ukazuje chyba; počet úprav v chatu
   const order = new StepOrder(); // příkaz počká na úpravy ze stejného kroku
   // seznam souborů bere přímo read (readlist.mjs); zvláštní read_many je pak navíc
   const readList = many && opts.readList !== false && process.env.CZEK_READ_LIST !== '0', plans = opts.plan !== false && process.env.CZEK_PLAN !== '0' ? new Plans() : null;
@@ -965,7 +967,7 @@ export const CzekGuard = async (ctx, options) => {
     }),
     'tool.execute.after': (input, output) => hidden(input.args, async () => {
       order.end(input.sessionID, input.callID);
-      const key = pendingKey(input.sessionID, input.callID);
+      const key = pendingKey(input.sessionID, input.callID), rawOut = input.tool === 'bash' && typeof output?.output === 'string' ? output.output : ''; // celý výpis, než se zkrátí
       const before = pending.get(key);
       const args = input.args ?? before?.args;
       // Compatible with after-only integrations, but once compiler before hooks
@@ -1077,6 +1079,11 @@ export const CzekGuard = async (ctx, options) => {
       // druhá, pátá… zpráva po sobě s jedinou povedenou úpravou → připomenout, že jich jde poslat víc najednou
       const edits = many && isEdit(input.tool) ? Math.max(0, -before3) + 1 : 0;
       if (edits % 3 === 2) { note = appendGuardNote(note, EDIT_STREAK_NOTE(edits, process.env.CZEK_EDIT_MANY !== '0' && /^(?:opencode-omniroute|bench)$/.test(lastModel.get(input.sessionID)?.providerID || ''))); readStreak.set(input.sessionID, 0); }
+      if (isEdit(input.tool)) { editCount.set(input.sessionID, (editCount.get(input.sessionID) || 0) + 1); if (editCount.size > 300) editCount.delete(editCount.keys().next().value); }
+      else if (input.tool === 'bash' && rawOut && !/^(?:grep|rg|ls|cat|find|sed|head|tail)\b/.test(String(args?.command || '').trim()) && (Number(output.metadata?.exit) > 0 || testRun(args?.command, rawOut, output.metadata?.exit)?.state === 'fail')) {
+        const lines = codeFrames.note(input.sessionID, rawOut, path.resolve(ctx?.directory || process.cwd(), args?.workdir || '.'), editCount.get(input.sessionID) || 0);
+        if (lines) { note = appendGuardNote(note, lines); if (/now survived/.test(lines)) glog('stuck', `relace ${input.sessionID}: stejná chyba přežila další úpravy`, { session: input.sessionID, command: args?.command }); }
+      }
       const askPlan = plans?.ask(input.sessionID); if (askPlan) note = appendGuardNote(note, askPlan);
       if (before?.backup) note = appendGuardNote(note, `The previous version was saved as ${before.backup}. Tell the user that the old file was replaced and where the copy is.`);
       if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);
@@ -1201,6 +1208,7 @@ export const CzekGuard = async (ctx, options) => {
               // okno desktopové appky změněné a neprohlédnuté → jednou za zprávu uživatele výzva; jinak vyzkoušet stránku
               const see = desk && tools.browser ? desk.turn.due(id, ctx?.directory) : '';
               if (ask?.reviewed) glog('review-result', `relace ${id}: po kontrole proti zadání ${(ask.writes?.size || 0) - ask.reviewed.writes} úprav`, { session: id, writes: (ask.writes?.size || 0) - ask.reviewed.writes, calls: (ask.calls?.size || 0) - ask.reviewed.calls });
+              if (ask) ask.unproven = text != null && !!ask.code && !ask.test && (claimsTests(text) || wantsTests(webTurn.get(id)?.text || userSaid.get(id)));
               const review = text != null && REVIEW && (reviewDue(ask) || ruleDue(id, ask)), finishRest = () => finishContract(id, la, ask).catch(() => false).then((sent) => { if (!sent) finishWeb(id, la); });
               if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest(); } });
               else if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest();

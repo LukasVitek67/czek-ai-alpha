@@ -38,7 +38,7 @@ export function agentTools(plug, { url, key, names, saidOf = () => '', log = () 
   async function follow(args, c, me) {
     for (;;) {
       const r = await post('/step', { ...me, id: args.id }, c.abort);
-      if (r.done) return r.output || (r.ok ? 'OK' : 'failed');
+      if (r.done) { const output = r.output || (r.ok ? 'OK' : 'failed'); return r.change ? { output, metadata: { filediff: r.change } } : output; }
       if (!r.ask) continue;
       const cmd = r.ask.kind === 'bash' ? r.ask.input?.command || r.ask.title : '';
       const wiped = cmd && wideDelete(cmd, { dir: c.directory, said: saidOf(c.sessionID) }), killed = cmd && !wiped && wideKill(cmd, saidOf(c.sessionID));

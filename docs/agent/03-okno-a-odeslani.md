@@ -51,7 +51,7 @@ Vstup: požadavek okna na `http`. Výstup: upravená nebo nezměněná odpověď
 
 1. `protocol.handle('http')`: odpověď dodá `ocFetch(ses, req)` `src/main.js:2610` «const res = await require('./ocFetch').ocFetch(ses, req);».
 2. Má-li odpověď `content-security-policy` bez `frame-src` a URL začíná `ocOrigin()`, a běží server plátna, připojí se `; frame-src http://127.0.0.1:<port>` (`installOcPatch` v `src/main.js`). Smaže se `content-length` a `content-encoding`, tělo se načte celé (`arrayBuffer()`). Server OpenCode 1.19.5 nastavuje CSP jen u souborů webového rozhraní `oc:packages/opencode/src/server/shared/ui.ts:97` «headers.set("Content-Security-Policy", cspForHtml(body))», ne u API.
-3. Jinak, pokud `res.ok`, URL je hlavní balíček (`/\/assets\/index-[\w-]+\.js(\?|$)/`) `src/ocPatch.js:101` «const isMainBundle = (url) =>» a začíná `ocOrigin()`, text projde `patchBundle` `src/main.js:2624` «if (!res.ok || !ocPatch.isMainBundle(req.url)». Ostatní odpovědi se vrací beze změny.
+3. Jinak, pokud `res.ok`, URL je hlavní balíček (`/\/assets\/index-[\w-]+\.js(\?|$)/`) `src/ocPatch.js:102` «const isMainBundle = (url) =>» a začíná `ocOrigin()`, text projde `patchBundle` `src/main.js:2624` «if (!res.ok || !ocPatch.isMainBundle(req.url)». Ostatní odpovědi se vrací beze změny.
 
 ### 2.1 Složka s vlastním kódem
 
@@ -69,15 +69,15 @@ V datech jsou to zprávy uživatele v angličtině. `initAutoMessages` je pozná
 
 Upozornění stránky jsou v okně vypnutá `src/main.js:2602` «ses.setPermissionCheckHandler((_wc, perm) => perm !== 'notifications')», protože OpenCode je posílal při každém `idle`, i když czek-guard hned pokračoval. `DoneNotice` `src/doneNotice.js:8` «class DoneNotice {» po `idle` počká 3 s, a když práce nepokračuje a okno není vpředu, pošle systémové oznámení (hotovo, chyba; otázka nebo žádost o povolení po 1,5 s). Podagenti a práce zastavená uživatelem se nehlásí. Platí přepínače upozornění z nastavení OpenCode; klik otevře chat.
 
-`patchBundle(code, {picker = true})` `src/ocPatch.js:33` «function patchBundle(code, { picker = true } = {}) {» provede v tomto pořadí:
+`patchBundle(code, {picker = true})` `src/ocPatch.js:34` «function patchBundle(code, { picker = true } = {}) {» provede v tomto pořadí:
 
 | Krok | Vzor | Náhrada | Podmínka |
 |---|---|---|---|
-| Výběr složky | `PICKER_RE` `src/ocPatch.js:13` «const PICKER_RE = new RegExp(» | `if(window.__ZDARMA__||…){(window.__ZDARMA__?window.__ZDARMA__.pickFolder:ctx.openDirectoryPickerDialog)(` | všechny nálezy, jen `picker` |
-| Staré rozvržení | `LAYOUT_CUTOFF_RE` `src/ocPatch.js:21` «const LAYOUT_CUTOFF_RE = new RegExp(» | datum → `new Date(9999,0,1)` | právě 1 nález `src/ocPatch.js:41` «if (cutoffs.length === 1)» |
-| Migrace na taby | `LAYOUT_MIGRATION_RE` `src/ocPatch.js:26` «const LAYOUT_MIGRATION_RE = new RegExp(» | vloží `!window.__ZDARMA__&&` | právě 1 nález `src/ocPatch.js:44` «if (migs.length === 1)» |
-| Mazání blobů | `openKeyCursor()` nad `blobs`, do 220 znaků `.delete()` | `openCursor()` | první nález `src/ocPatch.js:47` «'$1openCursor()');» |
-| Upozornění na oprávnění | `ALERT_OBSERVER_RE` `src/ocPatch.js:30` «const ALERT_OBSERVER_RE =» | přidá `window.__ZDARMA__?.bypassPermissionNotices?.()===true` | právě 1 nález `src/ocPatch.js:48` «const alerts = (out.match(ALERT_OBSERVER_RE)» |
+| Výběr složky | `PICKER_RE` `src/ocPatch.js:14` «const PICKER_RE = new RegExp(» | `if(window.__ZDARMA__||…){(window.__ZDARMA__?window.__ZDARMA__.pickFolder:ctx.openDirectoryPickerDialog)(` | všechny nálezy, jen `picker` |
+| Staré rozvržení | `LAYOUT_CUTOFF_RE` `src/ocPatch.js:22` «const LAYOUT_CUTOFF_RE = new RegExp(» | datum → `new Date(9999,0,1)` | právě 1 nález `src/ocPatch.js:42` «if (cutoffs.length === 1)» |
+| Migrace na taby | `LAYOUT_MIGRATION_RE` `src/ocPatch.js:27` «const LAYOUT_MIGRATION_RE = new RegExp(» | vloží `!window.__ZDARMA__&&` | právě 1 nález `src/ocPatch.js:45` «if (migs.length === 1)» |
+| Mazání blobů | `openKeyCursor()` nad `blobs`, do 220 znaků `.delete()` | `openCursor()` | první nález `src/ocPatch.js:48` «'$1openCursor()');» |
+| Upozornění na oprávnění | `ALERT_OBSERVER_RE` `src/ocPatch.js:31` «const ALERT_OBSERVER_RE =» | přidá `window.__ZDARMA__?.bypassPermissionNotices?.()===true` | právě 1 nález `src/ocPatch.js:49` «const alerts = (out.match(ALERT_OBSERVER_RE)» |
 
 Nenajde-li se vzor výběru složky, zapíše se `console.warn` s textem `[opencode] Vzor pro výběr složky v této verzi OpenCode nenalezen, zůstává původní výběr.` `src/main.js:2626` «if (!patched) console.warn(».
 

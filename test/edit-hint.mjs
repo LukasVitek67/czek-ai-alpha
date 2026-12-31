@@ -86,6 +86,7 @@ try {
   const msgs5 = [failed('c4'), { info: { role: 'assistant' }, parts: [{ type: 'text', text: 'dál' }] }];
   assert.equal(editHints(msgs5, { root: dir }), 0); assert.equal(msgs5[0].parts[0].state.error, msgs4[0].parts[0].state.error);
 
+  { const same = [{ info: { role: 'assistant' }, parts: [{ type: 'tool', tool: 'edit', callID: 'c9', state: { status: 'error', error: 'No changes to apply: oldString and newString are identical.', input: { filePath: 'done.js', oldString: 'a', newString: 'a' } } }] }]; assert.equal(editHints(same, { root: dir }), 1); assert.match(same[0].parts[0].state.error, /cause of your problem is therefore not here/); assert.equal(editHints(same, { root: dir }), 0); }
   console.log('edit-hint OK (fuzzy CRLF match, idempotent, multiple-match lines, sensitive/traversal blocked)');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });

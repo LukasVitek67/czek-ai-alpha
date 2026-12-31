@@ -5,6 +5,7 @@
 const path = require('path');
 const { findBin, ask, talk, rpc, HOME, OS_ENV, WIN } = require('./proc');
 const { statusOf } = require('../planTracker');
+const { changeOf } = require('./change');
 
 const find = () => findBin({ forced: process.env.CZEK_AGY_BIN, names: WIN ? ['agy.exe'] : ['agy'], dirs: [WIN && OS_ENV.LOCALAPPDATA && path.join(OS_ENV.LOCALAPPDATA, 'agy', 'bin'), path.join(HOME, '.agy', 'bin'), path.join(HOME, '.local', 'bin')].filter(Boolean) });
 const login = ['login'], logout = ['logout'], update = ['update'], terminal = (native, model) => [...(native ? ['--conversation', native] : []), ...(model ? ['--model', model] : [])];
@@ -54,7 +55,7 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     else if (u.sessionUpdate === 'plan') onEvent({ t: 'plan', items: (u.entries || []).map((x) => ({ text: x.content, status: statusOf(x.status) })).filter((x) => x.status) });
     else if (/^tool_call/.test(u.sessionUpdate) && steps(u)) return;
     else if (u.sessionUpdate === 'tool_call') tool(u);
-    else if (u.sessionUpdate === 'tool_call_update' && /^(?:completed|failed)$/.test(u.status)) { tool(u); onEvent({ t: 'toolEnd', id: u.toolCallId, ok: u.status === 'completed', output: textOf(u) }); }
+    else if (u.sessionUpdate === 'tool_call_update' && /^(?:completed|failed)$/.test(u.status)) { tool(u); onEvent({ t: 'toolEnd', id: u.toolCallId, change: changeIn(u), ok: u.status === 'completed', output: textOf(u) }); }
     else if (u.sessionUpdate === 'usage_update') { used = u.used || used; size = u.size || size; onEvent({ t: 'usage', used, size }); }
   }
   const inputOf = (c) => { const a = c.rawInput || c.args || {}; return { command: a.CommandLine, file_path: a.Path || a.TargetFile || a.AbsolutePath || c.locations?.[0]?.path }; };
@@ -62,6 +63,7 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
   // vlastní seznam úkolů posílá agy jako nástroj update_steps (ověřeno 31. 12. 2026), ne jako `plan` z ACP
   const steps = (c) => { if (c.name !== 'update_steps') return false; const l = (c.rawInput || c.args)?.steps; if (Array.isArray(l) && c.sessionUpdate === 'tool_call') onEvent({ t: 'plan', items: l.map((x) => ({ text: x.title, status: statusOf(x.status) })).filter((x) => x.status) }); return true; };
   function tool(c) { if (seen.has(c.toolCallId)) return; seen.add(c.toolCallId); onEvent({ t: 'tool', id: c.toolCallId, kind: KIND[c.kind] || 'other', title: title(c), input: inputOf(c) }); }
+  const changeIn = (u) => { const d = (u.content || []).filter((c) => c.type === 'diff'); return d.length === 1 ? changeOf({ file: String(d[0].path || '').replace(/^\/(?=[A-Za-z]:)/, ''), before: d[0].oldText || '', after: d[0].newText || '' }) : null; };
   const textOf = (u) => { const t = (u.content || []).map((c) => c.content?.text || (c.type === 'diff' ? c.path || '' : '')).filter(Boolean).join('\n'); return t || (typeof u.rawOutput === 'string' ? u.rawOutput : u.rawOutput ? JSON.stringify(u.rawOutput) : ''); };
   return {
     get id() { return session; }, get over() { return over; }, started,

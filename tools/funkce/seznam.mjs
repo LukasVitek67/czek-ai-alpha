@@ -171,6 +171,7 @@ export const OBLASTI = [
     ['Ochrana před velkým mazáním', 'guard/widedelete.mjs guard/wholedisk.mjs guard/big-dir.mjs guard/big-dir.cjs', 'guard-widedelete'],
     ['Ochrana před ukončením všech programů', 'guard/widekill.mjs', 'guard-widekill'],
     ['Zbytečná otázka „mám začít?“', 'guard/ask.mjs', 'guard-ask'],
+    ['Model ví od začátku, jaké soubory v projektu jsou', 'guard/filelist.mjs', 'guard-filelist oc-finish'],
     ['Přání, které má platit celý chat, a stížnosti', 'guard/keep-request.mjs guard/user-signals.mjs', 'guard-signals oc-signals'],
     ['Zkrácení dlouhých výstupů a menší dotaz', 'guard/trim.mjs guard/skilllist.mjs guard/toolgate.mjs guard/tooldesc.mjs guard/baseprompt.mjs guard/claude55.mjs', 'context-trim guard-toolgate oc-toolgate baseprompt claude55 oc-system oc-agent-tips'],
     ['Správný rok v patičce webu', 'guard/footyear.mjs', 'guard-footyear'],

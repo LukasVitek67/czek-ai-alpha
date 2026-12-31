@@ -63,6 +63,7 @@ import { taskKind, isInternalPrompt, isQuestion } from './task-kind.mjs';
 import { keepRequest } from './keep-request.mjs';
 import { fixArgs } from './args.mjs';
 import { fixWinPaths } from './winpath.mjs';
+import { fileList } from './filelist.mjs';
 import { fixEdit } from './edit-fix.mjs';
 import { noSnapshot } from './big-dir.mjs';
 import { LazySnapshots, Shots, savePart } from './snapshots.mjs';
@@ -486,6 +487,7 @@ export const CzekGuard = async (ctx, options) => {
   const stepCalls = new Map(); // relace → kolik nástrojů už zavolala tahle zpráva
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
   const keepTests = new KeepTests(); // „testy neměň“
+  const fileLists = new Map(); // sessionID → soubory projektu na začátku chatu (filelist.mjs)
   const codeFrames = new Frames(), lastEdited = new Map(), editCount = new Map(); // řádky, na které ukazuje chyba; počet úprav v chatu
   const order = new StepOrder(); // příkaz počká na úpravy ze stejného kroku
   // seznam souborů bere přímo read (readlist.mjs); zvláštní read_many je pak navíc
@@ -800,6 +802,10 @@ export const CzekGuard = async (ctx, options) => {
       if (baseSaved && !baseTrimLogged) { baseTrimLogged = true; glog('baseprompt', `základní prompt OpenCode zkrácen o ${baseSaved} znaků (B6)`); }
       const elsewhere = input?.sessionID ? originNote(input.sessionID, opts.originsFile || process.env.CZEK_ORIGINS_FILE) : '';
       if (elsewhere) output.system.push(elsewhere);
+      if (input?.sessionID && opts.fileList !== false && process.env.CZEK_FILELIST !== '0' && ctx?.directory) { // jednou za chat, dál beze změny
+        if (!fileLists.has(input.sessionID)) { fileLists.set(input.sessionID, fileList(ctx.directory)); if (fileLists.size > 300) fileLists.delete(fileLists.keys().next().value); }
+        if (fileLists.get(input.sessionID)) output.system.push(fileLists.get(input.sessionID));
+      }
       // pravidla učitele (Agentic Starter Kit): zapnuto → platí; vypnuto → bloky kitu pryč z promptu + „ignoruj i dřívější“
       const t = loadTeacher(teacherFile);
       if (t && input?.sessionID) {

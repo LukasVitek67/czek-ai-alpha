@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.158, 2026-12-31 22:59.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.158, 2026-12-31 23:14.
 
-**246 funkcí:** ok 165, omezeně 8, zčásti 7, nelze 55, neověřeno 11. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**247 funkcí:** ok 167, omezeně 8, zčásti 6, nelze 55, neověřeno 11. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -261,20 +261,21 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 |---|---|---|---|---|
 | J1 | Hotový web se sám otevře a proklikne | ok | 4/4 testů | 2026-12-31 02:42 |
 | J2 | Kontrola po úpravě: překlad a chyby hned | ok | 2/2 testů | 2026-12-31 02:44 |
-| J3 | Na konci porovnání se zadáním a s testy | zčásti | 8/9 testů; nespuštěno: oc-finish | 2026-12-31 22:59 |
+| J3 | Na konci porovnání se zadáním a s testy | ok | 9/9 testů | 2026-12-31 23:14 |
 | J4 | Smyčky: opakování téhož se zastaví | ok | 10/10 testů | 2026-12-31 22:59 |
 | J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2026-12-31 02:40 |
 | J6 | Zástupný kód místo práce | ok | 1/1 testů | 2026-12-31 02:40 |
 | J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2026-12-31 02:40 |
-| J8 | Oprava špatných parametrů a nepovedených úprav | ok | 6/6 testů | 2026-12-31 22:59 |
+| J8 | Oprava špatných parametrů a nepovedených úprav | ok | 6/6 testů | 2026-12-31 23:14 |
 | J9 | Zápis naslepo přes cizí soubor | ok | 1/1 testů | 2026-12-31 02:40 |
 | J10 | Ochrana před velkým mazáním | ok | 1/1 testů | 2026-12-31 02:41 |
 | J11 | Ochrana před ukončením všech programů | ok | 1/1 testů | 2026-12-31 02:41 |
 | J12 | Zbytečná otázka „mám začít?“ | ok | 1/1 testů | 2026-12-31 02:40 |
-| J13 | Přání, které má platit celý chat, a stížnosti | ok | 2/2 testů | 2026-12-31 02:44 |
-| J14 | Zkrácení dlouhých výstupů a menší dotaz | ok | 7/7 testů | 2026-12-31 02:44 |
-| J15 | Správný rok v patičce webu | ok | 1/1 testů | 2026-12-31 02:40 |
-| J16 | Vzájemná kontrola druhým agentem | ok | 1/1 testů | 2026-12-30 19:00 |
+| J13 | Model ví od začátku, jaké soubory v projektu jsou | ok | 2/2 testů | 2026-12-31 23:14 |
+| J14 | Přání, které má platit celý chat, a stížnosti | ok | 2/2 testů | 2026-12-31 02:44 |
+| J15 | Zkrácení dlouhých výstupů a menší dotaz | ok | 7/7 testů | 2026-12-31 02:44 |
+| J16 | Správný rok v patičce webu | ok | 1/1 testů | 2026-12-31 02:40 |
+| J17 | Vzájemná kontrola druhým agentem | ok | 1/1 testů | 2026-12-30 19:00 |
 
 ## K. Postupy, dovednosti a příkazy
 

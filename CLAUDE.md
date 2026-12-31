@@ -114,6 +114,7 @@ node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:
 node test/guard-ask.mjs                               # co je úkol a co otázka (src/guard/ask.mjs) a výsledek testů z výstupu (testrun.mjs): s neprošlými testy agent neskončí
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
 node test/guard-finish.mjs && OPENCODE_BIN=<opencode> node test/oc-finish.js  # model, který má hotovo a neumí skončit (echo „Task complete“, nástroj finish, tytéž testy): poznámka a pak závěrečná zpráva bez nástrojů (src/guard/finish.mjs; CZEK_FINISH=0 vypne)
+node test/guard-filelist.mjs                          # soubory projektu na začátku chatu (src/guard/filelist.mjs): malý projekt celý, velká složka první úroveň; CZEK_FILELIST=0 vypne
 node test/folder-trust.js && OPENCODE_BIN=<opencode> node test/app-folder-trust.js  # CELÁ appka: složka s vlastními pluginy, MCP nebo programy se bez souhlasu neotevře a nic nespustí (src/folderTrust.js)
 node test/race-mute.js && node test/race-effort.js    # závod: mlčící modely ven, hotová odpověď nečeká na mlčící, v Max/Code vede ten, kdo úkol nejspíš dokončí dřív (kroky z měření × rychlost)
 node test/race-working.js && node test/race-spare.js   # závod: na vedoucího, který píše velký soubor, se počká (ZDARMA_RACE_WORKING=0 vypne); zbude-li jen mlčící model, zkusí se krátce odložené

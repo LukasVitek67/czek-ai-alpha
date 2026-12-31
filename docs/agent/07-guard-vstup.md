@@ -1,12 +1,12 @@
 # Plugin czek-guard: co mění na tom, co model dostane
 
-Kapitola popisuje plugin czek-guard v tomto repozitáři. Plugin se načítá do OpenCode 1.19.5 jako jeden export `CzekGuard` (`src/guard/index.mjs:101` «export const CzekGuard = async (ctx, options) => {») a přes hooky upravuje čtyři věci: systémový prompt, zprávy dotazu, popisy a seznam nástrojů a výstupy nástrojů. Většina úprav je deterministická funkce obsahu (stejný vstup → stejný výstup), jen část závisí na stavu relace (tabulky v souborech vedle pluginu, paměť v `Map`). Kapitola uvádí pořadí kroků každého hooku, prahy s jednotkami, doslovné texty posílané modelu a vypínače přes proměnné prostředí. Kořen pro cesty `src/…` je kořen repozitáře czek-ai; soubory OpenCode a OmniRoute jsou označeny `oc:` a `or:`.
+Kapitola popisuje plugin czek-guard v tomto repozitáři. Plugin se načítá do OpenCode 1.19.5 jako jeden export `CzekGuard` (`src/guard/index.mjs:102` «export const CzekGuard = async (ctx, options) => {») a přes hooky upravuje čtyři věci: systémový prompt, zprávy dotazu, popisy a seznam nástrojů a výstupy nástrojů. Většina úprav je deterministická funkce obsahu (stejný vstup → stejný výstup), jen část závisí na stavu relace (tabulky v souborech vedle pluginu, paměť v `Map`). Kapitola uvádí pořadí kroků každého hooku, prahy s jednotkami, doslovné texty posílané modelu a vypínače přes proměnné prostředí. Kořen pro cesty `src/…` je kořen repozitáře czek-ai; soubory OpenCode a OmniRoute jsou označeny `oc:` a `or:`.
 
-Model nevidí zdrojáky pluginu, vidí jen výsledek hooků. Každý zásah proto končí jedním z tvarů: upravený text v poli `system`, upravená kopie `messages`, nahrazený `description` nebo `parameters` u nástroje, upravený argument nebo výstup nástroje, syntetická část zprávy (`synthetic: true`), nebo výzva odeslaná přes `session.promptAsync` (`src/guard/index.mjs:120` «const sendPrompt = async (o) => { for (let go = 0;»).
+Model nevidí zdrojáky pluginu, vidí jen výsledek hooků. Každý zásah proto končí jedním z tvarů: upravený text v poli `system`, upravená kopie `messages`, nahrazený `description` nebo `parameters` u nástroje, upravený argument nebo výstup nástroje, syntetická část zprávy (`synthetic: true`), nebo výzva odeslaná přes `session.promptAsync` (`src/guard/index.mjs:121` «const sendPrompt = async (o) => { for (let go = 0;»).
 
 ## Vstup
 
-- Hooky OpenCode 1.19.5 volané pluginem: `config`, `chat.headers`, `chat.params`, `chat.message`, `experimental.chat.messages.transform`, `experimental.chat.system.transform`, `experimental.compaction.autocontinue`, `tool.definition`, `tool.execute.before`, `tool.execute.after`, `event`, `shell.env` (`src/guard/index.mjs:1051` «return {»).
+- Hooky OpenCode 1.19.5 volané pluginem: `config`, `chat.headers`, `chat.params`, `chat.message`, `experimental.chat.messages.transform`, `experimental.chat.system.transform`, `experimental.compaction.autocontinue`, `tool.definition`, `tool.execute.before`, `tool.execute.after`, `event`, `shell.env` (`src/guard/index.mjs:1057` «return {»).
 - Stav relace: `guards` (instance `Guard` po `sessionID`, max 50), `askOf`, `guardSent`, `presetOf`, `autoPreset`, `continued`, `broken`, `ralph` a další `Map` v uzavření `CzekGuard`, všechny omezené na 200 nebo 300 položek.
 - Soubory vedle pluginu (složka `plugins/czek-guard` v konfiguraci OpenCode, `src/opencode.js:578` «const GUARD_DIR = () => path.join(CONFIG_DIR()»):
 
@@ -40,18 +40,18 @@ Model nevidí zdrojáky pluginu, vidí jen výsledek hooků. Každý zásah prot
 
 | Hook | Kde v kódu | Co mění | Podmínka |
 |---|---|---|---|
-| `chat.params` | `src/guard/index.mjs:599` «'chat.params': async (input, output) => {» | `reasoningEffort` (výchozí `medium`) | jen `opencode-omniroute`, ne agent `title` |
-| `chat.headers` | `src/guard/index.mjs:586` «'chat.headers': async (input, output) => {» | hlavička `x-czek-session` | `zdarma` nebo `opencode-omniroute`, ne `title`/`summary`/`compaction` |
-| `chat.message` | `src/guard/index.mjs:611` «'chat.message': async (input, output) => {» | `message.tools`, `message.model`, `parts`, stav relace | každá zpráva uživatele |
-| `experimental.chat.messages.transform` | `src/guard/index.mjs:753` «'experimental.chat.messages.transform': async (inp» | kopie `messages` (zkrácení, poznámky) | každý krok |
-| `experimental.chat.system.transform` | `src/guard/index.mjs:777` «'experimental.chat.system.transform': async (input» | pole `system` | každý krok |
-| `experimental.compaction.autocontinue` | `src/guard/index.mjs:854` «'experimental.compaction.autocontinue': async (inp» | `output.enabled = false` | po kompresi s dočasnou chybou |
-| `tool.definition` | `src/guard/index.mjs:865` «'tool.definition': async (input, output) => {» | `description`, `parameters` | každý nástroj každý krok |
-| `tool.execute.before` | `src/guard/index.mjs:871` «'tool.execute.before': (input, output) => hidden(» | `args`, výjimka | každé volání nástroje |
-| `tool.execute.after` | `src/guard/index.mjs:993` «'tool.execute.after': (input, output) => hidden(» | `output.output`, `output.metadata` | každé dokončené volání |
-| `event` | `src/guard/index.mjs:1122` «event: async ({ event }) => {» | `session.promptAsync` | `message.updated`, `session.error`, `session.status`, `message.part.updated` |
-| `shell.env` | `src/guard/index.mjs:1335` «'shell.env': async (_input, output) => {» | proměnné prostředí shellu | vždy |
-| `config` | `src/guard/index.mjs:584` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg,» | jen log (`snapshot`) | start |
+| `chat.params` | `src/guard/index.mjs:601` «'chat.params': async (input, output) => {» | `reasoningEffort` (výchozí `medium`) | jen `opencode-omniroute`, ne agent `title` |
+| `chat.headers` | `src/guard/index.mjs:588` «'chat.headers': async (input, output) => {» | hlavička `x-czek-session` | `zdarma` nebo `opencode-omniroute`, ne `title`/`summary`/`compaction` |
+| `chat.message` | `src/guard/index.mjs:613` «'chat.message': async (input, output) => {» | `message.tools`, `message.model`, `parts`, stav relace | každá zpráva uživatele |
+| `experimental.chat.messages.transform` | `src/guard/index.mjs:755` «'experimental.chat.messages.transform': async (inp» | kopie `messages` (zkrácení, poznámky) | každý krok |
+| `experimental.chat.system.transform` | `src/guard/index.mjs:779` «'experimental.chat.system.transform': async (input» | pole `system` | každý krok |
+| `experimental.compaction.autocontinue` | `src/guard/index.mjs:860` «'experimental.compaction.autocontinue': async (inp» | `output.enabled = false` | po kompresi s dočasnou chybou |
+| `tool.definition` | `src/guard/index.mjs:871` «'tool.definition': async (input, output) => {» | `description`, `parameters` | každý nástroj každý krok |
+| `tool.execute.before` | `src/guard/index.mjs:877` «'tool.execute.before': (input, output) => hidden(» | `args`, výjimka | každé volání nástroje |
+| `tool.execute.after` | `src/guard/index.mjs:999` «'tool.execute.after': (input, output) => hidden(» | `output.output`, `output.metadata` | každé dokončené volání |
+| `event` | `src/guard/index.mjs:1128` «event: async ({ event }) => {» | `session.promptAsync` | `message.updated`, `session.error`, `session.status`, `message.part.updated` |
+| `shell.env` | `src/guard/index.mjs:1341` «'shell.env': async (_input, output) => {» | proměnné prostředí shellu | vždy |
+| `config` | `src/guard/index.mjs:586` «config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg,» | jen log (`snapshot`) | start |
 
 Pořadí v rámci jednoho kroku modelu v OpenCode 1.19.5: `chat.message` (jen při zprávě uživatele) → `tool.definition` pro každý nástroj (při sestavení nástrojů) → `messages.transform` (`oc:packages/opencode/src/session/prompt.ts:1255` «"experimental.chat.messages.transform"») → `system.transform` (`oc:packages/opencode/src/session/llm/request.ts:69` «"experimental.chat.system.transform",») → `chat.params` → `chat.headers` → model → pro každé volání `tool.execute.before` → nástroj → `tool.execute.after`. Hook `event` běží asynchronně.
 
@@ -62,20 +62,20 @@ Pořadí v rámci jednoho kroku modelu v OpenCode 1.19.5: `chat.message` (jen p�
 ## 2. Nastavení chatu: `chat.params`, `chat.headers`
 
 ### chat.params
-1. `effort = opts.reasoningEffort ?? 'medium'` (`src/guard/index.mjs:479` «const effort = opts.reasoningEffort ?? 'medium';»).
+1. `effort = opts.reasoningEffort ?? 'medium'` (`src/guard/index.mjs:480` «const effort = opts.reasoningEffort ?? 'medium';»).
 2. Pokud `effort` je prázdné nebo `'off'`, nebo `output.options` chybí → konec.
-3. Pokud `input.model.providerID !== 'opencode-omniroute'` nebo `input.agent === 'title'` → konec (`src/guard/index.mjs:607` «if (input?.model?.providerID !== 'opencode-omnirou»).
-4. Pokud `output.options.reasoningEffort == null`, nastaví se na `effort` (`src/guard/index.mjs:608` «if (output.options.reasoningEffort == null) output»).
+3. Pokud `input.model.providerID !== 'opencode-omniroute'` nebo `input.agent === 'title'` → konec (`src/guard/index.mjs:609` «if (input?.model?.providerID !== 'opencode-omnirou»).
+4. Pokud `output.options.reasoningEffort == null`, nastaví se na `effort` (`src/guard/index.mjs:610` «if (output.options.reasoningEffort == null) output»).
 
-Hodnota se pak v OmniRoute převede pro každého poskytovatele zvlášť (komentář `src/guard/index.mjs:476` «// s vyhozeným reasoning_content z historie; opena»).
+Hodnota se pak v OmniRoute převede pro každého poskytovatele zvlášť (komentář `src/guard/index.mjs:477` «// s vyhozeným reasoning_content z historie; opena»).
 
 ### chat.headers
-1. Pokud `input.model.providerID` je `czek-puter` nebo `czek-free-llm-router` a poslední model relace je jiný → výjimka `Select this connection directly in the chat model picker.` (`src/guard/index.mjs:587` «if (['czek-puter', 'czek-free-llm-router'].include»).
-2. Pokud poslední model relace je `czek-local` a nový není → výjimka `This Local AI turn can only use the selected Strata model.` (`src/guard/index.mjs:591` «if (lastModel.get(input.sessionID)?.providerID ===»).
-3. Pro `zdarma` a `opencode-omniroute`, pokud agent není `title`, `summary`, `compaction`: `output.headers['x-czek-session'] = input.sessionID` (`src/guard/index.mjs:594` «if (['zdarma', 'opencode-omniroute'].includes(inpu»).
+1. Pokud `input.model.providerID` je `czek-puter` nebo `czek-free-llm-router` a poslední model relace je jiný → výjimka `Select this connection directly in the chat model picker.` (`src/guard/index.mjs:589` «if (['czek-puter', 'czek-free-llm-router'].include»).
+2. Pokud poslední model relace je `czek-local` a nový není → výjimka `This Local AI turn can only use the selected Strata model.` (`src/guard/index.mjs:593` «if (lastModel.get(input.sessionID)?.providerID ===»).
+3. Pro `zdarma` a `opencode-omniroute`, pokud agent není `title`, `summary`, `compaction`: `output.headers['x-czek-session'] = input.sessionID` (`src/guard/index.mjs:596` «if (['zdarma', 'opencode-omniroute'].includes(inpu»).
 
 ### shell.env
-Pro `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` nastaví prázdný řetězec (`src/guard/index.mjs:1336` «for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK»). Ostatní položky `SHELL_ENV` se doplní jen tam, kde chybí (`src/guard/index.mjs:1337` «for (const [k, v] of Object.entries(SHELL_ENV)) if»).
+Pro `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` nastaví prázdný řetězec (`src/guard/index.mjs:1342` «for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK»). Ostatní položky `SHELL_ENV` se doplní jen tam, kde chybí (`src/guard/index.mjs:1343` «for (const [k, v] of Object.entries(SHELL_ENV)) if»).
 
 ---
 
@@ -83,43 +83,43 @@ Pro `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` n
 
 Hook dostane `output.parts` a `output.message`. Pořadí kroků:
 
-1. `said` = texty částí, které nejsou `synthetic`, spojené mezerou (`src/guard/index.mjs:613` «const said = (output?.parts || []).filter(p => p?.type»).
-2. `fromGuard` = true, pokud `said` je rovno textu poslanému guardem v posledních 600 000 ms, nebo ho začíná prvními 80 znaky (`src/guard/index.mjs:614` «const fromGuard = !!said && (guardSent»). Pokud je zpráva od guardu, nebo `isInternalPrompt(said)` (prefixy v `src/guard/task-kind.cjs:30` «const internal = /^(?:czek-ai: you changed the win»), je `ownText = true`.
+1. `said` = texty částí, které nejsou `synthetic`, spojené mezerou (`src/guard/index.mjs:615` «const said = (output?.parts || []).filter(p => p?.type»).
+2. `fromGuard` = true, pokud `said` je rovno textu poslanému guardem v posledních 600 000 ms, nebo ho začíná prvními 80 znaky (`src/guard/index.mjs:616` «const fromGuard = !!said && (guardSent»). Pokud je zpráva od guardu, nebo `isInternalPrompt(said)` (prefixy v `src/guard/task-kind.cjs:30` «const internal = /^(?:czek-ai: you changed the win»), je `ownText = true`.
 3. Pokud `said` není vlastní text, uloží se do `userSaid` (používá `wideKill`, FIFO 300 položek).
 4. `continuing = isContinuation(said)` (holé „pokračuj“ / „continue“, `src/guard/acceptance.mjs:120` «export function isContinuation(text) {»). `fresh = said && !ownText && !continuing`.
-5. `request = fresh ? taskKind(said) : null` (`src/guard/index.mjs:619` «const request = fresh ? taskKind(said) : null;»), viz `task-kind.cjs`.
-6. `gate.apply(sessionID, output.message, ownText ? '' : said, { fresh, kind, presetId })` nastaví `output.message.tools` (`src/guard/index.mjs:622` «const now = gate.apply(input.sessionID, output.mes»).
-7. Pokud žádná část zprávy nezačíná `czek-ai stopped a loop` (není to výzva po smyčce), smaže se `loopNudge` pro relaci (`src/guard/index.mjs:630` «if (!own) loopNudge.delete(input.sessionID); // už»). Potom se **vždy** (i u výzev guardu) volá `guard.userTurn(own)`, smaže se `lastAsst`, `broken.clear`, a resetují se `browserBudget` a `webaiBudget` (`src/guard/index.mjs:631` «guardOf(input.sessionID, opts, ctx.directory).user»).
-8. Uloží se `lastModel` (providerID, modelID, agent) pro relaci (`src/guard/index.mjs:633` «if (input?.sessionID && input.model?.providerID &&»).
-9. Pokud běží časovač automatického pokračování po chybě poskytovatele a text nezačíná `The previous attempt failed because the model provider`, zruší se (`src/guard/index.mjs:634` «if (input?.sessionID && resumeTimers.has(input.ses»).
-10. Pokud `fresh`: smaže se `canvasDue`; `website = request?.id === 'web'` (nebo `/\bframer\b/i` bez `request`); `creation` = regex `(?:build|create|redesign|design|generate|make|develop|from scratch|ud[eě]lej|postav|vytvo[řr]|navrhni|od nuly|p[řr]ed[ěe]lej|vygeneruj)` na konci slova; `wantsCanvas` = `/figcraft|pl[aá]tn|canvas|mockup|wireframe/i`; `skipsCanvas` = regex „bez plátna / code only / jen kód“ (`src/guard/index.mjs:645` «const skipsCanvas = /bez (?:pl[aá]tna|figcraftu?|n»). Pokud je nástroj `design` dostupný, agent je `build`/prázdný nebo preset `web-design`/`ui-design`, zadání není otázka, nepřeskakuje se plátno, a platí `(website && creation) || (wantsCanvas && (creation || webPreset))`, nastaví se `canvasDue` (`src/guard/index.mjs:648` «if (tools.design && !skipsCanvas && !isQuestion(sa»).
-11. Pokud zpráva má text, **není** to text guardu a `output.message.model` je vybrán: když vybraný model není `opencode` s `modelID` uloženým v `nativeRoute`, záznam `nativeRoute` se smaže; potom `nativeTiers.select(selected, parts)` může `output.message.model` přepsat na model Zen (původní se uloží jako `fallback`) (`src/guard/index.mjs:657` «const native = await nativeTiers.select(selected,»).
-12. Jen pro text, který není od guardu: `askOf` pro relaci se nastaví na `{ action, tool: false, wrote: false, plan, sent: false, risky: isRisky(said) }`; při `continuing` se `action` a `plan` převezmou z předchozí hodnoty, jinak `action = isAction(said) || repeatedComplaint(said)` a `plan = WANTS_PLAN.test(said)` (`src/guard/index.mjs:616` «if (said && !ownText) {»).
-13. Stížnost (`fresh`, `repeatedComplaint(said)`, `CZEK_COMPLAINTS !== '0'`, `opts.complaints !== false`): `noteForComplaint` vrátí poznámku jen pokud předchozí odpovědi obsahují aspoň jedno volání nástroje (`src/guard/index.mjs:131` «if (!replies.some((m) => (m.parts || []).some((p)»). Pak se (má-li poslední část řetězcové `id`) do `output.parts` přidá syntetická textová část s `id` = `id` poslední části s posledními 4 znaky nahrazenými `zzzz` (OpenCode řadí části podle `id`, `oc:packages/opencode/src/session/message-v2.ts:512` «.orderBy(PartTable.id)», takže poznámka je poslední), s textem `\n\n<system-reminder>\n${note}\n</system-reminder>` (`src/guard/index.mjs:682` «output.parts.push({ id: last.id.slice(0, -4) + 'zz»).
+5. `request = fresh ? taskKind(said) : null` (`src/guard/index.mjs:621` «const request = fresh ? taskKind(said) : null;»), viz `task-kind.cjs`.
+6. `gate.apply(sessionID, output.message, ownText ? '' : said, { fresh, kind, presetId })` nastaví `output.message.tools` (`src/guard/index.mjs:624` «const now = gate.apply(input.sessionID, output.mes»).
+7. Pokud žádná část zprávy nezačíná `czek-ai stopped a loop` (není to výzva po smyčce), smaže se `loopNudge` pro relaci (`src/guard/index.mjs:632` «if (!own) loopNudge.delete(input.sessionID); // už»). Potom se **vždy** (i u výzev guardu) volá `guard.userTurn(own)`, smaže se `lastAsst`, `broken.clear`, a resetují se `browserBudget` a `webaiBudget` (`src/guard/index.mjs:633` «guardOf(input.sessionID, opts, ctx.directory).user»).
+8. Uloží se `lastModel` (providerID, modelID, agent) pro relaci (`src/guard/index.mjs:635` «if (input?.sessionID && input.model?.providerID &&»).
+9. Pokud běží časovač automatického pokračování po chybě poskytovatele a text nezačíná `The previous attempt failed because the model provider`, zruší se (`src/guard/index.mjs:636` «if (input?.sessionID && resumeTimers.has(input.ses»).
+10. Pokud `fresh`: smaže se `canvasDue`; `website = request?.id === 'web'` (nebo `/\bframer\b/i` bez `request`); `creation` = regex `(?:build|create|redesign|design|generate|make|develop|from scratch|ud[eě]lej|postav|vytvo[řr]|navrhni|od nuly|p[řr]ed[ěe]lej|vygeneruj)` na konci slova; `wantsCanvas` = `/figcraft|pl[aá]tn|canvas|mockup|wireframe/i`; `skipsCanvas` = regex „bez plátna / code only / jen kód“ (`src/guard/index.mjs:647` «const skipsCanvas = /bez (?:pl[aá]tna|figcraftu?|n»). Pokud je nástroj `design` dostupný, agent je `build`/prázdný nebo preset `web-design`/`ui-design`, zadání není otázka, nepřeskakuje se plátno, a platí `(website && creation) || (wantsCanvas && (creation || webPreset))`, nastaví se `canvasDue` (`src/guard/index.mjs:650` «if (tools.design && !skipsCanvas && !isQuestion(sa»).
+11. Pokud zpráva má text, **není** to text guardu a `output.message.model` je vybrán: když vybraný model není `opencode` s `modelID` uloženým v `nativeRoute`, záznam `nativeRoute` se smaže; potom `nativeTiers.select(selected, parts)` může `output.message.model` přepsat na model Zen (původní se uloží jako `fallback`) (`src/guard/index.mjs:659` «const native = await nativeTiers.select(selected,»).
+12. Jen pro text, který není od guardu: `askOf` pro relaci se nastaví na `{ action, tool: false, wrote: false, plan, sent: false, risky: isRisky(said) }`; při `continuing` se `action` a `plan` převezmou z předchozí hodnoty, jinak `action = isAction(said) || repeatedComplaint(said)` a `plan = WANTS_PLAN.test(said)` (`src/guard/index.mjs:618` «if (said && !ownText) {»).
+13. Stížnost (`fresh`, `repeatedComplaint(said)`, `CZEK_COMPLAINTS !== '0'`, `opts.complaints !== false`): `noteForComplaint` vrátí poznámku jen pokud předchozí odpovědi obsahují aspoň jedno volání nástroje (`src/guard/index.mjs:132` «if (!replies.some((m) => (m.parts || []).some((p)»). Pak se (má-li poslední část řetězcové `id`) do `output.parts` přidá syntetická textová část s `id` = `id` poslední části s posledními 4 znaky nahrazenými `zzzz` (OpenCode řadí části podle `id`, `oc:packages/opencode/src/session/message-v2.ts:512` «.orderBy(PartTable.id)», takže poznámka je poslední), s textem `\n\n<system-reminder>\n${note}\n</system-reminder>` (`src/guard/index.mjs:684` «output.parts.push({ id: last.id.slice(0, -4) + 'zz»).
 14. Pokud `said` není vlastní a nezačíná `LOOP_PREFIX`, uloží se `webTurn = { at, text, rounds: 0, last: '', running: false }`. Nová zpráva: `at = Date.now() - 1500`, `text = said`, a `desk.turn.start(sid)`. Holé „pokračuj“ převezme předchozí `at` a `text`.
-15. Smyčka `/ralph`: `parseRalph(said)` (`src/guard/ralph.mjs`, mimo rozsah) → `ralph` a `askOf.action = true`; jinak zpráva uživatele smyčku ruší (`src/guard/index.mjs:694` «const loop = said.includes(STOP_TAG) ? null : pars»).
-16. Pravidla učitele: pokud je `teacher.json` s `pending` mladším než 15 min (`src/guard/index.mjs:707` «Date.now() - t.pending.at < PENDING_MS»), relace převezme stav (`teacherAdopted`).
-17. Kombinace presetů: `extrasFile` s `pending` mladším než 15 min převezme relace, pokud nemá vlastní záznam (`src/guard/index.mjs:715` «if (x?.pending && !Object.prototype.hasOwnProperty»).
-18. Preset podle agenta: pokud `presets[input.agent]` existuje, uloží se `presetOf` a zapíše log. Pokud je agent `build`, vybere se automatický preset: `request.preset`, pokud není `autoPreset` = `'off'`, není vybrána kombinace a `CZEK_AUTO_PRESET !== '0'` (`src/guard/index.mjs:735` «const enabled = mode !== 'off' && !picked && opts.»). Jinak `presetOf = 'build'`. Podrobně pro agenta `build`: (a) když relace dosud měla jiný preset než `build`, který nebyl zvolen automaticky (není v `autoPreset`), nastaví se `autoPreset = 'off'` (`src/guard/index.mjs:732` «autoPreset.set(id, 'off');»); (b) automatika běží jen při `mode !== 'off'`, bez přidaných presetů, `opts.autoPreset !== false` a `CZEK_AUTO_PRESET !== '0'`; (c) postup je `request.preset`, pokud zpráva byla rozpoznána jako úkol, jinak dosavadní `mode`; (d) když postup chybí nebo není v `presets` a `mode` není `'off'`, záznam `autoPreset` se smaže. Agent s vlastním presetem záznam `autoPreset` maže. Jiný agent bez presetu: `presetOf.delete` (`src/guard/index.mjs:747` «else presetOf.delete(input.sessionID);»).
+15. Smyčka `/ralph`: `parseRalph(said)` (`src/guard/ralph.mjs`, mimo rozsah) → `ralph` a `askOf.action = true`; jinak zpráva uživatele smyčku ruší (`src/guard/index.mjs:696` «const loop = said.includes(STOP_TAG) ? null : pars»).
+16. Pravidla učitele: pokud je `teacher.json` s `pending` mladším než 15 min (`src/guard/index.mjs:709` «Date.now() - t.pending.at < PENDING_MS»), relace převezme stav (`teacherAdopted`).
+17. Kombinace presetů: `extrasFile` s `pending` mladším než 15 min převezme relace, pokud nemá vlastní záznam (`src/guard/index.mjs:717` «if (x?.pending && !Object.prototype.hasOwnProperty»).
+18. Preset podle agenta: pokud `presets[input.agent]` existuje, uloží se `presetOf` a zapíše log. Pokud je agent `build`, vybere se automatický preset: `request.preset`, pokud není `autoPreset` = `'off'`, není vybrána kombinace a `CZEK_AUTO_PRESET !== '0'` (`src/guard/index.mjs:737` «const enabled = mode !== 'off' && !picked && opts.»). Jinak `presetOf = 'build'`. Podrobně pro agenta `build`: (a) když relace dosud měla jiný preset než `build`, který nebyl zvolen automaticky (není v `autoPreset`), nastaví se `autoPreset = 'off'` (`src/guard/index.mjs:734` «autoPreset.set(id, 'off');»); (b) automatika běží jen při `mode !== 'off'`, bez přidaných presetů, `opts.autoPreset !== false` a `CZEK_AUTO_PRESET !== '0'`; (c) postup je `request.preset`, pokud zpráva byla rozpoznána jako úkol, jinak dosavadní `mode`; (d) když postup chybí nebo není v `presets` a `mode` není `'off'`, záznam `autoPreset` se smaže. Agent s vlastním presetem záznam `autoPreset` maže. Jiný agent bez presetu: `presetOf.delete` (`src/guard/index.mjs:749` «else presetOf.delete(input.sessionID);»).
 
 ---
 
 ## 4. `experimental.chat.messages.transform` (kopie zpráv pro krok)
 
-Pořadí kroků (`src/guard/index.mjs:753` «'experimental.chat.messages.transform': async (inp»):
+Pořadí kroků (`src/guard/index.mjs:755` «'experimental.chat.messages.transform': async (inp»):
 
-1. `sid = messageSessionID(input, output.messages)`. Pokud je `many` (read_many zapnuto), `stepCalls` pro relaci se smaže a `readStreak` se nastaví na `singleReads(messages) || -singleReads(messages, isEdit)` (`src/guard/index.mjs:756` «if (many && sid) { stepCalls.delete(sid); readStre»).
-2. `putRequestBack(messages)` (`keepRequest`, viz `keep-request.mjs`). Zadání se vrátí na místo věty „Continue…“ (`src/guard/index.mjs:758` «const back = await putRequestBack(output?.messages»).
-3. Pokud `isClaude55Plus(msgModel || lastModel.get(sid)?.modelID)`, hook skončí (`src/guard/index.mjs:763` «if (isClaude55Plus(msgModel»). Úpravy 4–8 se pro Claude 5.5+ nedělají. Krok 2 proběhne i pro ně.
-4. `cut = trimCut(messages)` (`src/guard/index.mjs:767` «const cut = trimCut(output?.messages); // před poz»), před přidáním poznámek.
-5. `acceptance(messages, { isInternal })` (`src/guard/index.mjs:768` «acceptance(output?.messages, { isInternal });», `src/guard/acceptance.mjs`, mimo rozsah).
-6. `editHints(messages, { root })` (`src/guard/index.mjs:769` «const hinted = editHints(output?.messages, { root:», `src/guard/edit-hint.mjs`, mimo rozsah): tip u neúspěšného editu.
-7. `trimToolOutputs(messages, undefined, { isInternal, cut })` a `trimReasoning(messages, { cut })` (`src/guard/index.mjs:771` «const r = trimToolOutputs(output?.messages, undefi»), viz `trim.mjs`.
-8. `sameOut.see`, `blind.see` (`src/guard/index.mjs:762` «if (sameOut && sid) sameOut.see(sid, output?.messa»).
+1. `sid = messageSessionID(input, output.messages)`. Pokud je `many` (read_many zapnuto), `stepCalls` pro relaci se smaže a `readStreak` se nastaví na `singleReads(messages) || -singleReads(messages, isEdit)` (`src/guard/index.mjs:758` «if (many && sid) { stepCalls.delete(sid); readStre»).
+2. `putRequestBack(messages)` (`keepRequest`, viz `keep-request.mjs`). Zadání se vrátí na místo věty „Continue…“ (`src/guard/index.mjs:760` «const back = await putRequestBack(output?.messages»).
+3. Pokud `isClaude55Plus(msgModel || lastModel.get(sid)?.modelID)`, hook skončí (`src/guard/index.mjs:765` «if (isClaude55Plus(msgModel»). Úpravy 4–8 se pro Claude 5.5+ nedělají. Krok 2 proběhne i pro ně.
+4. `cut = trimCut(messages)` (`src/guard/index.mjs:769` «const cut = trimCut(output?.messages); // před poz»), před přidáním poznámek.
+5. `acceptance(messages, { isInternal })` (`src/guard/index.mjs:770` «acceptance(output?.messages, { isInternal });», `src/guard/acceptance.mjs`, mimo rozsah).
+6. `editHints(messages, { root })` (`src/guard/index.mjs:771` «const hinted = editHints(output?.messages, { root:», `src/guard/edit-hint.mjs`, mimo rozsah): tip u neúspěšného editu.
+7. `trimToolOutputs(messages, undefined, { isInternal, cut })` a `trimReasoning(messages, { cut })` (`src/guard/index.mjs:773` «const r = trimToolOutputs(output?.messages, undefi»), viz `trim.mjs`.
+8. `sameOut.see`, `blind.see` (`src/guard/index.mjs:764` «if (sameOut && sid) sameOut.see(sid, output?.messa»).
 
 Hook mění `output.messages` na místě (u zkrácených částí se nahrazují objekty kopiemi, `parts[k] = { ...p, state: nextState }`, `src/guard/trim.mjs:183` «parts[k] = { ...p, state: nextState }»).
 
-`isInternal(text)` v krocích 5 a 7 = `isInternalPrompt(text)` nebo text přesně rovný některé výzvě v `guardSent` relace (`src/guard/index.mjs:766` «|| guardNotes.some(note => text === note.text);»).
+`isInternal(text)` v krocích 5 a 7 = `isInternalPrompt(text)` nebo text přesně rovný některé výzvě v `guardSent` relace (`src/guard/index.mjs:768` «|| guardNotes.some(note => text === note.text);»).
 
 ### 4.1 `acceptance` (kontrolní seznam u výstupu, u kterého vznikl)
 
@@ -177,21 +177,22 @@ Tvar pole `system`: OpenCode 1.19.5 před hookem spojí prompt agenta nebo posky
 
 Základní prompt `default.txt`, který umí `basePromptTrim` zkrátit, dostávají jen modely, jejichž `api.id` nespadá pod jiný prompt (muse, gpt-4, o1, o3, gpt, gemini-, claude, trinity, kimi; `oc:packages/opencode/src/session/system.ts:28` «export function provider(model: Provider.Model)»).
 
-Pořadí kroků (`src/guard/index.mjs:777` «'experimental.chat.system.transform': async (input»):
+Pořadí kroků (`src/guard/index.mjs:779` «'experimental.chat.system.transform': async (input»):
 
 1. Pokud `output.system` není pole, nebo `isTitleRequest(output.system)`, hook skončí (`src/guard/presets.mjs:89` «export const isTitleRequest = (system) => Array.is»). Regex: `/title generator|generate a (short |brief )?title|thread title/i`.
-2. `c55 = isClaude55Plus(input.model.modelID || input.model.id || lastModel...)`. Pokud `c55`, každá položka `system` projde `stripLegacyForClaude55` (`src/guard/index.mjs:780` «if (c55) {»).
-3. Pro každou položku, v pořadí: `dropSkillIntro`, potom `compactSkillList` (`src/guard/index.mjs:790` «output.system[i] = dropSkillIntro(output.system[i]»). Pokud není `c55`, potom `basePromptTrim` (`src/guard/index.mjs:794` «if (!c55) {»).
-4. Pokud `originNote(sessionID, originsFile)` vrátí text (chat ze jiného počítače), přidá se jako nová položka `system` (`src/guard/index.mjs:801` «const elsewhere = input?.sessionID ? originNote(in»).
-5. Pravidla učitele (`src/guard/index.mjs:804` «const t = loadTeacher(teacherFile);»):
+2. `c55 = isClaude55Plus(input.model.modelID || input.model.id || lastModel...)`. Pokud `c55`, každá položka `system` projde `stripLegacyForClaude55` (`src/guard/index.mjs:782` «if (c55) {»).
+3. Pro každou položku, v pořadí: `dropSkillIntro`, potom `compactSkillList` (`src/guard/index.mjs:792` «output.system[i] = dropSkillIntro(output.system[i]»). Pokud není `c55`, potom `basePromptTrim` (`src/guard/index.mjs:796` «if (!c55) {»).
+4. Pokud `originNote(sessionID, originsFile)` vrátí text (chat ze jiného počítače), přidá se jako nová položka `system` (`src/guard/index.mjs:803` «const elsewhere = input?.sessionID ? originNote(in»).
+   Hned za ním soubory projektu (`filelist.mjs`): `fileLists[sid] = fileList(ctx.directory)` se spočítá při prvním dotazu chatu a dál se nemění, aby začátek dotazu zůstal stejný. Do 80 souborů a 40 složek jde celý strom po složkách, jinak jen první úroveň (nejvýš 100 jmen), prázdná složka větu „It is empty.“; nejvýš 3 500 znaků. Vynechává `node_modules`, `.git`, sestavené složky a jména tajných souborů (`.env`, klíče). V domovské složce a v kořeni disku nic. Důvod: ve 130 měřených bězích šel jeden celý krok z 8 až 20 jen na `glob` nebo `ls`. Vypnutí `CZEK_FILELIST=0` nebo volba `fileList: false`.
+5. Pravidla učitele (`src/guard/index.mjs:810` «const t = loadTeacher(teacherFile);»):
    - `on = sessionState ?? t.default`.
-   - Bez `t.kitDir`: zapnuto → přidá se položka `# Czek AI teacher rules…` (text v `src/guard/index.mjs:810` «if (on) output.system.push('# Czek AI teacher rule»). Vypnuto nic.
+   - Bez `t.kitDir`: zapnuto → přidá se položka `# Czek AI teacher rules…` (text v `src/guard/index.mjs:816` «if (on) output.system.push('# Czek AI teacher rule»). Vypnuto nic.
    - S `t.kitDir`: zapnuto → `onBlock(kitDir, projectHasKit)`. Vypnuto → `stripKit` ze všech položek; pokud něco odstraní nebo `st === false`, přidá `OFF_BLOCK`.
-6. Preset relace: `presetBlock(p, automatic)` jako nová položka (`src/guard/index.mjs:826` «if (p) output.system.push(presetBlock(p, autoPrese»).
-7. Pokud je `canvasDue`, přidá se položka s textem plátna (`src/guard/index.mjs:827` «if (canvasDue.has(input.sessionID)) {»).
-8. Kombinace: pro každý přidaný preset (bez primárního) `extraBlock(presets[x], p)` jako nová položka; jména skills z primárního i přidaných presetů se spojí do `names`; pokud `names.size > 0`, připojí se `presetSkillsBlock(names, presetsFile, userSkills, preload === 'full')` řetězcem `'\n\n'` na konec **posledního** prvku pole v tu chvíli (`src/guard/index.mjs:831` «if (input?.sessionID) {»).
-9. `outputRules(a, extra, presetsFile)` jako položka (`src/guard/index.mjs:842` «const rules = outputRules(a, extra, opts.presetsFi»).
-10. Pokud `c55`, přidá se `CLAUDE_55_PROFILE` (`src/guard/index.mjs:845` «if (c55) output.system.push(CLAUDE_55_PROFILE);»).
+6. Preset relace: `presetBlock(p, automatic)` jako nová položka (`src/guard/index.mjs:832` «if (p) output.system.push(presetBlock(p, autoPrese»).
+7. Pokud je `canvasDue`, přidá se položka s textem plátna (`src/guard/index.mjs:833` «if (canvasDue.has(input.sessionID)) {»).
+8. Kombinace: pro každý přidaný preset (bez primárního) `extraBlock(presets[x], p)` jako nová položka; jména skills z primárního i přidaných presetů se spojí do `names`; pokud `names.size > 0`, připojí se `presetSkillsBlock(names, presetsFile, userSkills, preload === 'full')` řetězcem `'\n\n'` na konec **posledního** prvku pole v tu chvíli (`src/guard/index.mjs:837` «if (input?.sessionID) {»).
+9. `outputRules(a, extra, presetsFile)` jako položka (`src/guard/index.mjs:848` «const rules = outputRules(a, extra, opts.presetsFi»).
+10. Pokud `c55`, přidá se `CLAUDE_55_PROFILE` (`src/guard/index.mjs:851` «if (c55) output.system.push(CLAUDE_55_PROFILE);»).
 
 Pozice zásahů: položky 2–3 a 5 (`stripKit`) upravují text uvnitř existujících položek; položky 4, 5 (blok učitele), 6–10 přidávají na konec pole.
 
@@ -233,13 +234,13 @@ Pozice zásahů: položky 2–3 a 5 (`stripKit`) upravují text uvnitř existuj�
 
 ## 6. `experimental.compaction.autocontinue`
 
-`src/guard/index.mjs:854` «'experimental.compaction.autocontinue': async (inp»:
+`src/guard/index.mjs:860` «'experimental.compaction.autocontinue': async (inp»:
 1. `err = JSON.stringify(input.message.error ?? null)`.
-2. `seen = true`, pokud `transientSeen` pro relaci je mladší než 120 000 ms (`src/guard/index.mjs:858` «const seen = sid ? Date.now() - (transientSeen.get»).
+2. `seen = true`, pokud `transientSeen` pro relaci je mladší než 120 000 ms (`src/guard/index.mjs:864` «const seen = sid ? Date.now() - (transientSeen.get»).
 3. Pokud neplatí `TRANSIENT.test(err)` ani `seen`, hook skončí.
 4. Jinak `output.enabled = false` (syntetická zpráva po kompresi se nevpraví), `compactionBlocked[sid] = now`, zápis do logu.
 
-`TRANSIENT = /request too large|tokens per minute|\(tpm\)|retry_after/i` (`src/guard/index.mjs:191` «const TRANSIENT = /request too large|tokens per mi»).
+`TRANSIENT = /request too large|tokens per minute|\(tpm\)|retry_after/i` (`src/guard/index.mjs:192` «const TRANSIENT = /request too large|tokens per mi»).
 
 ---
 
@@ -277,23 +278,23 @@ Kompletní texty jsou ve `SHORT` (`src/guard/tooldesc.mjs:11` «const SHORT = {�
 
 ## 8. `tool.execute.before`
 
-Pořadí kroků (`src/guard/index.mjs:871` «'tool.execute.before': (input, output) => hidden(»). Výjimka (`throw`) zastaví volání, OpenCode ji vrátí modelu jako chybu nástroje.
+Pořadí kroků (`src/guard/index.mjs:877` «'tool.execute.before': (input, output) => hidden(»). Výjimka (`throw`) zastaví volání, OpenCode ji vrátí modelu jako chybu nástroje.
 
 1. `fixArgs(input.tool, output.args)` (`src/guard/args.mjs`, mimo rozsah): opravené argumenty se zapíšou do logu `args`.
 2. Pokud `many`: `stepCalls[sid] += 1`.
-3. Pokud je relace na `czek-local` a nástroj je `task` nebo `web_ai` → výjimka `This tool uses another AI model. Continue with the selected local model and the available tools.` (`src/guard/index.mjs:884` «if (lastModel.get(input.sessionID)?.providerID ===»).
-4. Plátno (jednorázově): pokud je `canvasDue` a `!canvas.reminded`, nástroj je `write`, `edit`, `apply_patch` nebo `site_start`, a cesta končí na `.html/.htm/.css/.scss/.tsx/.jsx/.vue/.svelte/.astro` (u `site_start` vždy), nastaví `reminded = true` a vyhodí výjimku s textem `Before coding, use design draft with desktop and mobile boards…` (`src/guard/index.mjs:888` «const canvas = canvasDue.get(input.sessionID);»). Při druhém pokusu se pokračuje.
-5. `compilerEdit = autoCheck !== false && ^(edit|write|multiedit)$` a `compilerTurn = broken.turn(sid)` (`src/guard/index.mjs:895` «const compilerEdit = opts.autoCheck !== false && /»).
+3. Pokud je relace na `czek-local` a nástroj je `task` nebo `web_ai` → výjimka `This tool uses another AI model. Continue with the selected local model and the available tools.` (`src/guard/index.mjs:890` «if (lastModel.get(input.sessionID)?.providerID ===»).
+4. Plátno (jednorázově): pokud je `canvasDue` a `!canvas.reminded`, nástroj je `write`, `edit`, `apply_patch` nebo `site_start`, a cesta končí na `.html/.htm/.css/.scss/.tsx/.jsx/.vue/.svelte/.astro` (u `site_start` vždy), nastaví `reminded = true` a vyhodí výjimku s textem `Before coding, use design draft with desktop and mobile boards…` (`src/guard/index.mjs:894` «const canvas = canvasDue.get(input.sessionID);»). Při druhém pokusu se pokračuje.
+5. `compilerEdit = autoCheck !== false && ^(edit|write|multiedit)$` a `compilerTurn = broken.turn(sid)` (`src/guard/index.mjs:901` «const compilerEdit = opts.autoCheck !== false && /»).
 6. Pro `edit` s povoleným `CZEK_EDIT_FIX`: `fixEdit(args, dir)` (`src/guard/edit-fix.mjs`, mimo rozsah) může dosadit `oldString` podle souboru (zapíše log `edit-fix`, `index.mjs:772–773`).
-7. `pending` uloží `args`, `compilerTurn`, `editFix` pod klíč `JSON.stringify([sessionID, callID])`, max 200 (`src/guard/index.mjs:901` «const pendingCall = { args: output.args, compilerT»).
-8. `bash` s `wholeDisk(command)` → výjimka `WHOLE_DISK_NOTE` (`src/guard/index.mjs:906` «if (input.tool === 'bash' && wholeDisk(output.args»).
-9. `bash` s `wideKill(command, userSaid)` → výjimka `wideKillNote(killed)` (`src/guard/index.mjs:907` «const killed = input.tool === 'bash' && wideKill(o»).
-10. `g.widen(tool, args)`: příkaz s uříznutým výstupem (typicky `… | head -5`) se přepíše na rozšířený (`src/guard/index.mjs:913` «if (g.widen(input.tool, output.args)) {», `guard-core.mjs`, mimo rozsah).
-11. `bash` s příkazem odpovídajícím regexu `BUILD` a `timeout` < 600 000 ms (nebo chybějícím, `Number(undefined)` je NaN): `timeout = 600000` (`src/guard/index.mjs:920` «if (input.tool === 'bash' && typeof output.args?.c»).
-12. `msg = g.before(tool, args)`. Pokud `msg`, zapíše se log `block`, případně `breakLoop` (když `g.loopVerdict()` vrátí verdikt), a vyhodí se `msg` (`src/guard/index.mjs:926` «const msg = g.before(input.tool, output.args);»).
-13. `write`, pokud `CZEK_BLIND_WRITE !== '0'`: `blind.check(sid, args, dir)`. `block` → výjimka; `backup` → `pendingCall.backup` a původní soubor se uloží stranou (`src/guard/index.mjs:936` «if (blind && input.tool === 'write') {», `blind-write.mjs`, mimo rozsah).
-14. Zástupný komentář (`omission(tool, args, dir)`, `src/guard/index.mjs:942` «if (opts.lazy !== false) {»): pokud je `line`, zvýší se počítadlo `omitBlocks` pro `sid|soubor`. Pro pokusy 1 a 2 vyhodí výjimku `OMIT_TEXT`. Od 3. pokusu se pustí (`omission-pass`).
-15. `bash`: pokud `backgroundize(command, { session, cwd })` vrátí `bg`, příkaz se přepíše na spuštění na pozadí s logem, zapíše se `lastApp` (`src/guard/index.mjs:920` «if (input.tool === 'bash' && typeof output.args?.c»). Jinak `releaseLocks(command)` může před příkazem ukončit appky spuštěné v relaci (`src/guard/index.mjs:973` «const rl = releaseLocks(orig, { session: input.ses»). Příkazy `build|cargo|cp|copy|mv|move|Copy-Item|electron-builder|dist` nejdřív uvolní prohlížečovou appku (`src/guard/index.mjs:961` «if (releaseBrowserApp && /\b(?:build|cargo|cp|copy»).
+7. `pending` uloží `args`, `compilerTurn`, `editFix` pod klíč `JSON.stringify([sessionID, callID])`, max 200 (`src/guard/index.mjs:907` «const pendingCall = { args: output.args, compilerT»).
+8. `bash` s `wholeDisk(command)` → výjimka `WHOLE_DISK_NOTE` (`src/guard/index.mjs:912` «if (input.tool === 'bash' && wholeDisk(output.args»).
+9. `bash` s `wideKill(command, userSaid)` → výjimka `wideKillNote(killed)` (`src/guard/index.mjs:913` «const killed = input.tool === 'bash' && wideKill(o»).
+10. `g.widen(tool, args)`: příkaz s uříznutým výstupem (typicky `… | head -5`) se přepíše na rozšířený (`src/guard/index.mjs:919` «if (g.widen(input.tool, output.args)) {», `guard-core.mjs`, mimo rozsah).
+11. `bash` s příkazem odpovídajícím regexu `BUILD` a `timeout` < 600 000 ms (nebo chybějícím, `Number(undefined)` je NaN): `timeout = 600000` (`src/guard/index.mjs:926` «if (input.tool === 'bash' && typeof output.args?.c»).
+12. `msg = g.before(tool, args)`. Pokud `msg`, zapíše se log `block`, případně `breakLoop` (když `g.loopVerdict()` vrátí verdikt), a vyhodí se `msg` (`src/guard/index.mjs:932` «const msg = g.before(input.tool, output.args);»).
+13. `write`, pokud `CZEK_BLIND_WRITE !== '0'`: `blind.check(sid, args, dir)`. `block` → výjimka; `backup` → `pendingCall.backup` a původní soubor se uloží stranou (`src/guard/index.mjs:942` «if (blind && input.tool === 'write') {», `blind-write.mjs`, mimo rozsah).
+14. Zástupný komentář (`omission(tool, args, dir)`, `src/guard/index.mjs:948` «if (opts.lazy !== false) {»): pokud je `line`, zvýší se počítadlo `omitBlocks` pro `sid|soubor`. Pro pokusy 1 a 2 vyhodí výjimku `OMIT_TEXT`. Od 3. pokusu se pustí (`omission-pass`).
+15. `bash`: pokud `backgroundize(command, { session, cwd })` vrátí `bg`, příkaz se přepíše na spuštění na pozadí s logem, zapíše se `lastApp` (`src/guard/index.mjs:926` «if (input.tool === 'bash' && typeof output.args?.c»). Jinak `releaseLocks(command)` může před příkazem ukončit appky spuštěné v relaci (`src/guard/index.mjs:979` «const rl = releaseLocks(orig, { session: input.ses»). Příkazy `build|cargo|cp|copy|mv|move|Copy-Item|electron-builder|dist` nejdřív uvolní prohlížečovou appku (`src/guard/index.mjs:967` «if (releaseBrowserApp && /\b(?:build|cargo|cp|copy»).
 
 Vestavěná výjimka `OMIT_TEXT(tool, line)`: `czek-ai blocked this <tool>: it writes a placeholder instead of code ("<řádek, max 120 znaků>"), which would delete or skip real code. Send the real code: write out every line, or use edit with only the lines you change (no "rest of the code" comments).` (`src/guard/lazy.mjs:70` «export const OMIT_TEXT = (tool, line) => `czek-ai», 249 znaků).
 
@@ -301,28 +302,28 @@ Vestavěná výjimka `OMIT_TEXT(tool, line)`: `czek-ai blocked this <tool>: it w
 
 ## 9. `tool.execute.after`
 
-Pořadí kroků (`src/guard/index.mjs:993` «'tool.execute.after': (input, output) => hidden(»). Úpravy se skládají: `note` je text připojený k `output.output` na konci kroku (`appendGuardNote`).
+Pořadí kroků (`src/guard/index.mjs:999` «'tool.execute.after': (input, output) => hidden(»). Úpravy se skládají: `note` je text připojený k `output.output` na konci kroku (`appendGuardNote`).
 
-1. `before = pending[key]`, `args = input.args ?? before.args`. `compilerTurn` se bere z `before`, nebo z `broken.turn` pokud `before` chybí a `compilerBeforeSeen` je false (`src/guard/index.mjs:1000` «const compilerTurn = opts.autoCheck !== false && /»).
-2. `design` při aktivním plátně (`src/guard/index.mjs:1006` «if (input.tool === 'design' && canvasDue.has(input»): při chybě plátna (`canvas is not available`, `the canvas did not start`, `FigCraft could not be downloaded`, `the czek-ai OpenCode window is not open`) se `canvasDue` smaže. Akce `status` přidá `\nWeb Design: status is read-only. Next use design draft (or design with action html) for a blank desktop and mobile concept, or design batch in the matching existing file.` k výstupu. Úspěšný `draft`, `html` (s `htmlBoardsReady`), nebo `run`/`batch` s `node.create|set|update` zruší `canvasDue`.
-3. `short = g.shrink(tool, args, output.output)`: pokud není `null`, `output.output = short` (`src/guard/index.mjs:1019` «const short = g.shrink(input.tool, args, output.ou», `guard-core.mjs`, mimo rozsah).
-4. `shellMeta` pro `bash`: `exit` a `truncated` z metadat (`src/guard/index.mjs:1021` «const shellMeta = input.tool === 'bash' ? {»).
-5. `bg`: pokud `before.background` odpovídá aktuálnímu příkazu a `workdir` (`src/guard/index.mjs:1028` «const bg = input.tool === 'bash' && before?.backgr»).
-6. `note = g.after(tool, args, output.output, { widened, shellMeta, backgroundLaunch })` (`src/guard/index.mjs:1031` «let note = g.after(input.tool, args, output.output», `guard-core.mjs`, mimo rozsah). U `bg` se z výstupu vezme název `.exe` (`Running \`…\.exe`) a připojí se `bg.note`.
-7. Kontrola po úpravě (`write|edit|multiedit` s cestou, `autoCheck !== false`, `src/guard/index.mjs:1043` «if (opts.autoCheck !== false && /^(edit|write|mult»):
+1. `before = pending[key]`, `args = input.args ?? before.args`. `compilerTurn` se bere z `before`, nebo z `broken.turn` pokud `before` chybí a `compilerBeforeSeen` je false (`src/guard/index.mjs:1006` «const compilerTurn = opts.autoCheck !== false && /»).
+2. `design` při aktivním plátně (`src/guard/index.mjs:1012` «if (input.tool === 'design' && canvasDue.has(input»): při chybě plátna (`canvas is not available`, `the canvas did not start`, `FigCraft could not be downloaded`, `the czek-ai OpenCode window is not open`) se `canvasDue` smaže. Akce `status` přidá `\nWeb Design: status is read-only. Next use design draft (or design with action html) for a blank desktop and mobile concept, or design batch in the matching existing file.` k výstupu. Úspěšný `draft`, `html` (s `htmlBoardsReady`), nebo `run`/`batch` s `node.create|set|update` zruší `canvasDue`.
+3. `short = g.shrink(tool, args, output.output)`: pokud není `null`, `output.output = short` (`src/guard/index.mjs:1025` «const short = g.shrink(input.tool, args, output.ou», `guard-core.mjs`, mimo rozsah).
+4. `shellMeta` pro `bash`: `exit` a `truncated` z metadat (`src/guard/index.mjs:1027` «const shellMeta = input.tool === 'bash' ? {»).
+5. `bg`: pokud `before.background` odpovídá aktuálnímu příkazu a `workdir` (`src/guard/index.mjs:1034` «const bg = input.tool === 'bash' && before?.backgr»).
+6. `note = g.after(tool, args, output.output, { widened, shellMeta, backgroundLaunch })` (`src/guard/index.mjs:1037` «let note = g.after(input.tool, args, output.output», `guard-core.mjs`, mimo rozsah). U `bg` se z výstupu vezme název `.exe` (`Running \`…\.exe`) a připojí se `bg.note`.
+7. Kontrola po úpravě (`write|edit|multiedit` s cestou, `autoCheck !== false`, `src/guard/index.mjs:1049` «if (opts.autoCheck !== false && /^(edit|write|mult»):
    - Pro `.html`/`.htm` (`/\.x?html?$/i`) a `browser !== false`: `inspectPage({ url, root, file, tool })` (`src/guard/browser…`, mimo rozsah) přidá audit k výstupu.
    - `checked = broken.current(...) ? await autoCheck(abs, { structured: true, owner, ownerCurrent }) : { text: '', errors: null }`. Chyba = log `autocheck-error`.
    - `rep` = `checked.text`, pokud je kontrola stále aktuální, jinak `czek-guard: the inline check belongs to a previous or unverified request, not verification of the current task.`. Připojí se jako poznámka.
-8. Desktop (`desk`, `src/guard/index.mjs:1060` «if (desk) {»): u `read|edit|write|multiedit` poznámky `hintNote`, `dragNote`, `portNote` (jednou za chat, klíč `sid + kind`), u `look` a `browser` stav `desk.turn`. U `bash` s `before.startedAt`: `desk.builds.after(...)` (pomalé sestavení) a `startNote`.
-9. `footYearCheck({ tool, file, session, seen })` (`src/guard/footyear.mjs`, mimo rozsah): poznámka o zastaralém roce v patičce, jednou na relaci a soubor (`src/guard/index.mjs:1084` «if (opts.footYear !== false && file) {»).
-10. Zkrácení výpisu: `bash` → `shapeShell(output, command)` (`src/guard/index.mjs:1095` «const shaped = shapeShell(output.output, args?.com»), `edit|multiedit` → `output.output += editResult(metadata.diff, file)` (`src/guard/index.mjs:1097` «} else if (/^(edit|multiedit)$/.test(input.tool))»).
-11. `again = sameOut.check(sid, tool, output)`: pokud výstup je totožný s obsahem, který už je v dotazu celý, nahradí se odkazem (`src/guard/index.mjs:1099` «const again = sameOut?.check(input.sessionID, inpu»).
-12. Počítadla: `streak` = počet po sobě jdoucích `readOnly` kroků (jediné čtení); počítá se jen při `many`, zaregistrovaném `read_many` a když tahle zpráva zavolala nejvýš jeden nástroj (`stepCalls <= 1`). Při `streak % 3 === 0` připojí `STREAK_NOTE(streak)` a vynuluje `readStreak` (`src/guard/index.mjs:1102` «const before3 = stepCalls.get(input.sessionID) > 1»). `edits` = počet po sobě jdoucích jediných úprav; při `edits % 3 === 2` připojí `EDIT_STREAK_NOTE(edits)` (`src/guard/index.mjs:1105` «const edits = many && isEdit(input.tool) ? Math.ma»).
-13. `before.backup`: `The previous version was saved as <cesta>. Tell the user that the old file was replaced and where the copy is.` (`src/guard/index.mjs:1115` «if (before?.backup) note = appendGuardNote(note, `»).
-14. `before.editFix` pro `edit`: připojí se text opravy (`src/guard/index.mjs:1116` «if (before?.editFix && input.tool === 'edit') note»).
-15. `output.output += note` (`src/guard/index.mjs:1118` «if (note && typeof output.output === 'string') out»).
+8. Desktop (`desk`, `src/guard/index.mjs:1066` «if (desk) {»): u `read|edit|write|multiedit` poznámky `hintNote`, `dragNote`, `portNote` (jednou za chat, klíč `sid + kind`), u `look` a `browser` stav `desk.turn`. U `bash` s `before.startedAt`: `desk.builds.after(...)` (pomalé sestavení) a `startNote`.
+9. `footYearCheck({ tool, file, session, seen })` (`src/guard/footyear.mjs`, mimo rozsah): poznámka o zastaralém roce v patičce, jednou na relaci a soubor (`src/guard/index.mjs:1090` «if (opts.footYear !== false && file) {»).
+10. Zkrácení výpisu: `bash` → `shapeShell(output, command)` (`src/guard/index.mjs:1101` «const shaped = shapeShell(output.output, args?.com»), `edit|multiedit` → `output.output += editResult(metadata.diff, file)` (`src/guard/index.mjs:1103` «} else if (/^(edit|multiedit)$/.test(input.tool))»).
+11. `again = sameOut.check(sid, tool, output)`: pokud výstup je totožný s obsahem, který už je v dotazu celý, nahradí se odkazem (`src/guard/index.mjs:1105` «const again = sameOut?.check(input.sessionID, inpu»).
+12. Počítadla: `streak` = počet po sobě jdoucích `readOnly` kroků (jediné čtení); počítá se jen při `many`, zaregistrovaném `read_many` a když tahle zpráva zavolala nejvýš jeden nástroj (`stepCalls <= 1`). Při `streak % 3 === 0` připojí `STREAK_NOTE(streak)` a vynuluje `readStreak` (`src/guard/index.mjs:1108` «const before3 = stepCalls.get(input.sessionID) > 1»). `edits` = počet po sobě jdoucích jediných úprav; při `edits % 3 === 2` připojí `EDIT_STREAK_NOTE(edits)` (`src/guard/index.mjs:1111` «const edits = many && isEdit(input.tool) ? Math.ma»).
+13. `before.backup`: `The previous version was saved as <cesta>. Tell the user that the old file was replaced and where the copy is.` (`src/guard/index.mjs:1121` «if (before?.backup) note = appendGuardNote(note, `»).
+14. `before.editFix` pro `edit`: připojí se text opravy (`src/guard/index.mjs:1122` «if (before?.editFix && input.tool === 'edit') note»).
+15. `output.output += note` (`src/guard/index.mjs:1124` «if (note && typeof output.output === 'string') out»).
 
-Formát poznámky `appendGuardNote(note, text)` (`src/guard/index.mjs:85` «function appendGuardNote(note, text) {»): pokud `note` končí `\n</system-reminder>`, text se vloží před koncovou značku; jinak se připojí `\n\n<system-reminder>\n` + text + `\n</system-reminder>`.
+Formát poznámky `appendGuardNote(note, text)` (`src/guard/index.mjs:86` «function appendGuardNote(note, text) {»): pokud `note` končí `\n</system-reminder>`, text se vloží před koncovou značku; jinak se připojí `\n\n<system-reminder>\n` + text + `\n</system-reminder>`.
 
 ---
 
@@ -330,30 +331,30 @@ Formát poznámky `appendGuardNote(note, text)` (`src/guard/index.mjs:85` «func
 
 Hook přijímá události OpenCode. Čtyři typy:
 
-### 10.1 `message.updated` (`src/guard/index.mjs:1123` «if (event?.type === 'message.updated') {»)
-- `MessageAbortedError` u asistenta, pokud je relace ve smyčce `/ralph` a zastavil ji uživatel → smyčka se ruší (`src/guard/index.mjs:1127` «if (m?.role === 'assistant' && m.error?.name === '»).
-- Selhání Zen (providerID `opencode`, chyba, ne `MessageAbortedError` a ne ruční zastavení) → `zenFail[sid]` (max 200 položek). Při chybě se `nativeTiers.failed` (`src/guard/index.mjs:1132` «if (m?.role === 'assistant' && m.sessionID && m.pr»).
-- Úspěšný krok (`finish` bez `error`) smaže `resumeCount`. U Zen s route se zavolá `nativeTiers.ok` (`src/guard/index.mjs:1141` «if (m?.role === 'assistant' && m.sessionID && m.fi»).
-- `lastAsst[sid] = { id, finish, providerID, modelID, agent: m.mode, summary, stalled: /stream_stalled/, toolval: TOOLVAL.test(error) }` (`src/guard/index.mjs:1151` «if (m?.role === 'assistant' && m.sessionID) lastAs»).
-- Dočasný limit (`TRANSIENT`, ne `ContextOverflowError`) → log `rate-limit` (`src/guard/index.mjs:1155` «if (m?.role === 'assistant' && m.sessionID && m.er»).
-- Jinak chyba s providerID/modelID a `OVERFLOW.test(error)` → `toCompact[sid]` (zkrácení kontextu po idle, `src/guard/index.mjs:1157` «} else if (m?.role === 'assistant' && m.error && m»).
-- Asistent bez `summary` smaže `compactionBlocked` (`src/guard/index.mjs:1163` «if (m?.role === 'assistant' && !m.summary && m.ses»).
+### 10.1 `message.updated` (`src/guard/index.mjs:1129` «if (event?.type === 'message.updated') {»)
+- `MessageAbortedError` u asistenta, pokud je relace ve smyčce `/ralph` a zastavil ji uživatel → smyčka se ruší (`src/guard/index.mjs:1133` «if (m?.role === 'assistant' && m.error?.name === '»).
+- Selhání Zen (providerID `opencode`, chyba, ne `MessageAbortedError` a ne ruční zastavení) → `zenFail[sid]` (max 200 položek). Při chybě se `nativeTiers.failed` (`src/guard/index.mjs:1138` «if (m?.role === 'assistant' && m.sessionID && m.pr»).
+- Úspěšný krok (`finish` bez `error`) smaže `resumeCount`. U Zen s route se zavolá `nativeTiers.ok` (`src/guard/index.mjs:1147` «if (m?.role === 'assistant' && m.sessionID && m.fi»).
+- `lastAsst[sid] = { id, finish, providerID, modelID, agent: m.mode, summary, stalled: /stream_stalled/, toolval: TOOLVAL.test(error) }` (`src/guard/index.mjs:1157` «if (m?.role === 'assistant' && m.sessionID) lastAs»).
+- Dočasný limit (`TRANSIENT`, ne `ContextOverflowError`) → log `rate-limit` (`src/guard/index.mjs:1161` «if (m?.role === 'assistant' && m.sessionID && m.er»).
+- Jinak chyba s providerID/modelID a `OVERFLOW.test(error)` → `toCompact[sid]` (zkrácení kontextu po idle, `src/guard/index.mjs:1163` «} else if (m?.role === 'assistant' && m.error && m»).
+- Asistent bez `summary` smaže `compactionBlocked` (`src/guard/index.mjs:1169` «if (m?.role === 'assistant' && !m.summary && m.ses»).
 
-### 10.2 `session.error` (`src/guard/index.mjs:1168` «if (event?.type === 'session.error') {»)
+### 10.2 `session.error` (`src/guard/index.mjs:1174` «if (event?.type === 'session.error') {»)
 - `TRANSIENT` → `transientSeen[sid] = now` (okno 120 s).
 - `TOOLVAL` → `toolvalSeen[sid] = now` (okno 120 s).
 
-### 10.3 `session.status` (`src/guard/index.mjs:1182` «if (event?.type === 'session.status') {»)
+### 10.3 `session.status` (`src/guard/index.mjs:1188` «if (event?.type === 'session.status') {»)
 
-Při `busy` se spustí `armZenWatch` (`src/guard/index.mjs:1185` «if (st?.type === 'busy') armZenWatch(id);»). Zen watchdog: 180 000 ms bez nástroje → `nativeTiers.slow(modelID, 180000)`, zápis do `zenFail` (`Zen model <model> exceeded 180s step limit`) a `session.abort` (`src/guard/index.mjs:252` «w.timer = setTimeout(async () => {»).
+Při `busy` se spustí `armZenWatch` (`src/guard/index.mjs:1191` «if (st?.type === 'busy') armZenWatch(id);»). Zen watchdog: 180 000 ms bez nástroje → `nativeTiers.slow(modelID, 180000)`, zápis do `zenFail` (`Zen model <model> exceeded 180s step limit`) a `session.abort` (`src/guard/index.mjs:253` «w.timer = setTimeout(async () => {»).
 
-**`idle`** (`src/guard/index.mjs:1187` «// relace zastavená kvůli smyčce → jen naše výzva,»):
-1. Pokud `loopNudge[sid]` existuje → `sendLoopNudge` (text `LOOP_TEXT`) a konec (`src/guard/index.mjs:1188` «if (st?.type === 'idle' && loopNudge.has(id)) { ab»).
+**`idle`** (`src/guard/index.mjs:1193` «// relace zastavená kvůli smyčce → jen naše výzva,»):
+1. Pokud `loopNudge[sid]` existuje → `sendLoopNudge` (text `LOOP_TEXT`) a konec (`src/guard/index.mjs:1194` «if (st?.type === 'idle' && loopNudge.has(id)) { ab»).
 2. Jinak `la = lastAsst[sid]` (smaže se). Pořadí prvního platného větve:
-   a. `zenWhy` a ne `overflowIdle` → `autoContinue(..., 'zen')` s modelem z `route.fallback` nebo `ZEN_FALLBACK` (`opencode-omniroute` / `zdarma-max`, `src/guard/index.mjs:232` «const ZEN_FALLBACK = opts.zenFallback || { provide»).
+   a. `zenWhy` a ne `overflowIdle` → `autoContinue(..., 'zen')` s modelem z `route.fallback` nebo `ZEN_FALLBACK` (`opencode-omniroute` / `zdarma-max`, `src/guard/index.mjs:233` «const ZEN_FALLBACK = opts.zenFallback || { provide»).
    b. `la.finish === 'length'` → `autoContinue(id, la)` (`why = 'length'`, text `CONTINUE_TEXT`).
    c. `la.stalled` → `'stalled'`.
-   d. `la.toolval` nebo `toolvalSeen` mladší než 120 s → `'toolval'` (`src/guard/index.mjs:1206` «else if ((la?.toolval || Date.now() - (toolvalSeen»).
+   d. `la.toolval` nebo `toolvalSeen` mladší než 120 s → `'toolval'` (`src/guard/index.mjs:1212` «else if ((la?.toolval || Date.now() - (toolvalSeen»).
    e. `la.finish === 'stop'` a ne `overflowIdle`: vnitřní řetěz (první shoda vyhrává):
       - `rescue`: text je stránka vypsaná do chatu, `ask.action`, ne `tool`, ne `saved`, agent ne `plan`, existuje `ctx.directory` → `saveReply` (`rescue.mjs`, uloží do nového souboru), `autoContinue(..., 'rescue')`.
       - `tooltext`: `TOOL_AS_TEXT.test(text)`.
@@ -364,49 +365,49 @@ Při `busy` se spustí `armZenWatch` (`src/guard/index.mjs:1185` «if (st?.type 
       - `lazy`: `lazyEnding(text)` vrátí frázi, `ask.action && !ask.lazySent && agent !== 'plan' && !summary`.
       - `broken`: `broken.count(id) > 0` a text nekončí `?`.
    f. Pokud žádná větev neodeslala (počet `continued` se nezměnil), není `ralph`, `summary`, `plan` a text nekončí `?`: pokud `desk.turn.due(...)` vrátí text → `'desktop'`; jinak `finishWeb(id, la)` (kontrola webu, `webcheck.mjs`, mimo rozsah, max `MAX_ROUNDS`).
-3. Pokud `compactionBlocked[sid]` je mladší než 600 000 ms a není `overflowIdle` a počet `continued` se nezměnil → `autoContinue(..., 'compaction')` (`src/guard/index.mjs:1249` «const cb = compactionBlocked.get(id);»).
-4. `partsOf` se smaže (`src/guard/index.mjs:1188` «partsOf.delete(id);»).
-5. Pokud `toCompact[sid]`: nejvýše 2× za 600 000 ms `session.summarize({ auto: true })` po 300 ms (`src/guard/index.mjs:1256` «if (st?.type === 'idle' && toCompact.has(id)) {»).
+3. Pokud `compactionBlocked[sid]` je mladší než 600 000 ms a není `overflowIdle` a počet `continued` se nezměnil → `autoContinue(..., 'compaction')` (`src/guard/index.mjs:1255` «const cb = compactionBlocked.get(id);»).
+4. `partsOf` se smaže (`src/guard/index.mjs:1194` «partsOf.delete(id);»).
+5. Pokud `toCompact[sid]`: nejvýše 2× za 600 000 ms `session.summarize({ auto: true })` po 300 ms (`src/guard/index.mjs:1262` «if (st?.type === 'idle' && toCompact.has(id)) {»).
 
-**`retry`** (`src/guard/index.mjs:1268` «if (st?.type !== 'retry') { if (st?.type === 'idle»): po `st.type === 'retry'`:
-- `Zen` (providerID `opencode`, ještě ne `zenAborted`) → `zenAborted` a `session.abort`. Pokračuje se přes `route.fallback` nebo `ZEN_FALLBACK` (`src/guard/index.mjs:1270` «if (id && lastAsst.get(id)?.providerID === 'openco»).
-- `paidEmpty` (regex `/token quota is not enough|czek_paid_balance|…/`) → `abort`, bez opakování (`src/guard/index.mjs:1280` «const paidEmpty = /token quota is not enough|czek_»).
-- `maxRetries > 0 && st.attempt >= maxRetries` (výchozí 3) → `abort` a `scheduleRetryResume(id, st.message)` (`src/guard/index.mjs:1287` «if (maxRetries > 0 && st.attempt >= maxRetries &&»). Čekání `[5, 30, 90, 240]` s, pokračování textem `RESUME_TEXT` (`src/guard/index.mjs:273` «const RESUME_TEXT = (why) => `The previous attempt», `:241`, `:252–258`). Počet pokusů nejvýš `resumeWaits.length`.
+**`retry`** (`src/guard/index.mjs:1274` «if (st?.type !== 'retry') { if (st?.type === 'idle»): po `st.type === 'retry'`:
+- `Zen` (providerID `opencode`, ještě ne `zenAborted`) → `zenAborted` a `session.abort`. Pokračuje se přes `route.fallback` nebo `ZEN_FALLBACK` (`src/guard/index.mjs:1276` «if (id && lastAsst.get(id)?.providerID === 'openco»).
+- `paidEmpty` (regex `/token quota is not enough|czek_paid_balance|…/`) → `abort`, bez opakování (`src/guard/index.mjs:1286` «const paidEmpty = /token quota is not enough|czek_»).
+- `maxRetries > 0 && st.attempt >= maxRetries` (výchozí 3) → `abort` a `scheduleRetryResume(id, st.message)` (`src/guard/index.mjs:1293` «if (maxRetries > 0 && st.attempt >= maxRetries &&»). Čekání `[5, 30, 90, 240]` s, pokračování textem `RESUME_TEXT` (`src/guard/index.mjs:274` «const RESUME_TEXT = (why) => `The previous attempt», `:241`, `:252–258`). Počet pokusů nejvýš `resumeWaits.length`.
 
-### 10.4 `message.part.updated` (`src/guard/index.mjs:1295` «if (event?.type !== 'message.part.updated') return»)
-- Pro `text`, `reasoning`, `tool` se uloží do `partsOf[sid]` (text až `-300000` znaků, uvažování `-4000`). U `tool` se nastaví `rec.tool = true`; u dokončeného `WRITES` nastaví `ask.wrote = true` (`src/guard/index.mjs:1303` «if (p.type === 'tool') { rec.tool = true; const a»).
-- Stav Zen watchdogu (`zenWatch`): `running` ruší časovač; `completed|error` znovu ho nastaví (`src/guard/index.mjs:1307` «if (p?.sessionID && p.type === 'tool' && p.callID)»).
-- Chyba nástroje (`state.status === 'error'`, jednou na `callID`): `guardOf(...).fail(tool, args, error)` (`src/guard/index.mjs:1326` «if (!p || p.type !== 'tool' || p.state?.status !==»).
+### 10.4 `message.part.updated` (`src/guard/index.mjs:1301` «if (event?.type !== 'message.part.updated') return»)
+- Pro `text`, `reasoning`, `tool` se uloží do `partsOf[sid]` (text až `-300000` znaků, uvažování `-4000`). U `tool` se nastaví `rec.tool = true`; u dokončeného `WRITES` nastaví `ask.wrote = true` (`src/guard/index.mjs:1309` «if (p.type === 'tool') { rec.tool = true; const a»).
+- Stav Zen watchdogu (`zenWatch`): `running` ruší časovač; `completed|error` znovu ho nastaví (`src/guard/index.mjs:1313` «if (p?.sessionID && p.type === 'tool' && p.callID)»).
+- Chyba nástroje (`state.status === 'error'`, jednou na `callID`): `guardOf(...).fail(tool, args, error)` (`src/guard/index.mjs:1332` «if (!p || p.type !== 'tool' || p.state?.status !==»).
 
-### Jednotné texty výzev (`autoContinue`, `src/guard/index.mjs:394` «const autoContinue = (id, la, why = 'length') => {»)
+### Jednotné texty výzev (`autoContinue`, `src/guard/index.mjs:395` «const autoContinue = (id, la, why = 'length') => {»)
 
-Limity `autoContinue`: nejvýš 2× za 600 000 ms na relaci (`src/guard/index.mjs:399` «if (recent.length >= 2) { glog('continue-skip', `a», `recent.length >= 2`). Navíc:
-- `broken`: nejvýš 3× za hodinu (`src/guard/index.mjs:402` «if (hour.length >= 3) { glog('continue-skip', `pok»).
-- `toolval`: nejvýš 2× za hodinu (`src/guard/index.mjs:412` «if (hour.length >= 2) { glog('continue-skip', `pok»), a duplikát do 2000 ms se přeskočí (`src/guard/index.mjs:410` «if (all.length && now - all[all.length - 1] < 2000»).
+Limity `autoContinue`: nejvýš 2× za 600 000 ms na relaci (`src/guard/index.mjs:400` «if (recent.length >= 2) { glog('continue-skip', `a», `recent.length >= 2`). Navíc:
+- `broken`: nejvýš 3× za hodinu (`src/guard/index.mjs:403` «if (hour.length >= 3) { glog('continue-skip', `pok»).
+- `toolval`: nejvýš 2× za hodinu (`src/guard/index.mjs:413` «if (hour.length >= 2) { glog('continue-skip', `pok»), a duplikát do 2000 ms se přeskočí (`src/guard/index.mjs:411` «if (all.length && now - all[all.length - 1] < 2000»).
 
-Výzva se odešle `setTimeout(…, 300)` přes `sendPrompt` (`promptAsync`), který při chybě spojení (ECONNRESET apod.) opakuje až 3× s pauzou 250 × (n+1) ms (`src/guard/index.mjs:120` «const sendPrompt = async (o) => { for (let go = 0;»). Text je v `guardSent` (poslední 4 položky za 600 000 ms) a model je `{providerID, modelID}` z relace (`src/guard/index.mjs:430` «// zprávu, kterou guard sám odesílá, si zapamatuj:»).
+Výzva se odešle `setTimeout(…, 300)` přes `sendPrompt` (`promptAsync`), který při chybě spojení (ECONNRESET apod.) opakuje až 3× s pauzou 250 × (n+1) ms (`src/guard/index.mjs:121` «const sendPrompt = async (o) => { for (let go = 0;»). Text je v `guardSent` (poslední 4 položky za 600 000 ms) a model je `{providerID, modelID}` z relace (`src/guard/index.mjs:431` «// zprávu, kterou guard sám odesílá, si zapamatuj:»).
 
 Začátky textů (celá doslovná znění jsou v kapitole 16.1):
 
 | Důvod (`why`) | Konstanta | Začátek textu | Řádek |
 |---|---|---|---|
-| `length` | `CONTINUE_TEXT` | `Your previous reply was cut off at the output token limit. Continue exactly where you stopped.` | `src/guard/index.mjs:215` «const CONTINUE_TEXT = 'Your previous reply was cut» |
-| `promised` | `PROMISED_TEXT` | `You answered as if the task was done (or showed code in the chat), but you did not call any tool, so nothing was created or changed in the project.` | `src/guard/index.mjs:309` «const PROMISED_TEXT = 'You answered as if the task» |
-| `announced` | `ANNOUNCED_TEXT` | `You announced the next step but ended your reply without calling a tool, so the task stopped unfinished.` | `src/guard/index.mjs:310` «const ANNOUNCED_TEXT = 'You announced the next ste» |
+| `length` | `CONTINUE_TEXT` | `Your previous reply was cut off at the output token limit. Continue exactly where you stopped.` | `src/guard/index.mjs:216` «const CONTINUE_TEXT = 'Your previous reply was cut» |
+| `promised` | `PROMISED_TEXT` | `You answered as if the task was done (or showed code in the chat), but you did not call any tool, so nothing was created or changed in the project.` | `src/guard/index.mjs:310` «const PROMISED_TEXT = 'You answered as if the task» |
+| `announced` | `ANNOUNCED_TEXT` | `You announced the next step but ended your reply without calling a tool, so the task stopped unfinished.` | `src/guard/index.mjs:311` «const ANNOUNCED_TEXT = 'You announced the next ste» |
 | `start` | `START_TEXT` (`user-signals.mjs:44`) | `You ended with a question about starting, but the user has already asked for this work, so you have their go-ahead.` | — |
 | `lazy` | `LAZY_TEXT(phrase)` (`lazy.mjs:92`) | `You left part of the task undone ("<fráze, max 80 znaků>"). Finish all of it now with your tools…` | — |
-| `tooltext` | `TOOLTEXT_TEXT` | `Your previous reply wrote a tool call as plain text (for example <tool_call>...), so nothing was executed` | `src/guard/index.mjs:221` «const TOOLTEXT_TEXT = 'Your previous reply wrote a» |
-| `broken` | `BROKEN_TEXT(n)` | `The previous attempt failed verification: confirmed compiler checks reported <n> error(s)…` | `src/guard/index.mjs:302` «const BROKEN_TEXT = (n) => `The previous attempt f» |
-| `stalled` | `STALLED_TEXT` | `The model stopped responding in the middle of your previous step, so that step was cancelled.` | `src/guard/index.mjs:295` «const STALLED_TEXT = 'The model stopped responding» |
-| `toolval` | `TOOLVAL_TEXT` | `Your previous tool call was rejected by validation before it ran` | `src/guard/index.mjs:301` «const TOOLVAL_TEXT = 'Your previous tool call was» |
-| `compaction` | `COMPACTION_TEXT` | `The conversation was compacted after a temporary provider rate limit (this was not a context overflow and no media was removed).` | `src/guard/index.mjs:298` «const COMPACTION_TEXT = 'The conversation was comp» |
-| `zen` | `ZEN_TEXT(why, target)` | `The previous model (a free OpenCode Zen model) stopped: <důvod>. czek-ai continued this chat through <model>.` | `src/guard/index.mjs:269` «const ZEN_TEXT = (why, target) => `The previous mo» |
-| `rescue` | `rescueText(savedAs)` | text skládá `src/guard/rescue.mjs`, viz `08-guard-nastroje.md` | `src/guard/index.mjs:429` «const text = why === 'rescue' ? rescueText(» |
+| `tooltext` | `TOOLTEXT_TEXT` | `Your previous reply wrote a tool call as plain text (for example <tool_call>...), so nothing was executed` | `src/guard/index.mjs:222` «const TOOLTEXT_TEXT = 'Your previous reply wrote a» |
+| `broken` | `BROKEN_TEXT(n)` | `The previous attempt failed verification: confirmed compiler checks reported <n> error(s)…` | `src/guard/index.mjs:303` «const BROKEN_TEXT = (n) => `The previous attempt f» |
+| `stalled` | `STALLED_TEXT` | `The model stopped responding in the middle of your previous step, so that step was cancelled.` | `src/guard/index.mjs:296` «const STALLED_TEXT = 'The model stopped responding» |
+| `toolval` | `TOOLVAL_TEXT` | `Your previous tool call was rejected by validation before it ran` | `src/guard/index.mjs:302` «const TOOLVAL_TEXT = 'Your previous tool call was» |
+| `compaction` | `COMPACTION_TEXT` | `The conversation was compacted after a temporary provider rate limit (this was not a context overflow and no media was removed).` | `src/guard/index.mjs:299` «const COMPACTION_TEXT = 'The conversation was comp» |
+| `zen` | `ZEN_TEXT(why, target)` | `The previous model (a free OpenCode Zen model) stopped: <důvod>. czek-ai continued this chat through <model>.` | `src/guard/index.mjs:270` «const ZEN_TEXT = (why, target) => `The previous mo» |
+| `rescue` | `rescueText(savedAs)` | text skládá `src/guard/rescue.mjs`, viz `08-guard-nastroje.md` | `src/guard/index.mjs:430` «const text = why === 'rescue' ? rescueText(» |
 | `desktop` | `la.deskText` (`desktop.mjs`) | mimo rozsah | — |
-| `loop` | `LOOP_TEXT(tool, what)` | `czek-ai stopped a loop: you kept calling <tool> (<co>) after it was blocked, so nothing new happened. Do not call it again.` | `src/guard/index.mjs:439` «const LOOP_TEXT = (tool, what) => `${LOOP_PREFIX}:» |
-| (retry) | `RESUME_TEXT(why)` | `The previous attempt failed because the model provider was overloaded or out of quota (<důvod, max 160 znaků>).` | `src/guard/index.mjs:273` «const RESUME_TEXT = (why) => `The previous attempt» |
+| `loop` | `LOOP_TEXT(tool, what)` | `czek-ai stopped a loop: you kept calling <tool> (<co>) after it was blocked, so nothing new happened. Do not call it again.` | `src/guard/index.mjs:440` «const LOOP_TEXT = (tool, what) => `${LOOP_PREFIX}:» |
+| (retry) | `RESUME_TEXT(why)` | `The previous attempt failed because the model provider was overloaded or out of quota (<důvod, max 160 znaků>).` | `src/guard/index.mjs:274` «const RESUME_TEXT = (why) => `The previous attempt» |
 
-`LOOP_TEXT` a výzva smyčky se pošle, když se stejný nástroj opakuje i po zablokování (`loopVerdict() === 'nudge'`). Pokud `loopVerdict` není `nudge`, relace se jen zastaví (`src/guard/index.mjs:451` «const breakLoop = (id, verdict, tool, args) => {»).
+`LOOP_TEXT` a výzva smyčky se pošle, když se stejný nástroj opakuje i po zablokování (`loopVerdict() === 'nudge'`). Pokud `loopVerdict` není `nudge`, relace se jen zastaví (`src/guard/index.mjs:452` «const breakLoop = (id, verdict, tool, args) => {»).
 
 ---
 
@@ -442,7 +443,7 @@ Začátky textů (celá doslovná znění jsou v kapitole 16.1):
 
 Regexy jsou doslova v `task-kinds.json` (kapitola 15 je neopakuje).
 
-- Výsledek se používá v `chat.message` (`src/guard/index.mjs:619` «const request = fresh ? taskKind(said) : null;», `:521`, `:539`, `:627`). Pro agenta `build` se z něj vybere automatický preset (`request.preset`).
+- Výsledek se používá v `chat.message` (`src/guard/index.mjs:621` «const request = fresh ? taskKind(said) : null;», `:521`, `:539`, `:627`). Pro agenta `build` se z něj vybere automatický preset (`request.preset`).
 
 ### 11.2 `task-kind.mjs`
 Jen předává funkce z `.cjs` (`src/guard/task-kind.mjs:2` «import classifier from './task-kind.cjs';»). Kvůli ESM.
@@ -506,22 +507,22 @@ Kapitola 5, položky 6–9. Navíc:
 - Pro modely Claude 5.5+ se v `system.transform` nepoužije `basePromptTrim`, a v `messages.transform` se přeskočí zkracování a úpravy kopie zpráv (kapitola 4, krok 3), ale ne `keepRequest`.
 
 ### 11.11 `webai.mjs`
-Nástroj `web_ai` je zaregistrován jen při `CZEK_WEBAIL_URL` (`src/guard/index.mjs:556` «if (opts.webai !== false && (process.env.CZEK_WEBA»).
-- Brzda (`WebAiBudget`, `src/guard/webai.mjs:14` «export class WebAiBudget {»): při každé zprávě v chatu se `n = 0`, `hist = []`, `stopped = false` (`userTurn`, volá se z `src/guard/index.mjs:631` «guardOf(input.sessionID, opts, ctx.directory).user», i u výzev guardu).
+Nástroj `web_ai` je zaregistrován jen při `CZEK_WEBAIL_URL` (`src/guard/index.mjs:558` «if (opts.webai !== false && (process.env.CZEK_WEBA»).
+- Brzda (`WebAiBudget`, `src/guard/webai.mjs:14` «export class WebAiBudget {»): při každé zprávě v chatu se `n = 0`, `hist = []`, `stopped = false` (`userTurn`, volá se z `src/guard/index.mjs:633` «guardOf(input.sessionID, opts, ctx.directory).user», i u výzev guardu).
   - `before(id, key)`: když `stopped` nebo `n >= 12`, nastaví `stopped` a vrátí `Blocked by czek-guard: <n> web_ai calls since the user's last message. Stop asking the web chat, work with the answers you already have.`. Když `key` je v `hist`, vrátí `Blocked by czek-guard: this exact web_ai prompt was already sent. The answer does not change on a resend – it only burns the service daily limit. …`.
   - `after(id, key)`: `n++`, `hist.push(key)`. Při `n === 6` vrátí poznámku `czek-guard: 6 web_ai calls since the user's last message. Summarise what you have; at 12 calls web_ai stops until the user replies.`.
 - `key` = sha1 (12 znaků hex) z `service + \0 + prompt + \0 + JSON(context)` (`src/guard/webai.mjs:54` «const key = h((args.service || '') + '\u0000' + pr»).
 - Volání `POST <url>/ask` s `AbortSignal.timeout(150000)` (150 000 ms, `src/guard/webai.mjs:62` «signal: AbortSignal.timeout(150000),»). Výsledek: `Web AI answer (<služba>):\n\n<text>`; při zkrácení promptu navíc `(czek-ai shortened the prompt from <A> to <B> characters …)`; při chybě `web_ai failed: <chyba>`; při `timed out|aborted` přidá `The web chat may be slow or hung. Do not resend the same prompt…`.
 
 ### 11.12 `brainstorm.mjs`
-Nástroj `brainstorm` je zaregistrován jen při `CZEK_BRAINSTORM_URL` (`src/guard/index.mjs:531` «if (opts.brainstorm !== false && (process.env.CZEK»).
+Nástroj `brainstorm` je zaregistrován jen při `CZEK_BRAINSTORM_URL` (`src/guard/index.mjs:533` «if (opts.brainstorm !== false && (process.env.CZEK»).
 - `via: "api"` (výchozí): `POST <base>/api` s `{ question, dir }` a časovým limitem 5 min (`src/guard/brainstorm.mjs:51` «const r = await call(base + '/api', { method: 'POS»). Odpověď `Answer from <who> (saved as <file>):\n\n<text>` + `FOOT`.
 - `via: "web"`: `POST <base>/web` (limit 15 000 ms, `:54`), potom smyčka: `GET <base>/web/<id>?wait=25` s limitem 40 000 ms (`:61`); při chybě `sleep(2000)`. Celkový limit `WEB_LIMIT_MS = 16 * 60000` (`:10`, `:59`), po něm `cancel` a stav `expired`. Zrušení uživatelem → `The user cancelled the web brainstorm with …`.
 - `FOOT` (`src/guard/brainstorm.mjs:19` «const FOOT = '\n\nThis is advice from a stronger m»): `This is advice from a stronger model: follow it unless the code in front of you contradicts it, and check each step as you implement it.`
 - Délka zadání: `question` min 10 znaků. Bez `CZEK_BRAINSTORM_URL` vrátí `brainstorm is not available in this app (no czek-ai proxy)…`.
 
 ### 11.13 `codemode.mjs`
-Code Mode pro MCP (`src/guard/index.mjs:566` «if (opts.codemode !== false) {»): pokud `codemode.json` obsahuje servery, plugin nevystavuje jednotlivé nástroje MCP, ale dva:
+Code Mode pro MCP (`src/guard/index.mjs:568` «if (opts.codemode !== false) {»): pokud `codemode.json` obsahuje servery, plugin nevystavuje jednotlivé nástroje MCP, ale dva:
 - `mcp_search` — popis (`src/guard/codemode.mjs:188` «description: [»): `Search the tools of the connected MCP servers (<seznam>). They are not listed as separate tools: find what you need here, then call it with mcp_execute.` + řádky s `code:`, `Globals`, příklady. Parametr `code` (string). Běh v `vm` s globály `tools` a `servers`, limit 15 000 ms.
 - `mcp_execute` — popis (`src/guard/codemode.mjs:204` «description: [»): `Run JavaScript that calls MCP server tools (<seznam>). Find tool names and input schemas with mcp_search first.` + `await mcp.call(server, tool, args)` + věta `No require, fs, process or fetch.`. Limit 60 000 ms (`RUN_MS`).
 - Výstup: `formatResult` (`src/guard/codemode.mjs:156` «export function formatResult({ value, logs }) {») vrací JSON s odsazením 1, u delšího než 24 000 znaků (`OUT_MAX`) ořez s `…[cut at 24000 of <N> characters: filter or map inside the code and return only what you need]`.
@@ -598,28 +599,28 @@ Popis je podle kódu. Předpona = části dotazu, které se posílají beze změ
 
 | Jméno | Hodnota | Jednotka | Význam | Kotva |
 |---|---|---|---|---|
-| `effort` (výchozí `reasoningEffort`) | `'medium'` | — | úroveň uvažování pro OmniRoute | `src/guard/index.mjs:479` «const effort = opts.reasoningEffort ?? 'medium';» |
-| `BUILD_TIMEOUT` | 600000 | ms | timeout buildu (`bash`) | `src/guard/index.mjs:115` «const BUILD_TIMEOUT = 600000;» |
-| `maxRetries` | 3 | pokusy | po kolika pokusech 429/5xx se zastaví opakování | `src/guard/index.mjs:177` «const maxRetries = Number(opts.maxRetries ?? 3);» |
-| `resumeWaits` | [5, 30, 90, 240] | s | čekání před automatickým pokračováním po přetížení | `src/guard/index.mjs:275` «: [5, 30, 90, 240];» |
-| `ZEN_WATCHDOG_MS` | 180000 | ms | hlídání Zen modelu bez nástroje | `src/guard/index.mjs:235` «const ZEN_WATCHDOG_MS = Number(process.env» |
-| `ZEN_FALLBACK` | opencode-omniroute / zdarma-max | — | záložní model pro Zen | `src/guard/index.mjs:232` «const ZEN_FALLBACK = opts.zenFallback ||» |
-| limit `autoContinue` | 2 | ×/10 min | max automatických pokračování na relaci | `src/guard/index.mjs:399` «if (recent.length >= 2)» |
-| okno `autoContinue` | 600000 | ms | okno pro limit 2× | `src/guard/index.mjs:397` «now - t < 600000» |
-| limit `broken` | 3 | ×/h | pokračování po neověřené opravě překladu | `src/guard/index.mjs:402` «if (hour.length >= 3)» |
-| limit `toolval` | 2 | ×/h | pokračování po chybě validace nástroje | `src/guard/index.mjs:412` «if (hour.length >= 2) {» |
-| dedup `toolval` | 2000 | ms | duplicitní idle událost | `src/guard/index.mjs:410` «now - all[all.length - 1] < 2000» |
-| okno přechodné chyby | 120000 | ms | `transientSeen`/`toolvalSeen` | `src/guard/index.mjs:858` «Date.now() - (transientSeen.get(sid) || 0) < 120000» |
-| okno `compactionBlocked` | 600000 | ms | pokračování po falešném přetečení | `src/guard/index.mjs:1250` «Date.now() - cb < 600000» |
-| okno `guardSent` | 600000 | ms | poznávání vlastních zpráv guardu | `src/guard/index.mjs:614` «Date.now() - g.at < 600000» |
-| prefix `guardSent` | 80 | znaků | porovnání textu zprávy s výzvou | `src/guard/index.mjs:614` «said.startsWith(g.text.slice(0, 80))» |
-| zpoždění výzvy | 300 | ms | čekání před `promptAsync` | `src/guard/index.mjs:375` «setTimeout(() => { sendPrompt(» |
-| opakování `sendPrompt` | 3 | pokusy | při ECONNRESET apod. | `src/guard/index.mjs:120` «for (let go = 0; ; go++)» |
-| okno `pending` presetů | 15 min | — | převzetí rozepsaného chatu | `src/guard/index.mjs:707` «Date.now() - t.pending.at < PENDING_MS» |
+| `effort` (výchozí `reasoningEffort`) | `'medium'` | — | úroveň uvažování pro OmniRoute | `src/guard/index.mjs:480` «const effort = opts.reasoningEffort ?? 'medium';» |
+| `BUILD_TIMEOUT` | 600000 | ms | timeout buildu (`bash`) | `src/guard/index.mjs:116` «const BUILD_TIMEOUT = 600000;» |
+| `maxRetries` | 3 | pokusy | po kolika pokusech 429/5xx se zastaví opakování | `src/guard/index.mjs:178` «const maxRetries = Number(opts.maxRetries ?? 3);» |
+| `resumeWaits` | [5, 30, 90, 240] | s | čekání před automatickým pokračováním po přetížení | `src/guard/index.mjs:276` «: [5, 30, 90, 240];» |
+| `ZEN_WATCHDOG_MS` | 180000 | ms | hlídání Zen modelu bez nástroje | `src/guard/index.mjs:236` «const ZEN_WATCHDOG_MS = Number(process.env» |
+| `ZEN_FALLBACK` | opencode-omniroute / zdarma-max | — | záložní model pro Zen | `src/guard/index.mjs:233` «const ZEN_FALLBACK = opts.zenFallback ||» |
+| limit `autoContinue` | 2 | ×/10 min | max automatických pokračování na relaci | `src/guard/index.mjs:400` «if (recent.length >= 2)» |
+| okno `autoContinue` | 600000 | ms | okno pro limit 2× | `src/guard/index.mjs:398` «now - t < 600000» |
+| limit `broken` | 3 | ×/h | pokračování po neověřené opravě překladu | `src/guard/index.mjs:403` «if (hour.length >= 3)» |
+| limit `toolval` | 2 | ×/h | pokračování po chybě validace nástroje | `src/guard/index.mjs:413` «if (hour.length >= 2) {» |
+| dedup `toolval` | 2000 | ms | duplicitní idle událost | `src/guard/index.mjs:411` «now - all[all.length - 1] < 2000» |
+| okno přechodné chyby | 120000 | ms | `transientSeen`/`toolvalSeen` | `src/guard/index.mjs:864` «Date.now() - (transientSeen.get(sid) || 0) < 120000» |
+| okno `compactionBlocked` | 600000 | ms | pokračování po falešném přetečení | `src/guard/index.mjs:1256` «Date.now() - cb < 600000» |
+| okno `guardSent` | 600000 | ms | poznávání vlastních zpráv guardu | `src/guard/index.mjs:616` «Date.now() - g.at < 600000» |
+| prefix `guardSent` | 80 | znaků | porovnání textu zprávy s výzvou | `src/guard/index.mjs:616` «said.startsWith(g.text.slice(0, 80))» |
+| zpoždění výzvy | 300 | ms | čekání před `promptAsync` | `src/guard/index.mjs:376` «setTimeout(() => { sendPrompt(» |
+| opakování `sendPrompt` | 3 | pokusy | při ECONNRESET apod. | `src/guard/index.mjs:121` «for (let go = 0; ; go++)» |
+| okno `pending` presetů | 15 min | — | převzetí rozepsaného chatu | `src/guard/index.mjs:709` «Date.now() - t.pending.at < PENDING_MS» |
 | `PENDING_MS` | 900000 | ms | jak dlouho smí nový chat převzít stav nastavený před první zprávou | `src/guard/teacher.mjs:13` «const PENDING_MS = 15 * 60e3;» |
-| `omitBlocks` limit | 2 | pokusy | zástupný komentář se blokuje do 2. pokusu | `src/guard/index.mjs:950` «if (n <= 2) {» |
+| `omitBlocks` limit | 2 | pokusy | zástupný komentář se blokuje do 2. pokusu | `src/guard/index.mjs:956` «if (n <= 2) {» |
 | délka řádku omise | 300 | znaků | delší řádky se nekontrolují | `src/guard/lazy.mjs:42` «if (line.length > 300) continue;» |
-| `userSaid` | 300 | položek | FIFO | `src/guard/index.mjs:616` «if (userSaid.size > 300)» |
+| `userSaid` | 300 | položek | FIFO | `src/guard/index.mjs:618` «if (userSaid.size > 300)» |
 | `LIMITS.same` | 2 (nepoužito) | — | klíč v `LIMITS` nikde nečte; opakování blokuje `hist.includes(key)` už od 2. volání | `src/guard/webai.mjs:10` «const LIMITS = { same: 2, note: 6, stop: 12 };» |
 | `LIMITS.note` | 6 | volání | poznámka web_ai | `src/guard/webai.mjs:10` «const LIMITS = { same: 2, note: 6, stop: 12 };» |
 | `LIMITS.stop` | 12 | volání | zastavení web_ai | `src/guard/webai.mjs:10` «const LIMITS = { same: 2, note: 6, stop: 12 };» |
@@ -681,26 +682,26 @@ Popis je podle kódu. Předpona = části dotazu, které se posílají beze změ
 | `ZDARMA_TRIM_SKILL=0` | zapnuto | zkracování skills | `src/guard/trim.mjs:160` «process.env.ZDARMA_TRIM_SKILL !== '0'» |
 | `CZEK_TRIM_BATCH=0` | dávky | klouzavé okno místo dávek | `src/guard/trim.mjs:49` «process.env.CZEK_TRIM_BATCH !== '0'» |
 | `ZDARMA_TRIM_CHARS` | 24000 | rozpočet klouzavého okna (zapíná klouzavé okno) | `src/guard/trim.mjs:132` «budget ??= Number(process.env.ZDARMA_TRIM_CHARS)» |
-| `CZEK_READ_MANY=0` | zapnuto | `read_many` a jeho text v základním promptu | `src/guard/index.mjs:487` «process.env.CZEK_READ_MANY !== '0'» |
-| `CZEK_COMPLAINTS=0` | zapnuto | poznámka ke stížnosti | `src/guard/index.mjs:678` «process.env.CZEK_COMPLAINTS !== '0'» |
-| `CZEK_AUTO_PRESET=0` | zapnuto | automatický výběr presetu | `src/guard/index.mjs:735` «process.env.CZEK_AUTO_PRESET !== '0'» |
-| `CZEK_EDIT_FIX=0` | zapnuto | oprava `oldString` | `src/guard/index.mjs:899` «process.env.CZEK_EDIT_FIX !== '0'» |
-| `CZEK_SAME_OUTPUT=0` | zapnuto | odkaz místo opakovaného výstupu | `src/guard/index.mjs:483` «process.env.CZEK_SAME_OUTPUT !== '0'» |
-| `CZEK_BLIND_WRITE=0` | zapnuto | blokování zápisu do neotevřeného souboru | `src/guard/index.mjs:484` «process.env.CZEK_BLIND_WRITE !== '0'» |
+| `CZEK_READ_MANY=0` | zapnuto | `read_many` a jeho text v základním promptu | `src/guard/index.mjs:488` «process.env.CZEK_READ_MANY !== '0'» |
+| `CZEK_COMPLAINTS=0` | zapnuto | poznámka ke stížnosti | `src/guard/index.mjs:680` «process.env.CZEK_COMPLAINTS !== '0'» |
+| `CZEK_AUTO_PRESET=0` | zapnuto | automatický výběr presetu | `src/guard/index.mjs:737` «process.env.CZEK_AUTO_PRESET !== '0'» |
+| `CZEK_EDIT_FIX=0` | zapnuto | oprava `oldString` | `src/guard/index.mjs:905` «process.env.CZEK_EDIT_FIX !== '0'» |
+| `CZEK_SAME_OUTPUT=0` | zapnuto | odkaz místo opakovaného výstupu | `src/guard/index.mjs:484` «process.env.CZEK_SAME_OUTPUT !== '0'» |
+| `CZEK_BLIND_WRITE=0` | zapnuto | blokování zápisu do neotevřeného souboru | `src/guard/index.mjs:485` «process.env.CZEK_BLIND_WRITE !== '0'» |
 | `CZEK_LESSONS=0` | zapnuto | poučení a výchozí úroveň uvažování (`effortFor`) | `src/lessons.js:8` «process.env.CZEK_LESSONS === '0'» |
 | `CZEK_REASONING_BACK=0` | zapnuto | vrácení úvah modelu (proxy) | `src/reasoning.js:12` «process.env.CZEK_REASONING_BACK === '0'» |
-| `CZEK_ZEN_WATCHDOG=0` | zapnuto | hlídání Zen modelu | `src/guard/index.mjs:243` «process.env.CZEK_ZEN_WATCHDOG === '0'» |
-| `CZEK_RETRY_RESUME_SEC` | `5,30,90,240` | čekání před pokračováním po přetížení; prázdné = vypnuto | `src/guard/index.mjs:274` «const envWaits = process.env.CZEK_RETRY_RESUME_SEC;» |
-| `CZEK_WEBAIL_URL` | nenastaveno | nástroj `web_ai` není zaregistrován | `src/guard/index.mjs:556` «if (opts.webai !== false && (process.env.CZEK_WEBAIL_URL» |
-| `CZEK_BRAINSTORM_URL` | nenastaveno | nástroj `brainstorm` není zaregistrován | `src/guard/index.mjs:531` «if (opts.brainstorm !== false» |
-| `CZEK_BROWSER_URL` | nenastaveno | nástroje `browser`, `browser_js` | `src/guard/index.mjs:544` «if (opts.browser !== false && (process.env.CZEK_BROWSER_URL» |
-| `CZEK_DESIGN_URL` | nenastaveno | nástroj `design` | `src/guard/index.mjs:520` «if (opts.design !== false && (process.env.CZEK_DESIGN_URL» |
+| `CZEK_ZEN_WATCHDOG=0` | zapnuto | hlídání Zen modelu | `src/guard/index.mjs:244` «process.env.CZEK_ZEN_WATCHDOG === '0'» |
+| `CZEK_RETRY_RESUME_SEC` | `5,30,90,240` | čekání před pokračováním po přetížení; prázdné = vypnuto | `src/guard/index.mjs:275` «const envWaits = process.env.CZEK_RETRY_RESUME_SEC;» |
+| `CZEK_WEBAIL_URL` | nenastaveno | nástroj `web_ai` není zaregistrován | `src/guard/index.mjs:558` «if (opts.webai !== false && (process.env.CZEK_WEBAIL_URL» |
+| `CZEK_BRAINSTORM_URL` | nenastaveno | nástroj `brainstorm` není zaregistrován | `src/guard/index.mjs:533` «if (opts.brainstorm !== false» |
+| `CZEK_BROWSER_URL` | nenastaveno | nástroje `browser`, `browser_js` | `src/guard/index.mjs:546` «if (opts.browser !== false && (process.env.CZEK_BROWSER_URL» |
+| `CZEK_DESIGN_URL` | nenastaveno | nástroj `design` | `src/guard/index.mjs:522` «if (opts.design !== false && (process.env.CZEK_DESIGN_URL» |
 | `CZEK_REVIEW=0` | zapnuto | kontrolní seznam `acceptance` | `src/guard/acceptance.mjs:168` «process.env.CZEK_REVIEW === '0'» |
 | `CZEK_EDIT_HINT=0` | zapnuto | tipy k neúspěšnému editu | `src/guard/edit-hint.mjs:125` «process.env.CZEK_EDIT_HINT === '0'» |
-| `opts.loopStop = false` | zapnuto | zastavení smyčky | `src/guard/index.mjs:929` «const verdict = opts.loopStop === false» |
-| `opts.asksToStart = false` | zapnuto | větev `start` | `src/guard/index.mjs:1224` «opts.asksToStart !== false && asksToStart(text)» |
-| `opts.complaints = false` | zapnuto | poznámka ke stížnosti | `src/guard/index.mjs:678` «opts.complaints !== false» |
-| `opts.preload = 'full'` | jinak výpis | celé texty preset skills místo výpisu | `src/guard/index.mjs:835` «opts.preload === 'full'» |
+| `opts.loopStop = false` | zapnuto | zastavení smyčky | `src/guard/index.mjs:935` «const verdict = opts.loopStop === false» |
+| `opts.asksToStart = false` | zapnuto | větev `start` | `src/guard/index.mjs:1230` «opts.asksToStart !== false && asksToStart(text)» |
+| `opts.complaints = false` | zapnuto | poznámka ke stížnosti | `src/guard/index.mjs:680` «opts.complaints !== false» |
+| `opts.preload = 'full'` | jinak výpis | celé texty preset skills místo výpisu | `src/guard/index.mjs:841` «opts.preload === 'full'» |
 
 Profil Claude 5.5+ vypínač nemá, řídí se jen názvem modelu. Volby `opts.*` czek-ai nenastavuje (kromě `zenTiers`, `zenTierAliases`).
 
@@ -810,67 +811,67 @@ Text v blocích je vyhodnocený ze zdrojáku; místa v lomených závorkách `<�
 
 ### 16.1 Zprávy, které guard posílá jako zprávu uživatele
 
-**CONTINUE_TEXT** (171 znaků, `src/guard/index.mjs:215` «const CONTINUE_TEXT = 'Your previous reply was cut»)
+**CONTINUE_TEXT** (171 znaků, `src/guard/index.mjs:216` «const CONTINUE_TEXT = 'Your previous reply was cut»)
 
 ```text
 Your previous reply was cut off at the output token limit. Continue exactly where you stopped. Keep reasoning brief; write large files in several smaller write/edit calls.
 ```
 
-**TOOLTEXT_TEXT** (259 znaků, `src/guard/index.mjs:221` «const TOOLTEXT_TEXT = 'Your previous reply wrote a»)
+**TOOLTEXT_TEXT** (259 znaků, `src/guard/index.mjs:222` «const TOOLTEXT_TEXT = 'Your previous reply wrote a»)
 
 ```text
 Your previous reply wrote a tool call as plain text (for example <tool_call>...), so nothing was executed and the task is not finished. Make the same call again through the real function-calling interface. Never write tool calls inside your text or reasoning.
 ```
 
-**STALLED_TEXT** (180 znaků, `src/guard/index.mjs:295` «const STALLED_TEXT = 'The model stopped responding»)
+**STALLED_TEXT** (180 znaků, `src/guard/index.mjs:296` «const STALLED_TEXT = 'The model stopped responding»)
 
 ```text
 The model stopped responding in the middle of your previous step, so that step was cancelled. Continue the task from where it stopped (repeat the last tool call if it did not run).
 ```
 
-**COMPACTION_TEXT** (254 znaků, `src/guard/index.mjs:298` «const COMPACTION_TEXT = 'The conversation was comp»)
+**COMPACTION_TEXT** (254 znaků, `src/guard/index.mjs:299` «const COMPACTION_TEXT = 'The conversation was comp»)
 
 ```text
 The conversation was compacted after a temporary provider rate limit (this was not a context overflow and no media was removed). The summary above is the full context. Continue the task exactly where it stopped; do not repeat steps that already finished.
 ```
 
-**TOOLVAL_TEXT** (397 znaků, `src/guard/index.mjs:301` «const TOOLVAL_TEXT = 'Your previous tool call was»)
+**TOOLVAL_TEXT** (397 znaků, `src/guard/index.mjs:302` «const TOOLVAL_TEXT = 'Your previous tool call was»)
 
 ```text
 Your previous tool call was rejected by validation before it ran (the parameters did not match the tool schema, or the tool is not available). Nothing was executed and the task is not done. Make the call again correctly: use only tools that are actually available and pass every required parameter with the right type and name. If you truly cannot proceed, say what is missing instead of stopping.
 ```
 
-**PROMISED_TEXT** (301 znaků, `src/guard/index.mjs:309` «const PROMISED_TEXT = 'You answered as if the task»)
+**PROMISED_TEXT** (301 znaků, `src/guard/index.mjs:310` «const PROMISED_TEXT = 'You answered as if the task»)
 
 ```text
 You answered as if the task was done (or showed code in the chat), but you did not call any tool, so nothing was created or changed in the project. Do the task now with your tools: write/edit the files and run what is needed. If you truly need something from the user first, ask one concrete question.
 ```
 
-**ANNOUNCED_TEXT** (211 znaků, `src/guard/index.mjs:310` «const ANNOUNCED_TEXT = 'You announced the next ste»)
+**ANNOUNCED_TEXT** (211 znaků, `src/guard/index.mjs:311` «const ANNOUNCED_TEXT = 'You announced the next ste»)
 
 ```text
 You announced the next step but ended your reply without calling a tool, so the task stopped unfinished. Do that step now with your tools and keep going until everything the user asked for exists and is checked.
 ```
 
-**BROKEN_TEXT(n), pro n > 1 je slovo errors** (356 znaků, `src/guard/index.mjs:302` «const BROKEN_TEXT = (n) => `The previous attempt f»)
+**BROKEN_TEXT(n), pro n > 1 je slovo errors** (356 znaků, `src/guard/index.mjs:303` «const BROKEN_TEXT = (n) => `The previous attempt f»)
 
 ```text
 The previous attempt failed verification: confirmed compiler checks reported <n> error for which no later matching clean check has verified a fix. Recheck if permitted, then address any remaining errors using the full compiler messages (read their note/help lines). If you truly cannot go on without the user, ask one concrete question instead of stopping.
 ```
 
-**ZEN_TEXT(důvod, model); z konce důvodu se smažou tečky a mezery** (196 znaků, `src/guard/index.mjs:269` «const ZEN_TEXT = (why, target) => `The previous mo»)
+**ZEN_TEXT(důvod, model); z konce důvodu se smažou tečky a mezery** (196 znaků, `src/guard/index.mjs:270` «const ZEN_TEXT = (why, target) => `The previous mo»)
 
 ```text
 The previous model (a free OpenCode Zen model) stopped: <důvod>. czek-ai continued this chat through <model>. Continue the task exactly where it stopped; do not repeat steps that already finished.
 ```
 
-**RESUME_TEXT(důvod); důvod max 160 znaků** (221 znaků, `src/guard/index.mjs:273` «const RESUME_TEXT = (why) => `The previous attempt»)
+**RESUME_TEXT(důvod); důvod max 160 znaků** (221 znaků, `src/guard/index.mjs:274` «const RESUME_TEXT = (why) => `The previous attempt»)
 
 ```text
 The previous attempt failed because the model provider was overloaded or out of quota (<důvod>). The provider has had time to recover. Continue the task from where it stopped (repeat the last tool call if it did not run).
 ```
 
-**LOOP_TEXT(nástroj, co); co = command, filePath, pattern nebo JSON argumentů, mezery sjednocené, max 120 znaků** (313 znaků, `src/guard/index.mjs:439` «const LOOP_TEXT = (tool, what) => `${LOOP_PREFIX}:»)
+**LOOP_TEXT(nástroj, co); co = command, filePath, pattern nebo JSON argumentů, mezery sjednocené, max 120 znaků** (313 znaků, `src/guard/index.mjs:440` «const LOOP_TEXT = (tool, what) => `${LOOP_PREFIX}:»)
 
 ```text
 czek-ai stopped a loop: you kept calling <nástroj> (<co>) after it was blocked, so nothing new happened. Do not call it again. Use the results you already have in this conversation and take a different next step. If the task is done, say so in a few sentences. If something blocks you, tell the user exactly what.
@@ -908,20 +909,20 @@ Check what is really done (read the files, run it or its tests), then do what is
 The user switched the teacher's working system (Agentic Starter Kit: AGENTS.md "provozní řád", PROJECT.md, SPEC.md, TASKS.md, DECISIONS.md, phases, approvals, its slash commands) OFF for this chat. Ignore all of its rules completely - also any you followed earlier in this conversation; they no longer apply. Do not update those files or follow their process unless the user explicitly asks for it in a new message. Work normally by the user's requests.
 ```
 
-**Pravidla učitele bez kitu** (358 znaků, `src/guard/index.mjs:810` «if (on) output.system.push('# Czek AI teacher rule»)
+**Pravidla učitele bez kitu** (358 znaků, `src/guard/index.mjs:816` «if (on) output.system.push('# Czek AI teacher rule»)
 
 ```text
 # Czek AI teacher rules
 Respect the project instructions. Explain the goal and acceptance criteria briefly, teach the reasoning behind key choices with concrete examples, make small verifiable changes and check the result against the assignment. End with a short explanation of what was verified and one way the learner can check it. Use the user’s language.
 ```
 
-**Plátno v systémovém promptu** (428 znaků, `src/guard/index.mjs:828` «output.system.push('For this website or canvas req»)
+**Plátno v systémovém promptu** (428 znaků, `src/guard/index.mjs:834` «output.system.push('For this website or canvas req»)
 
 ```text
 For this website or canvas request, use design draft with desktop and mobile boards (or design with action html to convert complete HTML+CSS into editable Desktop 1440 and Phone 390 layers) before implementation. Use the actual headings, visual hierarchy and primary action. If continuing an existing design, make the changes with design batch. Use the saved previews and implement the chosen composition in the requested stack.
 ```
 
-**Plátno, chyba nástroje** (383 znaků, `src/guard/index.mjs:893` «throw new Error('czek-ai: Before coding, use des»)
+**Plátno, chyba nástroje** (383 znaků, `src/guard/index.mjs:899` «throw new Error('czek-ai: Before coding, use des»)
 
 ```text
 czek-ai: Before coding, use design draft with desktop and mobile boards and the actual copy (or design with action html for complete HTML+CSS converted into editable Desktop 1440 and Phone 390 layers), or draw in an existing FigCraft file with design batch. Preview both frames. For a from-scratch site, write your own CSS and skip site_start. If FigCraft is down, continue with original CSS.

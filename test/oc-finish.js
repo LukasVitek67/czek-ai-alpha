@@ -23,7 +23,7 @@ const OFF = process.env.CZEK_FINISH === '0', CAP = 40, sleep = (ms) => new Promi
     const j = JSON.parse(b), title = !(j.tools || []).length && !JSON.stringify(j.messages).includes('czek-ai: the work is finished');
     const ch = (d, f) => `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: j.model, choices: [{ index: 0, delta: d, finish_reason: f }] })}\n\n`; res.writeHead(200, { 'content-type': 'text/event-stream' });
     if (title) { res.end(ch({ role: 'assistant', content: 'Title' }, null) + ch({}, 'stop') + 'data: [DONE]\n\n'); return; }
-    const tools = (j.tools || []).map((t) => t.function.name); seen.push({ tools, last: JSON.stringify(j.messages.at(-1)) });
+    const tools = (j.tools || []).map((t) => t.function.name); seen.push({ tools, last: JSON.stringify(j.messages.at(-1)), system: j.messages.filter((m) => m.role === 'system').map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n') });
     if (!tools.length || seen.length > CAP) { res.end(ch({ role: 'assistant', content: 'Hotovo: funkce je napsaná, `npm test` prošel.' }, null) + ch({}, 'stop') + 'data: [DONE]\n\n'); return; }
     const c = seen.length <= script.length ? script[seen.length - 1] : bash(`echo "Task complete ${seen.length}"`);
     res.end(ch({ role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + seen.length, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.arguments) } }] }, null) + ch({}, 'tool_calls') + 'data: [DONE]\n\n');
@@ -41,7 +41,9 @@ const OFF = process.env.CZEK_FINISH === '0', CAP = 40, sleep = (ms) => new Promi
     if (OFF) { assert.ok(n >= CAP); console.log('staré chování: běží do stropu'); return; }
     assert.ok(n <= 7, 'volání modelu: ' + n); assert.match(text, /^Hotovo/); assert.equal(seen.at(-1).tools.length, 0, 'závěrečná zpráva bez nástrojů: ' + seen.at(-1).tools);
     assert.ok(seen.some((r) => /user does not see it/.test(r.last)), 'poznámka k echo'); assert.ok(seen.some((r) => /no `finish` tool and none is needed/.test(r.last)), 'poznámka k nástroji finish');
-    await go(s.id, 'A teď ještě přidej druhou funkci.'); assert.ok(seen[n].tools.includes('bash'), 'další zpráva uživatele má nástroje zpátky');
+    // seznam souborů na začátku chatu (filelist.mjs): celý malý projekt a v každém dotazu stejný, i když mezitím soubor přibyl
+    assert.match(seen[0].system, /every file[^]*package\.json[^]*test\/: a\.test\.js/, 'soubory projektu v prvním dotazu'); fs.writeFileSync(path.join(proj, 'novy.js'), '1');
+    await go(s.id, 'A teď ještě přidej druhou funkci.'); assert.equal(seen[n].system.split('# Project folder')[1], seen[0].system.split('# Project folder')[1], 'začátek dotazu se nemění'); assert.ok(seen[n].tools.includes('bash'), 'další zpráva uživatele má nástroje zpátky');
     if (process.platform === 'win32') assert.match(seen[1].last, /pass 1/, 'příkaz s cestou z Windows proběhl: ' + seen[1].last.slice(0, 300));
     console.log(`oc-finish OK (${n} volání modelu, bez opravy strop ${CAP})`);
   } finally { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} up.close(); setTimeout(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} process.exit(); }, 1200); }

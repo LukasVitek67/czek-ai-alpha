@@ -535,10 +535,10 @@ function page(T) {
     if (lai.error) out.push(el('p', { 'data-warn': '', role: 'alert' }, T.title === 'Settings' ? lai.error.en : lai.error.message));
     if (!lai.supported) return [...out, el('p', {}, tx('Local AI runs on Windows and Linux x64.', 'Lokální AI běží na Windows a Linuxu x64.'))];
 
-    const fits = lai.models.filter((m) => m.fit.ok || m.ready), big = lai.models.filter((m) => !m.fit.ok && !m.ready), any = fits.some((m) => m.ready);
+    const fits = lai.models.filter((m) => m.fit.ok || m.ready || (m.custom && m.fit.why === 'ram')), big = lai.models.filter((m) => !fits.includes(m)), any = fits.some((m) => m.ready);
     const modelRow = (m) => {
       const mine = job?.id === m.id, live = lai.running?.id === m.id, s = m.stats, first = m.id === lai.pick && !any;
-      const about = [m.ready ? null : tx(`${gbText(m.gb)} download`, `${gbText(m.gb)} ke stažení`), mine ? null : live ? WHERE[lai.running.where] : WHERE[m.fit.where], tx(`context ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`, `kontext ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`),
+      const about = [m.ready ? null : tx(`${gbText(m.gb)} download`, `${gbText(m.gb)} ke stažení`), mine ? null : live ? WHERE[lai.running.where] : m.fit.ok ? WHERE[m.fit.where] : tx(`tight: wants ${m.fit.needGb} GB of RAM`, `natěsno: chce ${m.fit.needGb} GB RAM`), tx(`context ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`, `kontext ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`),
         s?.tps ? tx(`${Math.round(s.tps)} tokens/s`, `${Math.round(s.tps)} tokenů/s`) : null, s?.tools === false ? tx('struggles with tools, better for chat than for work in files', 'nástroje mu nejdou, hodí se spíš na povídání než na práci v souborech') : null].filter(Boolean).join(' · ');
       const side = el('div', { 'data-keyline': '' });
       if (mine) { const box = el('div', { 'data-lai-job': '', role: 'status' }, el('span', {}, stepText(job)), job.total ? el('progress', { max: job.total, value: job.got }) : null); side.append(box, laiButton(tx('Cancel', 'Zrušit'), 'cancel')); }
@@ -570,7 +570,7 @@ function page(T) {
     const join = async () => { if (!addr.value.trim()) return; const r = await laiDo('connect', { address: addr.value, key: pass.value }); if (r?.added) { netText = ['', '']; draw(); } };
     out.push(row(tx('Another computer in the network', 'Jiný počítač v síti'), tx('llama-server, Strata, vLLM or anything with the OpenAI API. The chat then goes to that computer.', 'llama-server, Strata, vLLM nebo cokoliv s OpenAI API. Chat pak jde do toho počítače.'), el('div', { 'data-keyline': '' }, addr, pass, button(tx('Connect', 'Připojit'), join))));
 
-    const pick = (key, title, desc, values) => { const sel = el('select', { 'aria-label': title }, ...values.map(([v, n]) => el('option', { value: String(v) }, n))), now = lai.options[key] ?? values[0][0]; sel.value = String(now); sel.disabled = !!job; sel.addEventListener('change', () => { const v = values.find(([x]) => String(x) === sel.value)[0]; laiDo('options', { [key]: v }); }); return row(title, desc, sel); };
+    const pick = (key, title, desc, values) => { const sel = el('select', { 'aria-label': title }, ...values.map(([v, n]) => el('option', { value: String(v) }, n))), now = lai.options[key] ?? values[0][0]; sel.value = String(now); sel.disabled = !!job; sel.addEventListener('change', () => { const hit = values.find(([x]) => String(x) === sel.value); if (hit) laiDo('options', { [key]: hit[0] }); }); return row(title, desc, sel); };
     out.push(el('h2', {}, tx('Options', 'Možnosti')),
       pick('context', tx('Context', 'Kontext'), tx('How much of the project the model sees at once. Longer takes more memory.', 'Kolik z projektu model vidí najednou. Delší bere víc paměti.'), [[0, tx('Automatic', 'Automaticky')], ...lai.contexts.map((n) => [n, `${n / 1024}K`])]),
       pick('think', tx('Thinking', 'Přemýšlení'), tx('Shorter is faster on a weak computer.', 'Na slabším počítači zrychlí odpovědi kratší.'), [['full', tx('Full', 'Celé')], ['short', tx('Short', 'Krátké')], ['off', tx('Off', 'Vypnuté')]]),

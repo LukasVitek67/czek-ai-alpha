@@ -71,7 +71,7 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
         const t0 = Date.now(), fit = catalog.fit(m, h, { have: true, device: dev });
         try {
           const s = await startServer({ exe, key: state().key, spawnFn, fetchFn, logFile: path.join(logDir(), 'local-ai.log'), args: (port) => catalog.serverArgs(m, h, { ...state().options, idle: idle ?? state().options.idle, context, device: dev, fit }, { model: fileOf(m, m.files[0]), cache: cacheDir() }, port), onExit: (code) => { if (engine === s) { engine = null; log(`[lokální AI] ${id} skončil (kód ${code})`); } } });
-          Object.assign(s, { id, context, where: dev === 'cpu' ? 'cpu' : fit.where, loadMs: Date.now() - t0 }); engine = s;
+          Object.assign(s, { id, context, where: dev === 'cpu' ? 'cpu' : fit.where || 'cpu', loadMs: Date.now() - t0 }); engine = s;
           const real = (await s.props())?.default_generation_settings?.n_ctx; if (real >= 4096) s.context = real;
           state().run = { pid: s.pid, port: s.port }; const was = state().learned[id]?.context; if (s.context < contextOf(m, h) || dev !== device()) state().learned[id] = { context: s.context, device: dev }; save();
           log(`[lokální AI] ${id} běží za ${Math.round(s.loadMs / 100) / 10} s, kontext ${s.context}, ${s.where}`); if (was !== state().learned[id]?.context) onChange('context');
@@ -181,7 +181,7 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
     /** Před zápisem konfigurace OpenCode: brána na stejném portu jako minule, zbytek po minulém pádu pryč. */
     async listen() {
       if (gatewayPort) return gatewayPort; const s = state();
-      if (s.run?.pid) { try { const r = await fetchFn(`http://127.0.0.1:${s.run.port}/props`, { headers: { authorization: `Bearer ${s.key}` }, signal: AbortSignal.timeout(1500) }); if (r.ok) { await killTree(s.run.pid); log('[lokální AI] ukončen motor, který zůstal po minulém běhu'); } } catch {} delete s.run; }
+      if (s.run?.pid && s.run.pid !== engine?.pid) { try { const r = await fetchFn(`http://127.0.0.1:${s.run.port}/props`, { headers: { authorization: `Bearer ${s.key}` }, signal: AbortSignal.timeout(1500) }); if (r.ok) { await killTree(s.run.pid); log('[lokální AI] ukončen motor, který zůstal po minulém běhu'); } } catch {} delete s.run; } // vlastní běžící motor ne: brána se poprvé otevírá až po stažení prvního modelu
       gatewayPort = await gateway.listen(s.port || 0); gateway.server.unref?.(); if (s.port !== gatewayPort) { s.port = gatewayPort; } save(); return gatewayPort;
     },
     /** { key, config } pro OpenCode, nebo null, když tu žádný model není. */

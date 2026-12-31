@@ -1,0 +1,8 @@
+[
+{"at": "2026-12-31T22:55:06.837Z", "fixture": "bugfix", "model": "nvidia--nvidia__nemotron-3.5-bolt-e4b", "testy": "2/8", "success": false, "done": false, "wallS": 601, "steps": 1, "vstupCelkem": 0, "zCache": 0, "vystup": 0, "chyb": 0},
+{"at": "2026-12-31T22:46:18.693Z", "fixture": "bugfix", "model": "nvidia--qwen__qwen4-35b-a3b", "testy": "8/8", "success": true, "done": true, "wallS": 65, "steps": 6, "vstupCelkem": 78340, "zCache": 61248, "vystup": 2847, "chyb": 0},
+{"at": "2026-12-31T22:50:48.705Z", "fixture": "bugfix", "model": "nvidia--qwen__qwen4-35b-a3b", "testy": "8/8", "success": true, "done": true, "wallS": 63, "steps": 5, "vstupCelkem": 66718, "zCache": 48576, "vystup": 4074, "chyb": 0},
+{"at": "2026-12-31T23:05:16.680Z", "fixture": "repo", "model": "nvidia--nvidia__nemotron-3.5-bolt-e4b", "testy": "20/29", "success": false, "done": false, "wallS": 601, "steps": 1, "vstupCelkem": 0, "zCache": 0, "vystup": 0, "chyb": 0},
+{"at": "2026-12-31T22:49:30.438Z", "fixture": "repo", "model": "nvidia--qwen__qwen4-35b-a3b", "testy": "29/29", "success": true, "done": true, "wallS": 176, "steps": 11, "vstupCelkem": 229217, "zCache": 192192, "vystup": 8823, "chyb": 0},
+{"at": "2026-12-31T22:57:32.185Z", "fixture": "repo", "model": "nvidia--qwen__qwen4-35b-a3b", "testy": "29/29", "success": true, "done": true, "wallS": 388, "steps": 15, "vstupCelkem": 337614, "zCache": 272448, "vystup": 21778, "chyb": 0}
+]

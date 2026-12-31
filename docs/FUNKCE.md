@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.157, 2026-12-31 21:06.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.157, 2026-12-31 22:07.
 
 **246 funkcí:** ok 166, omezeně 8, zčásti 6, nelze 55, neověřeno 11. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -262,7 +262,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | J1 | Hotový web se sám otevře a proklikne | ok | 4/4 testů | 2026-12-31 02:42 |
 | J2 | Kontrola po úpravě: překlad a chyby hned | ok | 2/2 testů | 2026-12-31 02:44 |
 | J3 | Na konci porovnání se zadáním a s testy | ok | 7/7 testů | 2026-12-31 02:44 |
-| J4 | Smyčky: opakování téhož se zastaví | ok | 9/9 testů | 2026-12-31 02:44 |
+| J4 | Smyčky: opakování téhož se zastaví | ok | 10/10 testů | 2026-12-31 22:07 |
 | J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2026-12-31 02:40 |
 | J6 | Zástupný kód místo práce | ok | 1/1 testů | 2026-12-31 02:40 |
 | J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2026-12-31 02:40 |

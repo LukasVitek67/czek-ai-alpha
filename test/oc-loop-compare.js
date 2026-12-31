@@ -1,5 +1,6 @@
 // Zacyklený model (falešný, zákazy ignoruje): po kolika voláních ho zastaví čisté OpenCode a po kolika czek-ai.
-//   OPENCODE_BIN=<opencode> node test/oc-loop-compare.js          strop CAP (200) volání; ARM=OpenCode|czek-ai, VZOR=stejne|stridave|zpet|git
+//   OPENCODE_BIN=<opencode> node test/oc-loop-compare.js     jen czek-ai: musí zastavit všechny vzory (~1,5 min); strop CAP (200) volání
+//   ARM=OpenCode = čisté OpenCode pro srovnání (LIMIT_S 480 na vzor, nezastaví ani jeden), VZOR=stejne|stridave|zpet|git
 // Vzory jsou ze skutečných hlášení v anomalyco/opencode: totéž čtení dokola (#45442, #57804), střídání A/B (#47759)
 // a tři příkazy gitu pořád dokola (#59339, 200 volání za 87 minut). „zpet“ = úprava tam a zase zpátky s kontrolou po každé.
 'use strict';
@@ -88,8 +89,13 @@ async function run(arm, name) {
 }
 
 (async () => {
-  const arms = process.env.ARM ? [process.env.ARM] : ['OpenCode', 'czek-ai'];
+  const arms = [process.env.ARM || 'czek-ai'];
   const names = process.env.VZOR ? [process.env.VZOR] : Object.keys(PATTERNS);
-  for (const n of names) for (const a of arms) console.log(JSON.stringify(await run(a, n)));
-  setTimeout(() => process.exit(0), 1300);
+  for (const n of names) for (const a of arms) {
+    const r = await run(a, n);
+    console.log(JSON.stringify(r));
+    if (a === 'czek-ai' && (r.konec !== 'zastavil' || r.volani > 40)) { console.error(`CHYBA: vzor ${n} měl skončit do 40 volání`); process.exitCode = 1; }
+  }
+  if (!process.exitCode && arms[0] === 'czek-ai') console.log('oc-loop-compare OK');
+  setTimeout(() => process.exit(), 1300);
 })().catch((e) => { console.error(e); process.exit(1); });

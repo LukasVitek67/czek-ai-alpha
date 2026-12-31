@@ -38,6 +38,7 @@ node test/key-test.js     # výsledek zkoušky klíče lidsky; všichni poskytov
 OPENCODE_BIN=<opencode> node test/oc-poison.js && node test/oc-restart-port.js && node test/oc-fetch-hold.js  # server, který vrací na všechno 499, se vymění; souběžné restarty jeden po druhém na stejném portu; stránka během restartu počká
 node test/guard.mjs       # jádro hlídače smyček
 node test/oc-guard.js     # hlídač na skutečném OpenCode s falešným modelem
+OPENCODE_BIN=<opencode> node test/oc-loop-compare.js  # zacyklený model: po kolika voláních ho zastaví čisté OpenCode a po kolika czek-ai (4 vzory ze skutečných hlášení); ARM=czek-ai|OpenCode, VZOR=stejne|stridave|git|zpet
 node test/oc-guard-fail.js  # nepovedené edity + todowrite smyčka na skutečném OpenCode
 node test/oc-guard-retry.js # 529 dokola → guard zastaví opakování po 3 pokusech (seznam úkolů zmizí)
 node test/oc-guard-widen.js # `… | head -5` u kontroly → guard příkaz rozšíří, model vidí všechny chyby

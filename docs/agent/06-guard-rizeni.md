@@ -122,7 +122,7 @@ Vše níže jsou hodnoty z kódu; delší texty posílané modelu jsou v §13.
 | `effort` | `src/guard/index.mjs:465` «const effort = opts.reasoningEffort ?? 'medium';» | výchozí `reasoning_effort` `'medium'` |
 | `maxRetries` | `src/guard/index.mjs:175` «const maxRetries = Number(opts.maxRetries ?? 3);» | 3 |
 | `MAX_ROUNDS` | `src/guard/webcheck.mjs:15` «export const MAX_ROUNDS = 3;» | 3 kola kontroly webu na zprávu uživatele |
-| `SHELL_ENV` | `src/guard/guard-core.mjs:346` «export const SHELL_ENV = {» | viz §16 |
+| `SHELL_ENV` | `src/guard/guard-core.mjs:361` «export const SHELL_ENV = {» | viz §16 |
 
 ### 3a. Regulární výrazy doslova
 
@@ -398,9 +398,14 @@ Otisky (`src/guard/guard-core.mjs:11` «const norm = (v, exact = false) =>», `s
 - `shellCommandKey` = `JSON.stringify([dir ?? null, args.workdir ?? null, args.command ?? ''])`.
 
 1. `bash` a `isPolling(command)` → null (čekání `sleep N` nebo `tail`/`cat` jednoho `.log` souboru je vždy povoleno).
-2. Stejný vstup: v posledních 10 záznamech `calls` (`window`) je `same.length >= block-1` (= 4) a všechny mají stejný `pair` (`new Set(pairs).size === 1`) → blok, text v §13 (`src/guard/guard-core.mjs:206` «call already ran»).
-3. `edit|multiedit|apply_patch`: `failed.get(file) >= 3` (`failEdits`) → blok (text §13, kotva `src/guard/guard-core.mjs:216` «have failed in a row»).
-4. `todowrite` a `todoRun >= 3` → blok (kotva `src/guard/guard-core.mjs:220` «todowrite was called»).
+2. Stejný vstup: v posledních 10 záznamech `calls` (`window`) je `same.length >= block-1` (= 4) a všechny mají stejný `pair` (`new Set(pairs).size === 1`) → blok, text v §13 (`src/guard/guard-core.mjs:219` «call already ran»).
+3. Kolečko libovolné délky (`cycle(input)`, `src/guard/guard-core.mjs:196` «cycle(input) {»): totéž volání má od poslední zprávy uživatele
+   aspoň `block-1` (= 4) záznamů se stejným `pair` a od druhého z těch posledních čtyř nepřibylo v `calls` (posledních 60) nic, co by tam
+   už předtím nebylo → blok s textem „you are going in a circle of N calls“. Bod 2 vidí jen 10 volání, takže tři a víc příkazů dokola nikdy
+   nezablokoval (`test/oc-loop-compare.js`: 200 volání, teď 19; OpenCode 1.19.5 samo 155 volání za 8 minut a nezastaví). Nová úprava,
+   jiný výsledek nebo zpráva uživatele (`turnAt`) kolečko přeruší. `cycle: false` vypne.
+4. `edit|multiedit|apply_patch`: `failed.get(file) >= 3` (`failEdits`) → blok (text §13, kotva `src/guard/guard-core.mjs:231` «have failed in a row»).
+5. `todowrite` a `todoRun >= 3` → blok (kotva `src/guard/guard-core.mjs:235` «todowrite was called»).
 
 `isPolling` (`src/guard/guard-core.mjs:75` «function isPolling(command) {»): příkaz je řetězec do 8192 znaků bez `\r`, `\n`, U+2028, U+2029; po oříznutí mezer a tabulátorů:
 
@@ -409,7 +414,7 @@ Otisky (`src/guard/guard-core.mjs:11` «const norm = (v, exact = false) =>», `s
 
 `Guard.fail` (volá se z `message.part.updated` se stavem `error`, `src/guard/index.mjs:1310` «.fail(p.tool, args, p.state.error)»): chyba obsahující `Blocked by czek-guard` se ignoruje. Jinak `n++`, záznam do `calls` (`file: ''`, `tiny: false`, `check: ''`), ořez na 60, pro jiný nástroj než `todowrite` `todoRun = 0`, a u `edit|multiedit|apply_patch` (ne `write`) `failed[file] += 1`. `blockRun` se chybou nenuluje.
 
-### 8b. Poznámky v `Guard.after` (`src/guard/guard-core.mjs:256` «after(tool, args, output,»)
+### 8b. Poznámky v `Guard.after` (`src/guard/guard-core.mjs:271` «after(tool, args, output,»)
 
 Pořadí:
 
@@ -432,7 +437,7 @@ Pořadí:
 
 `<label>` je cesta tak, jak ji poslal model. Výsledek: `'\n\n<system-reminder>\n' + poznámky spojené '\n' + '\n</system-reminder>'`, bez poznámek `''`.
 
-`widen` a `checkHead`: viz §12a. `announcesNext` (`src/guard/guard-core.mjs:361` «export const announcesNext = (text) =>»): text po oříznutí neprázdný a nekončící `?`; poslední věta = poslední neprázdný kus s písmenem po rozdělení `/(?<=[.!:…])\s+|\n+/`; true, když má méně než 300 znaků a sedí `NEXT_EN` (s `’` nahrazeným `'`) nebo `NEXT_CS`; jinak true, když posledních 300 znaků textu sedí `/(?:^|[.!\n]\s*)(?:next steps?|další (?:krok|fáze)|následuje)\s*[:\-–]\s*\S[^\n]{0,240}$/iu`.
+`widen` a `checkHead`: viz §12a. `announcesNext` (`src/guard/guard-core.mjs:376` «export const announcesNext = (text) =>»): text po oříznutí neprázdný a nekončící `?`; poslední věta = poslední neprázdný kus s písmenem po rozdělení `/(?<=[.!:…])\s+|\n+/`; true, když má méně než 300 znaků a sedí `NEXT_EN` (s `’` nahrazeným `'`) nebo `NEXT_CS`; jinak true, když posledních 300 znaků textu sedí `/(?:^|[.!\n]\s*)(?:next steps?|další (?:krok|fáze)|následuje)\s*[:\-–]\s*\S[^\n]{0,240}$/iu`.
 
 ### 8c. Zastavení smyček (`loopVerdict`, `breakLoop`, `sendLoopNudge`)
 
@@ -443,7 +448,7 @@ Pořadí:
   uloží `loopNudge[sid] = LOOP_TEXT(tool, what)`. Pak `session.abort`. `what` = `args.command || args.filePath || args.pattern || JSON.stringify(args || {})`, bílé znaky sražené na jednu mezeru, prvních 120 znaků. Log `loop-stop`.
 - `sendLoopNudge(sid)` se volá při `session.status` idle, pokud `loopNudge` má záznam: pošle výzvu s modelem z `lastModel`
   nebo `lastAsst` po 300 ms (s jejich `agent`) a přidá do `guardSent`. Bez modelu se výzva zahodí.
-- `userTurn(own)` (guard-core.mjs:167): vynuluje `turn`, `todoRun`, `blockRun`, `blockTurn`; `loopStops` jen pokud `!own`.
+- `userTurn(own)` (guard-core.mjs:167): vynuluje `turn`, `todoRun`, `blockRun`, `blockTurn`; `loopStops` jen pokud `!own`; tehdy také `turnAt = n` (kolečko se počítá od zprávy uživatele).
 - Podagent (`parentID`) se jen zastaví, výzva se neposílá.
 
 ## 10. Události `event`
@@ -714,7 +719,7 @@ Níže vše, co čtou; proměnné modulů, které plugin volá, jsou v §15c.
 | `CZEK_WEBAIL_URL` | `src/guard/index.mjs:542` «(process.env.CZEK_WEBAIL_URL || opts.webaiUrl)» | zapne web_ai |
 | `CZEK_ROUTE_URL` | `src/guard/zen-tiers.mjs:43` «const route = process.env.CZEK_ROUTE_URL;» | lokální router tierů |
 | `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` | `src/guard/index.mjs:1313` «for (const name of ['CZEK_STRATA_LOCAL_KEY'» | nastaveny na `''` v `shell.env` |
-| `SHELL_ENV` hodnoty | `src/guard/guard-core.mjs:347` «CI: '1', GIT_EDITOR: 'true'» | doplní se, pokud shell proměnnou nemá (§16) |
+| `SHELL_ENV` hodnoty | `src/guard/guard-core.mjs:362` «CI: '1', GIT_EDITOR: 'true'» | doplní se, pokud shell proměnnou nemá (§16) |
 
 ### 15b. Volby `options` pluginu (`opts.*`)
 

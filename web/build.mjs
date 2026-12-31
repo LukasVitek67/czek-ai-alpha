@@ -2,7 +2,7 @@
 //   node web/build.mjs [výstupní složka]   (výchozí web/dist)         obrázky: web/shots.py ze snímků tools/help-shots.js, commity: web/stats.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), out = path.resolve(process.argv[2] || path.join(here, 'dist')), require = createRequire(import.meta.url);
-const read = (f) => fs.readFileSync(path.join(here, f), 'utf8'), data = JSON.parse(read('data.json')), rel = JSON.parse(read('release.json')), logo = require('../src/logo.js');
+const read = (f) => fs.readFileSync(path.join(here, f), 'utf8'), data = JSON.parse(read('data.json')), rel = JSON.parse(read('release.json')), har = JSON.parse(read('harness.json')).models[0], loops = JSON.parse(read('smycky.json')), logo = require('../src/logo.js');
 const REPO = 'https://github.com/LukasVitek67/czek-ai-alpha', PAGE = 'https://lukasvitek67.github.io/czek-ai-alpha/';
 const count = { guard: fs.readdirSync(path.join(root, 'src/guard')).filter((f) => /\.(m|c)?js$/.test(f)).length, fun: Number(/\*\*(\d+) funkcí/.exec(fs.readFileSync(path.join(root, 'docs/FUNKCE.md'), 'utf8'))[1]), skills: fs.readdirSync(path.join(root, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).length, tests: fs.readdirSync(path.join(root, 'test')).filter((f) => /\.(m|c)?js$/.test(f)).length };
 const local = new Set(['ollama', 'lmstudio', 'freellmapi', 'omniroute']), online = require('../src/providers.js').PROVIDERS.filter((p) => !local.has(p.id)).length;
@@ -12,6 +12,7 @@ function page(lang) {
   const N = '\u00a0', nb = (s) => s.replace(/(^|[\s(„])([kszvouaiKSZVOUAI]) (?=\S)/g, '$1$2' + N).replace(/(\d) (?=(?:MB|s\b|dní|commit|soubor|test|služ|funkc|modul|dovedn))/g, '$1' + N).replace(/(\d\.) (?=\d)/g, '$1' + N);
   const t = (c, e) => (cs ? nb(c) : e), num = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, cs ? N : ',');
   const mark = (cls = '') => { const p = logo.paths(); return `<svg class="znak ${cls}" viewBox="16 6 28 52" aria-hidden="true"><path class="znak-c" d="${p.letter}"/><path class="znak-f" d="${p.tick}"/></svg>`; };
+  const word = `<span class="slovo" role="img" aria-label="czek-ai">${mark()}<span aria-hidden="true">zek-ai</span></span>`; // logo je rovnou první písmeno
   const icon = (f) => `<img src="${up}icons/${f}" alt="" width="28" height="28" loading="lazy">`;
   const shot = (name, alt, eager = false) => `<img class="snimek" data-obraz="${name}" src="${up}img/${name}.${lang}.webp" srcset="${up}img/${name}.${lang}.small.webp 840w, ${up}img/${name}.${lang}.webp 1680w" sizes="(min-width: 1000px) 62vw, 94vw" width="1680" height="1050" alt="${alt}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'}>`;
   const dl = `<a class="tlacitko" data-setup href="${rel.setup.url}">${t('Stáhnout pro Windows', 'Download for Windows')}</a>`;
@@ -21,7 +22,7 @@ function page(lang) {
   const cluster = (id, name, role, icons) => `<div class="uzel skupina" data-n="${id}"><span><b>${name}</b><small>${role}</small></span><div class="ikony">${icons.map(([f, n]) => `<img src="${up}icons/${f}" alt="${n}" title="${n}" width="22" height="22" loading="lazy">`).join('')}</div></div>`;
   const graph = `<div class="graf" id="graf">
     <svg class="spoje" aria-hidden="true"></svg>
-    <div class="ram"><span class="ram-stitek">${mark()}czek-ai</span></div>
+    <div class="ram"><span class="ram-stitek">${word}</span></div>
     ${node('ty', '', t('Ty', 'You'), t('zadání', 'your task'), '', 'uzel-ty')}
     ${node('chat', icon('opencode.svg'), 'Chat', t('postavený na OpenCode', 'built on OpenCode'), 'https://opencode.ai')}
     ${node('prohlizec', icon('si-googlechrome.svg'), t('Prohlížeč', 'Browser'), t('vidí ho i agent', 'the agent sees it too'))}
@@ -36,30 +37,30 @@ function page(lang) {
     ${node('codex', icon('openai.svg'), 'Codex', t('od OpenAI', 'by OpenAI'), 'https://github.com/openai/codex')}
     ${node('agy', icon('si-googlegemini.svg'), 'Antigravity', t('od Googlu', 'by Google'), 'https://antigravity.google')}
     ${node('mistni', icon('si-ollama.svg'), t('Místní server', 'Local server'), 'Ollama, LM Studio, llama.cpp', 'https://ollama.com')}
-    ${cluster('zdarma', t('Modely zdarma', 'Free models'), t(`${online} služeb`, `${online} services`), [['openrouter.svg', 'OpenRouter'], ['google.svg', 'Google AI Studio'], ['nvidia.svg', 'NVIDIA NIM'], ['groq.svg', 'Groq'], ['mistral.svg', 'Mistral'], ['huggingface.svg', 'Hugging Face'], ['zai.svg', 'Z.ai'], ['ovhcloud.svg', 'OVHcloud'], ['cerebras.svg', 'Cerebras'], ['cloudflare-workers-ai.svg', 'Cloudflare']])}
+    ${cluster('zdarma', t('Open modely', 'Open models'), t(`${online} služeb`, `${online} services`), [['openrouter.svg', 'OpenRouter'], ['google.svg', 'Google AI Studio'], ['nvidia.svg', 'NVIDIA NIM'], ['groq.svg', 'Groq'], ['mistral.svg', 'Mistral'], ['huggingface.svg', 'Hugging Face'], ['zai.svg', 'Z.ai'], ['ovhcloud.svg', 'OVHcloud'], ['cerebras.svg', 'Cerebras'], ['cloudflare-workers-ai.svg', 'Cloudflare']])}
     ${cluster('predplatne', t('Tvoje předplatné', 'Your subscription'), 'Claude, ChatGPT, Google AI', [['claude-agent.svg', 'Claude'], ['openai.svg', 'ChatGPT'], ['si-googlegemini.svg', 'Gemini']])}
-    ${node('pocitac', '', t('Model u tebe', 'Your own model'), t('ve tvém počítači', 'on your computer'))}
+    ${node('pocitac', '', 'Local model', t('ve tvém počítači', 'on your computer'))}
   </div>`;
   const modes = [
-    ['zdarma', t('Modely zdarma', 'Free models'), t('Každý krok dostane víc modelů najednou a platí první dobrá odpověď.', 'Several models get each step at once and the first good answer counts.')],
+    ['zdarma', t('Open modely', 'Open models'), t('Každý krok dostane víc modelů najednou a platí první dobrá odpověď.', 'Several models get each step at once and the first good answer counts.')],
     ['predplatne', t('Předplatné', 'Subscription'), t('Pracuje Claude Code, Codex nebo Antigravity v limitech tvého předplatného.', 'Claude Code, Codex or Antigravity works within the limits of your plan.')],
-    ['pocitac', t('Vlastní model', 'Own model'), t('Pracuje model, který běží v tvém počítači.', 'The work is done by a model running on your computer.')],
+    ['pocitac', 'Local model', t('Pracuje model, který běží v tvém počítači.', 'The work is done by a model running on your computer.')],
   ];
 
   // ---- před a po ----
-  const runs = [
-    [t('Oprava šesti chyb', 'Fixing six bugs'), t('8 testů', '8 tests'), [[81], [256]], [[22], [31], [31]]],
-    [t('Nová funkce', 'A new feature'), t('15 testů', '15 tests'), [[129], [170]], [[57], [65], [91], [99]]],
-    [t('Velká úloha v hotovém projektu', 'A big task in a finished project'), t('29 testů', '29 tests'), [[208, '27/29'], [184, '28/29'], [0, '22/29']], [[75], [81], [119], [120, '28/29']]],
-  ];
-  const X = (s) => 8 + (s / 300) * 74; // v procentech; za 300 s je sloupec „čas vypršel“
+  const sum = (l) => l.reduce((n, r) => n + r.s, 0), oc = sum(har.oc), cz = sum(har.cz), faster = Math.round((1 - cz / oc) * 100);
+  const runs = [['bugfix', t('Oprava šesti chyb', 'Fixing six bugs')], ['feature', t('Nová funkce', 'A new feature')], ['repo', t('Úkol v hotovém projektu', 'A task in a finished project')]].map(([u, n]) => { const of = (l) => l.filter((r) => r.u === u).map((r) => [r.s, r.t]); return [n, t(of(har.oc)[0][1].split('/')[1] + ' testů', of(har.oc)[0][1].split('/')[1] + ' tests'), of(har.oc), of(har.cz)]; });
+  const X = (s) => 4 + (s / 90) * 92; // v procentech, osa do 90 s
   // běhy s téměř stejným časem se rozestoupí svisle, ať je vidět každý
-  const near = (l, i) => l.filter(([s], j) => j < i && Math.abs(s - l[i][0]) < 7).length, dot = ([s, ok], k, what, up = 0) => `<i class="beh beh-${k}" style="left:${s ? X(s).toFixed(2) : 93}%${up ? ';margin-top:-17px' : ''}" title="${what}: ${s ? s + ' s' : t('čas vypršel', 'timed out')}${ok ? ', ' + ok + t(' testů', ' tests') : ''}"></i>`;
-  const chart = `<div class="behy" role="img" aria-label="${t('Čas každého běhu před úpravou a po ní', 'Time of every run before and after the change')}">
-    <div class="osa" aria-hidden="true">${[0, 60, 120, 180, 240, 300].map((s) => `<span style="left:${X(s).toFixed(2)}%">${s ? s / 60 + ' min' : '0'}</span>`).join('')}<span style="left:93%">${t('nestihl', 'too late')}</span></div>
-    ${runs.map(([n, k, a, b]) => `<div class="uloha"><h4>${n} <small>${k}</small></h4><div class="draha"><em>${t('před', 'before')}</em>${a.map((r, i) => dot(r, 'pred', t('před', 'before'), near(a, i))).join('')}</div><div class="draha"><em>${t('po', 'after')}</em>${b.map((r, i) => dot(r, 'po', t('po', 'after'), near(b, i))).join('')}</div></div>`).join('')}
-  </div>
-  <details class="tabulka"><summary>${t('Stejná čísla v tabulce', 'The same numbers in a table')}</summary><table><thead><tr><th>${t('Úloha', 'Task')}</th><th>${t('Před', 'Before')}</th><th>${t('Po', 'After')}</th></tr></thead><tbody>${runs.map(([n, k, a, b]) => `<tr><td>${n}, ${k}</td>${[a, b].map((l) => `<td>${l.map(([s, ok]) => (s ? s + ' s' : t('čas vypršel', 'timed out')) + (ok ? ` (${ok})` : '')).join(', ')}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+  const near = (l, i) => l.filter(([s], j) => j < i && Math.abs(s - l[i][0]) < 2).length, dot = ([s, ok], k, what, up = 0) => `<i class="beh beh-${k}" style="left:${s ? X(s).toFixed(2) : 93}%${up ? ';margin-top:-17px' : ''}" title="${what}: ${s ? s + ' s' : t('čas vypršel', 'timed out')}${ok ? ', ' + ok + t(' testů', ' tests') : ''}"></i>`;
+  const chart = `<div class="behy" role="img" aria-label="${t('Čas každého běhu v OpenCode a v czek-ai', 'Time of every run in OpenCode and in czek-ai')}">
+    <div class="osa" aria-hidden="true">${[0, 30, 60, 90].map((s) => `<span style="left:${X(s).toFixed(2)}%">${s ? s + ' s' : '0'}</span>`).join('')}</div>
+    ${runs.map(([n, k, a, b]) => `<div class="uloha"><h4>${n} <small>${k}</small></h4>${[['OpenCode', a, 'pred'], ['czek-ai', b, 'po']].map(([w, l, c]) => `<div class="draha"><em>${w}</em>${l.map((r, i) => dot(r, c, w, near(l, i))).join('')}</div>`).join('')}</div>`).join('')}
+  </div>`;
+  // zacyklený model: počet volání, než ho harness zastaví
+  const LOOP = { stejne: t('Stejné čtení dokola', 'The same read again'), stridave: t('Dvě čtení na střídačku', 'Two reads in turns'), git: t('Tři příkazy gitu dokola', 'Three git commands in a circle'), zpet: t('Úprava tam a zpátky', 'An edit there and back') };
+  const top = Math.max(...Object.values(loops).map((l) => l.oc.volani)), bar = (w, r, c) => `<div class="sloupec ${c}"><em>${w}</em><i style="--w:${Math.max(.02, r.volani / top).toFixed(3)}"></i><b>${r.volani}${r.konec === 'nezastavil' ? t(', nezastaví', ', never stops') : ''}</b></div>`, NEW = { git: '0.15.158', zpet: '0.15.158' };
+  const loopChart = `<div class="smycky">${Object.entries(LOOP).filter(([k]) => loops[k]).map(([k, n]) => `<div><h4>${n}${NEW[k] ? ` <small>${t('od', 'since')} v${NEW[k]}</small>` : ''}</h4>${bar('OpenCode', loops[k].oc, 'cizi')}${bar('czek-ai', loops[k].cz, 'nas')}</div>`).join('')}</div>`;
 
   // ---- čárky: jedna za každý commit ----
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), j = (k) => (rnd() - 0.5) * k, f = (n) => n.toFixed(1);
@@ -69,31 +70,32 @@ function page(lang) {
     return { by, w };
   };
   const day = (d) => (cs ? `${Number(d.slice(8))}. ${Number(d.slice(5, 7))}.` : new Date(d + 'T12:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
-  // tři sloupce: nejvýš 45 čárek na řádek, delší dny se rozdělí na stejně dlouhé řádky po celých pěticích
-  const tally = data.days.map(([d, s]) => { const rows = [], per = s.length <= 45 ? 45 : Math.ceil(s.length / Math.ceil(s.length / 45) / 5) * 5; for (let i = 0; i < s.length; i += per) rows.push(strokes(s.slice(i, i + per))); return `<li><time datetime="${d}">${day(d)}</time><div>${rows.map(({ by, w }) => `<svg viewBox="0 0 ${w} 24" width="${Math.round(w * 0.68)}" height="16" aria-hidden="true">${Object.entries(by).map(([k, p]) => `<path class="car car-${k}" d="${p}"/>`).join('')}</svg>`).join('')}</div><b>${s.length}</b></li>`; }).join('');
+  // Codex a Antigravity commitovaly pod účtem autora, bez podpisu. Autor (31. 12. 2026) je rozdělil napůl: střídavě d a a.
+  let odd = 0; const days = data.days.map(([d, s]) => [d, s.replace(/n/g, () => (odd++ % 2 ? 'a' : 'd'))]), who = (k) => num(days.reduce((n, [, s]) => n + s.split(k).length - 1, 0));
+  // nejvýš 45 čárek na řádek, delší dny se rozdělí na stejně dlouhé řádky po celých pěticích
+  const tally = days.map(([d, s]) => { const rows = [], per = s.length <= 45 ? 45 : Math.ceil(s.length / Math.ceil(s.length / 45) / 5) * 5; for (let i = 0; i < s.length; i += per) rows.push(strokes(s.slice(i, i + per))); return `<li><time datetime="${d}">${day(d)}</time><div>${rows.map(({ by, w }) => `<svg viewBox="0 0 ${w} 24" width="${Math.round(w * 0.68)}" height="16" aria-hidden="true">${Object.entries(by).map(([k, p]) => `<path class="car car-${k}" d="${p}"/>`).join('')}</svg>`).join('')}</div><b>${s.length}</b></li>`; }).join('');
 
   const features = [
-    ['okno', t('Výsledek vedle chatu', 'The result next to the chat'), t('Klikni na prvek stránky a napiš, co s ním.', 'Click an element on the page and write what to do with it.'), t('czek-ai s otevřeným prohlížečem: vlevo zadání a odpověď agenta, vpravo web kavárny', 'czek-ai with the browser open: the task and the answer on the left, the cafe website on the right')],
-    ['agenti', t('Víc modelů na jeden úkol', 'Several models on one task'), t('Každý má svou kopii projektu, ty vybereš nejlepší řešení.', 'Each has its own copy of the project and you pick the best result.'), t('Panel Agenti s vybraným modelem Opus 5.6 a GPT-6.3 Astra', 'The Agents panel with Opus 5.6 and GPT-6.3 Astra selected')],
-    ['zmeny', t('Změny řádek po řádku', 'Changes line by line'), t('Připiš k řádku poznámku a agent ho opraví.', 'Add a note to a line and the agent fixes it.'), t('Panel Změny s přidanými a smazanými řádky', 'The Changes panel with added and removed lines')],
-    ['git', t('Git bez příkazů', 'Git without commands'), t('Commity, větve i pull requesty v jednom panelu.', 'Commits, branches and pull requests in one panel.'), t('Panel Správa verzí se změněnými soubory', 'The Source control panel with changed files')],
-    ['vyuziti', t('Kolik ti ještě zbývá', 'How much you have left'), t('Limity modelů i předplatného na jedné stránce.', 'Model and plan limits on one page.'), t('Stránka Využití s modely a zbytkem předplatného', 'The Usage page with models and the rest of the plan')],
+    ['okno', t('Výsledek vedle chatu', 'The result next to the chat'), t('Prvek ze stránky pošleš klikem do chatu.', 'Click an element to send it to the chat.'), t('czek-ai s otevřeným prohlížečem: vlevo zadání a odpověď agenta, vpravo web kavárny', 'czek-ai with the browser open: the task and the answer on the left, the cafe website on the right')],
+    ['agenti', t('Víc modelů na jeden úkol', 'Several models on one task'), t('Každý ve své kopii projektu.', 'Each in its own copy of the project.'), t('Panel Agenti s vybraným modelem Opus 5.6 a GPT-6.3 Astra', 'The Agents panel with Opus 5.6 and GPT-6.3 Astra selected')],
+    ['zmeny', t('Změny řádek po řádku', 'Changes line by line'), t('Poznámka k řádku jde rovnou agentovi.', 'A note on a line goes straight to the agent.'), t('Panel Změny s přidanými a smazanými řádky', 'The Changes panel with added and removed lines')],
+    ['git', t('Git bez příkazů', 'Git without commands'), t('Commity, větve, worktree i pull requesty.', 'Commits, branches, worktrees and pull requests.'), t('Panel Správa verzí se změněnými soubory', 'The Source control panel with changed files')],
+    ['vyuziti', t('Kolik ti ještě zbývá', 'How much you have left'), t('Limity všech modelů a předplatných.', 'Limits of all models and plans.'), t('Stránka Využití s modely a zbytkem předplatného', 'The Usage page with models and the rest of the plan')],
   ];
-  const fix = t('Řekneš si o opravu', 'You ask for a fix');
+  // Políčka jsou doložená: OpenCode a czek-ai měřením (test/oc-loop-compare.js), ostatní z jejich zdrojáků a dokumentace 31. 12. 2026
+  // (rozpis v docs/research/2026-12-31-harness-open/README.md).
+  const yes = t('Ano', 'Yes'), no = t('Ne', 'No'), agent = t('podle agenta', 'up to the agent'), tick = `<svg class="fajfka" viewBox="0 0 24 18" role="img" aria-label="${yes}"><path d="M2 9.5 8.5 16 22 2"/></svg>`, dash = `<span class="pomlcka" role="img" aria-label="${no}"></span>`;
+  const COLS = ['czek-ai', 'OpenCode', 'T3 Code', 'Oppi', 'DeepSeek Harness', 'Qwen Code', 'harness2'], all3 = 'Win, Mac, Linux';
   const table = [
-    [t('Co to je', 'What it is'), t('Agent, který píše kód', 'An agent that writes code'), t('Okno pro tvoje agenty', 'A window for your agents'), t('Agent i okno v jednom', 'The agent and the window in one')],
-    [t('Co potřebuješ', 'What you need'), t('Model: pár je zdarma, jinak klíč nebo předplatné', 'A model: a few are free, otherwise a key or a plan'), t('Nainstalovaného agenta a účet', 'An installed agent and an account'), t('Jen instalátor, průvodce pomůže s klíči zdarma', 'Just the installer, a guide helps with free keys')],
-    [t('Když dojde limit', 'When a limit runs out'), t('Vybereš jiný model', 'You choose another model'), t('Přepneš na jiného agenta', 'You switch to another agent'), t('U modelů zdarma převezme práci další', 'With free models, the next one takes over')],
-    [t('Když se model splete', 'When a model gets it wrong'), fix, fix, t('Chyby hledá samo a vrací je k opravě', 'It looks for mistakes itself and sends them back')],
-    [t('Kde běží', 'Where it runs'), 'Windows, macOS, Linux', t('Windows, macOS, Linux, telefon, web', 'Windows, macOS, Linux, phone, web'), t('Zatím jen Windows', 'Only Windows so far')],
+    [t('Co to je', 'What it is'), t('agent i okno', 'agent and window'), 'agent', t('okno', 'window'), t('doplněk pro Pi', 'Pi extension'), 'agent', 'agent', t('ladění harnessu', 'harness tuning')],
+    [t('Zacyklený model', 'Looping model'), t('zastaví', 'stops it'), t('nezastaví', 'doesn’t stop'), agent, t('nezastaví', 'doesn’t stop'), t('připomene', 'reminds'), t('až po 1 000 voláních', 'after 1,000 calls'), agent],
+    [t('Model na limitu', 'Model at its limit'), t('další model', 'next model'), t('čeká', 'waits'), agent, t('čeká', 'waits'), dash, t('další model', 'next model'), agent],
+    [t('Víc modelů na krok', 'Several models per step'), tick, dash, dash, dash, dash, dash, dash],
+    ['Local model', tick, tick, dash, tick, tick, tick, 'Vertex AI'],
+    [t('Běží na', 'Runs on'), 'Windows', all3, all3 + t(', telefon', ', phone'), all3, all3, all3, 'Linux'],
+    [t('Máme od něj', 'What we took'), t(`${count.guard} vlastních modulů navíc`, `plus ${count.guard} modules of our own`), t('jádro agenta', 'the agent core'), t('rozvržení panelů', 'panel layout'), t('zkracování výstupů, úvahy v historii', 'output trimming, reasoning kept in history'), t('nejdřív číst, pak psát', 'read before write'), t('stejný výstup jen jednou', 'same output only once'), dash],
   ];
-  const guards = [
-    t('Nepřepíše testy, které zakážeš měnit.', 'It won’t rewrite tests you forbid to change.'),
-    t('Soubor musí nejdřív přečíst, pak ho smí přepsat.', 'It has to read a file before overwriting it.'),
-    t('U opakované chyby dostane přesné hodnoty.', 'When an error keeps coming back, it gets the exact values.'),
-    t('Hotový web czek-ai otevře a vyzkouší.', 'czek-ai opens a finished website and tries it.'),
-  ];
-  const title = t('czek-ai: AI agent pro tvoje projekty', 'czek-ai: an AI agent for your projects'), desc = t('Napiš, co chceš vytvořit nebo opravit, a czek-ai to udělá ve složce projektu. Zdarma, pro Windows.', 'Write what you want to create or fix and czek-ai does it in your project folder. Free, for Windows.');
+  const title = t('czek-ai: harness pro open modely', 'czek-ai: a harness for open models'), desc = t(`Zastaví zacyklený model, po limitu přejde na další a se stejným modelem potřebuje o ${faster} % méně času než OpenCode. Open source, Windows.`, `Stops looping models, moves on after a limit and needs ${faster}% less time than OpenCode with the same model. Open source, Windows.`);
 
   return `<!doctype html>
 <html lang="${lang}">
@@ -112,22 +114,30 @@ function page(lang) {
 </head>
 <body>
 <a class="preskocit" href="#obsah">${t('Přejít na obsah', 'Skip to content')}</a>
-<header class="lista"><div><a class="jmeno" href="#">${mark()}<span>czek-ai</span></a>
-  <nav aria-label="${t('Na stránce', 'On this page')}"><a href="#slozeni">${t('Jak funguje', 'How it works')}</a><a href="#funkce">${t('Funkce', 'Features')}</a><a href="#srovnani">${t('Srovnání', 'Comparison')}</a><a href="#vyvoj">${t('Vývoj', 'Development')}</a></nav>
+<header class="lista"><div><a class="jmeno" href="#">${word}</a>
+  <nav aria-label="${t('Na stránce', 'On this page')}"><a href="#harness">Harness</a><a href="#srovnani">${t('Srovnání', 'Comparison')}</a><a href="#funkce">${t('Funkce', 'Features')}</a><a href="#slozeni">${t('Architektura', 'Architecture')}</a><a href="#vyvoj">${t('Vývoj', 'Development')}</a></nav>
   <span class="lista-konec"><a href="${REPO}">GitHub</a><a href="${cs ? 'en/' : '../'}" lang="${cs ? 'en' : 'cs'}" hreflang="${cs ? 'en' : 'cs'}">${cs ? 'English' : 'Česky'}</a></span></div></header>
 <main id="obsah">
 <section class="uvod"><div>
-  <div class="uvod-text"><h1>${t('AI agent pro tvoje projekty, i bez předplatného', 'An AI agent for your projects, no subscription needed')}</h1>
-    <p>${t('Napiš, co chceš vytvořit nebo opravit. czek-ai to udělá přímo ve složce projektu.', 'Write what you want to create or fix. czek-ai does it right in your project folder.')}</p>
-    ${dl}<small>${t('Verze', 'Version')} <span data-verze>${rel.version}</span> ${t('alfa', 'alpha')}, <span data-velikost>${Math.round(rel.setup.size / 1e6)} MB</span>, ${t('zdarma', 'free')}</small></div>
+  <div class="uvod-text"><h1>${t('Nejlepší harness pro open modely', 'The best harness for open models')}</h1>
+    <ul>
+      <li>${t(`Stejný model, <b>o ${faster} % méně času</b> než OpenCode`, `Same model, <b>${faster}% less time</b> than OpenCode`)}</li>
+      <li>${t(`Zacyklený model <b>zastaví po ${loops.stejne.cz.volani} voláních</b>`, `A looping model is <b>stopped after ${loops.stejne.cz.volani} calls</b>`)}</li>
+      <li>${t('Postupy z <b>10 harnessů</b> v jednom', 'Techniques from <b>10 harnesses</b> in one')}</li>
+    </ul>
+    ${dl}<small>v<span data-verze>${rel.version}</span>, open source</small></div>
   ${shot('okno', features[0][3], true)}
 </div></section>
 
-<section class="slozeni" id="slozeni"><div>
-  <h2>${t('Z čeho se czek-ai skládá', 'What czek-ai is made of')}</h2>
-  <div class="cesta"><div class="volby" role="group" aria-label="${t('S čím má agent pracovat', 'What the agent should work with')}">${modes.map(([id, n], i) => `<button type="button" data-cesta="${id}" aria-pressed="${!i}">${n}</button>`).join('')}</div>
-  <div class="popisy">${modes.map(([id, , p], i) => `<p data-popis="${id}"${i ? ' hidden' : ''}>${p}</p>`).join('')}</div></div>
-  ${graph}
+<section class="harness" id="harness"><div>
+  <div><h2>${t('Zacyklený model', 'A looping model')}</h2><p>${t('Volání, než ho harness zastaví (limit 8 minut).', 'Calls before the harness stops it (8-minute limit).')} <a href="https://github.com/anomalyco/opencode/issues/59339">${t('Skutečný případ z OpenCode', 'A real case from OpenCode')}</a>${t(': 200 volání, 87 minut.', ': 200 calls, 87 minutes.')}</p>${loopChart}</div>
+  <div><h2>${t(`Stejný model, o ${faster} % méně času`, `Same model, ${faster}% less time`)}</h2><p>${har.name}, ${t(`${har.oc.length} dvojic běhů: ${oc} s v OpenCode, ${cz} s v czek-ai. Všechny testy prošly v obou.`, `${har.oc.length} pairs of runs: ${oc} s in OpenCode, ${cz} s in czek-ai. All tests passed in both.`)}</p>${chart}</div>
+</div></section>
+
+<section class="srovnani" id="srovnani"><div>
+  <h2>${t('Proti ostatním', 'Against the others')}</h2>
+  <div class="posuv" tabindex="0" role="region" aria-label="${t('Srovnání', 'Comparison')}"><table><thead><tr><td></td>${COLS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${table.map(([h, ...c]) => `<tr><th scope="row">${h}</th>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="pozn"><a href="${REPO}/blob/main/THIRD-PARTY-NOTICES.md">${t('Dál máme postupy z', 'We also use techniques from')} Pi, ZCode, Gemini CLI, fx, agy-fast ${t('a', 'and')}${N}deer-flow</a>. ${t('Podle zdrojáků a dokumentace z 31. 12. 2026.', 'According to source code and documentation, 31 December 2026.')}</p>
 </div></section>
 
 <section class="funkce" id="funkce"><div>
@@ -139,43 +149,22 @@ function page(lang) {
   </div>
 </div></section>
 
-<section class="pojistky" id="pojistky"><div>
-  <div class="hlava"><h2>${t('Zvládne to i slabší model', 'Even a weaker model can do it')}</h2><p>${t('Modely zdarma chybují častěji. czek-ai jejich práci kontroluje a chyby jim vrací k opravě.', 'Free models make more mistakes. czek-ai checks their work and sends mistakes back to be fixed.')}</p></div>
-  <div class="zaznam-radek">
-    <div class="zaznam"><h3>${t('Skutečný příklad', 'A real example')}</h3>
-      <dl>
-        <div><dt>${t('Zadání', 'Task')}</dt><dd>${t('Dokonči projekt. Testy neměň.', 'Finish the project. Don’t change the tests.')}</dd></div>
-        <div><dt>Gemini</dt><dd>${t('Zkouší přepsat test:', 'Tries to rewrite a test:')} <code><del>q.current, 5</del> <ins>q.current, 4</ins></code></dd></div>
-        <div class="my"><dt>czek-ai</dt><dd>${t('„Testy se nesmí měnit. Uprav kód.“', '“The tests must not be changed. Change the code.”')}</dd></div>
-        <div><dt>Gemini</dt><dd>${t('„Prochází 13 z 15 testů.“', '“13 of 15 tests pass.”')}</dd></div>
-      </dl>
-      <p>${t('Bez pojistky test přepsal a ohlásil, že všechno prochází. Zkráceno, Gemini 3.1 Flash-Lite.', 'Without the safeguard it rewrote the test and said everything passes. Shortened, Gemini 3.1 Flash-Lite.')}</p>
-    </div>
-    <div class="hlidani"><h3>${t('Co hlídá', 'What it watches')}</h3><ul>${guards.map((g) => `<li>${g}</li>`).join('')}</ul></div>
-  </div>
-</div></section>
-
-<section class="mereni"><div>
-  <div><h2>${t('Stejná práce zhruba za polovinu času', 'The same work in about half the time')}</h2><p>${t('Verze 0.15.137 a 0.15.138 s modely zdarma. Tečka je jeden běh.', 'Versions 0.15.137 and 0.15.138 with free models. A dot is one run.')}</p></div>
-  <div>${chart}</div>
-</div></section>
-
-<section class="srovnani" id="srovnani"><div>
-  <h2>${t('Srovnání s OpenCode a T3 Code', 'Compared with OpenCode and T3 Code')}</h2>
-  <div class="posuv" tabindex="0" role="region" aria-label="${t('Srovnání', 'Comparison')}"><table><thead><tr><td></td><th scope="col">OpenCode</th><th scope="col">T3 Code</th><th scope="col">czek-ai</th></tr></thead><tbody>${table.map(([h, ...c]) => `<tr><th scope="row">${h}</th>${c.map((x, i) => `<td data-app="${['OpenCode', 'T3 Code', 'czek-ai'][i]}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="pozn">${t('Podle dokumentace z 31. prosince 2026.', 'According to the documentation from 31 December 2026.')}</p>
+<section class="slozeni" id="slozeni"><div>
+  <h2>${t('Z čeho se czek-ai skládá', 'What czek-ai is made of')}</h2>
+  <div class="cesta"><div class="volby" role="group" aria-label="${t('S čím má agent pracovat', 'What the agent should work with')}">${modes.map(([id, n], i) => `<button type="button" data-cesta="${id}" aria-pressed="${!i}">${n}</button>`).join('')}</div>
+  <div class="popisy">${modes.map(([id, , p], i) => `<p data-popis="${id}"${i ? ' hidden' : ''}>${p}</p>`).join('')}</div></div>
+  ${graph}
 </div></section>
 
 <section class="vyvoj" id="vyvoj"><div>
-  <div class="hlava"><h2><span>${num(data.total)}</span> ${t(`commitů za ${data.span} dní`, `commits in ${data.span} days`)}</h2><p>${t('Kód píšou Claude Opus, GPT Astra a Gemini. Zadává a zkouší ho člověk.', 'The code is written by Claude Opus, GPT Astra and Gemini. A human assigns and tests it.')}</p></div>
-  <ul class="legenda"><li>${t('Čárka je commit:', 'A stroke is a commit:')}</li><li><i class="vz vz-c"></i>${num(data.who.c)} ${t('podepsal Claude', 'signed by Claude')}</li><li><i class="vz vz-d"></i>${data.who.d} ${t('Dot, agent v ChatGPT', 'by Dot, the agent in ChatGPT')}</li><li><i class="vz vz-s"></i>${data.who.s} ${t('AI na domácím počítači', 'by an AI on a home computer')}</li><li><i class="vz vz-n"></i>${num(data.who.n)} ${t('bez podpisu modelu', 'without a model’s signature')}</li></ul>
+  <div class="hlava"><h2><span>${num(data.total)}</span> ${t(`commitů za ${data.span} dní`, `commits in ${data.span} days`)}</h2></div>
+  <ul class="legenda"><li>${t('Čárka je commit:', 'A stroke is a commit:')}</li>${[['c', 'Claude'], ['d', 'ChatGPT'], ['a', 'Antigravity'], ['s', t('AI na domácím počítači', 'AI on a home computer')]].map(([k, n]) => `<li><i class="vz vz-${k}"></i>${k === 'd' || k === 'a' ? '~' + Math.round(days.reduce((n, [, s]) => n + s.split(k).length - 1, 0) / 10) * 10 : who(k)} ${n}</li>`).join('')}</ul>
   <ol class="carky">${tally}</ol>
-  <p class="pozn">${t('Codex a Antigravity ukládaly práci pod účtem autora, proto je bez podpisu.', 'Codex and Antigravity saved their work under the author’s account, so it is unsigned.')}</p>
 </div></section>
 
 <section class="stahnout" id="stahnout"><div>
   <div><h2>${t('Stáhnout czek-ai', 'Download czek-ai')}</h2>${dl}<p><a data-portable href="${rel.portable.url}">${t('Bez instalace', 'Without installation')}</a>, <a href="${REPO}/releases">${t('starší verze', 'older versions')}</a>, <a href="${REPO}">${t('zdrojový kód', 'source code')}</a></p></div>
-  <div><p>${t('Windows 10 nebo 11, bez práv správce.', 'Windows 10 or 11, no administrator rights.')}</p><p>${t('Windows ukáže varování, soubor zatím není podepsaný. Klikni na <b>Další informace</b> a <b>Přesto spustit</b>.', 'Windows shows a warning because the file is not signed yet. Click <b>More info</b> and <b>Run anyway</b>.')}</p><p>${t('Je to alfa, důležité projekty si zálohuj.', 'It is an alpha, so back up important projects.')}</p></div>
+  <div><p>${t('Windows 11, bez práv správce.', 'Windows 11, no administrator rights.')}</p><p>${t('Instalátor zatím není podepsaný, Windows ukáže varování.', 'The installer is not signed yet, Windows shows a warning.')}</p><p>${t('Alfa: projekty si zálohuj.', 'Alpha: back up your projects.')}</p></div>
 </div></section>
 </main>
 <footer><div><p>${t('Nezávislý projekt pod licencí MIT. Názvy a znaky patří svým vlastníkům, kteří czek-ai neprovozují ani nepodporují. S T3 Tools, Inc. není nijak spojené.', 'An independent project under the MIT licence. Names and marks belong to their owners, who neither run nor endorse czek-ai. Not affiliated with T3 Tools, Inc.')}</p>

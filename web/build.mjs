@@ -72,8 +72,8 @@ function page(lang) {
   const day = (d) => (cs ? `${Number(d.slice(8))}. ${Number(d.slice(5, 7))}.` : new Date(d + 'T12:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
   // Codex a Antigravity commitovaly pod účtem autora, bez podpisu. Autor (31. 12. 2026) je rozdělil napůl: střídavě d a a.
   let odd = 0; const days = data.days.map(([d, s]) => [d, s.replace(/n/g, () => (odd++ % 2 ? 'a' : 'd'))]), who = (k) => num(days.reduce((n, [, s]) => n + s.split(k).length - 1, 0));
-  // nejvýš 45 čárek na řádek, delší dny se rozdělí na stejně dlouhé řádky po celých pěticích
-  const tally = days.map(([d, s]) => { const rows = [], per = s.length <= 45 ? 45 : Math.ceil(s.length / Math.ceil(s.length / 45) / 5) * 5; for (let i = 0; i < s.length; i += per) rows.push(strokes(s.slice(i, i + per))); return `<li><time datetime="${d}">${day(d)}</time><div>${rows.map(({ by, w }) => `<svg viewBox="0 0 ${w} 24" width="${Math.round(w * 0.68)}" height="16" aria-hidden="true">${Object.entries(by).map(([k, p]) => `<path class="car car-${k}" d="${p}"/>`).join('')}</svg>`).join('')}</div><b>${s.length}</b></li>`; }).join('');
+  // nejvýš 60 čárek na řádek, delší dny se rozdělí na stejně dlouhé řádky po celých pěticích
+  const tally = days.map(([d, s]) => { const rows = [], per = s.length <= 60 ? 60 : Math.ceil(s.length / Math.ceil(s.length / 60) / 5) * 5; for (let i = 0; i < s.length; i += per) rows.push(strokes(s.slice(i, i + per))); return `<li><time datetime="${d}">${day(d)}</time><div>${rows.map(({ by, w }) => `<svg viewBox="0 0 ${w} 24" width="${Math.round(w * 0.51)}" height="12" aria-hidden="true">${Object.entries(by).map(([k, p]) => `<path class="car car-${k}" d="${p}"/>`).join('')}</svg>`).join('')}</div><b>${s.length}</b></li>`; }).join('');
 
   const features = [
     ['okno', t('Výsledek vedle chatu', 'The result next to the chat'), t('Prvek ze stránky pošleš klikem do chatu.', 'Click an element to send it to the chat.'), t('czek-ai s otevřeným prohlížečem: vlevo zadání a odpověď agenta, vpravo web kavárny', 'czek-ai with the browser open: the task and the answer on the left, the cafe website on the right')],
@@ -158,7 +158,7 @@ function page(lang) {
 
 <section class="vyvoj" id="vyvoj"><div>
   <div class="hlava"><h2><span>${num(data.total)}</span> ${t(`commitů za ${data.span} dní`, `commits in ${data.span} days`)}</h2></div>
-  <ul class="legenda"><li>${t('Čárka je commit:', 'A stroke is a commit:')}</li>${[['c', 'Claude'], ['d', 'ChatGPT'], ['a', 'Antigravity'], ['s', t('AI na domácím počítači', 'AI on a home computer')]].map(([k, n]) => `<li><i class="vz vz-${k}"></i>${k === 'd' || k === 'a' ? '~' + Math.round(days.reduce((n, [, s]) => n + s.split(k).length - 1, 0) / 10) * 10 : who(k)} ${n}</li>`).join('')}</ul>
+  <ul class="legenda"><li>${t('Čárka je commit:', 'A stroke is a commit:')}</li>${[['c', 'Claude'], ['d', 'ChatGPT'], ['a', 'Antigravity'], ['s', t('lokální Qwen', 'local Qwen')]].map(([k, n]) => `<li><i class="vz vz-${k}"></i>${k === 'd' || k === 'a' ? '~' + Math.round(days.reduce((n, [, s]) => n + s.split(k).length - 1, 0) / 10) * 10 : who(k)} ${n}</li>`).join('')}</ul>
   <ol class="carky">${tally}</ol>
 </div></section>
 

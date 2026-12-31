@@ -36,7 +36,7 @@ import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
 import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
-import { reviewDue, reviewText, specFiles, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
+import { onlyTests, reviewDue, reviewText, specFiles, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
 import { contractGaps, contractText } from './contract.mjs';
 import { isAction, isRisky } from './ask.mjs';
 import { isCode, testRun } from './testrun.mjs';
@@ -363,9 +363,11 @@ export const CzekGuard = async (ctx, options) => {
     const request = webTurn.get(id)?.text || userSaid.get(id) || '';
     let info = null; try { const s = await ctx?.client?.session?.get({ path: { id } }); info = s?.data ?? s; } catch {}
     if (!request || info?.parentID || askOf.get(id) !== ask || (ask.reviewed && !reviewDue(ask))) return false; // mezitím přišla nová zpráva
+    const dir = info?.directory || ctx?.directory, files = specFiles(request, dir), gaps = contractGaps(request, dir, files), rules = dir ? projectRules(dir) : null, missed = untouched(dir, rules, webTurn.get(id)?.at ?? 0);
+    if (ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
     if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const dir = info?.directory || ctx?.directory, files = specFiles(request, dir), gaps = contractGaps(request, dir, files), rules = dir ? projectRules(dir) : null, missed = untouched(dir, rules, webTurn.get(id)?.at ?? 0), text = reviewText({ request, files, see, test: ask.test, unproven: ask.unproven, gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    const text = reviewText({ request, files, see, test: ask.test, unproven: ask.unproven, gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
     glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);

@@ -27,3 +27,12 @@ for (const t of ['Dokonči tenhle projekt podle README.md, ať projdou všechny 
 for (const t of ['napiš testy', 'změň barvu tlačítka', 'proč testy neprošly?']) assert.equal(wantsTests(t), false, t);
 { const a = { action: true, wrote: true, writes: new Set(['1']), calls: new Set(['1']) }; assert.equal(reviewDue(a), false); assert.equal(reviewDue({ ...a, unproven: true }), true, 'malá práce s neověřeným tvrzením'); assert.equal(reviewDue({ ...a, unproven: true, reviewed: { writes: 1 } }), false, 'po kontrole nic nezměnil'); assert.equal(reviewDue({ ...a, unproven: true, reviewed: { writes: 0 } }), true); assert.equal(reviewDue({ ...a, unproven: true, reviewed: { writes: 0 }, again: true }), false, 'nejvýš dvakrát'); assert.match(reviewText({ request: 'x', unproven: true }), /have not been run since your last change/); }
 console.log('guard-review OK');
+
+// zadání, které celé dokazují prošlé testy, kontrolu nepotřebuje; nic nového, dokument ani seznam bodů ale prošlé testy nedokážou
+{
+  const { onlyTests, reviewText } = await import('../src/guard/review.mjs');
+  for (const t of ['Testy padají (npm test). Najdi chyby v src a oprav je, testy neměň.', 'oprav testy', 'tests are failing, fix them', 'npm test selhává na 3 místech, sprav to']) assert.ok(onlyTests(t), t);
+  for (const t of ['Dokonči tenhle projekt podle README.md, ať projdou všechny testy.', 'udělej issue docs/ISSUE-42.md a ať projdou testy', 'přidej tlačítko a oprav testy', 'testy padají, oprav:\n- filtr\n- řazení', 'napiš testy', 'oprav menu']) assert.ok(!onlyTests(t), t);
+  assert.match(reviewText({ request: 'x', test: { state: 'ok', what: 'npm test', n: 8 } }), /3\. `npm test` already passed after your last change \(8 tests\): do not run it again/);
+  assert.match(reviewText({ request: 'x' }), /3\. After your last change run the real thing/);
+}

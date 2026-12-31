@@ -18,6 +18,11 @@ export const claimsTests = (text) => String(text || '').split(/(?<=[.!?])\s+|\n/
 /** Chce zadání, aby testy prošly? */
 export const wantsTests = (text) => /(?:^|\s)(?:a[tť]|aby|dokud|until|so that|make)\s[^.!?\n]{0,60}\btest[^.!?\n]{0,30}(?:pro(?:jd|[sš]l|ch[aá]z)|pass|green)|(?:^|\s)(?:a[tť]|aby)\s+pro(?:jd|[sš]l|ch[aá]z)[^.!?\n]{0,50}\btest|\btests? (?:must |should |have to )?pass\b/iu.test(String(text || ''));
 
+// „Testy padají, najdi chyby a oprav je“: celé zadání dokazují prošlé testy, kontrola by v něm neměla co hledat (31. 12. 2026: po
+// ní Nemotron jen třikrát pustil tytéž testy). Něco nového, dokument nebo seznam bodů už dokazovat umí jen kontrola.
+const FIX_TESTS = /\btest[^.!?\n]{0,60}(?:pad[aá]|selh[aá]v|neproch|nefung|fail|broken)|(?:oprav|sprav|fix|repair)[^.!?\n]{0,40}\btest/iu, MORE = /p[řr]idej|dopl[nň]|dokon[čc]|napi[šs]|vytvo[řr]|ud[ěe]lej|implement|zm[ěe][nň]|p[řr]epi[šs]|\b(?:add|create|write|build|finish|change|rename|refactor|update)\b|podle|according|\.(?:md|txt|pdf|docx)\b|\bissue\b|\n\s*(?:[-*•]|\d+[.)])\s/iu;
+export const onlyTests = (text) => { const t = String(text || '').trim(); return t.length <= 400 && FIX_TESTS.test(t) && !MORE.test(t); };
+
 /** gaveUp = model po 7 marných úpravách téže chyby dostal pokyn přestat a přiznal to: nic dalšího se neposílá. */
 /** Má se po skončení práce poslat kontrola? ask = stav zadání z index.mjs (action, wrote, calls, writes, reviewed). */
 export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
@@ -69,7 +74,7 @@ export function reviewText({ request = '', files = [], see = '', test = null, ga
     rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : '',
     '1. Go through every single requirement, also limits, exact texts and names, formats, edge cases and "do not" rules. For each one find the code or the output that proves it. Something you only assume is not done.',
     '2. Do what is missing or wrong. Leave alone what already works: no refactoring, no extra features. Look at your own changes too: put back anything nobody asked for (renamed labels or columns, other formats of values, restyled parts).',
-    see ? `3. ${see}` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result.',
+    see ? `3. ${see}` : test?.state === 'ok' ? `3. \`${test.what}\` already passed after your last change${test.n ? ` (${test.n} tests)` : ''}: do not run it again unless you change something now.` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result.',
     `Then finish with the message for the user: what is done, how you checked it, and plainly what is not done or not checked. ${finalForm(t)} If all of this is already proven by output you saw after your last change, change nothing and just write that message.`,
   ].filter(Boolean).join('\n');
 }

@@ -1516,6 +1516,8 @@ class OmniRoute {
     let skipped = 0;
     // Ve třídě (30 instalací na jedné IP) by kontroly samy vyčerpaly sdílený limit poskytovatelů bez klíče (26. 11.: až 7
     // dotazů na Kilo za kolo × 30 = víc než 200/h). Proto nejvýš PROBE_SHARED_MAX na takového poskytovatele za kolo.
+    // malý denní příděl nebo skoro vyčerpaný limit → na pozadí mu dotazy nebrat (src/idleChecks.js, spare)
+    const saved = (x) => { try { return !force && !!this.probeSpare?.(`${x.provider}/${x.id}`); } catch { return false; } };
     const sharedUsed = new Map();
     const sharedFull = (x) => IP_SHARED.has(x.provider) && (sharedUsed.get(x.provider) || 0) >= PROBE_SHARED_MAX;
     const takeShared = (x) => { if (IP_SHARED.has(x.provider)) sharedUsed.set(x.provider, (sharedUsed.get(x.provider) || 0) + 1); };
@@ -1527,7 +1529,7 @@ class OmniRoute {
     const isCustomProv = (p) => !!(this.customProviders && this.customProviders.has(p));
     for (const name of combos) {
       for (const x of this.baseLists.get(name) || []) {
-        if (x.provider === 'opencode' || isCustomProv(x.provider) || limitRetry >= LIMIT_PROBE_MAX || refs.has(x.ref) || this.isPaused(x) || sharedFull(x)) continue;
+        if (x.provider === 'opencode' || isCustomProv(x.provider) || limitRetry >= LIMIT_PROBE_MAX || refs.has(x.ref) || this.isPaused(x) || sharedFull(x) || saved(x)) continue;
         const mk = this.matchKey(`${x.provider}/${x.id}`);
         const at = this.limitedAt?.get(mk);
         if (!this.limited?.has(mk) || !at || nowGate - at < LIMIT_REPROBE_MS) continue;
@@ -1538,7 +1540,7 @@ class OmniRoute {
       const base = this.baseLists.get(name);
       if (!base?.length) continue;
       for (const x of this.arrange(base).filter((y) => y.provider !== 'opencode' && !isCustomProv(y.provider) && !this.isPaused(y)).slice(0, k)) {
-        if (refs.has(x.ref) || sharedFull(x)) continue;
+        if (refs.has(x.ref) || sharedFull(x) || saved(x)) continue;
         const kk = `${x.provider}/${x.id}`;
         if (freshMs > 0) {
           const alt = this.matchKey(kk);

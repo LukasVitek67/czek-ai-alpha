@@ -58,7 +58,7 @@ function createAgents(o) {
       const [s, v] = await Promise.all([a.status(bin), a.login ? version(bin) : '']), saved = S()[a.id]; s.version = v;
       let models = s.models; delete s.models;
       if (s.state === 'in' && !models && (force || !saved?.models?.length || (v && saved.version !== v) || !(Date.now() - (saved.at || 0) < 12 * 3600000))) models = await a.models(bin, path.dirname(o.file()), v).catch(() => null);
-      if (models?.length) { const on = !!S()[a.id]?.on, changed = JSON.stringify(models) !== JSON.stringify(S()[a.id]?.models); S()[a.id] = { ...S()[a.id], models, version: v, at: Date.now() }; o.save(); if (changed && on) o.changed?.(); }
+      if (models?.length) { const on = !!S()[a.id]?.on, had = new Set((S()[a.id]?.models || []).map((x) => x.id)), changed = JSON.stringify(models) !== JSON.stringify(S()[a.id]?.models); S()[a.id] = { ...S()[a.id], models, version: v, at: Date.now() }; o.save(); if (changed && on) o.changed?.({ name: a.name, added: models.filter((x) => !had.has(x.id)).length }); }
       return s;
     })().catch((e) => ({ state: 'error', why: e.message })).then((s) => { const r = { ...s, limits: s.limits?.length ? s.limits : was?.limits || [], at: Date.now() }; info.set(a.id, r); return r; });
     info.set(a.id, { ...(was || { limits: [] }), busy: work }); return work;

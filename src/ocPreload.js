@@ -350,7 +350,7 @@ function initActive() {
       const now = el('span'); now.dataset.czekNow = '';
       pill.append(toggle, now);
     }
-    toggle.textContent = PREFS.lang==='cs' ? (a.bypass ? 'Povolovat vše' : 'Ptát se na oprávnění') : (a.bypass ? 'Allow everything' : 'Ask permissions');
+    toggle.textContent = PREFS.lang==='cs' ? (a.bypass ? 'Povolovat vše' : 'Ptát se na oprávnění') : (a.bypass ? 'Allow everything' : 'Ask for permission');
     toggle.setAttribute('aria-pressed', String(!!a.bypass));
     toggle.nextElementSibling.replaceChildren(...parts);
     paintedSession = sid;

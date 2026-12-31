@@ -9,7 +9,9 @@ const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const cdp = require('./app-cdp');
-const CDP = Number(process.env.OMNISTART_CDP_PORT) || 9355;
+const CDP = Number(process.env.OMNISTART_CDP_PORT) || require('./app-replica').ownPort(39300);
+// IDLE=1 = uživatel, který modely zdarma 3 dny nepoužil: po startu žádná kontrola modelů ani klíčů, spustí se až s prvním krokem (src/idleChecks.js)
+const IDLE = process.env.IDLE === '1';
 
 const root = path.join(__dirname, '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,9 +22,9 @@ let keys = {};
 try { keys = require(process.env.CZEK_TEST_KEYS ? path.resolve(process.env.CZEK_TEST_KEYS) : '../private/keys.json').providers || {}; } catch {}
 // klíče jen pro start (bez nich nejsou tierlisty a kontrola zdraví nemá co kontrolovat); nikde se nevypisují
 const providers = Object.fromEntries(Object.entries(keys).map(([id, k]) => [id, { enabled: true, key: k }]));
-fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'omniroute', lang: 'cs', providers, wizardDone: true }));
+fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'omniroute', lang: 'cs', providers, wizardDone: true, ...(IDLE ? { checks: { usedAt: Date.now() - 72 * 3600e3 } } : {}) }));
 const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
-  ZDARMA_OC_PORT: String(Number(process.env.OMNISTART_OC_PORT) || 4437), ZDARMA_HIDDEN: '1',
+  ZDARMA_OC_PORT: String(Number(process.env.OMNISTART_OC_PORT) || require('./app-replica').ownPort(44100)), ZDARMA_HIDDEN: '1',
   // okno nastavení (skryté) kvůli zkoušce appky z průvodce klíči přes hlavní cestu (OmniRoute + závod)
   ZDARMA_DEBUG_OPEN: 'settings' };
 delete env.OPENCODE_CONFIG_DIR;
@@ -36,14 +38,15 @@ delete env.OPENCODE_CONFIG_DIR;
       await wait(1000);
       const f = logFile(); if (!f) continue;
       log = fs.readFileSync(f, 'utf8');
-      probed = /kontrola zdraví: (\d+) modelů z čela tierů/.exec(log);
+      probed = (IDLE ? /nepoužívaly → kontrola zdraví až s prvním krokem/ : /kontrola zdraví: (\d+) modelů z čela tierů/).exec(log);
     }
     // „400 i po druhém pokusu“ = diagnostika s tělem odpovědi modelu (0.15.41), ne chyba main.js
     const errs = log.split('\n').filter((l) => !/400 i po druhém pokusu/.test(l)).filter((l) => /ReferenceError|TypeError|nezachycen|is not defined|kontrola zdraví: .*(Error|selhal)|\[omniroute\] (sync|rebalance): .*(Error|chyba|selhal|failed)/i.test(l));
     console.log('kontrola zdraví:', probed ? probed[0] : 'nenalezeno', '| chyby:', errs.length);
     for (const e of errs.slice(0, 5)) console.log('  ', e.replace(/(sk-or-v1-|nvapi-|gsk_|AIza|hf_|ghp_)[A-Za-z0-9_-]+/g, '$1***').slice(0, 200));
     assert.ok(probed, 'health check of tier heads ran after OmniRoute start');
-    assert.ok(Number(probed[1]) > 0, 'health check probed > 0 models (tier lists were built)');
+    if (IDLE) { await wait(140000); log = fs.readFileSync(logFile(), 'utf8'); assert.ok(!/kontrola zdraví: \d+ modelů z čela/.test(log), 'bez práce žádná kontrola modelů (ani 2 min po startu)'); }
+    else assert.ok(Number(probed[1]) > 0, 'health check probed > 0 models (tier lists were built)');
     assert.deepStrictEqual(errs, [], 'no errors from main.js during OmniRoute start');
     // zkouška appky z průvodce klíči: dotaz jde OmniRoute + závodem na combo tieru Max (stejně jako agent)
     let sm = null;
@@ -58,6 +61,7 @@ delete env.OPENCODE_CONFIG_DIR;
       out = await cdp.evaluate(CDP, 'index.html', `(() => { const o = document.querySelector('#wizSmokeOut'); return o && /ok|bad/.test(o.className) ? { cls: o.className, text: o.textContent } : null; })()`).catch(() => null);
     }
     console.log('zkouška appky (OmniRoute + závod):', JSON.stringify(out));
+    if (IDLE) { let after = null; for (let i = 0; i < 60 && !after; i++) { await wait(1000); after = /kontrola zdraví: (\d+) modelů z čela tierů/.exec(fs.readFileSync(logFile(), 'utf8')); } assert.ok(after, 'první krok kontrolu spustí'); console.log('s prvním krokem:', after[0]); console.log('app-omni-start OK (bez práce 0 kontrol)'); return; }
     assert.ok(out && /ok/.test(out.cls), 'smoke test through OmniRoute + race answered');
     const via = /\[průvodce\] zkouška appky: (\S+)/.exec(fs.readFileSync(logFile(), 'utf8'));
     assert.strictEqual(via && via[1], 'omniroute', 'smoke went through OmniRoute (not the fallback proxy)');

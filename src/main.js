@@ -631,6 +631,12 @@ function claudeRulesFlag() {
 }
 let quotas = null;
 const quotaBook = () => (quotas ||= require('./quota').createQuota({ file: path.join(DATA(), 'quota.json') }));
+const idle = require('./idleChecks');
+let idleBook = null;
+const idleChecks = () => (idleBook ||= idle.createIdleChecks({ store: (settings.checks ||= {}), save: () => saveSettings() }));
+const probeRound = () => { idleChecks().probed(); return omni.probeHeads(); };
+/** Skutečný krok přes modely zdarma; po delší pauze se na pozadí zkontroluje čelo tierů. */
+const modelsUsed = () => { if (idleChecks().used() && omni?.ready) probeRound().then(() => omni?.syncCooldowns()).then(() => runRebalance()).catch((e) => logLine('[omniroute] kontrola zdraví:', e.message)); };
 async function startRace() {
   claudeRulesFlag();
   if (raceUrl) return raceUrl;
@@ -663,7 +669,7 @@ async function startRace() {
     quota: quotaBook(), // kolik komu dnes zbývá (src/quota.js)
     keyedCount: () => WIZARD.keyed(settings), // hláška při vyčerpaném limitu: s klíči / bez klíčů
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
-    onCall: (rec) => { chatModels.record(rec); try { tierLog().record(rec); tierLog().pace(rec); quotaBook().step(rec); } catch { /* jen přehled */ } if (callLog) callLog.record(rec); },
+    onCall: (rec) => { modelsUsed(); chatModels.record(rec); try { tierLog().record(rec); tierLog().pace(rec); quotaBook().step(rec); } catch { /* jen přehled */ } if (callLog) callLog.record(rec); },
     vision: (images, prompt) => visionDescribe(images, prompt),
     brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
     rea: settings.rea === false ? null : reaManager(),
@@ -714,10 +720,11 @@ let earlyOpened = false, earlyGo = () => {};
 const earlyStart = new Promise((resolve) => { earlyGo = () => { if (!earlyOpened && splashState.early) { earlyOpened = true; logLine('[start] Začít hned: okno se otevírá, OmniRoute se dodělá na pozadí'); resolve(true); } }; });
 ipcMain.on('splash:early', () => earlyGo());
 
+/** Je v poli zprávy něco rozepsaného? */
+const windowDraft = () => (ocWin && !ocWin.isDestroyed() ? ocWin.webContents.executeJavaScript(`!!(document.querySelector('[data-component="prompt-input"]')?.innerText || '').trim()`).catch(() => false) : false);
 /** Po „Začít hned“ je OmniRoute připravený → přepnout, až agent nepracuje a v poli není nic rozepsaného. */
 async function switchToOmni() {
-  const draft = () => (ocWin && !ocWin.isDestroyed() ? ocWin.webContents.executeJavaScript(`!!(document.querySelector('[data-component="prompt-input"]')?.innerText || '').trim()`).catch(() => false) : false);
-  while (!quitting && omni?.ready && (openingOpencode || await ocWorking() || await draft())) await new Promise((r) => setTimeout(r, Number(process.env.CZEK_RESTART_POLL_MS) || 4000));
+  while (!quitting && omni?.ready && (openingOpencode || await ocWorking() || await windowDraft())) await new Promise((r) => setTimeout(r, Number(process.env.CZEK_RESTART_POLL_MS) || 4000));
   if (quitting || !omni?.ready) return;
   await waitOmniCatalog();
   await syncOpencodeConfig({ fresh: true });
@@ -772,6 +779,7 @@ async function startOmni() {
       await eng.start();
       lastOmniPort = eng.port;
       omni = eng;
+      omni.probeSpare = (ref) => idle.spare(quotaBook().left(ref));
       omni.voice = (ref) => raceProxy?.voice(ref) || null; // výběr kandidátů ví, kdo v závodě mlčí
       await startRace();
       omniStartRetries = 0;
@@ -781,7 +789,7 @@ async function startOmni() {
       omniSync()
         .then(() => runRebalance())
         .then(() => { if (omniWarming) { omniWarming = false; watchInstances('omni-ready').catch(() => {}); } })
-        .then(() => omni.probeHeads())
+        .then(() => { if (idleChecks().boot()) return probeRound(); logLine('[omniroute] modely zdarma se poslední 2 dny nepoužívaly → kontrola zdraví až s prvním krokem'); })
         .then(() => omni.syncCooldowns())
         .then(() => runRebalance())
         .catch((e) => logLine('[omniroute] sync/kontrola zdraví na pozadí selhala:', e.message));
@@ -789,8 +797,8 @@ async function startOmni() {
       // znovu; nový mrtvý model v čele se najde dřív než v kroku agenta
       clearInterval(omniProbeTimer);
       omniProbeTimer = setInterval(() => {
-        if (!omni?.ready) return;
-        omni.probeHeads().then(() => omni.syncCooldowns()).then(() => runRebalance()).catch((e) => logLine('[omniroute] kontrola zdraví:', e.message));
+        if (!omni?.ready || !idleChecks().round()) return; // nikdo s modely zdarma nepracuje → neubírat z jejich limitů
+        probeRound().then(() => omni.syncCooldowns()).then(() => runRebalance()).catch((e) => logLine('[omniroute] kontrola zdraví:', e.message));
       }, 30 * 60 * 1000);
       clearInterval(omniRebalanceTimer);
       omniRebalanceTimer = setInterval(() => runRebalance(), 2 * 60 * 1000);
@@ -1658,10 +1666,19 @@ async function programTerminal(req) {
   nextPty = { spec, until: Date.now() + 20000 }; return { ok: true, resumed: spec.resumed };
 }
 const planTracker = new (require('./planTracker').PlanTracker)(require('./guard/task-kind.cjs').internal); // seznam úkolů nad polem zprávy
+const quietRestart = require('./quietRestart').createQuietRestart({
+  log: (...a) => logLine(...a), need: Number(process.env.CZEK_QUIET_MS) || 60000, restart: () => (ocServer.child && !quitting ? restartOpencode() : null),
+  calm: async () => !!ocWin && !ocWin.isDestroyed() && !ocWin.isFocused() && !panelOpen && !openingOpencode && !(await ocWorking()) && !(await windowDraft()),
+});
 const agents = require('./agents').createAgents({
   local: localAgents.adapter,
   settings: () => settings, save: () => saveSettings(), file: () => path.join(app.getPath('userData'), 'agents.json'), lang: () => I18N.lang, log: (...a) => logLine(...a),
-  changed: () => { refreshOpencodeModels(true).catch((e) => logLine('[programy] obnova modelů', e.message)); }, // restart okna až v klidu a po zavření nastavení
+  // found = seznam modelů se obnovil sám na pozadí; bez něj = přihlášení, zapnutí… (uživatel na výsledek čeká, restart hned v klidu a po zavření nastavení)
+  changed: (found) => {
+    const fail = (e) => logLine('[programy] obnova modelů', e.message);
+    if (!found) { refreshOpencodeModels(true).catch(fail); return; }
+    syncOpencodeConfig({ fresh: false }).then(() => { if (found.added && ocServer.child) quietRestart.ask(`${found.name}: nové modely (${found.added})`); }).catch(fail);
+  },
   openUrl: (u) => { if (!process.env.ZDARMA_HIDDEN) shell.openExternal(u); },
   plan: (sid, items) => planTracker.set(sid, items),
   show: (u) => showInPanel(u), // hotový artifact z claude.ai
@@ -1799,7 +1816,7 @@ function restartWhenIdle(ms = Number(process.env.CZEK_RESTART_POLL_MS) || 4000) 
 async function restartOpencode() {
   const w = ocWin;
   const old = w && !w.isDestroyed() ? new URL(w.webContents.getURL()) : null;
-  heldRestart = false; // tenhle restart použije i dřívější změny
+  heldRestart = false; quietRestart.done(); // tenhle restart použije i dřívější změny
   const up = ocServer.restart();
   require('./ocFetch').hold(up);
   await up;
@@ -3629,7 +3646,7 @@ function importOpencodeKeys() {
   } catch {}
 }
 
-// Služba kontroly klíčů: každých 30 min (a 2 min po startu) nechá OmniRoute ověřit každý uložený klíč
+// Služba kontroly klíčů: při práci s modely zdarma nejvýš každých 6 h (src/idleChecks.js) nechá OmniRoute ověřit každý uložený klíč
 // a spočítá využití za 24 h. Výsledek je v Nastavení u každého poskytovatele; neplatný klíč jde do logu.
 let keyHealth = { at: 0, items: [] };
 let keyHealthBusy = false;
@@ -3637,7 +3654,7 @@ async function runKeyHealth(test = true) {
   if (!omni?.ready || keyHealthBusy) return keyHealth;
   keyHealthBusy = true;
   try {
-    const items = await omni.keyHealth({ test });
+    const items = await omni.keyHealth({ test }); if (test) idleChecks().keysTested();
     keyHealth = { at: Date.now(), items };
     const bad = items.filter((i) => !i.ok);
     if (bad.length) logLine('[klíče] neplatné nebo odmítnuté:', bad.map((b) => b.provider + ' (' + (b.error || b.status) + ')').join(', '));
@@ -3645,8 +3662,8 @@ async function runKeyHealth(test = true) {
   } catch (e) { logLine('[klíče] kontrola selhala:', e.message); } finally { keyHealthBusy = false; }
   return keyHealth;
 }
-setTimeout(() => runKeyHealth(true), 2 * 60e3);
-setInterval(() => runKeyHealth(true), 30 * 60e3);
+setTimeout(() => runKeyHealth(idleChecks().keys()), 2 * 60e3);
+setInterval(() => { if (idleChecks().keys()) runKeyHealth(true); }, 30 * 60e3);
 // ---------------------------------------------------------------- klíče v soukromém repu (private/keys.json)
 const keysync = require('./keysync');
 // ---------------------------------------------------------------- klíče na více zařízeních (src/keyVault.js)

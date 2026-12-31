@@ -88,6 +88,10 @@ Každý program si vede vlastní seznam, czek-ai ho jen ukáže nad polem zpráv
 
 Krok programu je volání nástroje pluginu, takže ho OpenCode kreslilo jako „Voláno `codex`“ bez výstupu. `src/stepCards.js` (`patchSteps`, úprava rozhraní při načtení) ho podle `input.kind` přesměruje na vlastní karty OpenCode: `bash` příkaz s výstupem, `edit` úprava s rozdílem, `read` čtení, `web` stránka. Druh, příkaz a soubor posílá `shape()` v `src/agents/index.js`, rozdíl `src/agents/change.js` jako `metadata.filediff` (Claude z `old_string`/`new_string`, u `Write` proti souboru na disku; Codex z `changes[].diff`; Antigravity z `content` typu `diff`). Rozdíl nad 60 000 znaků a víc souborů v jednom kroku zůstanou bez rozdílu. Starší kroky bez druhu se kreslí postaru.
 
+## 3c. Obnova seznamu modelů
+
+30 s po startu a při novější verzi programu se seznam modelů načte znovu (`look` v `src/agents/index.js`). `changed` pak dostane `{ name, added }`: konfigurace se jen zapíše a okno se kvůli přidaným modelům restartuje, až v něm aspoň minutu nikdo není (`src/quietRestart.js`: okno bez fokusu, nic rozepsaného, agent nepracuje, nastavení zavřené). Po přihlášení nebo zapnutí (`changed` bez údaje) se restartuje hned v klidu. Dřív se okno 30 s po startu načetlo podruhé i uprostřed psaní. Test `test/app-quiet-start.js`.
+
 ## 4. Pasti
 
 - **Krok svítil jako „Failed“, i když program pracoval dál** (31. 12. 2026): spojení pluginu s appkou se přerušilo. Server teď používá spojení na jedno použití a plugin se na krok zeptá znovu; teprve po 8 s ticha appka program zastaví. Zastavení uživatelem hlásí plugin sám (`/stop`) a krok pak není chyba, ale „Stopped by the user.“.

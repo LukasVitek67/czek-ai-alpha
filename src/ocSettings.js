@@ -32,15 +32,14 @@ const TEXT = {
     webaiTry: 'Vyzkoušet',
     webaiSt: { ok: 'odpovídá', limit: 'denní limit – pauza do obnovení', 'stale-selectors': 'výběry zastaraly – změna vzhledu webu', 'login-required': 'vyžaduje přihlášení (panel Prohlížeč)', captcha: 'vyžaduje člověka (CAPTCHA)', timeout: 'timeout – odpověď nedopišla', error: 'chyba', 'blocked-secret': 'prompt zablokován před odesláním (obsahoval tajemství)' },
     desc: {
-      'menu.wizard': 'Jazyk, modely zdarma, předplatné, oprávnění, záloha a zkouška.', 'menu.keys': 'Vlastní poskytovatelé, sdílený kód klíčů a pokročilé volby.',
-      'menu.models': 'Tierlisty a pořadí modelů.', 'menu.omni': 'Přehled směrovače modelů v prohlížeči.', 'menu.reload': 'Znovu načte seznam modelů.',
-      'menu.skills': 'Dovednosti, které má agent k dispozici.',
-      'menu.bypass': 'Nové žádosti o oprávnění ve všech chatech se automaticky schválí. Výslovné zákazy zůstávají.',
-      'menu.caveman': 'Agent odpovídá úsporně a spotřebuje méně tokenů.', 'menu.claudeRules': 'Tvůj soubor .claude/CLAUDE.md jde s každým krokem agenta. Vypnutím ušetříš tokeny, pravidla projektu platí dál.', 'menu.presets': 'Výběr zaměření chatu (design, backend…).',
-      'menu.teacherDefault': 'Nové chaty začnou se zapnutými pravidly učitele.', 'menu.zen': 'Bezplatné modely vestavěné v OpenCode.',
-      'menu.race': 'Jeden krok jde na víc modelů najednou a vyhraje nejrychlejší.', 'menu.allSkills': 'Agent uvidí i tvoje skills z Claude Code.',
-      'menu.shareStats': 'Anonymní statistika modelů pro veřejný žebříček.', 'menu.fullLog': 'Zapisuje celé dotazy a odpovědi do logu.',
-      'menu.claudeLook': 'Vypnutím se vrátí původní vzhled OpenCode.', 'menu.classicLayout': 'Rozvržení s levým panelem.',
+      'menu.wizard': 'Jazyk, modely zdarma, předplatné, oprávnění, záloha a zkouška.', 'menu.keys': 'Vlastní poskytovatelé, sdílený kód klíčů a pokročilé volby.', 'menu.models': 'Tierlisty a pořadí modelů.',
+      'menu.omni': 'Přehled směrovače modelů v prohlížeči.', 'menu.reload': 'Znovu načte seznam modelů.', 'menu.skills': 'Dovednosti, které má agent k dispozici.',
+      'menu.bypass': 'Nové žádosti o oprávnění ve všech chatech se automaticky schválí. Výslovné zákazy zůstávají.', 'menu.caveman': 'Agent odpovídá úsporně a spotřebuje méně tokenů.', 'menu.claudeRules': 'Tvůj soubor .claude/CLAUDE.md jde s každým krokem agenta. Vypnutím ušetříš tokeny, pravidla projektu platí dál.',
+      'menu.presets': 'Na úvodní obrazovce vybereš zaměření (web, hra, oprava chyby…) a agent začne s hotovým postupem.', 'menu.teacherDefault': 'Nové chaty začnou se zapnutými pravidly učitele.', 'menu.zen': 'Bezplatné modely vestavěné v OpenCode.',
+      'menu.race': 'Vyšší šance na rychlou odpověď, ale víc spotřebovaných dotazů.', 'menu.allSkills': 'Agent uvidí i tvoje dovednosti z Claude Code. Každý krok pak stojí víc tokenů.', 'menu.shareStats': 'Jen které modely odpověděly a jak rychle. Žádné zprávy, soubory ani klíče.',
+      'menu.publicTier': 'Jak modely fungují ostatním.', 'menu.fullLog': 'Zapisuje celé dotazy a odpovědi do složky na tomto počítači. Pomůže najít chybu.', 'menu.openLogs': 'Soubory, které pošleš, když něco nefunguje.',
+      'menu.monitor': 'Co právě běží, které modely odpovídají a co selhalo.', 'menu.selfReport': 'Souhrn z posledních dní: jak dlouho se čekalo a proč.', 'menu.bench': 'Zjistí, které modely teď odpovídají. Ubere z denních limitů.',
+      'menu.design': 'Kreslicí plátno vedle chatu.', 'menu.claudeLook': 'Vypnutím se vrátí původní vzhled OpenCode.', 'menu.classicLayout': 'Rozvržení s levým panelem.',
     },
   },
   en: {
@@ -68,7 +67,16 @@ const TEXT = {
     webaiNoState: 'not verified yet (no request yet)',
     webaiLogin: 'Log in', webaiTry: 'Try',
     webaiSt: { ok: 'responding', limit: 'daily limit – paused until reset', 'stale-selectors': 'selectors outdated – site changed', 'login-required': 'login required (Browser panel)', captcha: 'needs a human (CAPTCHA)', timeout: 'timeout – no answer arrived', error: 'error', 'blocked-secret': 'prompt blocked before sending (contained a secret)' },
-    desc: { 'menu.bypass': 'Automatically approve new permission prompts in all chats. Explicit denials still apply.' },
+    desc: {
+      'menu.wizard': 'Language, free models, subscriptions, permissions, backup and a test.', 'menu.keys': 'Custom providers, the shared key code and advanced options.', 'menu.models': 'Tier lists and model order.',
+      'menu.omni': 'The model router overview in your browser.', 'menu.reload': 'Loads the model list again.', 'menu.skills': 'What the agent knows how to do.',
+      'menu.bypass': 'Automatically approve new permission prompts in all chats. Explicit denials still apply.', 'menu.caveman': 'The agent answers briefly and uses fewer tokens.', 'menu.claudeRules': 'Your .claude/CLAUDE.md goes with every step of the agent. Turning it off saves tokens; project rules still apply.',
+      'menu.presets': 'Pick a focus on the start screen (website, game, bug fix…) and the agent starts with a proven plan.', 'menu.teacherDefault': 'New chats start with the teacher’s rules on.', 'menu.zen': 'Free models built into OpenCode.',
+      'menu.race': 'Better odds of a quick answer, but it uses more requests.', 'menu.allSkills': 'The agent also sees your Claude Code skills. Every step then costs more tokens.', 'menu.shareStats': 'Only which models answered and how fast. No messages, files or keys.',
+      'menu.publicTier': 'How the models work for others.', 'menu.fullLog': 'Writes whole requests and answers to a folder on this computer. Helps to find a problem.', 'menu.openLogs': 'The files to send when something does not work.',
+      'menu.monitor': 'What is running, which models answer and what failed.', 'menu.selfReport': 'The last few days in short: how long you waited and why.', 'menu.bench': 'Finds out which models answer right now. Uses a little of the daily limits.',
+      'menu.design': 'A drawing canvas next to the chat.', 'menu.claudeLook': 'Turning it off brings back the original OpenCode look.', 'menu.classicLayout': 'The layout with a left panel.',
+    },
   },
 };
 
@@ -120,6 +128,7 @@ function page(T) {
     return r;
   };
   // položka nabídky okna: přepínač, nebo tlačítko
+  const verb = (key) => ({ 'menu.bench': tx('Check', 'Zkontrolovat'), 'menu.selfReport': tx('Create', 'Vytvořit'), 'menu.reloadPage': tx('Reload', 'Načíst') })[key]; // tlačítko říká, co udělá
   const menuRow = (key) => {
     const m = state.menu[key];
     if (!m) return null;
@@ -127,7 +136,7 @@ function page(T) {
     const label = m.label.replace(/…$|\.\.\.$/, '');
     return row(label, T.desc[key], m.type === 'checkbox'
       ? toggle(label, m.checked, () => act('menu', key))
-      : button(T.open, () => act('menu', key)));
+      : button(verb(key) || T.open, () => act('menu', key)));
   };
 
   // Zkouška klíče: výsledek se mění jen ve svém řádku, ať se nesmaže klíč rozepsaný u jiné služby
@@ -661,7 +670,7 @@ function page(T) {
       ...(state.projects.list.length ? state.projects.list.map((p) => row(p.name, p.dir + (p.status ? ' — ' + p.status : ''), button(T.backup, () => act('projectBackup', p.dir))))
         : [el('p', { 'data-lead': '' }, state.projects.loading ? T.loading : T.noProjects)]),
     ],
-    data: () => [detail(tx('Advanced','Pokročilé'),'','advanced'), detail(tx('Diagnostics','Diagnostika'),'','diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.design', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
+    data: () => [detail(tx('Advanced','Pokročilé'),tx('Temperature, port and the full automatic mode.','Teplota modelů, port a plný automatický režim.'),'advanced'), detail(tx('Diagnostics','Diagnostika'),tx('State of the parts of the app and their messages.','Stav jednotlivých částí appky a jejich hlášení.'),'diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.design', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
     about: () => [menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
       row(T.quit, '', button(T.quit, () => ask('menu', 'menu.quit')))],
   };

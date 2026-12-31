@@ -17,7 +17,7 @@ Chats belong to the folder in which they were started. Switching the folder show
 ## presets
 The start page of a new chat asks "Co má být hotové?" and lists focuses: Web Studio (websites), Návrh na plátně (design in FigCraft), Webová aplikace (web app), Backend a API, Oprava chyby (fix a bug), Hra a 3D (game and 3D), Školní projekt (school project: simple code with explanations), Úklid a zrychlení (refactor), Zpětná analýza (reverse engineering), Podle zadání (from what you write, default).
 A focus gives the agent a workflow plan and matching skills. The plus next to an item, or Shift+click, combines up to 4 more. "+ Vlastní preset" (+ Custom preset) lets the user describe their own; a model writes the plan and it is saved to the list. "Pravidla výstupu" (Output rules) sets rules for answers.
-The focus is chosen only before the first message of a chat. To change it, start a new chat. The whole list can be hidden in Nastavení → Dovednosti a oprávnění → Presety chatu.
+The focus is chosen only before the first message of a chat. To change it, start a new chat. The whole list can be hidden in Nastavení → Dovednosti a oprávnění → Zaměření nového chatu (Focus of a new chat).
 
 ## setup
 Opens by itself on the first start, later from Nastavení → Obecné → Nastavení krok za krokem (Settings → General → Step-by-step setup). Steps: Jazyk a vzhled, Modely zdarma, Tvoje předplatné, Jak má agent pracovat, Záloha, Zkouška.
@@ -46,7 +46,7 @@ A problem on a web page is easier to point at with Vybrat prvek (Pick element) i
 
 ## permissions
 Default: normal edits and commands inside the project run without questions, risky or outside actions open a card above the message field with the buttons "Povolit jednou" (Allow once), "Vždy povolit" (Allow always) and "Odmítnout" (Deny). The agent waits as long as needed. Allow always remembers the same kind of action.
-Under the message field is a switch "Ptát se na oprávnění" (Ask permissions) / "Povolovat vše" (Allow everything), same as Bypass in Nastavení → Dovednosti a oprávnění. With it the app approves everything automatically in all chats, even after a restart: the agent may run commands, read secrets and change or delete files outside the project. The app asks for confirmation before turning it on. Recommend it only for trusted projects.
+Under the message field is a switch "Ptát se na oprávnění" (Ask for permission) / "Povolovat vše" (Allow everything), same as Bypass in Nastavení → Dovednosti a oprávnění. With it the app approves everything automatically in all chats, even after a restart: the agent may run commands, read secrets and change or delete files outside the project. The app asks for confirmation before turning it on. Recommend it only for trusted projects.
 A few destructive commands (deleting the home folder, killing other programs) are refused even then.
 Claude Code, Codex and Antigravity use the same cards.
 
@@ -166,7 +166,7 @@ Needed once: install GitHub CLI from cli.github.com and run gh auth login in a t
 Project files are a different switch: Nastavení → Projekty → Zálohovat projekty automaticky; each project gets its own private repository, .env and keys are never uploaded.
 
 ## skills
-Nastavení → Dovednosti a oprávnění. Switches: Caveman (terse answers, saves limits), Bypass (approves permissions automatically, risky), Presety chatu (the list of focuses on the start page), Nabízet agentovi i moje skills z Claude Code (longer prompt). "Skills a návody" opens the list of all skills with descriptions, Ctrl+Shift+K.
+Nastavení → Dovednosti a oprávnění. Switches: Stručné odpovědi / Short answers (Caveman, saves limits), Bypass (approves permissions automatically, risky), Zaměření nového chatu (the list of focuses on the start page), Nabízet agentovi i moje dovednosti z Claude Code (longer prompt). "Skills a návody" opens the list of all skills with descriptions, Ctrl+Shift+K.
 Skills are instructions the agent loads when they fit the task (design, debugging, tests, fonts, 3D…). The user does not have to call them; writing "použij skill X" forces one.
 
 ## update

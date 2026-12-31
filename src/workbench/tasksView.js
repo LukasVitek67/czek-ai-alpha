@@ -94,12 +94,13 @@ module.exports = function tasksPanel() {
       draw(updated.tasks);
     }
     function draw(tasks) {
-      list.replaceChildren();
+      list.replaceChildren(); newTask.hidden = !tasks.length; newTask.toggleAttribute('data-wb-new-task', !!tasks.length); // prázdný seznam má jedno tlačítko uprostřed, ne dvě
       if (!tasks.length) {
+        const first = button(create, () => edit(), 'wb-primary', 'add'); first.dataset.wbNewTask = '';
         list.append(empty('workflow', tx('Run repeatable tasks', 'Opakované úlohy'),
           tx('Save a sequence of prompts. Each run gets a new chat. Steps share the chat and wait for the previous answer.',
             'Ulož si posloupnost zadání. Každý běh otevře nový chat. Další krok v něm počká na předchozí odpověď.')),
-          div('wb-center', button(create, () => edit(), 'wb-outlined', 'add')));
+          div('wb-center', first));
         return;
       }
       for (const item of tasks) {

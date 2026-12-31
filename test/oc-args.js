@@ -49,7 +49,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       assert.ok(fs.existsSync(path.join(dir, 'novy.txt')), 'write s file_path opravdu zapsal');
     }
     console.log('  výsledky nástrojů:', seen[0].map((t) => t.replace(/\s+/g, ' ').slice(0, 90)), '| snímky u kroků:', snaps);
-    for (const r of seen) { assert.match(r[0], /radek 10/); assert.ok(!/radek 14/.test(r[0]) && !/SchemaError|invalid arguments/.test(r.join())); assert.match(r[1], /ahoj/); }
+    for (const r of seen) { assert.match(r[0], /radek 10/); assert.ok(/radek 50/.test(r[0]) /* malý soubor celý */ && !/SchemaError|invalid arguments/.test(r.join())); assert.match(r[1], /ahoj/); }
     assert.ok(snaps.maly > 0, 'malý projekt má snímky (vrácení změn)');
     assert.ok(snaps.ulozeny > 0, 'velký projekt v commitu má snímky');
     if (process.env.PRED !== '1') assert.strictEqual(snaps.velky, 0, 'složka s cizími repozitáři bez snímků');

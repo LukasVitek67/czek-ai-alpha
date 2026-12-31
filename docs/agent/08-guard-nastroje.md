@@ -153,7 +153,7 @@ Popisy změn pro log `args`: `JMÉNO → klíč`, `klíč prázdné`, `klíč ja
 
 ### 6.2 readlist.mjs: read bere seznam souborů
 
-Od 31. 12. 2026 dostane model místo dvojice `read` + `read_many` jeden nástroj `read` s jediným povinným parametrem `files` (seznam textů, každý s případným rozsahem `"src/b.js:120-260"`). Důvod: ve skutečných záznamech uživatele (6 357 kroků) mělo 94 % kroků jediné volání a `read_many` vedle `read` modely většinou nepoužily; se seznamem přímo v `read` vzala Gemini 3.5 Flash-Lite na stejném zadání 2 až 5 souborů místo žádného nebo jednoho.
+Od 31. 12. 2026 dostane model místo dvojice `read` + `read_many` jeden nástroj `read` s jediným povinným parametrem `files` (seznam textů, každý s případným rozsahem `"src/b.js:120-260"`). Důvod: ve skutečných záznamech uživatele (6 357 kroků) mělo 94 % kroků jediné volání a `read_many` vedle `read` modely většinou nepoužily; se seznamem přímo v `read` si tři volné modely (Nemotron 3.5 Lightning, Gemini 3.1 a 3.5 Flash-Lite, na každém 18 stejných situací ze skutečného OpenCode) vzaly v jedné odpovědi průměrně 4,2 souboru místo 3,1 a čtení jediného souboru kleslo ze 17 na 8 případů. Celé úlohy (4 dvojice běhů) rozdíl v počtu kroků neukázaly, rozptyl mezi běhy je větší.
 
 1. `tool.definition` vymění popis a schéma (`READ_DESC`, `READ_SCHEMA`).
 2. Před voláním `splitRead` (`src/guard/readlist.mjs` «export function splitRead(») vybere jeden soubor pro vestavěný `read`: přednost má to, co `readMany` nesmí nebo neumí (mimo projekt, `.env`, obrázek, PDF), jinak první existující. Povolení tak dál řeší OpenCode.
@@ -167,6 +167,7 @@ OpenCode ukládá do historie tentýž objekt argumentů, který dostane plugin.
 `todowrite` je vypnutý: slabší model volá v kroku jediný nástroj, takže každá změna seznamu stála celý krok, a založený seznam často zůstal na „0 of 6“. Seznam proto nesou nepovinné parametry běžných nástrojů: `step` u `read`, `bash`, `edit`, `write`, `glob`, `grep`, `browser` a `design`, `plan` jen u `read`, `bash`, `glob` a `write`, kterými úkoly začínají. Vestavěné nástroje dávají pluginu jen schéma Effect, proto je jejich přesné schéma v `BUILTIN`; hlídá ho `test/oc-plan.js`.
 
 - Připomínka (`Plans.ask`): když zadání vypadá na víc kroků (úkol, ne otázka, váha podle `effort.cjs` vyšší než `low`) a seznam ještě není, přidá se k výsledku prvního nástroje věta s prosbou o `plan`, nejvýš dvakrát za zadání. Změřeno: bez ní seznam založil 1 dotaz z 15, s ní obě Gemini Flash-Lite 8 z 8. Nemotron 30B ho nezaloží nikdy; práci to neovlivní.
+- Opsaný seznam: Gemini posílala `plan` znovu v každém volání, protože ho viděla ve své historii. Když už seznam je, opsaný se do historie nevrací a přepsat ho může jen nový se třemi a více kroky a platným číslem.
 - `Plans.take` posune stav; změna jde do okna v metadatech volání (`czekPlan`), viz kapitola 03 §10.4.
 - `edit_many` má `step` také, `src/editMany.js` ho předá první úpravě a v historii vrátí na místo.
 - `CZEK_PLAN=0` vypne.

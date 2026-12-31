@@ -886,14 +886,14 @@ const PLAN_CSS = `
 [data-czek-plan] li[data-s="now"] svg circle:last-child{fill:currentColor;stroke:none}
 `;
 const PLAN_MARK = { done: '<path d="M3 7.5 6 10.5 11.5 4"/>', now: '<circle cx="7" cy="7" r="5.25"/><circle cx="7" cy="7" r="2.25"/>', todo: '<circle cx="7" cy="7" r="5.25"/>' };
-let planBox = null, planKey = '';
+let planBox = null, planKey = '', planStyle = null;
 function paintPlan(plan, sid, form) {
   const box = form?.parentElement;
   if (!plan?.items?.length || !box) { planBox?.remove(); planBox = null; planKey = ''; return; }
   const { items, over, failed } = plan, done = items.filter((i) => i.status === 'done').length, all = done === items.length;
   const key = JSON.stringify([sid, plan]);
   if (!planBox) {
-    if (!document.querySelector('style[data-czek-plan-css]')) { const st = el('style'); st.setAttribute('data-czek-plan-css', ''); st.textContent = PLAN_CSS; document.head.append(st); }
+    if (!planStyle) { planStyle = el('style'); planStyle.textContent = PLAN_CSS; document.head.append(planStyle); }
     planBox = el('section'); planBox.setAttribute('data-czek-plan', ''); planBox.setAttribute('aria-label', T('oc.plan'));
     const head = el('button', 'pl-head'); head.type = 'button'; head.title = T('oc.planToggle');
     head.append(el('span', 'pl-title'), el('span', 'pl-count'), el('span', 'pl-now'));
@@ -2491,7 +2491,7 @@ function initBlankWatch() {
   let card = null; let auto = false; let busy = false;
   // obsah OpenCode bez vlastních prvků czek-ai (tento stav, lišty) – jinak by se stav sám „vyplnil“ a blikal
   // noscript: jeho text („You need to enable JavaScript…“) innerText vrací, i když se nekreslí → prázdná stránka by nebyla prázdná
-  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-upgrade],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-workspace],[data-czek-ctx-usage],dialog[data-czek-cpe]';
+  const OWN = 'script,style,noscript,[data-czek-blank],[data-czek-upgrade],[data-czek-plan],[data-czek-teacher],[data-czek-br],[data-czek-br-btn],[data-czek-hdr],[data-czek-wait],[data-czek-menu-btn],[data-czek-status],[data-zdarma-active],[data-czek-fc],[data-czek-fc-btn],[data-czek-brainstorm],[data-czek-workspace],[data-czek-ctx-usage],dialog[data-czek-cpe]';
   const empty = () => {
     const b = document.body;
     if (!b) return true;

@@ -55,6 +55,10 @@ While the agent works, a small bar above the message field shows the mode: "Fron
 Queued messages are listed; they can be edited, moved up and down, removed, or the queue can be paused ("Pozastavit").
 The send arrow becomes a square while working: it stops the agent, and so does Esc in the message field. Files changed so far stay; undo them with Vrátit zprávu. Claude Code and Antigravity read a message sent now at the end of their current turn.
 
+## progress
+For a task with several steps a list "Postup" (Progress) appears above the message field: a tick = done, the yellow circle = the step the agent works on now, an empty circle = waiting. A click on the heading collapses it to one line with the current step; the choice is remembered. When the work is finished it folds to "Hotovo 5 z 5" (Done) and the next message removes it. After an error or Stop it stays where the work ended ("Zastaveno").
+Who fills it: Claude Code, Codex and Antigravity send their own task list; the free models report the step together with their normal work, so the list costs no extra request. No list = a small task, or a weaker model that did not send one (the work itself is not affected). The user cannot edit the list; to change the plan, write a message.
+
 ## undo
 Point at your own message in the chat; icons appear under it: "Vrátit zprávu" (Undo message) and copy. Undo returns the project files to the state before that message, including work by Claude Code, Codex and Antigravity, and puts the message text back into the field so it can be rephrased. To go back several messages at once, use the icon at the older message: everything after it is undone too. Command /undo does the same for the last message.
 A bar then shows the undone messages with "Obnovit zprávu" (Restore message), which brings everything back until a new message is sent.
@@ -66,11 +70,11 @@ Files are in the project folder. A dev server started by the agent runs in the b
 No bar = the agent created nothing that can be opened; look into Změny or Soubory.
 
 ## find
-Ctrl+K opens one box for chats, folders and commands. Filters: Vše (All), Tato složka (This folder), Připnuté (Pinned), Pracují (Running), Příkazy (Commands), and K vyřízení (Needs attention) when an agent waits for an answer. Typing > shows only commands. Arrows choose, Enter opens, Esc closes. Ctrl+Tab goes to the next chat.
+"Hledat" (Search) at the top of the left panel, above Nový chat, or Ctrl+K opens one box for chats, folders and commands. Filters: Vše (All), Tato složka (This folder), Připnuté (Pinned), Pracují (Running), Příkazy (Commands), and K vyřízení (Needs attention) when an agent waits for an answer. Typing > shows only commands. Arrows choose, Enter opens, Esc closes. Ctrl+Tab goes to the next chat.
 Pin a chat: command "Připnout chat" or the three dots next to the chat in the left panel (also rename, archive, delete, mark unread, snooze). Deleted chats cannot be restored from the app unless sync is on.
 
 ## history
-Icon with the clock in the right rail, tab "V chatu" (In chat), Ctrl+F. It lists the user's tasks in this chat; "Přečíst zprávy" unfolds the text, "Změny →" shows the changes of that task. The search ignores accents.
+Icon with the clock in the right rail, "Historie chatu" (Chat history), Ctrl+F. It lists the user's tasks in this chat; "Přečíst zprávy" unfolds the text, "Změny →" shows the changes of that task. The search ignores accents.
 "Vytvořit větev chatu" (Create chat branch) copies the chat up to the chosen answer into a new chat; the original stays. Files on the disk are shared by both, only the conversation splits.
 
 ## keys
@@ -104,18 +108,21 @@ Nastavení → Lokální AI installs Strata (64 MB service) and runs a Qwen mode
 Already have Ollama or LM Studio? Start it, the app finds its models by itself; they are in the group Reserve. Local models are weaker than Max but have no limits and send nothing out.
 
 ## browser
-Button Prohlížeč (Browser) at the top opens a real browser in the right half. The agent uses the same one: it opens the site, clicks, fills forms and reads errors, and the user watches or clicks too. Type an address, also http://localhost:3000.
+Icon Prohlížeč (Browser, a globe) in the right rail opens a real browser in the right panel. The agent uses the same one: it opens the site, clicks, fills forms and reads errors, and the user watches or clicks too. Type an address, also http://localhost:3000.
 Size menu: Podle panelu (Fit panel), Telefon, Tablet, Počítač; the arrow next to it rotates. "Vybrat prvek" (Pick element): click a spot on the page, then "Vložit do zprávy" puts a description of that element into the message, and the user adds what to change.
 When the agent meets a login or a CAPTCHA, a yellow bar asks for help; do it in the panel and press "Hotovo, pokračuj" (Done, continue). Sign-ins stay saved in this panel only. Google refuses sign-in in it for some sites, then the page opens in the normal browser.
 
 ## canvas
-Button Plátno (Canvas) or Ctrl+Shift+G opens FigCraft, an open-source editor similar to Figma, next to the chat. The first opening downloads about 13 MB. Write what to design ("navrhni úvodní obrazovku appky na běhání, tři varianty"); choosing the focus Návrh na plátně gives the best results. The user can move and edit everything while the agent works.
+Icon Plátno (Canvas, a palette) in the right rail or Ctrl+Shift+G opens FigCraft, an open-source editor similar to Figma, next to the chat. The first opening downloads about 13 MB. Write what to design ("navrhni úvodní obrazovku appky na běhání, tři varianty"); choosing the focus Návrh na plátně gives the best results. The user can move and edit everything while the agent works.
 Designs are saved into the folder design/ of the project (Ctrl+S). Then ask the agent to build the chosen design in code.
 
 ## agents
 Icon at the top of the right rail or Ctrl+Shift+J. Tab Nový běh (New run): write the shared task, "+ Přidat agenta" adds rows (up to 4), each with a mode and a model, then "Spustit agenty". With at least two subscriptions on, "Porovnat moje předplatné" prepares Claude Code, Codex and Antigravity with one click; each uses the limits of its plan.
 Plán (Plan) is safe for comparing ideas. When agents edit files, each gets its own copy of the project (git worktree; the project needs git and at least one commit). In the comparison you can take over single files ("Převzít soubor") or continue with one of them in a side chat.
-Tab Aktivita returns to running and finished runs; the bin deletes a copy. Tab Připojení adds own programs that speak ACP.
+Tab Aktivita returns to running and finished runs; the bin deletes a copy. All copies are listed in Správa verzí → Kopie projektu (Worktrees). Tab Připojení adds own programs that speak ACP.
+
+## panel
+Everything from the right rail (Agenti, Soubory, Správa verzí, Změny, Historie chatu, Prohlížeč, Plátno, Úlohy, Akce projektu, Uložené zprávy, Sdílet chat) opens in one right panel as tabs at its top. A second click on the same icon returns to the tab that is already open, at the same place; the cross closes a tab, the double arrow at the end hides the whole panel and keeps the tabs. The edge of the panel changes its width; on a narrow window the panel covers the chat.
 
 ## files
 Icon Soubory in the right rail or Ctrl+Alt+E. The tree shows the project; the search box finds by name, the icon </> next to it searches inside files. The plus creates a file or a folder. Several files can be open in tabs.
@@ -127,7 +134,7 @@ Icon Změny in the right rail or Ctrl+Alt+R; also a click on a changed file in t
 Click a line to write a note. Notes collect below and "Vložit do zprávy" adds them to the message; nothing is sent until the user sends it. Esc closes the panel.
 
 ## git
-Icon Správa verzí or Ctrl+Alt+G. A commit = a saved version with a description. No git in the folder yet? The panel offers to create it. Steps: plus next to files (or "Připravit vše") puts them into the commit, write a message or press "Navrhnout zprávu" (Suggest a message), press Commit. Tab Historie lists versions and their changes.
+Icon Správa verzí (Version control) in the right rail or Ctrl+Alt+G. Its tab "Kopie projektu" (Worktrees) opens, creates and removes separate copies of the project on their own branch, so two agents do not overwrite each other. A commit = a saved version with a description. No git in the folder yet? The panel offers to create it. Steps: plus next to files (or "Připravit vše") puts them into the commit, write a message or press "Navrhnout zprávu" (Suggest a message), press Commit. Tab Historie lists versions and their changes.
 Branches: click the branch name. Push and pull arrows appear when the project is on GitHub; tabs for issues and pull requests need GitHub CLI signed in (gh auth login). The app never commits or pushes by itself unless automatic backup is on.
 To go back to an older version ask the agent, e.g. "vrať index.html do verze z minulého commitu".
 

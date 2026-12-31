@@ -44,7 +44,11 @@ export class Plans {
     const plan = clean(args.plan), n = Math.trunc(Number(args.step));
     let x = this.s.get(sid); if (!x) { this.start(sid, false); x = this.s.get(sid); }
     const was = JSON.stringify(x.items);
-    if (plan.length > 1 && plan.join('\n') !== x.items.map((i) => i.text).join('\n')) { const done = new Set(x.items.filter((i) => i.status === 'done').map((i) => i.text)); x.items = plan.map((text) => ({ text, status: done.has(text) ? 'done' : 'todo' })); x.at = 0; if (!(n >= 1)) this.#go(x, 1); }
+    // Seznam už je: Gemini ho opisovala do každého volání (31. 12. 2026) nebo k číslu 12 přidala dvě položky. Nový platí, jen když má tři a víc
+    // kroků a číslo do něj patří; opsaný se do historie nevrací, jinak ho model opisuje pořád dál.
+    const other = plan.length > 1 && plan.join('\n') !== x.items.map((i) => i.text).join('\n'), take = other && (!x.items.length || (plan.length > 2 && (args.step === undefined || (n >= 1 && n <= plan.length))));
+    if (x.items.length && !take) delete args.plan;
+    if (take) { const done = new Set(x.items.filter((i) => i.status === 'done').map((i) => i.text)); x.items = plan.map((text) => ({ text, status: done.has(text) ? 'done' : 'todo' })); x.at = 0; if (!(n >= 1)) this.#go(x, 1); }
     if (n >= 1 && n <= x.items.length) this.#go(x, n);
     return JSON.stringify(x.items) !== was;
   }

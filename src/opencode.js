@@ -1041,7 +1041,8 @@ function writeConfig(port, models, o = {}) {
     fs.mkdirSync(CONFIG_DIR(), { recursive: true });
     let cur = null;
     try { cur = fs.readFileSync(tips, 'utf8'); } catch {}
-    const text = o.reviewer === false ? AGENT_TIPS.replace(/^- The task tool has a read-only "reviewer".*\n/m, '') : AGENT_TIPS;
+    const mine = process.platform === 'win32' ? AGENT_TIPS : AGENT_TIPS.replace(/^- Shell: bash is Git Bash.*\n/m, '').replace('`taskkill //IM node.exe`, ', ''); // na Linuxu žádný Git Bash není
+    const text = o.reviewer === false ? mine.replace(/^- The task tool has a read-only "reviewer".*\n/m, '') : mine;
     if (cur !== text) fs.writeFileSync(tips, text);
     list.push(tips);
   }

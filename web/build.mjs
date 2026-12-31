@@ -89,10 +89,10 @@ function page(lang) {
   const yes = t('Ano', 'Yes'), no = t('Ne', 'No'), agent = t('podle agenta', 'up to the agent'), tick = `<svg class="fajfka" viewBox="0 0 24 18" role="img" aria-label="${yes}"><path d="M2 9.5 8.5 16 22 2"/></svg>`, dash = `<span class="pomlcka" role="img" aria-label="${no}"></span>`;
   const COLS = ['czek-ai', 'OpenCode', 'Codex', 'T3 Code', 'Oppi', 'DeepSeek Harness', 'Qwen Code'], all3 = 'Win, Mac, Linux', waits = t('čeká', 'waits'), byHand = t('ručně', 'by hand'), goes = t('nezastaví', 'doesn’t stop');
   const tasks = Object.values(bench.tasks).reduce((a, b) => a + b);
-  const score = (b) => { const s = bench.scores[b], ids = ['opencode', 'codex', null, 'oppi', 'deepseek-harness', 'qwen-code'], top = Math.max(...ids.filter(Boolean).map((k) => s[k])); return [`${Math.round(bench.czek[b])}${cs ? ' %' : '%'}`, ...ids.map((k) => (k ? (s[k] === top ? `<b>${Math.round(s[k])} %</b>` : `${Math.round(s[k])} %`).replace(' %', cs ? ' %' : '%') : agent))]; };
+  const score = (b) => { const s = { ...bench.scores[b], czek: bench.czek[b] }, all = ['czek', 'opencode', 'codex', null, 'oppi', 'deepseek-harness', 'qwen-code'], round = (k) => Math.round(s[k]), top = Math.max(...all.filter(Boolean).map(round)); return all.map((k) => { if (!k) return agent; const n = round(k) + (cs ? ' %' : '%'); return round(k) === top ? `<b>${n}</b>` : n; }); };
   const table = [
     // skóre až s naším číslem ze stejných úloh a modelu (bench.czek); bez něj by u nás bylo prázdné políčko
-    ...[['Terminal-Bench', 'terminal-bench-2.1'], ['DeepSWE', 'deep-swe']].filter(([, b]) => bench.czek?.[b]).map(([name, b]) => [name, ...score(b)]),
+    ...[['Terminal-Bench', 'terminal-bench-2.1'], ['DeepSWE', 'deep-swe']].filter(([, b]) => typeof bench.czek?.[b] === 'number').map(([name, b]) => [name, ...score(b)]),
     [t('Zacyklený model', 'Looping model'), t('do 29 volání', 'within 29 calls'), goes, goes, agent, goes, t('připomene', 'reminds'), t('po 1 000 voláních', 'after 1,000 calls')],
     [t('Model na limitu', 'Model at its limit'), t('další model', 'next model'), waits, waits, agent, waits, waits, t('další model', 'next model')],
     [t('Víc modelů naráz', 'Models in parallel'), tick, dash, dash, dash, dash, dash, dash],
@@ -148,7 +148,7 @@ function page(lang) {
 <section class="srovnani" id="srovnani"><div>
   <h2>${t('Proti ostatním', 'Against the others')}</h2>
   <div class="posuv" tabindex="0" role="region" aria-label="${t('Srovnání', 'Comparison')}"><table><thead><tr><td></td>${COLS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${table.map(([h, ...c]) => `<tr><th scope="row">${h}</th>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="pozn">${bench.czek ? t(`Skóre: ${bench.model}, ${tasks} úloh, ostatní z <a href="${bench.source}">Harness Leaderboardu</a>. `, `Scores: ${bench.model}, ${tasks} tasks, the others from the <a href="${bench.source}">Harness Leaderboard</a>. `) : ''}${t('Podle zdrojáků a dokumentace z 1. 1. 2027.', 'According to source code and documentation, 1 January 2027.')}</p>
+  <p class="pozn">${bench.czek ? t(`Skóre: ${bench.model}, stejných ${tasks} úloh. czek-ai náš běh (1 pokus), ostatní <a href="${bench.source}">Harness Leaderboard</a> (3 pokusy). `, `Scores: ${bench.model}, the same ${tasks} tasks. czek-ai: our run (1 attempt), others: <a href="${bench.source}">Harness Leaderboard</a> (3 attempts). `) : ''}${t('Podle zdrojáků a dokumentace z 1. 1. 2027.', 'According to source code and documentation, 1 January 2027.')}</p>
 </div></section>
 
 <section class="funkce" id="funkce"><div>

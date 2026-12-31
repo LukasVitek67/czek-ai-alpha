@@ -158,7 +158,7 @@ Od 31. 12. 2026 dostane model místo dvojice `read` + `read_many` jeden nástroj
 1. `tool.definition` vymění popis a schéma (`READ_DESC`, `READ_SCHEMA`).
 2. Před voláním `splitRead` (`src/guard/readlist.mjs` «export function splitRead(») vybere jeden soubor pro vestavěný `read`: přednost má to, co `readMany` nesmí nebo neumí (mimo projekt, `.env`, obrázek, PDF), jinak první existující. Povolení tak dál řeší OpenCode.
 3. Zbytek seznamu přečte po volání `readRest` a připojí za výstup. Chybějící soubor zbytek nezastaví.
-4. Úzký výřez `widen` rozšíří na 220 řádků, soubor do 400 řádků dá celý: vedlejší řádky by si model vyžádal dalším krokem.
+4. Úzký výřez `widen` rozšíří na 150 řádků, soubor do 200 řádků dá celý. Šířka je z 1 293 skutečných výřezů: 150 řádků ušetří 2,0 % kroků a přidá 54 řádků na výřez, 220 řádků 2,7 % a 94, 600 řádků 4,0 % a 302. `sed -n` v bashi se nerozšiřuje: přidané řádky by stály víc tokenů, než ušetří kroky.
 
 OpenCode ukládá do historie tentýž objekt argumentů, který dostane plugin. `hidden` (`src/guard/plan.mjs` «export async function hidden(») proto z argumentů `files`, `plan` a `step` na dobu práce vyjme a pak je vrátí. Cesta prvního souboru (`filePath`) v uložené historii zůstane kvůli zobrazení v okně, z dotazu pro model ji odebere `cleanReads` až po ostatních úpravách zpráv. `CZEK_READ_LIST=0` vrátí původní `read` a `read_many`.
 

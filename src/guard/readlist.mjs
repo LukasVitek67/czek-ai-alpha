@@ -14,13 +14,14 @@ export const READ_DESC = `Read files and folders. Takes a list: put EVERY file a
 - Use grep to find names in big files, glob when you do not know the path. Do not use cat, sed, head or tail for files.`;
 export const READ_SCHEMA = { type: 'object', properties: { files: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Every file or range you need now, e.g. ["src/a.js","src/b.js:120-260","test/a.test.js"]' } }, required: ['files'], additionalProperties: false };
 
-const MEDIA = /\.(?:png|jpe?g|gif|webp|bmp|avif|pdf)$/i, WIDE = 220;
+const MEDIA = /\.(?:png|jpe?g|gif|webp|bmp|avif|pdf)$/i, WIDE = 150, WHOLE = 200;
 const listOf = (v) => { if (typeof v === 'string') { const t = v.trim(); if (t.startsWith('[')) { try { return listOf(JSON.parse(t)); } catch { /* obyčejný text */ } } return t ? t.split(/\r?\n|,\s+(?=[\w./\\]+\.\w)/).map((s) => s.trim()).filter(Boolean) : []; } return Array.isArray(v) ? v.filter(Boolean) : v && typeof v === 'object' ? [v] : []; };
 
-/** Úzký výřez rozšíří: model by si o vedlejší řádky řekl dalším krokem. */
+/** Úzký výřez rozšíří: model by si o vedlejší řádky řekl dalším krokem. Šířka podle 1 293 skutečných výřezů: 150 řádků ušetří 2,0 % kroků a přidá
+ * 54 řádků na výřez, 220 řádků 2,7 % a 94, 600 řádků 4,0 % a 302; co se přidá, jde pak s každým dalším dotazem. */
 export function widen(t, total) {
   if (!t.to) return t; const n = t.to - t.from + 1; if (n >= WIDE || !total) return t;
-  if (total <= 400) return { ...t, from: 1, to: 0 };
+  if (total <= WHOLE) return { ...t, from: 1, to: 0 };
   const add = Math.ceil((WIDE - n) / 2), from = Math.max(1, t.from - add); return { ...t, from, to: Math.min(total, from + WIDE - 1 > t.to ? from + WIDE - 1 : t.to) };
 }
 const lines = (abs) => { try { const st = fs.statSync(abs); if (!st.isFile() || st.size > 3e6) return 0; return fs.readFileSync(abs, 'utf8').split('\n').length; } catch { return 0; } };

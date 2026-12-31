@@ -18,8 +18,9 @@ export const claimsTests = (text) => String(text || '').split(/(?<=[.!?])\s+|\n/
 /** Chce zadání, aby testy prošly? */
 export const wantsTests = (text) => /(?:^|\s)(?:a[tť]|aby|dokud|until|so that|make)\s[^.!?\n]{0,60}\btest[^.!?\n]{0,30}(?:pro(?:jd|[sš]l|ch[aá]z)|pass|green)|(?:^|\s)(?:a[tť]|aby)\s+pro(?:jd|[sš]l|ch[aá]z)[^.!?\n]{0,50}\btest|\btests? (?:must |should |have to )?pass\b/iu.test(String(text || ''));
 
+/** gaveUp = model po 7 marných úpravách téže chyby dostal pokyn přestat a přiznal to: nic dalšího se neposílá. */
 /** Má se po skončení práce poslat kontrola? ask = stav zadání z index.mjs (action, wrote, calls, writes, reviewed). */
-export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
+export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
 // po kontrole ještě něco změnil a testy pořád neprocházejí → jednou znovu
 const stillFails = (ask) => (ask.test?.state === 'fail' || ask.unproven) && !ask.again && (ask.writes?.size || 0) > ask.reviewed.writes;
 

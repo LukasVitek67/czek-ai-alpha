@@ -13,6 +13,7 @@ const net = require('net');
 const crypto = require('crypto');
 const fs = require('fs');
 const { patchBundle, isMainBundle } = require('./ocPatch');
+const { isCzech, patchCzech } = require('./ocCzech');
 const { note } = require('./ocGet');
 
 const BRIDGE_SENDER = Object.freeze({ czekBridge: true });
@@ -117,7 +118,7 @@ function createBridge(o) {
     const headers = { ...req.headers, host: target.host };
     // stejná úprava rozhraní jako v okně appky: bez ní OpenCode vynutí rozvržení s taby a úvodní obrazovka czek-ai se neukáže
     // (výběr složky zůstává původní, dialog appky by se otevřel mimo VS Code)
-    const bundle = isMainBundle(target.pathname);
+    const czech = isCzech(target.pathname), bundle = czech || isMainBundle(target.pathname);
     if (wantsHtml || bundle) headers['accept-encoding'] = 'identity';
     if (bundle) { delete headers['if-none-match']; delete headers['if-modified-since']; }
     delete headers.origin; delete headers.referer; // OpenCode za proxy (jiný port) – stejné chování jako přímo
@@ -134,7 +135,7 @@ function createBridge(o) {
         let body = Buffer.concat(chunks).toString('utf8');
         if (js) {
           delete h['content-length']; delete h.etag; delete h['last-modified']; h['cache-control'] = 'no-store';
-          res.writeHead(200, h); return res.end(patchBundle(body, { picker: false }).code);
+          res.writeHead(200, h); return res.end(czech ? patchCzech(body).code : patchBundle(body, { picker: false }).code);
         }
         const tag = `<script src="/__czek/web.js?t=${o.token}"></script>`;
         body = /<head[^>]*>/i.test(body) ? body.replace(/<head[^>]*>/i, (m) => m + tag) : tag + body;

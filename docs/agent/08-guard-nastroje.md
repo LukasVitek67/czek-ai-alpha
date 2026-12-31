@@ -12,7 +12,7 @@ Sousední kapitoly: `05-opencode-nastroje.md` (nástroje OpenCode), `06-guard-ri
 
 | Objekt | Tvar | Zápis | Mazání |
 |---|---|---|---|
-| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:884` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:981` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1307` «pending.delete(key);»); nad 200 položek nejstarší |
+| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:884` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:981` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1308` «pending.delete(key);»); nad 200 položek nejstarší |
 | `userSaid` | sessionID → poslední vlastní zpráva uživatele (nesyntetické textové části spojené mezerou) | `chat.message`, `src/guard/index.mjs:602` «userSaid.set(input.sessionID, said)» | nad 300 položek nejstarší |
 | `readStreak` | sessionID → číslo (kladné = série čtení, záporné = série úprav) | `messages.transform` | nuluje se po připomenutí; nad 200 nejstarší |
 | `stepCalls` | sessionID → počet nástrojů volaných od posledního kroku modelu | `tool.execute.before` | `messages.transform`; nad 200 nejstarší |
@@ -101,7 +101,7 @@ Pořadí:
 
 ### 4.1 Chyba nástroje (hook `event`)
 
-Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1309` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
+Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1310` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
 
 ## 5. Hook `tool.definition`
 
@@ -190,7 +190,7 @@ OpenCode spouští všechna volání jedné odpovědi zároveň. Model přitom p
 
 ### 6.2bc frames.mjs: řádky, na které ukazuje chyba
 
-Výpis `node --test` a pád skriptu ukážou `queue.test.js:29:10`, ne kód. Když příkaz selže, `Frames.note` (`src/guard/frames.mjs` «export class Frames») přidá k výsledku nejvýš tři místa v projektu: šest řádků před, označený řádek a jeden za ním. Přeskočí `node_modules`, soubory mimo projekt a řádky, které už ve výpisu jsou (rustc, vitest, pytest). Když tatáž chyba (místo a hláška) přežije dvě další úpravy, přidá upozornění s konkrétními hodnotami (`facts`: vlastní hláška testu, skutečná a čekaná hodnota). Rada se s dalšími pády mění (`stuckText`): 2–3 přežité úpravy projít přesně ten vstup kódem, 4–6 spustit krátký příkaz s mezivýsledky, od 7 přestat a říct uživateli, který test neprochází. Stejná věta dokola nepomohla: Gemini 3.1 Flash-Lite ji dostala 12× a opravovala dál totéž. Podnět: Gemini 3.5 Flash-Lite kvůli jednomu řádku testu osmkrát přepsala soubor a šestkrát četla celý test. `CZEK_FRAMES=0` vypne.
+Výpis `node --test` a pád skriptu ukážou `queue.test.js:29:10`, ne kód. Když příkaz selže, `Frames.note` (`src/guard/frames.mjs` «export class Frames») přidá k výsledku nejvýš tři místa v projektu: šest řádků před, označený řádek a jeden za ním. Přeskočí `node_modules`, soubory mimo projekt a řádky, které už ve výpisu jsou (rustc, vitest, pytest). Když tatáž chyba (místo a hláška) přežije dvě další úpravy, přidá upozornění s konkrétními hodnotami (`facts`: vlastní hláška testu, skutečná a čekaná hodnota). Rada se s dalšími pády mění (`stuckText`): 2–3 přežité úpravy projít přesně ten vstup kódem, 4–6 spustit krátký příkaz s mezivýsledky, od 7 přestat a říct uživateli, který test neprochází. K druhému a čtvrtému stejnému pádu se přidají další volání týchž funkcí z téhož testu (`uses`; řádky s poznámkou napřed), k třetímu a pátému naposledy upravený soubor, jak je na disku (`current`, do 160 řádků). Po pokynu přestat vrací `gaveUp` true a závěrečná kontrola už model neposílá opravovat totéž, pokud selhání přiznal. Nová zpráva uživatele počítadla smaže. Stejná věta dokola nepomohla: Gemini 3.1 Flash-Lite ji dostala 12× a opravovala dál totéž. Podnět: Gemini 3.5 Flash-Lite kvůli jednomu řádku testu osmkrát přepsala soubor a šestkrát četla celý test. `CZEK_FRAMES=0` vypne.
 
 ### 6.2bd keep-tests.mjs: „testy neměň“
 
@@ -726,7 +726,7 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | dlouhý výpis (desktop) | 2000 | znaky | rozdíl pro log `shape` | `src/guard/index.mjs:1075` «output.output.length - shaped.length > 2000» |
 | paměť `userSaid` | 300 | položky | poslední zprávy uživatele | `src/guard/index.mjs:602` «if (userSaid.size > 300)» |
 | paměť `omitBlocks` | 200 | položky | počty odmítnutí | `src/guard/index.mjs:928` «if (omitBlocks.size > 200)» |
-| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1304` «if (failedSeen.size > 500)» |
+| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1305` «if (failedSeen.size > 500)» |
 | `footYearSeen` | 500 | položky | jednou na soubor | `src/guard/footyear.mjs:30` «if (seen.size > 500)» |
 | `app_release` | 5000 | ms | zavření appky v prohlížeči před buildem | `src/guard/browser.mjs:198` «'app_release', {}, 5000» |
 | audit HTML | 7500 | ms | limit `render_check` | `src/guard/render-check.mjs:18` «AbortSignal.timeout(7500)» |

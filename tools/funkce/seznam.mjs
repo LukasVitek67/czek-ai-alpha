@@ -56,6 +56,7 @@ export const OBLASTI = [
     ['Starší okno se seznamem relací a vlastním agentem', 'agent.js tools.js llm.js', 'run coerce agent-outcap agent-provider-disabled outcap tools-grep-path tools-read-file-lines cdp-console app-cdp', 'agent:* sessions:*'],
     ['Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami)', 'ocQuick.js threadActivity.js', 'thread-activity workspace-core app-workspace'],
     ['Postup práce: seznam úkolů nad polem zprávy (vlastní seznam Claude Code, Codexu a Antigravity, u ostatních modelů parametry plan a step)', 'planTracker.js guard/plan.mjs ocPreload.js', 'plan-tracker guard-plan oc-plan oc-agents app-agents'],
+    ['Čeština okna OpenCode: opravené texty místo strojového překladu', 'ocCzech.js', 'oc-czech app-agents'],
     ['Kroky programů s předplatným jako karty OpenCode: příkaz s výstupem, úprava s rozdílem', 'stepCards.js agents/change.js', 'agent-change app-agents'],
     ['Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání)', 'ocQueue.js', 'prompt-queue app-agents'],
     ['Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F)', 'ocWorkspace.js ocWorkspaceStyle.js workspaceCore.js', 'workspace-core app-workspace'],

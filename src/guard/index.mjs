@@ -472,7 +472,7 @@ export const CzekGuard = async (ctx, options) => {
   const stepCalls = new Map(); // relace → kolik nástrojů už zavolala tahle zpráva
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
   const keepTests = new KeepTests(); // „testy neměň“
-  const codeFrames = new Frames(), editCount = new Map(); // řádky, na které ukazuje chyba; počet úprav v chatu
+  const codeFrames = new Frames(), lastEdited = new Map(), editCount = new Map(); // řádky, na které ukazuje chyba; počet úprav v chatu
   const order = new StepOrder(); // příkaz počká na úpravy ze stejného kroku
   // seznam souborů bere přímo read (readlist.mjs); zvláštní read_many je pak navíc
   const readList = many && opts.readList !== false && process.env.CZEK_READ_LIST !== '0', plans = opts.plan !== false && process.env.CZEK_PLAN !== '0' ? new Plans() : null;
@@ -599,7 +599,7 @@ export const CzekGuard = async (ctx, options) => {
       const said = (output?.parts || []).filter(p => p?.type === 'text' && !p.synthetic).map(p => p.text || '').join(' ').trim();
       const fromGuard = !!said && (guardSent.get(input?.sessionID) || []).some(g => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
       const ownText = fromGuard || isInternalPrompt(said);
-      if (said && !ownText) { keepTests.said(input.sessionID, said); userSaid.set(input.sessionID, said); if (userSaid.size > 300) userSaid.delete(userSaid.keys().next().value); }
+      if (said && !ownText) { codeFrames.fresh(input.sessionID); keepTests.said(input.sessionID, said); userSaid.set(input.sessionID, said); if (userSaid.size > 300) userSaid.delete(userSaid.keys().next().value); }
       const continuing = isContinuation(said);
       const fresh = !!said && !ownText && !continuing;
       const request = fresh ? taskKind(said) : null;
@@ -1083,9 +1083,9 @@ export const CzekGuard = async (ctx, options) => {
       // druhá, pátá… zpráva po sobě s jedinou povedenou úpravou → připomenout, že jich jde poslat víc najednou
       const edits = many && isEdit(input.tool) ? Math.max(0, -before3) + 1 : 0;
       if (edits % 3 === 2) { note = appendGuardNote(note, EDIT_STREAK_NOTE(edits, process.env.CZEK_EDIT_MANY !== '0' && /^(?:opencode-omniroute|bench)$/.test(lastModel.get(input.sessionID)?.providerID || ''))); readStreak.set(input.sessionID, 0); }
-      if (isEdit(input.tool)) { editCount.set(input.sessionID, (editCount.get(input.sessionID) || 0) + 1); if (editCount.size > 300) editCount.delete(editCount.keys().next().value); }
+      if (isEdit(input.tool)) { if (args?.filePath) lastEdited.set(input.sessionID, args.filePath); if (lastEdited.size > 300) lastEdited.delete(lastEdited.keys().next().value); editCount.set(input.sessionID, (editCount.get(input.sessionID) || 0) + 1); if (editCount.size > 300) editCount.delete(editCount.keys().next().value); }
       else if (input.tool === 'bash' && rawOut && !/^(?:grep|rg|ls|cat|find|sed|head|tail)\b/.test(String(args?.command || '').trim()) && (Number(output.metadata?.exit) > 0 || testRun(args?.command, rawOut, output.metadata?.exit)?.state === 'fail')) {
-        const lines = codeFrames.note(input.sessionID, rawOut, path.resolve(ctx?.directory || process.cwd(), args?.workdir || '.'), editCount.get(input.sessionID) || 0);
+        const lines = codeFrames.note(input.sessionID, rawOut, path.resolve(ctx?.directory || process.cwd(), args?.workdir || '.'), editCount.get(input.sessionID) || 0, lastEdited.get(input.sessionID));
         if (lines) { note = appendGuardNote(note, lines); if (/now survived/.test(lines)) glog('stuck', `relace ${input.sessionID}: stejná chyba přežila další úpravy`, { session: input.sessionID, command: args?.command }); }
       }
       const askPlan = plans?.ask(input.sessionID); if (askPlan) note = appendGuardNote(note, askPlan);
@@ -1212,6 +1212,7 @@ export const CzekGuard = async (ctx, options) => {
               // okno desktopové appky změněné a neprohlédnuté → jednou za zprávu uživatele výzva; jinak vyzkoušet stránku
               const see = desk && tools.browser ? desk.turn.due(id, ctx?.directory) : '';
               if (ask?.reviewed) glog('review-result', `relace ${id}: po kontrole proti zadání ${(ask.writes?.size || 0) - ask.reviewed.writes} úprav`, { session: id, writes: (ask.writes?.size || 0) - ask.reviewed.writes, calls: (ask.calls?.size || 0) - ask.reviewed.calls });
+              if (ask) ask.gaveUp = codeFrames.gaveUp(id) && ask.test?.state === 'fail' && text != null && !claimsTests(text);
               if (ask) ask.unproven = text != null && !!ask.code && !ask.test && (claimsTests(text) || wantsTests(webTurn.get(id)?.text || userSaid.get(id)));
               const review = text != null && REVIEW && (reviewDue(ask) || ruleDue(id, ask)), finishRest = () => finishContract(id, la, ask).catch(() => false).then((sent) => { if (!sent) finishWeb(id, la); });
               if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest(); } });

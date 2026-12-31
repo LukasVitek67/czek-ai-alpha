@@ -37,14 +37,40 @@ function stuckText(at, n, what) {
   return `${head} So the idea behind the changes is wrong, not the details. Do not rewrite the file again. Take exactly that input, follow it through your code line by line and find the rule it should break but does not; then read what each argument in the marked line means (an id, an index, a count?) and change only that.`;
 }
 
+const COMMON = /^(?:assert|ok|equal|strictEqual|deepEqual|deepStrictEqual|notEqual|notStrictEqual|throws|rejects|match|test|it|describe|before|after|beforeEach|afterEach|expect|toBe|toEqual|toStrictEqual|require|import|String|Number|JSON|stringify|log|map|filter|forEach|join|push|slice|keys|print|len|range|str|int|if|for|while|switch|catch|function|return)$/;
+/** Další místa v tomtéž souboru, kde se volají stejné funkce jako u chyby: význam argumentu bývá vidět jinde (`q.jump(4)` čeká 5 a o 30 řádků
+ * dál stojí `q.jump(2); // current = 3`; Gemini 3.1 Flash-Lite 31. 12. 2026 na tom ztratila 9 běhů testů z 9). Nejvýš 8 řádků. */
+function uses(hit) {
+  let l; try { l = fs.readFileSync(hit.abs, 'utf8').split(/\r?\n/); } catch { return ''; }
+  const from = Math.max(1, hit.line - BEFORE), to = hit.line + AFTER, names = new Set(); for (let i = from; i <= hit.line; i++) for (const m of (l[i - 1] || '').matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)) if (!COMMON.test(m[1])) names.add(m[1]);
+  const re = names.size && new RegExp(`(?<![\\w$])(?:${[...names].map((n) => n.replace(/\$/g, '\\$&')).join('|')})\\s*\\(`), out = [], seen = new Set(); if (!re) return '';
+  l.forEach((t, i) => { const s = t.trim(); if ((i + 1 >= from && i + 1 <= to) || !re.test(t) || seen.has(s)) return; seen.add(s); out.push(`  ${i + 1}: ${s.slice(0, 200)}`); });
+  // napřed řádky s poznámkou: ta význam říká přímo
+  return out.length ? `\nOther calls of the same functions in ${hit.file} (compare what they expect, it shows what the arguments mean):\n${out.sort((a, b) => /\/\/|#/.test(b) - /\/\/|#/.test(a)).slice(0, 8).join('\n')}` : '';
+}
+
+/** Naposledy upravený soubor, jak je teď na disku. Model v zaseknutí pracuje s textem, který si pamatuje: Gemini 3.1 Flash-Lite poslala
+ * v jednom běhu 12 úprav, které nic neměnily (31. 12. 2026). Nejvýš 160 řádků. */
+function current(file, dir, test) {
+  try {
+    if (!file) return ''; const abs = path.resolve(dir, file), l = fs.readFileSync(abs, 'utf8').split(/\r?\n/); if (abs === test || l.length > 160) return '';
+    return `\n${path.relative(dir, abs).replace(/\\/g, '/')} as it is on disk right now (what you remember of it may be out of date):\n${l.map((t, i) => `${i + 1}: ${t.slice(0, 200)}`).join('\n')}`;
+  } catch { return ''; }
+}
+
 export class Frames {
-  constructor() { this.seen = new Map(); }
+  constructor() { this.seen = new Map(); this.over = new Set(); }
+  /** Dostal model v chatu pokyn přestat? Závěrečná kontrola ho pak nesmí poslat opravovat totéž znovu. */
+  gaveUp(sid) { return this.over.has(sid); }
+  /** Nová zpráva uživatele: začíná se znovu. */
+  fresh(sid) { this.over.delete(sid); this.seen.delete(sid); }
   /** Dodatek k výpisu selhaného příkazu; '' = nic. edits = kolik úprav model v chatu zatím udělal. */
-  note(sid, output, dir, edits = 0) {
+  note(sid, output, dir, edits = 0, changed = '') {
     if (process.env.CZEK_FRAMES === '0') return ''; const hits = frames(output, dir); if (!hits.length) return '';
     const s = this.seen.get(sid) || new Map(); this.seen.set(sid, s); if (this.seen.size > 200) this.seen.delete(this.seen.keys().next().value);
     const h = hits[0], key = `${h.file}:${h.line}|${why(output)}`, was = s.get(key) || { runs: 0, edits: -1 }; if (edits > was.edits) was.runs++; was.edits = edits; s.set(key, was);
-    const stuck = was.runs >= 3 ? `\n${stuckText(`${h.file}:${h.line}`, was.runs - 1, facts(output))}` : '';
-    return `The code this output points to:\n${hits.map((x) => `${x.file}\n${x.code}`).join('\n')}${stuck}`;
+    const stuck = was.runs >= 3 ? `\n${stuckText(`${h.file}:${h.line}`, was.runs - 1, facts(output))}${was.runs === 3 || was.runs === 5 ? current(changed, dir, h.abs) : ''}` : '';
+    if (was.runs >= 8) this.over.add(sid); if (this.over.size > 200) this.over.clear();
+    return `The code this output points to:\n${hits.map((x) => `${x.file}\n${x.code}`).join('\n')}${was.runs === 2 || was.runs === 4 ? uses(h) : ''}${stuck}`;
   }
 }

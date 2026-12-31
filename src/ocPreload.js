@@ -1421,8 +1421,8 @@ function initPresetPicker() {
   const placeholder = () => {
     const over = promptBox()?.parentElement?.querySelector(':scope > .pointer-events-none');
     if (!over) return;
-    // jen běžná nápověda; příkazový režim („Zadejte příkaz…“) zůstává
-    const want = !/^(Zeptejte se|Ask anything)/.test(over.textContent.trim()) ? null
+    // jen běžná nápověda; příkazový režim („Napiš příkaz…“) zůstává
+    const want = !/^(Napiš, co potřebuješ|Zeptejte se|Ask anything)/.test(over.textContent.trim()) ? null
       : isNew() ? tx('What do you want to do?', 'Co chceš udělat?') : tx('Reply or ask for a change', 'Odpověz nebo popiš další úpravu');
     if (want === over.getAttribute('data-czek-ph')) return;
     if (want) over.setAttribute('data-czek-ph', want); else over.removeAttribute('data-czek-ph');
@@ -2572,7 +2572,7 @@ function activityKind(row) {
   const design = /\b(?:design|figcraft|css_(?:inspect|find|conditions))\b/.test(label);
   if (/\b(?:question|permission|otazka|povoleni)\b/.test(label)) return null;
   if (design) return 'ui';
-  if (/^(?:write|edit|apply patch|upravit|upravuje|napiste|zapisuje|zapise)\b/.test(label) ||
+  if (/^(?:write|edit|apply patch|uprava|zapis|upravit|upravuje|napiste|zapisuje|zapise)\b/.test(label) ||
       row.querySelector('[data-component="edit-tool"],[data-component="write-tool"],[data-component="apply-patch-tool"]')) {
     return /\.(?:html?|css|scss|tsx|jsx|vue|svelte|astro)\b/i.test(text) ? 'ui' : 'files';
   }
@@ -2580,7 +2580,8 @@ function activityKind(row) {
   if (shell || /^(?:bash|shell|terminal|powershell|prikaz)\b/.test(label)) {
     return /\b(?:(?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:run\s+)?(?:test|lint|check|build|typecheck)|node\s+--(?:test|check)|cargo\s+(?:check|test|build)|pytest|vitest|playwright test)\b/i.test(shell?.textContent || text) ? 'checks' : 'shell';
   }
-  if (/\b(?:browser(?:_js)?|open page|websearch|webfetch|web search|fetch|search web)\b/i.test(label)) return 'web';
+  if (/\b(?:browser(?:_js)?|open page|websearch|webfetch|web search|fetch|search web|stranka|hledani na webu)\b/i.test(label)) return 'web';
+  if (/^(?:read|cteni)\b/.test(label)) return 'reads';
   return title.trim() ? 'tools' : null;
 }
 
@@ -2590,6 +2591,7 @@ function initActivities() {
   const labels = {
     ui: tx('Updating UI', 'Upravuji vzhled UI'),
     files: tx('Editing files', 'Upravuji soubory'),
+    reads: tx('Reading files', 'Čtu soubory'),
     checks: tx('Running checks', 'Ověřuji výsledek'),
     shell: tx('Running commands', 'Spouštím příkazy'),
     web: tx('Working in the browser', 'Pracuji v prohlížeči'),
@@ -2604,6 +2606,7 @@ function initActivities() {
   const DONE = {
     ui: [['1 UI edit','# UI edits'],{one:'1 úprava vzhledu',few:'# úpravy vzhledu',other:'# úprav vzhledu'}],
     files: [['1 file edit','# file edits'],{one:'1 úprava souboru',few:'# úpravy souborů',other:'# úprav souborů'}],
+    reads: [['read 1 file','read # files'],{one:'přečten 1 soubor',few:'přečteny # soubory',other:'přečteno # souborů'}],
     checks: [['1 check','# checks'],{one:'1 kontrola',few:'# kontroly',other:'# kontrol'}],
     shell: [['ran 1 command','ran # commands'],{one:'spuštěn 1 příkaz',few:'spuštěny # příkazy',other:'spuštěno # příkazů'}],
     web: [['1 browser step','# browser steps'],{one:'1 krok v prohlížeči',few:'# kroky v prohlížeči',other:'# kroků v prohlížeči'}],

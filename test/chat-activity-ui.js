@@ -87,10 +87,16 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
   assert.equal(await visibility('css2'),true);
   assert.equal(await js(ui+'.getAttribute("aria-expanded")'),'true');
   await js(`document.querySelector('[data-timeline-part-id=css2] [data-run]').setAttribute('data-run','false')`);
-  await settle(ui+'.textContent === "2 UI edits, used 2 tools"'); // hotovo: co se stalo, ne že se to pořád děje
+  await settle(ui+'.textContent === "2 UI edits, read 1 file, used 1 tool"'); // hotovo: co se stalo, ne že se to pořád děje
   assert.equal(await visibility('css1'),true);
   await js('void '+ui+'.click()');
   assert.equal(await visibility('css2'),false);
+  // české názvy karet (src/ocCzech.js) se řadí stejně jako anglické
+  const { FIX } = require('../src/ocCzech');
+  for (const [title, re] of [[FIX['ui.messagePart.title.edit'], /1 file edit/], [FIX['ui.messagePart.title.write'], /1 file edit/], ['Čtení', /read 1 file/i], [FIX['ui.tool.shell'], /ran 1 command/i], [FIX['ui.tool.webfetch'], /1 browser step/], [FIX['ui.tool.websearch'], /1 browser step/]]) {
+    await js(`document.querySelector('[data-timeline-part-id="test"] [data-slot="basic-tool-tool-title"]').textContent=${JSON.stringify(title)};document.querySelector('[data-timeline-part-id="test"] [data-component="tool-trigger"] > span:last-child').textContent='app.js';document.querySelector('[data-timeline-virtual-content]').append(document.createElement('i'))`);
+    await settle(`[...document.querySelectorAll('[data-czek-activity]')].some(e=>${re}.test(e.textContent))`);
+  }
   win.destroy();
   server.close();
   console.log('chat activity UI OK (welcome placement, disclosure, live status, errors, questions, permissions)');

@@ -31,6 +31,7 @@ const { setupScript, SETUP_CSS } = require('./setupGuide');
 const { helpScript, HELP_CSS } = require('./ocHelp');
 const { modelsScript, MODELS_CSS } = require('./ocModels');
 const { patchCss, isMainStyle } = require('./ocCss');
+const { isCzech, patchCzech } = require('./ocCzech');
 const ocProviders = require('./ocProviders');
 const { withReason } = require('./lastCall');
 const { reloadDidntHelp: it32ReloadDidntHelp, healthyReset: it36HealthyReset, frozenConfirmed: it39FrozenConfirmed, frozenRecoverBlocked: it39FrozenRecoverBlocked, frozenVerdict: it41FrozenVerdict, agentBusy: it61AgentBusy, applyAskEvent: it62ApplyAskEvent, recoverProceeds: it67RecoverProceeds, rebuildPendingAsks: it68RebuildPendingAsks, blankRecover: it70BlankRecover, blockedTickLog: it72BlockedTickLog, busyLabel: it77BusyLabel, catalogWorthWaiting: it81CatalogWorthWaiting } = require('./blankRecovery'); // IT 33: rozhodnutí eskalace obnovy okna → src/blankRecovery.js (deterministicky testovatelné, test/blank-recovery.js); IT 36: healthyReset = kdy zahodit poslední obnovu; IT 39: frozenConfirmed/frozenRecoverBlocked = zmrazený renderer při načítání pod zátěží; IT 41: frozenVerdict = corroboration serverem před crashem zmrazeného rendereru; IT 61: agentBusy = signály „agent zrovna pracuje" před destruktivní obnovou; IT 62: applyAskEvent = nevyřízené žádosti modelu (question/permission); IT 67: recoverProceeds = čítač „picker chybí" resetuje jen když obnova proběhla; IT 68: rebuildPendingAsks = po reconnectu SSE množinu žádostí znovu načíst ze serveru místo slepého mazání; IT 70: blankRecover = práh 20 s větve „prázdná stránka" (stejný vzor jako IT 67); IT 72: blockedTickLog = logování zablokovaných pokusů max 1×/min s čítačem bloků (dřív každý tick = ~12 řádků/min); IT 77: busyLabel = label bloku s prioritou pendingAsks přes race (dřív race vyhrálo label → flake měření app-asks, focus #1 soudu IT 76); IT 81: catalogWorthWaiting = jest appropriate čekat na katalog OmniRoute (0 povolených poskytovatelů → katalog zůstane prázdný, focus #2 soudu IT 80)
@@ -2620,6 +2621,9 @@ function installOcPatch() {
     if (res.ok && isMainStyle(req.url) && req.url.startsWith(ocOrigin())) { // styly OpenCode bez pravidel, která sekají okno (src/ocCss.js)
       const { css, done, all } = patchCss(await res.text()); if (done < all) logLine(`[opencode] styly: přepsáno ${done} z ${all} drahých pravidel`);
       const headers = new Headers(res.headers); headers.delete('content-length'); headers.delete('content-encoding'); return new Response(css, { status: res.status, headers });
+    }
+    if (res.ok && isCzech(req.url) && req.url.startsWith(ocOrigin())) { // česky místo strojového překladu (src/ocCzech.js)
+      const headers = new Headers(res.headers); headers.delete('content-length'); headers.delete('content-encoding'); return new Response(patchCzech(await res.text()).code, { status: res.status, headers });
     }
     if (!res.ok || !ocPatch.isMainBundle(req.url) || !req.url.startsWith(ocOrigin())) return res;
     const { code, patched } = ocPatch.patchBundle(await res.text());

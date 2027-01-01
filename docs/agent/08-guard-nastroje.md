@@ -113,7 +113,7 @@ Při události `message.part.updated`, kde `part.type === 'tool'` a `state.statu
 
 Vstup: `(tool, args)`. Změny se dělají na místě. Vrací pole popisů (jen pro log).
 
-Pořadí v `fixArgs` (`src/guard/args.mjs:21-33` «export function fixArgs(tool, args) {»):
+Pořadí v `fixArgs` (`src/guard/args.mjs:41` «export function fixArgs(tool, args, dir = '') {»):
 
 1. Argument není objekt nebo je pole → nic (`src/guard/args.mjs:43` «if (!args»).
 2. Aliasy (`ALIAS[tool]`): pokud `args[klíč]` není `undefined`, přeskočí se. Jinak se hledá první jméno z pole, jehož hodnota je řetězec (u `replaceAll` i boolean). Hodnota se přesune na klíč a původní jméno se smaže (`src/guard/args.mjs:44` «for (const [key, names] of Object.entries(ALIAS[to»).

@@ -1,13 +1,13 @@
 // Produktová stránka czek-ai pro GitHub Pages: česky (/) a anglicky (/en/). Bez knihoven, bez cizích požadavků kromě GitHubu (nejnovější verze).
 //   node web/build.mjs [výstupní složka]   (výchozí web/dist)         obrázky: web/shots.py ze snímků tools/help-shots.js, commity: web/stats.mjs
-import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import { mapPage, mapCount } from './mapa.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), out = path.resolve(process.argv[2] || path.join(here, 'dist')), require = createRequire(import.meta.url);
 const read = (f) => fs.readFileSync(path.join(here, f), 'utf8'), data = JSON.parse(read('data.json')), rel = JSON.parse(read('release.json')), bench = JSON.parse(read('benchmark.json')), har = JSON.parse(read('harness.json')).models[0], loops = JSON.parse(read('smycky.json')), logo = require('../src/logo.js');
 const REPO = 'https://github.com/LukasVitek67/czek-ai-alpha', PAGE = 'https://lukasvitek67.github.io/czek-ai-alpha/';
 const count = { guard: fs.readdirSync(path.join(root, 'src/guard')).filter((f) => /\.(m|c)?js$/.test(f)).length, fun: Number(/\*\*(\d+) funkcí/.exec(fs.readFileSync(path.join(root, 'docs/FUNKCE.md'), 'utf8'))[1]), skills: fs.readdirSync(path.join(root, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).length, tests: fs.readdirSync(path.join(root, 'test')).filter((f) => /\.(m|c)?js$/.test(f)).length };
 const local = new Set(['ollama', 'lmstudio', 'freellmapi', 'omniroute']), online = require('../src/providers.js').PROVIDERS.filter((p) => !local.has(p.id)).length;
 
-function page(lang) {
+function page(lang, kind) {
   const cs = lang === 'cs', up = cs ? '' : '../';
   const N = '\u00a0', nb = (s) => s.replace(/(^|[\s(„])([kszvouaiKSZVOUAI]) (?=\S)/g, '$1$2' + N).replace(/(\d) (?=(?:MB|s\b|dní|commit|soubor|test|služ|funkc|modul|dovedn))/g, '$1' + N).replace(/(\d\.) (?=\d)/g, '$1' + N);
   const t = (c, e) => (cs ? nb(c) : e), num = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, cs ? N : ',');
@@ -104,6 +104,7 @@ function page(lang) {
   ];
   const title = t('czek-ai: all-in-one AI hub', 'czek-ai: the all-in-one AI hub'), desc = t(`Open modely, local AI, Claude, ChatGPT a Gemini v jedné appce. Harness, který se stejným modelem potřebuje o ${faster} % méně času než OpenCode. Open source, Windows.`, `Open models, local AI, Claude, ChatGPT and Gemini in one app. A harness that needs ${faster}% less time than OpenCode with the same model. Open source, Windows.`);
 
+  if (kind === 'mapa') return mapPage(lang, { t, num, word, REPO, PAGE });
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -122,7 +123,7 @@ function page(lang) {
 <body>
 <a class="preskocit" href="#obsah">${t('Přejít na obsah', 'Skip to content')}</a>
 <header class="lista"><div><a class="jmeno" href="#">${word}</a>
-  <nav aria-label="${t('Na stránce', 'On this page')}"><a href="#harness">Harness</a><a href="#srovnani">${t('Srovnání', 'Comparison')}</a><a href="#funkce">${t('Funkce', 'Features')}</a><a href="#slozeni">${t('Architektura', 'Architecture')}</a><a href="#vyvoj">${t('Vývoj', 'Development')}</a></nav>
+  <nav aria-label="${t('Na stránce', 'On this page')}"><a href="#harness">Harness</a><a href="#srovnani">${t('Srovnání', 'Comparison')}</a><a href="#funkce">${t('Funkce', 'Features')}</a><a href="#slozeni">${t('Architektura', 'Architecture')}</a><a href="#vyvoj">${t('Vývoj', 'Development')}</a><a href="${cs ? 'mapa/' : 'map/'}">${t('Mapa', 'Map')}</a></nav>
   <span class="lista-konec"><a href="${REPO}">GitHub</a><a href="${cs ? 'en/' : '../'}" lang="${cs ? 'en' : 'cs'}" hreflang="${cs ? 'en' : 'cs'}">${cs ? 'English' : 'Česky'}</a></span></div></header>
 <main id="obsah">
 <section class="uvod"><div>
@@ -155,7 +156,7 @@ function page(lang) {
   <h2>${t('Co czek-ai umí', 'What czek-ai can do')}</h2>
   <div class="prohlidka">
     <div><div class="seznam" role="radiogroup" aria-label="${t('Vyber funkci', 'Choose a feature')}">${features.map(([id, h, p], i) => `<label><input type="radio" name="funkce" value="${id}"${i ? '' : ' checked'}><b>${h}</b><span>${p}</span></label>`).join('')}</div>
-    <p class="dalsi"><a href="${REPO}/blob/main/docs/FUNKCE.md">${t(`Všech ${count.fun} funkcí na GitHubu`, `All ${count.fun} features on GitHub`)}</a></p></div>
+    <p class="dalsi"><a href="${cs ? 'mapa/' : 'map/'}">${t(`Celá mapa: ${mapCount} věcí a jak na sebe navazují`, `The whole map: ${mapCount} things and how they connect`)}</a></p></div>
     <div class="obrazy">${features.map(([id, , , alt]) => shot(id, alt)).join('')}</div>
   </div>
 </div></section>
@@ -187,7 +188,8 @@ function page(lang) {
 }
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, 'en'), { recursive: true });
 for (const d of ['icons', 'img', 'fonts']) fs.cpSync(path.join(here, d), path.join(out, d), { recursive: true });
-for (const f of ['style.css', 'app.js']) fs.copyFileSync(path.join(here, f), path.join(out, f));
+for (const f of ['style.css', 'app.js', 'mapa.css', 'mapa.js']) fs.copyFileSync(path.join(here, f), path.join(out, f));
 const p = logo.paths(); fs.writeFileSync(path.join(out, 'icons', 'czek.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#1b1c1e"/><path fill="#fff" d="${p.letter}"/><path fill="#f2b632" d="${p.tick}"/></svg>`);
 fs.writeFileSync(path.join(out, 'index.html'), page('cs')); fs.writeFileSync(path.join(out, 'en', 'index.html'), page('en')); fs.writeFileSync(path.join(out, '.nojekyll'), '');
+for (const [lang, dir] of [['cs', 'mapa'], ['en', 'en/map']]) { fs.mkdirSync(path.join(out, dir), { recursive: true }); fs.writeFileSync(path.join(out, dir, 'index.html'), page(lang, 'mapa')); }
 console.log('web →', out, count, 'služeb', online, 'index', Math.round(fs.statSync(path.join(out, 'index.html')).size / 1024) + ' kB');

@@ -36,7 +36,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
   const cfgDir = path.join(env.XDG_CONFIG_HOME, 'opencode'); fs.mkdirSync(cfgDir, { recursive: true });
   fs.writeFileSync(path.join(cfgDir, 'opencode.json'), JSON.stringify({ $schema: 'https://opencode.ai/config.json', permission: { bash: 'ask' }, provider: { fake: { npm: '@ai-sdk/openai-compatible', name: 'fake', options: { baseURL: `http://127.0.0.1:${up.address().port}/v1`, apiKey: 'k' }, models: { a: { name: 'a', tool_call: true, limit: { context: 131072, output: 8000 } } } } }, model: 'fake/a' }));
-  const port = 4339; const u = `http://127.0.0.1:${port}`; const q = '?directory=' + encodeURIComponent(proj);
+  const port = require('./opencode-bin').freePort(); const u = `http://127.0.0.1:${port}`; const q = '?directory=' + encodeURIComponent(proj);
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore', detached: process.platform !== 'win32' });
   const ctrl = new AbortController();
   try {

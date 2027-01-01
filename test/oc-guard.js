@@ -46,7 +46,7 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
   assert.ok(cfg.plugin.some((p) => String(p).includes('czek-guard')), 'guard in plugin list');
 
   env.PWD = proj;
-  const port = 4312;
+  const port = require('./opencode-bin').freePort();
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`;
   const q = '?directory=' + encodeURIComponent(proj);

@@ -19,8 +19,10 @@ app.whenReady().then(async()=>{
  const ses=session.fromPartition('czek-header-dry-run',{cache:false});
  ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(_details,done)=>done({cancel:true}));
  const win=new BrowserWindow({show:false,width:1440,height:800,webPreferences:{session:ses,sandbox:true,contextIsolation:true,backgroundThrottling:false}});
+  // Windows okno zúží na obrazovku (notebook otočený na výšku má 800 bodů) → rozměr stránky nastavit přímo
+  const size=(width,height)=>win.webContents.enableDeviceEmulation({screenPosition:'desktop',screenSize:{width,height},viewPosition:{x:0,y:0},viewSize:{width,height},deviceScaleFactor:0,scale:1});
  try{
-  await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
+  await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)); size(1440,800);
   await win.webContents.executeJavaScript(pre+parts.join('\n')+';initFigcraftDock();initBrowserDock();');
   const facts=await win.webContents.executeJavaScript(String.raw`
    (async()=>{
@@ -116,7 +118,7 @@ app.whenReady().then(async()=>{
   `);
   assert.equal(Object.keys(facts.checks).length,28,JSON.stringify(facts));
   for(const [name,value] of Object.entries(facts.checks)) assert.equal(value,true,name+' '+JSON.stringify(facts.debug));
-  win.setContentSize(640,800);
+  size(640,800);
   const compact=await win.webContents.executeJavaScript(`
    (async()=>{
     const $=q=>document.querySelector(q);

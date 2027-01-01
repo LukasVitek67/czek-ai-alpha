@@ -33,7 +33,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('oc-accounts: falešné OpenCode OK');
   if (process.env.OPENCODE_BIN) {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-acc-')), x = (k) => { const d = path.join(base, k); fs.mkdirSync(d); return d; };
-    const env = { ...process.env, XDG_CONFIG_HOME: x('c'), XDG_DATA_HOME: x('d'), XDG_STATE_HOME: x('s'), XDG_CACHE_HOME: x('k') }, port = 4571, c = spawn(process.env.OPENCODE_BIN, ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: x('p'), env, stdio: 'ignore', windowsHide: true });
+    const env = { ...process.env, XDG_CONFIG_HOME: x('c'), XDG_DATA_HOME: x('d'), XDG_STATE_HOME: x('s'), XDG_CACHE_HOME: x('k') }, port = require('./opencode-bin').freePort(), c = spawn(process.env.OPENCODE_BIN, ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: x('p'), env, stdio: 'ignore', windowsHide: true });
     try {
       const u = `http://127.0.0.1:${port}`; for (let i = 0; i < 200; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(2000) })).status) break; } catch {} await wait(250); }
       const urls = [], R = ocAccounts({ ocUrl: () => u, openUrl: (v) => urls.push(v) }); let st; for (let i = 0; i < 40; i++) { st = await R.state(); if (st.list.length > 2) break; await wait(500); }

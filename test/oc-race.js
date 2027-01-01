@@ -115,8 +115,8 @@ async function run(race, pluginSrc, port, stallFirst = false) {
 (async () => {
   const pluginSrc = process.env.OMNI_PLUGIN_DIR || require('../src/omniroute').findPlugin();
   if (!pluginSrc) { console.log('oc-race SKIP (plugin OmniRoute není nainstalovaný, nastav OMNI_PLUGIN_DIR)'); return; }
-  const off = await run(false, pluginSrc, 4327);
-  const on = await run(true, pluginSrc, 4328);
+  const off = await run(false, pluginSrc, require('./opencode-bin').freePort());
+  const on = await run(true, pluginSrc, require('./opencode-bin').freePort());
   const agentModels = (r) => r.reqs.filter((x) => x.agent).map((x) => x.model);
   console.log(`  bez závodu: ${off.ms} ms, kroky agenta: ${agentModels(off).join(', ')}`);
   console.log(`  se závodem: ${on.ms} ms, kroky agenta: ${agentModels(on).join(', ')}; vyhrál ${JSON.stringify(on.stats.won)}; plugin poslal model ${JSON.stringify([...new Set(on.asked)])}`);
@@ -132,7 +132,7 @@ async function run(race, pluginSrc, port, stallFirst = false) {
   // každý krok: místo SLOW_MS jen GRACE_MS (silnější m/slow dostane přednost, pak vyhraje m/fast)
   assert.ok(off.ms - on.ms > 2 * (SLOW_MS - GRACE_MS) * 0.8, `závod ušetří čekání na pomalý model v obou krocích (${off.ms} → ${on.ms} ms)`);
   // zmlklý vítěz: proxy po 1,5 s ukončí krok chybou → OpenCode ho zopakuje (bez zmlklého modelu) a relace doběhne
-  const st = await run(true, pluginSrc, 4329, true);
+  const st = await run(true, pluginSrc, require('./opencode-bin').freePort(), true);
   console.log(`  zmlklý vítěz: ${st.ms} ms, kroky agenta: ${agentModels(st).join(', ')}; chyby zpráv: ${JSON.stringify(st.errors)}`);
   assert.strictEqual(st.stats.stalls, 1, 'vítěz opravdu zmlkl');
   assert.ok(st.toolOk, 'po zmlknutí vítěze OpenCode krok zopakoval a nástroj provedl');

@@ -19,7 +19,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME; delete process.env.OPENCODE_CONFIG_DIR;
   require('../src/opencode').writeConfig(up.address().port, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, fullAuto: true });
-  env.PWD = proj; const port = 4567, u = `http://127.0.0.1:${port}`, q = '?directory=' + encodeURIComponent(proj);
+  env.PWD = proj; const port = require('./opencode-bin').freePort(), u = `http://127.0.0.1:${port}`, q = '?directory=' + encodeURIComponent(proj);
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   let code = 1;
   try {

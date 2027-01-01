@@ -57,7 +57,7 @@ async function run(oc, env, proj, port, upPort) {
     oc.writeConfig(upPort, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: true, cavemanSkill: SKILL });
     let cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
     assert.ok(cfg.instructions.includes(oc.CAVEMAN_FILE()), 'caveman file in instructions');
-    const on = await run(oc, env, proj, 4321, upPort);
+    const on = await run(oc, env, proj, require('./opencode-bin').freePort(), upPort);
     assert.ok(on.length >= 2, 'two agent requests: ' + on.length);
     for (const [i, sys] of on.entries()) {
       assert.match(sys, /Caveman mode: ON by default in czek-ai/, `request ${i + 1}: caveman header in system prompt`);
@@ -67,7 +67,7 @@ async function run(oc, env, proj, port, upPort) {
     oc.writeConfig(upPort + 1, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, cavemanSkill: SKILL });
     cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
     assert.ok(!(cfg.instructions || []).includes(oc.CAVEMAN_FILE()) && !fs.existsSync(oc.CAVEMAN_FILE()), 'caveman removed when off');
-    const off = await run(oc, env, proj, 4322, upPort + 1);
+    const off = await run(oc, env, proj, require('./opencode-bin').freePort(), upPort + 1);
     assert.ok(off.length >= 1 && off.every((sys) => !/Caveman mode: ON/.test(sys)), 'no caveman when off');
     console.log(`oc-caveman OK (zapnuto: pravidla v systémovém promptu všech ${on.length} dotazů; vypnuto: pryč)`);
   } finally {

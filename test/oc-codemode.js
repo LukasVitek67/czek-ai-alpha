@@ -109,12 +109,12 @@ async function run(codemode, port) {
 }
 
 (async () => {
-  const direct = await run(false, 4571);
+  const direct = await run(false, require('./opencode-bin').freePort());
   const notesTools = (direct.seen.tools || []).filter((n) => n.startsWith('notes_'));
   console.log(`bez Code Mode: ${direct.seen.tools.length} nástrojů, z toho ${notesTools.length} notes_*; MCP část ${direct.seen.mcpBytes} znaků, celé tools ${direct.seen.bytes}`);
   assert.strictEqual(notesTools.length, 12, 'OpenCode sám dá modelu 12 nástrojů MCP serveru');
 
-  const cm = await run(true, 4572);
+  const cm = await run(true, require('./opencode-bin').freePort());
   const names = cm.seen.tools || [];
   console.log(`s Code Mode: ${names.length} nástrojů; MCP část ${cm.seen.mcpBytes} znaků, celé tools ${cm.seen.bytes}`);
   assert.ok(names.includes('mcp_search') && names.includes('mcp_execute'), 'model vidí mcp_search a mcp_execute');

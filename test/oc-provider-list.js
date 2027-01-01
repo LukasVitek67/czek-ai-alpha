@@ -8,7 +8,7 @@ const together = async () => {
   let n = 0, code = 200; const srv = require('http').createServer((q, s) => { n++; const k = n; setTimeout(() => { s.writeHead(code, { 'content-type': 'application/json' }); s.end(JSON.stringify({ k })); }, 400); }); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const u = `http://127.0.0.1:${srv.address().port}`, get = (p, h = {}) => ocFetch({}, new Request(u + p, { headers: { accept: 'application/json', ...h } })).then(async (r) => [r.status, (await r.json()).k]);
   const a = get('/agent?directory=x'), b = get('/agent?directory=x'), c = get('/agent?directory=y'), d = get('/agent?directory=x', { 'x-opencode-directory': 'z' }); await wait(250); const e = get('/agent?directory=x');
-  assert.deepStrictEqual([await a, await b], [[200, 1], [200, 1]]); assert.strictEqual(new Set([(await a)[1], (await c)[1], (await d)[1], (await e)[1]]).size, 4, 'jiná složka i pozdější dotaz dostanou svou odpověď');
+  assert.strictEqual((await a)[0], 200); assert.deepStrictEqual(await a, await b, 'stejné dotazy naráz = jedna odpověď'); assert.strictEqual(new Set([(await a)[1], (await c)[1], (await d)[1], (await e)[1]]).size, 4, 'jiná složka i pozdější dotaz dostanou svou odpověď');
   const stop = new AbortController(), f = ocFetch({}, new Request(u + '/agent', { signal: stop.signal })).catch(() => 'zrušeno'), g = get('/agent'); await wait(50); stop.abort(); assert.strictEqual((await g)[0], 200, 'zrušený dotaz nevezme odpověď druhému'); await f; code = 499; assert.deepStrictEqual((await Promise.all([get('/agent'), get('/agent')])).map((x) => x[0]), [499, 499]); srv.close(); srv.closeAllConnections();
 };
 // tvar odpovědi bez serveru

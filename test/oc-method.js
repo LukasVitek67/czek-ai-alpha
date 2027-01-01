@@ -58,7 +58,7 @@ async function run(oc, env, proj, port, upPort) {
     oc.writeConfig(upPort, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, method: true, methodSkill: SKILL });
     let cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
     assert.ok(cfg.instructions.includes(oc.METHOD_FILE()), 'method file in instructions');
-    const on = await run(oc, env, proj, 4321, upPort);
+    const on = await run(oc, env, proj, require('./opencode-bin').freePort(), upPort);
     assert.ok(on.length >= 2, 'two agent requests: ' + on.length);
     for (const [i, sys] of on.entries()) {
       assert.match(sys, /How you work \(always on\)/, `request ${i + 1}: method in system prompt`);
@@ -70,7 +70,7 @@ async function run(oc, env, proj, port, upPort) {
     oc.writeConfig(upPort + 1, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, agentTips: false, method: false, methodSkill: SKILL });
     cfg = JSON.parse(fs.readFileSync(oc.CONFIG_FILE(), 'utf8'));
     assert.ok(!(cfg.instructions || []).includes(oc.METHOD_FILE()) && !fs.existsSync(oc.METHOD_FILE()), 'method removed when off');
-    const off = await run(oc, env, proj, 4322, upPort + 1);
+    const off = await run(oc, env, proj, require('./opencode-bin').freePort(), upPort + 1);
     assert.ok(off.length >= 1 && off.every((sys) => !/How you work \(always on\)/.test(sys)), 'no method when off');
     assert.ok(off.every((sys) => /Verification and coaching/.test(sys)), 'coaching stays active with optional tips disabled');
     // každý skill zmíněný ve směrovači existuje ve skills/ (jinak by ho agent nemohl načíst).

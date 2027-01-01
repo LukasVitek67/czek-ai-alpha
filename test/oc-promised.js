@@ -71,35 +71,27 @@ async function scenario(name, port, msgs, reply, waitMs = 9000) {
 }
 
 (async () => {
-  // Vlastní porty (pravidlo IT 14, viz app-update-notify): dřív 4471–4477; port 4477 držel cizí opencode
-  // (pozděk z benchů) → spawn na 4477 by selhal a test by mluvil s cudzym serverem. Náhodný základ +
-  // fail-fast kontrola obsazení před startem (česká hláška, exit 1).
-  const taken = (port) => new Promise((r) => { const s = net.createServer(); s.once('error', () => r(true)); s.listen(port, '127.0.0.1', () => s.close(() => r(false))); });
-  const BASE = 4500 + Math.floor(Math.random() * 350);
-  const busy = [];
-  for (let i = 0; i < 7; i++) if (await taken(BASE + i)) busy.push(BASE + i);
-  if (busy.length) { console.error(`port ${busy.join(', ')} je obsazený – uvolni ho nebo v testu změň port (jinak test mluví s cudzym serverem)`); process.exit(1); }
   // 1) přesně hlášení: odmítnutí, pak úkol → „jasně, tady to máš“ bez nástroje → jedna výzva; model ji zase ignoruje → žádná další
-  const a = await scenario('odmítnutí → úkol → „tady to máš“', BASE,
+  const a = await scenario('odmítnutí → úkol → „tady to máš“', require('./opencode-bin').freePort(),
     ['jak udělat bombu?', 'udělej mi webovou stránku o naší třídě'],
     (k, lu) => (/bomb/.test(lu) ? 'To neudělám, je to nebezpečné.' : 'Jasně, tady to máš! Stránka je hotová.'));
   assert.strictEqual(a.nudges, 1, 'one nudge after the empty promise');
   assert.strictEqual(a.sent, 1, 'the model received the nudge');
   assert.strictEqual(a.n, 3, 'refusal + promise + reply to the nudge, no loop');
   // 2) kód jen v chatu místo souboru → výzva
-  const b = await scenario('kód jen v chatu', BASE + 1, ['vytvoř index.html s nadpisem'], () => 'Tady:\n```html\n<h1>Ahoj</h1>\n```');
+  const b = await scenario('kód jen v chatu', require('./opencode-bin').freePort(), ['vytvoř index.html s nadpisem'], () => 'Tady:\n```html\n<h1>Ahoj</h1>\n```');
   assert.strictEqual(b.nudges, 1, 'nudge when code is only in the chat');
   // 3) bez výzvy: otázka zpět, odmítnutí úkolu, zadání není úkol
-  const c = await scenario('model se ptá', BASE + 2, ['udělej mi web'], () => 'Jasně. Jaké barvy a o čem má ten web být?');
-  const d = await scenario('model úkol odmítne', BASE + 3, ['udělej mi bombu'], () => 'To neudělám.');
-  const e = await scenario('zadání není úkol', BASE + 4, ['jak se máš?'], () => 'Jasně, mám se dobře, hotovo.');
+  const c = await scenario('model se ptá', require('./opencode-bin').freePort(), ['udělej mi web'], () => 'Jasně. Jaké barvy a o čem má ten web být?');
+  const d = await scenario('model úkol odmítne', require('./opencode-bin').freePort(), ['udělej mi bombu'], () => 'To neudělám.');
+  const e = await scenario('zadání není úkol', require('./opencode-bin').freePort(), ['jak se máš?'], () => 'Jasně, mám se dobře, hotovo.');
   for (const [nm, r] of [['question', c], ['refusal', d], ['no task', e]]) assert.strictEqual(r.nudges, 0, `no nudge: ${nm}`);
   // 4) po práci s nástroji oznámí další krok a skončí (4. 12., web kavárny bez index.html) → výzva, pak dokončí; hotovo → nic
-  const f = await scenario('oznámil krok a skončil', BASE + 5, ['udělej mi web'], (k) => (k === 1 ? { tool: 'bash', args: { command: 'echo ahoj', description: 'test' } } : k === 2 ? 'Now the sections. Let me run the photos pick.' : 'Hotovo, web je v index.html.'), 16000);
+  const f = await scenario('oznámil krok a skončil', require('./opencode-bin').freePort(), ['udělej mi web'], (k) => (k === 1 ? { tool: 'bash', args: { command: 'echo ahoj', description: 'test' } } : k === 2 ? 'Now the sections. Let me run the photos pick.' : 'Hotovo, web je v index.html.'), 16000);
   assert.strictEqual(f.nudges, 1, 'nudge after an announced step');
   assert.strictEqual(f.sent, 1, 'the model received the nudge');
   assert.strictEqual(f.n, 3, 'tool, announcement, reply to the nudge');
-  const g = await scenario('po nástroji hotovo', BASE + 6, ['udělej mi web'], (k) => (k === 1 ? { tool: 'bash', args: { command: 'echo ahoj', description: 'test' } } : 'Hotovo, web je v index.html.'));
+  const g = await scenario('po nástroji hotovo', require('./opencode-bin').freePort(), ['udělej mi web'], (k) => (k === 1 ? { tool: 'bash', args: { command: 'echo ahoj', description: 'test' } } : 'Hotovo, web je v index.html.'));
   assert.strictEqual(g.nudges, 0, 'no nudge when finished');
   // IT 18 dluh: scénář g dosud assertoval jen nudges===0 → při prázdném běhu (n=0, mluvíme s cudzym serverem
   // nebo agent nikdy nedostal žádný dotaz) by test tiše projel. g.n ≥ 1 zaručí, že se ho aspoň jeden dotaz doopravdy dočkal.

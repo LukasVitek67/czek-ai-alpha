@@ -42,7 +42,7 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
   assert.strictEqual(cfg.agent.compaction.hidden, true, 'user compaction field kept');
 
   // 2) skutečný opencode serve s touto konfigurací: GET /config vrátí oba agenty
-  const port = 4317;
+  const port = require('./opencode-bin').freePort();
   const u = `http://127.0.0.1:${port}`;
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: base, env: { ...env, PWD: base }, windowsHide: true, stdio: 'ignore' });
   try {

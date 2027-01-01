@@ -79,24 +79,24 @@ async function scenario(name, port, lengthReplies, waitMs, toolText = null) {
 
 (async () => {
   // 1) jedno „length“ → automatické pokračování
-  const a = await scenario('jednou length', 4317, 1, 20000);
+  const a = await scenario('jednou length', require('./opencode-bin').freePort(), 1, 20000);
   assert.ok(a.agentCount >= 2, 'a second agent request arrived without a test message: ' + a.agentCount);
   assert.ok(a.agentReqs.length >= 2 && a.agentReqs[1].includes(CUT), 'continue text is the last user message: ' + JSON.stringify(a.agentReqs[1]));
   assert.ok(a.conts.length >= 1, 'guard log has a continue entry');
 
   // 2) pořád „length“ → nejvýš 2 automatická pokračování za 10 min
-  const b = await scenario('pořád length', 4318, 1000, 30000);
+  const b = await scenario('pořád length', require('./opencode-bin').freePort(), 1000, 30000);
   assert.ok(b.conts.length === 2, 'at most 2 auto-continues in 10 min, got ' + b.conts.length);
   assert.ok(b.agentCount === 3, 'original + 2 continues = 3 agent requests, got ' + b.agentCount);
   assert.ok(b.skips.length >= 1, 'third attempt logged as continue-skip');
 
   // 3) volání nástroje napsané jako text (živě 15. 11.: GLM po převzetí konverzace od jiného modelu) → guard pošle
   //    výzvu zavolat nástroj správně; běžná odpověď „stop“ bez takového textu nic nespustí
-  const c = await scenario('nástroj jako text', 4319, 0, 20000, '<tool_call>proxy_read\n<arg_key>filePath</arg_key>\n<arg_value>C:/x/src/header.js</arg_value>\n</tool_call>');
+  const c = await scenario('nástroj jako text', require('./opencode-bin').freePort(), 0, 20000, '<tool_call>proxy_read\n<arg_key>filePath</arg_key>\n<arg_value>C:/x/src/header.js</arg_value>\n</tool_call>');
   assert.ok(c.agentCount === 2, 'guard asked the model to redo the tool call: ' + c.agentCount);
   assert.ok(c.agentReqs[1].includes('wrote a tool call as plain text'), 'nudge text is the last user message: ' + JSON.stringify(c.agentReqs[1]));
   assert.strictEqual(c.conts[0]?.why, 'tooltext');
-  const d = await scenario('běžná odpověď', 4320, 0, 12000);
+  const d = await scenario('běžná odpověď', require('./opencode-bin').freePort(), 0, 12000);
   assert.ok(d.agentCount === 1 && d.conts.length === 0, 'a normal final answer is left alone: ' + d.agentCount);
 
   console.log(`oc-length OK (length → guard pošle pokračování samo; pořád length → nejvýš 2×/10 min: ${b.agentCount} dotazy, ${b.skips.length}× přeskočeno; nástroj jako text → výzva; běžná odpověď beze změny)`);

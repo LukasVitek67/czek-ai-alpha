@@ -61,7 +61,7 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
   oc.writeConfig(up.address().port, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, fullAuto: true, dcp: false, todo: true });
 
   env.PWD = proj;
-  const port = 4313;
+  const port = require('./opencode-bin').freePort();
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`;
   const q = '?directory=' + encodeURIComponent(proj);

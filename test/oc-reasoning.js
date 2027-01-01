@@ -86,9 +86,9 @@ async function run(guard, pluginSrc, port) {
 (async () => {
   const pluginSrc = process.env.OMNI_PLUGIN_DIR || require('../src/omniroute').findPlugin();
   if (!pluginSrc) { console.log('oc-reasoning SKIP (plugin OmniRoute není nainstalovaný, nastav OMNI_PLUGIN_DIR)'); return; }
-  const off = await run(false, pluginSrc, 4323);
+  const off = await run(false, pluginSrc, require('./opencode-bin').freePort());
   assert.ok(off.agentEffort.length >= 2 && off.agentEffort.every((e) => e == null), 'bez czek-guard OpenCode přes OmniRoute uvažování nežádá: ' + JSON.stringify(off));
-  const on = await run(true, pluginSrc, 4324);
+  const on = await run(true, pluginSrc, require('./opencode-bin').freePort());
   assert.ok(on.agentEffort.length >= 2 && on.agentEffort.every((e) => e === 'medium'), 'každý krok agenta má reasoning_effort medium: ' + JSON.stringify(on));
   // titulek relace (malý model) nastavuje OpenCode samo, guard ho nemění
   assert.deepStrictEqual(on.otherEffort, off.otherEffort, 'titulek relace beze změny: ' + JSON.stringify({ on, off }));

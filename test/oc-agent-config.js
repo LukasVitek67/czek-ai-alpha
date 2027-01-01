@@ -49,7 +49,7 @@ require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) 
   skills.sync({ bundleDir: path.join(__dirname, '..', 'skills'), targetDir: path.join(env.XDG_CONFIG_HOME, 'opencode', 'skills'), version: 'test' });
 
   const proj = x('proj'); env.PWD = proj;
-  const port = 4310;
+  const port = require('./opencode-bin').freePort();
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`;
   const q = '?directory=' + encodeURIComponent(proj);

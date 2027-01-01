@@ -71,7 +71,7 @@ function fakeFramer() {
   CONFIG.url = framer.url;
   CONFIG.oauth = { redirectUri: `http://127.0.0.1:${CALLBACK_PORT}/mcp/oauth/callback` };
 
-  const port = 4578;
+  const port = require('./opencode-bin').freePort();
   const oc = `http://127.0.0.1:${port}`;
   let child = null;
   const start = async () => {

@@ -100,10 +100,10 @@ async function run(patched, pluginSrc, port) {
   const pluginSrc = process.env.OMNI_PLUGIN_DIR || require('../src/omniroute').findPlugin();
   if (!pluginSrc) { console.log('oc-auto-context SKIP (plugin OmniRoute není nainstalovaný, nastav OMNI_PLUGIN_DIR)'); return; }
   const { AUTO_CONTEXT } = require('../src/opencode');
-  const before = await run(false, pluginSrc, 4321);
+  const before = await run(false, pluginSrc, require('./opencode-bin').freePort());
   assert.strictEqual(before.ctx, BIG, 'bez úpravy hlásí OpenCode kontext největšího kandidáta: ' + JSON.stringify(before));
   assert.ok(!before.compactedBeforeNextStep, 'bez úpravy OpenCode po 90 000 tokenech nezkracuje: ' + before.log);
-  const after = await run(true, pluginSrc, 4322);
+  const after = await run(true, pluginSrc, require('./opencode-bin').freePort());
   assert.strictEqual(after.ctx, AUTO_CONTEXT, 'auto/coding má strop: ' + JSON.stringify(after));
   assert.ok(after.compactedBeforeNextStep, 'po kroku s 90 000 tokeny OpenCode sám zkrátí před dalším krokem: ' + after.log);
   console.log(`oc-auto-context OK (původní plugin: auto/coding ${before.ctx}, po 90k tokenech bez zkrácení [${before.log}]; czek-ai: ${after.ctx}, zkrácení před dalším krokem [${after.log}])`);

@@ -17,4 +17,9 @@ function requireOpencode() {
   return bin;
 }
 
-module.exports = { requireOpencode };
+/** Volný port hned (synchronně). Pevná čísla se přetahovala mezi souběžnými testy a 4545 si 1. 1. 2027 vzala běžící appka. */
+function freePort() {
+  return Number(require('child_process').execFileSync(process.execPath, ['-e', 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'], { encoding: 'utf8', windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }));
+}
+
+module.exports = { requireOpencode, freePort };

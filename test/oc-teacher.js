@@ -7,6 +7,7 @@
 //  - příkazy kitu (/bootstrap-agentic-environment …) v OpenCode, kit zkopírovaný vedle pluginu; vypnutí funkce uklidí.
 //   OPENCODE_BIN=<opencode> node test/oc-teacher.js
 'use strict';
+const PORT = require('./opencode-bin').freePort();
 if (!require('../src/opencode').teacherAvailable()) { console.log('oc-teacher přeskočeno: veřejná verze soubory učitele nemá (src/teacher-kit), přepínač se v ní neukazuje'); process.exit(0); }
 const assert = require('assert');
 const fs = require('fs');
@@ -60,8 +61,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.ok(fs.existsSync(path.join(oc.TEACHER_DIR(), 'templates', 'agentic', 'AGENTS.md')), 'kit zkopírovaný vedle pluginu');
     const setState = () => oc.writeTeacherState(state, true);
 
-    child = spawn(findOpencode(), ['serve', '--port', '4347', '--hostname', '127.0.0.1'], { cwd: kitProj, env, windowsHide: true, stdio: 'ignore' });
-    const u = 'http://127.0.0.1:4347';
+    child = spawn(findOpencode(), ['serve', '--port', String(PORT), '--hostname', '127.0.0.1'], { cwd: kitProj, env, windowsHide: true, stdio: 'ignore' });
+    const u = `http://127.0.0.1:${PORT}`;
     const post = async (dir, p, body) => (await fetch(u + p + '?directory=' + encodeURIComponent(dir), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
     for (let i = 0; i < 80; i++) { try { if ((await fetch(u + '/', { signal: AbortSignal.timeout(3000) })).ok) break; } catch {} await wait(500); }
     const cmds = await (await fetch(u + '/command?directory=' + encodeURIComponent(kitProj))).json().catch(() => []);

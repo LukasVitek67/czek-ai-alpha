@@ -44,7 +44,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
   const oc = require('../src/opencode');
   oc.writeConfig(0, [], { omniUrl: `http://127.0.0.1:${up.address().port}`, omniKey: 'test-key', pluginSrc, snapshotOff: true, dcp: false, agentTips: false });
-  const port = 4334;
+  const port = require('./opencode-bin').freePort();
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`; const q = '?directory=' + encodeURIComponent(proj);
   try {

@@ -102,7 +102,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
         fs.copyFileSync(skillFile(name), path.join(dir, 'SKILL.md'));
       }
       fs.writeFileSync(path.join(proj, 'sample.css'), '@media (min-width: 600px) { .card { padding: 18px; } }\n');
-      const actual = await run(env, proj, 4431, upPort, [exercisedPreset.agent], [
+      const actual = await run(env, proj, require('./opencode-bin').freePort(), upPort, [exercisedPreset.agent], [
         ['bash', { command: 'echo preset-shell-ok', description: 'Check the shell is available' }],
         ['write', { filePath: path.join(proj, 'preset.txt'), content: 'preset write ok\n' }],
         ['css_inspect', { file: 'sample.css', page: 1 }],
@@ -123,7 +123,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
       console.log(`${exercisedPreset.id}: ${configured.length}/${exercisedPreset.skills.length} skill docs before first tool, shell + write + 3 CSS tools OK; initial system prompt ${actual.per[0].sys[0].length} chars`);
       return;
     }
-    const on = await run(env, proj, 4331, upPort, ['web-design', 'web-design', 'build']);
+    const on = await run(env, proj, require('./opencode-bin').freePort(), upPort, ['web-design', 'web-design', 'build']);
     assert.ok(['css_inspect', 'css_find', 'css_conditions', 'photos'].every((name) => on.toolNames.has(name)), 'OpenCode advertises the CSS tools');
     assert.ok(on.agents.some((a) => a.name === 'web-design' && a.mode === 'primary'), 'OpenCode zná primárního agenta web-design');
     assert.ok(on.sessionHeaders.length && on.sessionHeaders.every(id => id === on.sid), 'routing header matches the chat');
@@ -151,7 +151,7 @@ async function run(env, proj, port, upPort, turns, calls = []) {
     const other = oc.presetsData('en').find((p) => p.id === 'backend' && p.plan);
     assert.ok(other, 'preset backend existuje');
     oc.writeConfig(upPort, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false, caveman: false, method: true, methodSkill: METHOD, extrasState: { sessions: {}, pending: { extras: [other.agent], at: Date.now() } } });
-    const combo = await run(env, proj, 4332, upPort, ['web-design', 'web-design']);
+    const combo = await run(env, proj, require('./opencode-bin').freePort(), upPort, ['web-design', 'web-design']);
     for (const [i, t] of combo.per.entries()) {
       assert.ok(t.sys.length >= 1, 'kombinace: krok agenta zachycen');
       for (const sys of t.sys) {

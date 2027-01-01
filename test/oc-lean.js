@@ -71,7 +71,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.strictEqual(cfg.permission.skill.caveman, undefined);
 
   const proj = x('proj'); env.PWD = proj;
-  const port = 4326;
+  const port = require('./opencode-bin').freePort();
   const start = () => spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const stop = async (c) => { if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else { try { c.kill('SIGKILL'); } catch {} } await wait(1500); };
   const u = `http://127.0.0.1:${port}`; const q = '?directory=' + encodeURIComponent(proj);

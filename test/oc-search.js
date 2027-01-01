@@ -10,7 +10,7 @@ const { spawn, execFileSync } = require('child_process');
 const { findOpencode, serveEnv } = require('../src/opencodeServer');
 require('./opencode-bin').requireOpencode(); // JIT: pojistka proti spawn(null) – viz test/opencode-bin.js
 
-const PORT = 4321;
+const PORT = require('./opencode-bin').freePort();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const trim = (s) => String(s).slice(0, 400);
 

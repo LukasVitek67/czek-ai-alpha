@@ -42,7 +42,7 @@ const done = async (pc) => { for (;;) { const st = await pc.panel.handle('get');
   await run('git', ['init', '-q', '--bare', '-b', 'main', bare]);
   process.env.CZEK_SYNC_URL = bare;
 
-  const a = await computer('a', 4571);
+  const a = await computer('a', require('./opencode-bin').freePort());
   const q = '?directory=' + encodeURIComponent(a.cwd);
   const post = async (p, body) => (await fetch(a.url + p + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
   const s = await post('/session', { title: 'Chat z domu' });
@@ -57,7 +57,7 @@ const done = async (pc) => { for (;;) { const st = await pc.panel.handle('get');
   stop(); // server A pryč, jinak složku projektu na Windows nejde smazat
   await new Promise((r) => setTimeout(r, 1500));
   fs.rmSync(a.cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-  const b = await computer('b', 4573);
+  const b = await computer('b', require('./opencode-bin').freePort());
   b.use();
   r = await b.panel.handle('syncSet', { enabled: true, keys: false });
   st = await done(b);

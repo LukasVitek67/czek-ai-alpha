@@ -50,7 +50,7 @@ ps aux | grep -i furrybee`, `cd "${projSh}" && cp FurryBee.exe FurryBee-copy.exe
   const oc = require('../src/opencode');
   oc.writeConfig(up.address().port, [], { tiers: [{ id: 'max', name: 'Max', keys: [] }], snapshotOff: true, dcp: false }); // výchozí oprávnění: na naši složku s výstupy se OpenCode ptát nesmí (nováček 25. 12. 2026 na tom stál)
   env.PWD = proj;
-  const port = 4562;
+  const port = require('./opencode-bin').freePort();
   const child = spawn(findOpencode(), ['serve', '--port', String(port), '--hostname', '127.0.0.1'], { cwd: proj, env, windowsHide: true, stdio: 'ignore' });
   const u = `http://127.0.0.1:${port}`; const q = '?directory=' + encodeURIComponent(proj);
   const beat = () => Number(fs.existsSync(path.join(proj, 'beat.txt')) ? fs.readFileSync(path.join(proj, 'beat.txt'), 'utf8') : 0);

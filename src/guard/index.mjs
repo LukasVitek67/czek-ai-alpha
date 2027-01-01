@@ -6,6 +6,7 @@ import { outcome } from './outcome.mjs';
 import { Lookalike, shownFiles } from './lookalike.mjs';
 import { Example } from './example.mjs';
 import { Syntax } from './syntax.mjs';
+import { lostTexts, rewritten, turnChanges } from './difffacts.mjs';
 import { wroteFile, ranCommand, editsCode, unrun } from './unrun.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
 import { StepOrder } from './order.mjs';
@@ -149,9 +150,9 @@ export const CzekGuard = async (ctx, options) => {
     if (!w?.before || w.before.size > 60 || !/^(?:write|edit|multiedit|apply_patch|patch)$/.test(tool)) return;
     const files = [args?.filePath, ...(Array.isArray(args?.edits) ? args.edits.map((e) => e?.filePath) : []), ...[...String(args?.patchText || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => m[1].trim())];
     for (const f of files) {
-      if (typeof f !== 'string' || !/\.(?:html?|css|[cm]?js)$/i.test(f)) continue;
+      if (typeof f !== 'string' || !/\.(?:html?|css|scss|[cm]?[jt]sx?|vue|svelte|astro|py|rb|php|go|rs|java|kt|cs|swift|dart|c|cc|cpp|h|hpp|sql|sh|ps1|lua|md|txt|json|ya?ml|toml)$/i.test(f)) continue;
       const p = path.resolve(ctx?.directory || process.cwd(), f); if (w.before.has(p)) continue;
-      try { w.before.set(p, fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null); } catch {}
+      try { w.before.set(p, !fs.existsSync(p) ? null : fs.statSync(p).size < 400_000 ? fs.readFileSync(p, 'utf8') : ''); } catch {}
     }
   };
   const webTurn = new Map(); // sessionID → { at, text, rounds, last, running } od poslední zprávy uživatele
@@ -320,6 +321,9 @@ export const CzekGuard = async (ctx, options) => {
   // „udělej přehled z plánu“ / „podle docs/PLAN.md“ je práce podle hotového plánu, ne přání jen plánovat (31. 12. 2026: kontrola proti zadání se kvůli tomu přeskočila)
   const WANTS_PLAN = /(?<!\p{L})(?:(?<!(?:^|[^\p{L}])(?:z|ze|podle|dle|v|ve|do|the|from|per|this)\s(?:toho\s|na[sš]eho\s|dom?luven[eé]ho\s)?)pl[aá]n(?!et|\.\w)|nejd[rř][ií]v|nejprve|zeptej|ptej se|po[cč]kej|schv[aá]l|odsouhlas|jen navrhni|zat[ií]m ne)|brainstorm|(?<!(?:the|from|per|this|docs?[\\/])\s?)\bplan\b(?!\.\w)|\bask me\b|before you|\bwait\b|don'?t (?:start|implement|code)|\bproposal\b|\bapprov/iu;
   const WRITES = /^(?:write|edit|multiedit|apply_patch|patch|site_start|game_start|clone_site|design)$/;
+  // Práce podagenta (nástroj task) patří chatu, který ho pustil. 1. 1. 2027, dlouhá zkouška: Nemotron Ultra předal opravu podagentovi, v hlavním
+  // chatu se nic nezapsalo a závěrečná kontrola nepřišla: chyběl řádek v CHANGELOG i jedna podmínka (7 z 9).
+  const parentOf = new Map(), rootOf = (id) => { for (let i = 0; i < 5 && parentOf.has(id); i++) id = parentOf.get(id); return id; };
   const askOf = new Map(); // sessionID → { action: zadání uživatele je úkol, tool: v tomto kole proběhl nástroj, wrote: něco už změnil, plan, sent }
   // IT 17 (nález IT 16 / běh 0715): zprávy, které guard sám odeslal (autoContinue). OpenCode je zpracuje
   // jako nové zprávy a chat.message na ně jinak přepíše askOf — TEXT continuationů obsahuje „Make the
@@ -376,7 +380,9 @@ export const CzekGuard = async (ctx, options) => {
     if (ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
     if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const text = reviewText({ request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    const changes = dir && process.env.CZEK_DIFF_FACTS !== '0' ? turnChanges(webTurn.get(id)?.before, dir, (p) => fs.readFileSync(p, 'utf8')) : [], renamed = lostTexts(changes, request), rewrote = rewritten(changes, rules?.text);
+    if (renamed.length || rewrote.length) glog('review-facts', `relace ${id}: ${[...renamed.map((x) => `„${x.from}“ → „${x.to}“`), ...rewrote.map((x) => `${x}: přepsaný řádek`)].join(', ')}`, { session: id, renamed, rewrote });
+    const text = reviewText({ renamed, rewrote, request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
     glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ask.unrun?.length ? ', nespuštěno: ' + ask.unrun.join(', ') : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
@@ -906,7 +912,7 @@ export const CzekGuard = async (ctx, options) => {
       const fixed = fixArgs(input.tool, output?.args, ctx?.directory);
       const winPath = input.tool === 'bash' && process.platform === 'win32' ? fixWinPaths(output?.args?.command, path.resolve(ctx?.directory || process.cwd(), typeof output?.args?.workdir === 'string' ? output.args.workdir : '.')) : null;
       if (winPath) { glog('win-path', `relace ${input.sessionID}: cesta z Windows bez uvozovek opravena: ${output.args.command.slice(0, 160)}`, { session: input.sessionID, from: output.args.command, to: winPath }); output.args.command = winPath; }
-      keepBefore(webTurn.get(input.sessionID), input.tool, output?.args);
+      for (const id of new Set([input.sessionID, rootOf(input.sessionID)])) keepBefore(webTurn.get(id), input.tool, output?.args);
       if (many) { stepCalls.set(input.sessionID, (stepCalls.get(input.sessionID) || 0) + 1); if (stepCalls.size > 200) stepCalls.delete(stepCalls.keys().next().value); }
       if (fixed.length) glog('args', `relace ${input.sessionID}: ${input.tool} – opravené argumenty: ${fixed.join(', ')}`, { session: input.sessionID, tool: input.tool, fixed });
       if (localChat(input.sessionID) && CLOUD_TOOLS.includes(input.tool)) {
@@ -1135,7 +1141,7 @@ export const CzekGuard = async (ctx, options) => {
       // druhá, pátá… zpráva po sobě s jedinou povedenou úpravou → připomenout, že jich jde poslat víc najednou
       const edits = many && isEdit(input.tool) ? Math.max(0, -before3) + 1 : 0;
       if (edits % 3 === 2) { note = appendGuardNote(note, EDIT_STREAK_NOTE(edits, process.env.CZEK_EDIT_MANY !== '0' && /^(?:opencode-omniroute|bench)$/.test(lastModel.get(input.sessionID)?.providerID || ''))); readStreak.set(input.sessionID, 0); }
-      if (isEdit(input.tool)) { if (args?.filePath) lastEdited.set(input.sessionID, args.filePath); if (lastEdited.size > 300) lastEdited.delete(lastEdited.keys().next().value); editCount.set(input.sessionID, (editCount.get(input.sessionID) || 0) + 1); if (editCount.size > 300) editCount.delete(editCount.keys().next().value); }
+      if (isEdit(input.tool)) { if (args?.filePath) lastEdited.set(input.sessionID, args.filePath); if (lastEdited.size > 300) lastEdited.delete(lastEdited.keys().next().value); for (const id of new Set([input.sessionID, rootOf(input.sessionID)])) editCount.set(id, (editCount.get(id) || 0) + 1); if (editCount.size > 300) editCount.delete(editCount.keys().next().value); }
       else if (input.tool === 'bash' && rawOut && !/^(?:grep|rg|ls|cat|find|sed|head|tail)\b/.test(String(args?.command || '').trim()) && (Number(output.metadata?.exit) > 0 || testRun(args?.command, rawOut, output.metadata?.exit)?.state === 'fail')) {
         const lines = codeFrames.note(input.sessionID, rawOut, path.resolve(ctx?.directory || process.cwd(), args?.workdir || '.'), editCount.get(input.sessionID) || 0, lastEdited.get(input.sessionID));
         if (lines) { note = appendGuardNote(note, lines); if (/now survived/.test(lines)) glog('stuck', `relace ${input.sessionID}: stejná chyba přežila další úpravy`, { session: input.sessionID, command: args?.command }); }
@@ -1161,6 +1167,7 @@ export const CzekGuard = async (ctx, options) => {
     // Nástroj, který skončí výjimkou (edit „Could not find oldString“…), tool.execute.after nespustí
     // (ověřeno v binárce 1.19.5). Selhání proto guard bere z události o části zprávy.
     event: async ({ event }) => {
+      if (event?.type === 'session.created' || event?.type === 'session.updated') { const s = event.properties?.info; if (s?.id && s.parentID && !parentOf.has(s.id)) { parentOf.set(s.id, s.parentID); if (parentOf.size > 500) parentOf.delete(parentOf.keys().next().value); } }
       if (event?.type === 'message.updated') {
         const m = event.properties?.info;
         snaps?.info(m);
@@ -1344,7 +1351,7 @@ export const CzekGuard = async (ctx, options) => {
         let rec = partsOf.get(p.sessionID);
         if (!rec || rec.messageID !== p.messageID) { rec = { messageID: p.messageID, texts: new Map(), tool: false }; partsOf.set(p.sessionID, rec); }
         // „od února stojí víkend 320“ není rozkaz, ale model kvůli tomu mění kód → je to úkol
-        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (p.tool === 'write' && p.state.metadata?.exists === false) wroteFile(a, p.state.input?.filePath); /* jen nový program, oprava modulu ne */ if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { ranCommand(a, p.state.input?.command); if (a.test && editsCode(p.state.input?.command)) a.test = null; const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { if (t) a.tested = true; if (t || a.test?.state !== 'ok') a.test = t; /* uříznutý výpis (| tail -5) už doložený výsledek neruší */ if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
+        if (p.type === 'tool') { rec.tool = true; for (const a of new Set([askOf.get(p.sessionID), askOf.get(rootOf(p.sessionID))])) if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (p.tool === 'write' && p.state.metadata?.exists === false) wroteFile(a, p.state.input?.filePath); /* jen nový program, oprava modulu ne */ if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { ranCommand(a, p.state.input?.command); if (a.test && editsCode(p.state.input?.command)) a.test = null; const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { if (t) a.tested = true; if (t || a.test?.state !== 'ok') a.test = t; /* uříznutý výpis (| tail -5) už doložený výsledek neruší */ if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
         else if (typeof p.text === 'string') rec.texts.set(p.id, p.text.slice(p.type === 'text' ? -300000 : -4000));
         if (partsOf.size > 200) partsOf.delete(partsOf.keys().next().value);
       }

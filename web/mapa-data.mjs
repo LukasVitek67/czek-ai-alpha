@@ -102,6 +102,7 @@ pomalybuild | I8 | Pomalé sestavení | Slow builds | Po druhém dlouhém buildu
 timeout | I4 | Výpis po vypršení času | Output after a time-out | Co příkaz stihl napsat, se neztratí. | Whatever the command managed to print is not lost. |
 nespusteno | J18@0.15.160 | Nic bez vyzkoušení | Nothing untested | Nový program, který model nikdy nespustil, se vrátí ke spuštění. | A new program the model never ran goes back to be run. | testrun
 neuklidi | J19@0.15.160 | Výsledek zůstane | The result stays | Agent po sobě nesmaže soubor, který sis vyžádal. | The agent does not clean up the file you asked for. | mazani
+prejmenovane | J20@0.15.162 | Nic navíc | Nothing extra | Přejmenovaný sloupec nebo popisek, o který sis neřekl, agent vrátí. | A renamed column or label you did not ask for goes back. | zadanikontrola
 
 # nastroje | Nástroje agenta | Agent tools | Čím agent opravdu pracuje. | What the agent really works with. | projekt
 nastrojezaklad | I1 | Čtení, zápis, příkazy | Read, write, commands | Základ z OpenCode s lepšími popisy a hláškami. | The OpenCode basics with better descriptions and messages. | paramfix

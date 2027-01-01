@@ -185,6 +185,7 @@ export const OBLASTI = [
     ['Vzájemná kontrola druhým agentem', 'opencode.js', 'oc-reviewer'],
     ['Napsaný a nikdy nespuštěný program se vrátí ke spuštění', 'guard/unrun.mjs', 'guard-unrun oc-review'],
     ['Výsledek ze zadání agent po sobě neuklidí', 'guard/keepresult.mjs', 'guard-keepresult oc-review'],
+    ['Přejmenovaný text a přepsaný řádek, o které nikdo nežádal', 'guard/difffacts.mjs', 'guard-difffacts oc-review'],
   ]],
   ['K', 'Postupy, dovednosti a příkazy', [
     ...PRESETS.map((p) => [`Postup ${typeof p.name === 'string' ? p.name : p.name?.cs || p.id} (${p.id})`, 'guard/presets.mjs', 'presets guard-presets oc-preset', '', 'postup:' + p.id]),

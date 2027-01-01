@@ -2,7 +2,7 @@
 //   node web/build.mjs [výstupní složka]   (výchozí web/dist)         obrázky: web/shots.py ze snímků tools/help-shots.js, commity: web/stats.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import { mapPage, mapCount } from './mapa.mjs'; import { guidePage, guideImages, guideCount } from './navod.mjs'; import { comparePage, homeTable } from './srovnani.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), out = path.resolve(process.argv[2] || path.join(here, 'dist')), require = createRequire(import.meta.url);
-const read = (f) => fs.readFileSync(path.join(here, f), 'utf8'), data = JSON.parse(read('data.json')), rel = JSON.parse(read('release.json')), bench = JSON.parse(read('benchmark.json')), har = JSON.parse(read('harness.json')).models[0], loops = JSON.parse(read('smycky.json')), models = JSON.parse(read('modely.json')), logo = require('../src/logo.js');
+const read = (f) => fs.readFileSync(path.join(here, f), 'utf8'), data = JSON.parse(read('data.json')), rel = JSON.parse(read('release.json')), bench = JSON.parse(read('benchmark.json')), har = JSON.parse(read('harness.json')).models[0], loops = JSON.parse(read('smycky.json')), models = JSON.parse(read('modely.json')), sit = fs.existsSync(path.join(here, 'situace.json')) ? JSON.parse(read('situace.json')) : null, rules = JSON.parse(read('pravidla.json')), logo = require('../src/logo.js');
 const REPO = 'https://github.com/LukasVitek67/czek-ai-alpha', PAGE = 'https://lukasvitek67.github.io/czek-ai-alpha/';
 const count = { guard: fs.readdirSync(path.join(root, 'src/guard')).filter((f) => /\.(m|c)?js$/.test(f)).length, fun: Number(/\*\*(\d+) funkcí/.exec(fs.readFileSync(path.join(root, 'docs/FUNKCE.md'), 'utf8'))[1]), skills: fs.readdirSync(path.join(root, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).length, tests: fs.readdirSync(path.join(root, 'test')).filter((f) => /\.(m|c)?js$/.test(f)).length };
 const local = new Set(['ollama', 'lmstudio', 'freellmapi', 'omniroute']), online = require('../src/providers.js').PROVIDERS.filter((p) => !local.has(p.id)).length;
@@ -84,7 +84,7 @@ function page(lang, kind) {
     ['git', t('Git bez příkazů', 'Git without commands'), t('Commity, větve, worktree i pull requesty.', 'Commits, branches, worktrees and pull requests.'), t('Panel Správa verzí se změněnými soubory', 'The Source control panel with changed files')],
     ['vyuziti', t('Kolik ti ještě zbývá', 'How much you have left'), t('Limity všech modelů a předplatných.', 'Limits of all models and plans.'), t('Stránka Využití s modely a zbytkem předplatného', 'The Usage page with models and the rest of the plan')],
   ];
-  const tasks = Object.values(bench.tasks).reduce((a, b) => a + b), ctx = { t, num, online, REPO, PAGE, bench, models, dl };
+  const tasks = Object.values(bench.tasks).reduce((a, b) => a + b), ctx = { t, num, online, REPO, PAGE, bench, models, har, loops, sit, rules, dl };
   const title = t('czek-ai: all-in-one AI hub', 'czek-ai: the all-in-one AI hub'), desc = t(`Open modely, local AI, Claude, ChatGPT a Gemini v jedné appce. Harness, který se stejným modelem potřebuje o ${faster} % méně času než OpenCode. Open source, Windows.`, `Open models, local AI, Claude, ChatGPT and Gemini in one app. A harness that needs ${faster}% less time than OpenCode with the same model. Open source, Windows.`);
 
   // ---- hlavička a patička společné pro úvod a podstránky; k = null je úvodní stránka ----
@@ -196,7 +196,7 @@ ${foot}
 }
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, 'en'), { recursive: true });
 for (const d of ['icons', 'img', 'fonts']) fs.cpSync(path.join(here, d), path.join(out, d), { recursive: true });
-guideImages(out); for (const f of ['style.css', 'app.js', 'mapa.css', 'mapa.js', 'navod.css', 'navod.js', 'srovnani.css', 'srovnani.js']) fs.copyFileSync(path.join(here, f), path.join(out, f));
+guideImages(out); for (const f of ['style.css', 'app.js', 'mapa.css', 'mapa.js', 'navod.css', 'navod.js', 'srovnani.css']) fs.copyFileSync(path.join(here, f), path.join(out, f));
 const p = logo.paths(); fs.writeFileSync(path.join(out, 'icons', 'czek.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#1b1c1e"/><path fill="#fff" d="${p.letter}"/><path fill="#f2b632" d="${p.tick}"/></svg>`);
 fs.writeFileSync(path.join(out, 'index.html'), page('cs')); fs.writeFileSync(path.join(out, 'en', 'index.html'), page('en')); fs.writeFileSync(path.join(out, '.nojekyll'), '');
 for (const [lang, dir, kind] of [['cs', 'mapa', 'mapa'], ['en', 'en/map', 'mapa'], ['cs', 'navod', 'navod'], ['en', 'en/guide', 'navod'], ['cs', 'srovnani', 'srovnani'], ['en', 'en/comparison', 'srovnani']]) { fs.mkdirSync(path.join(out, dir), { recursive: true }); fs.writeFileSync(path.join(out, dir, 'index.html'), page(lang, kind)); }

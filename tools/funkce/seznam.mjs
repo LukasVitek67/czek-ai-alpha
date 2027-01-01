@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const { PROVIDERS } = require('../../src/providers'), { ACCOUNTS } = require('../../src/ocAccounts'), CHAT = require('../../src/chatProviders').PROVIDERS, { BUILTIN } = require('../../src/tiers');
 const PRESETS = require('../../src/presets/presets.json').presets;
 
-export const POMOCNE = /^(all|run|app-cdp|cdp-console|capture-opencode|bench-.*|.*-main|.*-mock|repair-live-combos|grade-local-qwen|app-replica|omni-probe-restart|oc-search-realmodel|html-festival|acceptance-live)$/; // nástroje a měření, ne testy
+export const POMOCNE = /^(all|run|app-cdp|cdp-console|capture-opencode|bench-.*|.*-main|.*-mock|repair-live-combos|grade-local-qwen|app-replica|omni-probe-restart|oc-search-realmodel|html-festival|acceptance-live|local-ai-live|local-ollama-live)$/; // nástroje a měření, ne testy; lokální AI se skutečným modelem zkouší .github/workflows/local-ai.yml
 export const OBLASTI = [
   ['A', 'Instalace, start a aktualizace', [
     ['Instalátor setup.exe a přenosná verze', '', '', '', 'sestavit, zkontrolovat obsah, SHA-256 na GitHubu'],
@@ -110,7 +110,7 @@ export const OBLASTI = [
   ]],
   ['H', 'Modely: tiery, závod a směrování', [
     ...BUILTIN.map((t) => [`Tier ${t.name} (${t.id})`, 'tiers.js', 'tiers', '', 'tier:' + t.id]),
-    ['Závod modelů: víc modelů na krok, vyhraje první dobrý', 'race.js', 'race race-cands race-voice race-hedge race-coldpar race-wave2 race-backfill race-ttft race-ttftswap race-gracewarm race-depth race-quality-first race-small race-effort race-scarce race-nalezy bench-race oc-race'],
+    ['Závod modelů: víc modelů na krok, vyhraje první dobrý', 'race.js', 'race bench-situace race-cands race-voice race-hedge race-coldpar race-wave2 race-backfill race-ttft race-ttftswap race-gracewarm race-depth race-quality-first race-small race-effort race-scarce race-nalezy bench-race oc-race'],
     ['Věrnost vítězi, záchrana kroku a náhradníci', 'race.js', 'race-sticky race-rescue race-spare race-escalate race-mute race-working'],
     ['Paměť vyřazených modelů, limity a kredit', 'race.js', 'race-deadmem race-quota race-free-quota race-hf402 race-noreason race-tooltext race-sse-framing gemini-sig'],
     ['OmniRoute: start, připojení klíčů, pořadí modelů', 'omniroute.js', 'omni-sync-skip omni-sync-parallel omni-native-models omni-rebalance omni-restart omni-async-spawn omni-warmhold omni-models-retry app-omni-start omni-timeout repair-live-combos', 'omni:open'],

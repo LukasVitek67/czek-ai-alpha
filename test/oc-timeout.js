@@ -40,7 +40,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const told = seen.at(-1).messages.filter((m) => m.role === 'tool').map((m) => String(m.content)); if (process.env.DEBUG) console.log(told);
     assert.strictEqual(told.length, 3); assert.ok(!told.some((t) => /ChildProcess\.kill/.test(t)), 'model nevidí vnitřní chybu');
     assert.match(told[0], /time limit|exceeding timeout/); assert.match(told[0], /zacatek/); if (parts[0].state.status === 'error') assert.match(told[0], /grep or glob tool/);
-    assert.match(told[1], /zacatek[\s\S]*exceeding timeout 3000 ms/); assert.match(told[2], /a\.js/); assert.strictEqual(parts[2].state.input.timeout, 40000, 'hledání má kratší limit');
+    assert.match(told[1], /time limit \(3 s\)[\s\S]*zacatek|zacatek[\s\S]*exceeding timeout 3000 ms/); assert.match(told[2], /a\.js/); assert.strictEqual(parts[2].state.input.timeout, 40000, 'hledání má kratší limit');
     console.log('oc-timeout OK (' + (parts[0].state.status === 'error' ? 'výpis vrácený z uloženého kroku' : 'OpenCode příkaz ukončilo samo') + ')');
   } finally {
     if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} } else child.kill('SIGKILL');

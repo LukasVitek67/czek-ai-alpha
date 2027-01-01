@@ -1,0 +1,1 @@
+{"limit": {"cz": {"s": 8.9, "ok": true}, "oc": {"s": 90.8, "ok": false, "konec": "Rate limit exceeded: free-models-per-day"}}, "ticho": {"cz": {"s": 9, "ok": true}, "oc": {"s": 300.2, "ok": false}}, "server": {"cz": {"s": 13.6, "ok": true}, "oc": {"s": 144.9, "ok": true}}}

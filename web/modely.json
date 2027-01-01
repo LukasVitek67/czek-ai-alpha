@@ -1,1 +1,1 @@
-{"day":null,"models":[]}
+{"day":"2027-01-01","models":[{"id":"nemotron-3.5-lightning-30b-a3b","name":"Nemotron 3.5 Lightning","od":"NVIDIA","runs":[{"u":"program","oc":{"t":6,"z":6,"s":448,"k":47},"cz":{"t":5,"z":6,"s":236,"k":24}},{"u":"bugfix","oc":{"t":8,"z":8,"s":249,"k":24},"cz":{"t":8,"z":8,"s":67,"k":11}},{"u":"feature","oc":{"t":14,"z":15,"s":481,"k":18,"cas":1},"cz":{"t":15,"z":15,"s":321,"k":26}},{"u":"repo","oc":{"t":24,"z":29,"s":481,"k":34,"cas":1},"cz":{"t":26,"z":29,"s":448,"k":70}}]}]}

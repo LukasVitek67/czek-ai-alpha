@@ -201,6 +201,22 @@ export function isLongRunning(command) {
   return true;
 }
 
+// Vlastní server: `node server.js`, `python app.py`, `sh spust.sh`. Z příkazu se to nepozná, jen ze souboru. Terminal-Bench 1. 1. 2027: model spustil
+// server svým skriptem a čekal 120 s, než ho limit i s výsledkem ukončil. Jen když je spuštění posledním příkazem a běží v popředí (nebo s `&` na
+// konci): `node server.js & sleep 1; curl …; kill` si model hlídá sám. Skript, který server sám zavře (testy), není dlouhý. CZEK_SCRIPT_SERVER=0 vypne.
+const RUNS_FILE = /^(?:(?:\w+=\S*|nohup|exec|sudo)\s+)*(?:(node|python3?|py|sh|bash)(?:\.exe)?\s+((?:-[A-Za-z][\w-]*\s+)*))?("[^"]+"|'[^']+'|(?:\\ |[^\s;&|<>"'])+)((?:\s+(?!&)[^\s;&|<>]+)*)((?:\s*\d?>>?\s*(?:&\d|[^\s;&|]+))*)\s*&?\s*$/;
+const SERVES = { js: /\.listen\s*\(/, py: /\bserve_forever\s*\(|\bapp\.run\s*\(|\buvicorn\.run\s*\(|\brun_forever\s*\(|\bweb\.run_app\s*\(/ }, ENDS = { js: /\.close\s*\(|\bprocess\.exit\s*\(|\.unref\s*\(|node:test|\bassert\b/, py: /\.shutdown\s*\(|\bsys\.exit\s*\(|\bunittest\b|\bpytest\b|Thread\s*\(/ };
+export function runsServer(command, cwd) {
+  if (process.env.CZEK_SCRIPT_SERVER === '0') return false;
+  const c = String(command || '').trim(), last = splitCommands(c).at(-1); if (!last || /czek-run\/|\btimeout\b/.test(c)) return false;
+  const m = RUNS_FILE.exec(c.slice(last.start)); if (!m || /(?:^|\s)--?(?:version|help|check|test|e|c|m)\b/.test(' ' + (m[2] || '') + ' ' + (m[4] || ''))) return false;
+  const name = norm(m[3]), ext = /\.([cm]?js|py|sh)$/i.exec(name)?.[1].toLowerCase().replace(/^[cm]js$/, 'js'); if (!ext || (m[1] ? { js: /^node/, py: /^py/, sh: /^(?:sh|bash)/ }[ext].test(m[1]) === false : ext !== 'sh') || /(?:^|[/._-])(?:test|spec)s?(?:[._-]|$)/i.test(path.posix.basename(name))) return false;
+  const dir = workDir(c, cwd), file = absolute(name) ? name : dir && path.posix.join(dir, name); if (!file) return false;
+  let text; try { const real = file.replace(/^\/([a-z])\//i, process.platform === 'win32' ? '$1:/' : '/$1/'); if (fs.statSync(real).size > 200_000) return false; text = fs.readFileSync(real, 'utf8'); } catch { return false; }
+  if (ext !== 'sh') return SERVES[ext].test(text) && !ENDS[ext].test(text);
+  return text.split(/\r?\n/).some((l) => !/^\s*#/.test(l) && !/&\s*$/.test(l) && !/\btimeout\b/.test(l) && isLongRunning(l));
+}
+
 // `python -m http.server` se na Windows tiše posadí i na port, na kterém už běží jiný program (oba pak dostávají cizí dotazy), a poslouchá
 // do celé sítě. 30. 12. 2026 tak agent obsadil port jiného serveru uživatele. Proto jen na tomhle počítači a jen na volném portu.
 const PY_HTTP = /(\bpy(?:thon)?[\d.]*(?:\.exe)?\s+(?:-\w\s+)*-m\s+http\.server\b)((?:[ \t]+(?:--?[\w-]+(?:[= ][^\s;&|<>]+)?|\d+))*)/;
@@ -217,7 +233,7 @@ export function safeServer(body) {
  * @param {{session?: string, cwd?: string, waitS?: number}} o
  */
 export function backgroundize(command, o = {}) {
-  if (!isLongRunning(command)) return null;
+  if (!isLongRunning(command) && !runsServer(command, o.cwd)) return null;
   const dir = DIR();
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}
   const sess = short(o.session || 'x');

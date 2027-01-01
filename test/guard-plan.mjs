@@ -8,6 +8,7 @@ assert.equal(p.take('a', { step: 1 }), false, 'beze změny'); p.take('a', { step
 p.take('a', { step: 4 }); assert.equal(st('a'), 'done done done now');
 p.start('b', true); p.take('b', { plan: '["X","Y","Z"]' }); assert.equal(st('b'), 'now todo todo', 'pole jako text'); p.take('b', { step: 2 }); p.take('b', { plan: ['X', 'Y2', 'Z'] }); assert.equal(st('b'), 'now todo todo', 'nový plán začíná znovu'); p.take('b', { step: 3 }); p.take('b', { plan: ['X', 'Y3', 'Z', 'W'], step: 3 }); assert.equal(st('b'), 'done done now todo');
 { const same = { plan: ['X', 'Y3', 'Z', 'W'], step: 4 }, junk = { plan: ['Něco', 'Jiného'], step: 12 }; p.take('b', same); assert.deepEqual(same, { step: 4 }, 'opsaný seznam se do historie nevrací'); assert.equal(st('b'), 'done done done now'); p.take('b', junk); assert.deepEqual(junk, { step: 12 }); assert.equal(p.items('b').length, 4, 'nesmysl seznam nepřepíše'); }
+p.start('t', true); p.own('t'); assert.equal(p.ask('t'), '', 'seznam vede todowrite, připomínka by lhala');
 p.start('c', false); assert.equal(p.ask('c'), '', 'drobnost si o seznam neřekne'); p.take('c', { plan: ['jen jeden'] }); assert.equal(p.items('c').length, 0);
 assert.ok(planSchema('edit', { type: 'object', properties: { x: {} } }).properties.step); assert.ok(!planSchema('task', { type: 'object', properties: {} }).properties.step);
 // read se seznamem

@@ -55,6 +55,8 @@ export class Plans {
   #go(x, n) { if (n < x.at) { x.items.forEach((i, k) => { if (i.status === 'now') i.status = 'todo'; if (k === n - 1) i.status = 'now'; }); x.at = n; return; } // vrátil se opravit dřívější krok: hotové pozdější zůstanou
     x.items.forEach((i, k) => { if (k < n - 1) i.status = 'done'; else if (k === n - 1) i.status = 'now'; else if (i.status === 'now') i.status = 'todo'; }); x.at = n; }
   items(sid) { return this.s.get(sid)?.items || []; }
+  /** Model vede seznam nástrojem todowrite (uživatel si ho zapnul): náš nechtít. Terminal-Bench 1. 1. 2027: v 5 ze 7 úloh připomínka tvrdila, že seznam není, hned po jeho založení. */
+  own(sid) { const x = this.s.get(sid); if (x) x.several = false; }
   /** Připomínka do výsledku nástroje, nejvýš dvakrát za zadání. */
   ask(sid) {
     const x = this.s.get(sid); if (!x) return ''; x.calls++;

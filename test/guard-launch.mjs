@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isLongRunning, backgroundize, releaseLocks } from '../src/guard/launch.mjs';
+import { isLongRunning, backgroundize, releaseLocks, runsServer } from '../src/guard/launch.mjs';
 
 const LONG = [
   'cd "/c/Users/student/Documents/Claude code/musicbee clone" && npm run dev &',
@@ -68,6 +68,15 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-launch-test-'));
 process.env.TEMP = process.env.TMP = process.env.TMPDIR = tmp;
 for (const c of LONG) assert.ok(isLongRunning(c), 'má být na pozadí: ' + c);
 for (const c of SHORT) assert.ok(!isLongRunning(c), 'nemá být na pozadí: ' + c);
+// server ve vlastním souboru se pozná podle obsahu
+{
+  const d = path.join(tmp, 'vlastni server').replace(/\\/g, '/'), w = (f, t) => fs.writeFileSync(path.join(d, f), t); fs.mkdirSync(d, { recursive: true });
+  w('server.js', "require('http').createServer((q, r) => r.end('ok')).listen(3000);"); w('app.py', "from flask import Flask\napp = Flask(__name__)\napp.run(port=5000)\n"); w('spust.sh', '#!/bin/sh\nwhile :; do\n  python3 -m http.server 8080\n  sleep 1\ndone\n');
+  w('api.test.js', "app.listen(0)"); w('zkouska.js', "const s = http.createServer().listen(0, () => s.close());"); w('build.js', "console.log('hotovo')"); w('bg.sh', 'npm run dev > dev.log 2>&1 &\nsleep 2\ncurl localhost:3000\n');
+  for (const c of ['node server.js', 'PORT=3000 node server.js', 'node server.js > out.log 2>&1 &', 'node server.js 3000', 'python app.py', 'python3 -u app.py', 'sh spust.sh', './spust.sh', 'chmod +x spust.sh && ./spust.sh', `cd "${d}" && node server.js`, `node "${d}/server.js"`]) assert.ok(runsServer(c, d), 'vlastní server na pozadí: ' + c);
+  for (const c of ['node build.js', 'node api.test.js', 'node zkouska.js', 'sh bg.sh', 'node --check server.js', 'node --test server.js', 'timeout 5 node server.js', 'node server.js & sleep 1; curl localhost:3000; kill %1', 'cat server.js', 'node server.js | head -5', 'node neni.js', 'python -m pytest app.py', 'git add server.js', 'bash -c "ls spust.sh"']) assert.ok(!runsServer(c, d), 'nechat být: ' + c);
+  assert.ok(/czek_i -lt 15/.test(backgroundize('node server.js', { session: 'ses_srv', cwd: d }).command)); process.env.CZEK_SCRIPT_SERVER = '0'; assert.ok(!runsServer('node server.js', d)); delete process.env.CZEK_SCRIPT_SERVER; fs.rmSync(d, { recursive: true, force: true });
+}
 // appka na pozadí jen do svého spuštění: modelova kontrola `& sleep 3; ps aux | grep` / `jobs` / `cat log` pryč
 // (podshell by po ní skončil a appku by pak guard před dalším buildem nemohl ukončit)
 const body = (cmd) => /\( ([\s\S]*?)\n\) > '/.exec(backgroundize(cmd, { session: 'ses_body' }).command)[1];

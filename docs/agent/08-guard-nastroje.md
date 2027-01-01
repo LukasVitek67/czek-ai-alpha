@@ -470,7 +470,9 @@ NOTE: look only takes a picture. Nothing was clicked, typed or opened, so this s
 
 ### 6.11 launch.mjs: appka a dev server na pozadí
 
-`backgroundize(command, {session, cwd, waitS})` (`src/guard/launch.mjs:219` «export function backgroundize(command, o = {}) {») vrací `{command, log, note}` nebo `null`. Vypnutí: `opts.background === false` (vypne i `releaseLocks`). Složky `czek-run` a `czek-out` povolí v `external_directory` hook `config` (`allowOwnDirs`, `src/guard/launch.mjs:157` «export function allowOwnDirs(cfg, tmp = os.tmpdir()) {»); textové pravidlo uživatele (`permission` nebo `external_directory` jako řetězec) zůstane beze změny.
+`backgroundize(command, {session, cwd, waitS})` (`src/guard/launch.mjs:235` «export function backgroundize(command, o = {}) {») vrací `{command, log, note}` nebo `null`. Vypnutí: `opts.background === false` (vypne i `releaseLocks`). Složky `czek-run` a `czek-out` povolí v `external_directory` hook `config` (`allowOwnDirs`, `src/guard/launch.mjs:157` «export function allowOwnDirs(cfg, tmp = os.tmpdir()) {»); textové pravidlo uživatele (`permission` nebo `external_directory` jako řetězec) zůstane beze změny.
+
+**Vlastní server** `runsServer(command, cwd)`: u `node x.js`, `python x.py`, `sh x.sh` a `./x.sh` na konci příkazu se podívá do souboru. Dlouhý je, když tam server naslouchá (`.listen(`, `app.run(`, `serve_forever(`…) a sám se nezavírá; u skriptu, když v popředí pouští příkaz, který by byl dlouhý sám. Testy, `timeout` a server, za kterým příkaz pokračuje, nechá být. Terminal-Bench 1. 1. 2027: bez toho 120 s čekání a ukončený server. `CZEK_SCRIPT_SERVER=0` vypne.
 
 **Je příkaz dlouho běžící** `isLongRunning` (`src/guard/launch.mjs:194` «export function isLongRunning(command) {»):
 1. Prázdný nebo obsahuje `czek-run/` → ne.
@@ -491,7 +493,7 @@ NOTE: look only takes a picture. Nothing was clicked, typed or opened, so this s
 
 **Přepis.** `sess` = prvních 10 hex znaků SHA-1 relace (`'x'` bez relace), `key` = totéž z `cwd + '|' + BODY` bez přesměrování výstupu a se zredukovanými mezerami (`npm run dev` a `npm run dev > dev.log` je tentýž server). `DIR` = `<os.tmpdir()>/czek-run`; `LOG` = `DIR/sess-key-YYYY-MM-DDTHH-MM-SS.log`; `PID` = `DIR/sess-key.pid`. `BODY`: když je nalezena appka a příkaz neodpovídá `LONG`, `launchBody` (příkaz uříznutý na konci části s appkou, bez neuzavřených `(` a koncového `&`); jinak celý příkaz bez koncového `&`. `cargoRun` = `BODY` odpovídá `cargo run`; `exe` = ne `cargoRun`, appka nalezena a `BODY` neodpovídá `LONG`. Čekání `waitS`: `cargo run` 25 s, appka 6 s, ostatní 15 s. `READY` (`grep -qiE`, u appky se nepoužije): pro `cargo run` `'Running `'`, jinak `'ready|listening|localhost:|127\.0\.0\.1:|Local:|started server|compiled'`.
 
-Výsledný skript (řádky spojené `\n`; v uvozovkách `'…'` jsou cesty, `src/guard/launch.mjs:246` «const lines = [»):
+Výsledný skript (řádky spojené `\n`; v uvozovkách `'…'` jsou cesty, `src/guard/launch.mjs:262` «const lines = [»):
 ```
 <ukončení nahrazených>
 ( BODY
@@ -524,18 +526,18 @@ czek_kill() {
 for f in 'PID1' 'PID2' …; do [ -f "$f" ] && czek_kill "$(cat "$f")"; rm -f "$f"; done
 ```
 
-**Poznámka k výstupu** (`bg.note`, `src/guard/launch.mjs:258` «const note = `czek-guard ran this long-running»):
+**Poznámka k výstupu** (`bg.note`, `src/guard/launch.mjs:274` «const note = `czek-guard ran this long-running»):
 ```
 czek-guard ran this long-running command in the background so the bash tool does not hang until its timeout (OpenCode on Windows waits for background processes, and a timeout kills the app). It keeps running; its full output is in LOG (check with: tail -n 80 "LOG"). Running the same command in the same folder again replaces it; a desktop app is also stopped before its project is rebuilt or relaunched and before .exe/.dll or build output files are copied, moved or deleted, so they are never locked. Other dev servers keep running. Do not run it again just to see output.
 ```
 
-**Náhledový server** (`safeServer`, `src/guard/launch.mjs:207` «export function safeServer(body) {»): `python -m http.server` se na Windows tiše posadí i na port cizího programu a poslouchá do celé sítě. Příkaz proto dostane `--bind 127.0.0.1` (pokud model `--bind` neuvedl sám) a před spuštěním se port zkusí; obsazený = server se nespustí, kód 98 a věta, ať model zvolí jiný. Server, který není appka, dostane značku `.srv` s číslem procesu appky (`CZEK_APP_PID`) a při `before-quit` ho ukončí `stopServers` (`src/guard/launch.mjs:271` «export function stopServers(owner) {»). Appky a `cargo run` běží dál.
+**Náhledový server** (`safeServer`, `src/guard/launch.mjs:223` «export function safeServer(body) {»): `python -m http.server` se na Windows tiše posadí i na port cizího programu a poslouchá do celé sítě. Příkaz proto dostane `--bind 127.0.0.1` (pokud model `--bind` neuvedl sám) a před spuštěním se port zkusí; obsazený = server se nespustí, kód 98 a věta, ať model zvolí jiný. Server, který není appka, dostane značku `.srv` s číslem procesu appky (`CZEK_APP_PID`) a při `before-quit` ho ukončí `stopServers` (`src/guard/launch.mjs:287` «export function stopServers(owner) {»). Appky a `cargo run` běží dál.
 
 **Git** (`src/guard/gitquiet.mjs:6` «export function quietGit(dir) {»): při načtení pluginu se do `.git/info/exclude` projektu přidá `.czek/` (snímky, zálohy, stažené weby), aby nebyly ve změnách ani v commitu. `.gitignore` se nemění. `CZEK_GIT_QUIET=0` vypne.
 
-**Před buildem** `releaseLocks` (`src/guard/launch.mjs:263` «export function releaseLocks(command, o = {}) {»): příkaz není prázdný, neobsahuje `czek-run/` a `lockHolders` vrátí aspoň jeden existující PID soubor → vrátí `killPids` + `\n` + příkaz.
+**Před buildem** `releaseLocks` (`src/guard/launch.mjs:279` «export function releaseLocks(command, o = {}) {»): příkaz není prázdný, neobsahuje `czek-run/` a `lockHolders` vrátí aspoň jeden existující PID soubor → vrátí `killPids` + `\n` + příkaz.
 
-**Úklid** `pruneLogs` (`src/guard/launch.mjs:283` «export function pruneLogs() {»): při startu pluginu smaže v `DIR` soubory starší než 2 × 86400e3 ms.
+**Úklid** `pruneLogs` (`src/guard/launch.mjs:299` «export function pruneLogs() {»): při startu pluginu smaže v `DIR` soubory starší než 2 × 86400e3 ms.
 
 ### 6.12 search.mjs: glob a grep přes ripgrep
 
@@ -703,12 +705,12 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | cache složek | 30000 / 300 | ms / položky | `desktopRoot` | `src/guard/desktop.mjs:22` «hit.at < 30000» |
 | hloubka hledání kořene | 9 | úrovně | `desktopRoot` | `src/guard/desktop.mjs:24` «for (let i = 0; i < 9 && !r; i++)» |
 | `desk.told` | 500 | položky | vymaže se celé | `src/guard/index.mjs:1084` «if (desk.told.size > 500) desk.told.clear();» |
-| `WAIT` appka | 6 | s | čekání na spuštění `.exe` | `src/guard/launch.mjs:241` «const waitS = o.waitS ?? (cargoRun ? 25 : exe ? 6 : 15);» |
-| `WAIT` cargo run | 25 | s | čekání na log `Running` | `src/guard/launch.mjs:241` «cargoRun ? 25» |
-| `WAIT` ostatní | 15 | s | čekání na READY | `src/guard/launch.mjs:241` «exe ? 6 : 15» |
-| sleep po READY | 4 / 1 | s | cargo / ostatní | `src/guard/launch.mjs:254` «sleep ${cargoRun ? 4 : 1}» |
-| `tail` | 60 | řádky | konec logu v odpovědi | `src/guard/launch.mjs:256` «echo "--- posledních 60 řádků výstupu:"» |
-| stáří logů | 2 × 86400e3 | ms (2 dny) | smazání v `<tmp>/czek-run` | `src/guard/launch.mjs:288` «> 2 * 86400e3» |
+| `WAIT` appka | 6 | s | čekání na spuštění `.exe` | `src/guard/launch.mjs:257` «const waitS = o.waitS ?? (cargoRun ? 25 : exe ? 6 : 15);» |
+| `WAIT` cargo run | 25 | s | čekání na log `Running` | `src/guard/launch.mjs:257` «cargoRun ? 25» |
+| `WAIT` ostatní | 15 | s | čekání na READY | `src/guard/launch.mjs:257` «exe ? 6 : 15» |
+| sleep po READY | 4 / 1 | s | cargo / ostatní | `src/guard/launch.mjs:270` «sleep ${cargoRun ? 4 : 1}» |
+| `tail` | 60 | řádky | konec logu v odpovědi | `src/guard/launch.mjs:272` «echo "--- posledních 60 řádků výstupu:"» |
+| stáří logů | 2 × 86400e3 | ms (2 dny) | smazání v `<tmp>/czek-run` | `src/guard/launch.mjs:304` «> 2 * 86400e3» |
 | `LIMIT` (search) | 100 | výsledky | nejvýš výsledků glob a grep | `src/guard/search.mjs:15` «const LIMIT = 100;» |
 | `TIME_BUDGET_MS` | 15000 | ms | strop běžného hledání | `src/guard/search.mjs:16` «const TIME_BUDGET_MS = 15000;» |
 | `HUGE_BUDGET_MS` | 8000 | ms | strop velkého kořene | `src/guard/search.mjs:17` «const HUGE_BUDGET_MS = 8000;» |

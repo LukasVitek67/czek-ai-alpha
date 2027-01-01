@@ -1131,7 +1131,7 @@ export const CzekGuard = async (ctx, options) => {
       }
       const end = finish?.after(input.sessionID, input.tool, args, rawOut, output.metadata?.exit);
       if (end) { glog('finish-note', `relace ${input.sessionID}: ${input.tool} po hotové práci → jak skončit`, { session: input.sessionID, tool: input.tool, command: args?.command || args?.tool }); note = appendGuardNote(note, end); }
-      const askPlan = plans?.ask(input.sessionID); if (askPlan) note = appendGuardNote(note, askPlan);
+      if (input.tool === 'todowrite') plans?.own(input.sessionID); const askPlan = plans?.ask(input.sessionID); if (askPlan) note = appendGuardNote(note, askPlan);
       if (before?.backup) note = appendGuardNote(note, `The previous version was saved as ${before.backup}. Tell the user that the old file was replaced and where the copy is.`);
       if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });

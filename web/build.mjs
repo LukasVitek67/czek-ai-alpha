@@ -95,17 +95,17 @@ function page(lang, kind) {
   <span class="lista-konec"><a href="${REPO}">GitHub</a><a href="${k ? (cs ? '../en/' : '../../') + DIR[k][cs ? 1 : 0] : cs ? 'en/' : '../'}" lang="${cs ? 'en' : 'cs'}" hreflang="${cs ? 'en' : 'cs'}">${cs ? 'English' : 'Česky'}</a></span></div></header>`; };
   const foot = `<footer><div><p>${t('Nezávislý projekt pod licencí MIT. Názvy a znaky patří svým vlastníkům, kteří czek-ai neprovozují ani nepodporují. S T3 Tools, Inc. není nijak spojené.', 'An independent project under the MIT licence. Names and marks belong to their owners, who neither run nor endorse czek-ai. Not affiliated with T3 Tools, Inc.')}</p>
   <nav aria-label="${t('Odkazy', 'Links')}"><a href="${REPO}/issues">${t('Nahlásit chybu', 'Report a problem')}</a><a href="${REPO}/blob/main/THIRD-PARTY-NOTICES.md">${t('Použité projekty a licence', 'Projects used and licences')}</a></nav></div></footer>`;
-  const shell = ({ kind: k, title, desc, css, js, main }) => { const u = up + '../'; return `<!doctype html>
+  const shell = ({ kind: k, title, desc, css, js, main, dark }) => { const u = up + '../'; return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title><meta name="description" content="${desc}"><meta name="theme-color" content="#f2b632">
+<title>${title}</title><meta name="description" content="${desc}"><meta name="theme-color" content="${dark ? '#1b1c1e' : '#f2b632'}">
 <link rel="canonical" href="${PAGE}${cs ? '' : 'en/'}${sub(k)}"><link rel="alternate" hreflang="cs" href="${PAGE}${DIR[k][0]}"><link rel="alternate" hreflang="en" href="${PAGE}en/${DIR[k][1]}">
 <meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:image" content="${PAGE}img/nahled.${lang}.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${u}icons/czek.svg" type="image/svg+xml"><link rel="preload" href="${u}fonts/special-gothic-lat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${u}style.css">${css.map((f) => `<link rel="stylesheet" href="${u}${f}">`).join('')}
 </head>
-<body>
+<body${dark ? ' class="tmava"' : ''}>
 ${strip(k)}
 ${main}
 ${foot}

@@ -7,7 +7,7 @@
 const TEXT = {
   cs: {
     title: 'Nastavení', back: 'Zpět do chatu', loading: 'Načítám…', failed: 'Nepovedlo se: ',
-    localai: 'Lokální AI', usage: 'Využití', general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', webai: 'Web AI', sync: 'Synchronizace', projects: 'Projekty', data: 'Data a diagnostika', about: 'O aplikaci',
+    localai: 'Lokální AI', usage: 'Využití', general: 'Obecné', keys: 'Klíče a modely', agent: 'Agent', webai: 'Web AI', sync: 'Záloha a synchronizace', projects: 'Projekty', search: 'Hledat v nastavení', found: 'Výsledky', nothing: 'Nic takového tu není. Zkus jiné slovo.', data: 'Data a diagnostika', about: 'O aplikaci',
     open: 'Otevřít', run: 'Spustit', save: 'Uložit', getKey: 'Získat klíč', saved: 'Klíč je uložený – vložením nového ho přepíšeš', paste: 'Vlož klíč', noKeyNeeded: 'Funguje i bez klíče',
     profileName: 'Jméno profilu', profileNameD: 'Zobrazuje se vlevo dole. Prázdné pole = jméno účtu tohoto počítače.',
     theme: 'Motiv', themeD: 'Platí pro celou appku.', themes: { system: 'Podle Windows', dark: 'Tmavý', light: 'Světlý' },
@@ -23,9 +23,9 @@ const TEXT = {
     ocSettings: 'Nastavení OpenCode', ocSettingsD: 'Písmo, zvuky a klávesové zkratky editoru.',
     quit: 'Ukončit czek-ai', version: 'Verze',
     webaiLead: 'Czek-ai předá prompt zdarma chatu na webu (cizí služba) a počká na celou odpověď. Silný model na webu je „mozek“, agent v okně je „ruce“.',
-    webaiWarn: 'Varování: text promptu se odešle třetí straně (služby níže). Může to být proti jejím podmínkám a účet může být omezen. Přihlášení dělá jen uživatel v panelu Prohlížeč – appka se sama nepřihlašuje, nevydává se za cizí klienty a ochrany jako CAPTCHA neobchází (jen nahlásí stav). Klíče se před odesláním hlídají.',
+    webaiWarn: 'Text zprávy odejde cizí službě. Může to být proti jejím podmínkám a účet ti může omezit. Přihlašuješ se sám v panelu Prohlížeč, appka CAPTCHA neobchází.',
     webaiOn: 'Web AI zapnuto',
-    webaiOnD: 'Hlavní přepínač. Výchozí stav je VYPNUTO. Zapni ho po přečtení varování a pak zapni konkrétní službu níže. Nástroj web_ai se v okně OpenCode objeví po jeho restartu.',
+    webaiOnD: 'Potom zapni konkrétní službu níže. Projeví se po restartu appky.',
     webaiSvcOff: 'vypnuto',
     webaiNoState: 'zatím neověřeno (žádný dotaz)',
     webaiLogin: 'Přihlásit',
@@ -44,7 +44,7 @@ const TEXT = {
   },
   en: {
     title: 'Settings', back: 'Back to chat', loading: 'Loading…', failed: 'Failed: ',
-    localai: 'Local AI', usage: 'Usage', general: 'General', keys: 'Keys and models', agent: 'Agent', webai: 'Web AI', sync: 'Sync', projects: 'Projects', data: 'Data and diagnostics', about: 'About',
+    localai: 'Local AI', usage: 'Usage', general: 'General', keys: 'Keys and models', agent: 'Agent', webai: 'Web AI', sync: 'Backup and sync', projects: 'Projects', search: 'Search settings', found: 'Results', nothing: 'Nothing like that here. Try another word.', data: 'Data and diagnostics', about: 'About',
     open: 'Open', run: 'Run', save: 'Save', getKey: 'Get a key', saved: 'Key saved – paste a new one to replace it', paste: 'Paste key', noKeyNeeded: 'Works without a key',
     profileName: 'Profile name', profileNameD: 'Shown at the bottom left. Leave empty to use this computer account name.',
     theme: 'Theme', themeD: 'Applies to the whole app.', themes: { system: 'Same as Windows', dark: 'Dark', light: 'Light' },
@@ -60,9 +60,9 @@ const TEXT = {
     ocSettings: 'OpenCode settings', ocSettingsD: 'Fonts, sounds and editor shortcuts.',
     quit: 'Quit czek-ai', version: 'Version',
     webaiLead: 'czek-ai hands the prompt to a free web chat (a third-party service) and waits for the complete answer. The strong web model is the brain, the agent in the window is the hands.',
-    webaiWarn: 'Warning: the prompt text is sent to a third party (the services below). It may be against their terms and the account can be limited. Login is done only by the user in the Browser panel – the app never logs in on its own, never poses as foreign clients, and does not bypass protections like CAPTCHA (it only reports the state). Keys are checked before sending.',
+    webaiWarn: 'The text of your message goes to a third-party service. It may be against its terms and it can limit your account. You sign in yourself in the Browser panel; the app does not bypass CAPTCHA.',
     webaiOn: 'Web AI enabled',
-    webaiOnD: 'Master switch. Default is OFF. Enable it after reading the warning, then enable a specific service below. The web_ai tool appears in the OpenCode window after its restart.',
+    webaiOnD: 'Then turn on a service below. Takes effect after the app restarts.',
     webaiSvcOff: 'off',
     webaiNoState: 'not verified yet (no request yet)',
     webaiLogin: 'Log in', webaiTry: 'Try',
@@ -128,7 +128,7 @@ function page(T) {
     return r;
   };
   // položka nabídky okna: přepínač, nebo tlačítko
-  const verb = (key) => ({ 'menu.bench': tx('Check', 'Zkontrolovat'), 'menu.selfReport': tx('Create', 'Vytvořit'), 'menu.reloadPage': tx('Reload', 'Načíst') })[key]; // tlačítko říká, co udělá
+  const verb = (key) => ({ 'menu.bench': tx('Check', 'Zkontrolovat'), 'menu.selfReport': tx('Create', 'Vytvořit'), 'menu.reloadPage': tx('Reload', 'Načíst'), 'menu.fullscreen': tx('Turn on', 'Zapnout') })[key]; // tlačítko říká, co udělá
   const menuRow = (key) => {
     const m = state.menu[key];
     if (!m) return null;
@@ -185,7 +185,7 @@ function page(T) {
   };
 
   const tx = (en, cs) => T.title === 'Settings' ? en : cs;
-  T.keys = tx('Connections', 'Připojení');
+  T.keys = tx('Free keys', 'Klíče zdarma');
   T.plans = tx('Subscriptions', 'Předplatné');
   T.models = T.tools;
   T.agent = tx('Skills & permissions', 'Dovednosti a oprávnění');
@@ -421,7 +421,8 @@ function page(T) {
     const saved = button(tx('Saved', 'Uložené') + ' · ' + state.providers.filter(p=>p.hasKey).length, () => { savedOnly = !savedOnly; update(); });
     const list = el('div', {'data-connections':''});
     const empty = el('p', {'data-lead':'', role:'status'}, tx('No matches. Try another name or clear the filter.', 'Bez výsledků. Zkus jiné jméno nebo zruš filtr.'));
-    const items = state.providers.slice().sort((a,b)=>Number(b.id==='freellmapi')-Number(a.id==='freellmapi')||Number(b.explicit)-Number(a.explicit)||Number(b.hasKey)-Number(a.hasKey)||a.name.localeCompare(b.name)).map(p=>{
+    const rank = (p) => (p.rec >= 0 ? p.rec : 99), rest = el('h3', {'data-rest':''}, tx('More services', 'Další služby')); // nahoře to, čím začíná průvodce
+    const items = state.providers.slice().sort((a,b)=>Number(b.hasKey)-Number(a.hasKey)||rank(a)-rank(b)||a.name.localeCompare(b.name)).map(p=>{
       const r = providerRow(p);
       const fields = r.querySelector('[data-keyline]');
       const edit = button(p.hasKey ? tx('Replace key','Změnit klíč') : tx('Connect','Připojit'), () => {
@@ -437,18 +438,20 @@ function page(T) {
         connectionChanged = true;
         return act('disconnectChatProvider', p.id);
       }));
+      if (!rest.isConnected && !rest.parentNode && !p.hasKey && rank(p) === 99) list.append(rest);
       list.append(r);
       return {p,r};
     });
     function update(){
       saved.setAttribute('aria-pressed',String(savedOnly));
       for(const {p,r} of items) r.hidden = (savedOnly && !p.hasKey) || !(p.id+' '+p.name).toLowerCase().includes(filter.trim().toLowerCase());
+      rest.hidden = savedOnly || !!filter.trim();
       empty.hidden = items.some(({r})=>!r.hidden);
     }
     search.oninput=()=>{filter=search.value;update();};
     update();
-    return [el('h2', {}, tx('Free keys', 'Klíče zdarma')),
-      el('p',{'data-lead':''},T.providersD),
+    return [
+      el('p',{'data-lead':''},tx('One or two are enough to start. ', 'Na začátek stačí jeden nebo dva. ') + T.providersD),
       connectionChanged || state.providers.some(p => p.explicit && p.hasKey)
         ? row(tx('Apply connections', 'Použít připojení'), tx('Refresh OpenCode models after saving a connection.', 'Po uložení připojení obnov modely OpenCode.'),
           button(tx('Refresh model list', 'Obnovit seznam modelů'), () => act('refreshChatProviders'))) : null,
@@ -618,8 +621,8 @@ function page(T) {
       const name = el('input', { type: 'text', maxlength: '40', placeholder: state.profile.auto, 'aria-label': T.profileName, 'data-profile-name': '', spellcheck: 'false' });
       name.value = state.profile.custom;
       const saveName = async () => { await act('profileName', name.value); window.dispatchEvent(new Event('czek-profile')); };
-      name.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
-      return [checkUpdateRow(), menuRow('menu.wizard'), row(T.profileName, T.profileNameD, el('div', { 'data-keyline': '' }, name, button(T.save, saveName))),
+      name.addEventListener('change', () => { if (name.value.trim() !== (state.profile.custom || '')) saveName(); }); // uloží se samo po opuštění pole i Enterem
+      return [checkUpdateRow(), menuRow('menu.wizard'), row(T.profileName, T.profileNameD, name),
         row(T.theme, T.themeD, theme), row(T.language, T.languageD, lang),
         row(tx('Zoom','Zvětšení'), '', el('div', {'data-shortcuts':''}, ...[['zoomOut','−'],['zoomReset','100%'],['zoomIn','+']].map(([key,label])=>{
           const b=button(label,()=>act('menu','menu.'+key));
@@ -628,7 +631,7 @@ function page(T) {
         row(T.ocSettings, T.ocSettingsD, button(T.open, () => { close(); document.querySelector('[data-component="sidebar-rail"] button[data-icon="settings-gear"]')?.click(); }))];
     },
     plans: () => [
-      el('p', { 'data-lead': '' }, tx('Sign in to the plan you already pay for. Each one works through its own original program, in the chat and on the limits of your plan, never on the paid API. You sign in on the service\'s own page and only that program keeps the sign-in.', 'Přihlas předplatné, které už platíš. Každé pracuje svým vlastním původním programem, přímo v chatu a na limity tvého plánu, nikdy ne na placené API. Přihlašuješ se na stránce služby a přihlášení si drží jen ten program.')),
+      el('p', { 'data-lead': '' }, tx('Sign in to what you already pay for. It works in the chat on the limits of your plan, never on the paid API. Only the service\'s own program keeps the sign-in.', 'Přihlas, co už platíš. Pracuje v chatu na limity tvého plánu, nikdy na placené API. Přihlášení si drží jen program té služby.')),
       ...agentRows(),
       el('p', { 'data-lead': '', 'data-foot': '' }, tx('Google moved Gemini for personal accounts from Gemini CLI to Antigravity, so Gemini works through it. Ask Claude for an artifact in the chat and its original window opens by itself: it makes a real artifact on claude.ai, including 3D models, and shows it next to the chat.', 'Google převedl Gemini pro osobní účty z Gemini CLI do Antigravity, proto Gemini pracuje přes ni. Řekni si Claudovi v chatu o artifact a otevře se samo jeho původní okno: udělá skutečný artifact na claude.ai, i 3D model, a ukáže ho vedle chatu.')),
       el('h2', {}, tx('Other plans, through OpenCode', 'Další předplatné, přes OpenCode')),
@@ -639,11 +642,11 @@ function page(T) {
     localai: localAiRows,
     models: () => [
       el('p',{'data-lead':''},tx('Choose a model or tier beside the chat box. Manage the choices here.','Model nebo skupinu vybereš u zprávy. Tady upravíš nabídku.')),
-      el('div',{},...(state.modelTiers || []).map(t=>el('span',{'data-tier':''},t.name || t.id))),
       detail(tx('Model library','Knihovna modelů'),tx('Available models and providers','Dostupné modely a poskytovatelé'),'models'),
       detail(tx('Tier order','Pořadí v tierech'),tx('Choose which model runs first in each tier','Který model se použije v každé skupině jako první'),'tiers'),
-      ...['menu.zen','menu.race','menu.reload'].map(menuRow),
-      detail(tx('Routing','Směrování'),tx('OpenCode and proxy','OpenCode a proxy'),'opencode'),menuRow('menu.omni')],
+      menuRow('menu.race'), menuRow('menu.reload'),
+      el('details', {}, el('summary', {}, tx('For advanced users', 'Pro pokročilé')), ...[menuRow('menu.zen')].filter(Boolean),
+        detail(tx('Routing','Směrování'),tx('OpenCode and proxy','OpenCode a proxy'),'opencode'), ...[menuRow('menu.omni')].filter(Boolean))],
     agent: () => ['menu.caveman', 'menu.claudeRules', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.allSkills', 'menu.skills'].map(menuRow),
     // Web AI (fáze 4): varování + hlavní přepínač + přepínače služeb se stavem z enginu. Výchozí stav VYPNUTO.
     webai: () => {
@@ -674,22 +677,50 @@ function page(T) {
       const s = state.sync;
       return [
         row(T.syncOn, T.syncOnD, toggle(T.syncOn, s.enabled, (v) => act('syncSet', { enabled: v }))),
-        row(T.syncKeys, T.syncKeysD, toggle(T.syncKeys, s.keys, (v) => act('syncSet', { keys: v }))),
+        ...(s.enabled ? [row(T.syncKeys, T.syncKeysD, toggle(T.syncKeys, s.keys, (v) => act('syncSet', { keys: v })))] : []),
         s.ready !== false ? null : el('p', { 'data-warn': '' }, T.needGh),
+        ...(s.enabled ? [
         row(T.repo, s.repo || '—', s.enabled && !s.running ? button(T.syncNow, () => act('syncNow')) : null),
         row(T.last, s.running ? T.syncing : s.error ? T.failed + s.error : (s.at ? new Date(s.at).toLocaleString() + (s.summary ? ' · ' + s.summary : '') : T.never)),
-        row(T.device, s.device.name + ' · ' + s.device.id + ' — ' + T.deviceD),
+        row(T.device, s.device.name + ' · ' + s.device.id + ' — ' + T.deviceD)] : []),
+        el('h2', {}, T.projects), ...projectRows(),
       ];
     },
-    projects: () => [
+    projects: () => sections.sync(), // dřívější samostatná stránka
+  };
+  const projectRows = () => [
       row(T.auto, T.autoD, toggle(T.auto, state.projects.auto, (v) => act('projectsAuto', v))),
       ...(state.projects.list.length ? state.projects.list.map((p) => row(p.name, p.dir + (p.status ? ' — ' + p.status : ''), button(T.backup, () => act('projectBackup', p.dir))))
         : [el('p', { 'data-lead': '' }, state.projects.loading ? T.loading : T.noProjects)]),
-    ],
-    data: () => [detail(tx('Advanced','Pokročilé'),tx('Temperature, port and the full automatic mode.','Teplota modelů, port a plný automatický režim.'),'advanced'), detail(tx('Diagnostics','Diagnostika'),tx('State of the parts of the app and their messages.','Stav jednotlivých částí appky a jejich hlášení.'),'diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.design', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
+    ];
+  Object.assign(sections, {
+    data: () => [detail(tx('Advanced','Pokročilé'),tx('Temperature, port and the full automatic mode.','Teplota modelů, port a plný automatický režim.'),'advanced'), detail(tx('Diagnostics','Diagnostika'),tx('State of the parts of the app and their messages.','Stav jednotlivých částí appky a jejich hlášení.'),'diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
     about: () => [menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
       row(T.quit, '', button(T.quit, () => ask('menu', 'menu.quit')))],
+  });
+  // pořadí v levém sloupci; mezera odděluje modely, práci agenta a věci pro zvědavé
+  const NAV = [['general'], ['plans', 'keys', 'localai', 'usage', 'models'], ['agent', 'sync'], ['webai', 'data', 'about']];
+
+  // ---- Hledání: řádky z krátkých stránek se přečtou, dlouhé (klíče, předplatné, lokální AI) mají jména a slova
+  let find = '';
+  const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const index = () => {
+    const out = [], add = (id, title, more = '') => { if (title) out.push({ id, title, text: plain(title + ' ' + more + ' ' + T[id]) }); };
+    for (const id of ['general', 'models', 'agent', 'sync', 'webai', 'data', 'about']) { let rows = []; try { rows = sections[id]().filter(Boolean); } catch {} for (const n of rows) for (const r of n.matches?.('[data-row]') ? [n] : n.querySelectorAll?.('[data-row]') || []) add(id, r.querySelector('b')?.textContent, r.querySelector('p')?.textContent); }
+    for (const p of state.providers) add('keys', p.name, 'klic key api ' + p.id);
+    for (const p of ['Claude', 'ChatGPT', 'Gemini', 'GitHub Copilot', 'SuperGrok', 'Poe', 'GitLab Duo']) add('plans', p, 'predplatne ucet prihlasit plan subscription sign in login codex antigravity');
+    add('usage', T.usage, 'limity zbyva spotreba tokeny limits left tokens'); for (const [t, w] of [[T.localai, 'offline bez internetu stahnout model gpu graficka karta ram'], [tx('Context', 'Kontext'), 'delka length'], [tx('Thinking', 'Přemýšlení'), 'reasoning'], ['Ollama, LM Studio', 'server'], [tx('Another computer in the network', 'Jiný počítač v síti'), 'server strata']]) add('localai', t, w);
+    return out;
   };
+  const results = () => {
+    const words = plain(find).split(/\s+/).filter(Boolean), hits = index().filter((x) => words.every((w) => x.text.includes(w))).sort((a, b) => plain(b.title).startsWith(words[0]) - plain(a.title).startsWith(words[0])).slice(0, 14);
+    return hits.length ? hits.map((h) => { const b = el('button', { type: 'button', 'data-hit': h.id }, el('b', {}, h.title), el('span', {}, T[h.id])); b.addEventListener('click', () => show(h)); return b; }) : [el('p', { 'data-lead': '', role: 'status' }, T.nothing)];
+  };
+  // otevře stránku a na chvíli zvýrazní nalezený řádek; stránky s daty z hlavního procesu se dokreslují, proto víc pokusů
+  function show(h) {
+    find = ''; const box = root.querySelector('[data-find]'); if (box) box.value = ''; if (h.id === 'localai') lai = null; section = h.id; message = ''; if (h.id === 'keys') { filter = h.title; savedOnly = false; } draw(); root.querySelector('[data-main]').scrollTop = 0;
+    let tries = 0; const mark = () => { const r = root && [...root.querySelectorAll('[data-main] [data-row]')].find((x) => x.querySelector('b')?.textContent.startsWith(h.title)); if (!r) { if (root && section === h.id && tries++ < 20) setTimeout(mark, 200); return; } const d = r.closest('details'); if (d) d.open = true; r.scrollIntoView({ block: 'center' }); r.setAttribute('data-found', ''); r.querySelector('button, input, select')?.focus({ preventScroll: true }); setTimeout(() => r.removeAttribute('data-found'), 1800); }; mark();
+  }
 
   let polling = 0;
   // synchronizace běží, nebo hlavní proces ještě něco zjišťuje → zeptat se znovu; překreslí se jen stránky, kterých se to týká
@@ -715,14 +746,14 @@ function page(T) {
     if (!root) return;
     poll();
     const nav = root.querySelector('[data-nav]');
-    nav.querySelectorAll('button[data-section]').forEach((b) => b.toggleAttribute('data-active', b.dataset.section === section));
+    nav.querySelectorAll('button[data-section]').forEach((b) => b.toggleAttribute('data-active', !find.trim() && b.dataset.section === section));
     const main = root.querySelector('[data-main]');
     const scroll = main.scrollTop, had = document.activeElement;
     if (!state) { main.replaceChildren(el('div', { 'data-column': '' }, el('p', { 'data-lead': '' }, message || T.loading))); return; }
     // rozepsaný klíč překreslení nesmaže (uložení jednoho klíče chvíli trvá a uživatel mezitím píše další)
     const keyOf = (i) => i?.closest?.('[data-provider]')?.dataset.provider, typed = drawn === section ? new Map([...main.querySelectorAll('[data-provider] input')].filter((i) => i.value && i.type === 'password').map((i) => [keyOf(i), i.value])) : new Map(), inKey = drawn === section && had?.type === 'password' ? keyOf(had) : ''; drawn = section;
-    main.replaceChildren(el('div', { 'data-column': '' }, el('h1', { 'data-top': '' }, T[section]),
-      message ? el('p', { 'data-warn': '', role: 'status' }, message) : null, ...sections[section]().filter(Boolean)));
+    main.replaceChildren(el('div', { 'data-column': '' }, el('h1', { 'data-top': '' }, find.trim() ? T.found : T[section]),
+      message ? el('p', { 'data-warn': '', role: 'status' }, message) : null, ...(find.trim() ? results() : sections[section]().filter(Boolean))));
     for (const r of typed.size || inKey ? main.querySelectorAll('[data-provider]') : []) { const i = r.querySelector('input[type=password]'); if (!i) continue; if (typed.has(r.dataset.provider)) i.value = typed.get(r.dataset.provider); if (inKey === r.dataset.provider) i.focus({ preventScroll: true }); }
     main.scrollTop = scroll;
     if (had?.isConnected && main.contains(had) && document.activeElement !== had) had.focus({ preventScroll: true }); // přehled tierů se jen přesune, fokus s ním
@@ -736,15 +767,19 @@ function page(T) {
   }
 
   async function open(which) {
-    section = sections[which] ? which : 'general';
+    section = which === 'projects' ? 'sync' : sections[which] ? which : 'general'; find = '';
     message = '';
     if (!root) {
       const back = el('button', { type: 'button', 'data-back': '' }, '← ' + T.back);
       back.addEventListener('click', close);
       const nav = el('nav', { 'data-nav': '' }, back, el('strong', {}, T.title));
-      for (const id of Object.keys(sections)) {
-        const b = el('button', { type: 'button', 'data-section': id }, T[id]);
-        b.addEventListener('click', () => { section = id; message = ''; if (id === 'localai') lai = null; draw(); root.querySelector('[data-main]').scrollTop = 0; });
+      const box = el('input', { type: 'search', 'data-find': '', placeholder: T.search, 'aria-label': T.search, spellcheck: 'false' });
+      box.addEventListener('input', () => { find = box.value; draw(); });
+      box.addEventListener('keydown', (e) => { if (e.key === 'Enter') root.querySelector('[data-hit]')?.click(); else if (e.key === 'Escape' && box.value) { e.stopPropagation(); box.value = find = ''; draw(); } else if (e.key === 'ArrowDown') { e.preventDefault(); root.querySelector('[data-hit]')?.focus(); } });
+      nav.append(box);
+      for (const [gi, group] of NAV.entries()) for (const [i, id] of group.entries()) {
+        const b = el('button', { type: 'button', 'data-section': id, ...(gi && !i ? { 'data-gap': '' } : {}) }, T[id]);
+        b.addEventListener('click', () => { section = id; message = ''; find = box.value = ''; if (id === 'localai') lai = null; draw(); root.querySelector('[data-main]').scrollTop = 0; });
         nav.append(b);
       }
       root = el('div', { 'data-czek-settings': '', role: 'dialog', 'aria-label': T.title }, nav, el('main', { 'data-main': '' }));
@@ -782,6 +817,14 @@ body > [data-czek-br] { z-index: var(--czek-br-z, 44); }
 [data-czek-settings] [data-nav] strong { padding: 20px 10px 8px; color: var(--text-strong); font-size: 15px; line-height: 20px; font-weight: 600; }
 [data-czek-settings] [data-nav] button { flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-base); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
 [data-czek-settings] [data-nav] button:hover { background: var(--surface-base-hover); color: var(--text-strong); }
+[data-czek-settings] [data-nav] button[data-gap] { margin-top: 14px; }
+[data-czek-settings] [data-nav] [data-find] { flex: none; width: 100%; margin: 0 0 10px; }
+[data-czek-settings] [data-hit] { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; padding: 12px; border: 0; border-bottom: 1px solid var(--v2-border-border-muted); background: transparent; color: var(--text-strong); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+[data-czek-settings] [data-hit]:is(:hover, :focus-visible) { background: var(--surface-base-hover); }
+[data-czek-settings] [data-hit] b { font-weight: 600; }
+[data-czek-settings] [data-hit] span { flex: none; color: var(--text-weak); font-size: 13px; }
+[data-czek-settings] [data-row][data-found] { box-shadow: inset 3px 0 0 var(--czek-accent); padding-left: 12px; }
+[data-czek-settings] h3[data-rest] { margin: 26px 0 4px; color: var(--text-weak); font-size: 13px; font-weight: 600; }
 [data-czek-settings] [data-nav] button[data-active] { background: var(--surface-base-active); color: var(--text-strong); }
 [data-czek-settings] [data-back] { color: var(--text-weak) !important; }
 [data-czek-settings] [data-main] { flex: 1; min-width: 0; margin-top: var(--czek-tools-top, 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--border-strong-base) transparent; }
@@ -829,8 +872,8 @@ body > [data-czek-br] { z-index: var(--czek-br-z, 44); }
 [data-czek-settings] [data-lai-job] progress { width: 100%; height: 4px; appearance: none; border: 0; border-radius: 2px; overflow: hidden; background: var(--v2-border-border-muted); }
 [data-czek-settings] [data-lai-job] progress::-webkit-progress-bar { background: var(--v2-border-border-muted); }
 [data-czek-settings] [data-lai-job] progress::-webkit-progress-value { background: var(--czek-accent); }
-[data-czek-settings] [data-btn][data-main-btn] { border-color: var(--czek-accent); background: var(--czek-accent); color: var(--czek-on-accent, #1b1c1e); }
-[data-czek-settings] [data-btn][data-main-btn]:hover { background: var(--czek-accent); filter: brightness(1.06); }
+[data-czek-settings] [data-btn][data-main-btn] { border-color: transparent; background: var(--czek-accent-strong, #f2b632); color: var(--czek-on-accent, #1b1c1e); }
+[data-czek-settings] [data-btn][data-main-btn]:hover { background: var(--czek-accent-strong, #f2b632); filter: brightness(1.06); }
 [data-czek-settings] main details > summary { padding: 14px 0; cursor: pointer; color: var(--text-base); font-size: 13px; }
 [data-czek-settings] [data-fail] { color: var(--text-strong); }
 [data-czek-settings] [data-more] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--text-strong); }
@@ -910,7 +953,6 @@ body > [data-czek-br] { z-index: var(--czek-br-z, 44); }
 [data-czek-settings] [data-steps] li { margin: 2px 0; }
 [data-czek-settings] [data-gw-bar] { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-weak); }
 [data-czek-settings] [data-gw-state] { margin-right: auto; }
-[data-czek-settings] [data-tier] { display: inline-block; margin: 0 6px 6px 0; padding: 3px 10px; border: 1px solid var(--v2-border-border-base); border-radius: 6px; color: var(--text-base); font-size: 13px; }
 [data-czek-settings] [data-switch] { position: relative; flex: 0 0 36px; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: var(--czek-switch-off, #6a6e74); cursor: pointer; }
 [data-czek-settings] [data-switch] i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
 [data-czek-settings] [data-switch][aria-checked="true"] { background: var(--czek-accent-strong); }

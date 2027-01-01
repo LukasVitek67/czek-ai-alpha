@@ -1080,6 +1080,7 @@ const PRESET_CSS = `
 [data-czek-presets] .ws-choice[aria-pressed=true]{border-color:var(--accent);background:var(--czek-accent-weak)}
 [data-czek-presets] .ws-choice strong{font-weight:500}
 [data-czek-presets] .ws-choice small{display:block;margin-top:2px;font-size:12.5px;line-height:18px;color:var(--text-weak)}
+[data-slot="select-select-content-list"]{max-height:min(400px,60vh)!important} /* nabídka režimů se vejde bez posuvníku */
 [data-czek-presets] .ws-link{padding:2px 0;border:0;background:none;color:var(--text-weak);font-size:13px}
 [data-czek-presets] .ws-link:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 [data-czek-presets] .ws-apply{padding:8px 16px;border-radius:6px;background:var(--czek-accent-strong,#f2b632);color:var(--czek-on-accent,#1b1c1e);font-size:13.5px;font-weight:500}
@@ -2617,8 +2618,8 @@ function initActivities() {
   const labelCount = (n) => n + ' ' + tx(n === 1 ? 'action' : 'actions', ({one:'akce',few:'akce',other:'akcí'})[locales.select(n)]);
   // Hotová skupina říká, co se stalo („upraveny 3 soubory, spuštěno 5 příkazů“), ne že se to pořád děje.
   const DONE = {
-    ui: [['1 UI edit','# UI edits'],{one:'1 úprava vzhledu',few:'# úpravy vzhledu',other:'# úprav vzhledu'}],
-    files: [['1 file edit','# file edits'],{one:'1 úprava souboru',few:'# úpravy souborů',other:'# úprav souborů'}],
+    ui: [['1 UI edit','# UI edits'],{one:'upraven vzhled',few:'# úpravy vzhledu',other:'# úprav vzhledu'}],
+    files: [['1 file edit','# file edits'],{one:'upraven 1 soubor',few:'# úpravy souborů',other:'# úprav souborů'}],
     reads: [['read 1 file','read # files'],{one:'přečten 1 soubor',few:'přečteny # soubory',other:'přečteno # souborů'}],
     checks: [['1 check','# checks'],{one:'1 kontrola',few:'# kontroly',other:'# kontrol'}],
     shell: [['ran 1 command','ran # commands'],{one:'spuštěn 1 příkaz',few:'spuštěny # příkazy',other:'spuštěno # příkazů'}],

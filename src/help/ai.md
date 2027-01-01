@@ -15,7 +15,7 @@ A folder that contains its own code for the agent (extensions, tools, MCP progra
 Chats belong to the folder in which they were started. Switching the folder shows its chats. An empty folder is fine for a new project: create it in Windows first or type a new name in the picker.
 
 ## presets
-The start page of a new chat asks "Co má být hotové?" and lists focuses: Web Studio (websites), Návrh na plátně (design in FigCraft), Webová aplikace (web app), Backend a API, Oprava chyby (fix a bug), Hra a 3D (game and 3D), Školní projekt (school project: simple code with explanations), Úklid a zrychlení (refactor), Zpětná analýza (reverse engineering), Podle zadání (from what you write, default).
+The start page of a new chat asks "Co má být hotové?" and lists focuses: Podle zadání (from what you write, default, first in the list), Web Studio (websites), Návrh na plátně (design in FigCraft), Webová aplikace (web app), Backend a API, Oprava chyby (fix a bug), Hra a 3D (game and 3D), Školní projekt (school project: simple code with explanations), Úklid a zrychlení (refactor), Zpětná analýza (reverse engineering). Own presets are at the end.
 A focus gives the agent a workflow plan and matching skills. The plus next to an item, or Shift+click, combines up to 4 more. "+ Vlastní preset" (+ Custom preset) lets the user describe their own; a model writes the plan and it is saved to the list. "Pravidla výstupu" (Output rules) sets rules for answers.
 The focus is chosen only before the first message of a chat. To change it, start a new chat. The whole list can be hidden in Nastavení → Dovednosti a oprávnění → Zaměření nového chatu (Focus of a new chat).
 
@@ -78,7 +78,7 @@ Icon with the clock in the right rail, "Historie chatu" (Chat history), Ctrl+F. 
 "Vytvořit větev chatu" (Create chat branch) copies the chat up to the chosen answer into a new chat; the original stays. Files on the disk are shared by both, only the conversation splits.
 
 ## keys
-Where: Nastavení krok za krokem → Modely zdarma (easiest, with instructions), or Nastavení → Připojení (all 50+ services, search box). Recommended services: Google Gemini (fastest, about 500 requests a day, only for people aged 18+), OpenRouter (50 a day), NVIDIA NIM (up to 10,000 a day, slower at peak times), Z.ai (GLM Flash, reads images), OpenCode Zen. Three keys are enough: when one runs out, another takes over.
+Where: Nastavení krok za krokem → Modely zdarma (easiest, with instructions), or Nastavení → Klíče zdarma (Settings → Free keys; the recommended services are at the top, all 50+ below under "Další služby", search box). Recommended services: Google Gemini (fastest, about 500 requests a day, only for people aged 18+), OpenRouter (50 a day), NVIDIA NIM (up to 10,000 a day, slower at peak times), Z.ai (GLM Flash, reads images), OpenCode Zen. Three keys are enough: when one runs out, another takes over.
 Steps: Otevřít stránku (Open page), sign in or create a free account there, create an API key, copy it, paste it into the field and press "Uložit a ověřit" (Save and check). The app says right away whether the key works. A key pasted under a wrong service is recognised by its beginning and saved to the right one.
 Keys are stored encrypted on this computer and leave it only to the service itself, or to the user's private GitHub when they turn on key sync. Never ask the user to paste a key into the help chat.
 AIHubMix is not free any more: without topping up it gives only 10 trial requests. A paid key of a service would cost money; free ones do not need a card.
@@ -162,13 +162,14 @@ Bottom icon in the right rail, "Sdílet chat". Choose 15 minutes, 1 hour or 4 ho
 The link works on this computer (127.0.0.1); another device needs an SSH tunnel, which is meant for experienced users. For a friend it is simpler to copy the text or send the finished files.
 
 ## look
-Nastavení → Obecné. Motiv: Podle Windows, Tmavý, Světlý. Jazyk: Čeština or English; the window reloads. Zvětšení: minus, 100 %, plus; also Ctrl + mouse wheel or Ctrl+plus and Ctrl+minus. Celá obrazovka = full screen. Jméno profilu is the name shown at the bottom left.
+Nastavení → Obecné. Motiv: Podle Windows, Tmavý, Světlý. Jazyk: Čeština or English; the window reloads. Zvětšení: minus, 100 %, plus; also Ctrl + mouse wheel or Ctrl+plus and Ctrl+minus. Celá obrazovka = full screen. Jméno profilu is the name shown at the bottom left; it saves itself when you press Enter or leave the field.
 Font, sounds and editor shortcuts: Nastavení OpenCode in the same place.
+Cannot find a setting? The field "Hledat v nastavení" (Search settings) at the top left of settings finds it by a word, e.g. motiv, klíč, Gemini, záloha; a click opens the page and marks the row.
 
 ## sync
-Nastavení → Synchronizace. "Synchronizovat přes GitHub" stores chats and history in the user's own private repository and loads them on another computer with the same GitHub account. "Synchronizovat i API klíče" also stores keys; they are readable to anyone with access to that repository, so turn it off if unsure.
+Nastavení → Záloha a synchronizace (Settings → Backup and sync). "Synchronizovat přes GitHub" stores chats and history in the user's own private repository and loads them on another computer with the same GitHub account. More options appear after it is on: "Synchronizovat i API klíče" also stores keys; they are readable to anyone with access to that repository, so turn it off if unsure.
 Needed once: install GitHub CLI from cli.github.com and run gh auth login in a terminal. The first sync can take minutes; "Synchronizovat teď" runs it by hand.
-Project files are a different switch: Nastavení → Projekty → Zálohovat projekty automaticky; each project gets its own private repository, .env and keys are never uploaded.
+Project files are a different switch lower on the same page: Projekty → Zálohovat projekty automaticky; each project gets its own private repository, .env and keys are never uploaded.
 
 ## skills
 Nastavení → Dovednosti a oprávnění. Switches: Stručné odpovědi / Short answers (Caveman, saves limits), Bypass (approves permissions automatically, risky), Zaměření nového chatu (the list of focuses on the start page), Nabízet agentovi i moje dovednosti z Claude Code (longer prompt). "Skills a návody" opens the list of all skills with descriptions, Ctrl+Shift+K.

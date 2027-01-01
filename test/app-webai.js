@@ -66,7 +66,7 @@ const masterSwitch = '[...document.querySelectorAll("[data-czek-settings] [role=
     await ev('window.__czekOpenSettings("webai")');
     await until('!!document.querySelector("[data-czek-settings] button[data-section=\\"webai\\"]")', 'položka Web AI v navigaci');
     await until(warnVisible, 'varování Web AI');
-    assert.match(await ev(warnText), /třetí straně/, 'varování zmiňuje odeslání promptu třetí straně');
+    assert.match(await ev(warnText), /odejde cizí službě/, 'varování zmiňuje odeslání promptu třetí straně');
     assert.strictEqual(await ev(`${masterSwitch}.getAttribute("aria-checked")`), 'false', 'hlavní přepínač výchozně vypnutý');
     assert.strictEqual(await ev('document.querySelector("[data-czek-settings] [data-service=\\"deepseek\\"] [role=switch]").getAttribute("aria-checked")'), 'false', 'přepínač služby výchozně vypnutý');
     assert.notStrictEqual(saved().webai?.enabled, true, 'webai ve výchozím stavu vypnuto (enabled:false)');

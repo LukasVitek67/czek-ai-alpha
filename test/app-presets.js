@@ -90,7 +90,7 @@ const state = () => ev(`(() => {
     assert.strictEqual(await ev("document.querySelector('[data-czek-bypass]')?.getAttribute('aria-pressed')"), 'false');
     console.log('Bypass OFF visible');
     if (process.env.CZEK_RULES_ONLY) { fakeModel.close(); return; }
-    assert.deepStrictEqual(s.options, ['web-design', 'ui-design', 'web-app', 'backend', 'bugfix', 'game-3d', 'school', 'refactor', 'architecture', 'build'], '10 voleb v pořadí presets.json');
+    assert.deepStrictEqual(s.options, ['build', 'web-design', 'ui-design', 'web-app', 'backend', 'bugfix', 'game-3d', 'school', 'refactor', 'architecture'], '10 voleb v pořadí presets.json');
     assert.ok(!s.bigLogoVisible, 'logo OpenCode místo výběru skryté');
     assert.deepStrictEqual(s.checked, [s.agent], 'vybraná volba = aktuální agent OpenCode');
     // klik na „Oprava chyby“ → nativní agent bugfix
@@ -256,7 +256,7 @@ const state = () => ev(`(() => {
     for (let i = 0; i < 120; i++) { await wait(1000); s2 = await state(); if (s2?.options?.includes('my-slohovka')) break; if (i % 20 === 19 && s2 && !s2.err && !isNewPath(String(s2.path))) await toNew(); }
     console.log('po obnovení:', JSON.stringify(s2?.options));
     assert.ok(s2?.options?.includes('my-slohovka'), 'vlastní preset ve výběru');
-    assert.ok(s2.options.indexOf('my-slohovka') < s2.options.indexOf('build'), 'před obecným chatem');
+    assert.ok(s2.options.at(-1) === 'my-slohovka', 'vlastní na konci u tlačítka na další');
     // po restartu OpenCode lišta promptu (tlačítko agenta) naskočí až s načtenými poskytovateli
     for (let i = 0; i < 90; i++) { s2 = await state(); if (s2?.agent) break; await wait(1000); }
     console.log('tlačítko agenta po restartu:', s2?.agent);

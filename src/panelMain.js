@@ -1,6 +1,7 @@
 'use strict';
 // Hlavní proces pro nastavení v okně OpenCode (src/ocSettings.js): stav, přepínače (tytéž jako v nabídce okna),
 // klíče, synchronizace přes soukromý GitHub (src/sync.js) a zálohy projektů (src/projectBackup.js).
+const WIZ_ORDER = require('./wizard').STEPS.map((x) => x.id);
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -288,7 +289,7 @@ function createPanel(app) {
             managed: !!flmGw?.managed,
             autoStart: s.providers?.freellmapi?.autoStart === true || (!!s.providers?.freellmapi?.key && s.providers?.freellmapi?.autoStart !== false),
           } : null,
-          explicit: !!p.keyEnv,
+          explicit: !!p.keyEnv, rec: WIZ_ORDER.indexOf(p.id), // pořadí v průvodci: s čím začít
           test: s.providers?.[p.id]?.key ? tested.get(p.id) || (bad.ids.includes(p.id) && !(saved.get(p.id) > bad.at) ? { kind: 'bad', good: false, text: app.I18N.t('keytest.last') } : null) : null,
         };
       }),

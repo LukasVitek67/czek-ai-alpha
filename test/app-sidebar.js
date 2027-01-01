@@ -41,7 +41,7 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
 
     await ev('window.__czekOpenSettings("general")');
     await until('!!document.querySelector("[data-profile-name]")', 'pole pro jméno');
-    await ev('(() => { const i = document.querySelector("[data-profile-name]"); i.value = "Testovací Jméno"; i.nextElementSibling.click(); })()');
+    await ev('(() => { const i = document.querySelector("[data-profile-name]"); i.value = "Testovací Jméno"; i.dispatchEvent(new Event("change", { bubbles: true })); })()');
     await until('document.querySelector("[data-czek-profile] span").textContent === "Testovací Jméno"', 'vlastní jméno');
     await ev('document.querySelector("[data-czek-settings] [data-back]").click()');
     console.log('vlastní jméno se projevilo');

@@ -116,7 +116,7 @@ const state = () => ev(`(() => {
     await click('[data-section=usage]');
     await until(()=>query("return /Nothing sent today|Today:/.test(q('[data-main]').innerText)&&/Need more/.test(q('[data-main]').innerText)"),'usage section');
     await click('[data-section=models]');
-    await shown('[data-tier]');
+    await shown('[data-main] details');
     await click('[data-main] [data-btn]');
     const lib = 'index.html#models';
     await until(()=>cdp.evaluate(CDP,lib,"!document.querySelector('.page[data-page=models]').hidden && !document.querySelector('#settingsView').hidden").catch(()=>false),'model library');

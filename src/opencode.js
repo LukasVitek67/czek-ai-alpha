@@ -834,7 +834,7 @@ function presetsData(lang = 'cs', custom = []) {
   const mine = customPresets(custom).filter((c) => !out.some((p) => p.agent === c.agent));
   const gi = out.findIndex((p) => p.agent === 'build');
   if (gi < 0) return [...out, ...mine];
-  return [...out.slice(0, gi), ...mine, ...out.slice(gi)];
+  return [out[gi], ...out.filter((_, i) => i !== gi), ...mine]; // výchozí volba první, vlastní na konci u tlačítka „Vlastní preset“
 }
 /** Zapíše primární agenty presetů a presets.json pro guard; available = povolené skills (Set) nebo null. Vrátí agenty. */
 function applyPresets(cfg, on, available = null, custom = []) {

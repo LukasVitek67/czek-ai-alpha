@@ -69,6 +69,14 @@ const until = async (js, label, tries = 60) => { for (let i = 0; i < tries; i++)
     console.log('špatný klíč:', await ev(`${R('groq')}.querySelector("[data-keytest]").textContent`)); assert.strictEqual(await ev(`${R('mistral')}.querySelector("input").value`), 'rozepsano', 'výsledek nesmí smazat rozepsaný klíč');
     assert.ok(await ev(`${R('groq')}.querySelector("[data-keytest]").hasAttribute("data-bad")`), 'špatný výsledek je vidět'); if (process.env.SETTINGS_SHOT) await cdp.shot(CDP, OC, process.env.SETTINGS_SHOT);
 
+    // hledání: slovo bez diakritiky najde řádek z jiné stránky, Enter ho otevře a zvýrazní
+    const find = (t) => ev(`(() => { const i = document.querySelector('[data-czek-settings] [data-find]'); i.value = ${JSON.stringify(t)}; i.dispatchEvent(new Event('input', { bubbles: true })); return [...document.querySelectorAll('[data-hit]')].map((b) => b.dataset.hit + ':' + b.querySelector('b').textContent); })()`);
+    const hits = await find('zvetseni');
+    if (JSON.stringify(hits) !== '["general:Zvětšení"]') throw new Error('hledání v nastavení: ' + JSON.stringify(hits));
+    if (!(await find('gemini')).some((h) => h.startsWith('keys:')) || (await find('qqqq')).length) throw new Error('hledání: klíče nebo prázdný výsledek');
+    await find('zvetseni');
+    await ev(`document.querySelector('[data-czek-settings] [data-find]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+    if (await ev(`document.querySelector('[data-row][data-found] b')?.textContent`) !== 'Zvětšení') throw new Error('nález se neotevřel');
     await ev('window.__czekOpenSettings("sync")');
     await until('!!document.querySelector("[data-czek-settings] [role=switch]")', 'synchronizace');
     await ev('document.querySelector("[data-czek-settings] [role=switch]").click()');

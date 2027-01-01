@@ -206,8 +206,9 @@ html[data-wb-rail] #czek-workspace{right:var(--wb-rail)}
  html[data-wb-rail] header [data-czek-terminal]{display:none!important}
 }
 @media(prefers-reduced-motion:reduce){#czek-workspace .wb .wb-btn{transition:none}}
-[data-czek-chats] [data-czek-filter]{appearance:auto;max-width:100%;margin:7px 8px 0;padding:4px 6px;font-size:12px;
- color:var(--text-weak);background:var(--background-weak);border:1px solid var(--border-weak-base);border-radius:6px;cursor:pointer}
+/* filtr na řádku se záložkami Složky a Chaty: vlastní řádek si nezaslouží, mění se zřídka */
+[data-czek-chats] [data-czek-filter]{appearance:auto;display:block;width:fit-content;max-width:55%;margin:-30px 8px 9px auto;padding:2px 0;border:0;border-radius:4px;background:transparent;color:var(--text-weak);font-size:12px;text-align:right;cursor:pointer}
+[data-czek-chats] [data-czek-filter]:hover{color:var(--text-strong)}
 [data-czek-chats] [data-czek-filter]:focus-visible{outline:2px solid var(--czek-accent)}
 [data-czek-chats] [data-wb-dot]{width:6px;height:6px;border-radius:50%;background:var(--czek-accent);flex-shrink:0}
 [data-czek-chats] [data-wb-unread]{color:var(--text-strong);font-weight:550}

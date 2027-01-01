@@ -34,6 +34,7 @@ node tools/funkce.mjs     # seznam všech funkcí a stav jejich zkoušek → doc
 node tools/funkce/spust.mjs <oblast A–M | test… | --chybi | --neproslo>  # spustí testy se vším, co potřebují, a výsledek zapíše (OPENCODE_BIN, ZDARMA_OMNIROUTE_ROOT, FIGCRAFT_WEB, CZEK_TEST_KEYS); app-* ze zdrojáků = APP_EXE=none
 CZEK_TEST_KEYS=<keys.json> node tools/funkce/poskytovatele.mjs [id,…]  # každý poskytovatel naživo: adresa, odkaz na klíč, seznam modelů, jedna krátká odpověď
 OPENCODE_BIN=<opencode> node test/app-klik.js && node test/app-okna.js  # CELÁ appka: zmáčkne všechno v nastavení a ostatních oknech, česky i anglicky; ven nic neotevře
+node test/background.js && OPENCODE_BIN=<opencode> node test/app-background.js  # běh na pozadí: zavření okna ho jen schová, agent dopracuje, druhé spuštění okno ukáže, vypnutá volba appku ukončí, start s --background bez okna (src/background.js)
 node test/key-test.js     # výsledek zkoušky klíče lidsky; všichni poskytovatelé proti podvrženým odpovědím, klíč jen na adresy své služby
 OPENCODE_BIN=<opencode> node test/oc-poison.js && node test/oc-restart-port.js && node test/oc-fetch-hold.js  # server, který vrací na všechno 499, se vymění; souběžné restarty jeden po druhém na stejném portu; stránka během restartu počká
 node test/guard.mjs       # jádro hlídače smyček
@@ -115,6 +116,7 @@ node test/guard-widekill.mjs                          # `taskkill /IM node.exe|e
 node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:\\` a podobně se neprovede; mazání v projektu a dočasných složkách ano (CZEK_WIDEDELETE=0 vypne)
 node test/guard-ask.mjs                               # co je úkol a co otázka (src/guard/ask.mjs) a výsledek testů z výstupu (testrun.mjs): s neprošlými testy agent neskončí
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
+node test/guard-codefacts.mjs                         # dny přičtené v milisekundách k místnímu času a věci, které domluvy projektu zakazují, hned u úpravy (src/guard/codefacts.mjs; CZEK_CODE_FACTS=0 vypne)
 node test/guard-difffacts.mjs                         # co je z rozdílu v kódu vidět bez modelu: přejmenovaný text, přepsaný řádek v CHANGELOG (src/guard/difffacts.mjs; CZEK_DIFF_FACTS=0 vypne)
 node test/guard-finish.mjs && OPENCODE_BIN=<opencode> node test/oc-finish.js  # model, který má hotovo a neumí skončit (echo „Task complete“, nástroj finish, tytéž testy): poznámka a pak závěrečná zpráva bez nástrojů (src/guard/finish.mjs; CZEK_FINISH=0 vypne)
 node test/guard-filelist.mjs                          # soubory projektu na začátku chatu (src/guard/filelist.mjs): malý projekt celý, velká složka první úroveň; CZEK_FILELIST=0 vypne

@@ -13,6 +13,7 @@ nastrojepc | A5 | Git, Node.js, OmniRoute | Git, Node.js, OmniRoute | Co v poč�
 prvnichat | A3 | První chat | First chat | Připraví složku v Dokumentech, takže se dá rovnou zadat úkol. | Prepares a folder in Documents so you can give a task at once. | slozka
 server | A8 | Server OpenCode | OpenCode server | Spustí ho, pozná cizí i rozbitý, vymění ho a po zavření appky uklidí. | Starts it, recognises a foreign or broken one, replaces it and cleans up on exit. | opencode
 rychlystart | A9 | Rychlý start | Fast start | Seznam modelů z minula stačí na první zprávu, čerstvý se načte potom. | Last time’s model list is enough for the first message, a fresh one loads later. | server,omnistart
+pozadi | A16@0.15.163 | Běh na pozadí | Runs in the background | Zavřeš okno a agent dopracuje. Appka čeká u hodin. | Close the window and the agent finishes. The app waits next to the clock. | prvnichat
 aktualizace | A12 | Aktualizace | Updates | Nové vydání najde na GitHubu, ověří SHA-256 a tiše ho nainstaluje. | Finds a new release on GitHub, verifies SHA-256 and installs it silently. |
 trida | A10 | Třída bez internetu | A class without internet | Jeden počítač připraví složku, ostatní se z ní nainstalují. | One computer prepares a folder, the others install from it. | splash,nastrojepc
 uklid | A14 | Úklid po sobě | Cleaning up after itself | Maže staré rozbalené kopie, mrtvé zámky a profily prohlížeče. | Removes old unpacked copies, dead locks and browser profiles. |
@@ -132,6 +133,8 @@ kodkonce | I27@0.15.160 | Jak příkaz dopadl | How a command ended | Model vid�
 znaky | I28@0.15.160 | Neviditelné znaky | Invisible characters | Řekne modelu o pevných mezerách a pomlčkách, které ve výpisu nepozná. | Tells the model about no-break spaces and dashes it cannot see in the output. | nastrojezaklad
 ukazka | I29@0.15.161 | Výstup podle ukázky | Output matches the example | Názvy a typy ve výstupu programu porovná s ukázkou v zadání. | Compares names and types in a program's output with the example in the request. | ramce
 syntaxe | I30@0.15.161 | Syntaxe hned | Syntax at once | Chybu v JavaScriptu, TypeScriptu, JSON a Pythonu ukáže rovnou u úpravy. | Shows an error in JavaScript, TypeScript, JSON and Python right at the edit. | ramce
+zmenacasu | J21@0.15.163 | Hodina po změně času | Clock change | Pozná výpočet, po kterém by se trénink v 18:00 posunul na 19:00. | Spots a calculation that would move an 18:00 class to 19:00. | ramce
+domluvyprojektu | J21@0.15.163 | Domluvy projektu | Project rules | Řekne hned, když agent použije něco, co pravidla projektu zakazují. | Says at once when the agent uses something the project rules forbid. | ramce
 - devnastroje | – | Chyby z konzole ručně | Console errors by hand | Agent si konzoli a síť přečte sám. | The agent reads the console and the network by itself. | devtools,webcheck
 - navrhy | – | Nástroj na návrhy | A design tool | Na rychlý návrh stačí místo samostatné appky, třeba Figmy. | Enough for a quick design instead of a separate app such as Figma. | platno
 - stavitel | – | Generátor webů | A website generator | Web vznikne u tebe ve složce jako obyčejné soubory. | The website is made in your folder as plain files. | studio,sitestart,webcheck

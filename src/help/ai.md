@@ -179,6 +179,11 @@ Skills are instructions the agent loads when they fit the task (design, debuggin
 The app checks for a new version by itself and shows a card at the bottom right with the main news: "Restartovat do nové verze" installs it, "Teď ne" waits. By hand: Nastavení → Obecné → Verze → Zkontrolovat aktualizace. Chats, keys and settings stay. A working agent would be stopped by the restart, so let it finish.
 The portable version cannot replace itself; it opens the download page. The installer version starts faster and is recommended. All versions and news: github.com/LukasVitek67/czek-ai-alpha/releases.
 
+## background
+Closing the window does not quit czek-ai (Windows, on by default): the window only hides, the agent finishes its work, notifications still come and the icon stays next to the clock. Windows may hide it behind the small arrow there; drag it out to keep it visible. Click the icon, or start czek-ai again, to open the window.
+To quit completely: right-click the icon → "Ukončit czek-ai" (Quit czek-ai), or Ctrl+Q in the window. A working agent stops then. The icon menu also shows whether the agent is working and with which model.
+Switches are in Nastavení → Obecné: "Běžet na pozadí po zavření okna" (off = closing the window quits the app) and "Spustit po přihlášení do Windows" (starts without a window and waits next to the clock; only the installed or portable app, off by default). On Linux the first switch is off until the user turns it on, because some desktops do not show such icons.
+
 ## shortcuts
 Ctrl+K chats and commands, Ctrl+Tab next chat, Ctrl+F search in the chat, Ctrl+P find a file, Ctrl+Alt+R changes, Ctrl+Alt+E files, Ctrl+Alt+G version control, Ctrl+Shift+J agents, Ctrl+Alt+T tasks, Ctrl+Alt+S saved prompts, Ctrl+Alt+P project actions, Ctrl+Shift+G canvas, Ctrl+, connections, Ctrl+. switch Build/Plan, Ctrl+` terminal, Ctrl+Shift+D monitor, Ctrl+Shift+K skills, F1 help, Esc close a panel, Ctrl+Q quit. More editor shortcuts: Nastavení → Obecné → Nastavení OpenCode.
 
@@ -190,7 +195,7 @@ An agent that repeats the same step is stopped by the app; write more exactly wh
 
 ## stuck
 Symptoms: empty or black window, model menu without the groups, a button that does nothing. The app watches the window and usually repairs it within a minute.
-By hand: Nastavení → Modely → Obnovit seznam modelů (restarts the chat window, save the draft first). If settings cannot be opened, close czek-ai completely and start it again; chats are saved. After an update the first start can be slower.
+By hand: Nastavení → Modely → Obnovit seznam modelů (restarts the chat window, save the draft first). If settings cannot be opened, quit czek-ai completely (Ctrl+Q, or right-click its icon next to the clock → Ukončit czek-ai; closing the window only hides it) and start it again; chats are saved. After an update the first start can be slower.
 Still broken: Nastavení → Data a diagnostika → Report o výkonu makes a report that can be attached to an issue on github.com/LukasVitek67/czek-ai-alpha/issues. Check first that it contains nothing private.
 
 ## diagnostics

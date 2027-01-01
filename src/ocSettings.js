@@ -39,6 +39,7 @@ const TEXT = {
       'menu.race': 'Vyšší šance na rychlou odpověď, ale víc spotřebovaných dotazů.', 'menu.allSkills': 'Agent uvidí i tvoje dovednosti z Claude Code. Každý krok pak stojí víc tokenů.', 'menu.shareStats': 'Jen které modely odpověděly a jak rychle. Žádné zprávy, soubory ani klíče.',
       'menu.publicTier': 'Jak modely fungují ostatním.', 'menu.fullLog': 'Zapisuje celé dotazy a odpovědi do složky na tomto počítači. Pomůže najít chybu.', 'menu.openLogs': 'Soubory, které pošleš, když něco nefunguje.',
       'menu.monitor': 'Co právě běží, které modely odpovídají a co selhalo.', 'menu.selfReport': 'Souhrn z posledních dní: jak dlouho se čekalo a proč.', 'menu.bench': 'Zjistí, které modely teď odpovídají. Ubere z denních limitů.',
+      'menu.background': 'Agent dokončí práci i se zavřeným oknem. Appku najdeš u hodin, ukončíš ji pravým tlačítkem na ikoně.', 'menu.startup': 'Spustí se bez okna a čeká u hodin. První otevření je pak hned.',
       'menu.design': 'Kreslicí plátno vedle chatu.', 'menu.claudeLook': 'Vypnutím se vrátí původní vzhled OpenCode.', 'menu.classicLayout': 'Rozvržení s levým panelem.',
     },
   },
@@ -75,6 +76,7 @@ const TEXT = {
       'menu.race': 'Better odds of a quick answer, but it uses more requests.', 'menu.allSkills': 'The agent also sees your Claude Code skills. Every step then costs more tokens.', 'menu.shareStats': 'Only which models answered and how fast. No messages, files or keys.',
       'menu.publicTier': 'How the models work for others.', 'menu.fullLog': 'Writes whole requests and answers to a folder on this computer. Helps to find a problem.', 'menu.openLogs': 'The files to send when something does not work.',
       'menu.monitor': 'What is running, which models answer and what failed.', 'menu.selfReport': 'The last few days in short: how long you waited and why.', 'menu.bench': 'Finds out which models answer right now. Uses a little of the daily limits.',
+      'menu.background': 'The agent finishes its work even with the window closed. Find the app next to the clock; right-click the icon to quit.', 'menu.startup': 'Starts without a window and waits next to the clock. The first opening is then instant.',
       'menu.design': 'A drawing canvas next to the chat.', 'menu.claudeLook': 'Turning it off brings back the original OpenCode look.', 'menu.classicLayout': 'The layout with a left panel.',
     },
   },
@@ -627,7 +629,7 @@ function page(T) {
         row(tx('Zoom','Zvětšení'), '', el('div', {'data-shortcuts':''}, ...[['zoomOut','−'],['zoomReset','100%'],['zoomIn','+']].map(([key,label])=>{
           const b=button(label,()=>act('menu','menu.'+key));
           b.setAttribute('aria-label',state.menu['menu.'+key]?.label||label);return b;
-        }))), menuRow('menu.fullscreen'),
+        }))), menuRow('menu.background'), menuRow('menu.startup'), menuRow('menu.fullscreen'),
         row(T.ocSettings, T.ocSettingsD, button(T.open, () => { close(); document.querySelector('[data-component="sidebar-rail"] button[data-icon="settings-gear"]')?.click(); }))];
     },
     plans: () => [

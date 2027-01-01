@@ -15,7 +15,7 @@ export const OBLASTI = [
     ['„Začít hned“: psát ještě během instalace a prvního startu OmniRoute', 'main.js splashPreload.js', 'app-early-start', 'splash:early'],
     ['Instalace Gitu, Node.js a OmniRoute na pozadí', 'installer.js', 'installer-tools rename-retry'],
     ['Nástroj ripgrep pro hledání v projektu', 'guard/search.mjs', 'ripgrep-install guard-rg'],
-    ['Najití a oprava OpenCode, čistý profil', 'opencode.js', 'opencode-bin oc-config-repair oc-lean electron-args'],
+    ['Najití a oprava OpenCode, čistý profil', 'opencode.js serial.js', 'serial opencode-bin oc-config-repair oc-lean electron-args'],
     ['Server OpenCode: spuštění, vlastnictví, ukončení', 'opencodeServer.js ocGet.js', 'opencode-server-ownership oc-blob-start oc-asks-busy oc-restart-port oc-poison oc-fetch-hold oc-cancel oc-busy-projects', 'opencode:open'],
     ['Rychlý start okna bez čekání na modely', 'main.js', 'app-fast-start app-start-time first-byte omni-cache-prev'],
     ['Složka pro třídu (instalace bez internetu)', 'installer.js', 'class-cache'],
@@ -24,6 +24,7 @@ export const OBLASTI = [
     ['Dev verze, která se aktualizuje z repozitáře', 'devUpdate.js', 'dev-update app-dev-update'],
     ['Úklid starých rozbalených kopií, zámků a profilů prohlížeče', 'cleanup.js', 'cleanup cleanup-locks-and-race422'],
     ['O aplikaci, ukončení, otevření složky s daty', 'main.js', 'app-klik app-okna', 'app:about app:openData win:close'],
+    ['Běh na pozadí po zavření okna, start po přihlášení do Windows', 'background.js', 'background app-background'],
   ]],
   ['B', 'Okno a chat', [
     ['Okno bez horní lišty Windows, tlačítka okna', 'winFrame.js', 'app-frame oc-header-chromium dot-header-controls.test', 'oc:frame-color'],
@@ -186,6 +187,7 @@ export const OBLASTI = [
     ['Napsaný a nikdy nespuštěný program se vrátí ke spuštění', 'guard/unrun.mjs', 'guard-unrun oc-review'],
     ['Výsledek ze zadání agent po sobě neuklidí', 'guard/keepresult.mjs', 'guard-keepresult oc-review'],
     ['Přejmenovaný text a přepsaný řádek, o které nikdo nežádal', 'guard/difffacts.mjs', 'guard-difffacts oc-review'],
+    ['Hodina po změně času a věci, které domluvy projektu zakazují, hned u úpravy', 'guard/codefacts.mjs', 'guard-codefacts oc-order'],
   ]],
   ['K', 'Postupy, dovednosti a příkazy', [
     ...PRESETS.map((p) => [`Postup ${typeof p.name === 'string' ? p.name : p.name?.cs || p.id} (${p.id})`, 'guard/presets.mjs', 'presets guard-presets oc-preset', '', 'postup:' + p.id]),

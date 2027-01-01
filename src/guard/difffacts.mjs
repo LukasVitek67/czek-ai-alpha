@@ -32,3 +32,24 @@ export function rewritten(changes, rules = '') {
 }
 /** Soubory změněné od poslední zprávy uživatele. before = Map(cesta → původní obsah nebo null). */
 export function turnChanges(before, dir, read) { const out = []; for (const [p, old] of before || []) { const file = path.relative(dir, p).replace(/\\/g, '/'); if (file.startsWith('..')) continue; let now = null; try { now = read(p); } catch { /* smazaný */ } out.push({ file, old, now }); } return out; }
+const WORD = /^(?:if|for|while|switch|catch|function|return|constructor|async|await|with|do|else|try|new|typeof|super)$/;
+/** Funkce v souboru: { name, params: [jména], body }. Bez parseru, stačí názvy a závorky. */
+export function functionsIn(text) {
+  const s = String(text || ''), out = [], re = /(?:^|[\s;{},(=])(?:async\s+)?(?:function\s*\*?\s*)?(?:([A-Za-z_$][\w$]*)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*(?::\s*[\w<>[\]|\s.]+)?\{|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*(?::\s*[\w<>[\]|\s.]+)?=>\s*\{)/g;
+  for (let m; (m = re.exec(s));) { const name = m[1] || m[3]; re.lastIndex = m.index + m[0].length - 1; if (WORD.test(name)) continue; let i = m.index + m[0].length, d = 1; for (; i < s.length && d; i++) if (s[i] === '{') d++; else if (s[i] === '}') d--;
+    out.push({ name, params: [...new Set((m[2] ?? m[4] ?? '').replace(/=[^,}]*/g, '').match(/[A-Za-z_$][\w$]*/g) || [])], body: s.slice(m.index + m[0].length, i - 1) }); }
+  return out;
+}
+const word = (s, w) => new RegExp(`(?<![\\w$])${w.replace(/\$/g, '\\$')}(?![\\w$])`).test(s), calls = (body, f) => new RegExp(`(?<![\\w$])${f.replace(/\$/g, '\\$')}\\s*\\(`).test(body);
+const PLAIN = /^(?:req|res|request|response|next|ctx|context|event|data|body|extra|opts?|options|args?|params?|props|state|key|keys|value|values|val|title|label|text|name|type|kind|item|items|list|arr|obj|index|url|path|file|files|dir|cb|callback|done|err|error|log|root|node|el|html|css|config|cfg|settings|result|results)$/i; // obecná jména o stejných údajích nic neříkají
+/** Opravená kontrola, kterou jiná funkce téhož souboru nad stejnými údaji nevolá. 1. 1. 2027: model opravil `obsazeno({ kurt, zacatek, delka })`, kterou
+ *  volá jen `pridej`, a nevšiml si, že `uprav` přepisuje tytéž údaje bez ní (5 z 8 běhů). → [{ file, fn, callers, missing, shared }] */
+export function uncalled(changes) {
+  const out = []; for (const c of changes) { if (!c.old || !c.now || !/\.[cm]?[jt]sx?$/i.test(c.file) || TEST.test(c.file) || c.now.length > 200_000) continue;
+    const was = new Map(functionsIn(c.old).map((f) => [f.name, f.body])), fns = functionsIn(c.now);
+    for (const f of fns) { if (!was.has(f.name) || was.get(f.name) === f.body || f.params.filter((p) => p.length > 2 && !PLAIN.test(p)).length < 2 || !/\breturn\b/.test(f.body) || /(?<![=!<>])=(?![=>])[^;]*;?\s*$|\.push\(|Object\.assign\(/.test(f.body.replace(/(?:const|let|var)\s[^;\n]*/g, ''))) continue; // jen funkce, která odpovídá, nic nezapisuje
+      const callers = fns.filter((g) => g !== f && calls(g.body, f.name)); if (!callers.length || callers.length > 4) continue;
+      const missing = fns.filter((g) => g !== f && !callers.includes(g) && !calls(f.body, g.name) && /Object\.assign\(|\.push\(|\[\w+\]\s*=(?!=)|\.\w+\s*=(?!=)/.test(g.body)).map((g) => ({ name: g.name, shared: f.params.filter((p) => p.length > 2 && !PLAIN.test(p) && word(g.body, p)) })).filter((g) => g.shared.length >= 2 && g.shared.length >= Math.ceil(f.params.filter((p) => p.length > 2 && !PLAIN.test(p)).length * 0.6));
+      if (missing.length && missing.length <= 2) out.push({ file: c.file, fn: f.name, callers: callers.map((g) => g.name), missing: missing.map((g) => g.name), shared: missing[0].shared.slice(0, 4) }); } }
+  return out.slice(0, 2);
+}

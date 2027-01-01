@@ -6,7 +6,8 @@ import { outcome } from './outcome.mjs';
 import { Lookalike, shownFiles } from './lookalike.mjs';
 import { Example } from './example.mjs';
 import { Syntax } from './syntax.mjs';
-import { lostTexts, rewritten, turnChanges } from './difffacts.mjs';
+import { CodeFacts } from './codefacts.mjs';
+import { lostTexts, rewritten, turnChanges, uncalled } from './difffacts.mjs';
 import { wroteFile, ranCommand, editsCode, unrun } from './unrun.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
 import { StepOrder } from './order.mjs';
@@ -380,9 +381,9 @@ export const CzekGuard = async (ctx, options) => {
     if (ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
     if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const changes = dir && process.env.CZEK_DIFF_FACTS !== '0' ? turnChanges(webTurn.get(id)?.before, dir, (p) => fs.readFileSync(p, 'utf8')) : [], renamed = lostTexts(changes, request), rewrote = rewritten(changes, rules?.text);
-    if (renamed.length || rewrote.length) glog('review-facts', `relace ${id}: ${[...renamed.map((x) => `„${x.from}“ → „${x.to}“`), ...rewrote.map((x) => `${x}: přepsaný řádek`)].join(', ')}`, { session: id, renamed, rewrote });
-    const text = reviewText({ renamed, rewrote, request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    const changes = dir && process.env.CZEK_DIFF_FACTS !== '0' ? turnChanges(webTurn.get(id)?.before, dir, (p) => fs.readFileSync(p, 'utf8')) : [], renamed = lostTexts(changes, request), rewrote = rewritten(changes, rules?.text), siblings = uncalled(changes);
+    if (renamed.length || rewrote.length || siblings.length) glog('review-facts', `relace ${id}: ${[...renamed.map((x) => `„${x.from}“ → „${x.to}“`), ...rewrote.map((x) => `${x}: přepsaný řádek`), ...siblings.map((x) => `${x.fn} nevolá ${x.missing.join(', ')}`)].join(', ')}`, { session: id, renamed, rewrote, siblings });
+    const text = reviewText({ renamed, rewrote, siblings, request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
     glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ask.unrun?.length ? ', nespuštěno: ' + ask.unrun.join(', ') : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
@@ -505,7 +506,7 @@ export const CzekGuard = async (ctx, options) => {
   const keepTests = new KeepTests(); // „testy neměň“
   const fileLists = new Map(); // sessionID → soubory projektu na začátku chatu (filelist.mjs)
   const results = new Results(); // co agent vytvořil a zadání jmenuje, to po sobě neuklidí
-  const example = new Example(), syntax = new Syntax(), odd = process.env.CZEK_LOOKALIKE === '0' ? null : new Lookalike(); // znaky, které model ve výpisu nerozezná
+  const example = new Example(), syntax = new Syntax(), codeFacts = new CodeFacts(), odd = process.env.CZEK_LOOKALIKE === '0' ? null : new Lookalike(); // znaky, které model ve výpisu nerozezná
   const codeFrames = new Frames(), lastEdited = new Map(), editCount = new Map(); // řádky, na které ukazuje chyba; počet úprav v chatu
   const order = new StepOrder(); // příkaz počká na úpravy ze stejného kroku
   // seznam souborů bere přímo read (readlist.mjs); zvláštní read_many je pak navíc
@@ -1092,7 +1093,8 @@ export const CzekGuard = async (ctx, options) => {
         // stav překladu relace pro pokračování po „stop“ (jen celý výsledek kontroly, ne věta „checked together“)
         if (currentTurn) broken.record(input.sessionID, checked, compilerTurn);
         if (rep) note = appendGuardNote(note, rep);
-        else { const bad = await syntax.note(input.sessionID, abs); if (bad) { note = appendGuardNote(note, bad); glog('syntax', `relace ${input.sessionID}: ${abs}: ${bad}`, { session: input.sessionID, file: abs }); } }
+        else { const bad = await syntax.note(input.sessionID, abs); if (bad) { note = appendGuardNote(note, bad); glog('syntax', `relace ${input.sessionID}: ${abs}: ${bad}`, { session: input.sessionID, file: abs }); }
+          else { const w = webTurn.get(rootOf(input.sessionID)) || webTurn.get(input.sessionID), fact = w?.before?.has(abs) ? codeFacts.note(rootOf(input.sessionID), abs, { old: w.before.get(abs), dir: ctx?.directory, section: () => projectRules(ctx?.directory)?.text }) : ''; if (fact) { note = appendGuardNote(note, fact); glog('code-fact', `relace ${input.sessionID}: ${fact}`, { session: input.sessionID, file: abs }); } } }
       }
       if (desk) {
         const sid = input.sessionID;

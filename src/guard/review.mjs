@@ -76,7 +76,7 @@ export function projectRules(dir, max = 1600) {
   return null;
 }
 
-export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [], example = '', fits = '', renamed = [], rewrote = [] } = {}) {
+export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [], example = '', fits = '', renamed = [], rewrote = [], siblings = [] } = {}) {
   const t = String(request).trim(), clip = t.length > 2400 ? `${t.slice(0, 1700)}\n…\n${t.slice(-600)}` : t;
   return [
     // agent skončil, i když poslední skutečný běh testů neprošel (25. 12. 2026: „všechny testy prošly“ při 9 z 15)
@@ -90,6 +90,7 @@ export function reviewText({ request = '', files = [], texts = {}, see = '', tes
     example ? `The last output of your program is still not right: ${example}` : '',
     renamed.length ? `Your change renamed texts that people or other programs may read: ${renamed.map((r) => `\`${r.from}\` → \`${r.to}\` (${r.file})`).join(', ')}. The request does not mention them: put the old text back unless the request cannot be met without it.` : '',
     rewrote.length ? `In ${rewrote.join(', ')} you only changed an older entry. The rules ask for a new one with every change: restore the old entry and add a new one.` : '',
+    ...siblings.map((x) => `You changed \`${x.fn}\` in ${x.file}. Only ${x.callers.map((c) => `\`${c}\``).join(', ')} ${x.callers.length > 1 ? 'call' : 'calls'} it; ${x.missing.map((c) => `\`${c}\``).join(' and ')} also ${x.missing.length > 1 ? 'work' : 'works'} with ${x.shared.join(', ')} and ${x.missing.length > 1 ? 'do' : 'does'} not. Try the same situation through ${x.missing.map((c) => `\`${c}\``).join(' and ')}: if the problem from the request can happen there too, fix it there as well and add a test.`),
     gaps.length ? `These exact names from the document are nowhere in the project's code (tests and comments do not count), so something is missing or named differently:\n${gapLines(gaps)}` : '',
     rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : '',
     '1. Go through every single requirement, also limits, exact texts and names, formats, edge cases and "do not" rules. For each one find the code or the output that proves it. Something you only assume is not done.',

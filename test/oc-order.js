@@ -10,12 +10,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-ocplan-'))), x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache') }); delete env.OPENCODE_CONFIG_DIR; delete process.env.OPENCODE_CONFIG_DIR;
   process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME; const proj = x('proj'); env.PWD = proj;
+  fs.writeFileSync(path.join(proj, 'README.md'), '# X\n\n## Domluvy\n\n- Nikde nepoužívej `Date.now()`, čas dodá volající.\n');
   fs.writeFileSync(path.join(proj, 'a.js'), 'export const a = 1;\n'); fs.writeFileSync(path.join(proj, 'b.js'), Array.from({ length: 60 }, (_, i) => `const b${i} = ${i};`).join('\n')); fs.writeFileSync(path.join(proj, 'c.js'), 'export const c = 3;\n');
   const steps = [
     [{ name: 'write', args: { filePath: path.join(proj, 'novy.txt'), content: 'NOVY-OBSAH' } }, { name: 'bash', args: { command: 'cat novy.txt', description: 'test' } }, { name: 'bash', args: { command: 'cat novy.txt a.js', description: 'test' } }],
     [{ name: 'read', args: { files: ['a.js'] } }, { name: 'edit', args: { filePath: path.join(proj, 'a.js'), oldString: 'neni tam', newString: 'x' } }, { name: 'bash', args: { command: 'echo po-chybne-uprave', description: 'test' } }],
     [{ name: 'bash', args: { command: 'echo tichy-pad; exit 3', description: 'test' } }, { name: 'bash', args: { command: 'true', description: 'test' } }], // model se dozví kód konce (src/guard/outcome.mjs)
     [{ name: 'edit', args: { filePath: path.join(proj, 'c.js'), oldString: 'c = 3;', newString: "c = 'x'.replace(/x/ '');" } }], [{ name: 'edit', args: { filePath: path.join(proj, 'c.js'), oldString: '/x/ ', newString: '/x/, ' } }], // syntaxe hned u úpravy (src/guard/syntax.mjs)
+    [{ name: 'write', args: { filePath: path.join(proj, 'cas.js'), content: 'const den = (d) => d.getDate();\nconst tyden = (d) => new Date(d.getTime() + 7 * 86400000);\nmodule.exports = { den, tyden, ted: () => Date.now() };\n' } }], // src/guard/codefacts.mjs
   ];
   const seen = [];
   const up = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
@@ -41,7 +43,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(1500);
     const msgs = await (await fetch(u + `/session/${sid}/message` + q)).json(), parts = msgs.flatMap((m) => m.parts).filter((p) => p.type === 'tool');
     on = false; const told = seen.at(-1).messages.filter((m) => m.role === 'tool').map((m) => String(m.content)); if (process.env.DEBUG) console.log(told, parts.map((p) => [p.tool, p.state.status, p.state.time]));
-    assert.match(told[1], /^NOVY-OBSAH/, 'příkaz viděl zapsaný soubor: ' + told[1]); assert.match(told[2], /NOVY-OBSAH[\s\S]*const a|NOVY-OBSAH[\s\S]*export const a/); assert.match(told[4], /Could not find|not match/i); assert.match(told[5], /po-chybne-uprave/); assert.match(told[6], /^tichy-pad\s*\[exit code 3\]/, 'kód konce: ' + told[6]); assert.doesNotMatch(told[7], /exit code/); assert.match(told[8], /c\.js now has a syntax error on line 1: Expected "\)"/, 'syntaxe u úpravy: ' + told[8]); assert.match(told[9], /c\.js parses again/);
+    assert.match(told[1], /^NOVY-OBSAH/, 'příkaz viděl zapsaný soubor: ' + told[1]); assert.match(told[2], /NOVY-OBSAH[\s\S]*const a|NOVY-OBSAH[\s\S]*export const a/); assert.match(told[4], /Could not find|not match/i); assert.match(told[5], /po-chybne-uprave/); assert.match(told[6], /^tichy-pad\s*\[exit code 3\]/, 'kód konce: ' + told[6]); assert.doesNotMatch(told[7], /exit code/); assert.match(told[8], /c\.js now has a syntax error on line 1: Expected "\)"/, 'syntaxe u úpravy: ' + told[8]); assert.match(told[9], /c\.js parses again/); assert.match(told[10], /adds days as milliseconds to a local time/, told[10]); assert.match(told[10], /uses `Date\.now\(\)`, which the rules of this project forbid/);
     const t = (n) => parts[n].state.time; assert.ok(t(5).end - t(5).start < 20000, 'nepovedená úprava příkaz nezdrží');
     console.log('oc-order OK (příkaz počkal na úpravu, která čekala na svolení)');
   } finally {

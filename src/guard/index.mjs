@@ -901,7 +901,7 @@ export const CzekGuard = async (ctx, options) => {
       gate.used(input?.sessionID, input?.tool);
       await snaps?.before(input.sessionID, input.tool);
       const planMoved = plans?.take(input.sessionID, own), readMore = input.tool === 'read' && many ? splitRead(output?.args, ctx?.directory || process.cwd(), own.files ?? own.paths) : [];
-      const fixed = fixArgs(input.tool, output?.args);
+      const fixed = fixArgs(input.tool, output?.args, ctx?.directory);
       const winPath = input.tool === 'bash' && process.platform === 'win32' ? fixWinPaths(output?.args?.command, path.resolve(ctx?.directory || process.cwd(), typeof output?.args?.workdir === 'string' ? output.args.workdir : '.')) : null;
       if (winPath) { glog('win-path', `relace ${input.sessionID}: cesta z Windows bez uvozovek opravena: ${output.args.command.slice(0, 160)}`, { session: input.sessionID, from: output.args.command, to: winPath }); output.args.command = winPath; }
       keepBefore(webTurn.get(input.sessionID), input.tool, output?.args);

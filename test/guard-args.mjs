@@ -46,4 +46,11 @@ try {
   for (const [tool, key, bad, good] of [['edit', 'filePath', '"src/sort.js"', 'src/sort.js'], ['read', 'filePath', "'C:\\a b\\c.js'", 'C:\\a b\\c.js'], ['write', 'filePath', 'src\test.js', 'src\\test.js'], ['bash', 'workdir', '`C:/x`', 'C:/x'], ['grep', 'path', 'src\new', 'src\\new']]) { const x = { [key]: bad }; assert.strictEqual(fixArgs(tool, x).length, 1, bad); assert.strictEqual(x[key], good); }
   for (const p of ['src/a.js', "it's.txt", 'C:\\a\\b.js', '"', '']) { const x = { filePath: p }; fixArgs('edit', x); assert.strictEqual(x.filePath, p, p); }
 }
+// složka projektu opsaná s překlepem se opraví, sousední projekt a existující složka ne
+{
+  const { fixArgs, respell } = await import('../src/guard/args.mjs'), root = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-respell-')), proj = path.join(root, 'jan.novak', 'kavarna'); fs.mkdirSync(proj, { recursive: true }); fs.mkdirSync(path.join(root, 'jan.novek', 'kavarna'), { recursive: true });
+  const typo = (n, rest = '') => path.join(root, n, 'kavarna', rest); for (const n of ['jan.nvak', 'jan.novák', 'jan.novk']) assert.strictEqual(respell(typo(n, 'a.js'), proj), path.join(proj, 'a.js'), n);
+  const x = { command: 'node a.js', workdir: typo('jan.nowak') }; fixArgs('bash', x, proj); assert.strictEqual(x.workdir, proj); if (process.platform === 'win32') assert.strictEqual(respell(typo('jan.nvak', 'a.js').replace(/^([A-Z]):/i, (_, d) => '/' + d.toLowerCase()).replace(/\\/g, '/'), proj), path.join(proj, 'a.js'), 'cesta Git Bash');
+  for (const p of [typo('jan.novek', 'a.js'), path.join(root, 'jan.novak', 'kavarny', 'a.js'), path.join(root, 'petr.svoboda', 'kavarna'), 'src/a.js', proj, '']) assert.strictEqual(respell(p, proj), null, 'nechat být: ' + p); fs.rmSync(root, { recursive: true, force: true });
+}
 console.log('guard-args OK');

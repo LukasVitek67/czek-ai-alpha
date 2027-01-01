@@ -16,7 +16,8 @@ const http = require('http');
 const { makeReplica, launch, killTree } = require('./app-replica');
 const cdp = require('./app-cdp');
 
-const OC_PORT = Number(process.env.REPLICA_OC_PORT) || 4096;
+// 4096 = stejný původ webu jako u uživatele; drží-li ho jeho běžící appka, test si vezme volný port a nemluví s ní
+const OC_PORT = Number(process.env.REPLICA_OC_PORT) || require('./app-replica').freePort(4096);
 const DURATION = Number(process.env.WATCH_S || 200) * 1000;
 const INDUCE = process.env.INDUCE || '';
 

@@ -16,7 +16,8 @@ const http = require('http');
 const { makeReplica, launch, killTree } = require('./app-replica');
 const cdp = require('./app-cdp');
 
-const OC_PORT = Number(process.env.REPLICA_OC_PORT) || 4096;
+// 4096 = stejný původ webu jako u uživatele; drží-li ho jeho běžící appka, test si vezme volný port a nemluví s ní
+const OC_PORT = Number(process.env.REPLICA_OC_PORT) || require('./app-replica').freePort(4096);
 // FAKE_CACHE_ONLY=1 (IT 88): fakeOmni profil + seedCatalog → deterministický katalog fake-a/b/c,
 // 0 reálných volání, stejný počet položek výběru v 1. i 2. startu (reálná replika: drift podle zdraví providerů, IT 64).
 const FAKE = !!process.env.FAKE_CACHE_ONLY;

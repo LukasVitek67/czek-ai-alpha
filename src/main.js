@@ -4822,7 +4822,7 @@ app.whenReady().then(async () => {
       // „wizardmenu“: klik na položku Průvodce klíči v menu okna OpenCode (přesně jako uživatel)
       if (/wizardmenu/.test(process.env.ZDARMA_DEBUG_OPEN)) {
         // 1. klik, 2. klik s otevřeným průvodcem, 3. klik po jeho zavření (zavírá test)
-        const click = (n) => { const it = ocWin && !ocWin.isDestroyed() && opencodeMenu().items[0].submenu.items[0]; logLine(`[debug] menu průvodce ${n}`, it ? it.label : 'okno OpenCode není'); if (it) it.click(); };
+        const click = (n) => { const it = ocWin && !ocWin.isDestroyed() && opencodeMenu().items[0].submenu.items.find((i) => i.label === I18N.t('menu.wizard')); logLine(`[debug] menu průvodce ${n}`, it ? it.label : 'okno OpenCode není'); if (it) it.click(); };
         click(1); setTimeout(() => click(2), 6000); setTimeout(() => click(3), 14000);
       }
     }, Number(process.env.ZDARMA_DEBUG_OPEN_MS) || 4000);

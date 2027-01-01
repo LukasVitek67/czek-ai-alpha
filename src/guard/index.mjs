@@ -40,7 +40,7 @@ import { wideKill, wideKillNote } from './widekill.mjs';
 import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
 import { Results, keepNote } from './keepresult.mjs';
-import { onlyTests, reviewDue, reviewText, specFiles, specTexts, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
+import { onlyTests, specNamed, reviewDue, reviewText, specFiles, specTexts, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
 import { contractGaps, contractText } from './contract.mjs';
 import { isAction, isRisky } from './ask.mjs';
 import { isCode, testRun } from './testrun.mjs';
@@ -1273,6 +1273,7 @@ export const CzekGuard = async (ctx, options) => {
               // testy v tomhle zadání už pouštěl a kód pak ještě změnil: v DeepSWE takhle skončilo asi 7 ze 108 veřejných běhů OpenCode, většina neúspěšně (1. 1. 2027)
               if (ask) ask.unproven = text != null && !!ask.code && !ask.test && (claimsTests(text) || wantsTests(webTurn.get(id)?.text || userSaid.get(id)) || (!!ask.tested && process.env.CZEK_STALE_TESTS !== '0'));
               if (ask) ask.unrun = text != null && !ask.unproven && !ask.reviewed ? unrun(ask, webTurn.get(id)?.text || userSaid.get(id), ctx?.directory) : [];
+              if (ask) ask.spec = text != null && !!ask.code && !ask.reviewed && specNamed(webTurn.get(id)?.text || userSaid.get(id), ctx?.directory);
               const review = text != null && REVIEW && (reviewDue(ask) || ruleDue(id, ask)), finishRest = () => finishContract(id, la, ask).catch(() => false).then((sent) => { if (!sent) finishWeb(id, la); });
               if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest(); } });
               else if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest();

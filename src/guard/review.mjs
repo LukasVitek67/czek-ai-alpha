@@ -10,7 +10,9 @@ import { finalForm } from './lang.mjs';
 import { unrunText } from './unrun.mjs';
 
 export const REVIEW_PREFIX = 'czek-ai: before you finish, check your work once against the request.';
-const MIN_WRITES = 2, MIN_CALLS = 8; // menší úprava (překlep, jedna barva) kontrolu nepotřebuje
+const MIN_WRITES = 2, MIN_CALLS = 8; // menší úprava (překlep, jedna barva) kontrolu nepotřebuje; zadání v dokumentu ano, i když je to jediný soubor (ask.spec)
+// „napiš program souhrn.mjs podle ZADANI.md“: jeden zápis a pět volání, program vypsal špatné součty a Nemotron 3 Ultra s nimi skončil, 3 ze 6 (1. 1. 2027)
+export const specNamed = (request, dir) => specFiles(request, dir).some((f) => /\.(?:md|txt|pdf|docx)$/i.test(f));
 
 const PASS = String.raw`(?:pro(?:ch[aá]z|[sš]l|jd)|splněn|zelen|v po[rř][aá]dku|pass(?:es|ed|ing)?\b|green\b|succeed)`;
 const TESTS = String.raw`(?:test(?:y|ů|ech|s)?\b|npm test)`, CLAIM = new RegExp(`${TESTS}[^.!?\\n]{0,60}${PASS}|${PASS}[^.!?\\n]{0,40}${TESTS}`, 'iu');
@@ -26,7 +28,7 @@ export const onlyTests = (text) => { const t = String(text || '').trim(); return
 
 /** gaveUp = model po 7 marných úpravách téže chyby dostal pokyn přestat a přiznal to: nic dalšího se neposílá. */
 /** Má se po skončení práce poslat kontrola? ask = stav zadání z index.mjs (action, wrote, calls, writes, reviewed). */
-export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || ask.unrun?.length || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
+export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || ask.unrun?.length || ask.spec || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
 // po kontrole ještě něco změnil a testy pořád neprocházejí → jednou znovu
 const stillFails = (ask) => (ask.test?.state === 'fail' || ask.unproven) && !ask.again && (ask.writes?.size || 0) > ask.reviewed.writes;
 
@@ -89,7 +91,7 @@ export function reviewText({ request = '', files = [], texts = {}, see = '', tes
     rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : '',
     '1. Go through every single requirement, also limits, exact texts and names, formats, edge cases and "do not" rules. For each one find the code or the output that proves it. Something you only assume is not done.',
     '2. Do what is missing or wrong. Leave alone what already works: no refactoring, no extra features. Look at your own changes too: put back anything nobody asked for (renamed labels or columns, other formats of values, restyled parts).',
-    see ? `3. ${see}` : test?.state === 'ok' ? `3. \`${test.what}\` already passed after your last change${test.n ? ` (${test.n} tests)` : ''}: do not run it again unless you change something now.` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result.',
+    see ? `3. ${see}` : test?.state === 'ok' ? `3. \`${test.what}\` already passed after your last change${test.n ? ` (${test.n} tests)` : ''}: do not run it again unless you change something now.` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result: no empty, null or NaN values, no missing or extra rows, totals that match the input.',
     `Then finish with the message for the user: what is done, how you checked it, and plainly what is not done or not checked. ${finalForm(t)} If all of this is already proven by output you saw after your last change, change nothing and just write that message.`,
   ].filter(Boolean).join('\n');
 }

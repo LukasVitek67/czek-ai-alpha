@@ -17,6 +17,10 @@ export function ranCommand(ask, command) {
   const parts = body.split(/&&|\|\||[;\n|]/).filter((p) => p.trim() && !LOOK.test(p) && !JUST.test(p)).join('\n');
   for (const [f, done] of ask.scripts) if (!done) { const n = base(f), stem = n.replace(/\.\w+$/, ''), loads = new RegExp(`(?:import|from|require\\(|source|load)\\s*['"(]?[\\w./\\\\]*\\b${esc(stem)}\\b`); if (new RegExp(`(?<![\\w.-])${esc(n)}(?![\\w-])`).test(parts) || (/\b(?:python3?|py|node|ruby|php|lua|java|gcc|g\+\+|clang)\b/.test(raw) && (loads.test(raw) || (/\.(?:c|cc|cpp|java)$/i.test(n) && new RegExp(`\\b${esc(stem)}\\b`).test(parts))))) ask.scripts.set(f, true); }
 }
+const SRC = String.raw`[^\s"';&|]+\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|cs|c|cc|cpp|h|hpp|php|kt|swift|lua|vue|svelte)\b`;
+const EDITS = [new RegExp(String.raw`\b(?:sed\s+(?:-\w+\s+)*-i|perl\s+-\w*i)\b[^\n]*${SRC}`), new RegExp(String.raw`(?:^|[\s;&|])(?:cat|tee|echo|printf)\b[^\n|]*(?:>{1,2}|tee(?:\s+-a)?)\s*["']?${SRC}`), /\b(?:git\s+(?:apply|checkout\s+--|restore|stash)|patch\s+-p\d)(?=\s|$)/, /\b(?:python3?|py|node)\b[^]*(?:\.write_text\(|\.write\(|writeFileSync\()/];
+/** Mění příkaz zdrojový kód (sed -i, heredoc do souboru, skript, který zapisuje)? Testy před ním pak už nic nedokládají. */
+export const editsCode = (command) => { const c = String(command || ''); return EDITS.some((re) => re.test(c)) && !/(?:>{1,2}|tee)\s*["']?\/tmp\//.test(c.replace(/<<-?\s*['"]?(\w+)[^]*?\n\1/g, ' ')); };
 /** Napsané a nikdy nespuštěné programy; [] když to uživatel nechce, testy prošly nebo jde o skripty stránky. */
 export function unrun(ask, request = '', dir = '') {
   if (process.env.CZEK_UNRUN === '0' || !ask?.scripts?.size || ask.test || /nespou[sš]t|bez spu[sš]t[eě]n|jen (?:mi )?(?:napi[sš]|uka[zž])|\b(?:don'?t|do not|without)\s+(?:run|execut)|just (?:write|show)/iu.test(request)) return [];

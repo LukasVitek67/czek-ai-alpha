@@ -4,7 +4,7 @@ import { SlowBuilds } from './slowbuild.mjs';
 import { Plans, planSchema, hidden } from './plan.mjs';
 import { outcome } from './outcome.mjs';
 import { Lookalike, shownFiles } from './lookalike.mjs';
-import { wroteFile, ranCommand, unrun } from './unrun.mjs';
+import { wroteFile, ranCommand, editsCode, unrun } from './unrun.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
 import { StepOrder } from './order.mjs';
 import { Frames } from './frames.mjs';
@@ -1270,7 +1270,8 @@ export const CzekGuard = async (ctx, options) => {
               const see = desk && tools.browser ? desk.turn.due(id, ctx?.directory) : '';
               if (ask?.reviewed) glog('review-result', `relace ${id}: po kontrole proti zadání ${(ask.writes?.size || 0) - ask.reviewed.writes} úprav`, { session: id, writes: (ask.writes?.size || 0) - ask.reviewed.writes, calls: (ask.calls?.size || 0) - ask.reviewed.calls });
               if (ask) ask.gaveUp = codeFrames.gaveUp(id) && ask.test?.state === 'fail' && text != null && !claimsTests(text);
-              if (ask) ask.unproven = text != null && !!ask.code && !ask.test && (claimsTests(text) || wantsTests(webTurn.get(id)?.text || userSaid.get(id)));
+              // testy v tomhle zadání už pouštěl a kód pak ještě změnil: v DeepSWE takhle skončilo asi 7 ze 108 veřejných běhů OpenCode, většina neúspěšně (1. 1. 2027)
+              if (ask) ask.unproven = text != null && !!ask.code && !ask.test && (claimsTests(text) || wantsTests(webTurn.get(id)?.text || userSaid.get(id)) || (!!ask.tested && process.env.CZEK_STALE_TESTS !== '0'));
               if (ask) ask.unrun = text != null && !ask.unproven && !ask.reviewed ? unrun(ask, webTurn.get(id)?.text || userSaid.get(id), ctx?.directory) : [];
               const review = text != null && REVIEW && (reviewDue(ask) || ruleDue(id, ask)), finishRest = () => finishContract(id, la, ask).catch(() => false).then((sent) => { if (!sent) finishWeb(id, la); });
               if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest(); } });
@@ -1335,7 +1336,7 @@ export const CzekGuard = async (ctx, options) => {
         let rec = partsOf.get(p.sessionID);
         if (!rec || rec.messageID !== p.messageID) { rec = { messageID: p.messageID, texts: new Map(), tool: false }; partsOf.set(p.sessionID, rec); }
         // „od února stojí víkend 320“ není rozkaz, ale model kvůli tomu mění kód → je to úkol
-        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (p.tool === 'write' && p.state.metadata?.exists === false) wroteFile(a, p.state.input?.filePath); /* jen nový program, oprava modulu ne */ if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { ranCommand(a, p.state.input?.command); const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { if (t || a.test?.state !== 'ok') a.test = t; /* uříznutý výpis (| tail -5) už doložený výsledek neruší */ if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
+        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (p.tool === 'write' && p.state.metadata?.exists === false) wroteFile(a, p.state.input?.filePath); /* jen nový program, oprava modulu ne */ if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { ranCommand(a, p.state.input?.command); if (a.test && editsCode(p.state.input?.command)) a.test = null; const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { if (t) a.tested = true; if (t || a.test?.state !== 'ok') a.test = t; /* uříznutý výpis (| tail -5) už doložený výsledek neruší */ if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
         else if (typeof p.text === 'string') rec.texts.set(p.id, p.text.slice(p.type === 'text' ? -300000 : -4000));
         if (partsOf.size > 200) partsOf.delete(partsOf.keys().next().value);
       }

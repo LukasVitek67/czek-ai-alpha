@@ -1,6 +1,6 @@
 // Napsaný a nikdy nespuštěný program (src/guard/unrun.mjs).   node test/guard-unrun.mjs   (na skutečném OpenCode: node test/oc-review.js)
 import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { wroteFile, ranCommand, unrun } from '../src/guard/unrun.mjs'; import { reviewDue, reviewText, REVIEW_PREFIX } from '../src/guard/review.mjs';
+import { wroteFile, ranCommand, editsCode, unrun } from '../src/guard/unrun.mjs'; import { reviewDue, reviewText, REVIEW_PREFIX } from '../src/guard/review.mjs';
 const d = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-unrun-')), put = (f, t = 'x') => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); }; for (const f of ['pipe.py', 'a.mjs', 'run.sh', 'web/app.js', 'web/index.html', 'hash.c', 'lib/util.py']) put(f);
 const go = (files, cmds, req = 'napiš program', more = {}) => { const a = { ...more }; for (const f of files) wroteFile(a, f); for (const c of cmds) ranCommand(a, c); return unrun(a, req, d); };
 for (const c of [[], ['python3 -m py_compile pipe.py && echo ok'], ['cat pipe.py'], ['ls -la; wc -l pipe.py'], ['git add pipe.py'], ['python3 -c "import ast; ast.parse(open(\'pipe.py\').read())"'], ['python -c "import torch"']]) assert.deepEqual(go(['pipe.py'], c), ['pipe.py'], 'nespuštěno: ' + c);
@@ -9,4 +9,6 @@ assert.deepEqual(go([path.join(d, 'a.mjs')], ['node --check a.mjs']).length, 1);
 assert.deepEqual(go([], ["cat > pipe.py <<'EOF'\nprint(1)\nEOF"]), ['pipe.py'], 'zápis příkazem'); assert.deepEqual(go(['web/app.js'], []), [], 'skript stránky hlídá kontrola webu'); assert.deepEqual(go(['tests/test_a.py', 'vite.config.js', 'neni.py'], []), []);
 assert.deepEqual(go(['pipe.py', 'lib/util.py'], ['python pipe.py']), [], 'část spuštěného programu'); assert.deepEqual(go(['pipe.py'], [], 'napiš skript, ale nespouštěj ho'), []); assert.deepEqual(go(['pipe.py'], [], 'x', { test: { state: 'ok' } }), []);
 assert.ok(reviewDue({ action: true, wrote: true, writes: new Set(['1']), calls: new Set(['1']), unrun: ['pipe.py'] }), 'stačí jediný soubor'); const t = reviewText({ request: 'napiš program', unrun: ['pipe.py'] }); assert.ok(t.startsWith(REVIEW_PREFIX + ' You never ran `pipe.py`')); assert.ok(t.includes('napiš program'));
+for (const c of ["sed -i 's/a/b/' src/a.js", "cat > src/a.py <<'E'\nx\nE", 'python3 - <<E\nopen("a.py","w").write("x")\nE', "python -c \"from pathlib import Path; Path('a.ts').write_text('x')\"", 'git checkout -- src/a.js', 'echo "x" >> lib/b.ts']) assert.ok(editsCode(c), c);
+for (const c of ['npm test', "sed -n '1,9p' src/a.js", 'cat src/a.js', 'grep -rn x src > /tmp/out.txt', 'node a.js', 'git diff src/a.js', 'echo hotovo', 'cat > /tmp/zk.py <<E\nx\nE']) assert.ok(!editsCode(c), c);
 process.env.CZEK_UNRUN = '0'; assert.deepEqual(go(['pipe.py'], []), []); fs.rmSync(d, { recursive: true, force: true }); console.log('guard-unrun OK');

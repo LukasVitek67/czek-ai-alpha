@@ -12,7 +12,7 @@ Sousední kapitoly: `05-opencode-nastroje.md` (nástroje OpenCode), `06-guard-ri
 
 | Objekt | Tvar | Zápis | Mazání |
 |---|---|---|---|
-| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:929` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:1030` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1366` «pending.delete(key);»); nad 200 položek nejstarší |
+| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:929` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:1030` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1367` «pending.delete(key);»); nad 200 položek nejstarší |
 | `userSaid` | sessionID → poslední vlastní zpráva uživatele (nesyntetické textové části spojené mezerou) | `chat.message`, `src/guard/index.mjs:630` «userSaid.set(input.sessionID, said)» | nad 300 položek nejstarší |
 | `readStreak` | sessionID → číslo (kladné = série čtení, záporné = série úprav) | `messages.transform` | nuluje se po připomenutí; nad 200 nejstarší |
 | `stepCalls` | sessionID → počet nástrojů volaných od posledního kroku modelu | `tool.execute.before` | `messages.transform`; nad 200 nejstarší |
@@ -101,7 +101,7 @@ Pořadí:
 
 ### 4.1 Chyba nástroje (hook `event`)
 
-Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1368` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
+Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1369` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
 
 ## 5. Hook `tool.definition`
 
@@ -115,12 +115,12 @@ Vstup: `(tool, args)`. Změny se dělají na místě. Vrací pole popisů (jen p
 
 Pořadí v `fixArgs` (`src/guard/args.mjs:21-33` «export function fixArgs(tool, args) {»):
 
-1. Argument není objekt nebo je pole → nic (`src/guard/args.mjs:28` «if (!args»).
-2. Aliasy (`ALIAS[tool]`): pokud `args[klíč]` není `undefined`, přeskočí se. Jinak se hledá první jméno z pole, jehož hodnota je řetězec (u `replaceAll` i boolean). Hodnota se přesune na klíč a původní jméno se smaže (`src/guard/args.mjs:29` «for (const [key, names] of Object.entries(ALIAS[to»).
-3. Volitelné (`OPTIONAL[tool]`): hodnota `null`, nebo prázdný řetězec (kromě `path`), se smaže (`src/guard/args.mjs:34` «for (const key of OPTIONAL[tool]»).
-4. Čísla (`NUM[tool]`): řetězec odpovídající `/^\s*\d+(?:\.\d+)?\s*$/` se převede na `Number` (`src/guard/args.mjs:35` «for (const key of NUM[tool]»).
-5. Logické hodnoty (`BOOL[tool]`, jen `edit.replaceAll`): řetězec odpovídající `/^(?:true|false)$/i` (po `trim`) se převede na boolean (`src/guard/args.mjs:36` «for (const key of BOOL[tool]»).
-6. `task.task_id`, pokud je řetězec a nezačíná na `ses`, se smaže (`src/guard/args.mjs:38` «if (tool === 'task' && typeof args.task_id === 'st»).
+1. Argument není objekt nebo je pole → nic (`src/guard/args.mjs:43` «if (!args»).
+2. Aliasy (`ALIAS[tool]`): pokud `args[klíč]` není `undefined`, přeskočí se. Jinak se hledá první jméno z pole, jehož hodnota je řetězec (u `replaceAll` i boolean). Hodnota se přesune na klíč a původní jméno se smaže (`src/guard/args.mjs:44` «for (const [key, names] of Object.entries(ALIAS[to»).
+3. Volitelné (`OPTIONAL[tool]`): hodnota `null`, nebo prázdný řetězec (kromě `path`), se smaže (`src/guard/args.mjs:49` «for (const key of OPTIONAL[tool]»).
+4. Čísla (`NUM[tool]`): řetězec odpovídající `/^\s*\d+(?:\.\d+)?\s*$/` se převede na `Number` (`src/guard/args.mjs:50` «for (const key of NUM[tool]»).
+5. Logické hodnoty (`BOOL[tool]`, jen `edit.replaceAll`): řetězec odpovídající `/^(?:true|false)$/i` (po `trim`) se převede na boolean (`src/guard/args.mjs:51` «for (const key of BOOL[tool]»).
+6. `task.task_id`, pokud je řetězec a nezačíná na `ses`, se smaže (`src/guard/args.mjs:53` «if (tool === 'task' && typeof args.task_id === 'st»).
    Před tím ještě cesty (`PATHS[tool]`): uvozovky poslané jako součást cesty (`"src/sort.js"`) se odstraní a tabulátor nebo nový řádek, který JSON přečetl z `src\test.js`, se vrátí na zpětné lomítko.
 
 Hned po `fixArgs` se u nástroje `bash` na Windows opraví cesty se zpětnými lomítky mimo uvozovky (`winpath.mjs`,
@@ -480,6 +480,8 @@ NOTE: look only takes a picture. Nothing was clicked, typed or opened, so this s
 
 **Nespuštěný program** (`src/guard/unrun.mjs`): nový program (`.py`, `.mjs`, `.sh`…), který žádný příkaz nespustil (kontrola syntaxe se nepočítá), se před koncem vrátí jménem přes kontrolu proti zadání, i když je v úkolu jediný. Ne u skriptů stránky, po prošlých testech a když uživatel chce kód jen napsat. `CZEK_UNRUN=0` vypne.
 
+**Změna po testech:** když model v zadání testy pouštěl a pak ještě změnil kód (nástrojem nebo příkazem, `editsCode` v `src/guard/unrun.mjs`), kontrola před koncem chce testy znovu, i když už jednou proběhla. `CZEK_STALE_TESTS=0` vypne. Složku projektu opsanou s překlepem opraví `respell` v `src/guard/args.mjs`.
+
 **Vlastní server** `runsServer(command, cwd)`: u `node x.js`, `python x.py`, `sh x.sh` a `./x.sh` na konci příkazu se podívá do souboru. Dlouhý je, když tam server naslouchá (`.listen(`, `app.run(`, `serve_forever(`…) a sám se nezavírá; u skriptu, když v popředí pouští příkaz, který by byl dlouhý sám. Testy, `timeout` a server, za kterým příkaz pokračuje, nechá být. Terminal-Bench 1. 1. 2027: bez toho 120 s čekání a ukončený server. `CZEK_SCRIPT_SERVER=0` vypne.
 
 **Je příkaz dlouho běžící** `isLongRunning` (`src/guard/launch.mjs:194` «export function isLongRunning(command) {»):
@@ -750,7 +752,7 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | dlouhý výpis (desktop) | 2000 | znaky | rozdíl pro log `shape` | `src/guard/index.mjs:1124` «output.output.length - shaped.length > 2000» |
 | paměť `userSaid` | 300 | položky | poslední zprávy uživatele | `src/guard/index.mjs:630` «if (userSaid.size > 300)» |
 | paměť `omitBlocks` | 200 | položky | počty odmítnutí | `src/guard/index.mjs:977` «if (omitBlocks.size > 200)» |
-| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1363` «if (failedSeen.size > 500)» |
+| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1364` «if (failedSeen.size > 500)» |
 | `footYearSeen` | 500 | položky | jednou na soubor | `src/guard/footyear.mjs:30` «if (seen.size > 500)» |
 | `app_release` | 5000 | ms | zavření appky v prohlížeči před buildem | `src/guard/browser.mjs:198` «'app_release', {}, 5000» |
 | audit HTML | 7500 | ms | limit `render_check` | `src/guard/render-check.mjs:18` «AbortSignal.timeout(7500)» |

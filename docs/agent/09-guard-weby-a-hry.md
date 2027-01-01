@@ -45,7 +45,7 @@ Registrované nástroje `design`, `site_start`, `photos`, `clone_site`, `css_ins
    - poslední zpráva není shrnutí historie (`!la.summary`) ani od agenta `plan`,
    - v tomto kole nepřibyla žádná automatická výzva (`continued.get(id)` má stejnou délku jako před větvemi),
    - text odpovědi nekončí na `?`,
-   - není čekající upozornění desktopové appky (`desk.turn.due`, jen když existuje `desk` a nástroj `browser`); pokud je, pošle se ono a kontrola webu se neprovede (`src/guard/index.mjs:1275` «if (!sent) finishWeb(id, la);»).
+   - není čekající upozornění desktopové appky (`desk.turn.due`, jen když existuje `desk` a nástroj `browser`); pokud je, pošle se ono a kontrola webu se neprovede (`src/guard/index.mjs:1276` «if (!sent) finishWeb(id, la);»).
 4. `finishWeb` končí bez kontroly, když: `opts.webCheck === false`, záznam chybí, kontrola už běží (`running`), `rounds >= MAX_ROUNDS`, chybí `ctx.directory` (`src/guard/index.mjs:158` «w.rounds >= MAX_ROUNDS»), nebo je relace podagent (`src/guard/index.mjs:162` «if (info?.data?.parentID) return;»). Adresář kontroly je adresář relace, jinak `ctx.directory`.
 
 ### 2.2 Výběr souborů a stránek

@@ -73,6 +73,9 @@ const blindRan = {}; const W = (f) => ['write', { filePath: f, content: f + '\n'
   const env = (n, t) => { if (t.startsWith('czek-ai: before you finish')) { env.k = (env.k || 0) + 1; if (env.k === 1) env.first = t; return env.k === 1 ? [T(true), run] : env.k === 2 ? 'Selhání způsobuje časové pásmo.' : env.k === 3 ? [T(false), run] : 'Opraveno, 15 z 15.'; } return n === 1 ? [P, T(false), run] : n === 2 ? [T(true), run] : 'Hotovo, selhání nesouvisí se změnou.'; };
   const h = await scenario('rozbité testy', 'od 1. února stojí víkend 320 místo 280', env, { waitMs: 14000 });
   assert.match(env.first, /passed earlier in this chat \(15 passing\), so your changes broke them/); assert.strictEqual(h.reviews, 2, 'nejvýš dvakrát'); assert.ok(env.k >= 4, 'po druhé kontrole testy prošly');
+  // testy prošly, pak ještě změna kódu a konec bez nich → vrátí se k testům; i když kontrola už proběhla
+  const late = (n, t) => { if (t.startsWith('czek-ai: before you finish')) { late.k = (late.k || 0) + 1; late.t ??= t; return late.k === 1 ? [run] : 'Ověřeno.'; } return n === 1 ? [P, T(false), run] : n === 2 ? [['write', { filePath: 'sleva.js', content: 'module.exports = 3;\n' }]] : 'Sleva je přidaná.'; };
+  const z = await scenario('změna po testech', 'přidej slevu do projektu', late, { waitMs: 7000 }); assert.match(late.t, /tests have not been run since your last change/); assert.strictEqual(z.reviews, 1);
   // přečte plán, napíše, co udělá, a skončí beze změny (31. 12. 2026, tier Max) → pošle se dál a práci udělá
   const talk = (n, t) => (/^You announced the next step/.test(t) ? (talk.done ? 'Hotovo.' : ((talk.done = true), [W('c.txt')])) : n === 1 ? [['read', { filePath: 'docs/PLAN.md' }]] : 'Přidám opakování do `pridej` v `src/rezervace.js:35`. Ověřím `npm test`.');
   const p = await scenario('jen plán místo práce', 'přidej opakování jak je v docs/PLAN.md', talk, { waitMs: 4500 }); assert.strictEqual(p.files, 'c.txt', 'práce se udělala');

@@ -17,7 +17,7 @@ function createBackground({ electron, settings, save, t, iconFile, win, open, qu
   // ---- spuštění po přihlášení do Windows; přenosná verze se spouští svým původním souborem, ne rozbalenou kopií v TEMPu
   const canLogin = () => platform === 'win32' && app.isPackaged, login = () => ({ path: env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: [ARG] });
   let pretend = false; // testy do spouštění Windows nic nezapisují
-  const atLogin = () => { if (!canLogin()) return false; if (test) return pretend; const s = app.getLoginItemSettings(login()); return s.executableWillLaunchAtLogin ?? s.openAtLogin; };
+  const atLogin = () => { if (!canLogin()) return false; if (test) return pretend; const l = login(), s = app.getLoginItemSettings({ ...l, path: `"${l.path}"` }); /* bez uvozovek Electron cestu s mezerou uřízne a hlásí vypnuto */ return s.executableWillLaunchAtLogin ?? s.openAtLogin; };
   const setAtLogin = (v) => { if (!canLogin()) return; if (test) { pretend = !!v; return; } app.setLoginItemSettings({ openAtLogin: !!v, enabled: !!v, name: 'czek-ai', ...login() }); log('[pozadí] spuštění po přihlášení', v ? 'ANO' : 'ne'); };
   const menu = () => [
     { label: t('tray.open'), click: () => show() }, { label: status() || t('tray.idle'), enabled: false }, { type: 'separator' },

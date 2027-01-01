@@ -120,10 +120,10 @@ async function run(codemode, port) {
   assert.ok(names.includes('mcp_search') && names.includes('mcp_execute'), 'model vidí mcp_search a mcp_execute');
   assert.ok(!names.some((n) => n.startsWith('notes_')), 'nástroje notes_* v OpenCode nejsou');
   console.log('výsledky pro model:\n ' + cm.results.map((r) => r.replace(/\s+/g, ' ').slice(0, 300)).join('\n '));
-  const found = JSON.parse(cm.results[0]);
+  const found = JSON.parse(cm.results[0].split('<system-reminder>')[0]);
   assert.deepStrictEqual(found.servers, [{ name: 'notes', tools: 12 }]);
   assert.deepStrictEqual(found.found, ['notes.add_note needs title+text', 'notes.list_notes needs ', 'notes.list_notebooks needs ']);
-  assert.deepStrictEqual(JSON.parse(cm.results[1]), ['1:Nákup'], 'mcp_execute: add_note + list_notes v jednom kódu (node:vm v Bunu)');
+  assert.deepStrictEqual(JSON.parse(cm.results[1].split('<system-reminder>')[0]), ['1:Nákup'], 'mcp_execute: add_note + list_notes v jednom kódu (node:vm v Bunu)');
   console.log(`MCP popisy v dotazu: ${direct.seen.mcpBytes} → ${cm.seen.mcpBytes} znaků (12 nástrojů); celé tools ${direct.seen.bytes} → ${cm.seen.bytes}`);
   console.log('oc-codemode OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => setTimeout(() => process.exit(), 300));

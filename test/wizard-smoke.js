@@ -5,12 +5,13 @@ const vm = require('node:vm');
 const I18N = require('../src/i18n');
 
 // Execute only the production handler. No Electron, real IPC, servers or credentials.
-const main = fs.readFileSync(require.resolve('../src/main'), 'utf8');
+const main = fs.readFileSync(require.resolve('../src/main'), 'utf8').replace(/\r\n/g, '\n'); // Git na Windows může soubor rozbalit s CRLF
 const start = main.indexOf("ipcMain.handle('wizard:smoke'");
 assert.notEqual(start, -1);
-const end = main.indexOf('\n}\n', start);
+// obsluha → wizardSmoke → oneAnswer: tři kusy za sebou, končí před help chatem
+const end = main.indexOf('/** Help chat', start);
 assert.ok(end > start);
-const source = main.slice(start, end + 2);
+const source = main.slice(start, end);
 
 async function run(via, body, status = 200) {
   let handler, calls = 0;

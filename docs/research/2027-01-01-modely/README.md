@@ -13,3 +13,24 @@ CZEK_TEST_KEYS=<keys.json> node docs/research/2027-01-01-modely/brana.mjs 4978 &
 VYSTUP=<složka> node docs/research/2027-01-01-modely/rada.mjs 1 nvidia:qwen/qwen4-35b-a3b mistral:codestral-2508
 node web/modely.mjs <složka>      # → web/modely.json
 ```
+
+## Výsledky
+
+Zdroj `web/modely.json`. Čísla jsou splněné testy, čas a kroky; `*` = vypršelo 8 minut. Jedna dvojice na úlohu, takže rozdíl u jednoho modelu nic nedokazuje.
+
+| Model | Úloha | OpenCode | czek-ai |
+|---|---|---|---|
+| Qwen4 35B | program | 6/6, 95 s, 5 | 6/6, 85 s, 4 |
+| Qwen4 35B | bugfix | 8/8, 84 s, 7 | 8/8, 55 s, 6 |
+| Qwen4 35B | feature | 15/15, 276 s, 7 | 15/15, 216 s, 6 |
+| Qwen4 35B | repo | 29/29, 246 s, 16 | 29/29, 278 s, 17 |
+| Nemotron 3.5 Lightning | program | 6/6, 448 s, 47 | 5/6, 236 s, 24 |
+| Nemotron 3.5 Lightning | bugfix | 8/8, 249 s, 24 | 8/8, 67 s, 11 |
+| Nemotron 3.5 Lightning | feature | 14/15, 481 s, 18* | 15/15, 321 s, 26 |
+| Nemotron 3.5 Lightning | repo | 24/29, 481 s, 34* | 26/29, 448 s, 70 |
+| Nemotron 3.5 Super VL | program | 6/6, 86 s, 8 | 6/6, 63 s, 5 |
+| Nemotron 3.5 Super VL | bugfix | 8/8, 165 s, 7 | 8/8, 152 s, 7 |
+| Nemotron 3.5 Super VL | feature | 15/15, 123 s, 6 | 15/15, 124 s, 7 |
+| Nemotron 3.5 Super VL | repo | 28/29, 302 s, 26 | 29/29, 123 s, 14 |
+
+Vyřazené dvojice: Qwen4 `feature` (první pokus), služba 287 s mlčela u obou. Codestral přes bezplatný Mistral nešel dokončit, limit vracel 429 na skoro každý dotaz.

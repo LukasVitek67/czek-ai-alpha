@@ -52,8 +52,11 @@ async function ask() {
   const post = async (p, b) => { const r = await fetch(`http://${OC}${p}?${q}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(180000) }); if (!r.ok) throw new Error(`${p}: ${r.status} ${(await r.text()).slice(0, 600)}`); return r.json(); };
   const s = await post('/session', { title: 'rychlý start' });
   const m = await post(`/session/${s.id}/message`, { model: { providerID: 'opencode-omniroute', modelID: 'zdarma-max' }, parts: [{ type: 'text', text: 'Odpověz jedním slovem: ahoj' }] });
-  const text = (m.parts || []).filter((p) => p.type === 'text').map((p) => p.text).join('').trim();
-  assert.ok(text, 'model neodpověděl: ' + JSON.stringify(m.info?.error || m).slice(0, 400));
+  const say = (x) => (x.parts || []).filter((p) => p.type === 'text').map((p) => p.text).join('').trim(), t0 = Date.now(); let text = say(m), all = [m];
+  // Vede volný model přímo v OpenCode. Když má po limitu, hlídač odpověď přeruší a pokračuje jiným modelem v další zprávě: uživatel vidí celý chat, tak se čeká jako on.
+  while (!text && Date.now() - t0 < 120000) { await wait(1500); all = (await (await fetch(`http://${OC}/session/${s.id}/message?${q}`)).json()).filter((x) => x.info.role === 'assistant'); text = all.map(say).filter(Boolean).pop() || ''; }
+  if (all.length > 1) console.log(`  odpověď až z další zprávy za ${Math.round((Date.now() - t0) / 1000)} s: ${all.map((x) => `${x.info.providerID}/${x.info.modelID}${x.info.error ? ' ' + x.info.error.name : ''}`).join(' → ')}`);
+  assert.ok(text, 'model neodpověděl: ' + JSON.stringify(all.map((x) => x.info.error || [x.info.modelID, x.parts.map((p) => p.type)])).slice(0, 600) + ' | ' + logText().split('\n').filter((l) => /zen|limit|vyčerp/i.test(l)).slice(-4).join(' ').slice(0, 900));
   return text;
 }
 

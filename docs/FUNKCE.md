@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.160, 2027-01-01 19:15.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.160, 2027-01-01 19:24.
 
-**255 funkcí:** ok 191, omezeně 8, chyba 1, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**255 funkcí:** ok 192, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -16,7 +16,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A6 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2027-01-01 19:10 |
 | A7 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2027-01-01 18:13 |
 | A8 | Server OpenCode: spuštění, vlastnictví, ukončení | ok | 8/8 testů | 2027-01-01 18:13 |
-| A9 | Rychlý start okna bez čekání na modely | chyba | 3/4 testů; neprošlo: app-fast-start | 2027-01-01 18:13 |
+| A9 | Rychlý start okna bez čekání na modely | ok | 4/4 testů | 2027-01-01 19:24 |
 | A10 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2027-01-01 18:13 |
 | A11 | Přechod na novější exe z plochy | ok | 1/1 testů | 2027-01-01 18:13 |
 | A12 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů | 2027-01-01 18:52 |

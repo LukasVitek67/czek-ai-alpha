@@ -109,10 +109,10 @@
    "verze": "0.15.159"
   },
   "app-fast-start": {
-   "ok": false,
-   "s": 192,
-   "kdy": "2027-01-01 07:52",
-   "verze": "0.15.159"
+   "ok": true,
+   "s": 239,
+   "kdy": "2027-01-01 19:24",
+   "verze": "0.15.160"
   },
   "app-first-chat": {
    "ok": true,

@@ -17,8 +17,7 @@ const cafe = (x) => {
 module.exports = [
   scene('predplatne', async (x) => { await of('plans').go(x); const w = q(S + ' [data-agent="codex"] [role=switch]'); if (await x.ev(`${w}?.getAttribute('aria-checked')`) === 'false') await x.click(w); await x.until(`${w}?.getAttribute('aria-checked')==='true'`, 'Codex zapnutý'); }),
   as('vyuziti', 'usage'),
-  // Lokální AI v nainstalovaném stavu: v testovacím profilu stačí prázdné soubory, nic se nestahuje ani nespouští
-  scene('local', async (x) => { const d = path.join(x.rep.ud, 'local-ai', 'strata', '0.1.85'); fs.mkdirSync(path.join(d, 'python'), { recursive: true }); fs.writeFileSync(path.join(d, 'python', 'python.exe'), ''); fs.writeFileSync(path.join(d, 'strata.py'), ''); await of('local').go(x); await x.until(`/Qwen4/.test(${q(S)}?.textContent)`, 'nastavení modelu', 20); }),
+  as('local', 'local'), // spouštět s CZEK_LOCAL_FAKE=test/fixtures/local-fake.js: stejný ukázkový počítač jako v nápovědě, nic se nestahuje
   scene('agenti', async (x) => { await noSide(x); await of('agents').go(x); await x.until(`[...${PANEL}.querySelectorAll('select option')].some(o=>/GPT/.test(o.text))`, 'Codex v seznamu', 60); await x.ev(pick(0, '/Opus/')); await x.wait(400); await x.ev(pick(1, '/GPT/')); await x.wait(500); }),
   scene('zmeny', async (x) => { await panel('diff')(x); await x.until(`!!${PANEL}.querySelector('.cw-line')`, 'změny'); await noSide(x); await x.wait(500); }),
   scene('git', async (x) => { await of('git').go(x); await noSide(x); await x.wait(500); }),

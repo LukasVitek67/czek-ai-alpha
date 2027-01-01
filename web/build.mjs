@@ -76,7 +76,7 @@ function page(lang) {
   const tally = days.map(([d, s]) => { const rows = [], per = s.length <= 60 ? 60 : Math.ceil(s.length / Math.ceil(s.length / 60) / 5) * 5; for (let i = 0; i < s.length; i += per) rows.push(strokes(s.slice(i, i + per))); return `<li><time datetime="${d}">${day(d)}</time><div>${rows.map(({ by, w }) => `<svg viewBox="0 0 ${w} 24" width="${Math.round(w * 0.51)}" height="12" aria-hidden="true">${Object.entries(by).map(([k, p]) => `<path class="car car-${k}" d="${p}"/>`).join('')}</svg>`).join('')}</div><b>${s.length}</b></li>`; }).join('');
 
   const features = [
-    ['local', t('Local AI na tři kliknutí', 'Local AI in three clicks'), t('Nainstalovat, ověřit hardware, spustit Qwen 4.', 'Install, check the hardware, start Qwen 4.'), t('Nastavení Lokální AI s modelem Qwen4-35B-A3B', 'The Local AI settings with Qwen4-35B-A3B')],
+    ['local', t('Local AI jedním tlačítkem', 'Local AI with one button'), t('Vybere model podle počítače, stáhne ho a spustí.', 'Picks a model for your computer, downloads and starts it.'), t('Nastavení Lokální AI s doporučeným modelem', 'The Local AI settings with the recommended model')],
     ['predplatne', t('Předplatné, které už máš', 'The plans you already have'), t('Claude Code, Codex a Antigravity přímo v chatu.', 'Claude Code, Codex and Antigravity right in the chat.'), t('Stránka Předplatné s přihlášeným Claude a ChatGPT', 'The Subscriptions page with Claude and ChatGPT signed in')],
     ['okno', t('Výsledek vedle chatu', 'The result next to the chat'), t('Prvek ze stránky pošleš klikem do chatu.', 'Click an element to send it to the chat.'), t('czek-ai s otevřeným prohlížečem: vlevo zadání a odpověď agenta, vpravo web kavárny', 'czek-ai with the browser open: the task and the answer on the left, the cafe website on the right')],
     ['agenti', t('Víc modelů na jeden úkol', 'Several models on one task'), t('Každý ve své kopii projektu.', 'Each in its own copy of the project.'), t('Panel Agenti s vybraným modelem Opus 5.6 a GPT-6.3 Astra', 'The Agents panel with Opus 5.6 and GPT-6.3 Astra selected')],
@@ -129,7 +129,7 @@ function page(lang) {
   <div class="uvod-text"><h1>All-in-one<br>AI hub</h1>
     <ul>
       <li>${t('<b>Nejlepší harness*</b> pro open modely', '<b>The best harness*</b> for open models')}</li>
-      <li>${t('<b>Local AI</b> na tři kliknutí', '<b>Local AI</b> in three clicks')}</li>
+      <li>${t('<b>Local AI</b> jedním tlačítkem', '<b>Local AI</b> with one button')}</li>
       <li>${t('<b>Claude, ChatGPT a Gemini</b> na tvoje předplatné', '<b>Claude, ChatGPT and Gemini</b> on your own plan')}</li>
       <li>${t(`<b>${online} AI služeb</b>, po limitu naskočí další`, `<b>${online} AI services</b>, the next one takes over after a limit`)}</li>
       <li>${t('<b>Prohlížeč, plátno, Git a terminál</b> v jednom okně', '<b>Browser, canvas, Git and terminal</b> in one window')}</li>

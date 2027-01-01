@@ -14,7 +14,7 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-klik-')), x = (k) => { co
 const bare = path.join(base, 'sync.git'); execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
 fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true, lastCwd: x('projekt') }));
 const env = { ...process.env, ZDARMA_USER_DATA: ud, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'),
-  ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_BRIDGE_PORT: String(freePort()), ZDARMA_HIDDEN: '1', CZEK_LOCAL_FAKE: path.join(__dirname, 'fixtures', 'local-fake.js'), CZEK_TEST_NODE: process.execPath, ZDARMA_SKIP_NET: '1', CZEK_NO_AUTO_UPDATE: '1', CZEK_SYNC_URL: bare, CZEK_KEYS_FILE: path.join(base, 'keys.json') };
+  ZDARMA_OC_PORT: String(OC_PORT), ZDARMA_BRIDGE_PORT: String(freePort()), ZDARMA_HIDDEN: '1', CZEK_LOCAL_FAKE: path.join(__dirname, 'fixtures', 'local-fake.js'), ...(process.env.APP_EXE && process.env.APP_EXE !== 'none' ? { CZEK_LOCAL_SRC: path.join(path.dirname(process.env.APP_EXE), 'resources/app.asar/src') } : {}), CZEK_TEST_NODE: process.execPath, ZDARMA_SKIP_NET: '1', CZEK_NO_AUTO_UPDATE: '1', CZEK_SYNC_URL: bare, CZEK_KEYS_FILE: path.join(base, 'keys.json') };
 delete env.OPENCODE_CONFIG_DIR;
 const OC = `127.0.0.1:${OC_PORT}`, ev = (js) => cdp.evaluate(CDP, OC, js), log = () => { try { return fs.readFileSync(path.join(ud, 'zdarma.log'), 'utf8'); } catch { return ''; } };
 const until = async (js, label, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(250)) { const v = await ev(js).catch(() => null); if (v) return v; } throw new Error('nedočkal jsem se: ' + label); };

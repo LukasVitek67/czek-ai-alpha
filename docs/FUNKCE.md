@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.159, 2027-01-01 03:35.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.159, 2027-01-01 04:15.
 
-**249 funkcí:** ok 167, omezeně 8, zčásti 6, nelze 55, neověřeno 13. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**253 funkcí:** ok 167, omezeně 8, zčásti 8, nelze 55, neověřeno 15. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -256,6 +256,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I24 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2026-12-30 18:56 |
 | I25 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2026-12-30 18:47 |
 | I26 | REA: zpětná analýza programů | ok | 1/1 testů | 2026-12-30 20:15 |
+| I27 | Jak příkaz dopadl: kód konce a doba běhu u výpisu | neověřeno | 0/2 testů; nespuštěno: guard-outcome, oc-order |  |
+| I28 | Znaky, které model nerozezná: pevná mezera, pomlčka místo minusu, BOM | neověřeno | 0/1 testů; nespuštěno: guard-lookalike |  |
 
 ## J. Kontroly a pojistky agenta
 
@@ -278,6 +280,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | J15 | Zkrácení dlouhých výstupů a menší dotaz | ok | 7/7 testů | 2026-12-31 02:44 |
 | J16 | Správný rok v patičce webu | ok | 1/1 testů | 2026-12-31 02:40 |
 | J17 | Vzájemná kontrola druhým agentem | ok | 1/1 testů | 2026-12-30 19:00 |
+| J18 | Napsaný a nikdy nespuštěný program se vrátí ke spuštění | zčásti | 1/2 testů; nespuštěno: guard-unrun | 2026-12-31 02:44 |
+| J19 | Výsledek ze zadání agent po sobě neuklidí | zčásti | 1/2 testů; nespuštěno: guard-keepresult | 2026-12-31 02:44 |
 
 ## K. Postupy, dovednosti a příkazy
 

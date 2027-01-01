@@ -2,6 +2,9 @@ import { inspectPage } from './render-check.mjs';
 import effortRules from './effort.cjs';
 import { SlowBuilds } from './slowbuild.mjs';
 import { Plans, planSchema, hidden } from './plan.mjs';
+import { outcome } from './outcome.mjs';
+import { Lookalike, shownFiles } from './lookalike.mjs';
+import { wroteFile, ranCommand, unrun } from './unrun.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
 import { StepOrder } from './order.mjs';
 import { Frames } from './frames.mjs';
@@ -36,6 +39,7 @@ import { wholeDisk, WHOLE_DISK_NOTE } from './wholedisk.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
 import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
+import { Results, keepNote } from './keepresult.mjs';
 import { onlyTests, reviewDue, reviewText, specFiles, specTexts, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
 import { contractGaps, contractText } from './contract.mjs';
 import { isAction, isRisky } from './ask.mjs';
@@ -370,9 +374,9 @@ export const CzekGuard = async (ctx, options) => {
     if (ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
     if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const text = reviewText({ request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    const text = reviewText({ request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
-    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
+    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ask.unrun?.length ? ', nespuštěno: ' + ask.unrun.join(', ') : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
     setTimeout(() => { sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], model: { providerID: la.providerID, modelID: la.modelID }, ...(la.agent ? { agent: la.agent } : {}) } }).catch((e) => glog('continue-error', `kontrola relace ${id} selhala: ${e?.message || e}`, { session: id })); }, 300);
     return true;
@@ -492,6 +496,8 @@ export const CzekGuard = async (ctx, options) => {
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
   const keepTests = new KeepTests(); // „testy neměň“
   const fileLists = new Map(); // sessionID → soubory projektu na začátku chatu (filelist.mjs)
+  const results = new Results(); // co agent vytvořil a zadání jmenuje, to po sobě neuklidí
+  const odd = process.env.CZEK_LOOKALIKE === '0' ? null : new Lookalike(); // znaky, které model ve výpisu nerozezná
   const codeFrames = new Frames(), lastEdited = new Map(), editCount = new Map(); // řádky, na které ukazuje chyba; počet úprav v chatu
   const order = new StepOrder(); // příkaz počká na úpravy ze stejného kroku
   // seznam souborů bere přímo read (readlist.mjs); zvláštní read_many je pak navíc
@@ -921,11 +927,13 @@ export const CzekGuard = async (ctx, options) => {
       const pendingCall = { args: output.args, compilerTurn, widened: null, editFix: editFix?.note };
       if (readMore.length) pendingCall.readMore = readMore; if (planMoved) pendingCall.planMoved = true;
       pending.set(pendingKey(input.sessionID, input.callID), pendingCall);
-      if (input.tool === 'bash' && slowBuilds) { bashStart.set(pendingKey(input.sessionID, input.callID), Date.now()); if (bashStart.size > 200) bashStart.delete(bashStart.keys().next().value); }
+      if (input.tool === 'bash') { bashStart.set(pendingKey(input.sessionID, input.callID), Date.now()); if (bashStart.size > 200) bashStart.delete(bashStart.keys().next().value); }
       if (pending.size > 200) pending.delete(pending.keys().next().value);
       if (input.tool === 'bash' && wholeDisk(output.args?.command)) throw new Error(WHOLE_DISK_NOTE);
       const killed = input.tool === 'bash' && wideKill(output.args?.command, userSaid.get(input.sessionID));
       if (killed) { glog('widekill', `relace ${input.sessionID}: neprovedeno, ukončilo by každý ${killed}: ${output.args.command.slice(0, 200)}`, { session: input.sessionID, command: output.args.command }); throw new Error(wideKillNote(killed)); }
+      const result = input.tool === 'bash' && results.lost(input.sessionID, output.args?.command, { dir: output.args?.workdir || ctx.directory, said: webTurn.get(input.sessionID)?.text || userSaid.get(input.sessionID) });
+      if (result) { glog('keep-result', `relace ${input.sessionID}: nesmazáno, ${result} je výsledek ze zadání`, { session: input.sessionID, command: output.args.command }); throw new Error(keepNote(result)); }
       const wiped = input.tool === 'bash' && wideDelete(output.args?.command, { dir: output.args?.workdir || ctx.directory, said: userSaid.get(input.sessionID) });
       if (wiped) { glog('widedelete', `relace ${input.sessionID}: neprovedeno, smazalo by ${wiped}: ${output.args.command.slice(0, 200)}`, { session: input.sessionID, command: output.args.command }); throw new Error(wideDeleteNote(wiped)); }
       const g = guardOf(input.sessionID, opts, ctx.directory);
@@ -1054,8 +1062,8 @@ export const CzekGuard = async (ctx, options) => {
       if (bg) {
         note = appendGuardNote(note, bg.note);
       }
+      const ran = input.tool === 'bash' && bashStart.get(key) ? Date.now() - bashStart.get(key) : 0; bashStart.delete(key);
       if (input.tool === 'bash' && slowBuilds) {
-        const ran = bashStart.get(key) ? Date.now() - bashStart.get(key) : 0; bashStart.delete(key);
         const tip = slowBuilds.after(input.sessionID, args?.command, ran); if (tip) { note = appendGuardNote(note, tip); glog('slow-build', `relace ${input.sessionID}: ostrý build ${Math.round(ran / 1000)} s → rada na rychlou variantu`, { session: input.sessionID, ms: ran }); }
       }
       // po úspěšném editu kontrolu (cargo check / tsc) spustí guard sám, viz autocheck.mjs
@@ -1131,10 +1139,16 @@ export const CzekGuard = async (ctx, options) => {
       }
       const end = finish?.after(input.sessionID, input.tool, args, rawOut, output.metadata?.exit);
       if (end) { glog('finish-note', `relace ${input.sessionID}: ${input.tool} po hotové práci → jak skončit`, { session: input.sessionID, tool: input.tool, command: args?.command || args?.tool }); note = appendGuardNote(note, end); }
+      if (input.tool === 'write' && args?.filePath) results.wrote(input.sessionID, path.resolve(ctx?.directory || process.cwd(), args.filePath));
+      if (odd && (input.tool === 'read' || (input.tool === 'bash' && !(Number(output.metadata?.exit) > 0)))) {
+        const from = path.resolve(ctx?.directory || process.cwd(), args?.workdir || '.'), files = input.tool === 'read' ? [args?.filePath, ...(before?.readMore || []).map((x) => x.filePath || x.path || x.file)] : shownFiles(args?.command);
+        for (const f of files.filter(Boolean)) { const n = odd.note(input.sessionID, path.resolve(from, String(f).replace(/^\/([a-z])\//i, process.platform === 'win32' ? '$1:/' : '/$1/'))); if (n) { note = appendGuardNote(note, n); glog('lookalike', `relace ${input.sessionID}: ${n}`, { session: input.sessionID, file: f }); } }
+      }
       if (input.tool === 'todowrite') plans?.own(input.sessionID); const askPlan = plans?.ask(input.sessionID); if (askPlan) note = appendGuardNote(note, askPlan);
       if (before?.backup) note = appendGuardNote(note, `The previous version was saved as ${before.backup}. Tell the user that the old file was replaced and where the copy is.`);
       if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);
       if (note) glog('note', `poznámka modelu k ${input.tool}: ${note.replace(/<\/?system-reminder>/g, '').trim()}`, { session: input.sessionID, tool: input.tool, note });
+      if (input.tool === 'bash' && !bg && typeof output.output === 'string') output.output += outcome(output.metadata?.exit, ran, output.output);
       if (note && typeof output.output === 'string') output.output += note;
     }),
     // Nástroj, který skončí výjimkou (edit „Could not find oldString“…), tool.execute.after nespustí
@@ -1257,6 +1271,7 @@ export const CzekGuard = async (ctx, options) => {
               if (ask?.reviewed) glog('review-result', `relace ${id}: po kontrole proti zadání ${(ask.writes?.size || 0) - ask.reviewed.writes} úprav`, { session: id, writes: (ask.writes?.size || 0) - ask.reviewed.writes, calls: (ask.calls?.size || 0) - ask.reviewed.calls });
               if (ask) ask.gaveUp = codeFrames.gaveUp(id) && ask.test?.state === 'fail' && text != null && !claimsTests(text);
               if (ask) ask.unproven = text != null && !!ask.code && !ask.test && (claimsTests(text) || wantsTests(webTurn.get(id)?.text || userSaid.get(id)));
+              if (ask) ask.unrun = text != null && !ask.unproven && !ask.reviewed ? unrun(ask, webTurn.get(id)?.text || userSaid.get(id), ctx?.directory) : [];
               const review = text != null && REVIEW && (reviewDue(ask) || ruleDue(id, ask)), finishRest = () => finishContract(id, la, ask).catch(() => false).then((sent) => { if (!sent) finishWeb(id, la); });
               if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest(); } });
               else if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest();
@@ -1320,7 +1335,7 @@ export const CzekGuard = async (ctx, options) => {
         let rec = partsOf.get(p.sessionID);
         if (!rec || rec.messageID !== p.messageID) { rec = { messageID: p.messageID, texts: new Map(), tool: false }; partsOf.set(p.sessionID, rec); }
         // „od února stojí víkend 320“ není rozkaz, ale model kvůli tomu mění kód → je to úkol
-        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { if (t || a.test?.state !== 'ok') a.test = t; /* uříznutý výpis (| tail -5) už doložený výsledek neruší */ if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
+        if (p.type === 'tool') { rec.tool = true; const a = askOf.get(p.sessionID); if (a) { a.tool = true; if (p.state?.status === 'completed') { (a.calls ??= new Set()).add(p.callID); if (WRITES.test(p.tool)) { a.wrote = true; (a.writes ??= new Set()).add(p.callID); if (p.tool === 'write' && p.state.metadata?.exists === false) wroteFile(a, p.state.input?.filePath); /* jen nový program, oprava modulu ne */ if (isCode(p.state.input?.filePath)) { a.test = null; a.code = true; a.action = true; } } else if (p.tool === 'bash') { ranCommand(a, p.state.input?.command); const t = testRun(p.state.input?.command, p.state.output, p.state.metadata?.exit); if (t !== undefined) { if (t || a.test?.state !== 'ok') a.test = t; /* uříznutý výpis (| tail -5) už doložený výsledek neruší */ if (t?.state === 'ok' && t.n) okTests.set(p.sessionID + '|' + t.what, t.n); } } } } }
         else if (typeof p.text === 'string') rec.texts.set(p.id, p.text.slice(p.type === 'text' ? -300000 : -4000));
         if (partsOf.size > 200) partsOf.delete(partsOf.keys().next().value);
       }

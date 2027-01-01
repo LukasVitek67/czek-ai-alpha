@@ -159,6 +159,9 @@ export const OBLASTI = [
     ['Framer: přihlášení a stavba podle šablony', 'framerMcp.js', 'framer-mcp oc-framer', 'fr:*'],
     ['agent-browser (příkazová řádka)', 'agentBrowser.js', 'agent-browser'],
     ['REA: zpětná analýza programů', 'rea.js', 'rea'],
+    // nové řádky vždy na konec oblasti: na pořadí (I27, J18…) odkazuje mapa na webu (web/mapa-data.mjs)
+    ['Jak příkaz dopadl: kód konce a doba běhu u výpisu', 'guard/outcome.mjs', 'guard-outcome oc-order'],
+    ['Znaky, které model nerozezná: pevná mezera, pomlčka místo minusu, BOM', 'guard/lookalike.mjs', 'guard-lookalike'],
   ]],
   ['J', 'Kontroly a pojistky agenta', [
     ['Hotový web se sám otevře a proklikne', 'guard/webcheck.mjs guard/cdp.mjs guard/render-check.mjs', 'guard-webcheck guard-webcheck-server oc-webcheck guard-fixes'],
@@ -178,6 +181,8 @@ export const OBLASTI = [
     ['Zkrácení dlouhých výstupů a menší dotaz', 'guard/trim.mjs guard/skilllist.mjs guard/toolgate.mjs guard/tooldesc.mjs guard/baseprompt.mjs guard/claude55.mjs', 'context-trim guard-toolgate oc-toolgate baseprompt claude55 oc-system oc-agent-tips'],
     ['Správný rok v patičce webu', 'guard/footyear.mjs', 'guard-footyear'],
     ['Vzájemná kontrola druhým agentem', 'opencode.js', 'oc-reviewer'],
+    ['Napsaný a nikdy nespuštěný program se vrátí ke spuštění', 'guard/unrun.mjs', 'guard-unrun oc-review'],
+    ['Výsledek ze zadání agent po sobě neuklidí', 'guard/keepresult.mjs', 'guard-keepresult oc-review'],
   ]],
   ['K', 'Postupy, dovednosti a příkazy', [
     ...PRESETS.map((p) => [`Postup ${typeof p.name === 'string' ? p.name : p.name?.cs || p.id} (${p.id})`, 'guard/presets.mjs', 'presets guard-presets oc-preset', '', 'postup:' + p.id]),

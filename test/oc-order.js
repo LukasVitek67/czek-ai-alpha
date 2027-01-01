@@ -14,6 +14,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const steps = [
     [{ name: 'write', args: { filePath: path.join(proj, 'novy.txt'), content: 'NOVY-OBSAH' } }, { name: 'bash', args: { command: 'cat novy.txt', description: 'test' } }, { name: 'bash', args: { command: 'cat novy.txt a.js', description: 'test' } }],
     [{ name: 'read', args: { files: ['a.js'] } }, { name: 'edit', args: { filePath: path.join(proj, 'a.js'), oldString: 'neni tam', newString: 'x' } }, { name: 'bash', args: { command: 'echo po-chybne-uprave', description: 'test' } }],
+    [{ name: 'bash', args: { command: 'echo tichy-pad; exit 3', description: 'test' } }, { name: 'bash', args: { command: 'true', description: 'test' } }], // model se dozví kód konce (src/guard/outcome.mjs)
   ];
   const seen = [];
   const up = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
@@ -39,7 +40,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(1500);
     const msgs = await (await fetch(u + `/session/${sid}/message` + q)).json(), parts = msgs.flatMap((m) => m.parts).filter((p) => p.type === 'tool');
     on = false; const told = seen.at(-1).messages.filter((m) => m.role === 'tool').map((m) => String(m.content)); if (process.env.DEBUG) console.log(told, parts.map((p) => [p.tool, p.state.status, p.state.time]));
-    assert.match(told[1], /^NOVY-OBSAH/, 'příkaz viděl zapsaný soubor: ' + told[1]); assert.match(told[2], /NOVY-OBSAH[\s\S]*const a|NOVY-OBSAH[\s\S]*export const a/); assert.match(told[4], /Could not find|not match/i); assert.match(told[5], /po-chybne-uprave/);
+    assert.match(told[1], /^NOVY-OBSAH/, 'příkaz viděl zapsaný soubor: ' + told[1]); assert.match(told[2], /NOVY-OBSAH[\s\S]*const a|NOVY-OBSAH[\s\S]*export const a/); assert.match(told[4], /Could not find|not match/i); assert.match(told[5], /po-chybne-uprave/); assert.match(told[6], /^tichy-pad\s*\[exit code 3\]/, 'kód konce: ' + told[6]); assert.doesNotMatch(told[7], /exit code/);
     const t = (n) => parts[n].state.time; assert.ok(t(5).end - t(5).start < 20000, 'nepovedená úprava příkaz nezdrží');
     console.log('oc-order OK (příkaz počkal na úpravu, která čekala na svolení)');
   } finally {

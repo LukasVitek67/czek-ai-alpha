@@ -40,7 +40,7 @@ async function scenario(name, text, reply, { env: extra = {}, waitMs = 5000, cha
     up.close(); setTimeout(() => { try { fs.rmSync(base, { recursive: true, force: true }); } catch {} }, 1500);
   }
 }
-const W = (f) => ['write', { filePath: f, content: f + '\n' }];
+const blindRan = {}; const W = (f) => ['write', { filePath: f, content: f + '\n' }];
 (async () => {
   // model udělá dva ze tří bodů a ohlásí hotovo → kontrola → dodělá třetí → konec, druhá kontrola nepřijde
   const lazy = (n, t) => (t.startsWith('czek-ai: before you finish') ? (lazy.done ? 'Hotovo, všechny tři body.' : ((lazy.done = true), [W('c.txt')])) : n === 1 ? [W('a.txt'), W('b.txt')] : 'Hotovo.');
@@ -50,6 +50,12 @@ const W = (f) => ['write', { filePath: f, content: f + '\n' }];
   // malá úprava kódu v projektu, jehož README chce ke každé změně řádek do CHANGELOG.md a ten je starý
   const kod = await scenario('malá úprava s domluvami', 'oprav cenu v ceny.js', (n) => (n === 1 ? [['write', { filePath: 'ceny.js', content: 'module.exports = 2;\n' }]] : 'Opraveno.'), { waitMs: 3500, changelog: true }); assert.strictEqual(kod.reviews, 1, 'domluvy projektu'); assert.match(kod.prompt, /not changed CHANGELOG\.md yet/);
   const small = await scenario('malá úprava', 'oprav překlep v a.txt', (n) => (n === 1 ? [W('a.txt')] : 'Opraveno.'), { waitMs: 3500 }); assert.strictEqual(small.reviews, 0, 'malá úprava bez kontroly');
+  // nový program, který model nikdy nespustil (src/guard/unrun.mjs): stačí jediný soubor; spuštěný nechat být
+  const PY = ['write', { filePath: 'secti.mjs', content: 'console.log(1 + 1);\n' }], blind = await scenario('nespuštěný program', 'napiš skript, který sečte dvě čísla', (n, t) => (t.startsWith('czek-ai: before you finish') ? (blindRan.y ? 'Spuštěno, vypsal 2.' : ((blindRan.y = true), [['bash', { command: 'node secti.mjs' }]])) : n === 1 ? [PY] : n === 2 ? [['bash', { command: 'node --check secti.mjs' }]] : 'Skript je hotový.'), { waitMs: 5000 });
+  assert.strictEqual(blind.reviews, 1, 'nespuštěný program se vrátí'); assert.match(blind.prompt, /You never ran `secti\.mjs`/); assert.ok(blindRan.y);
+  const seen = await scenario('spuštěný program', 'napiš skript, který sečte dvě čísla', (n) => (n === 1 ? [PY] : n === 2 ? [['bash', { command: 'node secti.mjs' }]] : 'Skript vypsal 2.'), { waitMs: 3500 }); assert.strictEqual(seen.reviews, 0, 'spuštěný program bez kontroly');
+  // hotový program po sobě neuklidí (src/guard/keepresult.mjs)
+  const tidy = await scenario('úklid výsledku', 'napiš skript vysledek.txt s jedním řádkem', (n) => (n === 1 ? [['write', { filePath: 'vysledek.txt', content: 'x\n' }]] : n === 2 ? [['bash', { command: 'rm vysledek.txt' }]] : 'Hotovo.'), { waitMs: 3500 }); assert.match(tidy.files, /vysledek\.txt/, 'výsledek zůstal');
   const ask = await scenario('končí otázkou', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Jakou chceš barvu?'), { waitMs: 3500 }); assert.strictEqual(ask.reviews, 0, 'na otázku odpoví uživatel');
   const off = await scenario('vypnuto', 'udělej docs/UKOL.md', (n) => (n === 1 ? [W('a.txt'), W('b.txt')] : 'Hotovo.'), { waitMs: 3500, env: { CZEK_FINISH_REVIEW: '0' } }); assert.strictEqual(off.reviews, 0, 'vypínač');
   // „Dokonči…“ je taky úkol; testy neprošly a model tvrdí opak (codestral 25. 12.) → zpráva to řekne rovnou, model opraví a testy projdou

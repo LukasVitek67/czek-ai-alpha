@@ -1,0 +1,10 @@
+// Znaky, které model ve výpisu nerozezná (src/guard/lookalike.mjs).   node test/guard-lookalike.mjs
+import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { lookalikes, Lookalike, shownFiles } from '../src/guard/lookalike.mjs';
+const csv = new URL('./fixtures/program/faktury.csv', import.meta.url), l = lookalikes(fs.readFileSync(csv, 'utf8')).join('; ');
+assert.match(l, /no-break space U\+00A0 between digits \(lines 2, 3, 5, 6/); assert.match(l, /en dash U\+2013 used as a minus \(line 7\)/); assert.match(l, /byte order mark/); assert.match(l, /CRLF/);
+assert.deepEqual(lookalikes('a;b\r\n1;2\r\n'), [], 'samotné CRLF a BOM za poznámku nestojí'); assert.deepEqual(lookalikes('otevřeno 8–20 h, 2024–2026 – pauza'), [], 'rozsah a pomlčka ve větě'); assert.deepEqual(lookalikes('rodina 👨‍👩‍👧'), [], 'emoji');
+assert.match(lookalikes('a\u200bb')[0], /zero-width space U\+200B \(line 1\)/); assert.match(lookalikes('const a = 1;\n\u00a0\u00a0let b;', true)[0], /U\+00A0 in the code \(line 2\)/); assert.deepEqual(lookalikes("const s = '12\u00a0500 Kč'; // pevná\u00a0mezera", true), [], 'v řetězci a komentáři smí být');
+const d = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-odd-')), f = path.join(d, 'a.csv'); fs.writeFileSync(f, 'x;1\u00a0000\n'); const o = new Lookalike(); assert.match(o.note('s', f), /^czek-ai: a\.csv contains characters/); assert.equal(o.note('s', f), '', 'jednou'); assert.ok(o.note('jiný', f)); assert.equal(o.note('s', path.join(d, 'neni.csv')), ''); fs.writeFileSync(path.join(d, 'a.md'), '1\u00a0000'); assert.equal(o.note('s', path.join(d, 'a.md')), '', 'typografie v dokumentech');
+assert.deepEqual(shownFiles('cd x && head -5 "moje data.csv" | cat -A'), ['moje data.csv']); assert.deepEqual(shownFiles("sed -n '1,5p' a.csv; cat b.json c.txt"), ['a.csv', 'b.json', 'c.txt']); assert.deepEqual(shownFiles('node a.js data.csv'), []);
+fs.rmSync(d, { recursive: true, force: true }); console.log('guard-lookalike OK');

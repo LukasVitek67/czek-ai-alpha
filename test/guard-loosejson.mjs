@@ -19,7 +19,9 @@ try { // přesně to, co poslal Nemotron 3.5 Super: seznam jako text s jednoduch
 const inner = String.raw`[{"filePath": "src\index.js", "oldString": "a\n b", "newString": "c"}, {"filePath":"src\text\new.js","oldString":"x","newString":"y"}]`;
 assert.deepEqual(toCalls(JSON.stringify({ edits: inner })).map((c) => [c.name, c.args.filePath, c.args.oldString]), [['edit', 'src\\index.js', 'a\n b'], ['edit', 'src\\text\\new.js', 'x']]);
 const ev = (name, args) => `data: ${JSON.stringify({ id: 'c', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name, arguments: args } }] }, finish_reason: null }] })}\n\n`;
-const run = (name, args) => { const x = new Expander(), out = x.feed(ev(name, args)) + x.feed('data: [DONE]\n\n'), c = []; for (const l of out.split('\n')) if (l.startsWith('data: {')) for (const t of JSON.parse(l.slice(6)).choices[0].delta.tool_calls || []) c.push([t.function.name, JSON.parse(t.function.arguments)]); return c; };
+// volání složená z kousků podle indexu, jako to dělá OpenCode
+const joined = (out) => { const c = []; for (const l of out.split('\n')) if (l.startsWith('data: {')) for (const t of JSON.parse(l.slice(6)).choices[0].delta.tool_calls || []) { const x = (c[t.index] ||= { name: t.function.name, args: '' }); x.args += t.function.arguments || ''; } return c.map((x) => [x.name, JSON.parse(x.args)]); };
+const run = (name, args) => { const x = new Expander(), out = x.feed(ev(name, args)) + x.feed('data: [DONE]\n\n'); return joined(out); };
 assert.deepEqual(run('edit', JSON.stringify({ edits: inner })).map(([n, a]) => [n, a.filePath]), [['edit', 'src\\index.js'], ['edit', 'src\\text\\new.js']]);
 assert.deepEqual(run('edit', String.raw`{"filePath":"src\library.js","oldString":"a","newString":"b"}`), [['edit', { filePath: 'src\\library.js', oldString: 'a', newString: 'b' }]], 'jediná úprava s neplatným JSON');
 const good = '{"filePath":"src/a.js","oldString":"a","newString":"b"}'; assert.deepEqual(run('edit', good), [['edit', JSON.parse(good)]]);
@@ -32,4 +34,10 @@ assert.deepEqual(run('bash', String.raw`{"command":"npm test","workdir":"C:\User
 assert.deepEqual(run('grep', String.raw`{"pattern":"foo","path":"C:\Users\x\temp\new"}`), [['grep', { pattern: 'foo', path: 'C:\\Users\\x\\temp\\new' }]], 'grep s path lomítky');
 assert.deepEqual(run('read_many', String.raw`{"files":["src\a.js","src\temp\new.js",],}`), [['read_many', { files: ['src\\a.js', 'src\\temp\\new.js'] }]], 'read_many s lomítky a čárkou');
 { const x = new Expander(), okEv = ev('read', '{"filePath":"src/a.js"}'); assert.equal(x.feed(okEv), okEv, 'platný read projde bez zpoždění'); }
+{ // velký soubor po kouscích: nástroj je v chatu vidět hned, argumenty přijdou celé na konci, další volání má vlastní index
+  const x = new Expander(), part = (a, f = null) => `data: ${JSON.stringify({ id: 'c', choices: [{ index: 0, delta: a, finish_reason: f }] })}\n\n`, tc = (index, o) => part({ tool_calls: [{ index, ...o }] });
+  const first = x.feed(tc(0, { id: 'w', type: 'function', function: { name: 'write', arguments: '' } })); assert.match(first, /"name":"write"/); let out = first;
+  for (const s of ['{"filePath":"src\\', 'a.js","content":"x', '\n'.repeat(1), 'y",}']) out += x.feed(tc(0, { function: { arguments: s } }));
+  out += x.feed(tc(1, { id: 'r', type: 'function', function: { name: 'read', arguments: '{"filePath":"b.js"}' } })) + x.feed(part({}, 'tool_calls')); assert.deepEqual(joined(out), [['write', { filePath: 'src\\a.js', content: 'x\ny' }], ['read', { filePath: 'b.js' }]]);
+}
 console.log('guard-loosejson OK');

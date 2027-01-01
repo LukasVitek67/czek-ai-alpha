@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.159, 2027-01-01 07:09.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.159, 2027-01-01 07:11.
 
 **253 funkcí:** ok 187, omezeně 8, chyba 3, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -207,9 +207,9 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H7 | Závod modelů: víc modelů na krok, vyhraje první dobrý | ok | 17/17 testů | 2026-12-30 20:29 |
 | H8 | Věrnost vítězi, záchrana kroku a náhradníci | ok | 6/6 testů | 2026-12-30 20:15 |
 | H9 | Paměť vyřazených modelů, limity a kredit | ok | 8/8 testů | 2027-01-01 07:04 |
-| H10 | OmniRoute: start, připojení klíčů, pořadí modelů | ok | 10/10 testů | 2027-01-01 07:08 |
-| H11 | Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu) | chyba | 17/18 testů; neprošlo: omni-pause-live | 2027-01-01 07:09 |
-| H12 | Proud odpovědi a chyby z OmniRoute | ok | 3/3 testů | 2026-12-30 18:44 |
+| H10 | OmniRoute: start, připojení klíčů, pořadí modelů | ok | 10/10 testů | 2027-01-01 07:11 |
+| H11 | Kontrola zdraví modelů (mrtvé, pomalé, nespolehlivé, v limitu) | chyba | 17/18 testů; neprošlo: omni-pause-live | 2027-01-01 07:10 |
+| H12 | Proud odpovědi a chyby z OmniRoute | ok | 3/3 testů | 2027-01-01 07:11 |
 | H13 | Pořadí modelů podle druhu práce | ok | 1/1 testů | 2027-01-01 07:07 |
 | H14 | Ověřené modely z měření | ok | 2/2 testů | 2027-01-01 07:03 |
 | H15 | Reklama nebo hláška o limitu místo odpovědi: odpoví další model | ok | 1/1 testů | 2027-01-01 07:07 |

@@ -256,7 +256,7 @@ export async function searchTools(ctx) {
       if (target !== '.' && SECRET_FILE.test(target)) return `${target}: ${SECRET_NOTE}`;
       const secrets = new Set();
       const rgArgs = ['--no-config', '--json', '--hidden', '--no-messages',
-        ...(target === '.' ? ['--max-filesize=4M', ...(include ? [`--glob=${include}`] : []), '--glob=!**/.git/**', ...exclusions(cwd, include)] : []),
+        ...(target === '.' ? [...(include ? [`--glob=${include}`] : []), '--glob=!**/.git/**', ...exclusions(cwd, include)] : []),
         '--', args.pattern, target];
       const files = new Map(); // soubor → řádky výsledků (v pořadí prvního výskytu)
       let count = 0;

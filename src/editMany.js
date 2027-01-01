@@ -89,7 +89,7 @@ class Expander {
   close() {
     const o = this.open; this.open = null; if (!o) return [];
     // „edit“ s polem edits: model si nástroje popletl (skutečný běh 25. 12.); obyčejný edit i ostatní nástroje projdou s opravou JSON
-    if (o.repair) return [{ ...o.first, index: this.next++, function: { ...o.first.function, arguments: repairArgs(o.args) } }];
+    if (o.repair) return [{ ...o.more, index: o.at, function: { arguments: repairArgs(o.args) } }];
     if (o.plain) { const j = looseJson(o.args); if (!j || typeof j !== 'object' || j.oldString != null || !j.edits) {
       return [{ ...o.first, index: this.next++, function: { ...o.first.function, arguments: repairArgs(o.args) } }];
     } }
@@ -109,10 +109,11 @@ class Expander {
     const out = []; let changed = false;
     for (const tc of Array.isArray(tcs) ? tcs : []) {
       const i = tc.index ?? 0;
-      if (this.open?.i === i && !(tc.id && this.open.first.id && tc.id !== this.open.first.id)) { this.open.args += tc.function?.arguments || ''; changed = true; for (const [k, v] of Object.entries(tc)) if (!/^(?:index|id|type|function)$/.test(k)) this.open.first[k] = v; continue; }
+      if (this.open?.i === i && !(tc.id && this.open.first.id && tc.id !== this.open.first.id)) { this.open.args += tc.function?.arguments || ''; changed = true; for (const [k, v] of Object.entries(tc)) if (!/^(?:index|id|type|function)$/.test(k)) (this.open.more || this.open.first)[k] = v; continue; }
       if (this.open) { out.push(...this.close()); changed = true; } // začalo další volání → předchozí je celé
       if (nameOf(tc) === NAME || nameOf(tc) === 'edit') { this.open = { i, first: { ...tc }, args: tc.function.arguments || '', plain: nameOf(tc) === 'edit' }; this.index.set(i, -1); changed = true; continue; }
-      if (REPAIR_TOOLS.test(nameOf(tc) || '') && !isValidJson(tc.function?.arguments)) { this.open = { i, first: { ...tc }, args: tc.function?.arguments || '', repair: true }; this.index.set(i, -1); changed = true; continue; }
+      if (REPAIR_TOOLS.test(nameOf(tc) || '') && !isValidJson(tc.function?.arguments)) { // začátek volání jde hned, ať je v chatu vidět, že model píše soubor; argumenty až celé a opravené
+        const at = this.next++; this.open = { i, at, first: tc, more: {}, args: tc.function?.arguments || '', repair: true }; this.index.set(i, at); changed = true; out.push({ ...tc, index: at, function: { ...tc.function, arguments: '' } }); continue; }
       if (nameOf(tc) || !this.index.has(i)) this.index.set(i, this.next++);
       const to = this.index.get(i); if (to !== i) changed = true; out.push({ ...tc, index: to });
     }

@@ -15,7 +15,8 @@ const BUILTIN = {
 };
 export const PLAN_TOOLS = /^(?:read|bash|edit|write|glob|grep|browser|design)$/;
 const PLAN_FIRST = /^(?:read|bash|glob|write)$/; // čím úkoly začínají; jinde by popis jen přidával znaky do každého dotazu
-const PLAN = { type: 'array', items: { type: 'string' }, description: "Task list the user watches: 3-7 short steps in the user's language. Once, with an early call of a task with 3+ steps." };
+// Strop: Qwen4 35B jednou (1. 1. 2027) psal do seznamu prázdné řetězce pořád dál a krok stál tisíce tokenů. Služby, které odpověď vedou podle schématu, ho tak zastaví.
+const PLAN = { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 7, description: "Task list the user watches: 3-7 short steps in the user's language. Once, with an early call of a task with 3+ steps." };
 const STEP = { type: 'integer', description: 'Plan step this call works on (1-based)' };
 const clean = (v) => { let l = v; if (typeof l === 'string') { try { l = JSON.parse(l); } catch { l = l.split(/\r?\n|;\s+/); } } return (Array.isArray(l) ? l : []).map((x) => String(typeof x === 'object' && x ? x.step || x.text || x.content || '' : x).replace(/^\s*(?:[-*•]|\d+[.)]|\[[ x]\])\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 90)).filter(Boolean).slice(0, 9); };
 
@@ -47,7 +48,7 @@ export class Plans {
     // Seznam už je: Gemini ho opisovala do každého volání (31. 12. 2026) nebo k číslu 12 přidala dvě položky. Nový platí, jen když má tři a víc
     // kroků a číslo do něj patří; opsaný se do historie nevrací, jinak ho model opisuje pořád dál.
     const other = plan.length > 1 && plan.join('\n') !== x.items.map((i) => i.text).join('\n'), take = other && (!x.items.length || (plan.length > 2 && (args.step === undefined || (n >= 1 && n <= plan.length))));
-    if (x.items.length && !take) delete args.plan;
+    if (!take && (x.items.length || plan.length < 2)) delete args.plan; // pokažený seznam (prázdné položky) do historie taky ne, model by ho četl v každém dalším kroku
     if (take) { const done = new Set(x.items.filter((i) => i.status === 'done').map((i) => i.text)); x.items = plan.map((text) => ({ text, status: done.has(text) ? 'done' : 'todo' })); x.at = 0; if (!(n >= 1)) this.#go(x, 1); }
     if (n >= 1 && n <= x.items.length) this.#go(x, n);
     return JSON.stringify(x.items) !== was;

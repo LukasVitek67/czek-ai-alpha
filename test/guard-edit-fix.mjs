@@ -9,6 +9,7 @@ assert.strictEqual(repairEdit(src, "function draw(ctx) {\n    ctx.fillStyle = '#
 // 2) opsaná čísla řádků z read
 assert.strictEqual(apply(src, "3:   ctx.fillStyle = '#111';\n4:   ctx.fillRect(0, 0, 640, 480);", "3:   ctx.fillStyle = '#222';\n4:   ctx.fillRect(0, 0, 640, 480);"), src.replace('#111', '#222'));
 assert.strictEqual(apply(src, "3:   ctx.fillStyle = '#111';", "  ctx.fillStyle = '#222';"), src.replace('#111', '#222'));
+assert.strictEqual(apply(src, "  3→  ctx.fillStyle = '#111';\n  4→  ctx.fillRect(0, 0, 640, 480);", "  3→  ctx.fillStyle = '#222';\n  4→  ctx.fillRect(0, 0, 640, 480);"), src.replace('#111', '#222'));
 // 3) typografické znaky v souboru zůstanou tam, kde je model nemění
 const cz = 'Titulek: „Domů“ – vítejte\nPopis je tady\nKonec\n';
 assert.strictEqual(apply(cz, 'Titulek: "Domů" - vítejte\nPopis je tady', 'Titulek: "Domů" - vítejte\nPopis je jinde'), cz.replace('tady', 'jinde'));

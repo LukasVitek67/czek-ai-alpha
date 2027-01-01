@@ -9,16 +9,18 @@ const NUM = { read: ['offset', 'limit'], bash: ['timeout'], grep: ['limit'], glo
 const BOOL = { edit: ['replaceAll'] };
 const FILE = { filePath: ['file_path', 'filepath', 'path', 'file', 'filename', 'file_name'] };
 const ALIAS = {
-  read: FILE,
+  read: { ...FILE, offset: ['start_line', 'startLine', 'from_line'], limit: ['max_lines', 'num_lines', 'line_count'] },
   write: { ...FILE, content: ['contents', 'text', 'file_text', 'data'] },
-  edit: { ...FILE, oldString: ['old_string', 'old_str', 'oldText', 'old_text', 'search'], newString: ['new_string', 'new_str', 'newText', 'new_text', 'replace', 'replacement'], replaceAll: ['replace_all'] },
-  bash: { command: ['cmd', 'script'] },
-  grep: { pattern: ['query', 'regex', 'search'], include: ['glob', 'include_pattern'] },
-  glob: { pattern: ['glob', 'query'] },
+  edit: { ...FILE, oldString: ['old_string', 'old_str', 'oldText', 'old_text', 'search'], newString: ['new_string', 'new_str', 'newText', 'new_text', 'replace', 'replacement'], replaceAll: ['replace_all', 'all'] },
+  bash: { command: ['cmd', 'script'], workdir: ['cwd', 'working_directory', 'dir', 'directory'] },
+  grep: { pattern: ['query', 'regex', 'search'], include: ['glob', 'include_pattern'], path: ['dir', 'directory', 'folder', 'file_path', 'filePath'] },
+  glob: { pattern: ['glob', 'query'], path: ['dir', 'directory', 'folder'] },
+  read_many: { files: ['paths'] },
   webfetch: { url: ['uri', 'link'] },
   apply_patch: { patchText: ['patch', 'input', 'patch_text'] },
 };
 const OPTIONAL = { read: ['offset', 'limit'], bash: ['timeout', 'workdir'], grep: ['path', 'include', 'limit'], glob: ['path', 'limit'], webfetch: ['timeout', 'format'], edit: ['replaceAll'], task: ['task_id'] };
+const NULLISH_STR = /^(?:undefined|null)$/i;
 
 // cesty: uvozovky poslané jako součást cesty (`"src/sort.js"`) a `src\test.js`, ze kterého JSON udělal tabulátor
 const PATHS = { read: ['filePath'], write: ['filePath'], edit: ['filePath'], bash: ['workdir'], grep: ['path'], glob: ['path'] };
@@ -41,13 +43,18 @@ export function respell(p, dir) {
 export function fixArgs(tool, args, dir = '') {
   const done = [];
   if (!args || typeof args !== 'object' || Array.isArray(args)) return done;
+  const nums = new Set(NUM[tool] || []);
   for (const [key, names] of Object.entries(ALIAS[tool] || {})) {
     if (args[key] !== undefined) continue;
-    const from = names.find((n) => typeof args[n] === 'string' || (key === 'replaceAll' && typeof args[n] === 'boolean'));
+    const from = names.find((n) => typeof args[n] === 'string' || (nums.has(key) && typeof args[n] === 'number') || (key === 'replaceAll' && typeof args[n] === 'boolean') || (key === 'files' && Array.isArray(args[n])));
     if (from) { args[key] = args[from]; delete args[from]; done.push(`${from} → ${key}`); }
   }
-  for (const key of OPTIONAL[tool] || []) if (args[key] === null || (args[key] === '' && key !== 'path')) { delete args[key]; done.push(`${key} prázdné`); }
+  for (const key of OPTIONAL[tool] || []) if (args[key] === null || (args[key] === '' && key !== 'path') || (typeof args[key] === 'string' && NULLISH_STR.test(args[key].trim()))) { delete args[key]; done.push(`${key} prázdné`); }
   for (const key of NUM[tool] || []) if (typeof args[key] === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(args[key])) { args[key] = Number(args[key]); done.push(`${key} jako číslo`); }
+  if (tool === 'read') {
+    if (args.offset === 0) { args.offset = 1; done.push('offset 0 → 1'); }
+    if (args.limit === 0) { delete args.limit; done.push('limit 0 prázdné'); }
+  }
   for (const key of BOOL[tool] || []) if (typeof args[key] === 'string' && /^(?:true|false)$/i.test(args[key].trim())) { args[key] = /true/i.test(args[key]); done.push(`${key} jako ano/ne`); }
   for (const key of PATHS[tool] || []) if (typeof args[key] === 'string') { const p = pathBack(args[key].trim().replace(/^(["'`])(.+)\1$/, '$2')); if (p && p !== args[key]) { args[key] = p; done.push(`${key} bez uvozovek`); } const r = respell(args[key], dir); if (r) { args[key] = r; done.push(`${key}: překlep ve složce projektu`); } }
   if (tool === 'task' && typeof args.task_id === 'string' && !args.task_id.startsWith('ses')) { delete args.task_id; done.push('neplatné task_id'); }

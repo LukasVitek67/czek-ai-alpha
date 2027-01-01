@@ -7,7 +7,20 @@ import path from 'node:path';
 
 const DRIVE = /^([A-Za-z]:)\\(?!\\)[^\\]/, REL = /^\.{0,2}[\w.@+-]*(?:\\[\w.@+-]+)+\\?$/, END = /[\s|&;<>()]/;
 const quote = (p) => (/^[\w./:@+~-]+$/.test(p) ? p : `"${p}"`);
-const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+const exists = (p) => { try { return fs.existsSync(p); } catch { return false; } };
+
+/** Nejdelší existující cesta s mezerami od pozice `from` po konec příkazu (třeba `node C:\muj projekt\a.js --flag`). */
+function expandSpacedPath(chunk, base) {
+  if (exists(base)) return null;
+  const rest = /^[^|&;<>()"'\n]*/.exec(chunk)[0].trimEnd();
+  if (rest.length <= base.length) return null;
+  for (let cut = rest.length; cut > base.length; cut = rest.lastIndexOf(' ', cut - 1)) {
+    const cand = rest.slice(0, cut).trimEnd();
+    if (cand.length > base.length && exists(cand)) return cand;
+    if (cut <= 0) break;
+  }
+  return null;
+}
 
 /** Příkaz s opravenými cestami, nebo null, když není co opravit. */
 export function fixWinPaths(command, cwd = process.cwd()) {
@@ -23,10 +36,11 @@ export function fixWinPaths(command, cwd = process.cwd()) {
     let word = c.slice(i, e); const joined = c[e] === '"' || c[e] === "'"; // slovo pokračuje v uvozovkách → nechat
     const eq = /^[\w-]+=/.exec(word)?.[0] || '', w = word.slice(eq.length);
     if (!joined && !w.includes('\\\\') && DRIVE.test(w)) {
-      let full = w; // `cd C:\Dokumenty\muj projekt && …`: cesta s mezerou až po konec příkazu, jen když taková složka je
-      if (/(?:^|[;&|(]\s*)cd\s+$/.test(out) && !isDir(w)) { const rest = /^[^|&;<>()"'\n]*/.exec(c.slice(i, limit))[0].trimEnd(); if (rest.length > w.length && isDir(rest)) { full = rest; e = i + rest.length; } }
+      let full = w; // cesta s mezerou v jakémkoli příkazu (`cd`, `node`, `cat`, `git -C`…), jen když opravdu existuje
+      const wide = expandSpacedPath(c.slice(i + eq.length, limit), w);
+      if (wide) { full = wide; e = i + eq.length + wide.length; }
       word = eq + quote(full.replace(/\\/g, '/')); changed = true;
-    } else if (!joined && REL.test(w) && fs.existsSync(path.resolve(cwd, w.replace(/\\/g, '/')))) { word = eq + quote(w.replace(/\\/g, '/')); changed = true; }
+    } else if (!joined && REL.test(w) && exists(path.resolve(cwd, w.replace(/\\/g, '/')))) { word = eq + quote(w.replace(/\\/g, '/')); changed = true; }
     out += word; i = Math.max(e, i + 1);
   }
   return changed ? out + c.slice(limit) : null;

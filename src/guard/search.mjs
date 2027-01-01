@@ -27,6 +27,18 @@ const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { retu
 // jako vynechání místo toho, aby končil chybou (změřeno test/oc-search-e2e.js: literal = chyba nástroje).
 const JUNK_OPT = /^(undefined|null)$/i;
 const cleanOpt = (v) => (typeof v === 'string' && (JUNK_OPT.test(v.trim()) || !v.trim()) ? undefined : v);
+// Windows zpětná lomítka v globu (`src\*.js`) ripgrep bere jako escape; čárkou oddělené vzory bez složených závorek (`*.ts, *.tsx`) nefungují
+export function normGlob(raw, stripDotSlash = false) {
+  if (typeof raw !== 'string') return raw;
+  let s = raw.trim();
+  s = process.platform === 'win32' || /^[A-Za-z]:\\/.test(s) ? s.replace(/\\/g, '/') : s.replace(/\\(?![*?[\]{}\\])/g, '/');
+  if (stripDotSlash) s = s.replace(/^\.\/+(?=\S)/, '');
+  if (s.includes(',') && !/[{}]/.test(s)) {
+    const parts = s.split(',').map((x) => x.trim()).filter(Boolean);
+    if (parts.length > 1) s = `{${parts.join(',')}}`;
+  }
+  return s;
+}
 
 // rg.exe z PATH, jinak ten, který si stáhne OpenCode do své bin složky. POZOR: na Windows ji OpenCode dává do
 // CACHE (XDG_CACHE_HOME, běžně ~/.cache/opencode/bin/rg.exe), ne do data složky. Dřív se hledalo jen v
@@ -199,7 +211,8 @@ export async function searchTools(ctx) {
     async execute(args, toolCtx) {
       const dir = path.resolve(baseOf(toolCtx), cleanOpt(args.path) || '.');
       if (!isDir(dir)) throw new Error(`glob path must be a directory: ${dir}`);
-      const rgArgs = ['--no-config', '--files', '--no-messages', `--glob=${args.pattern}`, '--glob=!**/.git/**', ...exclusions(dir, args.pattern), '.'];
+      const pattern = normGlob(args.pattern, true);
+      const rgArgs = ['--no-config', '--files', '--no-messages', `--glob=${pattern}`, '--glob=!**/.git/**', ...exclusions(dir, pattern), '.'];
       const out = [];
       let more = false;
       const res = await runRg(rg, rgArgs, dir, toolCtx?.abort, (line) => {
@@ -235,15 +248,16 @@ export async function searchTools(ctx) {
     },
     async execute(args, toolCtx) {
       if (!args.pattern) throw new Error('pattern is required');
-      const include = cleanOpt(args.include);
+      const rawInclude = cleanOpt(args.include), include = rawInclude ? normGlob(rawInclude, false) : undefined;
       const p = path.resolve(baseOf(toolCtx), cleanOpt(args.path) || '.');
       let cwd = p;
       let target = '.';
       if (isFile(p)) { cwd = path.dirname(p); target = path.basename(p); }
       if (target !== '.' && SECRET_FILE.test(target)) return `${target}: ${SECRET_NOTE}`;
       const secrets = new Set();
-      const rgArgs = ['--no-config', '--json', '--hidden', '--no-messages', ...(include ? [`--glob=${include}`] : []),
-        '--glob=!**/.git/**', ...exclusions(cwd, include), '--', args.pattern, target];
+      const rgArgs = ['--no-config', '--json', '--hidden', '--no-messages',
+        ...(target === '.' ? ['--max-filesize=4M', ...(include ? [`--glob=${include}`] : []), '--glob=!**/.git/**', ...exclusions(cwd, include)] : []),
+        '--', args.pattern, target];
       const files = new Map(); // soubor → řádky výsledků (v pořadí prvního výskytu)
       let count = 0;
       let more = false;
@@ -257,7 +271,13 @@ export async function searchTools(ctx) {
         if (SECRET_FILE.test(base)) { secrets.add(base); return true; } // obsah .env se k modelu nesmí dostat
         const file = path.resolve(cwd, d.path.text);
         let text = (d.lines.text ?? '').replace(/\r?\n$/, '');
-        if (text.length > 2000) text = text.slice(0, 2000) + '...';
+        if (text.length > 2000) {
+          const hit = d.submatches?.[0]?.start ?? 0;
+          if (hit > 1600) {
+            const from = Math.max(0, hit - 400);
+            text = (from ? '...' : '') + text.slice(from, from + 2000) + (from + 2000 < text.length ? '...' : '');
+          } else text = text.slice(0, 2000) + '...';
+        }
         if (!files.has(file)) files.set(file, []);
         files.get(file).push(`  Line ${d.line_number}: ${text}`);
         count++;

@@ -23,6 +23,16 @@ try {
   assert.match(await grep.execute({ pattern: 'JENOM' }, ctx), /^No files found\n\n\(\.env: secrets file/);
   assert.equal(await grep.execute({ pattern: 'KLIC', path: '.env' }, ctx), '.env: secrets file – use the read tool, the user decides');
   assert.match(await grep.execute({ pattern: 'KLIC', path: '.env.example' }, ctx), /Found 1 matches/);
+  // Windows lomítka a ./ v globu, čárkový include bez {}, explicitní soubor + include a dlouhý řádek vystředěný na nález
+  w('src/b.ts', 'export const TWO = 2;\n');
+  w('src/min.js', 'x'.repeat(2600) + 'TARGET_MARKER_99' + 'y'.repeat(2600) + '\n');
+  assert.ok((await glob.execute({ pattern: 'src\\*.js' }, ctx)).includes('a.js'), 'glob s Windows lomítkem');
+  assert.ok((await glob.execute({ pattern: './src/*.ts' }, ctx)).includes('b.ts'), 'glob s úvodním ./');
+  const multi = await grep.execute({ pattern: 'KLIC|TWO', include: '*.js, *.ts' }, ctx);
+  assert.ok(multi.includes('a.js') && multi.includes('b.ts'), 'include s čárkou bez závorek: ' + multi);
+  assert.match(await grep.execute({ pattern: 'KLIC', path: 'src/a.js', include: 'src/**/*.js' }, ctx), /Found 1 matches/, 'explicitní soubor neshodí include');
+  const longHit = await grep.execute({ pattern: 'TARGET_MARKER_99' }, ctx);
+  assert.ok(longHit.includes('TARGET_MARKER_99'), 'nález na dlouhém řádku zůstane ve výřezu: ' + longHit.slice(0, 120));
   for (const [toolID, tool, keep] of [['grep', grep, [/Dependency and build folders/, /ONLY when the user asks/]], ['glob', glob, [/Dependency and build folders/]]]) {
     const o = { description: tool.description }; toolDescHook({ toolID }, o);
     assert.ok(o.description.length < tool.description.length, toolID + ' zkrácen'); for (const re of keep) assert.match(o.description, re);

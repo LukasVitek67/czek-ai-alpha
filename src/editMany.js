@@ -11,6 +11,18 @@ const { StringDecoder } = require('string_decoder');
 const { looseJson, pathBack } = require('./guard/loosejson.cjs'); // cesty se zpětným lomítkem, které JSON nezná
 
 const NAME = 'edit_many', MAX_EDITS = 40;
+const REPAIR_TOOLS = /^(?:read|write|read_many|glob|grep|bash)$/;
+const PATH_KEYS = ['filePath', 'file_path', 'filepath', 'path', 'workdir'];
+function repairArgs(raw) {
+  try { JSON.parse(raw); return raw; } catch { /* opravit jen neplatný JSON */ }
+  const j = looseJson(raw);
+  if (!j || typeof j !== 'object' || Array.isArray(j)) return raw;
+  const fixed = { ...j };
+  for (const k of PATH_KEYS) if (typeof fixed[k] === 'string') fixed[k] = pathBack(fixed[k]);
+  for (const k of ['files', 'paths']) if (Array.isArray(fixed[k])) fixed[k] = fixed[k].map((v) => (typeof v === 'string' ? pathBack(v) : v));
+  return JSON.stringify(fixed);
+}
+const isValidJson = (s) => { if (typeof s !== 'string' || !s.trim()) return false; try { JSON.parse(s); return true; } catch { return false; } };
 const SKIP = /claude|codex|gpt-[45](?!.*oss)|(?:^|[/_-])o[34](?:-|$)/i; // tyhle modely posílají víc volání v jednom kroku samy
 const TOOL = { type: 'function', function: { name: NAME,
   description: [
@@ -59,10 +71,10 @@ function toCalls(raw) {
   for (let k = 0; k < 2 && typeof j === 'string'; k++) j = looseJson(j) ?? whole(j);
   let list = Array.isArray(j) ? j : j?.edits ?? j?.changes ?? (j?.filePath || j?.file_path ? [j] : []);
   if (typeof list === 'string') list = looseJson(list) ?? whole(list);
-  const out = [], pathOf = (e) => pathBack(e?.filePath ?? e?.file_path ?? e?.path ?? e?.file), common = pathOf(j); // soubor jednou nahoře = tvar nástroje MultiEdit
+  const out = [], pathOf = (e) => pathBack(e?.filePath ?? e?.file_path ?? e?.filepath ?? e?.path ?? e?.file ?? e?.filename ?? e?.file_name), common = pathOf(j); // soubor jednou nahoře = tvar nástroje MultiEdit
   for (const e of (Array.isArray(list) ? list : [list]).slice(0, MAX_EDITS)) {
     const filePath = pathOf(e) ?? common; if (typeof filePath !== 'string' || !filePath) continue;
-    const oldString = e.oldString ?? e.old_string, newString = e.newString ?? e.new_string, content = e.content;
+    const oldString = e.oldString ?? e.old_string ?? e.old_str ?? e.oldText ?? e.old_text, newString = e.newString ?? e.new_string ?? e.new_str ?? e.newText ?? e.new_text ?? e.replace ?? e.replacement, content = e.content ?? e.contents ?? e.text ?? e.file_text;
     if (typeof content === 'string' && !oldString) out.push({ name: 'write', args: { filePath, content } });
     else if (typeof oldString === 'string' && typeof newString === 'string') out.push({ name: 'edit', args: { filePath, oldString, newString, ...(e.replaceAll ?? e.replace_all ? { replaceAll: true } : {}) } });
   }
@@ -76,10 +88,10 @@ class Expander {
   /** Rozepíše dokončené volání edit_many na jednotlivá. První si nechá id i další pole původního volání (podpis Gemini). */
   close() {
     const o = this.open; this.open = null; if (!o) return [];
-    // „edit“ s polem edits: model si nástroje popletl (skutečný běh 25. 12.); obyčejný edit projde beze změny
+    // „edit“ s polem edits: model si nástroje popletl (skutečný běh 25. 12.); obyčejný edit i ostatní nástroje projdou s opravou JSON
+    if (o.repair) return [{ ...o.first, index: this.next++, function: { ...o.first.function, arguments: repairArgs(o.args) } }];
     if (o.plain) { const j = looseJson(o.args); if (!j || typeof j !== 'object' || j.oldString != null || !j.edits) {
-      let args = o.args; try { JSON.parse(args); } catch { if (j && typeof j === 'object') args = JSON.stringify({ ...j, ...(typeof j.filePath === 'string' ? { filePath: pathBack(j.filePath) } : {}) }); } // `src\library.js` bez zdvojeného lomítka
-      return [{ ...o.first, index: this.next++, function: { ...o.first.function, arguments: args } }];
+      return [{ ...o.first, index: this.next++, function: { ...o.first.function, arguments: repairArgs(o.args) } }];
     } }
     const calls = toCalls(o.args), id = String(o.first.id || `call_${Date.now().toString(36)}`);
     this.onExpand(calls.length);
@@ -100,6 +112,7 @@ class Expander {
       if (this.open?.i === i && !(tc.id && this.open.first.id && tc.id !== this.open.first.id)) { this.open.args += tc.function?.arguments || ''; changed = true; for (const [k, v] of Object.entries(tc)) if (!/^(?:index|id|type|function)$/.test(k)) this.open.first[k] = v; continue; }
       if (this.open) { out.push(...this.close()); changed = true; } // začalo další volání → předchozí je celé
       if (nameOf(tc) === NAME || nameOf(tc) === 'edit') { this.open = { i, first: { ...tc }, args: tc.function.arguments || '', plain: nameOf(tc) === 'edit' }; this.index.set(i, -1); changed = true; continue; }
+      if (REPAIR_TOOLS.test(nameOf(tc) || '') && !isValidJson(tc.function?.arguments)) { this.open = { i, first: { ...tc }, args: tc.function?.arguments || '', repair: true }; this.index.set(i, -1); changed = true; continue; }
       if (nameOf(tc) || !this.index.has(i)) this.index.set(i, this.next++);
       const to = this.index.get(i); if (to !== i) changed = true; out.push({ ...tc, index: to });
     }

@@ -23,4 +23,13 @@ const run = (name, args) => { const x = new Expander(), out = x.feed(ev(name, ar
 assert.deepEqual(run('edit', JSON.stringify({ edits: inner })).map(([n, a]) => [n, a.filePath]), [['edit', 'src\\index.js'], ['edit', 'src\\text\\new.js']]);
 assert.deepEqual(run('edit', String.raw`{"filePath":"src\library.js","oldString":"a","newString":"b"}`), [['edit', { filePath: 'src\\library.js', oldString: 'a', newString: 'b' }]], 'jediná úprava s neplatným JSON');
 const good = '{"filePath":"src/a.js","oldString":"a","newString":"b"}'; assert.deepEqual(run('edit', good), [['edit', JSON.parse(good)]]);
+// trailing comma, nezakódovaný konec řádku v řetězci a oprava JSON u read/write/bash/grep/glob/read_many
+assert.deepEqual(looseJson('{"filePath":"src/a.js",}'), { filePath: 'src/a.js' }, 'čárka před }');
+assert.deepEqual(looseJson('["a.js", "b.js",]'), ['a.js', 'b.js'], 'čárka před ]');
+assert.deepEqual(looseJson('{"filePath":"a.js","content":"radek1\nradek2\t!"}'), { filePath: 'a.js', content: 'radek1\nradek2\t!' }, 'řídicí znaky uvnitř řetězce');
+assert.deepEqual(run('read', String.raw`{"filePath":"C:\Users\x\app.js",}`), [['read', { filePath: 'C:\\Users\\x\\app.js' }]], 'read s neplatným JSON');
+assert.deepEqual(run('bash', String.raw`{"command":"npm test","workdir":"C:\Users\x\app",}`), [['bash', { command: 'npm test', workdir: 'C:\\Users\\x\\app' }]], 'bash s workdir lomítky');
+assert.deepEqual(run('grep', String.raw`{"pattern":"foo","path":"C:\Users\x\temp\new"}`), [['grep', { pattern: 'foo', path: 'C:\\Users\\x\\temp\\new' }]], 'grep s path lomítky');
+assert.deepEqual(run('read_many', String.raw`{"files":["src\a.js","src\temp\new.js",],}`), [['read_many', { files: ['src\\a.js', 'src\\temp\\new.js'] }]], 'read_many s lomítky a čárkou');
+{ const x = new Expander(), okEv = ev('read', '{"filePath":"src/a.js"}'); assert.equal(x.feed(okEv), okEv, 'platný read projde bez zpoždění'); }
 console.log('guard-loosejson OK');

@@ -12,6 +12,7 @@ try {
   const p = path.join(d, 'muj projekt');
   assert.equal(fix('cat src\\a.js', p), 'cat src/a.js'); assert.equal(fix('cat src\\neni.js', p), null, 'jen cesta, která existuje');
   const cd = fix(`cd ${p} && cat src/a.js`); assert.ok(cd.startsWith('cd "'), cd); assert.equal(fix(`cd ${d}\\neni tam && ls`), `cd ${(d + '\\neni').replace(/\\/g, '/')} tam && ls`);
-  const sh = 'C:\\Program Files\\Git\\bin\\bash.exe'; if (fs.existsSync(sh)) { const run = (c, cwd) => spawnSync(sh, ['-c', c], { cwd, encoding: 'utf8' }); assert.equal(run(cd).stdout, 'obsah\n'); assert.notEqual(run(`cd ${p} && cat src/a.js`).status, 0, 'bez opravy propadne'); assert.equal(run(fix('cat src\\a.js', p), p).stdout, 'obsah\n'); }
+  const catSpaced = fix(`cat ${path.join(p, 'src', 'a.js')} | head -1`); assert.ok(catSpaced.includes('"') && catSpaced.endsWith('| head -1'), catSpaced);
+  const sh = 'C:\\Program Files\\Git\\bin\\bash.exe'; if (fs.existsSync(sh)) { const run = (c, cwd) => spawnSync(sh, ['-c', c], { cwd, encoding: 'utf8' }); assert.equal(run(cd).stdout, 'obsah\n'); assert.equal(run(catSpaced).stdout, 'obsah\n'); assert.notEqual(run(`cd ${p} && cat src/a.js`).status, 0, 'bez opravy propadne'); assert.equal(run(fix('cat src\\a.js', p), p).stdout, 'obsah\n'); }
 } finally { fs.rmSync(d, { recursive: true, force: true }); }
 console.log('guard-winpath OK');

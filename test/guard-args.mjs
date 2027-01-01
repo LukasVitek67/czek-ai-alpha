@@ -53,4 +53,11 @@ try {
   const x = { command: 'node a.js', workdir: typo('jan.nowak') }; fixArgs('bash', x, proj); assert.strictEqual(x.workdir, proj); if (process.platform === 'win32') assert.strictEqual(respell(typo('jan.nvak', 'a.js').replace(/^([A-Z]):/i, (_, d) => '/' + d.toLowerCase()).replace(/\\/g, '/'), proj), path.join(proj, 'a.js'), 'cesta Git Bash');
   for (const p of [typo('jan.novek', 'a.js'), path.join(root, 'jan.novak', 'kavarny', 'a.js'), path.join(root, 'petr.svoboda', 'kavarna'), 'src/a.js', proj, '']) assert.strictEqual(respell(p, proj), null, 'nechat být: ' + p); fs.rmSync(root, { recursive: true, force: true });
 }
+// další aliasy (cwd, directory, start_line, paths), literal null/undefined a offset 0 → 1
+assert.deepStrictEqual(fix('bash', { command: 'npm test', cwd: 'sub', timeout: 'undefined' }), [{ command: 'npm test', workdir: 'sub' }, 2]);
+assert.deepStrictEqual(fix('grep', { pattern: 'foo', directory: 'src', include: 'null' }), [{ pattern: 'foo', path: 'src' }, 2]);
+assert.deepStrictEqual(fix('glob', { pattern: '*.js', folder: 'src' }), [{ pattern: '*.js', path: 'src' }, 1]);
+assert.deepStrictEqual(fix('read', { filePath: 'a.js', start_line: 0, max_lines: 0 }), [{ filePath: 'a.js', offset: 1 }, 4]);
+assert.deepStrictEqual(fix('read', { filePath: 'a.js', startLine: '25', num_lines: 80 }), [{ filePath: 'a.js', offset: 25, limit: 80 }, 3]);
+assert.deepStrictEqual(fix('read_many', { paths: ['a.js', 'b.js'] }), [{ files: ['a.js', 'b.js'] }, 1]);
 console.log('guard-args OK');

@@ -16,7 +16,7 @@ const MAX_FILE = 1024 * 1024;
 const CHARS = [[/[\u2018\u2019\u201A\u201B]/g, "'"], [/[\u201C\u201D\u201E\u201F]/g, '"'], [/[\u2010-\u2015\u2212]/g, '-'], [/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, ' ']];
 const plain = (s) => CHARS.reduce((a, [re, c]) => a.replace(re, c), s); // znak za znak → pozice sedí
 const lf = (s) => s.replace(/\r\n/g, '\n');
-const noNum = (s) => { const L = s.split('\n'), out = L.map((l) => /^\s*\d+(?:: ?|\t|\| ?)(.*)$/.exec(l)); return L.length && out.every((m, i) => m || (i === L.length - 1 && !L[i])) ? out.map((m) => (m ? m[1] : '')).join('\n') : null; };
+const noNum = (s) => { const L = s.split('\n'), out = L.map((l) => /^\s*\d+(?:: ?|\t|\| ?|→)(.*)$/.exec(l)); return L.length && out.every((m, i) => m || (i === L.length - 1 && !L[i])) ? out.map((m) => (m ? m[1] : '')).join('\n') : null; };
 const count = (h, n) => { let c = 0; for (let i = h.indexOf(n); i >= 0 && c < 2; i = h.indexOf(n, i + 1)) c++; return c; };
 
 /** Levenshteinova vzdálenost; nad `max` vrátí max + 1. */

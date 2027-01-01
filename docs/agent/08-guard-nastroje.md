@@ -113,18 +113,18 @@ Při události `message.part.updated`, kde `part.type === 'tool'` a `state.statu
 
 Vstup: `(tool, args)`. Změny se dělají na místě. Vrací pole popisů (jen pro log).
 
-Pořadí v `fixArgs` (`src/guard/args.mjs:41` «export function fixArgs(tool, args, dir = '') {»):
+Pořadí v `fixArgs` (`src/guard/args.mjs:43` «export function fixArgs(tool, args, dir = '') {»):
 
-1. Argument není objekt nebo je pole → nic (`src/guard/args.mjs:43` «if (!args»).
-2. Aliasy (`ALIAS[tool]`): pokud `args[klíč]` není `undefined`, přeskočí se. Jinak se hledá první jméno z pole, jehož hodnota je řetězec (u `replaceAll` i boolean). Hodnota se přesune na klíč a původní jméno se smaže (`src/guard/args.mjs:44` «for (const [key, names] of Object.entries(ALIAS[to»).
-3. Volitelné (`OPTIONAL[tool]`): hodnota `null`, nebo prázdný řetězec (kromě `path`), se smaže (`src/guard/args.mjs:49` «for (const key of OPTIONAL[tool]»).
-4. Čísla (`NUM[tool]`): řetězec odpovídající `/^\s*\d+(?:\.\d+)?\s*$/` se převede na `Number` (`src/guard/args.mjs:50` «for (const key of NUM[tool]»).
-5. Logické hodnoty (`BOOL[tool]`, jen `edit.replaceAll`): řetězec odpovídající `/^(?:true|false)$/i` (po `trim`) se převede na boolean (`src/guard/args.mjs:51` «for (const key of BOOL[tool]»).
-6. `task.task_id`, pokud je řetězec a nezačíná na `ses`, se smaže (`src/guard/args.mjs:53` «if (tool === 'task' && typeof args.task_id === 'st»).
+1. Argument není objekt nebo je pole → nic (`src/guard/args.mjs:45` «if (!args»).
+2. Aliasy (`ALIAS[tool]`): pokud `args[klíč]` není `undefined`, přeskočí se. Jinak se hledá první jméno z pole, jehož hodnota je řetězec (u `replaceAll` i boolean). Hodnota se přesune na klíč a původní jméno se smaže (`src/guard/args.mjs:47` «for (const [key, names] of Object.entries(ALIAS[to»).
+3. Volitelné (`OPTIONAL[tool]`): hodnota `null`, nebo prázdný řetězec (kromě `path`), se smaže (`src/guard/args.mjs:52` «for (const key of OPTIONAL[tool]»).
+4. Čísla (`NUM[tool]`): řetězec odpovídající `/^\s*\d+(?:\.\d+)?\s*$/` se převede na `Number` (`src/guard/args.mjs:53` «for (const key of NUM[tool]»).
+5. Logické hodnoty (`BOOL[tool]`, jen `edit.replaceAll`): řetězec odpovídající `/^(?:true|false)$/i` (po `trim`) se převede na boolean (`src/guard/args.mjs:58` «for (const key of BOOL[tool]»).
+6. `task.task_id`, pokud je řetězec a nezačíná na `ses`, se smaže (`src/guard/args.mjs:60` «if (tool === 'task' && typeof args.task_id === 'st»).
    Před tím ještě cesty (`PATHS[tool]`): uvozovky poslané jako součást cesty (`"src/sort.js"`) se odstraní a tabulátor nebo nový řádek, který JSON přečetl z `src\test.js`, se vrátí na zpětné lomítko.
 
 Hned po `fixArgs` se u nástroje `bash` na Windows opraví cesty se zpětnými lomítky mimo uvozovky (`winpath.mjs`,
-`src/guard/winpath.mjs:13` «export function fixWinPaths(command, cwd»): bash lomítka spolkne, takže `cd C:\Users\x && npm test` propadne
+`src/guard/winpath.mjs:26` «export function fixWinPaths(command, cwd»): bash lomítka spolkne, takže `cd C:\Users\x && npm test` propadne
 vždycky (Nemotron takhle začínal 7 % příkazů). Mění se jen slovo mimo uvozovky, které začíná písmenem disku, a relativní cesta, která po
 převodu opravdu existuje; u `cd` i cesta s mezerou, když taková složka je. Obsah uvozovek a heredoc zůstává, dvojitá lomítka taky.
 Log `win-path`, vypnutí `CZEK_WINPATH=0`, test `test/guard-winpath.mjs` (ověřuje skutečným Git Bashem).
@@ -551,19 +551,19 @@ czek-guard ran this long-running command in the background so the bash tool does
 
 ### 6.12 search.mjs: glob a grep přes ripgrep
 
-`searchTools(ctx)` (`src/guard/search.mjs:176` «export async function searchTools(ctx) {») vrací `{glob, grep}`, nebo `{}`, když chybí schéma plugin API nebo `rg`. Plugin nástroj stejného jména nahradí vestavěný. Vypnutí: `opts.search === false`. Když nic nasazeno není, loguje se `search-fallback`; při shimu `search-shim`.
+`searchTools(ctx)` (`src/guard/search.mjs:188` «export async function searchTools(ctx) {») vrací `{glob, grep}`, nebo `{}`, když chybí schéma plugin API nebo `rg`. Plugin nástroj stejného jména nahradí vestavěný. Vypnutí: `opts.search === false`. Když nic nasazeno není, loguje se `search-fallback`; při shimu `search-shim`.
 
-`findRg` (`src/guard/search.mjs:35` «export function findRg() {»): `rg.exe`/`rg` v `PATH`, pak `(XDG_DATA_HOME || ~/.local/share)/opencode/bin`, pak `(XDG_CACHE_HOME || ~/.cache)/opencode/bin`.
+`findRg` (`src/guard/search.mjs:47` «export function findRg() {»): `rg.exe`/`rg` v `PATH`, pak `(XDG_DATA_HOME || ~/.local/share)/opencode/bin`, pak `(XDG_CACHE_HOME || ~/.cache)/opencode/bin`.
 
-`loadPluginApi` (`src/guard/search.mjs:161` «export async function loadPluginApi() {»): existuje-li vedle složky pluginu o dvě úrovně výš `node_modules/@opencode-ai/plugin/dist/index.js` i `node_modules/zod/package.json`, importuje soubor nejvýš 3× (`?retry=1`, `?retry=2`) a po každém neúspěchu čeká 1500 ms. Jinak vrátí ihned shim: `tool` je identita a `schema.string/number/boolean/array/object/enum/union` vytváří prosté JSON Schema objekty s `describe` a `optional`. OpenCode u takových polí označí všechna jako `required` (`oc:packages/opencode/src/tool/registry.ts:370` «required: Object.keys(properties),»); pole se značkou `optionalField` z toho vyjme hook `tool.definition` (`src/guard/tooldesc.mjs:132` «const js = output.jsonSchema;»). Funkce výsledek neukládá; `index.mjs` ji volá samostatně před registrací každé skupiny nástrojů.
+`loadPluginApi` (`src/guard/search.mjs:173` «export async function loadPluginApi() {»): existuje-li vedle složky pluginu o dvě úrovně výš `node_modules/@opencode-ai/plugin/dist/index.js` i `node_modules/zod/package.json`, importuje soubor nejvýš 3× (`?retry=1`, `?retry=2`) a po každém neúspěchu čeká 1500 ms. Jinak vrátí ihned shim: `tool` je identita a `schema.string/number/boolean/array/object/enum/union` vytváří prosté JSON Schema objekty s `describe` a `optional`. OpenCode u takových polí označí všechna jako `required` (`oc:packages/opencode/src/tool/registry.ts:370` «required: Object.keys(properties),»); pole se značkou `optionalField` z toho vyjme hook `tool.definition` (`src/guard/tooldesc.mjs:132` «const js = output.jsonSchema;»). Funkce výsledek neukládá; `index.mjs` ji volá samostatně před registrací každé skupiny nástrojů.
 
-**Vynechané složky** `exclusions(dir, ...texts)` (`src/guard/search.mjs:66` «export function exclusions(dir, ...texts) {»), každá jako `--glob=!**/N/**`: (rozhoduje zadaná cesta, glob a `include`; hledaný obsah u grep ne, takže `event.target` prohledávání `target/` nezapne)
+**Vynechané složky** `exclusions(dir, ...texts)` (`src/guard/search.mjs:78` «export function exclusions(dir, ...texts) {»), každá jako `--glob=!**/N/**`: (rozhoduje zadaná cesta, glob a `include`; hledaný obsah u grep ne, takže `event.target` prohledávání `target/` nezapne)
 - běžný kořen: `node_modules, target, .venv, venv, __pycache__, .next, .nuxt, .turbo, .gradle`, kromě těch, které jsou segmentem cesty `dir` nebo podřetězcem vzoru (u grep i `include`);
 - velký kořen: všechny uvedené a navíc `.cargo, .rustup, .cache, vendor, Library, AppData, dist, build, out`, bez výjimek.
 
-`isHugeRoot` (`src/guard/search.mjs:52` «export function isHugeRoot(dir) {»): `/^[A-Za-z]:[\\/]*$/`, kořen systému souborů, domovská složka (bez ohledu na velikost písmen) nebo segment `.cargo, .rustup, appdata, .cache`.
+`isHugeRoot` (`src/guard/search.mjs:64` «export function isHugeRoot(dir) {»): `/^[A-Za-z]:[\\/]*$/`, kořen systému souborů, domovská složka (bez ohledu na velikost písmen) nebo segment `.cargo, .rustup, appdata, .cache`.
 
-**Běh** `runRg` (`src/guard/search.mjs:83` «function runRg(rg, args, cwd, abort, onLine»): `spawn` s `windowsHide`, čte po řádcích; po 15 000 ms (velký kořen 8 000 ms) `child.kill()`; `abort` z kontextu nástroje → chyba `aborted`; stderr se drží do 4000 znaků. Poznámka na konci výstupu: u velkého kořene vždy `\n\n(Searched a very large root; dependency/cache folders were skipped and the search was time-limited. Narrow the path to your project for complete results.)`, jinak při vypršení `\n\n(Search time limit reached; results are partial. Narrow the path or pattern.)`.
+**Běh** `runRg` (`src/guard/search.mjs:95` «function runRg(rg, args, cwd, abort, onLine»): `spawn` s `windowsHide`, čte po řádcích; po 15 000 ms (velký kořen 8 000 ms) `child.kill()`; `abort` z kontextu nástroje → chyba `aborted`; stderr se drží do 4000 znaků. Poznámka na konci výstupu: u velkého kořene vždy `\n\n(Searched a very large root; dependency/cache folders were skipped and the search was time-limited. Narrow the path to your project for complete results.)`, jinak při vypršení `\n\n(Search time limit reached; results are partial. Narrow the path or pattern.)`.
 
 Volitelné `path` a `include`: řetězec `undefined`/`null` (bez ohledu na velikost, po `trim`) nebo prázdný se bere jako vynechaný (`src/guard/search.mjs:29` «const cleanOpt = (v) =>»). Základní složka je `toolCtx.directory`, `ctx.directory`, `process.cwd()`.
 
@@ -581,7 +581,7 @@ Volitelné `path` a `include`: řetězec `undefined`/`null` (bez ohledu na velik
 ```
 Argumenty: `pattern` (`Glob pattern to match files against`), `path` volitelné (`The directory to search in. If not specified, the current working directory will be used. IMPORTANT: Omit this field to use the default directory. DO NOT enter "undefined" or "null" - simply omit it for the default behavior. Must be a valid directory path if provided.`). Není-li `path` složka: chyba `glob path must be a directory: DIR`. Příkaz: `rg --no-config --files --glob=PATTERN --glob=!**/.git/** <vynechané> .`. Výstup jsou absolutní cesty po řádcích, nejvýš 100; při dalších `\n\n(Results are truncated: showing first 100 results. Consider using a more specific path or pattern.)`; bez výsledku `No files found`. Návratový kód `rg` se nekontroluje.
 
-**grep.** Popis má 894 znaků; první řádek `- Fast content search tool that works with any codebase size`, poslední je `NOTE` (`src/guard/search.mjs:221` «'- Fast content search tool that works»). Argumenty: `pattern` (`The regex pattern to search for in file contents`), `path` (`The directory to search in. Defaults to the current working directory.`), `include` (`File pattern to include in the search (e.g. "*.js"). Set ONLY when the user asks for specific file types; otherwise omit it or use "*" for all files.`). Bez `pattern` chyba `pattern is required`. Je-li `path` soubor, `cwd` je jeho složka a cíl jeho jméno. Příkaz: `rg --no-config --json --hidden --no-messages [--glob=INCLUDE] --glob=!**/.git/** <vynechané> -- PATTERN CÍL`. Berou se události `match`, nejvýš 100. Výstup: `Found N matches` (+ ` (more matches available)`), pro každý soubor prázdný řádek, `ABS_CESTA:` a řádky `  Line N: TEXT` (nad 2000 znaků uříznuto + `...`); po uříznutí `\n\n(Results truncated. Consider using a more specific path or pattern.)`. Bez nálezu `No files found`; byl-li proces nezastavený a kód není 0, 1 ani 2, chyba `ripgrep failed with code N`. Chybný vzor nebo glob (kód 2 a hláška na stderr, žádný nález) vrátí chybu `Invalid search pattern or include – ripgrep: …` s radou, jak znaky ošetřit, ne `No files found`. Řádky ze souborů `.env*` (mimo `.env.example|sample|template`) se do výsledku nedostanou, jen poznámka `secrets file – use the read tool, the user decides`.
+**grep.** Popis má 894 znaků; první řádek `- Fast content search tool that works with any codebase size`, poslední je `NOTE` (`src/guard/search.mjs:234` «'- Fast content search tool that works»). Argumenty: `pattern` (`The regex pattern to search for in file contents`), `path` (`The directory to search in. Defaults to the current working directory.`), `include` (`File pattern to include in the search (e.g. "*.js"). Set ONLY when the user asks for specific file types; otherwise omit it or use "*" for all files.`). Bez `pattern` chyba `pattern is required`. Je-li `path` soubor, `cwd` je jeho složka a cíl jeho jméno. Příkaz: `rg --no-config --json --hidden --no-messages [--glob=INCLUDE] --glob=!**/.git/** <vynechané> -- PATTERN CÍL`. Berou se události `match`, nejvýš 100. Výstup: `Found N matches` (+ ` (more matches available)`), pro každý soubor prázdný řádek, `ABS_CESTA:` a řádky `  Line N: TEXT` (nad 2000 znaků uříznuto + `...`); po uříznutí `\n\n(Results truncated. Consider using a more specific path or pattern.)`. Bez nálezu `No files found`; byl-li proces nezastavený a kód není 0, 1 ani 2, chyba `ripgrep failed with code N`. Chybný vzor nebo glob (kód 2 a hláška na stderr, žádný nález) vrátí chybu `Invalid search pattern or include – ripgrep: …` s radou, jak znaky ošetřit, ne `No files found`. Řádky ze souborů `.env*` (mimo `.env.example|sample|template`) se do výsledku nedostanou, jen poznámka `secrets file – use the read tool, the user decides`.
 
 ### 6.13 autocheck.mjs: kompilátor po editu
 
@@ -724,8 +724,8 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | `LIMIT` (search) | 100 | výsledky | nejvýš výsledků glob a grep | `src/guard/search.mjs:15` «const LIMIT = 100;» |
 | `TIME_BUDGET_MS` | 15000 | ms | strop běžného hledání | `src/guard/search.mjs:16` «const TIME_BUDGET_MS = 15000;» |
 | `HUGE_BUDGET_MS` | 8000 | ms | strop velkého kořene | `src/guard/search.mjs:17` «const HUGE_BUDGET_MS = 8000;» |
-| text grep | 2000 | znaky | zkrácení řádku nálezu | `src/guard/search.mjs:260` «if (text.length > 2000) text = text.slice(0, 2000)» |
-| pokusy importu | 3 / 1500 | počet / ms | `loadPluginApi` | `src/guard/search.mjs:166` «for (let i = 0; i < 3; i++) {» |
+| text grep | 2000 | znaky | zkrácení řádku nálezu kolem pozice shody | `src/guard/search.mjs:274` «if (text.length > 2000) {» |
+| pokusy importu | 3 / 1500 | počet / ms | `loadPluginApi` | `src/guard/search.mjs:178` «for (let i = 0; i < 3; i++) {» |
 | `DETAIL_MAX_ERRORS` | 8 | chyby | nad to se plné hlášky nedávají | `src/guard/autocheck.mjs:147` «const DETAIL_MAX_ERRORS = 8;» |
 | `DETAIL_BLOCKS` | 3 | bloky | kolik plných hlášek | `src/guard/autocheck.mjs:148` «const DETAIL_BLOCKS = 3;» |
 | `DETAIL_LINES` | 90 | řádky | strop plných hlášek | `src/guard/autocheck.mjs:149` «const DETAIL_LINES = 90;» |

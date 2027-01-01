@@ -43,6 +43,11 @@
   layout(); paint(); new ResizeObserver(() => { layout(); }).observe(graf); document.fonts?.ready.then(layout);
   const seen = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { seen.disconnect(); send(); } }, { threshold: .45 }); seen.observe(graf);
 
+  // body grafu běhů: přístupný okamžitý popisek i na klávesnici a telefonu
+  for (const d of document.querySelectorAll('.beh[title]')) {
+    const tip = d.getAttribute('title'); d.dataset.tip = tip; d.setAttribute('aria-label', tip); d.setAttribute('role', 'img'); d.tabIndex = 0; d.removeAttribute('title');
+  }
+
   // nejnovější vydání z GitHubu; když neodpoví, zůstane verze, se kterou byla stránka sestavená
   fetch('https://api.github.com/repos/LukasVitek67/czek-ai-alpha/releases/latest').then((r) => (r.ok ? r.json() : null)).then((r) => {
     const f = (end) => r?.assets?.find((a) => a.name.endsWith(end)), s = f('-setup.exe'), p = f('-portable.exe'); if (!s) return;

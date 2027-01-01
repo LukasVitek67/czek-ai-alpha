@@ -32,5 +32,9 @@ Zdroj `web/modely.json`. Čísla jsou splněné testy, čas a kroky; `*` = vypr�
 | Nemotron 3.5 Super VL | bugfix | 8/8, 165 s, 7 | 8/8, 152 s, 7 |
 | Nemotron 3.5 Super VL | feature | 15/15, 123 s, 6 | 15/15, 124 s, 7 |
 | Nemotron 3.5 Super VL | repo | 28/29, 302 s, 26 | 29/29, 123 s, 14 |
+| Nemotron 3 Ultra | program | 6/6, 99 s, 14 | 6/6, 73 s, 10 |
+| Nemotron 3 Ultra | bugfix | 8/8, 108 s, 14 | 8/8, 53 s, 11 |
+| Nemotron 3 Ultra | feature | 15/15, 159 s, 20 | 15/15, 109 s, 14 |
+| Nemotron 3 Ultra | repo | 29/29, 338 s, 42 | 29/29, 113 s, 20 |
 
-Vyřazené dvojice: Qwen4 `feature` (první pokus), služba 287 s mlčela u obou. Codestral přes bezplatný Mistral nešel dokončit, limit vracel 429 na skoro každý dotaz.
+Nepočítá se: Qwen4 `feature`, první pokus (služba 287 s mlčela u obou) a dva běhy přerušené v 6:22 kvůli opravě brány (přetížená služba vracela 529).

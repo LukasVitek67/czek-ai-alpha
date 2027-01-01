@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.160, 2027-01-01 18:55.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.160, 2027-01-01 19:15.
 
-**253 funkcí:** ok 188, omezeně 8, chyba 2, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**255 funkcí:** ok 191, omezeně 8, chyba 1, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -12,8 +12,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A2 | Úvodní okno a stažení OpenCode při prvním startu | ok | 2/2 testů | 2027-01-01 18:13 |
 | A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2027-01-01 18:47 |
 | A4 | „Začít hned“: psát ještě během instalace a prvního startu OmniRoute | ok | 1/1 testů | 2027-01-01 07:49 |
-| A5 | Instalace Gitu, Node.js a OmniRoute na pozadí | chyba | 1/2 testů; neprošlo: installer-tools | 2027-01-01 18:28 |
-| A6 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2027-01-01 18:13 |
+| A5 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2027-01-01 18:59 |
+| A6 | Nástroj ripgrep pro hledání v projektu | ok | 2/2 testů | 2027-01-01 19:10 |
 | A7 | Najití a oprava OpenCode, čistý profil | ok | 4/4 testů | 2027-01-01 18:13 |
 | A8 | Server OpenCode: spuštění, vlastnictví, ukončení | ok | 8/8 testů | 2027-01-01 18:13 |
 | A9 | Rychlý start okna bez čekání na modely | chyba | 3/4 testů; neprošlo: app-fast-start | 2027-01-01 18:13 |
@@ -53,11 +53,11 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B23 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2027-01-01 18:14 |
 | B24 | Čeština a angličtina | ok | 2/2 testů | 2027-01-01 18:14 |
 | B25 | Nabídka appky, zvětšení, celá obrazovka | ok | 1/1 testů | 2027-01-01 18:50 |
-| B26 | Vrácení a obnovení změn | ok | 3/3 testů | 2027-01-01 18:14 |
+| B26 | Vrácení a obnovení změn | ok | 3/3 testů | 2027-01-01 19:10 |
 | B27 | Webové studio: zadání webu a šablony | ok | 4/4 testů | 2027-01-01 18:14 |
 | B28 | Starší okno se seznamem relací a vlastním agentem | ok | 6/6 testů | 2027-01-01 18:14 |
 | B29 | Rychlé přepnutí chatu a příkazy (Ctrl+K, Ctrl+Tab, připnuté chaty, stav napříč složkami) | ok | 3/3 testů | 2027-01-01 18:47 |
-| B30 | Postup práce: seznam úkolů nad polem zprávy (vlastní seznam Claude Code, Codexu a Antigravity, u ostatních modelů parametry plan a step) | ok | 5/5 testů | 2027-01-01 18:45 |
+| B30 | Postup práce: seznam úkolů nad polem zprávy (vlastní seznam Claude Code, Codexu a Antigravity, u ostatních modelů parametry plan a step) | ok | 5/5 testů | 2027-01-01 19:10 |
 | B31 | Kontroly modelů a klíčů na pozadí jen při práci s modely zdarma | ok | 2/2 testů | 2027-01-01 18:52 |
 | B32 | Nové modely předplatného načíst, až v okně nikdo není | ok | 2/2 testů | 2027-01-01 18:14 |
 | B33 | Čeština okna OpenCode: opravené texty místo strojového překladu | ok | 2/2 testů | 2027-01-01 18:45 |
@@ -222,7 +222,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H22 | Shrnutí dlouhého chatu bez modelu | ok | 3/3 testů | 2027-01-01 18:28 |
 | H23 | Vidění: obrázek popíše model, který ho umí | ok | 4/4 testů | 2027-01-01 18:29 |
 | H24 | Lokální AI: výběr modelu podle počítače, stažení, motor, brána, Ollama a LM Studio | ok | 2/2 testů | 2027-01-01 18:48 |
-| H25 | Místní chat: nic neodchází ven, stručné pokyny pro malý model | ok | 2/2 testů | 2027-01-01 18:29 |
+| H25 | Místní chat: nic neodchází ven, stručné pokyny pro malý model | ok | 2/2 testů | 2027-01-01 19:10 |
 | H26 | Strata: místní model s nástroji | ok | 2/2 testů | 2027-01-01 18:29 |
 | H27 | Místní Qwen: ověření hardwaru a zkouška | ok | 1/1 testů | 2027-01-01 18:29 |
 
@@ -230,73 +230,75 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| I1 | Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai | ok | 6/6 testů | 2027-01-01 18:29 |
-| I2 | glob a grep: rychlé hledání | ok | 3/3 testů | 2027-01-01 18:29 |
-| I3 | read se seznamem: víc souborů a částí jedním voláním | ok | 3/3 testů | 2027-01-01 18:29 |
-| I4 | Příkaz, kterému vypršel čas: výpis se neztratí, hledání po složkách má limit 40 s | ok | 2/2 testů | 2027-01-01 18:29 |
-| I5 | Pořadí v jednom kroku: příkaz a čtení počkají na úpravy poslané před nimi | ok | 2/2 testů | 2027-01-01 18:29 |
-| I6 | Selhaný příkaz ukáže řádky kódu, na které chyba míří; po třetím stejném pádu upozornění | ok | 2/2 testů | 2027-01-01 18:29 |
-| I7 | „Testy neměň“: existující testy model nepřepíše, ani příkazem | ok | 2/2 testů | 2027-01-01 18:29 |
-| I8 | Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu | ok | 1/1 testů | 2027-01-01 18:29 |
-| I9 | bash: servery a appky na pozadí | ok | 2/2 testů | 2027-01-01 18:29 |
-| I10 | Náhledový server: ne na cizí port, ne do sítě, konec s appkou | ok | 1/1 testů | 2027-01-01 18:30 |
-| I11 | Pracovní soubory agenta mimo změny v Gitu | ok | 1/1 testů | 2027-01-01 18:29 |
-| I12 | look: agent vidí okno appky | ok | 1/1 testů | 2027-01-01 18:30 |
-| I13 | photos: volné fotky | ok | 1/1 testů | 2027-01-01 18:30 |
-| I14 | site_start: základ webu | ok | 2/2 testů | 2027-01-01 18:30 |
-| I15 | game_start: základ hry | ok | 1/1 testů | 2027-01-01 18:21 |
-| I16 | clone_site: kopie cizího webu | ok | 2/2 testů | 2027-01-01 18:21 |
+| I1 | Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai | ok | 6/6 testů | 2027-01-01 19:12 |
+| I2 | glob a grep: rychlé hledání | ok | 3/3 testů | 2027-01-01 19:10 |
+| I3 | read se seznamem: víc souborů a částí jedním voláním | ok | 3/3 testů | 2027-01-01 19:10 |
+| I4 | Příkaz, kterému vypršel čas: výpis se neztratí, hledání po složkách má limit 40 s | ok | 2/2 testů | 2027-01-01 19:10 |
+| I5 | Pořadí v jednom kroku: příkaz a čtení počkají na úpravy poslané před nimi | ok | 2/2 testů | 2027-01-01 19:13 |
+| I6 | Selhaný příkaz ukáže řádky kódu, na které chyba míří; po třetím stejném pádu upozornění | ok | 2/2 testů | 2027-01-01 19:13 |
+| I7 | „Testy neměň“: existující testy model nepřepíše, ani příkazem | ok | 2/2 testů | 2027-01-01 19:13 |
+| I8 | Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu | ok | 1/1 testů | 2027-01-01 19:10 |
+| I9 | bash: servery a appky na pozadí | ok | 2/2 testů | 2027-01-01 19:10 |
+| I10 | Náhledový server: ne na cizí port, ne do sítě, konec s appkou | ok | 1/1 testů | 2027-01-01 19:10 |
+| I11 | Pracovní soubory agenta mimo změny v Gitu | ok | 1/1 testů | 2027-01-01 19:10 |
+| I12 | look: agent vidí okno appky | ok | 1/1 testů | 2027-01-01 19:10 |
+| I13 | photos: volné fotky | ok | 1/1 testů | 2027-01-01 19:10 |
+| I14 | site_start: základ webu | ok | 2/2 testů | 2027-01-01 19:10 |
+| I15 | game_start: základ hry | ok | 1/1 testů | 2027-01-01 19:10 |
+| I16 | clone_site: kopie cizího webu | ok | 2/2 testů | 2027-01-01 19:10 |
 | I17 | css_find, css_inspect, css_conditions | ok | 3/3 testů | 2027-01-01 18:21 |
-| I18 | browser: prohlížeč agenta | ok | 7/7 testů | 2027-01-01 18:21 |
+| I18 | browser: prohlížeč agenta | ok | 7/7 testů | 2027-01-01 19:09 |
 | I19 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2027-01-01 18:21 |
-| I20 | browser app: okna desktopových appek | ok | 3/3 testů | 2027-01-01 18:21 |
+| I20 | browser app: okna desktopových appek | ok | 3/3 testů | 2027-01-01 19:09 |
 | I21 | Náhled webu pro telefon, tablet a počítač, otočení a výběr prvku do zprávy | ok | 2/2 testů | 2027-01-01 18:20 |
 | I22 | design: plátno FigCraft | ok | 9/9 testů | 2027-01-01 18:20 |
 | I23 | MCP servery přes mcp_search a mcp_execute | ok | 2/2 testů | 2027-01-01 18:19 |
 | I24 | Framer: přihlášení a stavba podle šablony | ok | 2/2 testů | 2027-01-01 18:19 |
 | I25 | agent-browser (příkazová řádka) | ok | 1/1 testů | 2027-01-01 18:19 |
 | I26 | REA: zpětná analýza programů | ok | 1/1 testů | 2027-01-01 18:18 |
-| I27 | Jak příkaz dopadl: kód konce a doba běhu u výpisu | ok | 2/2 testů | 2027-01-01 18:18 |
-| I28 | Znaky, které model nerozezná: pevná mezera, pomlčka místo minusu, BOM | ok | 1/1 testů | 2027-01-01 18:18 |
+| I27 | Jak příkaz dopadl: kód konce a doba běhu u výpisu | ok | 2/2 testů | 2027-01-01 19:13 |
+| I28 | Znaky, které model nerozezná: pevná mezera, pomlčka místo minusu, BOM | ok | 1/1 testů | 2027-01-01 19:10 |
+| I29 | Výstup programu se porovná s ukázkou z dokumentu | ok | 2/2 testů | 2027-01-01 19:15 |
+| I30 | Syntaxe souboru hned po úpravě: JavaScript, TypeScript, JSON, Python | ok | 2/2 testů | 2027-01-01 19:13 |
 
 ## J. Kontroly a pojistky agenta
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| J1 | Hotový web se sám otevře a proklikne | ok | 4/4 testů | 2027-01-01 18:28 |
-| J2 | Kontrola po úpravě: překlad a chyby hned | ok | 2/2 testů | 2027-01-01 18:16 |
-| J3 | Na konci porovnání se zadáním a s testy | ok | 9/9 testů | 2027-01-01 18:16 |
-| J4 | Smyčky: opakování téhož se zastaví | ok | 10/10 testů | 2027-01-01 18:16 |
-| J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2027-01-01 18:16 |
-| J6 | Zástupný kód místo práce | ok | 1/1 testů | 2027-01-01 18:16 |
-| J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2027-01-01 18:16 |
-| J8 | Oprava špatných parametrů a nepovedených úprav | ok | 7/7 testů | 2027-01-01 18:16 |
-| J9 | Zápis naslepo přes cizí soubor | ok | 1/1 testů | 2027-01-01 18:16 |
-| J10 | Ochrana před velkým mazáním | ok | 1/1 testů | 2027-01-01 18:16 |
-| J11 | Ochrana před ukončením všech programů | ok | 1/1 testů | 2027-01-01 18:16 |
-| J12 | Zbytečná otázka „mám začít?“ | ok | 1/1 testů | 2027-01-01 18:16 |
-| J13 | Model ví od začátku, jaké soubory v projektu jsou | ok | 2/2 testů | 2027-01-01 18:16 |
-| J14 | Přání, které má platit celý chat, a stížnosti | ok | 2/2 testů | 2027-01-01 18:15 |
-| J15 | Zkrácení dlouhých výstupů a menší dotaz | ok | 7/7 testů | 2027-01-01 18:15 |
-| J16 | Správný rok v patičce webu | ok | 1/1 testů | 2027-01-01 18:15 |
+| J1 | Hotový web se sám otevře a proklikne | ok | 4/4 testů | 2027-01-01 19:12 |
+| J2 | Kontrola po úpravě: překlad a chyby hned | ok | 2/2 testů | 2027-01-01 19:12 |
+| J3 | Na konci porovnání se zadáním a s testy | ok | 9/9 testů | 2027-01-01 19:15 |
+| J4 | Smyčky: opakování téhož se zastaví | ok | 10/10 testů | 2027-01-01 19:12 |
+| J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2027-01-01 19:10 |
+| J6 | Zástupný kód místo práce | ok | 1/1 testů | 2027-01-01 19:10 |
+| J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2027-01-01 19:10 |
+| J8 | Oprava špatných parametrů a nepovedených úprav | ok | 7/7 testů | 2027-01-01 19:10 |
+| J9 | Zápis naslepo přes cizí soubor | ok | 1/1 testů | 2027-01-01 19:09 |
+| J10 | Ochrana před velkým mazáním | ok | 1/1 testů | 2027-01-01 19:10 |
+| J11 | Ochrana před ukončením všech programů | ok | 1/1 testů | 2027-01-01 19:10 |
+| J12 | Zbytečná otázka „mám začít?“ | ok | 1/1 testů | 2027-01-01 19:09 |
+| J13 | Model ví od začátku, jaké soubory v projektu jsou | ok | 2/2 testů | 2027-01-01 19:13 |
+| J14 | Přání, které má platit celý chat, a stížnosti | ok | 2/2 testů | 2027-01-01 19:10 |
+| J15 | Zkrácení dlouhých výstupů a menší dotaz | ok | 7/7 testů | 2027-01-01 19:10 |
+| J16 | Správný rok v patičce webu | ok | 1/1 testů | 2027-01-01 19:09 |
 | J17 | Vzájemná kontrola druhým agentem | ok | 1/1 testů | 2027-01-01 07:24 |
-| J18 | Napsaný a nikdy nespuštěný program se vrátí ke spuštění | ok | 2/2 testů | 2027-01-01 18:15 |
-| J19 | Výsledek ze zadání agent po sobě neuklidí | ok | 2/2 testů | 2027-01-01 18:15 |
+| J18 | Napsaný a nikdy nespuštěný program se vrátí ke spuštění | ok | 2/2 testů | 2027-01-01 19:15 |
+| J19 | Výsledek ze zadání agent po sobě neuklidí | ok | 2/2 testů | 2027-01-01 19:15 |
 
 ## K. Postupy, dovednosti a příkazy
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| K1 | Postup Web design (web-design) | ok | 3/3 testů; 11/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K2 | Postup Návrh na plátně (ui-design) | ok | 3/3 testů; 8/9 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K3 | Postup Webová aplikace (web-app) | ok | 3/3 testů; 12/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K4 | Postup Backend a API (backend) | ok | 3/3 testů; 6/6 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K5 | Postup Oprava chyby (bugfix) | ok | 3/3 testů; 5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K6 | Postup Hra a 3D (game-3d) | ok | 3/3 testů; 7/7 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K7 | Postup Školní projekt (school) | ok | 3/3 testů; 4/4 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K8 | Postup Úklid a zrychlení (refactor) | ok | 3/3 testů; 5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K9 | Postup Zpětná analýza (architecture) | ok | 3/3 testů; 3/3 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 18:15 |
-| K10 | Postup Podle zadání (general) | ok | 3/3 testů; bez pevného plánu, postup se vybírá podle zprávy (auto-workflow) | 2027-01-01 18:15 |
+| K1 | Postup Web design (web-design) | ok | 3/3 testů; 11/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K2 | Postup Návrh na plátně (ui-design) | ok | 3/3 testů; 8/9 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K3 | Postup Webová aplikace (web-app) | ok | 3/3 testů; 12/12 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K4 | Postup Backend a API (backend) | ok | 3/3 testů; 6/6 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K5 | Postup Oprava chyby (bugfix) | ok | 3/3 testů; 5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K6 | Postup Hra a 3D (game-3d) | ok | 3/3 testů; 7/7 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K7 | Postup Školní projekt (school) | ok | 3/3 testů; 4/4 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K8 | Postup Úklid a zrychlení (refactor) | ok | 3/3 testů; 5/5 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K9 | Postup Zpětná analýza (architecture) | ok | 3/3 testů; 3/3 dovedností v zadání, příkaz, zápis a 3 nástroje CSS prošly na skutečném OpenCode | 2027-01-01 19:10 |
+| K10 | Postup Podle zadání (general) | ok | 3/3 testů; bez pevného plánu, postup se vybírá podle zprávy (auto-workflow) | 2027-01-01 19:10 |
 | K11 | Výběr postupu v okně, vlastní postup | ok | 1/1 testů | 2027-01-01 08:08 |
 | K12 | Postup podle zprávy se zvolí sám | ok | 1/1 testů | 2027-01-01 18:15 |
 | K13 | Pravidla učitele (jen soukromá verze, veřejná je skrývá) | ok | 2/2 testů | 2027-01-01 08:08 |

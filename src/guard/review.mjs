@@ -28,7 +28,7 @@ export const onlyTests = (text) => { const t = String(text || '').trim(); return
 
 /** gaveUp = model po 7 marných úpravách téže chyby dostal pokyn přestat a přiznal to: nic dalšího se neposílá. */
 /** Má se po skončení práce poslat kontrola? ask = stav zadání z index.mjs (action, wrote, calls, writes, reviewed). */
-export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || ask.unrun?.length || ask.spec || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
+export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || ask.unrun?.length || ask.spec || ask.example || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
 // po kontrole ještě něco změnil a testy pořád neprocházejí → jednou znovu
 const stillFails = (ask) => (ask.test?.state === 'fail' || ask.unproven) && !ask.again && (ask.writes?.size || 0) > ask.reviewed.writes;
 
@@ -76,7 +76,7 @@ export function projectRules(dir, max = 1600) {
   return null;
 }
 
-export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [] } = {}) {
+export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [], example = '', fits = '' } = {}) {
   const t = String(request).trim(), clip = t.length > 2400 ? `${t.slice(0, 1700)}\n…\n${t.slice(-600)}` : t;
   return [
     // agent skončil, i když poslední skutečný běh testů neprošel (25. 12. 2026: „všechny testy prošly“ při 9 z 15)
@@ -87,11 +87,12 @@ export function reviewText({ request = '', files = [], texts = {}, see = '', tes
     `"""\n${clip}\n"""`,
     ...Object.entries(texts).map(([f, x]) => `The requirements, the whole ${f} as it is now (no need to read it again; if the request is about one part of it, only that part counts):\n"""\n${x}\n"""`),
     files.length && !Object.keys(texts).length ? `The requirements are in ${files.join(', ')}: read ${files.length > 1 ? 'them' : 'it'} again now.` : '',
+    example ? `The last output of your program is still not right: ${example}` : '',
     gaps.length ? `These exact names from the document are nowhere in the project's code (tests and comments do not count), so something is missing or named differently:\n${gapLines(gaps)}` : '',
     rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : '',
     '1. Go through every single requirement, also limits, exact texts and names, formats, edge cases and "do not" rules. For each one find the code or the output that proves it. Something you only assume is not done.',
     '2. Do what is missing or wrong. Leave alone what already works: no refactoring, no extra features. Look at your own changes too: put back anything nobody asked for (renamed labels or columns, other formats of values, restyled parts).',
-    see ? `3. ${see}` : test?.state === 'ok' ? `3. \`${test.what}\` already passed after your last change${test.n ? ` (${test.n} tests)` : ''}: do not run it again unless you change something now.` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result: no empty, null or NaN values, no missing or extra rows, totals that match the input.',
+    see ? `3. ${see}` : test?.state === 'ok' ? `3. \`${test.what}\` already passed after your last change${test.n ? ` (${test.n} tests)` : ''}: do not run it again unless you change something now.` : fits && !example ? `3. \`${fits}\` already ran after your last change and its output has the names and types of the example in the requirements: do not run it again unless you change something now. Look at the values in that output instead: nothing empty, null or NaN, no missing or extra rows, totals that match the input.` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result: no empty, null or NaN values, no missing or extra rows, totals that match the input.',
     `Then finish with the message for the user: what is done, how you checked it, and plainly what is not done or not checked. ${finalForm(t)} If all of this is already proven by output you saw after your last change, change nothing and just write that message.`,
   ].filter(Boolean).join('\n');
 }

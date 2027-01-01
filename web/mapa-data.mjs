@@ -129,6 +129,8 @@ rea | I26 | Zpětná analýza | Reverse engineering | Rozbor cizího programu do
 agentbrowser | I25 | agent-browser | agent-browser | Prohlížeč z příkazové řádky pro testy. | A command-line browser for tests. |
 kodkonce | I27@0.15.160 | Jak příkaz dopadl | How a command ended | Model vidí kód chyby a dobu běhu, tichý pád nevypadá jako úspěch. | The model sees the error code and the duration, a silent crash does not look like success. | ramce
 znaky | I28@0.15.160 | Neviditelné znaky | Invisible characters | Řekne modelu o pevných mezerách a pomlčkách, které ve výpisu nepozná. | Tells the model about no-break spaces and dashes it cannot see in the output. | nastrojezaklad
+ukazka | I29@0.15.161 | Výstup podle ukázky | Output matches the example | Názvy a typy ve výstupu programu porovná s ukázkou v zadání. | Compares names and types in a program's output with the example in the request. | ramce
+syntaxe | I30@0.15.161 | Syntaxe hned | Syntax at once | Chybu v JavaScriptu, TypeScriptu, JSON a Pythonu ukáže rovnou u úpravy. | Shows an error in JavaScript, TypeScript, JSON and Python right at the edit. | ramce
 - devnastroje | – | Chyby z konzole ručně | Console errors by hand | Agent si konzoli a síť přečte sám. | The agent reads the console and the network by itself. | devtools,webcheck
 - navrhy | – | Nástroj na návrhy | A design tool | Na rychlý návrh stačí místo samostatné appky, třeba Figmy. | Enough for a quick design instead of a separate app such as Figma. | platno
 - stavitel | – | Generátor webů | A website generator | Web vznikne u tebe ve složce jako obyčejné soubory. | The website is made in your folder as plain files. | studio,sitestart,webcheck

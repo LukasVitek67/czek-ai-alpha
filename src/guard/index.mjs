@@ -4,6 +4,8 @@ import { SlowBuilds } from './slowbuild.mjs';
 import { Plans, planSchema, hidden } from './plan.mjs';
 import { outcome } from './outcome.mjs';
 import { Lookalike, shownFiles } from './lookalike.mjs';
+import { Example } from './example.mjs';
+import { Syntax } from './syntax.mjs';
 import { wroteFile, ranCommand, editsCode, unrun } from './unrun.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
 import { StepOrder } from './order.mjs';
@@ -374,7 +376,7 @@ export const CzekGuard = async (ctx, options) => {
     if (ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
     if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const text = reviewText({ request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    const text = reviewText({ request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
     glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ask.unrun?.length ? ', nespuštěno: ' + ask.unrun.join(', ') : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
@@ -497,7 +499,7 @@ export const CzekGuard = async (ctx, options) => {
   const keepTests = new KeepTests(); // „testy neměň“
   const fileLists = new Map(); // sessionID → soubory projektu na začátku chatu (filelist.mjs)
   const results = new Results(); // co agent vytvořil a zadání jmenuje, to po sobě neuklidí
-  const odd = process.env.CZEK_LOOKALIKE === '0' ? null : new Lookalike(); // znaky, které model ve výpisu nerozezná
+  const example = new Example(), syntax = new Syntax(), odd = process.env.CZEK_LOOKALIKE === '0' ? null : new Lookalike(); // znaky, které model ve výpisu nerozezná
   const codeFrames = new Frames(), lastEdited = new Map(), editCount = new Map(); // řádky, na které ukazuje chyba; počet úprav v chatu
   const order = new StepOrder(); // příkaz počká na úpravy ze stejného kroku
   // seznam souborů bere přímo read (readlist.mjs); zvláštní read_many je pak navíc
@@ -1084,6 +1086,7 @@ export const CzekGuard = async (ctx, options) => {
         // stav překladu relace pro pokračování po „stop“ (jen celý výsledek kontroly, ne věta „checked together“)
         if (currentTurn) broken.record(input.sessionID, checked, compilerTurn);
         if (rep) note = appendGuardNote(note, rep);
+        else { const bad = await syntax.note(input.sessionID, abs); if (bad) { note = appendGuardNote(note, bad); glog('syntax', `relace ${input.sessionID}: ${abs}: ${bad}`, { session: input.sessionID, file: abs }); } }
       }
       if (desk) {
         const sid = input.sessionID;
@@ -1143,6 +1146,10 @@ export const CzekGuard = async (ctx, options) => {
       if (odd && (input.tool === 'read' || (input.tool === 'bash' && !(Number(output.metadata?.exit) > 0)))) {
         const from = path.resolve(ctx?.directory || process.cwd(), args?.workdir || '.'), files = input.tool === 'read' ? [args?.filePath, ...(before?.readMore || []).map((x) => x.filePath || x.path || x.file)] : shownFiles(args?.command);
         for (const f of files.filter(Boolean)) { const n = odd.note(input.sessionID, path.resolve(from, String(f).replace(/^\/([a-z])\//i, process.platform === 'win32' ? '$1:/' : '/$1/'))); if (n) { note = appendGuardNote(note, n); glog('lookalike', `relace ${input.sessionID}: ${n}`, { session: input.sessionID, file: f }); } }
+      }
+      if (input.tool === 'bash' && !bg && rawOut) { // výstup proti ukázce JSON ze zadání (example.mjs)
+        const request = webTurn.get(input.sessionID)?.text || userSaid.get(input.sessionID), ask = askOf.get(input.sessionID), diff = request ? example.check({ request, dir: ctx?.directory, files: specFiles(request, ctx?.directory), command: args?.command, output: rawOut, exit: output.metadata?.exit }) : undefined;
+        if (diff !== undefined && ask) { ask.example = diff; ask.fits = diff ? null : { what: String(args?.command || '').trim().slice(0, 160), edits: editCount.get(input.sessionID) || 0 }; } else if (ask && editsCode(args?.command)) ask.fits = null; const n = diff && example.once(input.sessionID, diff); if (n) { note = appendGuardNote(note, n); glog('example', `relace ${input.sessionID}: ${diff}`, { session: input.sessionID, command: args?.command }); }
       }
       if (input.tool === 'todowrite') plans?.own(input.sessionID); const askPlan = plans?.ask(input.sessionID); if (askPlan) note = appendGuardNote(note, askPlan);
       if (before?.backup) note = appendGuardNote(note, `The previous version was saved as ${before.backup}. Tell the user that the old file was replaced and where the copy is.`);

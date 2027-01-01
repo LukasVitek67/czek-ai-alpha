@@ -162,6 +162,8 @@ export const OBLASTI = [
     // nové řádky vždy na konec oblasti: na pořadí (I27, J18…) odkazuje mapa na webu (web/mapa-data.mjs)
     ['Jak příkaz dopadl: kód konce a doba běhu u výpisu', 'guard/outcome.mjs', 'guard-outcome oc-order'],
     ['Znaky, které model nerozezná: pevná mezera, pomlčka místo minusu, BOM', 'guard/lookalike.mjs', 'guard-lookalike'],
+    ['Výstup programu se porovná s ukázkou z dokumentu', 'guard/example.mjs', 'guard-example oc-review'],
+    ['Syntaxe souboru hned po úpravě: JavaScript, TypeScript, JSON, Python', 'guard/syntax.mjs', 'guard-syntax oc-order'],
   ]],
   ['J', 'Kontroly a pojistky agenta', [
     ['Hotový web se sám otevře a proklikne', 'guard/webcheck.mjs guard/cdp.mjs guard/render-check.mjs', 'guard-webcheck guard-webcheck-server oc-webcheck guard-fixes'],

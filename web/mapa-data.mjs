@@ -1,6 +1,6 @@
 // Obsah mapy (web/mapa.mjs). Každý řádek je jeden uzel a je skutečný: funkce má kód z docs/FUNKCE.md, z něj se berou zdrojáky a testy.
 //   # oblast | česky | anglicky | věta česky | věta anglicky | na které oblasti navazuje
-//   uzel | kód funkce | česky | anglicky | věta česky | věta anglicky | na které uzly navazuje
+//   uzel | kód funkce (kód@verze = na webu až od vydání téhle verze) | česky | anglicky | věta česky | věta anglicky | na které uzly navazuje
 //   + uzel | adresa   = cizí projekt, který je uvnitř nebo ze kterého vychází postup
 //   - uzel | –        = co v běžné práci nahradí; v názvu druh nástroje, příklad až ve větě
 // Poskytovatelé (src/providers.js) a dovednosti (skills/catalog.json) se doplní samy.
@@ -100,8 +100,8 @@ mazani | J10 | Ochrana před mazáním | Deletion guard | Smazání domovské sl
 zabiti | J11 | Cizí programy | Other programs | Agent neukončí všechna okna prohlížeče ani tvůj Node. | The agent does not end all browser windows or your Node. |
 pomalybuild | I8 | Pomalé sestavení | Slow builds | Po druhém dlouhém buildu poradí rychlejší kontrolu. | After the second long build it suggests a faster check. | autocheck
 timeout | I4 | Výpis po vypršení času | Output after a time-out | Co příkaz stihl napsat, se neztratí. | Whatever the command managed to print is not lost. |
-nespusteno | J18 | Nic bez vyzkoušení | Nothing untested | Nový program, který model nikdy nespustil, se vrátí ke spuštění. | A new program the model never ran goes back to be run. | testrun
-neuklidi | J19 | Výsledek zůstane | The result stays | Agent po sobě nesmaže soubor, který sis vyžádal. | The agent does not clean up the file you asked for. | mazani
+nespusteno | J18@0.15.160 | Nic bez vyzkoušení | Nothing untested | Nový program, který model nikdy nespustil, se vrátí ke spuštění. | A new program the model never ran goes back to be run. | testrun
+neuklidi | J19@0.15.160 | Výsledek zůstane | The result stays | Agent po sobě nesmaže soubor, který sis vyžádal. | The agent does not clean up the file you asked for. | mazani
 
 # nastroje | Nástroje agenta | Agent tools | Čím agent opravdu pracuje. | What the agent really works with. | projekt
 nastrojezaklad | I1 | Čtení, zápis, příkazy | Read, write, commands | Základ z OpenCode s lepšími popisy a hláškami. | The OpenCode basics with better descriptions and messages. | paramfix
@@ -127,8 +127,8 @@ framer | I24 | Framer | Framer | Přihlášení a stavba podle šablony. | Sign-
 studio | B27 | Webové studio | Web studio | Zadání webu složíš z pár voleb a šablony. | Put the brief for a website together from a few choices and a template. | sitestart,framer
 rea | I26 | Zpětná analýza | Reverse engineering | Rozbor cizího programu do architektury a datových toků. | Breaks a program down into architecture and data flows. |
 agentbrowser | I25 | agent-browser | agent-browser | Prohlížeč z příkazové řádky pro testy. | A command-line browser for tests. |
-kodkonce | I27 | Jak příkaz dopadl | How a command ended | Model vidí kód chyby a dobu běhu, tichý pád nevypadá jako úspěch. | The model sees the error code and the duration, a silent crash does not look like success. | ramce
-znaky | I28 | Neviditelné znaky | Invisible characters | Řekne modelu o pevných mezerách a pomlčkách, které ve výpisu nepozná. | Tells the model about no-break spaces and dashes it cannot see in the output. | nastrojezaklad
+kodkonce | I27@0.15.160 | Jak příkaz dopadl | How a command ended | Model vidí kód chyby a dobu běhu, tichý pád nevypadá jako úspěch. | The model sees the error code and the duration, a silent crash does not look like success. | ramce
+znaky | I28@0.15.160 | Neviditelné znaky | Invisible characters | Řekne modelu o pevných mezerách a pomlčkách, které ve výpisu nepozná. | Tells the model about no-break spaces and dashes it cannot see in the output. | nastrojezaklad
 - devnastroje | – | Chyby z konzole ručně | Console errors by hand | Agent si konzoli a síť přečte sám. | The agent reads the console and the network by itself. | devtools,webcheck
 - navrhy | – | Nástroj na návrhy | A design tool | Na rychlý návrh stačí místo samostatné appky, třeba Figmy. | Enough for a quick design instead of a separate app such as Figma. | platno
 - stavitel | – | Generátor webů | A website generator | Web vznikne u tebe ve složce jako obyčejné soubory. | The website is made in your folder as plain files. | studio,sitestart,webcheck

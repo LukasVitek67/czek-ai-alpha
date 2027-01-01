@@ -5,6 +5,7 @@ import rows from './mapa-data.mjs'; import { OBLASTI, POMOCNE } from '../tools/f
 const require = createRequire(import.meta.url), root = path.join(import.meta.dirname, '..'), words = (s) => String(s || '').split(/\s+/).filter(Boolean);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
+const version = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'release.json'), 'utf8')).version, older = (a, b) => a.localeCompare(b, 'en', { numeric: true }) < 0;
 function load() {
   const fun = new Map(OBLASTI.flatMap(([a, , list]) => list.map(([, src, tests], i) => [a + (i + 1), { src: words(src).map((f) => 'src/' + f), tests: words(tests) }])));
   const testFile = new Map(fs.readdirSync(path.join(root, 'test')).map((f) => [f.replace(/\.[cm]?js$/, ''), f]));
@@ -12,6 +13,7 @@ function load() {
   for (const r of rows.trim().split(/\r?\n/).filter(Boolean)) {
     const p = r.split(/\s*\|\s*/), kind = p[0][0], id = p[0].replace(/^[#+-]\s*/, ''), to = (i) => words((p[i] || '').replace(/,/g, ' '));
     if (kind === '#') { hub = { id, t: [p[1], p[2]], d: [p[3], p[4]], to: to(5) }; hubs.push(hub); continue; }
+    const [code, since] = p[1].split('@'); if (kind !== '+' && kind !== '-' && since && older(version, since)) continue; p[1] = kind === '+' ? p[1] : code;
     const n = { id, hub: hub.id, k: kind === '+' ? 'obsahuje' : kind === '-' ? 'nahrazuje' : 'umi', t: [p[2], p[3]], d: [p[4], p[5]], to: to(6) };
     if (n.k === 'obsahuje') n.url = p[1]; if (n.k === 'umi') { const f = fun.get(p[1]); if (!f) throw new Error(`mapa: ${id} má neznámý kód ${p[1]}`); n.src = f.src; n.tests = f.tests.filter((x) => testFile.has(x)).map((x) => testFile.get(x)); }
     nodes.push(n);

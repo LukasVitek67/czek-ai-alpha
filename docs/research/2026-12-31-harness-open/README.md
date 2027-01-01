@@ -50,6 +50,14 @@ node web/harness.mjs <složka> DeepSeek,Nemotron,MiMo      # → web/harness.jso
 | Local model | OpenCode a Codex (`--oss`) najdou běžící Ollamu nebo LM Studio, Pi, DeepSeek Harness a Qwen Code přes adresu serveru v nastavení, T3 Code přes agenta |
 | Prohlížeč u chatu | OpenCode Desktop „built-in browser“, aplikace Codexu (learn.chatgpt.com/codex/browser), T3 Code `docs/user/browser.md`; Qwen Code ovládá cizí Chrome přes rozšíření, DeepSeek Harness má jen balík pro připojení |
 | Běží na | stránky ke stažení a dokumentace každého programu |
+| Závod modelů (každý krok víc modelům, platí první dobrá odpověď) | v dokumentaci ani zdrojácích ostatních nic takového není. Řádek se dřív jmenoval „víc modelů naráz“ a to bylo nepřesné, viz další |
+| Jedno zadání víc modelům | T3 Code `docs/user/thread-sidebar.md` („Same prompt, multiple models“, každý ve vlastním worktree), Qwen Code `features/arena.md` (Agent Arena, „experimental“); OpenCode, Codex, Pi a DeepSeek Harness v dokumentaci nic |
+| Kontrola po úpravě kódu | OpenCode `tool/edit.ts` připojí diagnostiku LSP, `lsp.mdx`: „LSP is disabled by default“; Qwen Code `features/lsp.md`: diagnostika po nastavení `.lsp.json`; DeepSeek Harness `packages/lsp`: jen navigace v kódu; Codex a Oppi nic |
+| Stažení local modelu | czek-ai `src/localAi`; u ostatních v dokumentaci jen připojení k běžícímu serveru |
+| Podagenti, režim plánu | Codex learn.chatgpt.com/codex/agent-configuration/subagents a `/plan`; T3 Code `subagents.md`, `permission-modes.md`; Pi README: „skips features like sub-agents and plan mode“; DeepSeek Harness `packages/subagent`, `packages/plan`; Qwen Code `sub-agents.md`, `/plan`; OpenCode `agents.mdx` |
+| Opakované úlohy | Codex learn.chatgpt.com/docs/automations (v aplikaci), T3 Code `workflows.md`, DeepSeek Harness `packages/schedule`, Qwen Code `scheduled-tasks.md` („gone when you exit“); OpenCode a Pi v dokumentaci nic |
+| Worktree | OpenCode `src/worktree`, Codex a Qwen Code příkaz `/worktree`, resp. `worktree.md`, T3 Code „each thread can work in its own worktree“, DeepSeek Harness `packages/experimental/client-ui-worktree` |
+| Kde se ovládá, licence | README a soubor LICENSE každého projektu |
 | co máme od koho | `THIRD-PARTY-NOTICES.md` |
 
 ## Co tím doložené není

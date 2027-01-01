@@ -61,4 +61,6 @@ Nepočítá se: Qwen4 `feature`, první pokus (služba 287 s mlčela u obou) a d
 
 **Prohra v druhém kole:** Nemotron 3 Ultra, `program`, 3 ze 6 proti 6 ze 6. Program po prvním spuštění vypsal špatný výsledek a model s ním skončil; závěrečná kontrola se nespustila, protože šlo o jediný zápis. Co přesně vypsal, zápis neuchoval. Od té doby se kontrola pošle vždy, když zadání odkazuje na dokument (`specNamed` v `src/guard/review.mjs`). Čísla v tabulce jsou z verze bez této opravy a opakované pokusy po ní se do nich nepočítají.
 
+**Slabší model, `program`:** Nemotron 3.5 Lightning měl v obou kolech 5/6 proti 6/6. Pět dalších běhů s verzí 0.15.160 a celým přepisem: 6, 6, 5, 6 a 6 ze 6. Ztracený test byl v přepisu vidět: dokument chce ve výstupu klíč `kategorie`, program vypsal `kategori` a kontrola si toho nevšimla ani na třetí pohled (v závěrečné zprávě model napsal správný název, který program nevypisoval). Skryté testy, které neprošly, teď `test/bench-real/repo.mjs` zapisuje (`spadlo`).
+
 **Cena opravy:** 6 dvojic starého a nového czek-ai (`program`, Qwen4 35B a Nemotron 3.5 Super VL po třech), všech 12 běhů 6/6. Kontrola trvala 9 až 15 s, jeden krok navíc a nic nezměnila. Dřív přišla ve 2 ze 6 běhů, teď v 6 ze 6.

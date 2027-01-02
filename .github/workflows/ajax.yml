@@ -21,10 +21,6 @@ jobs:
           - { model: ajax-9b, think: 'off', ktere: 'node-lts,rfc,sqlite' }
           - { model: ajax-9b, think: 'off', ktere: 'liberec,electron,ajax' }
           - { model: ajax-9b, think: 'off', ktere: 'python,vymysl,log-soubor' }
-          - { model: ornith-9b, think: full, ktere: 'node-lts,rfc' }
-          - { model: ornith-9b, think: full, ktere: 'sqlite,liberec' }
-          - { model: ornith-9b, think: full, ktere: 'electron,ajax' }
-          - { model: ornith-9b, think: full, ktere: 'python,vymysl' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

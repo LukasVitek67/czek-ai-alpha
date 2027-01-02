@@ -81,6 +81,8 @@ async function main() {
     await say('co víš po zastavení?'); assert.match(texts((await all()).at(-1)), /^Vím: jen svoje/);
     // 5b) program u kroku neřekne, že skončil, a chce svolení k dalšímu: chat nesmí zůstat stát (živě 31. 12. 2026: 10 hodin)
     { off = replier('once'); const t = Date.now(); await say('ztracený konec'); off(); const m = (await all()).filter((x) => x.info.role === 'assistant').slice(-3).flatMap((x) => x.parts); assert.match(texts((await all()).at(-1)), /Pokračoval jsem/); assert.ok(m.filter((x) => x.type === 'tool').every((x) => x.state.status === 'completed')); assert.ok(Date.now() - t < 12000, 'čekání ' + (Date.now() - t)); }
+    // 5c) příkaz, který maže mimo projekt: dotaz „složka mimo projekt“, ne obyčejný příkaz (ten bývá povolený), a zamítnutí platí
+    { const n = perms.length; off = replier('reject'); await say('sáhni ven').catch(() => {}); off(); const p = perms.slice(n); assert.deepStrictEqual(p.map((x) => x.permission), ['external_directory']); assert.match(p[0].patterns[0], /czek-neexistuje\/\*$/); await until(async () => !Object.keys(await J('/session/status')).length, 'klid po zamítnutí ven'); }
     // 6) limit plánu lidsky, chat žije dál
     await say('limit'); assert.match(texts((await all()).at(-1)), /narazil na limit/); 
     // 7) po restartu appky pokračuje stejná konverzace; ztracená začne znovu s celým rozhovorem

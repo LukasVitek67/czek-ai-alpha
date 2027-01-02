@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 10:40.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 11:07.
 
 **264 funkcí:** ok 201, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -308,7 +308,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | K11 | Výběr postupu v okně, vlastní postup | ok | 1/1 testů | 2027-01-01 23:40 |
 | K12 | Postup podle zprávy se zvolí sám | ok | 1/1 testů | 2027-01-02 10:19 |
 | K13 | Pravidla učitele (jen soukromá verze, veřejná je skrývá) | ok | 2/2 testů | 2027-01-01 23:40 |
-| K14 | Dovednosti přibalené k appce (skills) | ok | 4/4 testů | 2027-01-02 10:20 |
+| K14 | Dovednosti přibalené k appce (skills) | ok | 4/4 testů | 2027-01-02 11:07 |
 | K15 | Dovednosti stahované na pozadí | ok | 1/1 testů | 2027-01-02 10:20 |
 | K16 | Stručný styl (caveman) a pracovní postup (czek-method) | ok | 2/2 testů | 2027-01-01 07:22 |
 | K17 | /ralph, /ralph-stop: pracuj do hotova | ok | 1/1 testů | 2027-01-02 09:58 |

@@ -59,7 +59,7 @@ Konfigurační složka: `OPENCODE_CONFIG_DIR`, jinak `$XDG_CONFIG_HOME/opencode`
 | `<CONFIG>/plugins/czek-guard/` | `installGuard` (`src/opencode.js:579` «function installGuard() {») | czek-guard (sekce 5.2) | při každém zápisu, jen když se bajty liší |
 | `<CONFIG>/plugins/czek-guard/teacher.json`, `presets.json`, `preset-extras.json`, `codemode.json` | `writeTeacherState`, `applyPresets`, `writeExtrasState`, `applyCodeMode` | stav pro guard | při každém zápisu; `teacher.json` a `preset-extras.json` navíc hned po přepnutí v okně (`src/main.js:2786` «opencode.writeTeacherState», `src/main.js:2815` «opencode.writeExtrasState») |
 | `<CONFIG>/plugins/czek-guard/output-rules.json` | IPC `presets:rules` | pravidla výstupu po agentech (nejvýš 4000 znaků na klíč) | jen při uložení v okně (`src/main.js:2861` «output-rules.json») |
-| `<CONFIG>/skills/` | `skills.sync` (`src/skills.js:126` «function sync({ bundleDir, targetDir, version: appVersion, e») | nainstalované skills (sekce 8) | při startu a po stažení |
+| `<CONFIG>/skills/` | `skills.sync` (`src/skills.js:135` «function sync({ bundleDir, targetDir, version: appVersion, e») | nainstalované skills (sekce 8) | při startu a po stažení |
 | `<DATA>/auth.json` | `writeOmniAuth` (`src/opencode.js:246` «function writeOmniAuth(baseURL, apiKey) {») | klíč a adresa OmniRoute pod ids `opencode-omniroute` a `omniroute` | jen při změně |
 | `<DATA>/plugins/omniroute-<id>.json` | `clearOmniPluginCache` (`src/opencode.js:200` «function clearOmniPluginCache() {») | disková cache katalogu pluginu | smaže se při `freshModels` |
 
@@ -391,15 +391,15 @@ Příkazy `/ralph`, `/unlazy`, režimy a kit učitele nejsou agenti. Jsou to ša
 
 ### 8.2 Sync do složky skills
 
-`skills.sync({ bundleDir, targetDir, version, extra })` (`src/skills.js:126` «function sync({ bundleDir, targetDir, version: appVersion, e»), `version` je verze appky, u stažených `remote:<ref>`. Volá se při startu (`src/main.js:4623` «syncSkills(); // před startem serveru OpenCode»), při IPC `opencode:open`, z okna skills a po stažení. Pro každý skill:
+`skills.sync({ bundleDir, targetDir, version, extra })` (`src/skills.js:135` «function sync({ bundleDir, targetDir, version: appVersion, e»), `version` je verze appky, u stažených `remote:<ref>`. Volá se při startu (`src/main.js:4623` «syncSkills(); // před startem serveru OpenCode»), při IPC `opencode:open`, z okna skills a po stažení. Pro každý skill:
 
-1. Pokud `~/.claude/skills/<name>/SKILL.md` existuje (`CLAUDE_SKILLS`, přepsatelné `ZDARMA_CLAUDE_SKILLS`, `src/skills.js:11` «const CLAUDE_SKILLS = () => process.env.ZDARMA_CLAUDE_SKILLS»), zapíše status `claude`. Naše kopie se smaže, když existuje (`src/skills.js:136-139` «if (hasSkill(CLAUDE_SKILLS(), name)) {»).
-2. Pokud cíl existuje bez značky `.zdarma-skill.json`, zapíše status `user` a nepřepíše (`src/skills.js:141` «if (fs.existsSync(dst) && !mark) { out.push({ name, status:»).
+1. Pokud `~/.claude/skills/<name>/SKILL.md` existuje (`CLAUDE_SKILLS`, přepsatelné `ZDARMA_CLAUDE_SKILLS`, `src/skills.js:11` «const CLAUDE_SKILLS = () => process.env.ZDARMA_CLAUDE_SKILLS»), zapíše status `claude`. Naše kopie se smaže, když existuje (`src/skills.js:145` «if (hasSkill(CLAUDE_SKILLS(), name)) {»).
+2. Pokud cíl existuje bez značky `.zdarma-skill.json`, zapíše status `user` a nepřepíše (`src/skills.js:150` «if (fs.existsSync(dst) && !mark) { out.push({ name, status:»).
 3. Když značka má shodnou `version` a `stamp` (`sourceStamp`, SHA-1 nad jmény, velikostmi a časy souborů, zkráceno na 16 znaků, `src/skills.js:110-118` «function sourceStamp(src) {»), status `ok`.
 4. Jinak smaže cíl, `cpSync`, `fixPaths` (nahradí `${CLAUDE_PLUGIN_ROOT}/.claude/skills/<name>` a `${CLAUDE_SKILL_DIR}` skutečnou cestou, regulární výraz `src/skills.js:30` «const re = new RegExp(»), zkrátí popis, zapíše značku. Status `installed`, nebo `updated`, když existovala značka.
-5. Chyba: status `error`. Na konci smaže spravované kopie, které už nejsou v seznamu (`src/skills.js:158-162` «if (e.isDirectory() && !names.includes(e.name) && fs.existsS»).
+5. Chyba: status `error`. Na konci smaže spravované kopie, které už nejsou v seznamu (`src/skills.js:168` «if (e.isDirectory() && !names.includes(e.name) && fs.existsS»).
 
-Značka `.zdarma-skill.json` obsahuje `{ source: 'zdarma', version, stamp, at }` (`src/skills.js:149` «fs.writeFileSync(path.join(dst, MARK), JSON.stringify({ sour»).
+Značka `.zdarma-skill.json` obsahuje `{ source: 'zdarma', version, stamp, at }` (`src/skills.js:159` «fs.writeFileSync(path.join(dst, MARK), JSON.stringify({ sour»).
 
 Zkrácení popisu v `SKILL.md` (`shortenDescription`, `src/skills.js:64` «function shortenDescription(skillMd) {»): popis nad 220 znaků (`DESC_MAX`, `src/skills.js:48` «const DESC_MAX = 220;») se nejdřív rozdělí na věty (dělicí regulární výraz `(?<=[.!?])\s+(?=[A-Z"'(])`, `src/skills.js:54` «for (const s of t.split(/(?<=[.!?])\s+(?=[A-Z"'(])/)) {») a bere se, dokud se vejdou do limitu. Pokud takto vznikne méně než 60 % limitu (132 znaků), vezme se prvních 219 znaků, ořízne se na celé slovo, odstraní koncové `,;:` a mezery a přidá se `…` (`src/skills.js:60` «if (out.length < max * 0.6) out = t.slice(0, max - 1).replac»). Výsledek se zapíše jako `description: "<text>"` (JSON řetězec). Text v těle SKILL.md se nemění.
 

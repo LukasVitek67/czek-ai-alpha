@@ -242,6 +242,7 @@ zalohaprojektu | D5 | Záloha projektů | Project backup | Každý projekt má v
 # mereni | Měření a provoz | Measuring and running | Aby se nehádalo, co funguje. | So that nobody has to guess what works. | zavod
 monitor | L1 | Monitor modelů | Model monitor | Stav, rychlost a chyby každého modelu živě. | The state, speed and errors of every model, live. | zdravi
 zaznam | L2 | Úplný záznam | Full log | Každé volání jde dohledat, klíče jsou zamaskované. | Every call can be traced, keys are masked. |
+logovse | L5@0.15.166 | Logovat vše | Log everything | Každý klik, volání i síťový provoz. Přehled řekne, co selhalo a co zdržovalo. | Every click, call and network request. The overview says what failed and what was slow. | zaznam
 report | L3 | Zpráva o výkonu | Performance report | Řekne, jestli zdržuje síť, model, nebo appka. | Tells whether the network, the model or the app is slow. | zaznam
 mereni1 | H14 | Ověřené modely | Verified models | Pořadí podle skutečných úloh, starý výsledek po 45 dnech neplatí. | Ranked by real tasks, an old result expires after 45 days. |
 zebricek | L4 | Veřejný žebříček | Public leaderboard | Anonymně sdílí, které modely fungují. Jde vypnout. | Anonymously shares which models work. It can be turned off. | mereni1

@@ -37,7 +37,7 @@ import { browserTools } from './browser.mjs';
 import { desktopRoot, appArg, dragNote, portNote, hintNote, startNote, BuildClock, DeskTurn } from './desktop.mjs';
 import { webaiTool } from './webai.mjs';
 import { researchTool } from './research.mjs';
-import { webSearchTool, webRead, webOn, asksFacts, FACTS_NOTE, page, fetchSchema, FETCH_DESC } from './web.mjs';
+import { webSearchTool, webRead, webOn, asksFacts, FACTS_NOTE, allowExplore, page, fetchSchema, FETCH_DESC } from './web.mjs';
 import { photosTool, siteTool } from './photos.mjs';
 import { baseCss, guide, pickCharacter } from './sitebase.mjs';
 import { gameTool, inlineBase } from './game.mjs';
@@ -633,7 +633,7 @@ export const CzekGuard = async (ctx, options) => {
   const hooks = {
     ...(Object.keys(tools).length ? { tool: tools } : {}),
     // každá otevřená složka má vlastní instanci: velká nebo plná cizích repozitářů → bez snímků (big-dir.cjs)
-    config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg, ctx?.directory)) glog('snapshot', `snímky vypnuté, zdržovaly by: ${ctx.directory}`, { dir: ctx.directory }); } catch (e) { glog('snapshot-error', String(e?.message || e), {}); } snaps?.config(cfg); },
+    config: async (cfg) => { allowOwnDirs(cfg); if (webSearch) allowExplore(cfg); try { if (noSnapshot(cfg, ctx?.directory)) glog('snapshot', `snímky vypnuté, zdržovaly by: ${ctx.directory}`, { dir: ctx.directory }); } catch (e) { glog('snapshot-error', String(e?.message || e), {}); } snaps?.config(cfg); },
     'experimental.text.complete': async (input) => { await snaps?.text(input.sessionID, input.messageID); },
     'chat.headers': async (input, output) => {
       if (['czek-puter', 'czek-free-llm-router'].includes(input.model?.providerID) &&

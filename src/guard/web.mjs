@@ -62,6 +62,12 @@ const PROJECT = /\b(?:package\.json|cargo\.toml|v (?:tomhle|tomto|mem|nasem|tom)
 export const asksFacts = (text) => { const t = plainText(text).slice(0, 1500); return LOOK.test(t) || (t.length < 600 && ASKS.test(t) && CHANGES.test(t) && !PROJECT.test(t)); };
 export const FACTS_NOTE = 'This asks about something that changes over time. What you remember is probably out of date and a made-up source is worse than none: call web_search first, answer from what it returns and name the address. If the search finds nothing, say that it is not verified.';
 
+/** Podagent explore má z OpenCode povolené jen vyjmenované nástroje; web_search mezi nimi není. Vlastní pravidlo uživatele zůstane. */
+export function allowExplore(cfg) {
+  const x = cfg?.agent?.explore, p = x?.permission; if (!cfg || typeof p === 'string' || p?.web_search || p?.websearch === 'deny' || cfg.permission?.websearch === 'deny') return;
+  cfg.agent = { ...cfg.agent, explore: { ...x, permission: { ...p, web_search: 'allow' } } };
+}
+
 export const FETCH_DESC = `- Fetches a web page and returns its text (format: "markdown" default, "text", or "html"); also reads PDF. Read-only.
 - Say in query what you need: from a long page you get the parts about it, the whole text stays in a file you can grep.
 - The URL must be fully formed.`;

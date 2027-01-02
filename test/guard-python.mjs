@@ -1,0 +1,13 @@
+// `python3` ve Windows spustí Python, který v počítači je (src/guard/python.mjs).   node test/guard-python.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { python3Dir, withPython3 } from '../src/guard/python.mjs';
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-py-')), mk = (d, ...n) => { const p = path.join(base, d); fs.mkdirSync(p, { recursive: true }); for (const f of n) fs.writeFileSync(path.join(p, f), ''); return p; }, apps = mk('WindowsApps', 'python.exe', 'python3.exe'), real = mk('Python 313', 'python.exe'), both = mk('Both', 'python3.exe'), py = mk('Launcher', 'py.exe'), dir = path.join(base, 'bin'), P = (...d) => d.join(path.delimiter), works = async (f) => !f.startsWith(apps), R = (PATH, o = {}) => python3Dir({ PATH, dir, works, platform: 'win32', ...o }), T = (n) => fs.readFileSync(path.join(dir, n), 'utf8');
+assert.equal(await R(P(apps, real)), dir); assert.match(T('python3'), /^#!\/bin\/sh\nexec ".*Python 313\/python\.exe" "\$@"\n$/); assert.match(T('pip3'), /python\.exe" -m pip "\$@"/); assert.ok(!fs.existsSync(path.join(dir, 'python')), 'python funguje sám');
+assert.equal(await R(P(apps, both, real)), null, 'skutečný python3 → nic'); assert.equal(await R(P(real), { platform: 'linux' }), null); assert.equal(await R(P(apps, py)), dir); assert.match(T('python3'), /py\.exe" "-3" "\$@"/); assert.ok(fs.existsSync(path.join(dir, 'python')));
+assert.equal(await R(P(apps)), dir); assert.match(T('python3'), /Python is not installed on this computer/); assert.equal(await R(P(apps, real)), dir); assert.ok(!fs.existsSync(path.join(dir, 'python')), 'po instalaci Pythonu se hláška uklidí');
+if (process.platform === 'win32') { const env = {}; await withPython3(env); const k = Object.keys(env)[0]; if (k) { const sh = [process.env.SHELL, 'C:\\Program Files\\Git\\bin\\bash.exe', path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Git', 'bin', 'bash.exe')].find((f) => f && /bash\.exe$/i.test(f) && fs.existsSync(f)); if (sh) { const full = { ...process.env }; for (const x of Object.keys(full)) if (x.toUpperCase() === 'PATH') delete full[x]; full[k] = env[k]; let out = ''; try { out = execFileSync(sh, ['-c', 'python3 -c "print(6*7)" 2>&1; python3 --version 2>&1'], { env: full, encoding: 'utf8' }); } catch (e) { out = String(e.stdout); } assert.ok(/^42\s+Python 3/.test(out) || /not installed on this computer/.test(out), out); console.log('  skutečný bash:', out.replace(/\s+/g, ' ').trim()); } } else console.log('  python3 tu funguje sám'); }
+fs.rmSync(base, { recursive: true, force: true }); console.log('guard-python OK'); process.exit(0);

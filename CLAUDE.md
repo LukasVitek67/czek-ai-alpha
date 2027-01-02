@@ -115,6 +115,7 @@ node test/guard-outcome.mjs && node test/guard-lookalike.mjs && node test/guard-
 node test/guard-widekill.mjs                          # `taskkill /IM node.exe|electron.exe|chrome.exe` a podobně by ukončilo i programy uživatele → neprovede se, pokud si o to neřekl (CZEK_WIDEKILL=0 vypne)
 node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:\\` a podobně se neprovede; mazání v projektu a dočasných složkách ano (CZEK_WIDEDELETE=0 vypne)
 node test/guard-stray-install.mjs                     # `npm install` bez package.json by šlo do domovské složky → projekt dostane vlastní (src/guard/stray-install.mjs; CZEK_STRAY_INSTALL=0 vypne); NPM=1 i se skutečným npm
+node test/guard-python.mjs                            # `python3` a `pip3` ve Windows spustí Python, který v počítači je (src/guard/python.mjs; CZEK_PYTHON3=0 vypne)
 node test/guard-outputs.mjs && node test/guard-survive.mjs  # soubor, který zadání jmenuje, na konci musí být (src/guard/outputs.mjs; CZEK_OUTPUTS=0 vypne); chyba v pojistce nevypne nástroje (src/guard/survive.mjs)
 node test/guard-ask.mjs                               # co je úkol a co otázka (src/guard/ask.mjs) a výsledek testů z výstupu (testrun.mjs): s neprošlými testy agent neskončí
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)

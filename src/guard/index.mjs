@@ -52,6 +52,7 @@ import { wideKill, wideKillNote } from './widekill.mjs';
 import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
 import { strayInstall, keepHere } from './stray-install.mjs';
+import { withPython3 } from './python.mjs';
 import { survive } from './survive.mjs';
 import { Results, keepNote } from './keepresult.mjs';
 import { onlyTests, specNamed, reviewDue, reviewText, sameWanted, testsChanged, specFiles, specTexts, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
@@ -1463,6 +1464,7 @@ export const CzekGuard = async (ctx, options) => {
     'shell.env': async (_input, output) => {
       for (const name of ['CZEK_STRATA_LOCAL_KEY', 'CZEK_LOCAL_KEY', 'CZEK_PUTER_CHAT_KEY', 'CZEK_FREE_LLM_ROUTER_KEY', 'CZEK_AGENTS_KEY']) output.env[name] = '';
       for (const [k, v] of Object.entries(SHELL_ENV)) if (output.env[k] == null) output.env[k] = v;
+      await withPython3(output.env); // python3 i ve Windows (python.mjs)
     },
   };
   const agents = wrapAgents(hooks, { snaps, directory: ctx?.directory }); agentSaid = agents.said;

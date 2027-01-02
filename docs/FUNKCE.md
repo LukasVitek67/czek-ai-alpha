@@ -38,7 +38,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B7 | Dotaz, jestli věříš cizí složce | ok | 2/2 testů | 2027-01-02 03:37 |
 | B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | ok | 2/2 testů | 2027-01-02 03:49 |
 | B9 | Automatické zprávy agentovi jako jeden řádek | ok | 2/2 testů | 2027-01-02 03:59 |
-| B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 3/3 testů | 2027-01-02 04:31 |
+| B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 3/3 testů | 2027-01-02 04:57 |
 | B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2027-01-02 03:36 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2027-01-02 03:37 |
 | B13 | Výběr modelu: ikony služeb, tiery a podrobný výběr, effort, hledání, zapnutí předplatného | ok | 1/1 testů | 2027-01-01 07:55 |
@@ -62,7 +62,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B31 | Kontroly modelů a klíčů na pozadí jen při práci s modely zdarma | ok | 2/2 testů | 2027-01-02 03:58 |
 | B32 | Nové modely předplatného načíst, až v okně nikdo není | ok | 2/2 testů | 2027-01-02 03:37 |
 | B33 | Čeština okna OpenCode: opravené texty místo strojového překladu | ok | 2/2 testů | 2027-01-02 04:32 |
-| B34 | Kroky programů s předplatným jako karty OpenCode: příkaz s výstupem, úprava s rozdílem | ok | 2/2 testů | 2027-01-02 04:32 |
+| B34 | Kroky programů s předplatným jako karty OpenCode: příkaz s výstupem, úprava s rozdílem | ok | 2/2 testů | 2027-01-02 04:57 |
 | B35 | Fronta zpráv za běžící úkol (pořadí, pozastavení, okamžité odeslání) | ok | 2/2 testů | 2027-01-02 04:32 |
 | B36 | Kontrola změn s připomínkami na řádek, hledání v chatu a větvení chatů (Ctrl+Alt+R, Ctrl+F) | ok | 2/2 testů | 2027-01-02 03:53 |
 | B37 | Pracovní kopie Gitu (worktrees): souběžná práce na více větvích ve vedlejších složkách | ok | 2/2 testů | 2027-01-02 03:34 |
@@ -82,7 +82,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | C1 | Nastavení přes celé okno: všechny stránky, přepínače a tlačítka | ok | 3/3 testů | 2027-01-02 03:48 |
 | C2 | Průvodce klíči | ok | 7/7 testů | 2027-01-02 03:51 |
 | C3 | Vyzkoušet klíč a stav klíčů | ok | 1/1 testů | 2027-01-02 03:36 |
-| C4 | Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu) | ok | 3/3 testů | 2027-01-02 04:54 |
+| C4 | Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu) | ok | 3/3 testů | 2027-01-02 04:57 |
 | C5 | Stránka Předplatné: instalace oficiálním instalátorem, přihlášení i kódem, aktualizace, odhlášení (Claude, ChatGPT, Gemini) | ok | 1/1 testů | 2027-01-01 08:07 |
 | C6 | Původní program v terminálu okna se stejnou konverzací a skutečné Claude artifacts na claude.ai (i 3D Builds) z přání v chatu | ok | 1/1 testů | 2027-01-01 08:07 |
 | C7 | Nápověda s obrázky a číslovanými kroky (F1): přehled, hledání, skok na místo v appce; obrázky fotí tools/help-shots.js | ok | 2/2 testů | 2027-01-02 04:30 |
@@ -220,7 +220,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H19 | Celá historie pro Gemini | ok | 1/1 testů | 2027-01-02 03:38 |
 | H20 | Předchozí úvahy a míra přemýšlení | ok | 2/2 testů | 2027-01-02 03:37 |
 | H21 | Poučení z chyb pro silné modely | ok | 1/1 testů | 2027-01-02 03:35 |
-| H22 | Shrnutí dlouhého chatu bez modelu | ok | 3/3 testů | 2027-01-02 03:37 |
+| H22 | Shrnutí dlouhého chatu bez modelu | ok | 3/3 testů | 2027-01-02 04:57 |
 | H23 | Vidění: obrázek popíše model, který ho umí | ok | 4/4 testů | 2027-01-02 03:38 |
 | H24 | Lokální AI: výběr modelu podle počítače, stažení, motor, brána, Ollama a LM Studio | ok | 2/2 testů | 2027-01-02 03:53 |
 | H25 | Místní chat: nic neodchází ven, stručné pokyny pro malý model | ok | 2/2 testů | 2027-01-02 04:54 |
@@ -318,7 +318,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| L1 | Monitor: součásti, modely, volání, upozornění | ok | 5/5 testů | 2027-01-02 03:38 |
+| L1 | Monitor: součásti, modely, volání, upozornění | ok | 5/5 testů | 2027-01-02 04:57 |
 | L2 | Úplný záznam volání a log | ok | 6/6 testů | 2027-01-02 03:38 |
 | L3 | Diagnostika a zpráva o výkonu | ok | 2/2 testů | 2027-01-02 03:38 |
 | L4 | Veřejný žebříček modelů a sdílení statistik | ok | 1/1 testů | 2027-01-02 03:38 |

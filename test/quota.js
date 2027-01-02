@@ -37,6 +37,7 @@ const GLM = 'z-aihubmix/coding-glm-5.4-free', M3 = 'z-aihubmix/coding-minimax-m3
   q.block(M3, 24 * 3600000); let p = q.left(GLM, 10); assert.deepEqual([p.out, p.pay, p.req], [true, true, 0], 'platí pro všechny její modely'); assert.equal(q.left('nvidia/a').pay, undefined);
   assert.equal(q.view([GLM, 'nvidia/a']).left.aihubmix.pay, true); q.write(); assert.ok(createQuota({ file, clock }).left(M3).pay); now += 25 * 3600000; assert.ok(!q.left(GLM).pay, 'za den se zkusí znovu');
   q.block(GLM, 3600000); q.done(q.sent(M3, 10), 10); assert.ok(!q.left(GLM).pay, 'odpověděla → účet je dobitý');
+  q.block(GLM, 3600000); q.done(q.sent(M3, 10), undefined); assert.ok(!q.left(GLM).pay, 'odpověď bez usage tokenů taky zruší blok účtu');
   process.env.CZEK_QUOTA = '0'; assert.equal(q.left(GLM), null); delete process.env.CZEK_QUOTA;
   assert.ok(Array.isArray(usageView({ models: [] }, null).rows));
 }

@@ -219,7 +219,7 @@ Tvar `rec` skládá `newTrace` a `finishTrace` v `src/race.js`:
 | `upstream` | `{ status, model, provider? }` |
 | `error` | text chyby, např. `OmniRoute neběží`, `HTTP <status> <300 znaků>`, `přerušeno: …`, `zrušeno klientem (OpenCode)`, `spojení přerušeno` |
 
-Kotvy: `src/race.js:627` «const newTrace = (req, body, tools) => {», `src/race.js:630` «for (const k of ['authorization', 'cookie', 'x-api-key', 'api-key']) delete headers[k];», `src/race.js:1107` «const runnersInfo = (w) => runners.map((r) => {». Místní shrnutí historie se zapisuje také, s `upstream.model` `czek-ai/shrnuti`.
+Kotvy: `src/race.js:628` «const newTrace = (req, body, tools) => {», `src/race.js:631` «for (const k of ['authorization', 'cookie', 'x-api-key', 'api-key']) delete headers[k];», `src/race.js:1113` «const runnersInfo = (w) => runners.map((r) => {». Místní shrnutí historie se zapisuje také, s `upstream.model` `czek-ai/shrnuti`.
 
 `chatModels.record(rec)` do souborů nepíše: drží v paměti poslední úspěšnou odpověď pro nejvýš 100 relací, pro štítek modelu v okně (`src/modelStatus.js:9` «if (completed.size > 100)»). Přeskočí záznam bez `x-czek-session`, s chybou, bez `upstream.model`, s modelem `czek-ai/shrnuti` nebo se statusem mimo 200–299.
 
@@ -485,7 +485,7 @@ Nahoře ve Využití je karta každého tieru: minulý → aktuální → dalš�
 
 - `tierSnapshot()` (`src/main.js:3472` «async function tierSnapshot() {») skládá data jen z paměti appky: pořadí `omni.arrange(baseLists)`, pauzy OmniRoute, `raceProxy.voice`, běžící závody. V záložním režimu `tiers.order`. Okno se ptá po 2 s (`src/ocSettings.js:361` «async function loadTiers() {»), jen když je oddíl vidět, a překreslí jen změnu.
 - `tierHistory` (`src/tierView.js:19` «function tierHistory({ file = null, delay = 2000 } = {}) {»): kdo v tieru odpovídal, 12 posledních střídání na tier, soubor `tier-history.json`. Plní ho hotová volání závodu (jen `agent`, stav 2xx, combo `zdarma-*`), záložní proxy a volné modely OpenCode (`zen-tier` z guardu). Prázdná historie se doplní ze záznamu volání za poslední dva dny (`seed`). `left` = proč předchozí skončil: `limit`, `big`, `gone`, `error`, `slow`, `turn` (jiný byl rychlejší).
-- Aktuální = vítěz běžícího závodu, jinak na koho se čeká, jinak kdo odpověděl naposledy. Další = první z `raceCandidates` po řazení `raceProxy.front` (`src/race.js:1699` «front: (list, last = null) => {»), který není aktuální; u rozpoznaného oboru úlohy může závod začít jiným.
+- Aktuální = vítěz běžícího závodu, jinak na koho se čeká, jinak kdo odpověděl naposledy. Další = první z `raceCandidates` po řazení `raceProxy.front` (`src/race.js:1706` «front: (list, last = null) => {»), který není aktuální; u rozpoznaného oboru úlohy může závod začít jiným.
 - Kdo vede: `zenFirst(tier)` (`src/main.js:3527` «function zenFirst(tier, all = false) {») pro `max`, `high` a `auto` vrátí volné modely přímo v OpenCode, které mají v `src/model-evidence.json` dokončené skutečné úlohy, seřazené podle počtu kroků. Guard (`src/guard/zen-tiers.mjs`) jim dá zprávu; po chybě pokračuje na tieru závodem a model má pauzu 2 minuty, po vyčerpaném limitu 30. Zpráva s obrázkem jde vždy závodem. `CZEK_ZEN_FIRST=0` vypne. Měřeno 26. 12. 2026 na stejném úkolu: závod Max se do 240 s nevešel (28 z 29 testů), DeepSeek V4.1 Flash 61 s a 29 z 29, Hy4 Flash 119 s a 29 z 29 (`test/app-zen-first.js`, `test/zen-first.mjs`).
 - `pace` a `weak`: tři kroky tieru po sobě za 6 minut bez prvního slova do 15 s → `gatewayReady` vrátí `false` a příští zprávu vezme volný model přímo v OpenCode (jen se zapnutým `ocBuiltinFree`). Podmínky OpenCode dovolují jeho volné modely jen v OpenCode, proto nejdou přes závod.
 
@@ -650,7 +650,7 @@ Po restartu appky se `guard.jsonl` vyprázdní (při zapnutí logu), `CallLog` n
 | obnova seznamu klíčů pro masku | 60000 | ms | `mask` | `src/fullLog.js:96` «if (Date.now() - this.secretAt > 60000) {» |
 | obnova okna Monitor | 2000 | ms | dotaz na snímek | `src/renderer/monitor.js:235` «setInterval(refresh, 2000);» |
 | souhrny po restartu | 8388608 | B | čtení konce dnešního `calls` | `src/callLog.js:172` «const len = Math.min(st.size, 8 * 1024 * 1024);» |
-| poražený v `runners.partial` | 1500 | znaky | text a úvahy | `src/race.js:1111` «text: part.text.slice(0, 1500)» |
+| poražený v `runners.partial` | 1500 | znaky | text a úvahy | `src/race.js:1117` «text: part.text.slice(0, 1500)» |
 | limit call-logs pro logování | 200 | řádky | `fullLog` interval | `src/main.js:2122` «/api/usage/call-logs?limit=200» |
 | limit call-logs pro dnešní využití | 2000 | řádky | `omniToday` | `src/main.js:3366` «/api/usage/call-logs?limit=2000» |
 | rotace zdarma.log | 1048576 | B (1 MB) | přejmenování na `.old` | `src/main.js:176` «if (fs.statSync(f).size > 1024 * 1024)» |

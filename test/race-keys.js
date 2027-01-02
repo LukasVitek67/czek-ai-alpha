@@ -38,8 +38,7 @@ const sse = (o) => `data: ${typeof o === 'string' ? o : JSON.stringify(o)}\n\n`;
     assert.strictEqual(r.status, 200);
     assert.match(await r.text(), /"ok"/);
   };
-  const flush = () => new Promise((r) => setTimeout(r, 700));
-  const stop = async (p) => { await flush(); p.server.closeAllConnections?.(); await p.close(); };
+  const stop = async (p) => { p.server.closeAllConnections?.(); await p.close(); };
 
   let { proxy, url } = await start();
   await Promise.all([step(url), step(url), step(url)]);

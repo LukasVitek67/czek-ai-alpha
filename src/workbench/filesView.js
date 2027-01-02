@@ -315,8 +315,27 @@ module.exports = function filesPanel() {
       input.onscroll = () => { file.top = input.scrollTop; gutter.scrollTop = file.top; };
       input.onkeydown = e => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save.click(); }
-        if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
-          e.preventDefault(); document.execCommand('insertText', false, '  ');
+        if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          if (!e.shiftKey) { document.execCommand('insertText', false, '  '); return; }
+          const s0 = input.selectionStart, e0 = input.selectionEnd, val = input.value;
+          const lineStart = val.lastIndexOf('\n', s0 - 1) + 1;
+          const lineEnd = val.indexOf('\n', e0);
+          const endPos = lineEnd < 0 ? val.length : lineEnd;
+          const block = val.slice(lineStart, endPos);
+          let removedFirst = 0;
+          const out = block.split('\n').map((ln, idx) => {
+            const m = /^(?: {1,2}|\t)/.exec(ln);
+            if (!m) return ln;
+            if (idx === 0) removedFirst = m[0].length;
+            return ln.slice(m[0].length);
+          }).join('\n');
+          if (out !== block) {
+            input.setSelectionRange(lineStart, endPos);
+            document.execCommand('insertText', false, out);
+            input.setSelectionRange(Math.max(lineStart, s0 - removedFirst), Math.max(lineStart, e0 - (block.length - out.length)));
+            cursor();
+          }
         }
       };
       const start = file.start, end = file.end;
@@ -333,22 +352,24 @@ module.exports = function filesPanel() {
           to = from + partial.at(-1).length;
           count.textContent = String(n);
         } else {
+          const hay = file.text.toLowerCase(), needle = q.toLowerCase();
           const positions = [];
-          for (let i = 0; i < file.text.length && positions.length < 10000;) {
-            const p = file.text.indexOf(q, i);
+          for (let i = 0; i < hay.length && positions.length < 10000;) {
+            const p = hay.indexOf(needle, i);
             if (p < 0) break;
-            positions.push(p); i = p + q.length;
+            positions.push(p); i = p + needle.length;
           }
           if (!positions.length) { count.textContent = '0'; return; }
           let index = direction === 0 ? 0 : direction > 0
             ? positions.findIndex(p => p >= input.selectionEnd)
             : positions.findLastIndex(p => p < input.selectionStart);
           if (index < 0) index = direction < 0 ? positions.length - 1 : 0;
-          from = positions[index]; to = from + q.length;
+          from = positions[index]; to = from + needle.length;
           count.textContent = (index + 1) + '/' + positions.length + (positions.length === 10000 ? '+' : '');
         }
         input.setSelectionRange(from, to);
         input.scrollTop = Math.max(0, (file.text.slice(0, from).split('\n').length - 4) * 20);
+        gutter.scrollTop = input.scrollTop;
         input.scrollLeft = Math.max(0, (from - file.text.lastIndexOf('\n', from - 1) - 8) * 7.5);
         cursor();
       };
@@ -368,7 +389,8 @@ module.exports = function filesPanel() {
         if (jump) find.value = ':';
         else if (selected && !selected.includes('\n')) find.value = selected.slice(0, 4000);
         find.focus();
-        if (jump) find.setSelectionRange(1, 1); else find.select();
+        if (jump) find.setSelectionRange(1, 1);
+        else { find.select(); if (find.value) match(0); }
       };
       v.active.shortcut = code => {
         if (code === 'KeyF' || code === 'KeyG') { showFind(code === 'KeyG'); return true; }
@@ -395,6 +417,7 @@ module.exports = function filesPanel() {
         input.focus();
         input.setSelectionRange(from, from + (rows[line - 1]?.length || 0));
         input.scrollTop = Math.max(0, (line - 4) * 20);
+        gutter.scrollTop = input.scrollTop;
         data.line = 0;
       } else {
         input.setSelectionRange(start, end);

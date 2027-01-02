@@ -80,6 +80,7 @@ module.exports = function sourcePanel() {
     }
     if (page === 'trees') return trees.mount(box);
 
+    const msgKey = dir + '\0' + repoPath;
     let writing = false;
     async function change(action, params = {}) {
       if (writing) return;
@@ -87,7 +88,7 @@ module.exports = function sourcePanel() {
       box.inert = true;
       try {
         await api('git', { ...params, action, token: status.token });
-        if (action === 'commit') messages.delete(dir);
+        if (action === 'commit') messages.delete(msgKey);
         open('git', { page });
       } finally { writing = false; box.inert = false; }
     }
@@ -287,6 +288,7 @@ module.exports = function sourcePanel() {
         const submit = button(tx('Post', 'Odeslat'), async () => {
           await remote(mode.value, { number, body: text.value }); await view(number);
         }, 'wb-primary', 'send');
+        text.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); submit.click(); } };
         box.append(text, row(mode, space(), submit));
         if (isPR && !detail.isDraft && detail.state === 'OPEN' && detail.mergeable === 'MERGEABLE') {
           box.append(button(tx('Squash and merge', 'Sloučit do jednoho commitu'), async () => {
@@ -313,12 +315,15 @@ module.exports = function sourcePanel() {
       return;
     }
 
-    const message = field(tx('Commit message', 'Zpráva commitu'), messages.get(dir) || '', { rows: '3', maxlength: '5000', 'data-wb-message': '' });
+    const message = field(tx('Commit message', 'Zpráva commitu'), messages.get(msgKey) || '', { rows: '3', maxlength: '5000', 'data-wb-message': '' });
     const commit = button('Commit' + (status.staged ? ' · ' + status.staged : ''), async () => change('commit', { message: message.value }), 'wb-primary', 'check');
     commit.dataset.wbCommit = '';
     message.oninput = () => {
-      messages.set(dir, message.value);
+      messages.set(msgKey, message.value);
       commit.disabled = !status.staged || !message.value.trim() || status.staged !== status.files.filter(f => f.x !== '.' && !f.blocked && !f.conflict).length;
+    };
+    message.onkeydown = e => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing && !commit.disabled) { e.preventDefault(); commit.click(); }
     };
     message.oninput();
     const suggest = button(tx('Suggest message', 'Navrhnout zprávu'), () => {

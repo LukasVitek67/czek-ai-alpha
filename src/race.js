@@ -588,6 +588,7 @@ function createRaceProxy(o) {
     ttftDirty = true;
     clearTimeout(ttftTimer);
     ttftTimer = setTimeout(writeTtft, 500);
+    ttftTimer.unref?.();
   };
   if (o.ttftFile && TTFTORD) {
     try {
@@ -922,36 +923,41 @@ function createRaceProxy(o) {
   // Po sobě jdoucí selhání na model + paměť přes restarty (o.memoFile z main.js: <userData>/race-memo.json).
   // Čítač selhání žije v cool záznamu modelu (pole n): přežije vypršení pauzy (další zkouška graduje – viz
   // ESCALATE_CAP_MS výše), výhra (cool.delete) a clear() paměť selhání mažou. ZDARMA_RACE_DEADMEM=0 vypne.
-  let memoTimer = null;
+  let memoTimer = null; let memoDirty = false;
   let keysSig = null; // otisk klíčů, se kterými paměť vznikla (checkKeys níže)
+  const writeMemo = () => {
+    memoDirty = false;
+    if (!o.memoFile || !DEADMEM) return;
+    try {
+      const now = Date.now();
+      const models = {};
+      for (const [m, e] of cool) {
+        if (!e) continue;
+        const hasN = Number.isFinite(e.n) && e.n > 0;
+        if (e.until > now || hasN) models[m] = { until: e.until, why: e.why, ...(hasN ? { n: e.n } : {}) };
+      }
+      const classes = {};
+      for (const [c, until] of coolClass) if (until > now) classes[c] = until;
+      const nt = {};
+      for (const [m, until] of noTools) if (until > now) nt[m] = until;
+      const tb = {};
+      for (const [m, limit] of tooBig) if (Number.isFinite(limit) && limit > 0) tb[m] = limit;
+      fs.writeFileSync(o.memoFile, JSON.stringify({
+        at: now,
+        models,
+        ...(Object.keys(classes).length ? { classes } : {}),
+        ...(Object.keys(nt).length ? { noTools: nt } : {}),
+        ...(Object.keys(tb).length ? { tooBig: tb } : {}),
+        ...(keysSig !== null ? { keys: keysSig } : {}),
+      }));
+    } catch {}
+  };
   const saveMemo = () => {
     if (!o.memoFile || !DEADMEM) return;
+    memoDirty = true;
     clearTimeout(memoTimer);
-    memoTimer = setTimeout(() => {
-      try {
-        const now = Date.now();
-        const models = {};
-        for (const [m, e] of cool) {
-          if (!e) continue;
-          const hasN = Number.isFinite(e.n) && e.n > 0;
-          if (e.until > now || hasN) models[m] = { until: e.until, why: e.why, ...(hasN ? { n: e.n } : {}) };
-        }
-        const classes = {};
-        for (const [c, until] of coolClass) if (until > now) classes[c] = until;
-        const nt = {};
-        for (const [m, until] of noTools) if (until > now) nt[m] = until;
-        const tb = {};
-        for (const [m, limit] of tooBig) if (Number.isFinite(limit) && limit > 0) tb[m] = limit;
-        fs.writeFileSync(o.memoFile, JSON.stringify({
-          at: now,
-          models,
-          ...(Object.keys(classes).length ? { classes } : {}),
-          ...(Object.keys(nt).length ? { noTools: nt } : {}),
-          ...(Object.keys(tb).length ? { tooBig: tb } : {}),
-          ...(keysSig !== null ? { keys: keysSig } : {}),
-        }));
-      } catch {}
-    }, 500);
+    memoTimer = setTimeout(writeMemo, 500);
+    memoTimer.unref?.();
   };
   if (o.memoFile && DEADMEM) {
     try {
@@ -1167,6 +1173,7 @@ function createRaceProxy(o) {
           if (finished) return;
           finished = true; stats.stalls++;
           cool.set(w.model, { until: Date.now() + COOL_HANG_MS, why: 'zmlkl za běhu' });
+          saveMemo();
           log(`závod: vítěz ${w.model} ${STALL / 1000} s neposlal data → ukončeno chybou, model na pauze`, { model: w.model });
           w.abort();
           const err = { error: { message: `czek-ai: model ${w.model} přestal odpovídat (${STALL / 1000} s bez dat)`, type: 'stream_stalled', code: 'stream_stalled' } };
@@ -1344,7 +1351,7 @@ function createRaceProxy(o) {
         }
         decide();
       },
-      onBroken: (r) => { cool.set(r.model, { until: Date.now() + COOL_ERROR_MS, why: 'přerušil odpověď' }); log(`závod: ${r.model} přerušil odpověď`, { model: r.model }); decide(); },
+      onBroken: (r) => { cool.set(r.model, { until: Date.now() + COOL_ERROR_MS, why: 'přerušil odpověď' }); saveMemo(); log(`závod: ${r.model} přerušil odpověď`, { model: r.model }); decide(); },
     };
     const pace = Math.min(PACE_MS, leftOf(pool[0], inputTokens)?.wait || 0);
     const hedge = pace + (n >= 2 ? (kept || trusted ? Math.max(o.qualityHeadStartMs ?? 1500, hedgeFor(pool[0])) : preferHead ? Math.min(1500, Math.max(0, o.qualityHeadStartMs ?? 1500)) : hedgeFor(pool[0])) : 0);
@@ -1711,8 +1718,8 @@ function createRaceProxy(o) {
       });
       server.listen(port, '127.0.0.1', done);
     }),
-    // close flushuje rozepsanou TTFT paměť – bez toho by krátké kroky (bench, rychlé ukončení) ztrácely měření
-    close: () => new Promise((r) => { if (ttftDirty) { clearTimeout(ttftTimer); writeTtft(); } server.close(() => r()); }),
+    // close flushuje rozepsanou TTFT i memo paměť – bez toho by krátké kroky a rychlé ukončení ztrácely měření i pauzy
+    close: () => new Promise((r) => { if (ttftDirty) { clearTimeout(ttftTimer); writeTtft(); } if (memoDirty) { clearTimeout(memoTimer); writeMemo(); } server.close(() => r()); }),
   };
 }
 

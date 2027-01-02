@@ -88,7 +88,7 @@ async function diff(dir, req) {
     const file = entry(state, req.path);
     if (file.y === '?' && !req.staged) {
       const data = await read(dir, file.path);
-      text = '+++ ' + file.path + '\n+' + data.text.slice(0, limit + 1).replace(/\n/g, '\n+');
+      text = '+++ ' + file.path + '\n+' + data.text.slice(0, limit + 1).replace(/\r?\n/g, '\n+');
     } else {
       const paths = [file.path];
       if (file.from && req.staged) paths.push(file.from);

@@ -57,14 +57,19 @@ function createQuota({ file = null, delay = 2000, clock = Date.now } = {}) {
   }
   /** Skutečné tokeny z odpovědi místo odhadu. */
   function done(e, tok) {
-    if (!e || !(tok > 0)) return;
-    delete unpaid[owner(e.id)];
-    const row = days[e.key]; if (row?.d === e.d) row.tok += tok - e.tok;
-    e.tok = tok;
+    if (!e) return;
+    let changed = false;
+    if (unpaid[owner(e.id)]) { delete unpaid[owner(e.id)]; changed = true; }
+    const row = days[e.key];
+    if (tok > 0) {
+      if (row?.d === e.d) row.tok = Math.max(0, row.tok + tok - e.tok);
+      e.tok = tok;
+      changed = true;
+    }
     const lim = rule(e.id).lim;
     // prošlo jich víc, než limit dovoluje → pro tenhle účet neplatí
-    if (row?.d === e.d && ((lim.day && row.req > lim.day * 1.1 + 2) || (lim.tokDay && row.tok > lim.tokDay * 1.2))) { if (learned[e.key]) learned[e.key] = row.req; else over[e.key] = true; }
-    save();
+    if (row?.d === e.d && ((lim.day && row.req > lim.day * 1.1 + 2) || (lim.tokDay && row.tok > lim.tokDay * 1.2))) { if (learned[e.key]) learned[e.key] = row.req; else over[e.key] = true; changed = true; }
+    if (changed) save();
   }
   /** Služba dotaz odmítla: do limitu se nepočítá; hlásí-li denní limit, zapamatuje si, kolik jich prošlo. */
   function refused(e, why = '') {

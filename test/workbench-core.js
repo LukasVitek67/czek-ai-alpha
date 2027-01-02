@@ -102,6 +102,8 @@ async function repository() {
   const names = { paths: ['read me.txt'] };
   const first = await source.status(cwd);
   assert.equal(first.branch, 'main'); assert.equal(first.head, '');
+  const untrackedDiff = await source.diff(cwd, { path: 'read me.txt', staged: false });
+  assert.ok(untrackedDiff.text.includes('+second line') && !untrackedDiff.text.includes('\r'), 'untracked CRLF diff normalized');
   assert.ok(first.files.find(f => f.path === '.env')?.blocked);
   await assert.rejects(gitChange('stage', { paths: ['.env'] }), /path/);
   await assert.rejects(gitChange('stage', { paths: ['../outside/test'] }), /path/);

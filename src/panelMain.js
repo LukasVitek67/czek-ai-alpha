@@ -17,7 +17,7 @@ const sync = require('./sync');
 const { profile, accountName } = require('./profile');
 const { backupProject } = require('./projectBackup');
 
-const MENU_KEYS = ['wizard', 'keys', 'models', 'omni', 'reload', 'skills', 'shareStats', 'publicTier', 'bench', 'fullLog', 'logAll', 'monitor', 'design', 'openLogs', 'selfReport', 'caveman', 'bypass', 'presets', 'teacherDefault', 'zen', 'race', 'allSkills', 'about', 'background', 'startup', 'quit', 'classicLayout', 'claudeLook', 'reloadPage', 'zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'devtools'].map((k) => 'menu.' + k);
+const MENU_KEYS = ['wizard', 'keys', 'models', 'omni', 'reload', 'skills', 'shareStats', 'publicTier', 'bench', 'fullLog', 'logAll', 'monitor', 'design', 'openLogs', 'selfReport', 'caveman', 'ongoing', 'bypass', 'presets', 'teacherDefault', 'zen', 'race', 'allSkills', 'about', 'background', 'startup', 'quit', 'classicLayout', 'claudeLook', 'reloadPage', 'zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'devtools'].map((k) => 'menu.' + k);
 const EVERY = 5 * 60e3;
 
 let helpMarks = null; const helpShots = () => (helpMarks ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'help', 'shots.json'), 'utf8')));

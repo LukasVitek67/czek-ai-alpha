@@ -184,6 +184,7 @@ Volba v Nastavení → Data a diagnostika, `settings.logAll`, výchozí vypnuto,
 - **Zapnutí bez restartu:** appka vytvoří soubor `logs/vse/VSE`, ostatní procesy ho kontrolují po 1,5 s. Vypnuto = na síť se nic nepřipojuje.
 - **Soubory:** `<den>T<hodina>.<proces>.jsonl`, řádek `{ t, p, src, kind, msg, d }`. Texty nad 1 000 znaků a data nad 4 000 jsou v `….text.jsonl` jen jednou a v `d` zůstane otisk `{ $ }` nebo `{ $j }`: každý krok posílá celou konverzaci znovu přes čtyři vrstvy.
 - **Síť v Nodu** se čte z hlášení `diagnostics_channel`, do spojení se nezasahuje. Proud (SSE) se zapisuje po sekundě nebo 32 kB.
+- **Velké odpovědi** (nad 16 000 znaků) rozebírá a maskuje druhé vlákno (`aside`), v procesu appky zůstane jen otisk. Dřív appka nad odpovědí s jedním starým chatem (9,6 MB) stála 4,2 s, teď u 11 MB 0,2 s.
 - **Klíče:** tvary `KEY_RES`, hlavičky a pole podle jména, parametry adres, uložené klíče a každá hodnota, která se jednou objevila v hlavičce s klíčem. Otevřené nastavení se nefotí.
 - **Úklid:** 7 dní, nejvýš 5 GB, kontrola po 10 min.
 - **Cena** (2. 1. 2027, 13 kroků s falešným modelem, 3× vypnuto a 3× zapnuto): 9,65 s → 10,0 s, tedy 27 ms na krok, a asi 200 kB na krok.

@@ -35,6 +35,7 @@ async function play(text, images, S) {
     await call('initialize', { protocolVersion: '2025-06-18' }, 1); await call('notifications/initialized', {}); const { tools } = await call('tools/list', {}, 2), done = await call('tools/call', { name: tools[0].name, arguments: { request: '3D krabička 60 × 40 mm' } }, 3);
     note({ mcp: tools[0].name, secret: /Bearer [0-9a-f]{20}/.test(raw), answer: done.content[0].text.slice(0, 60) }); await S.text(done.isError ? 'Nejde to.' : 'Udělá ho původní Claude Code.'); return S.end(true);
   }
+  const kolo = /^czek-ai: keep going, round (\d+)/.exec(text)?.[1]; if (kolo) { if (kolo < 3) { await S.tool('read', { file_path: path.resolve('a.txt') }, 'obsah a'); await S.text('Hotovo, další dávka. Stačí napsat „vylepšuj dál“.'); } else await S.text('Nic dalšího ke změně už není.'); return S.end(true); }
   if (/limit/.test(text)) return S.end(false, 'You have hit your limit');
   if (/co víš/.test(text)) { await S.text('Vím: ' + (/<conversation_so_far>/.test(full) ? 'dosavadní rozhovor' : 'jen svoje') + ', zpráva ' + n + '.'); return S.end(true); }
   if (/dlouho/.test(text)) { await S.plan(['completed', 'completed', 'in_progress', 'pending'], /^Test/.test(text) ? ['Go through the files', 'Run the tests', 'Click through the site on a phone', 'Write a summary'] : ['Projít soubory', 'Spustit testy', 'Proklikat web na telefonu', 'Napsat shrnutí']); await S.text('Čekám.'); await S.tool('bash', { command: 'sleep 999' }); await halt; return S.end(false, 'interrupted'); }

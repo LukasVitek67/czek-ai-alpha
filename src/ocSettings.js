@@ -34,7 +34,7 @@ const TEXT = {
     desc: {
       'menu.wizard': 'Jazyk, modely zdarma, předplatné, oprávnění, záloha a zkouška.', 'menu.keys': 'Vlastní poskytovatelé, sdílený kód klíčů a pokročilé volby.', 'menu.models': 'Tierlisty a pořadí modelů.',
       'menu.omni': 'Přehled směrovače modelů v prohlížeči.', 'menu.reload': 'Znovu načte seznam modelů.', 'menu.skills': 'Dovednosti, které má agent k dispozici.',
-      'menu.bypass': 'Nové žádosti o oprávnění ve všech chatech se automaticky schválí. Výslovné zákazy zůstávají.', 'menu.caveman': 'Agent odpovídá úsporně a spotřebuje méně tokenů.', 'menu.claudeRules': 'Tvůj soubor .claude/CLAUDE.md jde s každým krokem agenta. Vypnutím ušetříš tokeny, pravidla projektu platí dál.',
+      'menu.bypass': 'Nové žádosti o oprávnění ve všech chatech se automaticky schválí. Výslovné zákazy zůstávají.', 'menu.caveman': 'Agent odpovídá úsporně a spotřebuje méně tokenů.', 'menu.ongoing': 'Po zadání jako „vylepšuj dál“ agent sám pokračuje dalším kolem, nejvýš osmkrát. Každé kolo ubírá z limitu. Zastavíš ho tlačítkem Stop.', 'menu.claudeRules': 'Tvůj soubor .claude/CLAUDE.md jde s každým krokem agenta. Vypnutím ušetříš tokeny, pravidla projektu platí dál.',
       'menu.presets': 'Na úvodní obrazovce vybereš zaměření (web, hra, oprava chyby…) a agent začne s hotovým postupem.', 'menu.teacherDefault': 'Nové chaty začnou se zapnutými pravidly učitele.', 'menu.zen': 'Bezplatné modely vestavěné v OpenCode.',
       'menu.race': 'Vyšší šance na rychlou odpověď, ale víc spotřebovaných dotazů.', 'menu.allSkills': 'Agent uvidí i tvoje dovednosti z Claude Code. Každý krok pak stojí víc tokenů.', 'menu.shareStats': 'Jen které modely odpověděly a jak rychle. Žádné zprávy, soubory ani klíče.',
       'menu.publicTier': 'Jak modely fungují ostatním.', 'menu.fullLog': 'Zapisuje celé dotazy a odpovědi do složky na tomto počítači. Pomůže najít chybu.', 'menu.logAll': 'Zapisuje každý klik, dotaz, volání nástroje, síťový provoz a co je vidět na obrazovce. Zůstává v tomto počítači 7 dní, nejvýš 5 GB. Klíče a hesla se nezapisují, obsah chatů a souborů ano.', 'menu.openLogs': 'Soubory, které pošleš, když něco nefunguje.',
@@ -71,7 +71,7 @@ const TEXT = {
     desc: {
       'menu.wizard': 'Language, free models, subscriptions, permissions, backup and a test.', 'menu.keys': 'Custom providers, the shared key code and advanced options.', 'menu.models': 'Tier lists and model order.',
       'menu.omni': 'The model router overview in your browser.', 'menu.reload': 'Loads the model list again.', 'menu.skills': 'What the agent knows how to do.',
-      'menu.bypass': 'Automatically approve new permission prompts in all chats. Explicit denials still apply.', 'menu.caveman': 'The agent answers briefly and uses fewer tokens.', 'menu.claudeRules': 'Your .claude/CLAUDE.md goes with every step of the agent. Turning it off saves tokens; project rules still apply.',
+      'menu.bypass': 'Automatically approve new permission prompts in all chats. Explicit denials still apply.', 'menu.caveman': 'The agent answers briefly and uses fewer tokens.', 'menu.ongoing': 'After a request like “keep improving” the agent starts the next round by itself, up to eight. Every round uses your limit. Stop ends it.', 'menu.claudeRules': 'Your .claude/CLAUDE.md goes with every step of the agent. Turning it off saves tokens; project rules still apply.',
       'menu.presets': 'Pick a focus on the start screen (website, game, bug fix…) and the agent starts with a proven plan.', 'menu.teacherDefault': 'New chats start with the teacher’s rules on.', 'menu.zen': 'Free models built into OpenCode.',
       'menu.race': 'Better odds of a quick answer, but it uses more requests.', 'menu.allSkills': 'The agent also sees your Claude Code skills. Every step then costs more tokens.', 'menu.shareStats': 'Only which models answered and how fast. No messages, files or keys.',
       'menu.publicTier': 'How the models work for others.', 'menu.fullLog': 'Writes whole requests and answers to a folder on this computer. Helps to find a problem.', 'menu.logAll': 'Records every click, request, tool call, network traffic and what is on the screen. It stays on this computer for 7 days, 5 GB at most. Keys and passwords are left out, chats and files are not.', 'menu.openLogs': 'The files to send when something does not work.',
@@ -650,7 +650,7 @@ function page(T) {
       menuRow('menu.race'), menuRow('menu.reload'),
       el('details', {}, el('summary', {}, tx('For advanced users', 'Pro pokročilé')), ...[menuRow('menu.zen')].filter(Boolean),
         detail(tx('Routing','Směrování'),tx('OpenCode and proxy','OpenCode a proxy'),'opencode'), ...[menuRow('menu.omni')].filter(Boolean))],
-    agent: () => ['menu.caveman', 'menu.claudeRules', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.allSkills', 'menu.skills'].map(menuRow),
+    agent: () => ['menu.caveman', 'menu.ongoing', 'menu.claudeRules', 'menu.bypass', 'menu.presets', 'menu.teacherDefault', 'menu.allSkills', 'menu.skills'].map(menuRow),
     // Web AI (fáze 4): varování + hlavní přepínač + přepínače služeb se stavem z enginu. Výchozí stav VYPNUTO.
     webai: () => {
       const w = state.webai || {};

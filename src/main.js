@@ -629,6 +629,11 @@ app.on('browser-window-created', (_e, w) => {
 });
 // Osobní pravidla pro Claude Code přibaluje OpenCode do každého kroku; vypnutí platí hned, guard se dívá na soubor (toolgate.mjs)
 const CLAUDE_RULES = path.join(require('os').homedir(), '.claude', 'CLAUDE.md');
+/** „Vylepšuj dál“ v kolech (src/guard/ongoing.mjs) čte hlídač ze souboru, takže přepnutí platí hned. */
+function ongoingFlag() {
+  const f = path.join(path.dirname(opencode.CONFIG_FILE()), 'plugins', 'czek-guard', 'ongoing-off');
+  try { if (settings.ongoing === false) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); } else fs.rmSync(f, { force: true }); } catch (e) { logLine('[opencode] práce v kolech:', e.message); }
+}
 function claudeRulesFlag() {
   const f = path.join(path.dirname(opencode.CONFIG_FILE()), 'plugins', 'czek-guard', 'claude-rules-off');
   try { if (settings.claudeRules === false) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); } else fs.rmSync(f, { force: true }); } catch (e) { logLine('[opencode] pravidla z Claude Code:', e.message); }
@@ -642,7 +647,7 @@ const probeRound = () => { idleChecks().probed(); return omni.probeHeads(); };
 /** Skutečný krok přes modely zdarma; po delší pauze se na pozadí zkontroluje čelo tierů. */
 const modelsUsed = () => { if (idleChecks().used() && omni?.ready) probeRound().then(() => omni?.syncCooldowns()).then(() => runRebalance()).catch((e) => logLine('[omniroute] kontrola zdraví:', e.message)); };
 async function startRace() {
-  claudeRulesFlag();
+  claudeRulesFlag(); ongoingFlag();
   if (raceUrl) return raceUrl;
   raceProxy ||= createRaceProxy({
     gatewayReady: tier => {
@@ -1993,6 +1998,10 @@ function opencodeMenu() {
           click: (item) => { settings.caveman = item.checked; saveSettings(); logLine('[opencode] caveman', item.checked ? 'zapnutý' : 'vypnutý'); refreshOpencodeModels(true, { fresh: false }).catch(() => {}); },
         },
         ...(fs.existsSync(CLAUDE_RULES) ? [{
+          label: I18N.t('menu.ongoing'), type: 'checkbox', checked: settings.ongoing !== false,
+          click: (item) => { settings.ongoing = item.checked; saveSettings(); ongoingFlag(); logLine('[opencode] práce v kolech', item.checked ? 'zapnutá' : 'vypnutá'); },
+        },
+        {
           label: I18N.t('menu.claudeRules'), type: 'checkbox', checked: settings.claudeRules !== false,
           click: (item) => { settings.claudeRules = item.checked; saveSettings(); claudeRulesFlag(); logLine('[opencode] pravidla z Claude Code', item.checked ? 'zapnutá' : 'vypnutá'); },
         }] : []),

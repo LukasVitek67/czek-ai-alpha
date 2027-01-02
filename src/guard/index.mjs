@@ -1,6 +1,7 @@
 import { inspectPage } from './render-check.mjs';
 import effortRules from './effort.cjs';
 import tracer from './trace.cjs';
+import { Ongoing } from './ongoing.mjs';
 import { SlowBuilds } from './slowbuild.mjs';
 import { Plans, planSchema, hidden } from './plan.mjs';
 import { outcome } from './outcome.mjs';
@@ -138,7 +139,8 @@ export const CzekGuard = async (ctx, options) => {
   // Hotový web se po doběhnutí sám otevře a prokliká (webcheck.mjs); opts.webCheck === false vypne.
   // OpenCode zavře nečinné spojení po pár sekundách; první požadavek po pauze pak skončí ECONNRESET a výzva by se ztratila
   // (19. 12.: kontrola webu našla chybu, model se to nedozvěděl). Zavřené spojení nic nepřijalo → bezpečně zopakovat.
-  const sendPrompt = async (o) => { for (let go = 0; ; go++) { try { return await ctx?.client?.session?.promptAsync?.(o); } catch (e) { if (go > 2 || !/ECONNRESET|socket connection was closed|ECONNREFUSED|EPIPE/i.test(`${e?.code} ${e?.message || e}`)) throw e; await new Promise((r) => setTimeout(r, 250 * (go + 1))); } } };
+  const saidModel = new Map(); // relace → model zprávy uživatele i se silou přemýšlení; bez ní by výzvy hlídače běžely na výchozí
+  const sendPrompt = async (o) => { const m = saidModel.get(o?.path?.id), b = o?.body; if (b?.model && !b.variant && m?.variant && m.providerID === b.model.providerID && m.modelID === b.model.modelID) o = { ...o, body: { ...b, variant: m.variant } }; for (let go = 0; ; go++) { try { return await ctx?.client?.session?.promptAsync?.(o); } catch (e) { if (go > 2 || !/ECONNRESET|socket connection was closed|ECONNREFUSED|EPIPE/i.test(`${e?.code} ${e?.message || e}`)) throw e; await new Promise((r) => setTimeout(r, 250 * (go + 1))); } } };
   const history = async (id) => { try { const r = await ctx?.client?.session?.messages?.({ path: { id } }); return Array.isArray(r) ? r : r?.data ?? null; } catch { return null; } };
   // snímky složky na pozadí místo tří focení v každém kroku (snapshots.mjs)
   const snaps = opts.lazySnapshots !== false && process.env.CZEK_LAZY_SNAP !== '0' && ctx?.project?.vcs === 'git' && ctx.project.id && ctx.worktree && ctx.directory
@@ -651,6 +653,7 @@ export const CzekGuard = async (ctx, options) => {
       const said = (output?.parts || []).filter(p => p?.type === 'text' && !p.synthetic).map(p => p.text || '').join(' ').trim();
       const fromGuard = !!said && (guardSent.get(input?.sessionID) || []).some(g => Date.now() - g.at < 600000 && (said === g.text || said.startsWith(g.text.slice(0, 80))));
       const ownText = fromGuard || isInternalPrompt(said);
+      if (said && !ownText && output?.message?.model) { saidModel.set(input.sessionID, output.message.model); if (saidModel.size > 300) saidModel.delete(saidModel.keys().next().value); }
       if (said && !ownText) { codeFrames.fresh(input.sessionID); keepTests.said(input.sessionID, said); userSaid.set(input.sessionID, said); if (userSaid.size > 300) userSaid.delete(userSaid.keys().next().value); }
       const continuing = isContinuation(said);
       const fresh = !!said && !ownText && !continuing;
@@ -1422,5 +1425,7 @@ export const CzekGuard = async (ctx, options) => {
     },
   };
   const agents = wrapAgents(hooks, { snaps, directory: ctx?.directory }); agentSaid = agents.said;
-  return traceAll(agents.hooks);
+  // „vylepšuj dál“: další kolo sám, dokud je co dělat (ongoing.mjs)
+  const ongoing = new Ongoing({ send: sendPrompt, isInternal: isInternalPrompt, isContinuation, offFile: path.join(path.dirname(fileURLToPath(import.meta.url)), 'ongoing-off'), child: async (id) => { const s = await ctx?.client?.session?.get({ path: { id } }); return !!(s?.data ?? s)?.parentID; }, log: glog });
+  return traceAll(ongoing.wrap(agents.hooks));
 };

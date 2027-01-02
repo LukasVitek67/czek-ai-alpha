@@ -15,7 +15,7 @@ text a kroky, ptá se na oprávnění, umí zastavit a vrátit změny. Do tierů
 Názvy programů se píšou jen textem, loga se nepoužívají.
 
 **Jen plán, ne placené API.** Než czek-ai cokoli pošle, zkontroluje, čím by se platilo: Claude `auth status` a odpověď na `initialize`
-(`apiKeySource`), Codex `account/read` (`type: chatgpt`) a `modelProvider: openai`, Antigravity `login --status` (OAuth). Jinak se úkol
+(`apiKeySource`), Codex `account/read` (`type: chatgpt`) a `modelProvider: openai`, Antigravity `login --status` (OAuth, i při otevření relace). Jinak se úkol
 neodešle a chat řekne proč. Klíče uživatele se nikde nemažou ani neobcházejí. Zapnuté placené dokupování nad limit (Claude „usage
 credits“, AI credits u Google) je volba v účtu u služby, czek-ai ji nemění.
 
@@ -86,7 +86,7 @@ Každý program si vede vlastní seznam, czek-ai ho jen ukáže nad polem zpráv
 
 ## 3b. Karty kroků
 
-Krok programu je volání nástroje pluginu, takže ho OpenCode kreslilo jako „Voláno `codex`“ bez výstupu. `src/stepCards.js` (`patchSteps`, úprava rozhraní při načtení) ho podle `input.kind` přesměruje na vlastní karty OpenCode: `bash` příkaz s výstupem, `edit` úprava s rozdílem, `read` čtení, `web` stránka. Druh, příkaz a soubor posílá `shape()` v `src/agents/index.js`, rozdíl `src/agents/change.js` jako `metadata.filediff` (Claude z `old_string`/`new_string`, u `Write` proti souboru na disku; Codex z `changes[].diff`; Antigravity z `content` typu `diff`). Rozdíl nad 60 000 znaků a víc souborů v jednom kroku zůstanou bez rozdílu. Starší kroky bez druhu se kreslí postaru.
+Krok programu je volání nástroje pluginu, takže ho OpenCode kreslilo jako „Voláno `codex`“ bez výstupu. `src/stepCards.js` (`patchSteps`, úprava rozhraní při načtení) ho podle `input.kind` přesměruje na vlastní karty OpenCode: `bash` příkaz s výstupem, `edit` úprava s rozdílem, `read` čtení, `web` stránka. Druh, příkaz a soubor posílá `shape()` v `src/agents/index.js`, rozdíl `src/agents/change.js` jako `metadata.filediff` (Claude z `old_string`/`new_string`, u `Write` proti souboru na disku; Codex z `changes[].diff`; Antigravity z `content` typu `diff`, se zálohou z parametrů `edit_file`/`write_file`). Rozdíl nad 60 000 znaků a víc souborů v jednom kroku zůstanou bez rozdílu. Starší kroky bez druhu se kreslí postaru.
 
 ## 3c. Obnova seznamu modelů
 

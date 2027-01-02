@@ -94,6 +94,27 @@ const storage = {
     planned.interrupt();
     assert.equal(log.at(-1).method, 'session/cancel');
     planned.close();
+    // Image forwarding only when agentCapabilities.promptCapabilities.image is advertised
+    const imgLog = [];
+    const imgTransport = (withImg) => (_bin, _args, { onMessage, onExit }) => ({
+      send(m) {
+        imgLog.push(m);
+        if (!m.method || m.id == null) return;
+        const result = m.method === 'initialize' ? { protocolVersion: 1, agentCapabilities: withImg ? { promptCapabilities: { image: true } } : {} }
+          : m.method === 'session/prompt' ? { stopReason: 'end_turn' } : { sessionId: 'img-s' };
+        queueMicrotask(() => onMessage({ id: m.id, result }));
+      },
+      kill() { onExit(0); },
+    });
+    const png = [{ mime: 'image/png', data: 'AAAA' }];
+    const noImgClient = connection({ ...common, model: '', transport: imgTransport(false) });
+    await noImgClient.started; await noImgClient.turn('hi', png);
+    assert.deepEqual(imgLog.at(-1).params.prompt, [{ type: 'text', text: 'hi' }]);
+    noImgClient.close();
+    const yesImgClient = connection({ ...common, model: '', transport: imgTransport(true) });
+    await yesImgClient.started; await yesImgClient.turn('hi', png);
+    assert.deepEqual(imgLog.at(-1).params.prompt, [{ type: 'image', mimeType: 'image/png', data: 'AAAA' }, { type: 'text', text: 'hi' }]);
+    yesImgClient.close();
     local.update(first.id, 'remove');
     assert.equal(registry({ file: () => profileFile, storage }).list().length, 0);
     console.log('ACP OK · registration, provider, session, permissions, resume, Plan and cancellation');

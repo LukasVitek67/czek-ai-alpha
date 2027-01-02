@@ -27,7 +27,7 @@ function choices(items) {
   })));
 }
 function connection({ profile, cwd, resume, model, plan, onEvent, onExit, transport = talk }) {
-  let line, session, over = false, active = false, used = 0, size = 128000;
+  let line, session, over = false, active = false, used = 0, size = 128000, canImage = false;
   const asks = new Map(), calls = new Map();
   const r = rpc(() => line, m => ({ jsonrpc: '2.0', ...m }));
   const cancel = id => r.reply(id, { outcome: { outcome: 'cancelled' } });
@@ -82,6 +82,7 @@ function connection({ profile, cwd, resume, model, plan, onEvent, onExit, transp
     const hello = await r.call('initialize', { protocolVersion: 1, clientInfo: { name: 'czek-ai', version: '1' },
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } }, 30000);
     if (hello?.protocolVersion !== 1) throw new Error('ACP v1 required');
+    canImage = !!hello?.agentCapabilities?.promptCapabilities?.image;
     let setup;
     const prior = resume?.startsWith(profile.id + ':') ? resume.slice(profile.id.length + 1) : '';
     if (prior && hello.agentCapabilities?.loadSession) {
@@ -108,10 +109,11 @@ function connection({ profile, cwd, resume, model, plan, onEvent, onExit, transp
   function clear() { for (const a of asks.values()) cancel(a.id); asks.clear(); }
   return {
     started, get over() { return over; }, get id() { return session; },
-    async turn(text) {
+    async turn(text, images = []) {
       await started; calls.clear(); active = true;
       const end = evt => { active = false; clear(); onEvent({ t: 'end', used, size, ...evt }); };
-      r.call('session/prompt', { sessionId: session, prompt: [{ type: 'text', text }] }, 0)
+      const prompt = [...(canImage ? images.map(x => ({ type: 'image', mimeType: x.mime, data: x.data })) : []), { type: 'text', text }];
+      r.call('session/prompt', { sessionId: session, prompt }, 0)
         .then(x => end({ ok: x?.stopReason === 'end_turn', error: x?.stopReason === 'end_turn' ? '' : clean(x?.stopReason), out: x?.usage?.outputTokens || 0 }),
           () => end({ ok: false, error: 'ACP request failed' }));
     },

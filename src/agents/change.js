@@ -33,4 +33,16 @@ function codexChange(changes) {
   if (changes?.length !== 1) return null; const c = changes[0], type = c.kind?.type || c.kind, diff = String(c.diff || '');
   return changeOf(/^@@ /m.test(diff) ? { file: c.path, patch: diff } : type === 'delete' ? { file: c.path, before: diff, after: '' } : { file: c.path, before: '', after: diff });
 }
-module.exports = { changeOf, claudeChange, codexChange };
+/** Antigravity: přednost má blok diff v content; když chybí, zkusí rozbalit parametry edit_file / write_file. */
+function antigravityChange(u) {
+  const d = (u?.content || []).filter((c) => c?.type === 'diff');
+  if (d.length > 1) return null;
+  if (d.length === 1) return changeOf({ file: String(d[0].path || '').replace(/^\/(?=[A-Za-z]:)/, ''), before: d[0].oldText || '', after: d[0].newText || '' });
+  const a = u?.rawInput || u?.args || {}, file = a.Path || a.TargetFile || a.AbsolutePath || a.file_path || u?.locations?.[0]?.path;
+  if (!file) return null;
+  if (Array.isArray(a.Edits) && a.Edits.length) return changeOf({ file, before: a.Edits.map((e) => e?.Target || '').join('\n'), after: a.Edits.map((e) => e?.Replacement || '').join('\n') });
+  if (typeof a.Replacement === 'string') return changeOf({ file, before: a.Target || '', after: a.Replacement });
+  if (typeof a.Content === 'string' && !a.Overwrite && !a.Append) return changeOf({ file, before: '', after: a.Content });
+  return null;
+}
+module.exports = { changeOf, claudeChange, codexChange, antigravityChange };

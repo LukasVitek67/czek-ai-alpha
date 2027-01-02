@@ -5,7 +5,7 @@
 const path = require('path');
 const { findBin, ask, talk, rpc, HOME, OS_ENV, WIN } = require('./proc');
 const { statusOf } = require('../planTracker');
-const { changeOf } = require('./change');
+const { antigravityChange } = require('./change');
 
 const find = () => findBin({ forced: process.env.CZEK_AGY_BIN, names: WIN ? ['agy.exe'] : ['agy'], dirs: [WIN && OS_ENV.LOCALAPPDATA && path.join(OS_ENV.LOCALAPPDATA, 'agy', 'bin'), path.join(HOME, '.agy', 'bin'), path.join(HOME, '.local', 'bin')].filter(Boolean) });
 const login = ['login'], logout = ['logout'], update = ['update'], terminal = (native, model) => [...(native ? ['--conversation', native] : []), ...(model ? ['--model', model] : [])];
@@ -29,11 +29,16 @@ async function models(bin) {
 const KIND = { execute: 'bash', edit: 'edit', delete: 'edit', move: 'edit', read: 'read', search: 'read', fetch: 'web' };
 
 function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
-  let line, session = resume || null, over = false, used = 0, size = 1048576, quiet = !!resume, live = false;
-  const asks = new Map(), seen = new Set(), r = rpc(() => line, (m) => ({ jsonrpc: '2.0', ...m }));
+  let line, session = resume || null, over = false, used = 0, size = 1048576, quiet = !!resume, live = false, lastPlan = '';
+  const asks = new Map(), calls = new Map(), r = rpc(() => line, (m) => ({ jsonrpc: '2.0', ...m }));
   line = talk(bin, ['acp'], { cwd, onMessage, onExit: (c, e) => { over = true; r.fail(new Error(e || 'Antigravity skončilo')); onExit(c, e); } });
   const started = (async () => {
-    await r.call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'czek-ai', title: 'czek-ai', version: '1' } }, 30000);
+    const [auth] = await Promise.all([
+      ask(bin, ['login', '--status'], 15000),
+      r.call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'czek-ai', title: 'czek-ai', version: '1' } }, 30000),
+    ]);
+    if (auth.code !== 0) throw new Error('login');
+    if (!/OAuth/i.test(auth.out + auth.err)) throw Object.assign(new Error('api'), { api: true });
     let s; if (resume) s = await r.call('session/resume', { sessionId: resume, cwd, mcpServers: [] }, 60000).then((x) => x || {}, () => null);
     const fresh = !s; if (!s) { s = await r.call('session/new', { cwd, mcpServers: [] }, 60000); session = s.sessionId; }
     quiet = false;
@@ -55,15 +60,20 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     else if (u.sessionUpdate === 'plan') onEvent({ t: 'plan', items: (u.entries || []).map((x) => ({ text: x.content, status: statusOf(x.status) })).filter((x) => x.status) });
     else if (/^tool_call/.test(u.sessionUpdate) && steps(u)) return;
     else if (u.sessionUpdate === 'tool_call') tool(u);
-    else if (u.sessionUpdate === 'tool_call_update' && /^(?:completed|failed)$/.test(u.status)) { tool(u); onEvent({ t: 'toolEnd', id: u.toolCallId, change: changeIn(u), ok: u.status === 'completed', output: textOf(u) }); }
+    else if (u.sessionUpdate === 'tool_call_update' && /^(?:completed|failed)$/.test(u.status)) { tool(u); const prev = calls.get(u.toolCallId); calls.delete(u.toolCallId); onEvent({ t: 'toolEnd', id: u.toolCallId, change: changeIn(prev ? { ...prev, ...u, rawInput: u.rawInput || prev.rawInput, args: u.args || prev.args, locations: u.locations || prev.locations } : u), ok: u.status === 'completed', output: textOf(u) }); }
     else if (u.sessionUpdate === 'usage_update') { used = u.used || used; size = u.size || size; onEvent({ t: 'usage', used, size }); }
   }
-  const inputOf = (c) => { const a = c.rawInput || c.args || {}; return { command: a.CommandLine, file_path: a.Path || a.TargetFile || a.AbsolutePath || c.locations?.[0]?.path }; };
-  const title = (c) => { const i = inputOf(c); return String(i.command || i.file_path || c.title || c.name || ''); };
-  // vlastní seznam úkolů posílá agy jako nástroj update_steps (ověřeno 31. 12. 2026), ne jako `plan` z ACP
-  const steps = (c) => { if (c.name !== 'update_steps') return false; const l = (c.rawInput || c.args)?.steps; if (Array.isArray(l) && c.sessionUpdate === 'tool_call') onEvent({ t: 'plan', items: l.map((x) => ({ text: x.title, status: statusOf(x.status) })).filter((x) => x.status) }); return true; };
-  function tool(c) { if (seen.has(c.toolCallId)) return; seen.add(c.toolCallId); onEvent({ t: 'tool', id: c.toolCallId, kind: KIND[c.kind] || 'other', title: title(c), input: inputOf(c) }); }
-  const changeIn = (u) => { const d = (u.content || []).filter((c) => c.type === 'diff'); return d.length === 1 ? changeOf({ file: String(d[0].path || '').replace(/^\/(?=[A-Za-z]:)/, ''), before: d[0].oldText || '', after: d[0].newText || '' }) : null; };
+  const inputOf = (c) => { const a = c.rawInput || c.args || {}; return { command: a.CommandLine || a.command || a.cmd, file_path: a.Path || a.TargetFile || a.AbsolutePath || a.file_path || a.path || a.filePath || c.locations?.[0]?.path, url: a.url || a.Url || a.uri, query: a.query || a.Query }; };
+  const title = (c) => { const i = inputOf(c); return String(i.command || i.file_path || i.url || i.query || c.title || c.name || ''); };
+  // vlastní seznam úkolů posílá agy jako nástroj update_steps (ověřeno 31. 12. 2026), ne jako `plan` z ACP; parametry mohou dorazit až v tool_call_update
+  const steps = (c) => {
+    if (c.name !== 'update_steps') return false;
+    const l = (c.rawInput || c.args)?.steps;
+    if (Array.isArray(l)) { const items = l.map((x) => ({ text: x.title, status: statusOf(x.status) })).filter((x) => x.status), sig = JSON.stringify(items); if (items.length && sig !== lastPlan) { lastPlan = sig; onEvent({ t: 'plan', items }); } }
+    return true;
+  };
+  function tool(c) { if (!c.toolCallId) return; if (calls.has(c.toolCallId)) { const prev = calls.get(c.toolCallId); calls.set(c.toolCallId, { ...prev, ...c, rawInput: c.rawInput || prev.rawInput, args: c.args || prev.args }); return; } calls.set(c.toolCallId, c); onEvent({ t: 'tool', id: c.toolCallId, kind: KIND[c.kind] || 'other', title: title(c), input: inputOf(c) }); }
+  const changeIn = (u) => antigravityChange(u);
   const textOf = (u) => { const t = (u.content || []).map((c) => c.content?.text || (c.type === 'diff' ? c.path || '' : '')).filter(Boolean).join('\n'); return t || (typeof u.rawOutput === 'string' ? u.rawOutput : u.rawOutput ? JSON.stringify(u.rawOutput) : ''); };
   return {
     get id() { return session; }, get over() { return over; }, started,

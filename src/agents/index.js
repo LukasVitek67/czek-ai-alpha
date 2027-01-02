@@ -20,6 +20,7 @@ const ADAPTERS = [require('./claude'), require('./codex'), require('./antigravit
 const PROVIDER = (id) => 'agent-' + id;
 const IDLE_MS = 5 * 60000, READS_MS = 1500, BATCH_MS = 80, CONTEXT = 24000, KEEP_CHATS = 300, LONELY_MS = 8000, LOST_MS = Number(process.env.CZEK_LOST_MS) || 10000;
 const hash = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
+const turnHash = (t) => hash(t.text + (t.images?.length ? '\0' + t.images.map((i) => `${i.mime}:${i.data.length}:${hash(i.data.slice(0, 256))}`).join(',') : ''));
 const clean = (s) => String(s || '').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
 const textOf = (c) => (typeof c === 'string' ? c : (c || []).filter((p) => p.type === 'text').map((p) => p.text).join('\n'));
 const imagesOf = (c) => (Array.isArray(c) ? c : []).map((p) => /^data:(image\/[\w.+-]+);base64,(.+)$/s.exec(p.image_url?.url || '')).filter(Boolean).map((m) => ({ mime: m[1], data: m[2] }));
@@ -175,8 +176,11 @@ function createAgents(o) {
         if (!now) throw new Error('prázdný dotaz');
         if (this.skip) await Promise.race([this.skip.done, new Promise((r) => setTimeout(r, 4000))]);
         if (this.skip) { this.conn?.close(); this.conn = null; this.skip = null; }
-        const seen = this.mem.seen, h = turns.map((t) => hash(t.text)), known = this.mem.native && seen.length < h.length && seen.every((x, i) => x === h[i]);
-        let missed = known ? turns.slice(seen.length, -1) : turns.slice(0, -1);
+        const seen = this.mem.seen, h = turns.map(turnHash);
+        const samePrefix = seen.length < h.length && seen.every((x, i) => x === h[i]);
+        const retryFailed = !!this.mem.lastFailed && seen.length === h.length && seen.slice(0, -1).every((x, i) => x === h[i]);
+        const known = !!this.mem.native && (samePrefix || retryFailed);
+        let missed = known ? (retryFailed ? [] : turns.slice(seen.length, -1)) : turns.slice(0, -1);
         if (this.conn && (this.key !== k || this.conn.over || !known)) { this.conn.close(); this.conn = null; }
         if (this.conn && this.tuned !== effort && !await this.conn.tune?.(effort)) { this.conn?.close(); this.conn = null; } // jiný effort: za běhu, a když to program neumí, spustit znovu se stejnou konverzací
         this.tuned = effort;
@@ -189,7 +193,7 @@ function createAgents(o) {
         }
         if (n !== this.n) return;
         const again = body.messages.at(-1)?.role === 'tool'; // appka se mezitím restartovala uprostřed práce
-        this.mem.seen = h; remember();
+        this.hadWork = false; this.mem.seen = h; delete this.mem.lastFailed; remember();
         await this.conn.turn(again && known && !this.lost ? 'Continue where you stopped.' : contextOf(missed) + (now.text || L('See the image.', 'Podívej se na obrázek.')), now.images);
       } catch (e) { if (n === this.n) { log(`[programy] ${this.a.name}: ${e.message}`); if (e.api || !this.conn || this.conn.over) { this.conn?.close(); this.conn = null; } this.queue.push({ t: 'end', ok: false, error: e.api ? 'api' : e.message }); this.pump(); } }
     }
@@ -204,11 +208,12 @@ function createAgents(o) {
       if (e.t === 'plan') return o.plan?.(this.sid, e.items);
       if (e.t === 'usage') { this.used = e.used; this.size = e.size || this.size; return; }
       if (e.t !== 'end') this.moved(e);
+      if (e.t === 'text' || e.t === 'tool' || e.t === 'ask') this.hadWork = true;
       if (e.t === 'tool') { if (this.steps.has(e.id)) return; const s = { ...e, asks: [], done: false, wait: [], at: Date.now() }; this.steps.set(e.id, s); this.queue.push({ t: 'tool', s }); return this.pump(); }
       if (e.t === 'ask' && e.kind === 'edit' && this.plan) { this.conn?.answer(e.key, false, 'Plan mode: do not change anything, describe the plan in the chat.'); return; }
       if (e.t === 'ask') { let s = this.steps.get(e.id); if (!s) { s = { id: e.id || e.key, kind: e.kind, title: e.title, input: e.input, asks: [], done: false, wait: [], own: true, at: Date.now() }; this.steps.set(s.id, s); this.queue.push({ t: 'tool', s }); } s.asks.push({ key: e.key, kind: e.kind, title: e.title || s.title, input: { ...s.input, ...e.input } }); s.now = true; this.wake(s); return this.pump(); }
-      if (e.t === 'toolEnd') { const s = this.steps.get(e.id); if (s) { s.done = true; s.ok = e.ok; s.output = e.output || s.output; s.change = e.change || s.change; this.wake(s); } return; }
-      if (e.t === 'end') { this.used = e.used || this.used; this.size = e.size || this.size; this.out = e.out || 0; for (const s of this.steps.values()) if (!s.done) { s.done = true; s.ok = !!e.ok; this.wake(s); } }
+      if (e.t === 'toolEnd') { const s = this.steps.get(e.id); if (s) { clearTimeout(s.lost); s.lost = 0; s.done = true; s.ok = e.ok; s.output = e.output || s.output; s.change = e.change || s.change; this.wake(s); } return; }
+      if (e.t === 'end') { this.used = e.used || this.used; this.size = e.size || this.size; this.out = e.out || 0; if (!e.ok && !this.hadWork) { this.mem.lastFailed = true; remember(); } for (const s of this.steps.values()) { clearTimeout(s.lost); s.lost = 0; if (!s.done) { s.done = true; s.ok = !!e.ok; this.wake(s); } } }
       this.queue.push(e); this.pump();
     }
     wake(s) { for (const f of s.wait.splice(0)) f(); }
@@ -283,7 +288,7 @@ function createAgents(o) {
     }
     stop(why) {
       if (!this.on) return; this.on = false; this.n++; clearTimeout(this.timer); this.queue = []; this.group = []; this.pending = [];
-      for (const s of this.steps.values()) if (!s.done) { s.done = true; s.ok = false; s.output = why; this.wake(s); } this.steps.clear();
+      for (const s of this.steps.values()) { clearTimeout(s.lost); s.lost = 0; if (!s.done) { s.done = true; s.ok = false; s.output = why; this.wake(s); } } this.steps.clear();
       if (!this.conn) return; let ok; const done = new Promise((r) => { ok = r; }); this.skip = { ok, done }; this.conn.interrupt();
       const conn = this.conn; setTimeout(() => { if (this.skip?.done === done) { conn.close(); this.skip = null; ok(); if (this.conn === conn) this.conn = null; } }, 5000).unref?.();
       log(`[programy] ${this.a.name}: ${why}`);
@@ -303,7 +308,7 @@ function createAgents(o) {
     if (!S()[a.id]?.on) return say(res, body, L(`${a.name} is switched off in Settings → Subscriptions.`, `${a.name} je vypnutý v Nastavení → Předplatné.`));
     const id = a.id + ' ' + sid; let run = runs.get(id); if (!run) runs.set(id, run = new Run(a, sid));
     for (const r of runs.values()) if (r !== run && r.sid === sid && !r.on) r.close(); // chat přešel k jinému programu
-    if (run.on && !run.res) { const t = turnsOf(body.messages); for (const x of t.slice(run.count)) { if (!x.images.length && run.conn?.steer(x.text)) continue; run.pending.push(x); } if (t.length > run.count) { run.count = t.length; run.mem.seen = t.map((x) => hash(x.text)); remember(); } return run.attach(res, body); }
+    if (run.on && !run.res) { const t = turnsOf(body.messages); for (const x of t.slice(run.count)) { if (!x.images.length && run.conn?.steer(x.text)) continue; run.pending.push(x); } if (t.length > run.count) { run.count = t.length; run.mem.seen = t.map(turnHash); remember(); } return run.attach(res, body); }
     if (run.on) run.stop('nahrazeno novým dotazem');
     const go = run.begin(body, who, dir); run.attach(res, body); await go;
   }

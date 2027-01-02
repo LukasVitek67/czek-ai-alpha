@@ -40,8 +40,9 @@ const status = (bin) => inspect(bin);
 
 function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
   let line, thread = resume || null, turnId = null, over = false, used = 0, size = 258400, out = 0, told = '', stopping = false;
-  const asks = new Map(), r = rpc(() => line);
-  line = talk(bin, ['app-server'], { cwd, onMessage, onExit: (c, e) => { over = true; r.fail(new Error(e || 'Codex skončil')); onExit(c, e); } });
+  const asks = new Map(), r = rpc(() => line), tmpFiles = [];
+  const cleanTmp = () => { for (const f of tmpFiles.splice(0)) try { fs.unlinkSync(f); } catch {} };
+  line = talk(bin, ['app-server'], { cwd, onMessage, onExit: (c, e) => { over = true; cleanTmp(); r.fail(new Error(e || 'Codex skončil')); onExit(c, e); } });
   const started = (async () => {
     await r.call('initialize', hello, 30000); r.note('initialized', {});
     const acc = await r.call('account/read', { refreshToken: false }, 30000);
@@ -81,21 +82,24 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     if (m.method === 'thread/tokenUsage/updated') { const u = p.tokenUsage || {}; used = u.last?.inputTokens || used; out = u.last?.outputTokens || out; size = u.modelContextWindow || size; return onEvent({ t: 'usage', used, size }); }
     if (m.method === 'account/rateLimits/updated') { for (const l of limitsOf(p.rateLimits)) onEvent({ t: 'limit', ...l, hit: l.used >= 1 }); return; }
     if (m.method === 'turn/started') { turnId = p.turn?.id; return; }
-    if (m.method === 'turn/completed') { const t = p.turn || {}, e = t.error; turnId = null; stopping = false; return onEvent({ t: 'end', ok: t.status === 'completed', error: t.status === 'completed' ? '' : e?.message || t.status, used, size, out }); }
+    if (m.method === 'turn/completed') { const t = p.turn || {}, e = t.error; turnId = null; stopping = false; cleanTmp(); return onEvent({ t: 'end', ok: t.status === 'completed', error: t.status === 'completed' ? '' : e?.message || t.status, used, size, out }); }
   }
   return {
     get id() { return thread; }, get over() { return over; }, started,
     async turn(text, images = []) {
       await started; told = '';
       const files = images.map((x, i) => { const f = path.join(os.tmpdir(), `czek-codex-${Date.now()}-${i}.${(x.mime.split('/')[1] || 'png').replace(/\W.*/, '')}`); fs.writeFileSync(f, Buffer.from(x.data, 'base64')); return f; });
-      const t = await r.call('turn/start', { threadId: thread, input: [{ type: 'text', text }, ...files.map((f) => ({ type: 'localImage', path: f }))], ...(model ? { model } : {}), ...(effort ? { effort } : {}), summary: 'auto' }, 120000);
-      turnId = t?.turn?.id || turnId; if (stopping) this.interrupt();
+      tmpFiles.push(...files);
+      try {
+        const t = await r.call('turn/start', { threadId: thread, input: [{ type: 'text', text }, ...files.map((f) => ({ type: 'localImage', path: f }))], ...(model ? { model } : {}), ...(effort ? { effort } : {}), summary: 'auto' }, 120000);
+        turnId = t?.turn?.id || turnId; if (stopping) this.interrupt();
+      } catch (e) { cleanTmp(); throw e; }
     },
     tune(level) { effort = level; return true; }, // posílá se s každou zprávou
     steer(text) { if (!turnId) return false; r.call('turn/steer', { threadId: thread, input: [{ type: 'text', text }], expectedTurnId: turnId }).catch(() => {}); return true; },
     answer(key, yes) { if (!asks.has(key)) return; r.reply(asks.get(key), { decision: yes ? 'accept' : 'decline' }); asks.delete(key); },
     interrupt() { stopping = true; if (turnId) r.call('turn/interrupt', { threadId: thread, turnId }).catch(() => {}); },
-    close() { line.kill(); },
+    close() { cleanTmp(); line.kill(); },
   };
 }
 /** Codex obaluje příkaz do shellu: pwsh -Command '…' → jen to, co se opravdu spustí. */

@@ -61,9 +61,11 @@ async function main() {
     assert.match(tools[0].state.input.description, /a\.txt, b\.txt/, 'čtení za sebou = jeden krok'); assert.match(tools[1].state.input.description, /nový soubor\.txt/); assert.strictEqual(tools[2].state.input.description, 'node --version'); assert.match(tools[2].state.output, /v24\.0\.0/);
     assert.strictEqual(ms.map(texts).join('|').replace(/\|+/g, '|').replace(/^\||\|$/g, ''), 'Začínám. |Hotovo, soubor je na místě.');
     await sleep(2500); assert.strictEqual(log().filter((l) => l.text).length, 1, 'žádné naše výzvy navíc'); assert.strictEqual(log().find((l) => l.text).text, 'udělej práci', 'program dostal přesně to, co uživatel napsal'); assert.strictEqual(log().find((l) => l.text).cwd, proj);
-    // 2) pokračování v téže konverzaci, obrázek
+    // 2) pokračování v téže konverzaci, obrázek (Codex dočasný soubor po tahu uklidí)
+    const tmpBefore = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('czek-codex-')));
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     await say('co víš?', M, [{ type: 'file', mime: 'image/png', filename: 'x.png', url: 'data:image/png;base64,' + png }]); ms = await all(); assert.strictEqual(texts(ms.at(-1)), 'Vím: jen svoje, zpráva 2.'); assert.strictEqual(log().filter((l) => l.text).at(-1).images, 1, 'obrázek došel');
+    if (only === 'codex') assert.deepStrictEqual(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('czek-codex-') && !tmpBefore.has(f)), [], 'dočasný obrázek Codexu se uklidil');
     // 3) jiný model a zpět: program dostane, co zmeškal; cizí model nevidí nástroje programů
     await say('ahoj', { providerID: 'bench', modelID: 'm' }); assert.ok(seenTools.filter((t) => t.length).every((t) => !t.includes(tool)), 'nástroj programu ostatní modely nedostanou');
     await say('co víš teď?'); ms = await all(); assert.match(texts(ms.at(-1)), /dosavadní rozhovor/); const got = log().filter((l) => l.text).at(-1).text; assert.match(got, /Odpověď jiného modelu\./); assert.ok(!/udělej práci/.test(got), 'co už zná, znovu nedostane');
@@ -92,10 +94,10 @@ async function main() {
     const slow = say('udělej práci a pak'); await until(async () => (await J('/permission')).length, 'žádost'); const second = say('co víš mezitím?'); await sleep(400); off = replier('once'); await slow; await second; off();
     assert.strictEqual(log().filter((l) => /co víš mezitím/.test(l.text || l.steer || '')).length, 1, 'zpráva během práce došla právě jednou'); if (only !== 'codex') await until(async () => /Vím: /.test(texts((await all()).at(-1))), 'odpověď na zprávu poslanou během práce');
     if (fs.existsSync(file)) fs.unlinkSync(file); off = replier('once'); await post(`/session/${ses.id}/message`, { model: M, agent: 'plan', parts: [{ type: 'text', text: 'udělej práci v plánu' }] }); off(); assert.ok(!fs.existsSync(file), 'režim plánu soubor nevytvořil');
-    // 10) placené API: nic se neodešle
+    // 10) placené API: nic se neodešle (včetně Antigravity)
     const before = log().filter((l) => l.text).length; for (const r of agents.runs.values()) r.close(); require('../src/agents/proc').OS_ENV.FAKE_API = only === 'antigravity' ? 'agy' : only;
-    const s2 = await agents.state(true); assert.strictEqual(s2.list.find((a) => a.id === only).state, 'api'); 
-    if (only !== 'antigravity') { await say('udělej práci za peníze'); assert.match(texts((await all()).at(-1)), /placené API/); assert.strictEqual(log().filter((l) => l.text).length, before, 'placenému API úkol neodešel'); }
+    const s2 = await agents.state(true); assert.strictEqual(s2.list.find((a) => a.id === only).state, 'api');
+    await say('udělej práci za peníze'); assert.match(texts((await all()).at(-1)), /placené API/); assert.strictEqual(log().filter((l) => l.text).length, before, 'placenému API úkol neodešel');
     console.log(`oc-agents ${only} OK: ${tools.length} kroky, ${perms.length} žádostí o oprávnění`);
   } catch (e) { if (process.env.V) { console.log(fs.readFileSync(flog, 'utf8').slice(-3000)); try { console.log(JSON.stringify((await J('/session').then((s) => J(`/session/${s[0].id}/message`))).slice(-2), null, 1).slice(0, 5000)); } catch {} } throw e; } finally { agents.stop(); up.close(); if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }); else child.kill('SIGKILL'); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch {} }
 }

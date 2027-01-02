@@ -211,6 +211,7 @@ malymodel | H25 | Kratší pokyny | Shorter instructions | První dotaz má 3 31
 strata | H26 | Strata | Strata | Velký Qwen4 35B na běžné grafice. | The large Qwen4 35B on an ordinary graphics card. | motor
 ollama | H24 | Ollama a LM Studio | Ollama and LM Studio | Běžící server se najde sám i s modely. | A running server is found automatically with its models. |
 sit | H24 | Jiný počítač v síti | Another PC at home | Model na domácím PC s grafikou, chat na notebooku. | The model on a home PC with a graphics card, the chat on a laptop. |
+ajax | H28@0.15.169 | Ajax hledá pro ostatní | Ajax researches for others | Model v chatu se zeptá, Ajax na počítači najde odpověď se zdroji. | The model in the chat asks, Ajax on the PC finds the answer with sources. | motor
 - lokapp | – | Appka na modely | An app for models | Model stáhne i spustí sama, LM Studio k tomu nepotřebuješ. | It downloads and runs the model itself, LM Studio is not needed. | motor,hw
 
 # rada | Druhý názor | A second opinion | Když jeden model nestačí. | When one model is not enough. |

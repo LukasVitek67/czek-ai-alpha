@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const { PROVIDERS } = require('../../src/providers'), { ACCOUNTS } = require('../../src/ocAccounts'), CHAT = require('../../src/chatProviders').PROVIDERS, { BUILTIN } = require('../../src/tiers');
 const PRESETS = require('../../src/presets/presets.json').presets;
 
-export const POMOCNE = /^(all|run|app-cdp|cdp-console|capture-opencode|bench-.*|.*-main|.*-mock|repair-live-combos|grade-local-qwen|app-replica|omni-probe-restart|oc-search-realmodel|html-festival|acceptance-live|local-ai-live|local-ollama-live|omni-pause-live)$/; // nástroje a měření, ne testy; lokální AI se skutečným modelem zkouší .github/workflows/local-ai.yml
+export const POMOCNE = /^(all|run|app-cdp|cdp-console|capture-opencode|bench-.*|.*-main|.*-mock|repair-live-combos|grade-local-qwen|app-replica|omni-probe-restart|oc-search-realmodel|html-festival|acceptance-live|ajax-live|local-ai-live|local-ollama-live|omni-pause-live)$/; // nástroje a měření, ne testy; lokální AI se skutečným modelem zkouší .github/workflows/local-ai.yml
 export const OBLASTI = [
   ['A', 'Instalace, start a aktualizace', [
     ['Instalátor setup.exe a přenosná verze', '', '', '', 'sestavit, zkontrolovat obsah, SHA-256 na GitHubu'],

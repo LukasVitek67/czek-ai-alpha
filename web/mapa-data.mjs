@@ -137,6 +137,7 @@ zmenacasu | J21@0.15.163 | Hodina po změně času | Clock change | Pozná výpo
 domluvyprojektu | J21@0.15.163 | Domluvy projektu | Project rules | Řekne hned, když agent použije něco, co pravidla projektu zakazují. | Says at once when the agent uses something the project rules forbid. | ramce
 stejnyvystup | J22@0.15.164 | Stejný výstup | Same output | Po zrychlení nebo přepsání agent porovná výstup se starou verzí programu. | After a speed-up or a rewrite the agent compares the output with the old version. | ramce
 obejiti | J23@0.15.164 | Oprava všude | Fixed everywhere | Najde cestu, která opravenou kontrolu obchází, i v jiném souboru. | Finds a path that goes around the fixed check, also in another file. | ramce
+kodovani | I31@0.15.165 | Staré kódování | Old encodings | Soubory z Excelu a starých programů čte správně a při úpravě nezničí háčky. | Reads files from Excel and old programs correctly and keeps their accents when editing. | nastrojezaklad
 - devnastroje | – | Chyby z konzole ručně | Console errors by hand | Agent si konzoli a síť přečte sám. | The agent reads the console and the network by itself. | devtools,webcheck
 - navrhy | – | Nástroj na návrhy | A design tool | Na rychlý návrh stačí místo samostatné appky, třeba Figmy. | Enough for a quick design instead of a separate app such as Figma. | platno
 - stavitel | – | Generátor webů | A website generator | Web vznikne u tebe ve složce jako obyčejné soubory. | The website is made in your folder as plain files. | studio,sitestart,webcheck

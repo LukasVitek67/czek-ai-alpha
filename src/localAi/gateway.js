@@ -50,10 +50,16 @@ function createGateway(o) {
             return;
           }
           let rest = '', writing = false; r.setEncoding('utf8');
+          const parse = (p) => {
+            const line = p.split(/\r?\n/).find((l) => l.startsWith('data:'));
+            const raw = line ? line.slice(5).trim() : '';
+            if (!raw.startsWith('{')) return null;
+            try { return JSON.parse(raw); } catch { return null; }
+          };
           r.on('data', (c) => {
-            rest += c; const parts = rest.split('\n\n'); rest = parts.pop(); let out = '';
+            rest += c; const parts = rest.split(/\r?\n\r?\n/); rest = parts.pop(); let out = '';
             for (const p of parts) {
-              const d = p.startsWith('data: {') ? (() => { try { return JSON.parse(p.slice(6)); } catch { return null; } })() : null;
+              const d = parse(p);
               if (d?.prompt_progress) { // jen pro okno, dál nejde
                 const g = d.prompt_progress, all = g.total - g.cache; act('reading', { pct: all > 0 ? Math.min(99, Math.round((g.processed - g.cache) / all * 100)) : 99, total: g.total, cached: g.cache });
                 if (!d.choices?.some((x) => x.delta?.content || x.delta?.reasoning_content || x.delta?.tool_calls)) continue;
@@ -64,7 +70,14 @@ function createGateway(o) {
             }
             if (out && !res.write(out)) { r.pause(); res.once('drain', () => r.resume()); }
           });
-          r.on('end', () => { if (rest.trim()) res.write(rest + '\n\n'); res.end(); resolve(); });
+          r.on('end', () => {
+            if (rest.trim()) {
+              const d = parse(rest);
+              if (d?.timings) act('done', { timings: d.timings });
+              if (!d?.prompt_progress || d.choices?.some((x) => x.delta?.content || x.delta?.reasoning_content || x.delta?.tool_calls)) res.write(rest + '\n\n');
+            }
+            res.end(); resolve();
+          });
         });
         up.on('error', reject); up.end(data);
       });

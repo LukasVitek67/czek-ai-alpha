@@ -944,6 +944,7 @@
     'tray.quit': ['Ukončit czek-ai', 'Quit czek-ai'],
     'tray.idle': ['Agent nepracuje', 'The agent is idle'],
     'tray.working': ['Agent pracuje · {model}', 'The agent is working · {model}'],
+    'tray.workingMore': ['Agent pracuje · {model} (+{n})', 'The agent is working · {model} (+{n})'],
     'tray.toldTitle': ['czek-ai běží dál', 'czek-ai is still running'],
     'tray.told': ['Najdeš ho u hodin. Úplně ho ukončíš pravým tlačítkem na ikoně.', 'Find it next to the clock. Right-click the icon to quit.'],
     'menu.view': ['Zobrazení', 'View'],

@@ -805,7 +805,7 @@ Podporované platformy (`src/agentBrowser.js:12` «const PLATFORM_PKG = { 'win32
 
 `applyEnv` (`src/agentBrowser.js:44`–`57`) přidá do `PATH` složku s binárkou, nastaví `AGENT_BROWSER_EXECUTABLE_PATH` na nalezený Chrome nebo Edge (jen pokud není nastaveno) a `AGENT_BROWSER_SKILLS_DIR` na `<data>/tools/agent-browser/node_modules/agent-browser/skill-data`.
 
-`ensureAgentBrowser` (`src/main.js:2553`–`2560`): přeskočí se, je-li `settings.agentBrowser === false`, `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER`. Volá se po `toolsReady` (`src/main.js:4765` «toolsReady.then(() => ensureAgentBrowser()).catc»). `applyEnv` se volá při startu (`src/main.js:4349` «if (settings.agentBrowser !== false) try { requi»).
+`ensureAgentBrowser` (`src/main.js:2553`–`2560`): přeskočí se, je-li `settings.agentBrowser === false`, `ZDARMA_SKIP_NET`, nebo `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER`. Volá se po `toolsReady` (`src/main.js:4779` «toolsReady.then(() => ensureAgentBrowser()).catc»). `applyEnv` se volá při startu (`src/main.js:4353` «if (settings.agentBrowser !== false) try { requi»).
 
 ---
 
@@ -1043,9 +1043,9 @@ Pozn.: regulární výrazy v `src/browserDesign.js` (`DESIGN_JS`) a v `FR_JS` (`
 | `CZEK_DESKTOP=0` nebo `opts.desktop === false` | vypne desktopová upozornění guardu (`hint`, `drag`, `port`, `start`, `build`, výzva vyzkoušet okno); nástroje `browser` a `look` se nemění | `src/guard/index.mjs:118` «process.env.CZEK_DESKTOP !== '0'» |
 | `opts.look === false` | nástroj `look` se neregistruje | `src/guard/index.mjs:536` «if (opts.look !== false && process.platform» |
 | `process.platform !== 'win32'` | `look` se neregistruje; Tauri se nespustí (chyba) | `src/guard/index.mjs:536` «if (opts.look !== false && process.platform ===»; `src/browserApp.js:55` «if (process.platform !== 'win32') return { error» |
-| `settings.agentBrowser === false` | agent-browser se neinstaluje a `applyEnv` se nevolá | `src/main.js:2939` «if (settings.agentBrowser === false» |
-| `ZDARMA_SKIP_NET` | agent-browser se neinstaluje | `src/main.js:2939` «process.env.ZDARMA_SKIP_NET» |
-| `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER` | agent-browser se neinstaluje (testy) | `src/main.js:2939` «process.env.ZDARMA_USER_DATA && !process.env.CZEK_AGENT_BROWSER» |
+| `settings.agentBrowser === false` | agent-browser se neinstaluje a `applyEnv` se nevolá | `src/main.js:2943` «if (settings.agentBrowser === false» |
+| `ZDARMA_SKIP_NET` | agent-browser se neinstaluje | `src/main.js:2943` «process.env.ZDARMA_SKIP_NET» |
+| `ZDARMA_USER_DATA` bez `CZEK_AGENT_BROWSER` | agent-browser se neinstaluje (testy) | `src/main.js:2943` «process.env.ZDARMA_USER_DATA && !process.env.CZEK_AGENT_BROWSER» |
 | `CZEK_BROWSER` | přepíše cestu k Chrome v `cdp.mjs` | `src/guard/cdp.mjs:15` «return [env.CZEK_BROWSER, env.CZEK_CLONE_BROWSER» |
 | `AGENT_BROWSER_EXECUTABLE_PATH` | přepíše Chrome pro agent-browser (nastaví se jen když chybí) | `src/agentBrowser.js:51` «env.AGENT_BROWSER_EXECUTABLE_PATH = br;» |
 | `CZEK_VISION_URL` | bez něj `look` hlásí, že vidění není; `shot` s otázkou nepřipojí k výstupu nic | `src/main.js:697` «process.env.CZEK_VISION_URL = raceUrl» |

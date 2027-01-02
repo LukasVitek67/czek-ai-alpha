@@ -1,13 +1,13 @@
 // Běh na pozadí: rozhodování a nabídka ikony (src/background.js) s napodobeným Electronem.   node test/background.js
 'use strict';
 const assert = require('assert'), { EventEmitter } = require('events'), { createBackground } = require('../src/background');
-function lab({ settings = {}, platform = 'win32', argv = [], packaged = true, env = {}, hidden = false } = {}) {
-  const r = { quit: 0, opened: 0, told: 0, login: [], trays: [], quitting: false }; class Tray extends EventEmitter { constructor() { super(); this.alive = true; r.trays.push(this); } setToolTip(t) { this.tip = t; } popUpContextMenu() {} setContextMenu() {} destroy() { this.alive = false; } }
+function lab({ settings = {}, platform = 'win32', argv = [], packaged = true, env = {}, hidden = false, openSettings, openMonitor, status } = {}) {
+  const r = { quit: 0, opened: 0, told: 0, login: [], trays: [], quitting: false, linuxMenus: 0 }; class Tray extends EventEmitter { constructor() { super(); this.alive = true; r.trays.push(this); } setToolTip(t) { this.tip = t; } popUpContextMenu() {} setContextMenu(m) { this.ctxMenu = m; r.linuxMenus++; } destroy() { this.alive = false; } }
   class Notification extends EventEmitter { constructor(o) { super(); r.told++; r.note = o; } show() {} } Notification.isSupported = () => true;
   const img = { resize: () => ({ toPNG: () => Buffer.alloc(1) }), addRepresentation() {} }, state = { on: false };
   const electron = { Tray, Notification, Menu: { buildFromTemplate: (x) => x }, nativeImage: { createFromPath: () => img, createEmpty: () => img }, app: { isPackaged: packaged, getLoginItemSettings: (o) => { r.asked = o; return { openAtLogin: state.on, executableWillLaunchAtLogin: state.on }; }, setLoginItemSettings: (o) => { r.login.push(o); state.on = o.openAtLogin; } } };
   const w = new EventEmitter(); Object.assign(w, { shown: !hidden, hide() { w.shown = false; }, show() { w.shown = true; }, focus() { w.focused = true; }, isVisible: () => w.shown, isMinimized: () => !!w.min, restore() { w.min = false; }, isDestroyed: () => !!w.gone });
-  const b = createBackground({ electron, settings: () => settings, save: () => { r.saved = true; }, t: (k) => k, iconFile: 'x', win: () => (r.noWin ? null : w), open: async () => { r.opened++; }, quit: () => { r.quit++; }, quitting: () => r.quitting, platform, argv, env }); b.attach(w);
+  const b = createBackground({ electron, settings: () => settings, save: () => { r.saved = true; }, t: (k) => k, iconFile: 'x', win: () => (r.noWin ? null : w), open: async () => { r.opened++; }, openSettings, openMonitor, quit: () => { r.quit++; }, quitting: () => r.quitting, status, platform, argv, env }); b.attach(w);
   const close = () => { let stopped = false; w.emit('close', { preventDefault: () => { stopped = true; } }); return stopped; }; return { b, r, w, close, settings };
 }
 (async () => {
@@ -22,5 +22,12 @@ function lab({ settings = {}, platform = 'win32', argv = [], packaged = true, en
   x = lab({ env: { ZDARMA_HIDDEN: '1' } }); x.b.setAtLogin(true); assert.strictEqual(x.r.login.length, 0, 'testy do Windows nezapisují'); assert.strictEqual(x.b.atLogin(), true);
   for (const o of [{ packaged: false }, { platform: 'linux', settings: { background: true } }]) { x = lab(o); x.b.setAtLogin(true); assert.strictEqual(x.r.login.length, 0); assert.ok(!x.b.canLogin()); }
   x = lab({ argv: ['--background'], hidden: true }); assert.ok(x.b.hiddenStart()); await x.b.show(); assert.ok(x.w.shown && !x.b.hiddenStart(), 'po otevření se další okno ukazuje normálně'); assert.ok(!lab({ argv: ['--background'], settings: { background: false } }).b.hiddenStart(), 'vypnutá volba: start s oknem');
-  x.r.noWin = true; await x.b.show(); assert.strictEqual(x.r.opened, 1, 'okno už není → otevřít nové'); console.log('background OK');
+  x.r.noWin = true; await x.b.show(); assert.strictEqual(x.r.opened, 1, 'okno už není → otevřít nové');
+  // rychlé akce v nabídce a obnova nabídky na Linuxu při změně stavu
+  let hitSet = 0, hitMon = 0, curStatus = null;
+  x = lab({ settings: { background: true }, platform: 'linux', openSettings: () => { hitSet++; }, openMonitor: () => { hitMon++; }, status: () => curStatus });
+  x.close(); const ml = x.b.menu(); assert.deepStrictEqual(ml.map((i) => i.label || '-'), ['tray.open', 'tray.idle', '-', 'menu.settings', 'menu.monitor', '-', 'tray.quit']);
+  await ml[3].click(); assert.ok(x.w.shown && hitSet === 1, 'Nastavení ukáže okno a otevře sekci'); ml[4].click(); assert.strictEqual(hitMon, 1);
+  curStatus = 'Agent pracuje · Gemini'; x.b.tip('pracuje'); assert.strictEqual(x.r.linuxMenus, 2, 'Linux nabídka u hodin se obnoví'); assert.strictEqual(x.r.trays[0].ctxMenu[1].label, 'Agent pracuje · Gemini');
+  console.log('background OK');
 })().catch((e) => { console.error(e); process.exit(1); });

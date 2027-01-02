@@ -2319,11 +2319,15 @@ async function createOpencodeWindow() {
   const shortModel = (k) => String(k || '').slice(String(k || '').indexOf('/') + 1);
   const titleTimer = setInterval(() => {
     if (!ocWin || ocWin.isDestroyed()) { clearInterval(titleTimer); return; }
-    const a = activeInfo(ocWin.webContents.getURL().match(/\/session\/([\w-]+)/)?.[1] || null);
+    const sid = ocWin.webContents.getURL().match(/\/session\/([\w-]+)/)?.[1] || null;
+    const a = activeInfo(sid);
     let t = 'czek-ai';
     const c = a?.current?.[0];
+    const ag = !c && (agents?.working?.().find((x) => !sid || x.sid === sid) || agents?.working?.()[0]);
     if (c?.pending) t += ' · ' + I18N.t('oc.selecting');
     else if (c) t = I18N.t('win.working', { model: shortModel(c.model), prov: c.providerName, s: Math.round((a.now - c.since) / 1000) });
+    else if (ag) t = I18N.t('win.working', { model: shortModel(ag.model), prov: ag.providerName, s: Math.round((a.now - ag.since) / 1000) });
+    else if (a?.local) t = I18N.t('win.working', { model: a.local.name, prov: I18N.lang === 'en' ? 'Local AI' : 'Lokální AI', s: Math.round((a.now - a.local.since) / 1000) });
     else if (a?.last?.ok) t = I18N.t('win.last', { model: shortModel(a.last.model), prov: a.last.providerName });
     const installing = omniInstall.running ? I18N.t('win.omniInstalling', { min: Math.floor((Date.now() - omniInstall.started) / 60000) }) : '';
     if (installing) t = `${installing} · ` + t;
@@ -4574,11 +4578,21 @@ async function ensureOpencode() {
 // ---------------------------------------------------------------- start
 
 /** Hlavní okno: OpenCode. Když OpenCode chybí nebo nejde spustit, otevře se původní chat se zprávou. */
+function trayStatus() {
+  const list = [
+    ...(raceProxy?.active?.() || []).filter((x) => !x.pending).map((x) => String(x.model || '').split('/').pop()),
+    ...(activeInfo()?.current || []).filter((x) => !x.pending).map((x) => String(x.model || '').split('/').pop()),
+    ...(agents?.working?.() || []).map((x) => String(x.model || '').split('/').pop()),
+    ...(localDoing && localDoing.phase !== 'idle' ? [localAi.nameOf(localDoing.model)] : []),
+  ].filter(Boolean);
+  if (!list.length) return null;
+  return list.length > 1 ? I18N.t('tray.workingMore', { model: list[0], n: list.length - 1 }) : I18N.t('tray.working', { model: list[0] });
+}
 // Zavřené okno appku neukončí, jen schová (src/background.js)
 const background = require('./background').createBackground({
   electron: require('electron'), settings: () => settings, save: () => saveSettings(), t: (k, p) => I18N.t(k, p), iconFile: path.join(__dirname, 'renderer', 'icon.png'),
-  win: () => ocWin, open: () => openOpencodeWindow(), quit: () => finishApp('ukončeno z nabídky u hodin'), quitting: () => quitting, log: logLine,
-  status: () => { const c = activeInfo()?.current?.find((x) => !x.pending); return c ? I18N.t('tray.working', { model: String(c.model || '').split('/').pop() }) : null; },
+  win: () => ocWin, open: () => openOpencodeWindow(), openSettings: () => openProfileSection('general'), openMonitor: () => openMonitorWindow(), quit: () => finishApp('ukončeno z nabídky u hodin'), quitting: () => quitting, log: logLine,
+  status: trayStatus,
 });
 
 async function openMain() {

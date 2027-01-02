@@ -33,7 +33,7 @@ async function prepareOllama(names, { fetchFn = fetch, base = BASE } = {}) {
 async function readServer(address, key, { fetchFn = fetch } = {}) {
   let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(address.trim()) ? address.trim() : 'http://' + address.trim()); } catch { return null; }
   if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username) return null;
-  const root = u.origin + u.pathname.replace(/\/+$/, '').replace(/\/v1$/, ''), headers = key ? { authorization: `Bearer ${key}` } : {};
+  const root = u.origin + u.pathname.replace(/\/+$/, '').replace(/\/v1(?:\/(?:models|chat\/completions))?$/, ''), headers = key ? { authorization: `Bearer ${key}` } : {};
   const ask = async (p) => { const r = await fetchFn(root + p, { headers, redirect: 'error', signal: AbortSignal.timeout(6000) }); return { status: r.status, body: r.ok ? await r.json().catch(() => null) : null }; };
   const list = await ask('/v1/models'); if (!Array.isArray(list.body?.data)) return { status: list.status };
   const ctx = (await ask('/props').catch(() => null))?.body?.default_generation_settings?.n_ctx || null;

@@ -168,7 +168,8 @@ function createAgents(o) {
 
     async begin(body, who, dir) {
       clearTimeout(this.idle); this.on = true; this.n++; const n = this.n, turns = turnsOf(body.messages), now = turns.at(-1);
-      this.count = turns.length; this.model = body.model;
+      this.startedAt = Date.now();
+    this.count = turns.length; this.model = body.model;
       const model = String(body.model || ''), plan = who === 'plan', m = S()[this.a.id]?.models?.find((x) => x.id === model); // bez zvolené úrovně = Auto (src/guard/effort.cjs)
       const effort = body.reasoning_effort || autoEffort({ text: now?.text, name: `${m?.name || ''} ${model}`, levels: m?.efforts || [], plan, before: this.level }); this.level = effort; this.auto = !body.reasoning_effort; this.levelAt = Date.now();
       const k = [model, plan, dir].join('|');
@@ -355,6 +356,7 @@ function createAgents(o) {
   function stop() { for (const id of [...jobs.keys()]) cancelLogin(id); for (const r of runs.values()) r.close(); runs.clear(); server?.closeAllConnections?.(); server?.close(); server = null; url = ''; }
   const label = (provider, id) => { const a = adapters.find((x) => PROVIDER(x.id) === provider); return a ? { model: S()[a.id]?.models?.find((m) => m.id === id)?.name || id, providerName: a.name } : null; };
   const release = (dir) => { for (const r of runs.values()) if (r.dir === dir) r.close(); }; // složka se bude mazat, program ji nesmí držet
-  return { release, label, listen, stop, configure, state, toggle, login, loginCode, cancelLogin, install, update, logout, terminal, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, effortOf: (sid) => { const r = [...runs.values()].filter((x) => x.sid === sid && x.level).sort((x, y) => (y.levelAt || 0) - (x.levelAt || 0))[0]; return r ? { level: r.level, auto: r.auto, provider: r.a.name } : null; }, ids: adapters.map((a) => PROVIDER(a.id)) };
+  const working = () => [...runs.values()].filter((r) => r.on).map((r) => ({ sid: r.sid, model: S()[r.a.id]?.models?.find((m) => m.id === r.model)?.name || r.model || r.a.name, providerName: r.a.name, since: r.startedAt || r.levelAt || Date.now() }));
+  return { release, label, listen, stop, configure, state, toggle, login, loginCode, cancelLogin, install, update, logout, terminal, localChanged, refresh: () => Promise.all(adapters.filter((a) => S()[a.id]?.on).map((a) => look(a, true, true))), installUrl: (id) => byId.get(id)?.install, anyOn: () => adapters.some((a) => S()[a.id]?.on), runs, working, effortOf: (sid) => { const r = [...runs.values()].filter((x) => x.sid === sid && x.level).sort((x, y) => (y.levelAt || 0) - (x.levelAt || 0))[0]; return r ? { level: r.level, auto: r.auto, provider: r.a.name } : null; }, ids: adapters.map((a) => PROVIDER(a.id)) };
 }
 module.exports = { createAgents, turnsOf, contextOf, PROVIDERS: [...ADAPTERS.map((a) => PROVIDER(a.id)), 'agent-acp'], TOOLS: [...ADAPTERS.map((a) => a.tool), 'acp'] };

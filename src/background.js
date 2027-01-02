@@ -4,7 +4,7 @@
 // Na Linuxu je volba vypnutá, dokud ji uživatel nezapne: některá prostředí (GNOME) ikony u hodin neukazují a schované okno by nešlo najít.
 const ARG = '--background';
 
-function createBackground({ electron, settings, save, t, iconFile, win, open, quit, quitting, status = () => null, log = () => {}, platform = process.platform, env = process.env, argv = process.argv }) {
+function createBackground({ electron, settings, save, t, iconFile, win, open, openSettings, openMonitor, quit, quitting, status = () => null, log = () => {}, platform = process.platform, env = process.env, argv = process.argv }) {
   const { app, Tray, Menu, nativeImage, Notification } = electron, test = !!env.ZDARMA_HIDDEN; // v testech bez skutečné ikony
   let tray = null, startHidden = argv.includes(ARG), tip = 'czek-ai';
   const allowed = () => !test || env.CZEK_BACKGROUND === '1', wanted = () => (platform === 'linux' ? settings().background === true : settings().background !== false), on = () => allowed() && wanted();
@@ -18,9 +18,12 @@ function createBackground({ electron, settings, save, t, iconFile, win, open, qu
   const canLogin = () => platform === 'win32' && app.isPackaged, login = () => ({ path: env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: [ARG] });
   let pretend = false; // testy do spouštění Windows nic nezapisují
   const atLogin = () => { if (!canLogin()) return false; if (test) return pretend; const l = login(), s = app.getLoginItemSettings({ ...l, path: `"${l.path}"` }); /* bez uvozovek Electron cestu s mezerou uřízne a hlásí vypnuto */ return s.executableWillLaunchAtLogin ?? s.openAtLogin; };
-  const setAtLogin = (v) => { if (!canLogin()) return; if (test) { pretend = !!v; return; } app.setLoginItemSettings({ openAtLogin: !!v, enabled: !!v, name: 'czek-ai', ...login() }); log('[pozadí] spuštění po přihlášení', v ? 'ANO' : 'ne'); };
+  const refreshLinux = () => { if (platform === 'linux' && tray && !test) try { tray.setContextMenu(Menu.buildFromTemplate(menu())); } catch {} };
+  const setAtLogin = (v) => { if (!canLogin()) return; if (test) { pretend = !!v; return; } app.setLoginItemSettings({ openAtLogin: !!v, enabled: !!v, name: 'czek-ai', ...login() }); log('[pozadí] spuštění po přihlášení', v ? 'ANO' : 'ne'); refreshLinux(); };
   const menu = () => [
-    { label: t('tray.open'), click: () => show() }, { label: status() || t('tray.idle'), enabled: false }, { type: 'separator' },
+    { label: t('tray.open'), click: () => show() }, { label: status() || t('tray.idle'), enabled: false },
+    ...(openSettings || openMonitor ? [{ type: 'separator' }, ...(openSettings ? [{ label: t('menu.settings'), click: () => show().then(() => openSettings()) }] : []), ...(openMonitor ? [{ label: t('menu.monitor'), click: () => openMonitor() }] : [])] : []),
+    { type: 'separator' },
     ...(canLogin() ? [{ label: t('menu.startup'), type: 'checkbox', checked: atLogin(), click: (i) => setAtLogin(i.checked) }] : []),
     { label: t('tray.quit'), click: () => { stop(); const w = win(); if (w && !w.isDestroyed()) w.hide(); quit(); } },
   ];
@@ -45,6 +48,6 @@ function createBackground({ electron, settings, save, t, iconFile, win, open, qu
   }
   return { on, wanted, attach, sync, stop, show, menu, atLogin, setAtLogin, canLogin, hiddenStart: () => startHidden && on(), reveal: () => { startHidden = false; },
     set(v) { settings().background = !!v; save(); log('[pozadí] běh po zavření okna', v ? 'ANO' : 'ne'); sync(); },
-    tip(text) { if (text === tip) return; tip = text; try { tray?.setToolTip(String(text).slice(0, 120)); } catch {} } };
+    tip(text) { if (text === tip) return; tip = text; try { tray?.setToolTip(String(text).slice(0, 120)); } catch {} refreshLinux(); } };
 }
 module.exports = { createBackground, ARG };

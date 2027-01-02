@@ -35,6 +35,7 @@ function webaiControl(o = {}) {
     }
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => { try { wcWin?.close(); } catch {} wcWin = null; wcView = null; }, IDLE_MS);
+    idleTimer.unref?.();
     return wcView.webContents;
   }
 

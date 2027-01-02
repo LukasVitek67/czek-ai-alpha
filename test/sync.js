@@ -56,6 +56,18 @@ const { syncOnce, run } = require('../src/sync');
   r = await syncOnce(a.o);
   assert.deepStrictEqual([r.pulled, r.pushed, r.keys], [0, 0, 0], 'beze změn se nic nepřenáší');
 
+  // customProviders v keys.json se nesmí při syncu z jiného PC ztratit (ani prázdným místním klíčem)
+  const cKeys = (customProviders) => ({
+    export: () => ({ format: 'czek-ai-keys', version: 1, providers: { groq: 'klic-a' }, customProviders }),
+    merge: () => 0,
+  });
+  await syncOnce({ ...a.o, keys: cKeys([{ id: 'venus', baseUrl: 'https://venus.test/v1/', key: 'vk-1' }]) });
+  await syncOnce({ ...b.o, keys: cKeys([{ id: 'other', baseUrl: 'https://other.test/v1', key: 'ok-1' }, { id: 'venus', baseUrl: 'https://venus.test/v1', key: '' }]) });
+  const mergedKeys = JSON.parse(fs.readFileSync(path.join(b.o.dir, 'keys.json'), 'utf8'));
+  assert.strictEqual(mergedKeys.customProviders.length, 2, 'vlastní poskytovatelé se sloučí bez duplicit');
+  assert.strictEqual(mergedKeys.customProviders.find((x) => x.id === 'venus')?.key, 'vk-1', 'vzdálený klíč vlastního poskytovatele se nesmaže');
+  assert.strictEqual(mergedKeys.customProviders.find((x) => x.id === 'other')?.key, 'ok-1');
+
   a.chats.set('ses_velky', chat('ses_velky', 300, 'x'.repeat(2000)));
   r = await syncOnce({ ...a.o, maxBytes: 1000 });
   assert.deepStrictEqual([r.pushed, r.failed], [0, 1], 'moc velký chat se přeskočí a zbytek projde');

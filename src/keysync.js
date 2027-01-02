@@ -43,6 +43,8 @@ function merge(file, settings) {
   return mergeObject(read(file), settings);
 }
 
+const normUrl = (u) => String(u || '').trim().replace(/\/+$/, '').toLowerCase();
+
 /** Doplní do nastavení klíče z objektu ve formátu toExport (soubor, sdílená schránka src/keyVault.js). */
 function mergeObject(j, settings) {
   if (!j || typeof j !== 'object') return [];
@@ -57,8 +59,12 @@ function mergeObject(j, settings) {
   }
   settings.customProviders = settings.customProviders || [];
   for (const c of j.customProviders || []) {
-    const same = settings.customProviders.find((x) => (c.id && x.id === c.id) || (c.baseUrl && x.baseUrl === c.baseUrl));
-    if (!same) { settings.customProviders.push({ ...c }); got.push(c.id || c.name || c.baseUrl); } else if (!same.key && c.key) { same.key = c.key; got.push(same.id || same.baseUrl); }
+    if (!c || typeof c !== 'object' || (!c.key && !c.baseUrl)) continue;
+    const url = normUrl(c.baseUrl);
+    const same = settings.customProviders.find((x) => x && ((c.id && x.id === c.id) || (url && normUrl(x.baseUrl) === url)));
+    const key = typeof c.key === 'string' ? c.key.trim() : c.key;
+    if (!same) { settings.customProviders.push({ ...c, ...(key !== undefined ? { key } : {}) }); got.push(c.id || c.name || c.baseUrl); }
+    else if (!same.key && key) { same.key = key; got.push(same.id || same.baseUrl); }
   }
   return got;
 }

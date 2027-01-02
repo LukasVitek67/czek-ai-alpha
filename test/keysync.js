@@ -25,6 +25,11 @@ const got = ks.merge(file, other);
 assert.deepStrictEqual(got.sort(), ['c1', 'openrouter']);
 assert.strictEqual(other.providers.groq.key, 'test-groq-B', 'local key kept');
 assert.strictEqual(other.providers.openrouter.key, 'test-or');
+// trailing slash u baseUrl nesmí vytvořit duplikát a klíč se ořízne (trim)
+const dup = { providers: {}, customProviders: [{ id: 'c-local', baseUrl: 'http://x/v1/', key: '' }] };
+ks.mergeObject({ format: 'czek-ai-keys', version: 1, providers: {}, customProviders: [null, { id: 'c-remote', baseUrl: 'http://x/v1', key: '  trimmed-k  ' }] }, dup);
+assert.strictEqual(dup.customProviders.length, 1, 'same baseUrl ignoring trailing slash not duplicated');
+assert.strictEqual(dup.customProviders[0].key, 'trimmed-k', 'customProvider key trimmed');
 assert.strictEqual(ks.merge(path.join(base, 'nope.json'), other).length, 0);
 
 // nalezení klonu repa (package.json name czek-ai + .git)

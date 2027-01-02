@@ -41,24 +41,60 @@ const github = {
 const git = (dir, ...args) => run('git', ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', '-c', 'core.autocrlf=false', ...args], { cwd: dir });
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
-const writeJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v)); };
+const writeJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); const tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(v)); fs.renameSync(tmp, f); };
 const safeId = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{4,80}$/.test(id);
+const normUrl = (u) => String(u || '').trim().replace(/\/+$/, '').toLowerCase();
+function mergeCustomProviders(theirsList, mineList) {
+  const out = [];
+  const match = (list, c) => list.find((x) => x && ((c.id && x.id === c.id) || (c.baseUrl && normUrl(x.baseUrl) === normUrl(c.baseUrl))));
+  for (const c of Array.isArray(mineList) ? mineList : []) {
+    if (!c || typeof c !== 'object' || (!c.key && !c.baseUrl)) continue;
+    const prev = match(Array.isArray(theirsList) ? theirsList : [], c);
+    out.push(!c.key && prev?.key ? { ...c, key: prev.key } : { ...c });
+  }
+  for (const c of Array.isArray(theirsList) ? theirsList : []) {
+    if (!c || typeof c !== 'object' || (!c.key && !c.baseUrl)) continue;
+    if (!match(out, c)) out.push({ ...c });
+  }
+  return out;
+}
+const cleanClones = new Set();
 
 async function openClone(dir, url) {
+  const cfgPath = path.join(dir, '.git', 'config');
   if (!fs.existsSync(path.join(dir, '.git'))) {
+    cleanClones.delete(dir);
     fs.mkdirSync(dir, { recursive: true });
     await git(dir, 'init', '-q', '-b', 'main');
     await git(dir, 'remote', 'add', 'origin', url);
-  } else await git(dir, 'remote', 'set-url', 'origin', url);
-  await git(dir, 'config', 'user.name', 'czek-ai');
-  await git(dir, 'config', 'user.email', 'czek-ai@localhost');
+    await git(dir, 'config', 'user.name', 'czek-ai');
+    await git(dir, 'config', 'user.email', 'czek-ai@localhost');
+    return;
+  }
+  let cfg = '';
+  try { cfg = fs.readFileSync(cfgPath, 'utf8'); } catch {}
+  if (!cfg.includes(`url = ${url}\n`) && !cfg.includes(`url = ${url}\r\n`)) await git(dir, 'remote', 'set-url', 'origin', url);
+  if (!/name\s*=\s*czek-ai\b/.test(cfg)) await git(dir, 'config', 'user.name', 'czek-ai');
+  if (!/email\s*=\s*czek-ai@localhost\b/.test(cfg)) await git(dir, 'config', 'user.email', 'czek-ai@localhost');
 }
 
 /** Stáhne stav ze serveru; místní klon je jen pracovní kopie, proto se přepíše. */
 async function pull(dir) {
   await git(dir, 'fetch', '-q', 'origin');
-  const has = await git(dir, 'rev-parse', '--verify', '-q', 'refs/remotes/origin/main').then(() => true, () => false);
-  if (has) await git(dir, 'reset', '-q', '--hard', 'origin/main');
+  const refs = new Map();
+  const raw = await git(dir, 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads/main', 'refs/remotes/origin/main').catch(() => '');
+  for (const line of raw.split(/\r?\n/)) {
+    const [ref, oid] = line.trim().split(' ');
+    if (ref && oid) refs.set(ref, oid);
+  }
+  const remoteOid = refs.get('refs/remotes/origin/main') || '';
+  const localOid = refs.get('refs/heads/main') || '';
+  if (remoteOid && (localOid !== remoteOid || !cleanClones.has(dir))) {
+    await git(dir, 'reset', '-q', '--hard', 'origin/main');
+    cleanClones.add(dir);
+    return { remoteOid, localOid: remoteOid };
+  }
+  return { remoteOid, localOid };
 }
 
 /**
@@ -69,14 +105,16 @@ async function pull(dir) {
 async function syncOnce(o) {
   await openClone(o.dir, o.url);
   for (let attempt = 1; ; attempt++) {
-    await pull(o.dir);
-    const result = await exchange(o);
+    const { remoteOid, localOid } = await pull(o.dir);
+    const { wrote, ...result } = await exchange(o);
+    if (!wrote && remoteOid && localOid === remoteOid) return result;
+    cleanClones.delete(o.dir);
     await git(o.dir, 'add', '-A');
     const dirty = await git(o.dir, 'status', '--porcelain');
     if (dirty) await git(o.dir, 'commit', '-q', '-m', `sync: ${o.device.name} (${o.device.id})`);
     const ahead = dirty || (await git(o.dir, 'log', '--oneline', 'origin/main..HEAD').catch(() => 'x'));
-    if (!ahead) return result;
-    try { await git(o.dir, 'push', '-q', 'origin', 'HEAD:main'); return result; } catch (e) {
+    if (!ahead) { cleanClones.add(o.dir); return result; }
+    try { await git(o.dir, 'push', '-q', 'origin', 'HEAD:main'); cleanClones.add(o.dir); return result; } catch (e) {
       if (attempt >= 3) throw e; // jiný počítač nahrál mezitím → znovu od stažení
     }
   }
@@ -95,14 +133,19 @@ async function exchange(o) {
   const local = new Map((await o.oc.list()).filter((s) => safeId(s.id)).map((s) => [s.id, s]));
   let pulled = 0;
   let pushed = 0;
+  let wrote = false;
+  let originsChanged = false;
   const failed = [];
   const remote = new Map();
-  for (const f of fs.readdirSync(chats)) {
-    if (!f.endsWith('.json')) continue;
-    const c = await head(path.join(chats, f)).catch(() => null);
-    const id = f.slice(0, -5);
-    if (!c || c.id !== id || !safeId(id)) continue;
-    remote.set(id, c);
+  const chatFiles = fs.readdirSync(chats).filter((f) => f.endsWith('.json'));
+  for (let i = 0; i < chatFiles.length; i += 16) {
+    const batch = await Promise.all(chatFiles.slice(i, i + 16).map(async (f) => {
+      const id = f.slice(0, -5);
+      if (!safeId(id)) return null;
+      const c = await head(path.join(chats, f)).catch(() => null);
+      return c && c.id === id ? [id, c] : null;
+    }));
+    for (const pair of batch) if (pair) remote.set(pair[0], pair[1]);
   }
   for (const [id, c] of remote) {
     const mine = local.get(id);
@@ -112,7 +155,7 @@ async function exchange(o) {
       const { data } = JSON.parse(await fs.promises.readFile(path.join(chats, `${id}.json`), 'utf8'));
       await o.oc.write(data);
       pulled++;
-      if (c.device && c.device.id !== o.device.id) origins[id] = { device: c.device, directory: data.info.directory || '', at: c.updated };
+      if (c.device && c.device.id !== o.device.id) { origins[id] = { device: c.device, directory: data.info.directory || '', at: c.updated }; originsChanged = true; }
     } catch (e) { failed.push(`${id}: ${e.message}`); }
   }
   for (const [id, s] of local) {
@@ -123,11 +166,13 @@ async function exchange(o) {
       // GitHub soubor nad 100 MB odmítne a s ním celé nahrání → takový chat zůstane jen tady
       const text = JSON.stringify(chat);
       if (Buffer.byteLength(text) > (o.maxBytes || MAX_CHAT)) throw new Error('chat je pro GitHub moc velký');
-      await fs.promises.writeFile(path.join(chats, `${id}.json`), text);
-      pushed++;
+      const dst = path.join(chats, `${id}.json`), tmp = dst + '.tmp';
+      await fs.promises.writeFile(tmp, text);
+      await fs.promises.rename(tmp, dst);
+      pushed++; wrote = true;
     } catch (e) { failed.push(`${id}: ${e.message}`); }
   }
-  if (o.originsFile) writeJson(o.originsFile, origins);
+  if (o.originsFile && originsChanged) writeJson(o.originsFile, origins);
 
   let keys = 0;
   const keysFile = path.join(o.dir, 'keys.json');
@@ -137,16 +182,21 @@ async function exchange(o) {
     const mine = o.keys.export();
     if (mine) {
       // klíče, které tu nejsou, z repozitáře nemazat
-      const merged = { ...mine, providers: { ...(theirs?.providers || {}), ...mine.providers } };
-      if (JSON.stringify(merged) !== JSON.stringify(theirs)) writeJson(keysFile, merged);
+      const hasCustom = Array.isArray(theirs?.customProviders) || Array.isArray(mine.customProviders);
+      const merged = {
+        ...mine,
+        providers: { ...(theirs?.providers || {}), ...mine.providers },
+        ...(hasCustom ? { customProviders: mergeCustomProviders(theirs?.customProviders, mine.customProviders) } : {}),
+      };
+      if (JSON.stringify(merged) !== JSON.stringify(theirs)) { writeJson(keysFile, merged); wrote = true; }
     }
-  } else if (fs.existsSync(keysFile)) fs.rmSync(keysFile); // synchronizace klíčů vypnutá
+  } else if (fs.existsSync(keysFile)) { fs.rmSync(keysFile); wrote = true; } // synchronizace klíčů vypnutá
 
   const dev = path.join(o.dir, 'devices', `${o.device.id}.json`);
   const known = readJson(dev);
-  if (!known || known.name !== o.device.name || pushed) writeJson(dev, { ...o.device, lastSync: new Date().toISOString() });
+  if (!known || known.name !== o.device.name || pushed) { writeJson(dev, { ...o.device, lastSync: new Date().toISOString() }); wrote = true; }
   if (failed.length) o.log?.(`[sync] ${failed.length} chatů se nepřeneslo: ${failed.slice(0, 3).join('; ')}`);
-  return { pulled, pushed, keys, failed: failed.length };
+  return { pulled, pushed, keys, failed: failed.length, wrote };
 }
 
 module.exports = { REPO_NAME, run, git, github, syncOnce };

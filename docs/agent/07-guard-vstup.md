@@ -18,7 +18,7 @@ Model nevidí zdrojáky pluginu, vidí jen výsledek hooků. Každý zásah prot
 | `output-rules.json` | `src/main.js:2862` «const rulesPath = () => path.join(» | `{ "*"?: text, "<agent>"?: text }`; text nejvýš 4000 znaků |
 | `codemode.json` | `src/opencode.js:802` «fs.writeFileSync(CODEMODE_FILE()» | `{ servers, disabled: [jméno…], configDir }` |
 | `toolgate.json` | sám plugin, `src/guard/toolgate.mjs:103` «fs.writeFileSync(file, JSON.stringify(» | `{ <sessionID>: ["game","web",…] }` |
-| původy chatů (`CZEK_ORIGINS_FILE`) | `src/sync.js:130` «if (o.originsFile) writeJson(» | `{ <sessionID>: { device: { id, name, platform }, directory, at } }` |
+| původy chatů (`CZEK_ORIGINS_FILE`) | `src/sync.js:175` «if (o.originsFile && originsChanged) writeJson(» | `{ <sessionID>: { device: { id, name, platform }, directory, at } }` |
 
 - Volby pluginu: czek-ai předává jen `zenTiers` a `zenTierAliases`, a to jen když jsou tiery neprázdné (`src/opencode.js:737` «list.push(zenTiers?.length ? [entry, { zenTiers»). Všechny ostatní `opts.*` mají v appce výchozí hodnoty.
 - Proměnné prostředí a přepínače viz kapitola níže («Vypínače»).

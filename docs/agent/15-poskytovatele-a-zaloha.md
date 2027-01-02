@@ -261,9 +261,9 @@ Stav registru jen v paměti procesu: `cooldown` (klíč → `{until, reason}`, p
 - `importOpencodeKeys`: z `auth.json` OpenCode (`XDG_DATA_HOME` nebo `~/.local/share`, složka `opencode`) převezme záznamy `type === 'api'` pro `zai`, `groq`, `mistral`, `openrouter`, `cerebras`, `google` (→ `gemini`), `nvidia`, `huggingface`, jen kde appka klíč nemá; `zai-coding-plan` se přeskakuje (`src/main.js:3675` «const OC_PROVIDER_MAP = {»). Poskytovatelé OpenCode, jejichž klíč appka má, se předávají zápisu konfigurace jako `routed`, pokud `settings.ocDirectProviders !== true`.
 - Cesta k souboru klíčů: `CZEK_KEYS_FILE` → `settings.keysFile` → s `ZDARMA_USER_DATA` žádná → jednou za běh `findRepoFile()` (`src/main.js:3813` «if (process.env.CZEK_KEYS_FILE) return»). Příkazová řádka `--keys-file=…` nastaví `settings.keysFile`.
 - `toExport` bere jen neprázdné klíče; vlastní poskytovatele s `key` nebo `baseUrl`; tvar `{format: 'czek-ai-keys', version: 1, providers: {id: klíč}, customProviders}` (`src/keysync.js:17` «const customProviders = (settings.customProviders || [])»).
-- `mergeObject` doplňuje jen chybějící (hodnota se ořízne `trim`); vlastní poskytovatel se shoduje podle `id` nebo `baseUrl` a doplní se celý, nebo jen jeho klíč (`src/keysync.js:54` «if (p.key) continue;»).
+- `mergeObject` doplňuje jen chybějící (hodnota se ořízne `trim`); vlastní poskytovatel se shoduje podle `id` nebo `baseUrl` a doplní se celý, nebo jen jeho klíč (`src/keysync.js:56` «if (p.key) continue;»).
 - `write` zapisuje jen při změně proti souboru (bez `updatedAt`), přes `.tmp` a `rename`, čitelně s odsazením 2 (`src/keysync.js:29` «function write(file, settings) {»).
-- `findRepoFile(roots)` hledá do hloubky 3 v `Desktop`, `OneDrive/Desktop`, `Documents`, `OneDrive/Documents`, domovské složce, `source/repos`, `code`; bere jen složku s `package.json` `name: "czek-ai"`, `.git` a existujícím `private/keys.json`; přeskakuje tečkované, `node_modules`, `AppData`, `dist`, `Windows`, `Program Files*` (`src/keysync.js:83` «if (isRepo(d) && fs.existsSync(»). Soubor se sám nezakládá.
+- `findRepoFile(roots)` hledá do hloubky 3 v `Desktop`, `OneDrive/Desktop`, `Documents`, `OneDrive/Documents`, domovské složce, `source/repos`, `code`; bere jen složku s `package.json` `name: "czek-ai"`, `.git` a existujícím `private/keys.json`; přeskakuje tečkované, `node_modules`, `AppData`, `dist`, `Windows`, `Program Files*` (`src/keysync.js:89` «if (isRepo(d) && fs.existsSync(»). Soubor se sám nezakládá.
 - Kontrola klíčů přes OmniRoute (`runKeyHealth`) běží 2 minuty po startu a pak každých 30 minut; bez připraveného OmniRoute nedělá nic (`src/main.js:3714` «setInterval(() => { if (idleChecks().keys()) runKeyHealth(true); }, 30 * 60e3);»).
 
 ### 3.3 Trezor klíčů (`src/keyVault.js`)
@@ -797,7 +797,7 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | timeout RPC trezoru | 15 000 | ms | `fetch` | `src/keyVault.js:58` «AbortSignal.timeout(15000),» |
 | znaky kódu trezoru | 20 (100 bitů) | znaky | Crockford base32 | `src/keyVault.js:18` «const b = crypto.randomBytes(13);» |
 | parametry scrypt | N = 2^15, r 8, p 1, 64 B | — | odvození z kódu | `src/keyVault.js:36` «crypto.scryptSync(c, 'czek-ai-key-vault-v1', 64» |
-| hloubka hledání repozitáře | 3 | úrovně | `findRepoFile` | `src/keysync.js:93` «const f = walk(r, 3);» |
+| hloubka hledání repozitáře | 3 | úrovně | `findRepoFile` | `src/keysync.js:99` «const f = walk(r, 3);» |
 | port závodní proxy | 20 139 | port | výchozí, `CZEK_RACE_PORT` | `src/main.js:448` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 2013» |
 | výchozí port proxy | 4 545 | port | `proxyPort` | `src/main.js:281` «proxyPort: 4545,» |
 | odklad startu FreeLLMAPI | 800 | ms | `setTimeout` | `src/main.js:4743` «setTimeout(() => freellmGateway.start» |

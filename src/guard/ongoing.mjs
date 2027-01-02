@@ -31,13 +31,13 @@ export class Ongoing {
     const p = e?.properties || {}, id = p.sessionID || p.info?.sessionID || p.part?.sessionID, x = id && this.chats.get(id); if (!x) return;
     if (e.type === 'session.deleted') { clearTimeout(x.timer); this.chats.delete(id); return; }
     if (e.type === 'message.updated' && p.info?.role === 'assistant') { if (!p.info.summary && p.info.agent !== 'title') x.last = p.info; if (p.info.error?.name === 'MessageAbortedError') { clearTimeout(x.timer); this.chats.delete(id); } return; } // Stop platí pro celou práci
-    if (e.type === 'message.part.updated') { const q = p.part; if (q?.type === 'text' && typeof q.text === 'string') x.texts.set(q.messageID, q.text); else if (q?.type === 'tool' && q.state?.status === 'completed') x.tools++; return; }
+    if (e.type === 'message.part.updated') { const q = p.part; if (q?.type === 'text' && typeof q.text === 'string') { let parts = x.texts.get(q.messageID); if (!parts) x.texts.set(q.messageID, (parts = new Map())); parts.set(q.id || '', q.text); } else if (q?.type === 'tool' && q.state?.status === 'completed') x.tools++; return; }
     if (e.type !== 'session.status') return; clearTimeout(x.timer); x.timer = null; if (p.status?.type !== 'idle') return; // pracuje dál, třeba po jiné výzvě hlídače
     x.timer = setTimeout(() => { this.next(id, x).catch((err) => this.log('ongoing-error', `další kolo relace ${id} selhalo: ${err?.message || err}`, { session: id })); }, this.wait); x.timer.unref?.();
   }
   async next(id, x) {
     if (this.chats.get(id) !== x || this.off()) return; const end = (why) => { this.chats.delete(id); this.log('ongoing-end', `relace ${id}: otevřené zadání končí po ${x.round}. kole: ${why}`, { session: id, rounds: x.round, why }); };
-    const l = x.last, text = plain(x.texts.get(l?.id) || ''); if (!l || l.error || l.finish !== 'stop') return end(l?.error ? 'chyba modelu' : 'model neskončil normálně');
+    const l = x.last, parts = x.texts.get(l?.id), text = plain(parts ? [...parts.values()].filter(Boolean).join('\n') : ''); if (!l || l.error || l.finish !== 'stop') return end(l?.error ? 'chyba modelu' : 'model neskončil normálně');
     if (!x.tools) return end('kolo bez práce'); if (x.round > 1 && DONE.test(text.slice(-1200))) return end('model už nic dalšího nemá'); if (USERS.test(text.trim().slice(-400))) return end('rozhodnutí je na uživateli');
     if (x.round >= this.max) return end(`strop ${this.max} kol`); if (Date.now() - x.at > LONG) return end('strop 3 hodin'); if (await this.child(id)) return end('podagent'); if (this.chats.get(id) !== x || !x.last) return;
     x.round++; this.log('ongoing', `relace ${id}: otevřené zadání → ${x.round}. kolo z ${this.max}`, { session: id, round: x.round, tools: x.tools }); const m = x.model || l;

@@ -29,4 +29,17 @@ const { thought } = require('../src/agents/thought'), mysli = (...k) => { const 
 rovno(mysli('Initial valid', 'ation tests pass. Active ', 'polling must be avoided.'), '**Initial validation tests pass**\n\nActive polling must be avoided.'); rovno(mysli('Čtu soubory'), '**Čtu soubory**\n\nČtu soubory'); rovno(mysli('Hotovo.'), '**Hotovo**\n\n');
 rovno(mysli('**Plan**\n\nText.'), '**Plan**\n\nText.'); rovno(mysli(''), ''); rovno(mysli('Upravuji src/a.js a v1.2 dál. Pak test.'), '**Upravuji src/a.js a v1.2 dál**\n\nPak test.');
 { const dlouha = 'slovo '.repeat(40).trim() + '. Konec.', r = mysli(dlouha); require('assert').ok(/^\*\*(?:slovo ?)+…\*\*\n\n/.test(r) && r.endsWith(dlouha) && r.split('\n')[0].length < 120, r); }
+// proc.js: zkrácení 175 kB available_commands_update i obřích textů v úplném logu; codex.findAsync bez blokování
+const { cut, compact } = require('../src/agents/proc'), codex = require('../src/agents/codex');
+{
+  const bigCmds = { jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'available_commands_update', availableCommands: Array.from({ length: 150 }, (_, i) => ({ name: 'skill-' + i, description: 'x'.repeat(800) })) } } };
+  const c = compact(bigCmds);
+  assert.strictEqual(c.params.update.availableCommands, '<150 příkazů>', 'available_commands_update zkráceno');
+  assert.strictEqual(bigCmds.params.update.availableCommands.length, 150, 'původní zpráva beze změny');
+  assert.strictEqual(cut('A'.repeat(25000)), '<25000 znaků base64>');
+  const longTxt = 'řádek '.repeat(6000) + 'KONEC';
+  const trimmed = cut(longTxt);
+  assert.ok(trimmed.length < 12000 && trimmed.includes('zkráceno, celkem') && trimmed.endsWith('KONEC'), 'obří text zkrácen s koncem');
+  assert.strictEqual(typeof codex.findAsync, 'function');
+}
 console.log('agent-change OK');

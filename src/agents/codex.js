@@ -5,18 +5,40 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFile } = require('child_process');
 const { findBin, ask, talk, rpc, HOME, OS_ENV, WIN } = require('./proc');
 const { statusOf } = require('../planTracker');
 const { codexChange } = require('./change');
 
-let desktop; // program přibalený v appce Codex z Microsoft Store
-function store() {
+let desktop, desktopBusy = null; // program přibalený v appce Codex z Microsoft Store
+const execOut = (file, args, timeout = 8000) => new Promise((ok) => execFile(file, args, { windowsHide: true, encoding: 'utf8', timeout }, (_e, out) => ok(String(out || ''))));
+async function storeAsync() {
   if (desktop !== undefined || !WIN || process.env.CZEK_CODEX_BIN || process.env.ZDARMA_HIDDEN) return desktop || null;
-  try { const dir = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-AppxPackage OpenAI.Codex).InstallLocation'], { windowsHide: true, encoding: 'utf8', timeout: 8000 }).trim(); const f = dir && path.join(dir, 'app', 'resources', 'codex.exe'); desktop = f && fs.existsSync(f) ? f : null; } catch { desktop = null; }
-  return desktop;
+  if (desktopBusy) return desktopBusy;
+  desktopBusy = (async () => {
+    try {
+      const base = 'HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages';
+      const raw = await execOut('reg.exe', ['query', base, '/f', 'OpenAI.Codex_*', '/k'], 5000);
+      const keys = raw.split(/\r?\n/).map((s) => s.trim()).filter((s) => /^HKEY_CURRENT_USER\\.*\\OpenAI\.Codex_/i.test(s)).sort().reverse();
+      for (const k of keys) {
+        const val = await execOut('reg.exe', ['query', k, '/v', 'PackageRootFolder'], 5000);
+        const m = /PackageRootFolder\s+REG_\w+\s+(.+)/i.exec(val);
+        const f = m && path.join(m[1].trim(), 'app', 'resources', 'codex.exe');
+        if (f && fs.existsSync(f)) return (desktop = f);
+      }
+      if (!raw.trim()) {
+        const dir = (await execOut('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-AppxPackage OpenAI.Codex).InstallLocation'], 8000)).trim();
+        const f = dir && path.join(dir, 'app', 'resources', 'codex.exe');
+        if (f && fs.existsSync(f)) return (desktop = f);
+      }
+    } catch {}
+    return (desktop = null);
+  })().finally(() => { desktopBusy = null; });
+  return desktopBusy;
 }
-const find = () => findBin({ forced: process.env.CZEK_CODEX_BIN, names: WIN ? ['codex.exe', 'codex.cmd'] : ['codex'], dirs: [WIN && OS_ENV.APPDATA && path.join(OS_ENV.APPDATA, 'npm'), WIN && OS_ENV.LOCALAPPDATA && path.join(OS_ENV.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin'), path.join(HOME, '.local', 'bin')].filter(Boolean) }) || store();
+const findDirect = () => findBin({ forced: process.env.CZEK_CODEX_BIN, names: WIN ? ['codex.exe', 'codex.cmd'] : ['codex'], dirs: [WIN && OS_ENV.APPDATA && path.join(OS_ENV.APPDATA, 'npm'), WIN && OS_ENV.LOCALAPPDATA && path.join(OS_ENV.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin'), path.join(HOME, '.local', 'bin')].filter(Boolean) });
+const find = () => findDirect() || desktop || null;
+const findAsync = async () => findDirect() || await storeAsync();
 const login = ['login'], logout = ['logout'], update = ['update'], terminal = (native, model) => [...(native ? ['resume', native] : []), ...(model ? ['-m', model] : [])];
 const version = (() => { try { return require('../../package.json').version; } catch { return '0'; } })();
 const hello = { clientInfo: { name: 'czek_ai', title: 'czek-ai', version }, capabilities: {} };
@@ -112,4 +134,4 @@ function step(it, cwd) {
   if (it.type === 'mcpToolCall') return { kind: 'other', title: it.tool || 'MCP', input: {} };
   return null;
 }
-module.exports = { id: 'codex', name: 'Codex', tool: 'codex', who: 'ChatGPT', plans: 'ChatGPT Plus, Pro', install: 'https://learn.chatgpt.com/docs/cli', find, status, login, logout, update, terminal, models: async () => null, open, cmd };
+module.exports = { id: 'codex', name: 'Codex', tool: 'codex', who: 'ChatGPT', plans: 'ChatGPT Plus, Pro', install: 'https://learn.chatgpt.com/docs/cli', find, findAsync, status, login, logout, update, terminal, models: async () => null, open, cmd };

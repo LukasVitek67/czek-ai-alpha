@@ -54,11 +54,12 @@ function createAgents(o) {
   const remember = () => { const m = chats(), k = Object.keys(m); for (const x of k.slice(0, Math.max(0, k.length - KEEP_CHATS))) delete m[x]; try { fs.mkdirSync(path.dirname(o.file()), { recursive: true }); fs.writeFileSync(o.file(), JSON.stringify(m)); } catch (e) { log('[programy] paměť chatů se neuložila', e.message); } };
 
   // ---- stav, přihlášení, modely ----
+  const findOf = async (a) => (a ? (a.findAsync ? a.findAsync() : a.find()) : null);
   /** quiet = obnova na pozadí po startu: okno se kvůli ní nesmí načíst uživateli pod rukama. */
   async function look(a, force, quiet) {
     const was = info.get(a.id); if (was?.busy) return was.busy; if (was && !force && Date.now() - was.at < 60000) return was;
     const work = (async () => {
-      const bin = a.find(); if (!bin) return { state: 'missing' };
+      const bin = await findOf(a); if (!bin) return { state: 'missing' };
       const [s, v] = await Promise.all([a.status(bin), a.login ? version(bin) : '']), saved = S()[a.id]; s.version = v;
       let models = s.models; delete s.models;
       if (s.state === 'in' && !models && (force || !saved?.models?.length || (v && saved.version !== v) || !(Date.now() - (saved.at || 0) < 12 * 3600000))) models = await a.models(bin, path.dirname(o.file()), v).catch(() => null);
@@ -101,21 +102,21 @@ function createAgents(o) {
   }
   const bye = (a) => { for (const r of runs.values()) if (r.a === a) r.close(); };
   /** Přihlášení dělá program sám: otevře stránku služby v prohlížeči uživatele a výsledek si uloží k sobě. */
-  function login(id) {
+  async function login(id) {
     const a = byId.get(id), j = jobs.get(id); if (j?.kind === 'login') { if (j.url) o.openUrl?.(j.url); return; } // znovu = otevřít stránku ještě jednou
-    const bin = a?.find(); if (!bin || !a.login || j) return;
+    const bin = await findOf(a); if (!bin || !a.login || jobs.has(id)) return;
     start(a, setup.run('login', bin, a.login, { ms: 10 * 60000 }), async (s) => { if (s.state === 'in' && !S()[id]?.on) await toggle(id, true); });
   }
   const loginCode = (id, code) => !!jobs.get(id)?.code(code);
   function cancelLogin(id) { const j = jobs.get(id); if (j) { jobs.delete(id); j.stop(); } }
   /** Nainstalovat oficiálním instalátorem a rovnou pokračovat přihlášením. */
-  function install(id) { const a = byId.get(id); if (!a?.login || jobs.has(id) || a.find()) return; start(a, setup.install(id), async (s) => { if (s.state === 'out') login(id); else if (s.state === 'in' && !S()[id]?.on) await toggle(id, true); }); }
-  function update(id) { const a = byId.get(id), bin = a?.find(); if (!bin || !a.update || jobs.has(id)) return; bye(a); start(a, setup.run('update', bin, a.update)); }
-  function logout(id) { const a = byId.get(id), bin = a?.find(); if (!bin || !a.logout || jobs.has(id)) return; bye(a); start(a, setup.run('logout', bin, a.logout, { ms: 60000 }), async (s) => { if (s.state !== 'in' && S()[id]?.on) await toggle(id, false); }); }
+  async function install(id) { const a = byId.get(id); if (!a?.login || jobs.has(id) || await findOf(a) || jobs.has(id)) return; start(a, setup.install(id), async (s) => { if (s.state === 'out') login(id); else if (s.state === 'in' && !S()[id]?.on) await toggle(id, true); }); }
+  async function update(id) { const a = byId.get(id), bin = await findOf(a); if (!bin || !a.update || jobs.has(id)) return; bye(a); start(a, setup.run('update', bin, a.update)); }
+  async function logout(id) { const a = byId.get(id), bin = await findOf(a); if (!bin || !a.logout || jobs.has(id)) return; bye(a); start(a, setup.run('logout', bin, a.logout, { ms: 60000 }), async (s) => { if (s.state !== 'in' && S()[id]?.on) await toggle(id, false); }); }
 
   /** Původní okno programu v terminálu czek-ai. Patří-li k chatu konverzace, pokračuje v ní; obě strany ji najednou držet nesmí. */
   async function terminal(id, sid, dir) {
-    const a = byId.get(id), bin = a?.terminal && a.find(); if (!bin) return { error: L('The program is not installed.', 'Program není nainstalovaný.') };
+    const a = byId.get(id), bin = a?.terminal && await findOf(a); if (!bin) return { error: L('The program is not installed.', 'Program není nainstalovaný.') };
     const run = runs.get(id + ' ' + sid); if (run?.on) return { error: L(`${a.name} is still working in this chat. Try again when it finishes.`, `${a.name} v tomhle chatu ještě pracuje. Zkus to, až skončí.`) };
     run?.close(); const native = (sid && chats()[sid]?.[id]?.native) || null; let hook = '';
     if (a.hookFile) { await listen(); hook = path.join(path.dirname(o.file()), 'claude-terminal.json'); fs.writeFileSync(hook, JSON.stringify(a.hookFile(url, key)), { mode: 0o600 }); }
@@ -188,7 +189,7 @@ function createAgents(o) {
         if (this.conn && this.tuned !== effort && !await this.conn.tune?.(effort)) { this.conn?.close(); this.conn = null; } // jiný effort: za běhu, a když to program neumí, spustit znovu se stejnou konverzací
         this.tuned = effort;
         if (!this.conn) {
-          const bin = this.a.find(); if (!bin) throw new Error('missing');
+          const bin = await findOf(this.a); if (!bin) throw new Error('missing');
           const start = async (resume) => { this.lost = false; trace.sid = this.sid; const conn = this.a.open({ bin, cwd: dir, resume, model, effort, plan, extra: extraOf(this.a, this.sid), onEvent: (e) => { if (this.conn === conn || !this.conn) this.event(e); }, onExit: (code, err) => { if (this.conn === conn) this.gone(code, err); } }); this.conn = conn; this.starting = true; try { await conn.started; } finally { this.starting = false; } };
           this.key = k; this.dir = dir; this.plan = plan;
           try { await start(known ? this.mem.native : null); } catch (e) { if (!known || e.api) throw e; log(`[programy] ${this.a.name}: dřívější konverzaci se nepovedlo otevřít (${e.message}) → nová`); this.lost = true; const old = this.conn; this.conn = null; old?.close(); const keep = true; await start(null); this.lost = keep; }

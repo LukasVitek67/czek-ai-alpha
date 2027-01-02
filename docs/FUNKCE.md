@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 11:15.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 11:20.
 
 **264 funkcí:** ok 201, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -101,9 +101,9 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
 | D1 | Zkouška klíče hned po vložení, výsledek lidsky | ok | 3/3 testů | 2027-01-02 10:19 |
-| D2 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2027-01-02 10:18 |
+| D2 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2027-01-02 11:20 |
 | D3 | Stejné klíče na víc počítačích přes kód | ok | 2/2 testů | 2027-01-02 10:19 |
-| D4 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2027-01-02 10:17 |
+| D4 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2027-01-02 11:20 |
 | D5 | Záloha projektů do soukromých repozitářů | ok | 1/1 testů | 2027-01-02 10:16 |
 
 ## E. Poskytovatelé API (každý zvlášť)

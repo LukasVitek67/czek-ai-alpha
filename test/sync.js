@@ -68,6 +68,10 @@ const { syncOnce, run } = require('../src/sync');
   assert.strictEqual(mergedKeys.customProviders.find((x) => x.id === 'venus')?.key, 'vk-1', 'vzdálený klíč vlastního poskytovatele se nesmaže');
   assert.strictEqual(mergedKeys.customProviders.find((x) => x.id === 'other')?.key, 'ok-1');
 
+  // kolo, které spadne po zápisu chatu (třeba u klíčů), ho nesmí nechat navždy nenahraný; zbylý .tmp po pádu na GitHub nepatří
+  a.chats.set('ses_pad1', chat('ses_pad1', 900, 'po pádu')); await assert.rejects(syncOnce({ ...a.o, keys: { export: () => null, merge: () => { throw new Error('pád'); } } }), /pád/);
+  fs.writeFileSync(path.join(a.o.dir, 'chats', 'ses_pad1.json.tmp'), 'půlka'); r = await syncOnce(a.o); const nahrano = await run('git', ['ls-tree', '-r', '--name-only', 'origin/main'], { cwd: a.o.dir }); assert.ok(/chats\/ses_pad1\.json/.test(nahrano), 'chat zapsaný před pádem se nahraje'); assert.ok(!/\.tmp/.test(nahrano), 'rozepsaný soubor se nenahraje');
+
   a.chats.set('ses_velky', chat('ses_velky', 300, 'x'.repeat(2000)));
   r = await syncOnce({ ...a.o, maxBytes: 1000 });
   assert.deepStrictEqual([r.pushed, r.failed], [0, 1], 'moc velký chat se přeskočí a zbytek projde');

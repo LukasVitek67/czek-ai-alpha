@@ -105,10 +105,10 @@ async function pull(dir) {
 async function syncOnce(o) {
   await openClone(o.dir, o.url);
   for (let attempt = 1; ; attempt++) {
-    const { remoteOid, localOid } = await pull(o.dir);
+    const sure = cleanClones.has(o.dir), { remoteOid, localOid } = await pull(o.dir);
+    cleanClones.delete(o.dir); // spadne-li kolo uprostřed, příští projde celou cestu i s `git add`, jinak by zapsaný chat vypadal jako nahraný
     const { wrote, ...result } = await exchange(o);
-    if (!wrote && remoteOid && localOid === remoteOid) return result;
-    cleanClones.delete(o.dir);
+    if (sure && !wrote && remoteOid && localOid === remoteOid) { cleanClones.add(o.dir); return result; }
     await git(o.dir, 'add', '-A');
     const dirty = await git(o.dir, 'status', '--porcelain');
     if (dirty) await git(o.dir, 'commit', '-q', '-m', `sync: ${o.device.name} (${o.device.id})`);
@@ -137,6 +137,7 @@ async function exchange(o) {
   let originsChanged = false;
   const failed = [];
   const remote = new Map();
+  for (const d of [chats, o.dir]) for (const f of fs.readdirSync(d)) if (f.endsWith('.json.tmp')) fs.rmSync(path.join(d, f), { force: true }); // zbytek po pádu uprostřed zápisu
   const chatFiles = fs.readdirSync(chats).filter((f) => f.endsWith('.json'));
   for (let i = 0; i < chatFiles.length; i += 16) {
     const batch = await Promise.all(chatFiles.slice(i, i + 16).map(async (f) => {

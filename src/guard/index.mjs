@@ -51,6 +51,7 @@ import { wideKill, wideKillNote } from './widekill.mjs';
 import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
 import { strayInstall, keepHere } from './stray-install.mjs';
+import { survive } from './survive.mjs';
 import { Results, keepNote } from './keepresult.mjs';
 import { onlyTests, specNamed, reviewDue, reviewText, sameWanted, testsChanged, specFiles, specTexts, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
 import { contractGaps, contractText } from './contract.mjs';
@@ -985,7 +986,7 @@ export const CzekGuard = async (ctx, options) => {
       const editFix = input.tool === 'edit' && opts.editFix !== false && process.env.CZEK_EDIT_FIX !== '0' ? fixEdit(output.args, ctx?.directory) : null;
       if (editFix) glog('edit-fix', `relace ${input.sessionID}: edit ${output.args.filePath} – oldString dosazen podle souboru (${editFix.how}), řádky ${editFix.lines.join('–')}`, { session: input.sessionID, file: output.args.filePath, how: editFix.how });
       const pendingCall = { args: output.args, compilerTurn, widened: null, editFix: editFix?.note };
-      if (readMore.length) pendingCall.readMore = readMore; if (docs?.more.length) pendingCall.docs = docs.more; if (planMoved) pendingCall.planMoved = true; if (strayNote) pendingCall.stray = strayNote;
+      if (readMore.length) pendingCall.readMore = readMore; if (docs?.more.length) pendingCall.docs = docs.more; if (planMoved) pendingCall.planMoved = true;
       pending.set(pendingKey(input.sessionID, input.callID), pendingCall);
       if (input.tool === 'bash') { bashStart.set(pendingKey(input.sessionID, input.callID), Date.now()); if (bashStart.size > 200) bashStart.delete(bashStart.keys().next().value); }
       if (pending.size > 200) pending.delete(pending.keys().next().value);
@@ -997,8 +998,8 @@ export const CzekGuard = async (ctx, options) => {
       const wiped = input.tool === 'bash' && wideDelete(output.args?.command, { dir: output.args?.workdir || ctx.directory, said: userSaid.get(input.sessionID) });
       if (wiped) { glog('widedelete', `relace ${input.sessionID}: neprovedeno, smazalo by ${wiped}: ${output.args.command.slice(0, 200)}`, { session: input.sessionID, command: output.args.command }); throw new Error(wideDeleteNote(wiped)); }
       // instalace, která by skončila v domovské složce místo v projektu (stray-install.mjs)
-      const stray = input.tool === 'bash' ? strayInstall(output.args?.command, { cwd: path.resolve(ctx?.directory || process.cwd(), typeof output.args?.workdir === 'string' ? output.args.workdir : '.') }) : null; let strayNote = '';
-      if (stray) { try { strayNote = keepHere(stray); glog('stray-install', `relace ${input.sessionID}: ${strayNote}`, { session: input.sessionID, dir: stray.dir, to: stray.to, command: output.args.command }); } catch { /* složka jen pro čtení */ } }
+      const stray = input.tool === 'bash' ? strayInstall(output.args?.command, { cwd: path.resolve(ctx?.directory || process.cwd(), typeof output.args?.workdir === 'string' ? output.args.workdir : '.') }) : null;
+      if (stray) { try { pendingCall.stray = keepHere(stray); glog('stray-install', `relace ${input.sessionID}: ${pendingCall.stray}`, { session: input.sessionID, dir: stray.dir, to: stray.to, command: output.args.command }); } catch { /* složka jen pro čtení */ } }
       const g = guardOf(input.sessionID, opts, ctx.directory);
       const cmdBefore = output.args?.command;
       if (g.widen(input.tool, output.args)) {
@@ -1465,5 +1466,5 @@ export const CzekGuard = async (ctx, options) => {
   const agents = wrapAgents(hooks, { snaps, directory: ctx?.directory }); agentSaid = agents.said;
   // „vylepšuj dál“: další kolo sám, dokud je co dělat (ongoing.mjs)
   const ongoing = new Ongoing({ send: sendPrompt, isInternal: isInternalPrompt, isContinuation, offFile: path.join(path.dirname(fileURLToPath(import.meta.url)), 'ongoing-off'), child: async (id) => { const s = await ctx?.client?.session?.get({ path: { id } }); return !!(s?.data ?? s)?.parentID; }, log: glog });
-  return traceAll(ongoing.wrap(agents.hooks));
+  return traceAll(survive(ongoing.wrap(agents.hooks), glog));
 };

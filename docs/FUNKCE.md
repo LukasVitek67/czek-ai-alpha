@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.169, 2027-01-02 17:33.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.169, 2027-01-02 17:39.
 
-**268 funkcí:** ok 204, omezeně 8, nelze 55, neověřeno 1. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**269 funkcí:** ok 205, omezeně 8, chyba 1, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -232,7 +232,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
-| I1 | Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai | ok | 6/6 testů | 2027-01-02 17:23 |
+| I1 | Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai | ok | 6/6 testů | 2027-01-02 17:38 |
 | I2 | glob a grep: rychlé hledání | ok | 3/3 testů | 2027-01-02 15:44 |
 | I3 | read se seznamem: víc souborů a částí jedním voláním | ok | 3/3 testů | 2027-01-02 17:22 |
 | I4 | Příkaz, kterému vypršel čas: výpis se neztratí, hledání po složkách má limit 40 s | ok | 2/2 testů | 2027-01-02 15:45 |
@@ -240,7 +240,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I6 | Selhaný příkaz ukáže řádky kódu, na které chyba míří; po třetím stejném pádu upozornění | ok | 2/2 testů | 2027-01-02 15:45 |
 | I7 | „Testy neměň“: existující testy model nepřepíše, ani příkazem | ok | 2/2 testů | 2027-01-02 15:45 |
 | I8 | Dlouhé sestavení: po druhém pomalém release buildu rada na rychlejší kontrolu | ok | 1/1 testů | 2027-01-02 15:45 |
-| I9 | bash: servery a appky na pozadí | ok | 2/2 testů | 2027-01-02 15:45 |
+| I9 | bash: servery a appky na pozadí | ok | 2/2 testů | 2027-01-02 17:38 |
 | I10 | Náhledový server: ne na cizí port, ne do sítě, konec s appkou | ok | 1/1 testů | 2027-01-02 15:41 |
 | I11 | Pracovní soubory agenta mimo změny v Gitu | ok | 1/1 testů | 2027-01-02 15:43 |
 | I12 | look: agent vidí okno appky | ok | 1/1 testů | 2027-01-02 15:41 |
@@ -262,7 +262,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I28 | Znaky, které model nerozezná: pevná mezera, pomlčka místo minusu, BOM | ok | 1/1 testů | 2027-01-02 15:45 |
 | I29 | Výstup programu se porovná s ukázkou z dokumentu | ok | 2/2 testů | 2027-01-02 15:45 |
 | I30 | Syntaxe souboru hned po úpravě: JavaScript, TypeScript, JSON, Python | ok | 2/2 testů | 2027-01-02 15:42 |
-| I31 | Soubory v cp1250 a jiném starém kódování: správný text a úprava, která nezničí háčky | ok | 2/2 testů | 2027-01-02 17:22 |
+| I31 | Soubory v cp1250 a jiném starém kódování: správný text a úprava, která nezničí háčky | ok | 2/2 testů | 2027-01-02 17:37 |
 
 ## J. Kontroly a pojistky agenta
 
@@ -271,7 +271,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | J1 | Hotový web se sám otevře a proklikne | ok | 4/4 testů | 2027-01-02 15:49 |
 | J2 | Kontrola po úpravě: překlad a chyby hned | ok | 2/2 testů | 2027-01-02 15:43 |
 | J3 | Na konci porovnání se zadáním a s testy | ok | 9/9 testů | 2027-01-02 16:55 |
-| J4 | Smyčky: opakování téhož se zastaví | ok | 10/10 testů | 2027-01-02 17:22 |
+| J4 | Smyčky: opakování téhož se zastaví | ok | 10/10 testů | 2027-01-02 17:37 |
 | J5 | Nedokončená odpověď: agent pokračuje | ok | 4/4 testů | 2027-01-02 16:55 |
 | J6 | Zástupný kód místo práce | ok | 1/1 testů | 2027-01-02 15:45 |
 | J7 | Stránka vypsaná do chatu se uloží | ok | 1/1 testů | 2027-01-02 15:45 |
@@ -291,9 +291,10 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | J21 | Hodina po změně času a věci, které domluvy projektu zakazují, hned u úpravy | ok | 2/2 testů | 2027-01-02 15:43 |
 | J22 | Stejný výstup jako dřív: stará verze programu ke srovnání | ok | 2/2 testů | 2027-01-02 15:45 |
 | J23 | Opravená pojistka, kterou jiná cesta v projektu obchází | ok | 2/2 testů | 2027-01-02 15:45 |
-| J24 | Hledání na webu pro každý model a zaměřené čtení stránek | ok | 2/2 testů | 2027-01-02 17:25 |
+| J24 | Hledání na webu pro každý model a zaměřené čtení stránek | ok | 2/2 testů | 2027-01-02 17:39 |
 | J25 | PDF, Word, Excel a PowerPoint jako text, i přetažené do zprávy | ok | 2/2 testů | 2027-01-02 17:25 |
-| J26 | Instalace balíčků neuteče z projektu do domovské složky | neověřeno | 0/1 testů; nespuštěno: guard-stray-install |  |
+| J26 | Instalace balíčků neuteče z projektu do domovské složky | ok | 2/2 testů | 2027-01-02 17:39 |
+| J27 | Chyba v pojistce nevypne nástroje | chyba | 0/1 testů; neprošlo: guard-survive | 2027-01-02 17:39 |
 
 ## K. Postupy, dovednosti a příkazy
 

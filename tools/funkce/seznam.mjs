@@ -194,7 +194,8 @@ export const OBLASTI = [
     ['Opravená pojistka, kterou jiná cesta v projektu obchází', 'guard/bypass.mjs', 'guard-bypass oc-review'],
     ['Hledání na webu pro každý model a zaměřené čtení stránek', 'guard/web.mjs guard/focus.cjs', 'guard-web oc-web'],
     ['PDF, Word, Excel a PowerPoint jako text, i přetažené do zprávy', 'guard/docs.mjs', 'guard-docs app-office', 'oc:docText'],
-    ['Instalace balíčků neuteče z projektu do domovské složky', 'guard/stray-install.mjs', 'guard-stray-install'],
+    ['Instalace balíčků neuteče z projektu do domovské složky', 'guard/stray-install.mjs', 'guard-stray-install oc-web'],
+    ['Chyba v pojistce nevypne nástroje', 'guard/survive.mjs', 'guard-survive'],
   ]],
   ['K', 'Postupy, dovednosti a příkazy', [
     ...PRESETS.map((p) => [`Postup ${typeof p.name === 'string' ? p.name : p.name?.cs || p.id} (${p.id})`, 'guard/presets.mjs', 'presets guard-presets oc-preset', '', 'postup:' + p.id]),

@@ -1,0 +1,5 @@
+// Chyba v pojistce nevypne nástroje; zákaz od pojistky ano (src/guard/survive.mjs).   node test/guard-survive.mjs
+import assert from 'node:assert/strict';
+import { survive } from '../src/guard/survive.mjs';
+delete process.env.CZEK_GUARD_STRICT; const logs = [], h = survive({ 'tool.execute.before': async (i) => { if (i.tool === 'a') { x; let x = 1; } if (i.tool === 'b') throw new Error('Blocked by czek-guard'); if (i.tool === 'c') null.x; return 'ok'; }, tool: { read: 1 } }, (...a) => logs.push(a)), f = h['tool.execute.before'];
+XX; await f({ tool: 'a' }); await f({ tool: 'c' }); await assert.rejects(f({ tool: 'b' }), /Blocked by czek-guard/); assert.equal(await f({ tool: 'd' }), 'ok'); assert.deepEqual(h.tool, { read: 1 }); assert.equal(logs.length, 2, 'každá chyba jednou'); assert.match(logs[0][1], /Cannot access 'x' before initialization/); process.env.CZEK_GUARD_STRICT = '1'; await assert.rejects(f({ tool: 'c' }), TypeError, 'v testech chyba vidět je'); console.log('guard-survive OK');

@@ -12,7 +12,7 @@ want = [...new Set(want)]; const logs = path.join(os.tmpdir(), 'czek-funkce'); f
 const file = (t) => ['.js', '.mjs', '.cjs'].map((e) => path.join('test', t + e)).find((f) => fs.existsSync(path.join(ROOT, f)));
 const port = () => new Promise((r) => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
 async function run(t) {
-  const f = file(t), log = path.join(logs, t + '.log'), out = fs.openSync(log, 'w'), t0 = Date.now(), env = { ...process.env, ...(t.startsWith('app-') ? { APP_EXE: process.env.APP_EXE || 'none' } : {}) };
+  const f = file(t), log = path.join(logs, t + '.log'), out = fs.openSync(log, 'w'), t0 = Date.now(), env = { CZEK_GUARD_STRICT: '1', ...process.env, ...(t.startsWith('app-') ? { APP_EXE: process.env.APP_EXE || 'none' } : {}) };
   for (const c of CDP) env[c + '_CDP_PORT'] ||= String(await port()); // pevný port občas drží mrtvý proces
   for (const c of ['REPLICA', 'OMNISTART', 'DESIGN']) env[c + '_OC_PORT'] ||= String(await port()); // nekolidovat s běžící appkou na 4096
   if (!env.CZEK_TEST_KEYS) { for (const rel of ['../private/keys.json', '../../private/keys.json']) { const kp = path.resolve(ROOT, rel); if (fs.existsSync(kp)) { env.CZEK_TEST_KEYS = kp; break; } } }

@@ -26,7 +26,8 @@ export function codeFiles(dir, kind, { maxFiles = 400, maxBytes = 3e6 } = {}) {
     for (const f of list) { if (out.length >= maxFiles || n > maxBytes) return; const p = path.join(d, f.name); if (f.isDirectory()) { if (k < 7 && !SKIP.test(f.name)) walk(p, k + 1); continue; } const rel = path.relative(dir, p).replace(/\\/g, '/'); if (!f.isFile() || fam(f.name) !== kind || TEST.test(rel)) continue; try { const t = fs.readFileSync(p, 'utf8'); if (t.length < 300_000) { out.push({ file: rel, text: t.replace(/\r\n/g, '\n') }); n += t.length; } } catch { /* nejde přečíst */ } } })(dir, 0); return out;
 }
 const quiet = (s) => s.replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""'); // jiný text chyby není jiná podmínka
-const guards = (before, now) => lineDiff(quiet(before), quiet(now), 0).split('\n').some((l) => l[0] === '+' && GUARD.test(l.slice(1)));
+// pojistka = změněná podmínka, za kterou (na témže nebo na dvou dalších řádcích) je chyba nebo konec; nová větev rozcestníku `elif prikaz == "cenik"` ne
+const guards = (before, now) => { const d = lineDiff(quiet(before), quiet(now), 3).split('\n').filter((l) => l[0] !== '-'); return d.some((l, i) => l[0] === '+' && GUARD.test(l.slice(1)) && d.slice(i, i + 3).some((x) => STOPS.test(x.slice(1)))); };
 /** Funkce, které v tomhle zadání dostaly jinou podmínku. */
 const tightened = (changes, kind) => new Set(changes.flatMap((c) => { if (!c.now || fam(c.file) !== kind || TEST.test(c.file)) return []; const was = new Map(fnsOf(bare((c.old || '').replace(/\r\n/g, '\n'), kind), kind).map((f) => [f.name, f.body])); return fnsOf(bare(c.now.replace(/\r\n/g, '\n'), kind), kind).filter((f) => was.get(f.name) !== f.body && (!was.has(f.name) || guards(was.get(f.name), f.body))).map((f) => f.name); }));
 /** → [{ file, fn, via, others: ['`odesli` in sklad/objednavky.py'] }] */

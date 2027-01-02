@@ -12,7 +12,9 @@ export function findBrowser(env = process.env) {
   const dirs = process.platform === 'win32' ? [env.PROGRAMFILES || env.ProgramFiles || 'C:\\Program Files', env['PROGRAMFILES(X86)'] || env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', env.LOCALAPPDATA].filter(Boolean) : [];
   const win = ['Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe'].flatMap((exe) => dirs.map((d) => path.join(d, exe)));
   const nix = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', '/usr/bin/microsoft-edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
-  return [env.CZEK_BROWSER, env.CZEK_CLONE_BROWSER, env.AGENT_BROWSER_EXECUTABLE_PATH, ...win, ...nix].find((f) => f && fs.existsSync(f)) || null;
+  return [env.CZEK_BROWSER, env.CZEK_CLONE_BROWSER, env.AGENT_BROWSER_EXECUTABLE_PATH, ...win, ...nix]
+    .map((f) => (typeof f === 'string' ? f.trim().replace(/^"+|"+$/g, '') : ''))
+    .find((f) => f && fs.existsSync(f)) || null;
 }
 
 export async function openBrowser({ bin = findBrowser(), width = 1280, height = 800, timeoutMs = 15000 } = {}) {
@@ -24,7 +26,7 @@ export async function openBrowser({ bin = findBrowser(), width = 1280, height = 
   child.on('error', () => { dead = true; });
   child.on('exit', () => { dead = true; });
   let ws = null;
-  const gone = (ms) => dead || !child.pid ? Promise.resolve(true) : new Promise((r) => { const t = setTimeout(() => r(false), ms); child.once('exit', () => { clearTimeout(t); r(true); }); });
+  const gone = (ms) => dead || !child.pid ? Promise.resolve(true) : new Promise((r) => { const t = setTimeout(() => r(false), ms); t.unref?.(); child.once('exit', () => { clearTimeout(t); r(true); }); });
   // Zavřít slušně: `taskkill /T` zabil nejdřív síťovou službu, Chrome ji spustil znovu a ta zůstala viset napůl spuštěná i s profilem
   // 6–18 MB (25. 12. 2026: 69 procesů a 63 složek po jednom dni). Násilím až když do 3 s neskončí, a jen hlavní proces.
   const close = async () => {
@@ -46,15 +48,25 @@ export async function openBrowser({ bin = findBrowser(), width = 1280, height = 
   let id = 0;
   const waiting = new Map();
   const subs = new Map();
+  const failWaiting = (err) => {
+    for (const [k, w] of waiting) { waiting.delete(k); clearTimeout(w.t); w.rej(err); }
+  };
+  ws.onclose = () => failWaiting(new Error('browser connection closed'));
+  ws.onerror = () => failWaiting(new Error('browser connection error'));
   ws.onmessage = (m) => {
-    const d = JSON.parse(m.data);
+    let d;
+    try { d = JSON.parse(m.data); } catch { return; }
     if (d.id) { const w = waiting.get(d.id); waiting.delete(d.id); if (w) { clearTimeout(w.t); d.error ? w.rej(new Error(d.error.message)) : w.res(d.result); } return; }
     subs.get(d.sessionId)?.(d.method, d.params);
   };
   const send = (method, params = {}, sessionId, ms = 15000) => new Promise((res, rej) => {
+    if (ws.readyState !== 1) return rej(new Error(`browser connection closed: ${method}`));
     const n = ++id;
-    waiting.set(n, { res, rej, t: setTimeout(() => { waiting.delete(n); rej(new Error(`timeout: ${method}`)); }, ms) });
-    ws.send(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) }));
+    const t = setTimeout(() => { waiting.delete(n); rej(new Error(`timeout: ${method}`)); }, ms);
+    t.unref?.();
+    waiting.set(n, { res, rej, t });
+    try { ws.send(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) })); }
+    catch (e) { waiting.delete(n); clearTimeout(t); rej(e); }
   });
 
   /** Nová stránka; events sbírá výjimky, console.error a nenačtené soubory. */
@@ -87,7 +99,20 @@ export async function openBrowser({ bin = findBrowser(), width = 1280, height = 
     }
     const page = {
       events,
-      async goto(url, ms = 12000) { const p = new Promise((r) => { loaded = r; }); const r = await s('Page.navigate', { url }); if (r.errorText) throw new Error(r.errorText); await Promise.race([p, sleep(ms)]); },
+      async goto(url, ms = 12000) {
+        let timer;
+        const p = new Promise((r) => {
+          const done = () => { clearTimeout(timer); loaded = () => {}; r(); };
+          loaded = done;
+          timer = setTimeout(done, ms);
+          timer.unref?.();
+        });
+        try {
+          const r = await s('Page.navigate', { url });
+          if (r.errorText) { clearTimeout(timer); loaded = () => {}; throw new Error(r.errorText); }
+          await p;
+        } finally { clearTimeout(timer); }
+      },
       async eval(js, ms = 8000) { const r = await s('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true, userGesture: true }, ms); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
       async click(x, y) { await s('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); for (const type of ['mousePressed', 'mouseReleased']) await s('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); },
       async move(x, y) { await s('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); },
@@ -108,7 +133,7 @@ export async function openBrowser({ bin = findBrowser(), width = 1280, height = 
         } catch { return true; }
       },
       wait: sleep,
-      async close() { subs.delete(sessionId); await send('Target.closeTarget', { targetId }).catch(() => {}); },
+      async close() { loaded(); subs.delete(sessionId); await send('Target.closeTarget', { targetId }).catch(() => {}); },
     };
     return page;
   }

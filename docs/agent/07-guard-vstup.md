@@ -252,7 +252,7 @@ Pozice zásahů: položky 2–3 a 5 (`stripKit`) upravují text uvnitř existuj�
 3. `s = SHORT[input.toolID]`. Pokud neexistuje, nebo `description` nezačíná `s.marker` (doslovná první věta OpenCode), konec. Popis se tak nahradí jen tehdy, když OpenCode neměnil text.
 4. Nahrazení `description` textem `s.text`. U `bash` se připojí řádek `Be aware: OS: …` z původního popisu, pokud existuje (`tooldesc.mjs:133–134`).
 
-Vlastní nástroje `glob` a `grep` pluginu začínají stejnou větou jako vestavěné (`src/guard/search.mjs:199` «'- Fast file pattern matching tool that works», `src/guard/search.mjs:234` «'- Fast content search tool that works with any»), takže jejich popisy se také nahradí a model nedostane jejich větu o vynechaných složkách závislostí (`src/guard/search.mjs:20` «const NOTE = '- Dependency and build folders»).
+Vlastní nástroje `glob` a `grep` pluginu začínají stejnou větou jako vestavěné (`src/guard/search.mjs:202` «'- Fast file pattern matching tool that works», `src/guard/search.mjs:238` «'- Fast content search tool that works with any»), takže jejich popisy se také nahradí a model nedostane jejich větu o vynechaných složkách závislostí (`src/guard/search.mjs:20` «const NOTE = '- Dependency and build folders»).
 
 Nahrazené nástroje a délky nového textu (znaky):
 

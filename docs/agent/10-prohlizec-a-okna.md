@@ -791,8 +791,8 @@ Tento modul není součástí nástroje `browser`. Importují ho `src/guard/webc
 
 - `findBrowser(env)` (`src/guard/cdp.mjs:11`–`16`): pořadí `CZEK_BROWSER` (proměnná prostředí), Chrome a Edge v `PROGRAMFILES`, `PROGRAMFILES(X86)`, `LOCALAPPDATA`, pak Linux a macOS cesty.
 - `openBrowser` (`src/guard/cdp.mjs:18`–`41`): spustí `--headless=new --remote-debugging-port=0 --user-data-dir=<tmp czek-web-*>` a dále `--no-first-run`, `--no-default-browser-check`, `--disable-extensions`, `--disable-background-networking`, `--disable-sync`, `--mute-audio`, `--hide-scrollbars`, `--enable-unsafe-swiftshader`, `--window-size` výchozí 1280×800. Čeká na `DevToolsActivePort` (kontrola každých 60 ms, limit 15 s). Úklid: na Windows `taskkill /T /F`, mazání profilu 15× po 200 ms.
-- `newPage` (`src/guard/cdp.mjs:61` «async function newPage({ w = width, h = height,»): pohled přes `Target.createTarget` a `attachToTarget` (`flatten: true`); `readOnlyOrigin` zapne `Fetch` a blokuje všechny požadavky mimo daný původ a všechny nebezpečné metody (`BlockedByClient`). Snímek `Page.captureScreenshot` ve formátu `jpeg`, kvalita 70 (`src/guard/cdp.mjs:100` «async shot(o = {}) { const r = await s('Page.cap»). Klávesa s držením 30 ms (`src/guard/cdp.mjs:94` «async key(key, { hold = 30, code, text } = {}) {»).
-- `close()`: pošle `Browser.close` (`src/guard/cdp.mjs:31` «method: 'Browser.close'») a čeká do 3 s na konec procesu; teprve pak ho zabije (jen hlavní proces, ostatní skončí s ním) a nejvýš 15× po 200 ms maže profil. `taskkill /T` se nepoužívá: zabil nejdřív síťovou službu, Chrome ji spustil znovu a ta zůstala viset napůl spuštěná.
+- `newPage` (`src/guard/cdp.mjs:73` «async function newPage({ w = width, h = height,»): pohled přes `Target.createTarget` a `attachToTarget` (`flatten: true`); `readOnlyOrigin` zapne `Fetch` a blokuje všechny požadavky mimo daný původ a všechny nebezpečné metody (`BlockedByClient`). Snímek `Page.captureScreenshot` ve formátu `jpeg`, kvalita 70 (`src/guard/cdp.mjs:125` «async shot(o = {}) { const r = await s('Page.cap»). Klávesa s držením 30 ms (`src/guard/cdp.mjs:119` «async key(key, { hold = 30, code, text } = {}) {»).
+- `close()`: pošle `Browser.close` (`src/guard/cdp.mjs:33` «method: 'Browser.close'») a čeká do 3 s na konec procesu; teprve pak ho zabije (jen hlavní proces, ostatní skončí s ním) a nejvýš 15× po 200 ms maže profil. `taskkill /T` se nepoužívá: zabil nejdřív síťovou službu, Chrome ji spustil znovu a ta zůstala viset napůl spuštěná.
 - `shades(jpeg)` (`src/guard/cdp.mjs:112`–`115`): spočítá odstíny ve vzorku 96×60 (5 bitů na kanál). Slouží k poznání černé obrazovky.
 
 ---
@@ -1014,11 +1014,11 @@ Pozn.: regulární výrazy v `src/browserDesign.js` (`DESIGN_JS`) a v `FR_JS` (`
 | obrázky: délka hashe | 12 | hex znaků | | `src/vision.js:67` «.digest('hex').slice(0, 12)» |
 | agent-browser verze | 0.45.0 | | | `src/agentBrowser.js:11` «const VERSION = '0.45.0';» |
 | agent-browser instalace | 240000 | ms | | `src/agentBrowser.js:60` «timeoutMs = 240000» |
-| cdp: spuštění | 15000 | ms | `openBrowser` | `src/guard/cdp.mjs:18` «timeoutMs = 15000» |
-| cdp: úklid profilu | 15 po 200 ms | | | `src/guard/cdp.mjs:34` «i < 15; i++» |
-| cdp: klávesa držení | 30 | ms | | `src/guard/cdp.mjs:94` «async key(key, { hold = 30» |
-| cdp: jpeg kvalita | 70 | | | `src/guard/cdp.mjs:100` «format: 'jpeg', quality: 70» |
-| cdp: vzorek odstínů | 96×60 | | | `src/guard/cdp.mjs:118` «new OffscreenCanvas(96,60)» |
+| cdp: spuštění | 15000 | ms | `openBrowser` | `src/guard/cdp.mjs:20` «timeoutMs = 15000» |
+| cdp: úklid profilu | 15 po 200 ms | | | `src/guard/cdp.mjs:36` «i < 15; i++» |
+| cdp: klávesa držení | 30 | ms | | `src/guard/cdp.mjs:119` «async key(key, { hold = 30» |
+| cdp: jpeg kvalita | 70 | | | `src/guard/cdp.mjs:125` «format: 'jpeg', quality: 70» |
+| cdp: vzorek odstínů | 96×60 | | | `src/guard/cdp.mjs:143` «new OffscreenCanvas(96,60)» |
 | `render_check` timeout (guard) | 7500 | ms | | `src/guard/render-check.mjs:18` «AbortSignal.timeout(7500)» |
 | `render_check` velikost souboru | 350000 | B | | `src/guard/render-check.mjs:15` «stat.size>350000» |
 | `render_check` nálezy v poznámce | 8 po 220 znacích | | | `src/guard/render-check.mjs:22` «issues.slice(0,8)» |

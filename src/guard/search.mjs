@@ -47,7 +47,8 @@ export function normGlob(raw, stripDotSlash = false) {
 export function findRg() {
   const name = process.platform === 'win32' ? 'rg.exe' : 'rg';
   for (const dir of (process.env.PATH || '').split(path.delimiter)) {
-    if (dir && isFile(path.join(dir, name))) return path.join(dir, name);
+    const clean = dir.trim().replace(/^"+|"+$/g, '');
+    if (clean && isFile(path.join(clean, name))) return path.join(clean, name);
   }
   const home = os.homedir();
   const dataHome = process.env.XDG_DATA_HOME || path.join(home, '.local', 'share');
@@ -99,13 +100,15 @@ function runRg(rg, args, cwd, abort, onLine, budgetMs = TIME_BUDGET_MS) {
     let timedOut = false;
     let buf = '';
     let err = '';
-    const stop = () => { if (!stopped) { stopped = true; child.kill(); } };
+    const stop = () => { if (!stopped) { stopped = true; buf = ''; child.kill(); } };
     const onAbort = () => stop();
     const timer = setTimeout(() => { timedOut = true; stop(); }, budgetMs);
+    timer.unref?.();
     if (abort) { if (abort.aborted) stop(); else abort.addEventListener('abort', onAbort, { once: true }); }
     const cleanup = () => { clearTimeout(timer); if (abort) abort.removeEventListener('abort', onAbort); };
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
+      if (stopped) return;
       buf += chunk;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
@@ -212,6 +215,7 @@ export async function searchTools(ctx) {
       const dir = path.resolve(baseOf(toolCtx), cleanOpt(args.path) || '.');
       if (!isDir(dir)) throw new Error(`glob path must be a directory: ${dir}`);
       const pattern = normGlob(args.pattern, true);
+      if (!pattern) throw new Error('pattern is required');
       const rgArgs = ['--no-config', '--files', '--no-messages', `--glob=${pattern}`, '--glob=!**/.git/**', ...exclusions(dir, pattern), '.'];
       const out = [];
       let more = false;
@@ -253,6 +257,7 @@ export async function searchTools(ctx) {
       let cwd = p;
       let target = '.';
       if (isFile(p)) { cwd = path.dirname(p); target = path.basename(p); }
+      else if (!isDir(p)) throw new Error(`grep path does not exist: ${p}`);
       if (target !== '.' && SECRET_FILE.test(target)) return `${target}: ${SECRET_NOTE}`;
       const secrets = new Set();
       const rgArgs = ['--no-config', '--json', '--hidden', '--no-messages',

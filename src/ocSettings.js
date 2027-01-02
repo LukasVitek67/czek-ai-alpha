@@ -30,7 +30,7 @@ const TEXT = {
     webaiNoState: 'zatím neověřeno (žádný dotaz)',
     webaiLogin: 'Přihlásit',
     webaiTry: 'Vyzkoušet',
-    webaiSt: { ok: 'odpovídá', limit: 'denní limit – pauza do obnovení', 'stale-selectors': 'výběry zastaraly – změna vzhledu webu', 'login-required': 'vyžaduje přihlášení (panel Prohlížeč)', captcha: 'vyžaduje člověka (CAPTCHA)', timeout: 'timeout – odpověď nedopišla', error: 'chyba', 'blocked-secret': 'prompt zablokován před odesláním (obsahoval tajemství)' },
+    webaiSt: { ok: 'odpovídá', limit: 'denní limit – pauza do obnovení', 'stale-selectors': 'výběry zastaraly – změna vzhledu webu', 'login-required': 'vyžaduje přihlášení (panel Prohlížeč)', captcha: 'vyžaduje člověka (CAPTCHA)', timeout: 'timeout – odpověď nedorazila', error: 'chyba', 'blocked-secret': 'prompt zablokován před odesláním (obsahoval tajemství)' },
     desc: {
       'menu.wizard': 'Jazyk, modely zdarma, předplatné, oprávnění, záloha a zkouška.', 'menu.keys': 'Vlastní poskytovatelé, sdílený kód klíčů a pokročilé volby.', 'menu.models': 'Tierlisty a pořadí modelů.',
       'menu.omni': 'Přehled směrovače modelů v prohlížeči.', 'menu.reload': 'Znovu načte seznam modelů.', 'menu.skills': 'Dovednosti, které má agent k dispozici.',
@@ -119,7 +119,7 @@ function page(T) {
   };
   const toggle = (label, on, flip) => {
     const b = el('button', { type: 'button', role: 'switch', 'aria-checked': String(!!on), 'aria-label': label, 'data-switch': '' }, el('i'));
-    b.addEventListener('click', async () => { b.disabled = true; await flip(!on); });
+    b.addEventListener('click', async () => { b.disabled = true; try { await flip(!on); } finally { b.disabled = false; } });
     return b;
   };
   const act = async (op, arg) => {
@@ -659,7 +659,7 @@ function page(T) {
         el('p', { 'data-lead': '' }, T.webaiLead),
         el('p', { 'data-warn': '' }, T.webaiWarn),
         row(T.webaiOn, T.webaiOnD, toggle(T.webaiOn, w.enabled, (v) => act('webaiSet', { enabled: v }))),
-        ...w.services.map((s) => {
+        ...(w.services || []).map((s) => {
           // Přihlásit/Vyzkoušet (fáze 4): Přihlásit otevře stránku služby v panelu Prohlížeč (přihlášení dělá
           // jen uživatel), Vyzkoušet pošle malý testovací dotaz přes frontu služby a ukáže stav. Tlačítka jsou
           // vidět i při vypnutém Web AI – odpověď pak řekne, že služba není zapnutá (žádný provoz ven).
@@ -697,10 +697,11 @@ function page(T) {
         : [el('p', { 'data-lead': '' }, state.projects.loading ? T.loading : T.noProjects)]),
     ];
   // Záznam všeho: kolik zabírá, přehled toho, co nefungovalo, složka a smazání (na dvě kliknutí)
+  let indexing = false;
   const traceRow = () => {
-    if (!state.menu['menu.logAll']?.checked && !traceInfo?.bytes) { if (!traceInfo) ask('trace').then((r) => { traceInfo = r?.info || { bytes: 0 }; if (traceInfo.bytes) draw(); }); return null; }
+    if (!state.menu['menu.logAll']?.checked && !traceInfo?.bytes) { if (!traceInfo && !indexing) ask('trace').then((r) => { traceInfo = r?.info || { bytes: 0 }; if (traceInfo.bytes) draw(); }); return null; }
     const size = el('small', {}), show = (i) => { traceInfo = i || traceInfo; const n = traceInfo?.bytes || 0; size.textContent = tx('Takes ', 'Zabírá ') + (n >= 1e9 ? (n / 1e9).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' GB' : Math.max(n ? 1 : 0, Math.round(n / 1e6)) + ' MB') + '.'; };
-    show(); ask('trace').then((r) => show(r?.info)); let sure = 0;
+    show(); if (!indexing) ask('trace').then((r) => show(r?.info)); let sure = 0;
     const del = button(tx('Delete', 'Smazat'), async () => { if (Date.now() - sure > 5000) { sure = Date.now(); del.textContent = tx('Really delete?', 'Opravdu smazat?'); setTimeout(() => { del.textContent = tx('Delete', 'Smazat'); }, 5000); return; } sure = 0; show((await ask('trace', 'clear'))?.info); del.textContent = tx('Deleted', 'Smazáno'); });
     const rep = button(tx('Overview', 'Přehled'), async () => { const old = rep.textContent; rep.textContent = tx('Reading…', 'Čtu…'); const r = await ask('trace', 'report'); rep.textContent = old; if (r?.error) size.textContent = T.failed + r.error; });
     const r = row(tx('The recording', 'Záznam'), tx('The overview of the last hour says what failed, what was slow and what you saw in the chat.', 'Přehled za poslední hodinu řekne, co selhalo, co bylo pomalé a co bylo v chatu vidět.'), el('div', { 'data-trace': '' }, rep, button(tx('Folder', 'Složka'), () => ask('trace', 'open')), del)); r.firstChild?.append?.(size); return r;
@@ -718,7 +719,10 @@ function page(T) {
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const index = () => {
     const out = [], add = (id, title, more = '') => { if (title) out.push({ id, title, text: plain(title + ' ' + more + ' ' + T[id]) }); };
-    for (const id of ['general', 'models', 'agent', 'sync', 'webai', 'data', 'about']) { let rows = []; try { rows = sections[id]().filter(Boolean); } catch {} for (const n of rows) for (const r of n.matches?.('[data-row]') ? [n] : n.querySelectorAll?.('[data-row]') || []) add(id, r.querySelector('b')?.textContent, r.querySelector('p')?.textContent); }
+    indexing = true;
+    try {
+      for (const id of ['general', 'models', 'agent', 'sync', 'webai', 'data', 'about']) { let rows = []; try { rows = sections[id]().filter(Boolean); } catch {} for (const n of rows) for (const r of n.matches?.('[data-row]') ? [n] : n.querySelectorAll?.('[data-row]') || []) add(id, r.querySelector('b')?.textContent, r.querySelector('p')?.textContent); }
+    } finally { indexing = false; }
     for (const p of state.providers) add('keys', p.name, 'klic key api ' + p.id);
     for (const p of ['Claude', 'ChatGPT', 'Gemini', 'GitHub Copilot', 'SuperGrok', 'Poe', 'GitLab Duo']) add('plans', p, 'predplatne ucet prihlasit plan subscription sign in login codex antigravity');
     add('usage', T.usage, 'limity zbyva spotreba tokeny limits left tokens'); for (const [t, w] of [[T.localai, 'offline bez internetu stahnout model gpu graficka karta ram'], [tx('Context', 'Kontext'), 'delka length'], [tx('Thinking', 'Přemýšlení'), 'reasoning'], ['Ollama, LM Studio', 'server'], [tx('Another computer in the network', 'Jiný počítač v síti'), 'server strata']]) add('localai', t, w);
@@ -774,7 +778,7 @@ function page(T) {
   function close() {
     if (root) { ask('settingsOpen', false); document.documentElement.removeAttribute('data-czek-over'); }
     root?.remove(); root = null; filter = ''; savedOnly = false; accounts = null; clearTimeout(accTimer); accTimer = 0; agents = null; clearTimeout(agTimer); agTimer = 0; usage = null; clearTimeout(usageTimer); usageTimer = 0; tierData = null; tierKey = ''; clearTimeout(tierTimer); tierTimer = 0;
-    clearTimeout(polling); polling = 0; clearTimeout(laiTimer); lai = null; laiSig = '';
+    clearTimeout(polling); polling = 0; clearTimeout(laiTimer); lai = null; laiSig = ''; traceInfo = null;
     document.querySelector('form [contenteditable=true]')?.focus();
   }
 

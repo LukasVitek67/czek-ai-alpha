@@ -12,7 +12,14 @@ try {
   w('src/a.js', 'el.onclick = (event) => event.target; // KLIC\n'); w('target/x.js', 'event.target\n'); w('.env', 'KLIC=tajne\n'); w('.env.local', 'KLIC=tajne2\n'); w('.env.example', 'KLIC=\n'); w('cfg/.env', 'JENOM=tajne3\n');
   const { glob, grep } = await searchTools({ directory: root }), ctx = { directory: root };
   for (const bad of [{ pattern: '(' }, { pattern: 'x', include: '{a' }]) await assert.rejects(grep.execute(bad, ctx), /Invalid search pattern or include – ripgrep:[\s\S]*(unclosed|parse)[\s\S]*literally/);
+  await assert.rejects(grep.execute({ pattern: 'x', path: 'neexistuje/slozka' }, ctx), /grep path does not exist/);
+  await assert.rejects(glob.execute({ pattern: '   ' }, ctx), /pattern is required/);
   await assert.rejects(glob.execute({ pattern: 'a[' }, ctx), /Invalid glob pattern – ripgrep:[\s\S]*unclosed/);
+  {
+    const rgBin = findRg(), oldPath = process.env.PATH;
+    try { process.env.PATH = `"${path.dirname(rgBin)}"`; assert.equal(findRg(), rgBin, 'findRg zvládne PATH v uvozovkách'); }
+    finally { process.env.PATH = oldPath; }
+  }
   assert.match(await grep.execute({ pattern: 'nikde_nic' }, ctx), /^No files found$/);
   const t = await grep.execute({ pattern: 'event.target' }, ctx);
   assert.ok(t.includes('a.js') && !t.includes('x.js'), 'obsah vzoru neodemkne target/: ' + t);

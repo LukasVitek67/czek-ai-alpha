@@ -108,6 +108,10 @@ const rel = (tag, extra = {}) => ({
   fs.unlinkSync(sFile);
   await assert.rejects(download(p, dir, { fetchFn: streamDl([bad.subarray(0, 1000), bad.subarray(1000)]) }), /SHA-256/, 'streamed tampered rejected');
   assert.ok(!fs.existsSync(sFile) && !fs.existsSync(sFile + '.part'), 'streamed tampered leaves no file or .part');
+  // disk během stahování odmítne zápis (plný, zamčený soubor): chyba, ne věčné čekání
+  { fs.mkdirSync(sFile + '.part'); const pomalu = async () => ({ ok: true, status: 200, body: (async function* () { for (let i = 0; i < 20; i++) { yield Buffer.alloc(200000, 1); await new Promise((r) => setTimeout(r, 5)); } })() });
+    let zbytek = null; const hlas = (e) => { zbytek = e; }; process.on('unhandledRejection', hlas); const jak = await Promise.race([download(p, dir, { fetchFn: pomalu }).then(() => 'staženo', (e) => e.code || e.message), new Promise((r) => setTimeout(r, 4000, 'visí'))]);
+    await new Promise((r) => setTimeout(r, 50)); process.off('unhandledRejection', hlas); assert.match(jak, /EISDIR|EPERM|EACCES/, 'chyba disku: ' + jak); assert.strictEqual(zbytek, null, 'žádné nezachycené odmítnutí'); fs.rmSync(sFile + '.part', { recursive: true, force: true }); }
   assert.deepStrictEqual(installArgs(), ['/S', '--force-run']);
 
   if (process.env.CZEK_REMOTE_NET === '1') {

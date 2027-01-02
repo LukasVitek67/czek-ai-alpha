@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 11:20.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 11:25.
 
 **264 funkcí:** ok 201, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -9,7 +9,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | č. | funkce | stav | ověření | naposled |
 |---|---|---|---|---|
 | A1 | Instalátor setup.exe a přenosná verze | ok | 0.15.139 sestavena, obsah bez klíčů, okno i monitor ze sestavené exe, SHA-256 na GitHubu sedí | 2026-12-25 14:52 |
-| A2 | Úvodní okno a stažení OpenCode při prvním startu | ok | 2/2 testů | 2027-01-02 10:17 |
+| A2 | Úvodní okno a stažení OpenCode při prvním startu | ok | 2/2 testů | 2027-01-02 11:22 |
 | A3 | První spuštění: hned kam psát, vlastní složka Dokumenty\czek-ai | ok | 1/1 testů | 2027-01-02 05:34 |
 | A4 | „Začít hned“: psát ještě během instalace a prvního startu OmniRoute | ok | 1/1 testů | 2027-01-01 07:49 |
 | A5 | Instalace Gitu, Node.js a OmniRoute na pozadí | ok | 2/2 testů | 2027-01-02 10:36 |
@@ -19,7 +19,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | A9 | Rychlý start okna bez čekání na modely | ok | 4/4 testů | 2027-01-02 10:19 |
 | A10 | Složka pro třídu (instalace bez internetu) | ok | 1/1 testů; na skutečném PC 0.15.132 → 133 → 134, SHA-256 ověřen, tichá instalace | 2027-01-02 10:18 |
 | A11 | Přechod na novější exe z plochy | ok | 1/1 testů | 2027-01-02 10:17 |
-| A12 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů | 2027-01-02 10:19 |
+| A12 | Sama nabídne a stáhne novou verzi z GitHubu | ok | 2/2 testů | 2027-01-02 11:25 |
 | A13 | Dev verze, která se aktualizuje z repozitáře | ok | 2/2 testů | 2027-01-02 10:15 |
 | A14 | Úklid starých rozbalených kopií, zámků a profilů prohlížeče | ok | 2/2 testů | 2027-01-02 10:18 |
 | A15 | O aplikaci, ukončení, otevření složky s daty | ok | 2/2 testů | 2027-01-02 08:44 |
@@ -248,8 +248,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | I15 | game_start: základ hry | ok | 1/1 testů | 2027-01-02 10:16 |
 | I16 | clone_site: kopie cizího webu | ok | 2/2 testů | 2027-01-02 10:17 |
 | I17 | css_find, css_inspect, css_conditions | ok | 3/3 testů | 2027-01-02 10:20 |
-| I18 | browser: prohlížeč agenta | ok | 7/7 testů | 2027-01-02 10:27 |
-| I19 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2027-01-02 10:26 |
+| I18 | browser: prohlížeč agenta | ok | 7/7 testů | 2027-01-02 11:23 |
+| I19 | browser_js: čtení a ladění kódu stránky | ok | 2/2 testů | 2027-01-02 11:23 |
 | I20 | browser app: okna desktopových appek | ok | 3/3 testů | 2027-01-02 10:28 |
 | I21 | Náhled webu pro telefon, tablet a počítač, otočení a výběr prvku do zprávy | ok | 2/2 testů | 2027-01-02 10:20 |
 | I22 | design: plátno FigCraft | ok | 9/9 testů | 2027-01-02 10:26 |

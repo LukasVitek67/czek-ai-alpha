@@ -6,6 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
 const { cmp } = require('./upgrade');
 
 const REPO = 'LukasVitek67/czek-ai-alpha';
@@ -138,21 +140,8 @@ async function download(rel, dir, { fetchFn = fetch } = {}) {
   try {
     const h = crypto.createHash('sha256');
     if (r.body && typeof r.body[Symbol.asyncIterator] === 'function') {
-      const ws = fs.createWriteStream(part);
-      const done = new Promise((ok, no) => { ws.on('finish', ok); ws.on('error', no); });
-      try {
-        for await (const c of r.body) {
-          const b = Buffer.isBuffer(c) ? c : Buffer.from(c);
-          h.update(b); bytes += b.length;
-          if (!ws.write(b)) await new Promise((ok, no) => {
-            const onDrain = () => { ws.off('error', onErr); ok(); };
-            const onErr = (err) => { ws.off('drain', onDrain); no(err); };
-            ws.once('drain', onDrain); ws.once('error', onErr);
-          });
-        }
-        ws.end();
-        await done;
-      } catch (e) { ws.destroy(); throw e; }
+      // pipeline: chyba disku i sítě stahování ukončí a nic po sobě nenechá
+      await pipeline(Readable.from(r.body), async function* (src) { for await (const c of src) { const b = Buffer.isBuffer(c) ? c : Buffer.from(c); h.update(b); bytes += b.length; yield b; } }, fs.createWriteStream(part));
     } else {
       const buf = Buffer.from(await r.arrayBuffer());
       h.update(buf); bytes = buf.length;

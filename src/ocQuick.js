@@ -40,8 +40,12 @@ function installQuick({ el, tx, core, chats, pinned, busy, activity, here, href,
     if (current.dir) add(tx('Review changes', 'Zkontrolovat změny'), () => review.open('diff'), 'Ctrl Alt R');
     if (trees && tools && current.dir) add(trees.title + ' · worktree', () => tools.open('git', { page: 'trees' }));
     if (tools && current.dir) tools.commands(add);
+    if (window.__czekPickModel) add(tx('Choose model', 'Vybrat model'), () => window.__czekPickModel(), "Ctrl '");
     if (window.__czekOpenHelp) { add(tx('Help', 'Nápověda'), () => window.__czekOpenHelp(), 'F1'); add(tx('Help chat', 'Zeptat se nápovědy'), () => window.__czekOpenHelp('ask')); }
     if (window.__czekOpenSettings) {
+      add(tx('Subscriptions', 'Předplatné'), () => window.__czekOpenSettings('plans'));
+      add(tx('API keys', 'Klíče k modelům'), () => window.__czekOpenSettings('keys'));
+      add(tx('Local AI', 'Lokální AI'), () => window.__czekOpenSettings('localai'));
       add(tx('Usage and limits', 'Využití a limity'), () => window.__czekOpenSettings('usage'));
       add(T.settings, () => window.__czekOpenSettings('general'));
     }

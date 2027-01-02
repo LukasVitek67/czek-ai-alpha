@@ -115,7 +115,7 @@ function installQueue({ el, tx, here }) {
     mode.disabled = state.blocked;
     update(hint, Date.now() - escAt < ESC_MS ? tx('Press Esc again to stop the agent', 'Agenta zastavíš dalším stiskem Esc')
       : Date.now() < protectedUntil ? tx('Clear your draft before editing', 'Nejdřív uvolni pole zprávy')
-      : state.failed ? tx('Send failed. Retry with Send now.', 'Odeslání selhalo. Zkus Poslat nyní.')
+      : state.failed ? tx('Send failed. Retry with Send now.', 'Odeslání selhalo. Zkus Poslat hned.')
       : state.paused ? tx('Paused', 'Pozastaveno')
       : state.blocked ? tx('Waiting for reply', 'Čeká na odpověď')
       : queue ? tx('Enter sends after this task', 'Enter zařadí zprávu za aktuální úkol')

@@ -49,10 +49,10 @@
    * `Authorization: …`, `export NAZEV_API_KEY="…"` / `NAZEV=…` z ukázek v dokumentaci.
    */
   function cleanKey(v) {
-    const unwrap = (text) => text.trim().replace(/^["'`]+|["'`;,]+$/g, '').trim();
+    const unwrap = (text) => text.replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim().replace(/^["'`]+|["'`;,]+$/g, '').trim();
     let s = unwrap(String(v ?? ''));
-    s = s.replace(/^export\s+/i, '').replace(/^\$env:/i, '');
-    s = unwrap(s.replace(/^[A-Z][A-Z0-9_]*\s*=\s*/, ''));
+    s = unwrap(s.replace(/^(?:export|setx?|-[Hh]|--header)\s+/i, '').replace(/^\$env:/i, ''));
+    s = unwrap(s.replace(/^[A-Z][A-Z0-9_]*\s*(?:=\s*|\s+(?=["']?(?:nvapi-|sk-|AIza|gsk_|hf_|csk_)))/i, ''));
     s = unwrap(s.replace(/^authorization\s*:\s*/i, ''));
     s = s.replace(/^bearer\s+/i, '');
     return unwrap(s).replace(/\s+/g, '');

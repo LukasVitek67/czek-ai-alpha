@@ -3126,7 +3126,7 @@ function openProfileSection(section) {
 ipcMain.handle('oc:openSettings', (e, page) => {
   if (!fromOcOrBridge(e)) return false;
   if (['sites','craft'].includes(page)) { openZdarma(page); return true; }
-  return openProfileSection(['general','plans','models','usage'].includes(page) ? page : 'keys');
+  return openProfileSection(['general', 'plans', 'keys', 'localai', 'usage', 'models', 'agent', 'sync', 'webai', 'data', 'about'].includes(page) ? page : 'keys');
 });
 ipcMain.handle('win:close', () => {
   if (ocWin && !ocWin.isDestroyed() && win && !win.isDestroyed()) {

@@ -19,6 +19,11 @@ const CASES = [
   ['nvidia', '"Authorization: Bearer https://example.org/settings"', 'nvidia', null],
   ['nvidia', `export NVIDIA_API_KEY="${nv}"`, 'nvidia', nv],
   ['nvidia', `$env:NVIDIA_API_KEY="${nv}"`, 'nvidia', nv],
+  ['nvidia', `set NVIDIA_API_KEY="${nv}"`, 'nvidia', nv],
+  ['nvidia', `setx NVIDIA_API_KEY "${nv}"`, 'nvidia', nv],
+  ['nvidia', `-H "Authorization: Bearer ${or}"`, 'openrouter', or],
+  ['nvidia', `nvidia_api_key=${nv}`, 'nvidia', nv],
+  ['nvidia', `\u200b${nv}\ufeff`, 'nvidia', nv], // neviditelné znaky z webu
   ['nvidia', nv.slice(0, 20) + '\n' + nv.slice(20), 'nvidia', nv], // zalomené při kopírování
   ['nvidia', or, 'openrouter', or], // klíč OpenRouter do kroku NVIDIA
   ['openrouter', gm, 'gemini', gm],

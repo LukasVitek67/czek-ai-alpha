@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.166, 2027-01-02 10:03.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 10:04.
 
 **264 funkcí:** ok 201, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -312,8 +312,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | K15 | Dovednosti stahované na pozadí | ok | 1/1 testů | 2027-01-02 09:00 |
 | K16 | Stručný styl (caveman) a pracovní postup (czek-method) | ok | 2/2 testů | 2027-01-01 07:22 |
 | K17 | /ralph, /ralph-stop: pracuj do hotova | ok | 1/1 testů | 2027-01-02 09:58 |
-| K18 | „Vylepšuj dál“: agent jede další kola sám | ok | 2/2 testů | 2027-01-02 10:00 |
-| K19 | /unlazy a další příkazy | ok | 1/1 testů | 2027-01-02 09:58 |
+| K18 | /unlazy a další příkazy | ok | 1/1 testů | 2027-01-02 09:58 |
+| K19 | „Vylepšuj dál“: agent jede další kola sám | ok | 2/2 testů | 2027-01-02 10:00 |
 
 ## L. Přehled, záznamy a pomoc
 

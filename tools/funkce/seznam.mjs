@@ -201,8 +201,8 @@ export const OBLASTI = [
     ['Dovednosti stahované na pozadí', 'remoteSkills.js', 'remote-skills'],
     ['Stručný styl (caveman) a pracovní postup (czek-method)', 'opencode.js', 'oc-caveman oc-method'],
     ['/ralph, /ralph-stop: pracuj do hotova', 'commands.js guard/ralph.mjs', 'oc-ralph'],
-    ['„Vylepšuj dál“: agent jede další kola sám', 'guard/ongoing.mjs', 'guard-ongoing oc-agents'],
     ['/unlazy a další příkazy', 'commands.js', 'oc-ralph'],
+    ['„Vylepšuj dál“: agent jede další kola sám', 'guard/ongoing.mjs', 'guard-ongoing oc-agents'],
   ]],
   ['L', 'Přehled, záznamy a pomoc', [
     ['Monitor: součásti, modely, volání, upozornění', 'monitor.js monitorPreload.js', 'monitor monitor-detail monitor-pause-reasons monitor-slow-demote app-monitor', 'monitor:* oc:openMonitor'],

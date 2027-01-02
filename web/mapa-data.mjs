@@ -157,6 +157,7 @@ panalyza | K9 | Zpětná analýza | Reverse analysis | Jak cizí projekt funguje
 vlastni | K11 | Vlastní postup | Your own workflow | Popíšeš ho větou a plán napíše model. | Describe it in a sentence and a model writes the plan. |
 ralph | K17 | /ralph | /ralph | Opakuje úkol, dokud neplatí podmínka konce. | Repeats the task until the finish condition holds. | smycky
 unlazy | K18 | /unlazy a další | /unlazy and more | Hotové postupy za lomítkem. | Ready workflows behind a slash. |
+vkolech | K19@0.15.167 | Práce v kolech | Work in rounds | Po „vylepšuj dál“ si agent dá další kolo sám, dokud je co dělat. | After “keep improving” the agent starts the next round by itself while there is work. | ralph
 strucne | K16 | Stručné odpovědi | Terse replies | Méně textu, víc práce ze stejného limitu. | Less text, more work from the same limit. | limity
 
 # zavod | Výběr modelů | Choosing models | Kdo udělá další krok a co když nemůže. | Who takes the next step, and what if it cannot. | sluzby,predplatne,mistni,rada

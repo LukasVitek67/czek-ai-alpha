@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.168, 2027-01-02 13:58.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.168, 2027-01-02 15:06.
 
 **265 funkcí:** ok 202, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -222,11 +222,11 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H21 | Poučení z chyb pro silné modely | ok | 1/1 testů | 2027-01-02 12:00 |
 | H22 | Shrnutí dlouhého chatu bez modelu | ok | 3/3 testů | 2027-01-02 12:02 |
 | H23 | Vidění: obrázek popíše model, který ho umí | ok | 4/4 testů | 2027-01-02 12:02 |
-| H24 | Lokální AI: výběr modelu podle počítače, stažení, motor, brána, Ollama a LM Studio | ok | 2/2 testů | 2027-01-02 13:58 |
+| H24 | Lokální AI: výběr modelu podle počítače, stažení, motor, brána, Ollama a LM Studio | ok | 2/2 testů | 2027-01-02 15:06 |
 | H25 | Místní chat: nic neodchází ven, stručné pokyny pro malý model | ok | 2/2 testů | 2027-01-02 13:58 |
 | H26 | Strata: místní model s nástroji | ok | 2/2 testů | 2027-01-02 12:02 |
 | H27 | Místní Qwen: ověření hardwaru a zkouška | ok | 1/1 testů | 2027-01-02 12:07 |
-| H28 | Ajax: výzkum pro ostatní modely | ok | 3/3 testů | 2027-01-02 13:58 |
+| H28 | Ajax: výzkum pro ostatní modely | ok | 3/3 testů | 2027-01-02 15:06 |
 
 ## I. Nástroje agenta
 

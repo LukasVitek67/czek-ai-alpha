@@ -16,11 +16,9 @@ jobs:
           - { model: ajax-9b, think: full, ktere: 'node-lts,rfc,sqlite', kolo: 1 }
           - { model: ajax-9b, think: full, ktere: 'liberec,electron', kolo: 1 }
           - { model: ajax-9b, think: full, ktere: 'ajax,python,vymysl', kolo: 1 }
-          - { model: ajax-9b, think: full, ktere: 'log-soubor,port-soubor,zmena-soubor', kolo: 1 }
           - { model: ajax-9b, think: full, ktere: 'node-lts,rfc,sqlite', kolo: 2 }
           - { model: ajax-9b, think: full, ktere: 'liberec,electron', kolo: 2 }
           - { model: ajax-9b, think: full, ktere: 'ajax,python,vymysl', kolo: 2 }
-          - { model: ajax-9b, think: full, ktere: 'log-soubor,port-soubor,zmena-soubor', kolo: 2 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -60,14 +60,14 @@ function createResearch({ model, fetchFn = fetch, web = createWeb({ fetchFn }), 
       if (ft?.[name]) { onStep({ kind: 'file', what: a.path || a.pattern || '' }); return ft[name](a, each * 1.3); }
       return `There is no tool ${name}. You have: ${tools.map((t) => t.function.name).join(', ')}.`;
     };
-    const finish = (text, why, odd = []) => { clearTimeout(hard); const out = check(text, known); const r = { ok: !!out.text && (calls > 0 || !!ft), text: out.text, removed: out.removed, sources: [...known.values()].filter((u) => out.text.includes(u)), read: [...read.values()], steps: done, calls, ms: Date.now() - t0, tps, why, doubt: odd.map((d) => d.n) }; log(`[ajax] ${why}: ${done.length} kroků, ${calls} nástrojů, ${read.size} stránek, ${Math.round(r.ms / 1000)} s${out.removed ? `, odebraných odkazů ${out.removed}` : ''}`); return r; };
+    const finish = (text, why, odd = []) => { clearTimeout(hard); const out = check(text, known); const r = { ok: !!out.text && (calls > 0 || !!ft), text: out.text, removed: out.removed, sources: [...known.values()].filter((u) => out.text.includes(u)), read: [...read.values()], steps: done, calls, ms: Date.now() - t0, tps, why, doubt: odd.map((d) => d.n), proof: proof(out.text, material.join('\n'), question, odd), excerpt: odd.length && !/^Ajax did not finish/.test(text) ? focus(material.join('\n\n'), question, 1800) : '' }; log(`[ajax] ${why}: ${done.length} kroků, ${calls} nástrojů, ${read.size} stránek, ${Math.round(r.ms / 1000)} s${out.removed ? `, odebraných odkazů ${out.removed}` : ''}`); return r; };
     try {
       for (let i = 1; ; i++) {
         const late = timeUp || i >= rounds || Date.now() - t0 > limitMs; if (late) messages.push({ role: 'user', content: 'Time is up. Write the answer now from what you have read, without a tool. Say what stays unverified.' });
         shrink(messages, room * 3 * 0.6); if (i === 1) onStep({ kind: 'start', what: question });
-        // Uprostřed kroku vypršelo 10 minut: krok se utne a Ajax hned odpoví z toho, co má. Na pomalém počítači a v závěru nepřemýšlí (úvahy stály přes polovinu času).
+        // Uprostřed kroku vypršelo 10 minut: krok se utne a Ajax hned odpoví z toho, co má. V závěru a nad soubory na pomalém počítači nepřemýšlí: s úvahami nestihl ani jednu ze tří otázek nad soubory, bez nich šest ze sedmi.
         const soft = late ? null : AbortSignal.timeout(Math.max(1, limitMs - (Date.now() - t0))); let r;
-        try { r = await step({ url: m.url, key: m.key, fetchFn }, { model: m.id, messages, temperature: 1, top_p: 0.95, max_tokens: late ? 1500 : 3000, ...(late || slow ? { chat_template_kwargs: { enable_thinking: false } } : {}), ...(late ? {} : { tools, tool_choice: 'auto' }) }, soft ? AbortSignal.any([all, soft]) : all); } catch (e) { if (soft?.aborted && !all.aborted) { timeUp = true; continue; } throw e; }
+        try { r = await step({ url: m.url, key: m.key, fetchFn }, { model: m.id, messages, temperature: 1, top_p: 0.95, max_tokens: late ? 1500 : 3000, ...(late || (slow && ft) ? { chat_template_kwargs: { enable_thinking: false } } : {}), ...(late ? {} : { tools, tool_choice: 'auto' }) }, soft ? AbortSignal.any([all, soft]) : all); } catch (e) { if (soft?.aborted && !all.aborted) { timeUp = true; continue; } throw e; }
         if (r.tps) tps = Math.round(r.tps * 10) / 10; if (!slow && r.rps && r.rps < SLOW) { slow = true; each = Math.min(each, 2800); } done.push({ calls: r.calls.map((c) => c.function.name), think: r.think, read: r.read });
         if (!r.calls.length || late) {
           if (!r.content && !late && empty++ < 2) { messages.push({ role: 'user', content: 'You wrote no answer. Write it now, or use a tool if something is still missing.' }); continue; }
@@ -95,9 +95,15 @@ function doubtful(answer, material, question) {
   for (const n of nums) { const re = new RegExp(`(?<![\\d.])${n.replace(/\./g, '\\.')}(?![\\d]|\\.\\d)`), at = lines.flatMap((l, i) => (re.test(l) ? [i] : [])); if (!at.length) out.push({ n, line: '' }); else if (key.length && !at.some((i) => key.some((k) => low.slice(Math.max(0, i - 2), i + 1).join(' ').includes(k)))) out.push({ n, line: lines[at[0]].trim().slice(0, 160) }); }
   return out;
 }
+/** Řádky, na kterých čísla z odpovědi opravdu stojí. Ajax umí opsat správné město se špatným datem; silnější model, který se ptal, to na řádku uvidí. */
+function proof(answer, material, question, odd = []) {
+  const bad = new Set(odd.map((d) => d.n)), key = words(question), nums = [...new Set(joined(answer.replace(/https?:\/\/\S+/g, ' ')).match(/\d+(?:\.\d+)+|\d{3,}/g) || [])].filter((n) => !/^(?:19|20)\d\d$/.test(n) && !bad.has(n) && !joined(question).includes(n)).slice(0, 4), lines = material.split('\n'), out = [];
+  for (const n of nums) { const re = new RegExp(`(?<![\\d.])${n.replace(/\./g, '\\.')}(?![\\d]|\\.\\d)`), best = lines.filter((l) => re.test(joined(l))).map((l) => [key.filter((k) => l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(k)).length, l]).sort((a, b) => b[0] - a[0])[0]; if (best && !out.includes(best[1])) out.push(best[1]); }
+  return out.map((l) => l.trim().slice(0, 220));
+}
 const norm = (u) => String(u).trim().replace(/^https?:\/\/(?:www\.)?/i, '').replace(/[#?]utm_[^#]*$|#.*$/, '').replace(/\/+$/, '').toLowerCase();
 /** Odkaz, který se při hledání neobjevil, si model vymyslel: pryč s ním. */
 function check(text, known) { let removed = 0; const out = String(text || '').replace(/https?:\/\/[^\s<>()[\]"'`|]+(?:\([^\s()]*\)[^\s<>()[\]"'`|]*)*/g, (raw) => { const u = raw.replace(/[.,;:!?*_]+$/, ''); if (known.has(norm(u))) return raw; removed++; return '(address not confirmed)' + raw.slice(u.length); }); return { text: out.trim(), removed }; }
 /** Dlouhý rozhovor: staré výsledky pryč naráz, poslední tři zůstanou. Po jednom by se pokaždé četl celý začátek znovu. */
 function shrink(messages, max) { const size = () => messages.reduce((n, m) => n + String(m.content || '').length + JSON.stringify(m.tool_calls || '').length, 0); if (size() <= max) return; const t = messages.filter((m) => m.role === 'tool'); for (const m of t.slice(0, -3)) if (m.content.length > 300) m.content = m.content.slice(0, 200) + '\n[the rest was removed to save space; open it again if you need it]'; }
-module.exports = { createResearch, doubtful, check, shrink, norm, fileTools, WEB, FILES, rules };
+module.exports = { createResearch, doubtful, proof, check, shrink, norm, fileTools, WEB, FILES, rules };

@@ -390,6 +390,18 @@ function initActive() {
 // ------------------------------------------------------------ Hlídání prázdného výběru modelu
 // „No model results“ při prázdném hledání = web nemá žádné modely (instance vznikla, když OmniRoute ještě
 // neodpovídal, 13. 11.). Nahlásí to appce, ta instanci / stránku znovu načte (main.js watchInstances).
+// Word, Excel, PowerPoint a LibreOffice jako příloha. OpenCode bere jen obrázky, PDF a text, takže dokument se cestou (přetažení, vložení, výběr)
+// vymění za soubor stejného jména s jeho textem; zbytek si okno udělá samo.
+function initOfficeFiles() {
+  const OFFICE = /\.(?:docx|docm|xlsx|xlsm|pptx|pptm|odt|ods|odp)$/i, ours = new WeakSet(), any = (l) => [...(l || [])].some((f) => OFFICE.test(f.name));
+  const swap = async (files) => { const dt = new DataTransfer(); for (const f of files) { const text = OFFICE.test(f.name) ? await ipcRenderer.invoke('oc:docText', f.name, new Uint8Array(await f.arrayBuffer())).catch(() => null) : null; dt.items.add(text ? new File([text], f.name, { type: 'text/plain' }) : f); } return dt; };
+  const send = (target, ev) => { ours.add(ev); target.dispatchEvent(ev); }, hold = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+  window.addEventListener('drop', async (e) => { const l = [...(e.dataTransfer?.files || [])], t = e.target, { clientX, clientY } = e; if (ours.has(e) || !any(l)) return; hold(e); send(t, new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, clientX, clientY, dataTransfer: await swap(l) })); }, true);
+  window.addEventListener('paste', async (e) => { const l = [...(e.clipboardData?.files || [])], t = e.target; if (ours.has(e) || !any(l)) return; hold(e); send(t, new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: await swap(l) })); }, true);
+  window.addEventListener('change', async (e) => { const t = e.target; if (ours.has(e) || t?.type !== 'file' || !any(t.files)) return; hold(e); t.files = (await swap([...t.files])).files; send(t, new Event('change', { bubbles: true })); }, true);
+  window.addEventListener('click', (e) => { const t = e.target; if (t?.type === 'file' && t.accept && !/\.docx/.test(t.accept) && /pdf/.test(t.accept)) t.accept += ',.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.odt,.ods,.odp'; }, true);
+}
+
 // Zpráva odeslaná dřív, než se načetly modely (první desítky sekund po startu). OpenCode ji neodeslalo a radilo „Vyberte agenta
 // a model“, i když nebylo z čeho vybírat. Teď počká pod polem s vysvětlením a odešle se sama; úprava textu nebo odchod čekání zruší.
 function initSendWhenReady() {
@@ -2798,7 +2810,7 @@ function initActivities() {
 
 // každá část zvlášť: chyba jedné (např. v prohlížeči přes most bez Electronu) nesmí vypnout ostatní
 window.addEventListener('DOMContentLoaded', () => {
-  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initNoModelsWatch, initContextUsage, initUpgradeBar, initBrainstormCard, initResultBar, initAgentNames, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
+  for (const f of [initTrustCard, initAutoMessages, initActive, initSendWhenReady, initOfficeFiles, initNoModelsWatch, initContextUsage, initUpgradeBar, initBrainstormCard, initResultBar, initAgentNames, initPresetPicker, initTeacherSwitch, initVscodeInsert, initActivities, initBlankWatch, initFigcraftDock, initBrowserDock]) {
     try { f(); } catch (e) { try { console.error('[czek-ai]', f.name, e); window.__czekErr = `${f.name}: ${e && e.message}`; } catch {} }
   }
 });

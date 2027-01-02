@@ -68,7 +68,7 @@ Do NOT use it when: you want to read a specific known file (use Read/Glob — fa
 - \`filePath\` must be absolute. By default returns up to 2000 lines from the start; \`offset\` = 1-indexed line to start from — call again with a larger offset for later sections.
 - Lines come back prefixed \`N: \` (file "foo\\n" → "1: foo\\n"); directories return one entry per line, subdirectories with a trailing \`/\`. Lines longer than 2000 characters are truncated.
 - Use Grep to find content in large files, Glob when unsure of the path. Two or more files, ranges or searches: one \`read_many\` call. Avoid tiny repeated slices — read one larger window instead.
-- Can read image files and PDFs as attachments.`,
+- Can read image files as attachments, and PDF, Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) as text.`,
   },
   grep: {
     marker: '- Fast content search tool that works with any codebase size',

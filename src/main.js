@@ -3410,6 +3410,11 @@ ipcMain.handle('oc:trust', async (e, dir, ok) => {
   }
   return folderTrust.pending();
 });
+// Word, Excel a PowerPoint přetažené do zprávy: okno OpenCode je odmítá, do chatu proto jde jejich text (src/guard/docs.mjs)
+ipcMain.handle('oc:docText', async (e, name, data) => {
+  if (!fromOcOrBridge(e) || typeof name !== 'string' || !data?.byteLength) return null;
+  try { const { attached } = await import('./guard/docs.mjs'); return await attached({ filename: path.basename(name), url: 'data:application/octet-stream;base64,' + Buffer.from(data).toString('base64') }); } catch (x) { logLine('[příloha]', name, x.message); return null; }
+});
 ipcMain.handle('oc:limits', async (e, dir, sessionId) => {
   if (!fromOcOrBridge(e)) return null;
   const key = `${dir}|${sessionId}`;

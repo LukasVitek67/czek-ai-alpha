@@ -10,10 +10,10 @@ const { looseList } = createRequire(import.meta.url)('./loosejson.cjs');
 
 export const READ_DESC = `Read files and folders. Takes a list: put EVERY file and range you need now into one call; each separate call costs the user about 10-30 seconds.
 
-- \`files\`: absolute paths or paths in the project, each optionally with lines: "src/a.js", "src/b.js:120-260", "src/c.js:55" (around line 55). A folder lists its entries. Images and PDFs work too.
+- \`files\`: absolute paths or paths in the project, each optionally with lines: "src/a.js", "src/b.js:120-260", "src/c.js:55" (around line 55). A folder lists its entries. Images, PDF, Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) work too: documents come back as text.
 - Small files come back whole. For a big file ask for one generous range (200+ lines), not several small slices.
 - Lines are numbered as "12: text"; the "12: " prefix is not part of the file.
-- Use grep to find names in big files, glob when you do not know the path. Do not use cat, sed, head or tail for files.`;
+- Use grep to find names in big files, glob when you do not know the path. Do not use cat, sed, head or tail for files, nor unzip or pdftotext for documents.`;
 export const READ_SCHEMA = { type: 'object', properties: { files: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Every file or range you need now, e.g. ["src/a.js","src/b.js:120-260","test/a.test.js"]' } }, required: ['files'], additionalProperties: false };
 
 const MEDIA = /\.(?:png|jpe?g|gif|webp|bmp|avif|pdf)$/i, WIDE = 150, WHOLE = 200;

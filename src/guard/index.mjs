@@ -30,6 +30,7 @@ import { autoCheck, CompilerEvidence } from './autocheck.mjs';
 import { searchTools, loadPluginApi, findRg, pluginApiWasShim } from './search.mjs';
 import { lookTool } from './look.mjs';
 import { footYearCheck } from './footyear.mjs';
+import { docsOn, seesPdf, readDocs, moreDocs, mentioned, attached } from './docs.mjs';
 import { designTool, htmlBoardsReady } from './design.mjs';
 import { brainstormTool } from './brainstorm.mjs';
 import { cloneSiteTool } from './clonesite.mjs';
@@ -374,6 +375,7 @@ export const CzekGuard = async (ctx, options) => {
   const autoPreset = new Map(); // relace → postup, který zvolila appka sama podle zadání ('off' = uživatel ho vypnul)
   let trimLogged = false;
   let baseTrimLogged = false;
+  const docText = new Map(); // příloha → její text (docs.mjs)
   const footYearSeen = new Set(); // „relace|soubor“ – poznámka o roku v patičce jen jednou (footyear.mjs)
   const rulesOff = opts.claudeRulesOff || path.join(path.dirname(fileURLToPath(import.meta.url)), 'claude-rules-off'); // zapisuje src/main.js
   const gate = toolGate(opts.toolgateFile || path.join(/[\\/]src[\\/]guard$/.test(path.dirname(fileURLToPath(import.meta.url))) ? os.tmpdir() : path.dirname(fileURLToPath(import.meta.url)), 'toolgate.json')); // testy ze zdrojáků do nich nic nepíšou
@@ -633,7 +635,7 @@ export const CzekGuard = async (ctx, options) => {
   const hooks = {
     ...(Object.keys(tools).length ? { tool: tools } : {}),
     // každá otevřená složka má vlastní instanci: velká nebo plná cizích repozitářů → bez snímků (big-dir.cjs)
-    config: async (cfg) => { allowOwnDirs(cfg); if (webSearch) allowExplore(cfg); try { if (noSnapshot(cfg, ctx?.directory)) glog('snapshot', `snímky vypnuté, zdržovaly by: ${ctx.directory}`, { dir: ctx.directory }); } catch (e) { glog('snapshot-error', String(e?.message || e), {}); } snaps?.config(cfg); },
+    config: async (cfg) => { allowOwnDirs(cfg); try { if (noSnapshot(cfg, ctx?.directory)) glog('snapshot', `snímky vypnuté, zdržovaly by: ${ctx.directory}`, { dir: ctx.directory }); } catch (e) { glog('snapshot-error', String(e?.message || e), {}); } if (webSearch) allowExplore(cfg); snaps?.config(cfg); },
     'experimental.text.complete': async (input) => { await snaps?.text(input.sessionID, input.messageID); },
     'chat.headers': async (input, output) => {
       if (['czek-puter', 'czek-free-llm-router'].includes(input.model?.providerID) &&
@@ -733,6 +735,7 @@ export const CzekGuard = async (ctx, options) => {
           if (plans && !continuing) plans.start(input.sessionID, action && !plan && !/^agent-/.test(selected?.providerID || '') && effortRules.weigh(said) !== 'low');
           askOf.set(input.sessionID, { action, tool: false, wrote: false, plan, sent: false, risky: isRisky(said) });
         }
+        if (docsOn()) for (const p of output?.parts || []) if (p?.type === 'text' && p.synthetic) { const t = await mentioned(p.text); if (t) p.text = t; }
         // uložená skrytá část zprávy: model ji má i v dalších krocích a po restartu, uživatel ji v chatu nevidí
         if (fresh && opts.complaints !== false && process.env.CZEK_COMPLAINTS !== '0' && output?.message?.id && output.parts?.length && repeatedComplaint(said)) {
           const note = await noteForComplaint(input.sessionID, output.message.id);
@@ -821,6 +824,10 @@ export const CzekGuard = async (ctx, options) => {
         if (readStreak.size > 200) readStreak.delete(readStreak.keys().next().value); }
       const back = await putRequestBack(output?.messages).catch((e) => { glog('keep-request-error', `zadání po zkrácení se nepovedlo vrátit: ${e?.message || e}`, { session: sid }); return null; });
       if (back) glog('keep-request', `relace ${back.sessionID}: po zkrácení historie vrácena poslední zpráva uživatele (${back.chars} znaků, příloh ${back.files})`, { session: back.sessionID, chars: back.chars, files: back.files });
+      if (docsOn()) for (const m of output?.messages || []) if (m?.info?.role === 'user' && !seesPdf(m.info.model?.providerID)) for (const [i, p] of (m.parts || []).entries()) { // přiložené PDF: model ho nevidí → text
+        if (p?.type !== 'file' || p.mime !== 'application/pdf') continue; let text = docText.get(p.id); if (text === undefined) { text = await attached(p).catch(() => null); if (docText.size > 100) docText.delete(docText.keys().next().value); docText.set(p.id, text); if (text) glog('doc', `relace ${sid}: přiložené ${p.filename || 'PDF'} jde modelu jako text (${text.length} znaků)`, { session: sid, file: p.filename }); }
+        if (text) m.parts[i] = { id: p.id, sessionID: p.sessionID, messageID: p.messageID, type: 'text', synthetic: true, text };
+      }
       const msgModel = output?.messages?.findLast?.((m) => m?.info?.modelID)?.info?.modelID;
       // SameOutput a BlindWrites zprávy jen čtou → běží i tam, kde se dřívější zprávy upravovat nesmí (Claude 5.5+)
       if (sid) encodings.undo(sid); // úprava, která skončila chybou
@@ -950,6 +957,8 @@ export const CzekGuard = async (ctx, options) => {
       await snaps?.before(input.sessionID, input.tool);
       const planMoved = plans?.take(input.sessionID, own), readMore = input.tool === 'read' && many ? splitRead(output?.args, ctx?.directory || process.cwd(), own.files ?? own.paths) : [];
       const fixed = fixArgs(input.tool, output?.args, ctx?.directory);
+      const docs = input.tool === 'read' && docsOn() && output?.args ? await readDocs(output.args, readMore, ctx?.directory || process.cwd(), { pdf: !seesPdf(lastModel.get(input.sessionID)?.providerID) }) : null;
+      if (docs?.from) glog('doc', `relace ${input.sessionID}: ${docs.from} čte jako text`, { session: input.sessionID, file: docs.from, text: output.args.filePath });
       if (input.tool === 'edit' && output?.args && !output.args.filePath) { const last = lastEdited.get(input.sessionID), root = ctx?.directory || process.cwd(), f = fileOf(output.args.oldString, [last && path.resolve(root, last), ...(webTurn.get(input.sessionID)?.before?.keys() || [])]); if (f) { output.args.filePath = f; fixed.push('doplněný filePath ' + f); } }
       const winPath = input.tool === 'bash' && process.platform === 'win32' ? fixWinPaths(output?.args?.command, path.resolve(ctx?.directory || process.cwd(), typeof output?.args?.workdir === 'string' ? output.args.workdir : '.')) : null;
       if (winPath) { glog('win-path', `relace ${input.sessionID}: cesta z Windows bez uvozovek opravena: ${output.args.command.slice(0, 160)}`, { session: input.sessionID, from: output.args.command, to: winPath }); output.args.command = winPath; }
@@ -975,7 +984,7 @@ export const CzekGuard = async (ctx, options) => {
       const editFix = input.tool === 'edit' && opts.editFix !== false && process.env.CZEK_EDIT_FIX !== '0' ? fixEdit(output.args, ctx?.directory) : null;
       if (editFix) glog('edit-fix', `relace ${input.sessionID}: edit ${output.args.filePath} – oldString dosazen podle souboru (${editFix.how}), řádky ${editFix.lines.join('–')}`, { session: input.sessionID, file: output.args.filePath, how: editFix.how });
       const pendingCall = { args: output.args, compilerTurn, widened: null, editFix: editFix?.note };
-      if (readMore.length) pendingCall.readMore = readMore; if (planMoved) pendingCall.planMoved = true;
+      if (readMore.length) pendingCall.readMore = readMore; if (docs?.more.length) pendingCall.docs = docs.more; if (planMoved) pendingCall.planMoved = true;
       pending.set(pendingKey(input.sessionID, input.callID), pendingCall);
       if (input.tool === 'bash') { bashStart.set(pendingKey(input.sessionID, input.callID), Date.now()); if (bashStart.size > 200) bashStart.delete(bashStart.keys().next().value); }
       if (pending.size > 200) pending.delete(pending.keys().next().value);
@@ -1083,6 +1092,7 @@ export const CzekGuard = async (ctx, options) => {
       const coding = input.tool === 'read' && typeof output.output === 'string' ? [args?.filePath, ...(before?.readMore || []).map((x) => x.filePath || x.path || x.file)].filter((f) => typeof f === 'string').map((f) => path.resolve(ctx?.directory || process.cwd(), f)) : [], seen = coding.length ? encodings.read(input.sessionID, coding[0], output.output) : null; // starší kódování: text správně a věta, čím ho otevřít
       if (seen) { output.output = seen.output; glog('encoding', `relace ${input.sessionID}: ${coding[0]} není v UTF-8, model dostal správný text`, { session: input.sessionID, file: coding[0] }); }
       if (before?.readMore && typeof output.output === 'string') output.output += '\n\n' + await readRest(before.readMore, ctx?.directory || process.cwd());
+      if (before?.docs && typeof output.output === 'string') output.output += '\n\n' + await moreDocs(before.docs);
       if (plans) { const items = plans.items(input.sessionID); if (before?.planMoved && items.length) output.metadata = { ...output.metadata, czekPlan: items }; }
       if (input.tool === 'design' && canvasDue.has(input.sessionID)) {
         const action = args?.action;

@@ -42,6 +42,7 @@ Own presets and focuses can appear in the same menu as further modes.
 ## attach
 The plus in the message field opens a file picker. Files can also be dragged into the window, and a screenshot pasted with Ctrl+V (Win+Shift+S makes one). Typing @ lists project files and helper agents; choosing a file puts a reference into the message, the agent then reads it.
 Images work even with models that cannot see: czek-ai saves the picture into the project (.czek/obrazky) and lets a model with vision describe it. A picture attached to a Claude, ChatGPT or Gemini model goes directly to it.
+PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) and LibreOffice files can be attached the same way, or the agent reads them in the project: czek-ai turns them into text on the computer, so every model understands them, also a local one. Pictures inside them and scans without text are not read. Old .doc and .xls files must first be saved as .docx or .xlsx.
 A problem on a web page is easier to point at with Vybrat prvek (Pick element) in the Browser panel.
 
 ## permissions

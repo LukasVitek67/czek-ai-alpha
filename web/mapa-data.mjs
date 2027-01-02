@@ -114,6 +114,7 @@ pozadi | I9 | Servery na pozadí | Background servers | Dev server běží dál 
 port | I10 | Bezpečný náhled | Safe preview | Server nejde na cizí port ani do sítě a skončí s appkou. | The server takes no foreign port, stays off the network and ends with the app. |
 prohlizec | I18 | Společný prohlížeč | A shared browser | Agent kliká, píše a čte stránku, ty ho můžeš převzít. | The agent clicks, types and reads the page, you can take over. | devtools
 websearch | J24@0.15.170 | Hledání na webu | Web search | Každý model zdarma si najde dnešní verze, ceny a změny, bez klíče. | Every free model looks up today's versions, prices and changes, no key needed.
+dokumenty | J25@0.15.170 | PDF, Word a Excel | PDF, Word and Excel | Zadání přetáhneš do zprávy a přečte ho každý model. | Drop a document into the message and any model can read it.
 devtools | I19 | Ladění stránky | Page debugging | Konzole, síť, hledání ve skriptech a zastavení na řádku. | Console, network, search in scripts and breakpoints. |
 nahled | I21 | Telefon a tablet | Phone and tablet | Prvek na stránce vybereš a pošleš do zprávy. | Pick an element on the page and send it to the message. | prohlizec
 deskapp | I20 | Desktopové appky | Desktop apps | Klikne i v Electronu a Tauri, které agent právě sestavil. | It clicks even in Electron and Tauri apps the agent has just built. | look

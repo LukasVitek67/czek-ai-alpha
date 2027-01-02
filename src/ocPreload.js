@@ -307,7 +307,10 @@ function initActive() {
     const spent = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`; };
     const dot = el('span', 'dot');
     let text;
-    if (a.local) { // model v tomhle počítači: co zrovna dělá a jak dlouho
+    if (a.ajax) { // Ajax hledá pro model v tomhle chatu (src/localAi/research.js)
+      dot.dataset.s = 'live'; const j = a.ajax, what = String(j.what || '').replace(/\s+/g, ' ').slice(0, 70), busy = a.local?.phase === 'loading' ? T('oc.localLoad') : a.local?.phase === 'reading' && a.local.pct ? `${a.local.pct} %` : '';
+      text = `Ajax · ${j.kind === 'search' ? T('oc.ajaxSearch') : j.kind === 'read' || j.kind === 'file' ? T('oc.ajaxRead') : T('oc.ajaxThink')}${what && j.kind !== 'start' ? ' ' + what : ''}${busy ? ' · ' + busy : ''} · ${Math.round((a.now - j.since) / 1000)} s`; pill.title = T('oc.ajaxTip');
+    } else if (a.local) { // model v tomhle počítači: co zrovna dělá a jak dlouho
       dot.dataset.s = 'live'; const l = a.local, s = Math.round((a.now - l.since) / 1000);
       text = `${l.name} · ${l.phase === 'loading' ? T('oc.localLoad') : l.phase === 'reading' ? T('oc.localRead') + (l.pct ? ` ${l.pct} %` : '') : T('oc.localWrite') + (l.tps ? ` · ${T('oc.localSpeed', { n: Math.round(l.tps) })}` : '')} · ${s} s`;
       pill.title = T('oc.localTip');
@@ -2601,7 +2604,8 @@ function activityKind(row) {
   if (shell || /^(?:bash|shell|terminal|powershell|prikaz)\b/.test(label)) {
     return /\b(?:(?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:run\s+)?(?:test|lint|check|build|typecheck)|node\s+--(?:test|check)|cargo\s+(?:check|test|build)|pytest|vitest|playwright test)\b/i.test(shell?.textContent || text) ? 'checks' : 'shell';
   }
-  if (/\b(?:browser(?:_js)?|open page|websearch|webfetch|research|ajax|web search|fetch|search web|stranka|hledani na webu)\b/i.test(label)) return 'web';
+  if (/\bresearch\b/i.test(label)) return 'research';
+  if (/\b(?:browser(?:_js)?|open page|websearch|webfetch|web search|fetch|search web|stranka|hledani na webu)\b/i.test(label)) return 'web';
   if (/^(?:read|cteni)\b/.test(label)) return 'reads';
   return title.trim() ? 'tools' : null;
 }
@@ -2615,6 +2619,7 @@ function initActivities() {
     reads: tx('Reading files', 'Čtu soubory'),
     checks: tx('Running checks', 'Ověřuji výsledek'),
     shell: tx('Running commands', 'Spouštím příkazy'),
+    research: tx('Ajax is researching', 'Ajax zjišťuje'),
     web: tx('Working in the browser', 'Pracuji v prohlížeči'),
     tools: tx('Using tools', 'Pracuji s nástroji'),
     mixed: tx('Working', 'Pracuji'),
@@ -2630,6 +2635,7 @@ function initActivities() {
     reads: [['read 1 file','read # files'],{one:'přečten 1 soubor',few:'přečteny # soubory',other:'přečteno # souborů'}],
     checks: [['1 check','# checks'],{one:'1 kontrola',few:'# kontroly',other:'# kontrol'}],
     shell: [['ran 1 command','ran # commands'],{one:'spuštěn 1 příkaz',few:'spuštěny # příkazy',other:'spuštěno # příkazů'}],
+    research: [['asked Ajax','asked Ajax # times'],{one:'1 dotaz na Ajaxe',few:'# dotazy na Ajaxe',other:'# dotazů na Ajaxe'}],
     web: [['1 browser step','# browser steps'],{one:'1 krok v prohlížeči',few:'# kroky v prohlížeči',other:'# kroků v prohlížeči'}],
     tools: [['used 1 tool','used # tools'],{one:'použit 1 nástroj',few:'použity # nástroje',other:'použito # nástrojů'}],
   };

@@ -541,11 +541,11 @@ function page(T) {
     if (lai.error) out.push(el('p', { 'data-warn': '', role: 'alert' }, T.title === 'Settings' ? lai.error.en : lai.error.message));
     if (!lai.supported) return [...out, el('p', {}, tx('Local AI runs on Windows and Linux x64.', 'Lokální AI běží na Windows a Linuxu x64.'))];
 
-    const fits = lai.models.filter((m) => m.fit.ok || m.ready || (m.custom && m.fit.why === 'ram')), big = lai.models.filter((m) => !fits.includes(m)), any = fits.some((m) => m.ready);
+    const fits = lai.models.filter((m) => m.fit.ok || m.ready || (m.custom && m.fit.why === 'ram')), big = lai.models.filter((m) => !fits.includes(m)), any = fits.some((m) => m.ready && !m.helper);
     const modelRow = (m) => {
       const mine = job?.id === m.id, live = lai.running?.id === m.id, s = m.stats, first = m.id === lai.pick && !any;
       const about = [m.ready ? null : tx(`${gbText(m.gb)} download`, `${gbText(m.gb)} ke stažení`), mine ? null : live ? WHERE[lai.running.where] : m.fit.ok ? WHERE[m.fit.where] : tx(`tight: wants ${m.fit.needGb} GB of RAM`, `natěsno: chce ${m.fit.needGb} GB RAM`), tx(`context ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`, `kontext ${Math.round((live ? lai.running.context : Math.min(m.fit.context, lai.options.context || Infinity)) / 1024)}K`),
-        s?.tps ? tx(`${Math.round(s.tps)} tokens/s`, `${Math.round(s.tps)} tokenů/s`) : null, m.helper ? tx('does research for the other models', 'dělá výzkum pro ostatní modely') : m.weak || s?.tools === false ? tx('for questions, too weak for work in files', 'na otázky, na práci v souborech je slabý') : null].filter(Boolean).join(' · ');
+        s?.tps ? tx(`${Math.round(s.tps)} tokens/s`, `${Math.round(s.tps)} tokenů/s`) : null, m.helper ? null : m.weak || s?.tools === false ? tx('for questions, too weak for work in files', 'na otázky, na práci v souborech je slabý') : null].filter(Boolean).join(' · ');
       const side = el('div', { 'data-keyline': '' });
       if (mine) { const box = el('div', { 'data-lai-job': '', role: 'status' }, el('span', {}, stepText(job)), job.total ? el('progress', { max: job.total, value: job.got }) : null); side.append(box, laiButton(tx('Cancel', 'Zrušit'), 'cancel')); }
       else if (live) side.append(laiButton(tx('Stop', 'Zastavit'), 'stop'));
@@ -559,17 +559,21 @@ function page(T) {
     out.push(el('h2', {}, tx('Models', 'Modely')));
     if (any && !job) out.push(el('p', { 'data-lead': '' }, tx('Choose it in the chat, in the model menu under On this computer. It starts by itself when you send a message.', 'V chatu ho vybereš v nabídce modelů pod V tomhle počítači. Spustí se sám, až pošleš zprávu.')));
     if (!fits.length) out.push(el('p', {}, tx('None of the models that can work with files fits here.', 'Žádný z modelů, které zvládnou práci se soubory, se sem nevejde.')));
-    out.push(...fits.map(modelRow));
+    const ajax = fits.find((m) => m.helper); out.push(...fits.filter((m) => !m.helper).map(modelRow));
     if (big.length) out.push(el('details', {}, el('summary', {}, tx('Too big for this computer', 'Na tenhle počítač moc velké')), ...big.map((m) => row(m.name, m.fit.why === 'disk' ? tx(`Needs ${m.fit.needGb} GB of free disk space.`, `Chce ${m.fit.needGb} GB volného místa na disku.`) : tx(`Needs ${m.fit.needGb} GB of RAM, or a card with ${Math.ceil(m.gb * 0.65 + 2)} GB.`, `Chce ${m.fit.needGb} GB RAM, nebo kartu s ${Math.ceil(m.gb * 0.65 + 2)} GB.`)))));
+
+    // Ajax hledá pro ostatní modely (src/localAi/research.js): tady, nebo na připojeném počítači
+    if (ajax || lai.research?.by) {
+      out.push(el('h2', {}, tx('Research for other models', 'Výzkum pro ostatní modely')),
+        el('p', { 'data-lead': '' }, tx('Ajax by PewDiePie is trained to search. The model in your chat asks it, Ajax searches the web, reads the pages or long files and returns a short answer with sources. Only the search words and page addresses leave the computer.', 'Ajax od PewDiePieho je vycvičený na hledání. Model v chatu se ho zeptá, Ajax hledá na webu, čte stránky nebo dlouhé soubory a vrátí krátkou odpověď se zdroji. Z počítače odejdou jen hledaná slova a adresy stránek.')));
+      if (ajax) out.push(modelRow(ajax));
+      if (lai.research?.by) out.push(row(tx('Other models may ask it', 'Ostatní modely se ho smí ptát'), tx(`Answers: ${lai.research.by}. The change applies to the next message.`, `Odpovídá ${lai.research.by}. Změna platí od další zprávy.`), toggle(tx('Other models may ask it', 'Ostatní modely se ho smí ptát'), lai.research.on, async (v) => { await laiDo('options', { research: v }); draw(); })));
+      out.push(el('h2', {}, tx('More models', 'Další modely')));
+    }
 
     const link = el('input', { type: 'text', placeholder: 'unsloth/Qwen3.5-9B-GGUF:Q4_K_M', 'aria-label': tx('Model from Hugging Face', 'Model z Hugging Face'), spellcheck: 'false' }); link.value = laiText; link.addEventListener('input', () => { laiText = link.value; });
     const add = async () => { if (!link.value.trim()) return; const r = await laiDo('custom', { text: link.value }); if (r?.added) { laiText = ''; draw(); } }; link.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
     out.push(row(tx('Your own model', 'Vlastní model'), tx('A GGUF file from Hugging Face: author/name:variant, or a link.', 'Soubor GGUF z Hugging Face: autor/název:varianta, nebo odkaz.'), el('div', { 'data-keyline': '' }, link, button(tx('Add', 'Přidat'), add))));
-
-    // Ajax: výzkum pro ostatní modely (src/localAi/research.js)
-    const ajax = lai.models.find((m) => m.helper);
-    if (lai.research?.by) out.push(row(tx('Research for other models', 'Výzkum pro ostatní modely'), tx(`${lai.research.by} searches the web, reads pages and goes through long files when another model asks it. Only the search words and page addresses leave the computer.`, `${lai.research.by} hledá na webu, čte stránky a prochází dlouhé soubory, když se ho jiný model zeptá. Z počítače odejdou jen hledaná slova a adresy stránek.`), toggle(tx('Research for other models', 'Výzkum pro ostatní modely'), lai.research.on, async (v) => { await laiDo('options', { research: v }); draw(); })));
-    else if (ajax?.fit.ok && !job) out.push(row(tx('Research for other models', 'Výzkum pro ostatní modely'), tx(`Download ${ajax.name} by PewDiePie. It finds things on the web and in long files for the other models, for free and without filling their memory.`, `Stáhni ${ajax.name} od PewDiePieho. Hledá ostatním modelům na webu a v dlouhých souborech, zdarma a bez zaplnění jejich paměti.`)));
 
     for (const s of lai.servers) out.push(row(s.name, [tx(`running, ${s.count} models`, `běží, modelů: ${s.count}`), s.id === 'ollama' && !s.on && s.count ? tx('Ollama cuts long prompts; turning it on adds a copy of the settings with a 32K context, the model is not downloaded again', 'Ollama dlouhé zadání uřízne; zapnutím si appka přidá kopii nastavení s kontextem 32K, model se znovu nestahuje') : null, s.id !== 'ollama' && s.short ? tx('context under 32K, the agent needs more: raise it in the program', 'kontext pod 32K, agent potřebuje víc: zvyš ho v programu') : null].filter(Boolean).join(' · '), toggle(tx(`${s.name} in the chat`, `${s.name} v chatu`), s.on, (on) => laiDo('server', { id: s.id, on }))));
     if (!lai.servers.length) out.push(row('Ollama, LM Studio', tx('When one of them runs, its models show up here.', 'Když některý běží, jeho modely se objeví tady.')));

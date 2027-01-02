@@ -1196,11 +1196,11 @@ async function trustedDir() {
 const localStrata = require('./localStrata').createLocalStrata(DATA);
 // modely v tomhle počítači (src/localAi): motor llama.cpp, Strata, Ollama a LM Studio za jednou bránou
 const localKeyEnv = require('./localAi').KEY_ENV;
-let localDoing = null;
+let localDoing = null; const ajaxDoing = new Map(); // chat → co pro něj zrovna hledá Ajax
 const localAi = require('./localAi').createLocalAi({
   ...(process.env.ZDARMA_SKIP_NET ? { fetchFn: (u, o) => (/^https?:\/\/(?:127\.0\.0\.1|localhost)[:/]/.test(String(u)) ? fetch(u, o) : Promise.reject(Object.assign(new Error('bez sítě'), { fatal: true }))) } : {}),
   ...(process.env.CZEK_LOCAL_FAKE && process.env.ZDARMA_HIDDEN ? require(process.env.CZEK_LOCAL_FAKE) : {}), // jen test/app-local-ai.js: napodobenina motoru a stahování
-  data: DATA, strata: localStrata, log: (m) => logLine(m), logDir: () => path.join(app.getPath('userData'), 'logs'), onActivity: (a) => { localDoing = { ...a, at: Date.now() }; },
+  data: DATA, strata: localStrata, log: (m) => logLine(m), logDir: () => path.join(app.getPath('userData'), 'logs'), onActivity: (a) => { if (/^research/.test(a.phase)) { if (a.phase === 'research') ajaxDoing.set(a.sid, a); else ajaxDoing.delete(a.sid); } else localDoing = { ...a, at: Date.now() }; },
   onChange: (why) => { logLine('[lokální AI] změna nabídky:', why); refreshOpencodeModels(true, { fresh: false }).catch((e) => logLine('[lokální AI] obnova modelů:', e.message)); },
 });
 const chatProviders = require('./chatProviders');
@@ -3466,7 +3466,7 @@ function activeInfo(sid) {
     const view = chatModels.read(sid, monitor.sessions.get(sid), raceProxy?.active() || [], a);
     const setup = earlyOpened && omniInstall.running ? I18N.t('oc.setupRun', { pct: omniInstall.pct || 1 }) : '';
     const doing = localDoing && localDoing.phase !== 'idle' && (!localDoing.sid || localDoing.sid === sid) ? localDoing : null;
-    return { ...view, turnSince: turnSince.get(sid) || 0, local: doing && { ...doing, name: localAi.nameOf(doing.model), tps: localAi.speedOf(doing.model) }, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
+    return { ...view, turnSince: turnSince.get(sid) || 0, local: doing && { ...doing, name: localAi.nameOf(doing.model), tps: localAi.speedOf(doing.model) }, ajax: ajaxDoing.get(sid) || null, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
   }
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };

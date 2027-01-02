@@ -10,6 +10,7 @@ const node = process.env.CZEK_TEST_NODE || 'node';
 module.exports = {
   fetchFn: async (u, o) => (/^https:\/\/(?:github|huggingface)/.test(String(u)) ? { ok: true, status: 200, body: body() } : /:(?:11434|1234|8080)\//.test(String(u)) ? { ok: false, status: 404, json: async () => ({}) } : fetch(u, o)),
   detect: async () => ({ platform: process.platform, arch: 'x64', cpu: 'AMD Ryzen 5 8640HS', threads: 12, ramGb: 16, diskGb: 402, gpus: process.env.FAKE_RTX ? [{ name: 'NVIDIA GeForce RTX 3060', vendor: 'nvidia', gb: 12, shared: false }] : [{ name: 'AMD Radeon 760M', vendor: 'amd', gb: 8, shared: true }] }),
+  ...(process.env.FAKE_AJAX ? { web: { search: async (q) => { await new Promise((r) => setTimeout(r, 2500)); return [{ title: 'Node.js Releases', url: 'https://nodejs.org/en/about/previous-releases', date: '2026-12-01', text: 'v22 end of life April 2027, ' + q }]; }, read: async (u) => ({ url: u, title: 'Node.js Releases', date: null, text: 'v22 Jod End-of-life 2027-04-30' }) } } : {}), // test/app-ajax.js
   unpackFn: async (f, d) => fs.writeFileSync(path.join(d, process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'), 'x'),
   spawnFn: (exe, a, o) => spawn(node, [path.join(__dirname, 'llama-fake.js'), ...a], o),
 };

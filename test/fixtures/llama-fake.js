@@ -17,6 +17,10 @@ http.createServer((q, s) => {
     if (!j.stream) return js(200, { choices: [{ message: { role: 'assistant', tool_calls: [{ function: { name: 'read', arguments: '{"filePath":"package.json"}' } }] }, finish_reason: 'tool_calls' }], timings: T });
     s.writeHead(200, { 'content-type': 'text/event-stream' }); const w = (o) => s.write(`data: ${JSON.stringify(o)}\n\n`), ch = (delta, f = null) => ({ choices: [{ index: 0, delta, finish_reason: f }], model: j.model });
     if (j.return_progress) for (const p of [100, 250, 400]) w({ choices: [], prompt_progress: { total: 500, cache: 100, processed: p, time_ms: p } });
+    if (j.tools?.some((t) => t.function.name === 'web_search')) { // Ajax: nejdřív hledá, pak odpoví (test/app-ajax.js)
+      if (!j.messages.some((m) => m.role === 'tool')) { w(ch({ tool_calls: [{ index: 0, id: 'c1', type: 'function', function: { name: 'web_search', arguments: '{"query":"node 22 konec podpory"}' } }] })); w({ ...ch({}, 'tool_calls'), timings: T }); return s.end('data: [DONE]\n\n'); }
+      w(ch({ content: 'Podpora Node 22 končí 30. 4. 2027 (https://nodejs.org/en/about/previous-releases).' })); w({ ...ch({}, 'stop'), timings: T }); return s.end('data: [DONE]\n\n');
+    }
     w(ch({ role: 'assistant', content: null })); w(ch({ content: 'Ahoj ' })); setTimeout(() => { w(ch({ content: 'světe' })); w({ ...ch({}, 'stop'), timings: T }); s.end('data: [DONE]\n\n'); }, 60);
   });
 }).listen(Number(v('--port')), '127.0.0.1');

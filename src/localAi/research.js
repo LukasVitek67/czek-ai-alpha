@@ -5,7 +5,7 @@
 // najednou, a teplotu 1,0, se kterou byl měřen. Popisy a pokyny jsou vlastní, Odysseus je pod AGPL.
 // Co se vrací, kontroluje kód, ne model: odkaz, který Ajax při hledání neviděl, v odpovědi nezůstane.
 const fs = require('node:fs'), path = require('node:path');
-const { createWeb, focus } = require('./webRead');
+const { createWeb, focus, words } = require('./webRead');
 const ROUNDS = 14, SECRET = /(?:^|[\\/])(?:\.env(?:\.(?!example)[^\\/]*)?|keys\.json|auth\.json|credentials[^\\/]*\.json|secrets?\.[^\\/]*|id_(?:rsa|ed25519)[^\\/]*|[^\\/]*\.(?:pem|key|pfx|p12))$|[\\/]\.git[\\/]/i;
 const fn = (name, description, properties, required = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } }), str = (description) => ({ type: 'string', description }), int = (description) => ({ type: 'integer', description });
 const WEB = [
@@ -50,16 +50,16 @@ function fileTools(dir, list) {
 function createResearch({ model, fetchFn = fetch, web = createWeb({ fetchFn }), log = () => {}, limitMs = 10 * 60000, rounds = ROUNDS }) {
   async function ask({ question, files = [], urls = [], dir }, { signal, onStep = () => {} } = {}) {
     const t0 = Date.now(), m = await model(); if (!m) throw new Error('Ajax is not on this computer'); const stop = new AbortController(), all = AbortSignal.any([stop.signal, ...(signal ? [signal] : [])]), hard = setTimeout(() => stop.abort(new Error('time')), limitMs * 1.5); hard.unref?.();
-    const ft = files.length ? fileTools(dir, files) : null, tools = ft ? FILES : WEB, room = Math.min(m.context || 32768, 65536), each = room <= 16384 ? 3500 : room <= 32768 ? 6000 : 9000, seen = new Map(), known = new Map(), read = new Map(), done = []; let calls = 0, tps = null, empty = 0, memory = false;
+    const ft = files.length ? fileTools(dir, files) : null, tools = ft ? FILES : WEB, room = Math.min(m.context || 32768, 65536), each = room <= 16384 ? 3500 : room <= 32768 ? 6000 : 9000, seen = new Map(), known = new Map(), read = new Map(), done = []; let calls = 0, tps = null, empty = 0, memory = false, doubts = 0, opened = false; const material = [];
     const messages = [{ role: 'system', content: rules(!!ft, new Date().toISOString().slice(0, 10)) }, { role: 'user', content: question + (ft ? `\n\nFiles: ${ft.names.slice(0, 40).join(', ')}` : urls.length ? `\n\nStart with these pages: ${urls.slice(0, 6).join(' ')}` : '') }]; for (const u of urls) known.set(norm(u), u);
     const use = async (name, a) => {
-      if (name === 'web_search') { const q = String(a.query || a.command || '').trim(); if (!q) return 'Give a query.'; onStep({ kind: 'search', what: q }); const l = await web.search(q, { range: a.time_filter, signal: all }); if (!l.length) return 'Nothing found. Try other words.'; for (const x of l) known.set(norm(x.url), x.url); const one = Math.floor(each / Math.min(8, l.length)) - 120; return l.slice(0, 8).map((x, i) => `${i + 1}. ${x.title}\n${x.url}${x.date ? ` (${x.date})` : ''}\n${focus(x.text, q, Math.max(200, one)).replace(/\s*\n\s*/g, ' ')}`).join('\n\n'); }
+      if (name === 'web_search') { const q = String(a.query || a.command || '').trim(); if (!q) return 'Give a query.'; onStep({ kind: 'search', what: q }); const l = await web.search(q, { range: a.time_filter, signal: all }); if (!l.length) return 'Nothing found. Try other words.'; for (const x of l) known.set(norm(x.url), x.url); const one = Math.floor(each / Math.min(8, l.length)) - 120; return l.slice(0, 8).map((x, i) => `${i + 1}. ${x.title}\n${x.url}${x.date ? ` (${x.date})` : ''}\n${focus(x.text, q, Math.max(200, one)).replace(/\n{2,}/g, '\n')}`).join('\n\n'); }
       if (name === 'web_fetch') { const l = [...new Set([...(Array.isArray(a.urls) ? a.urls : []), a.url].filter((x) => typeof x === 'string' && x.trim()))].slice(0, 6); if (!l.length) return 'Give url or urls.'; onStep({ kind: 'read', what: l.map((u) => u.replace(/^https?:\/\/(?:www\.)?/, '').slice(0, 60)).join(', ') });
         return (await Promise.all(l.map(async (u) => { try { const p = await web.read(u, { signal: all }); known.set(norm(u), u); known.set(norm(p.url), p.url); read.set(norm(p.url), { url: p.url, title: p.title }); return `# ${p.title || p.url}\n${p.url}${p.date ? ` (${p.date})` : ''}\n${focus(p.text, `${a.query || ''} ${question}`, Math.floor(each * (l.length > 1 ? 1.6 : 1.3) / l.length))}`; } catch (e) { if (all.aborted) throw e; return `${u}: could not be read (${e.message}). Use another source.`; } }))).join('\n\n---\n\n'); }
       if (ft?.[name]) { onStep({ kind: 'file', what: a.path || a.pattern || '' }); return ft[name](a, each * 1.3); }
       return `There is no tool ${name}. You have: ${tools.map((t) => t.function.name).join(', ')}.`;
     };
-    const finish = (text, why) => { clearTimeout(hard); const out = check(text, known); const r = { ok: !!out.text && (calls > 0 || !!ft), text: out.text, removed: out.removed, sources: [...known.values()].filter((u) => out.text.includes(u)), read: [...read.values()], steps: done, calls, ms: Date.now() - t0, tps, why }; log(`[ajax] ${why}: ${done.length} kroků, ${calls} nástrojů, ${read.size} stránek, ${Math.round(r.ms / 1000)} s${out.removed ? `, odebraných odkazů ${out.removed}` : ''}`); return r; };
+    const finish = (text, why, odd = []) => { clearTimeout(hard); const out = check(text, known); const r = { ok: !!out.text && (calls > 0 || !!ft), text: out.text, removed: out.removed, sources: [...known.values()].filter((u) => out.text.includes(u)), read: [...read.values()], steps: done, calls, ms: Date.now() - t0, tps, why, doubt: odd.map((d) => d.n) }; log(`[ajax] ${why}: ${done.length} kroků, ${calls} nástrojů, ${read.size} stránek, ${Math.round(r.ms / 1000)} s${out.removed ? `, odebraných odkazů ${out.removed}` : ''}`); return r; };
     try {
       for (let i = 1; ; i++) {
         const late = i >= rounds || Date.now() - t0 > limitMs; if (late) messages.push({ role: 'user', content: 'Time is up. Write the answer now from what you have read, without a tool. Say what stays unverified.' });
@@ -68,19 +68,32 @@ function createResearch({ model, fetchFn = fetch, web = createWeb({ fetchFn }), 
         if (!r.calls.length || late) {
           if (!r.content && !late && empty++ < 2) { messages.push({ role: 'user', content: 'You wrote no answer. Write it now, or use a tool if something is still missing.' }); continue; }
           if (!calls && !late && !memory) { memory = true; messages.push({ role: 'assistant', content: r.content }, { role: 'user', content: `You answered from memory. Look it up with ${ft ? 'grep or read_file' : 'web_search'} first.` }); continue; }
-          return finish(r.content, late ? 'čas' : 'hotovo');
+          const odd = late ? [] : doubtful(r.content, material.join('\n'), question), thin = !late && !ft && !read.size;
+          if ((odd.length && doubts++ < 2) || (thin && !opened)) { // jednou otevřít zdroj, nejvýš dvakrát opravit čísla
+            if (thin) opened = true; messages.push({ role: 'assistant', content: r.content }, { role: 'user', content: [odd.length ? `Check these values: ${odd.map((d) => (d.line ? `${d.n} (you read it in the line "${d.line}", which is about something else)` : `${d.n} (it is in nothing you read)`)).join('; ')}.` : '', thin ? 'So far you only saw excerpts. Open the best source with web_fetch and look for the answer there.' : 'Open the source and look again.', 'If sources disagree, say it and prefer the one that fits the others. Then write the whole answer again.'].filter(Boolean).join(' ') }); continue;
+          }
+          return finish(r.content, late ? 'čas' : 'hotovo', odd);
         }
         messages.push({ role: 'assistant', content: r.content || '', tool_calls: r.calls });
-        for (const c of r.calls.slice(0, 6)) { let a = {}, out; try { a = JSON.parse(c.function.arguments || '{}'); } catch { out = 'The arguments are not valid JSON.'; } const k = c.function.name + JSON.stringify(a); if (!out && seen.has(k)) out = 'You have already done exactly this, the result is above. Do something else or write the answer.'; if (!out) { calls++; seen.set(k, 1); try { out = await use(c.function.name, a); } catch (e) { if (all.aborted) throw e; out = `Failed: ${e.message}`; } } messages.push({ role: 'tool', tool_call_id: c.id, content: String(out) }); }
+        for (const c of r.calls.slice(0, 6)) { let a = {}, out; try { a = JSON.parse(c.function.arguments || '{}'); } catch { out = 'The arguments are not valid JSON.'; } const k = c.function.name + JSON.stringify(a); if (!out && seen.has(k)) out = 'You have already done exactly this, the result is above. Do something else or write the answer.'; if (!out) { calls++; seen.set(k, 1); try { out = await use(c.function.name, a); } catch (e) { if (all.aborted) throw e; out = `Failed: ${e.message}`; } } material.push(String(out)); messages.push({ role: 'tool', tool_call_id: c.id, content: String(out) }); }
         for (const c of r.calls.slice(6)) messages.push({ role: 'tool', tool_call_id: c.id, content: 'Too many calls at once, skipped.' });
       }
     } catch (e) { clearTimeout(hard); if (signal?.aborted) throw signal.reason ?? e; if (stop.signal.aborted) return finish('', 'čas'); throw e; }
   }
   return { ask };
 }
+// Čísla v odpovědi proti tomu, co Ajax četl. 2. 1. 2027 naživo: počet obyvatel Liberce měl ve výsledcích čtyřikrát správně, a opsal hodnotu z řádku vedlejšího
+// města. Číslo proto musí stát na řádku (nebo těsně pod ním), kde je řeč o tom, na co se ptáme. Letopočty se nekontrolují.
+const joined = (s) => s.replace(/(\d)[ \u00a0\u202f,](?=\d{3}(?!\d))/g, '$1');
+function doubtful(answer, material, question) {
+  const t = joined(answer.replace(/https?:\/\/\S+/g, ' ')), nums = [...new Set(t.match(/\d+(?:\.\d+)+|\d{3,}/g) || [])].filter((n) => !/^(?:19|20)\d\d$/.test(n) && !joined(question).includes(n)).slice(0, 12); if (!nums.length) return [];
+  const lines = joined(material).split('\n'), key = words(question).filter((w) => w.length > 3 && !/^\d/.test(w)).map((w) => w.slice(0, Math.max(4, w.length - 2))), low = lines.map((l) => l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()), out = [];
+  for (const n of nums) { const re = new RegExp(`(?<![\\d.])${n.replace(/\./g, '\\.')}(?![\\d]|\\.\\d)`), at = lines.flatMap((l, i) => (re.test(l) ? [i] : [])); if (!at.length) out.push({ n, line: '' }); else if (key.length && !at.some((i) => key.some((k) => low.slice(Math.max(0, i - 2), i + 1).join(' ').includes(k)))) out.push({ n, line: lines[at[0]].trim().slice(0, 160) }); }
+  return out;
+}
 const norm = (u) => String(u).trim().replace(/^https?:\/\/(?:www\.)?/i, '').replace(/[#?]utm_[^#]*$|#.*$/, '').replace(/\/+$/, '').toLowerCase();
 /** Odkaz, který se při hledání neobjevil, si model vymyslel: pryč s ním. */
 function check(text, known) { let removed = 0; const out = String(text || '').replace(/https?:\/\/[^\s<>()[\]"'`|]+(?:\([^\s()]*\)[^\s<>()[\]"'`|]*)*/g, (raw) => { const u = raw.replace(/[.,;:!?*_]+$/, ''); if (known.has(norm(u))) return raw; removed++; return '(address not confirmed)' + raw.slice(u.length); }); return { text: out.trim(), removed }; }
 /** Dlouhý rozhovor: staré výsledky pryč naráz, poslední tři zůstanou. Po jednom by se pokaždé četl celý začátek znovu. */
 function shrink(messages, max) { const size = () => messages.reduce((n, m) => n + String(m.content || '').length + JSON.stringify(m.tool_calls || '').length, 0); if (size() <= max) return; const t = messages.filter((m) => m.role === 'tool'); for (const m of t.slice(0, -3)) if (m.content.length > 300) m.content = m.content.slice(0, 200) + '\n[the rest was removed to save space; open it again if you need it]'; }
-module.exports = { createResearch, check, shrink, norm, fileTools, WEB, FILES, rules };
+module.exports = { createResearch, doubtful, check, shrink, norm, fileTools, WEB, FILES, rules };

@@ -42,7 +42,25 @@ Ollama dlouhé zadání tiše uřízne na svůj výchozí kontext. Zapnutí v na
 
 První dotaz podle `tools/agent-trace/local-size.cjs` (stejný úkol): 9 583 tokenů dřív, 3 318 teď (malý model), 7 940 (velký model).
 
+## 5a. Ajax dělá výzkum pro ostatní modely (`research.js`, `webRead.js`, `src/guard/research.mjs`)
+
+Ajax 9B (`pewdsiepie/Ajax-9B-GGUF`, Apache 2.0) je Qwen 3.5 9B, který PewDiePie doučil na hledání a práci s nástroji ve své appce Odysseus. Odmítání nevhodných dotazů z něj autor odstranil. Jinde ho nedoporučuje, protože zná nástroje Odysseu. Odysseus je pod AGPL, takže do appky nepatří; Ajax tu má nástroje stejných jmen a parametrů (`web_search`, `web_fetch`, `read_file`, `grep`) s vlastními popisy a teplotu 1,0, se kterou byl měřen. Ke základu patří povinný doplněk (`--lora`, druhý soubor v `files.json`).
+
+**Proč:** modely přes OmniRoute na webu hledat neumějí (`websearch` má OpenCode jen pro vlastního poskytovatele) a dlouhé stránky i soubory jim plní kontext.
+
+1. Model v chatu zavolá `research({ question, files?, urls? })`. Nástroj je, jen když Ajax je (`CZEK_RESEARCH_URL`, `researchUrl()`), a nikdy v místním chatu: dotazy do vyhledávače by odešly ven.
+2. Hlídač pošle otázku na bránu (`POST /czek/research`, stejný klíč jako pro modely). Otázky jdou po jedné, motor počítá jen jednu odpověď.
+3. Smyčka: nejvýš 14 kroků a 10 minut, pak odpověď bez nástrojů z toho, co ví. Stejné volání podruhé se neprovede. Odpověď zpaměti se jednou vrátí, podruhé projde s poznámkou „neověřeno“.
+4. Hledá se střídavě přes veřejné servery Exa a Parallel (bez klíče, stejné používá OpenCode); když jeden neodpoví, druhý. Stránku čte appka, PDF a stránky skládané až v prohlížeči služba Exa.
+5. Kód odebere z odpovědi každou adresu, kterou Ajax při hledání neviděl.
+
+**Bezpečnost:** adresy vybírá model podle textů z webu. Spojení na tenhle počítač a do místní sítě se odmítne až při překladu jména, takže nepomůže přesměrování ani jméno ukazující dovnitř. Soubory jen ze zadaných cest uvnitř projektu, `.env` a klíče ne. Text ze stránek je pro Ajaxe i pro model, který se ptal, označený jako data.
+
+Ajax na jiném počítači v síti nebo v Ollamě (pozná se podle jména) má přednost před místním. Průběh ukazuje řádek pod polem zprávy (`ajaxDoing` v `src/main.js`): OpenCode 1.19.5 průběh od doplňkových nástrojů zahazuje.
+
 ## 6. Testy
+
+- `node test/ajax-research.js`, `node test/oc-research.js`, `node test/app-ajax.js`: smyčka, skutečné OpenCode, celá appka s napodobeninami. `.github/workflows/ajax.yml` (`test/ajax-live.js`): skutečný Ajax odpovídá na otázky s ověřitelnou odpovědí.
 
 - `node test/local-ai.js`: výběr na sedmi počítačích, přerušené stahování, poškozený soubor, málo paměti, pád motoru, brána, vlastní model, Ollama, druhé spuštění.
 - `node test/app-local-ai.js`: celá appka, od tlačítka po odpověď v chatu.

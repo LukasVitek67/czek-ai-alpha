@@ -132,6 +132,7 @@ export const OBLASTI = [
     ['Místní chat: nic neodchází ven, stručné pokyny pro malý model', 'guard/local.mjs', 'guard-local oc-local'],
     ['Strata: místní model s nástroji', 'localStrata.js', 'local-strata strata-core-tests'],
     ['Místní Qwen: ověření hardwaru a zkouška', 'localQwen.js localQwenBenchmark.js localQwenPresets.js', 'local-qwen grade-local-qwen', 'local-qwen:*'],
+    ['Ajax: výzkum pro ostatní modely', 'localAi/research.js localAi/webRead.js guard/research.mjs', 'ajax-research oc-research app-ajax ajax-live'],
   ]],
   ['I', 'Nástroje agenta', [
     ['Základní nástroje OpenCode (read, write, edit, bash) přes czek-ai', 'guard/index.mjs', 'oc-args oc-harness oc-shim oc-providers oc-agent-config tool-desc'],

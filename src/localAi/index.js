@@ -78,7 +78,7 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
           return s;
         } catch (e) {
           log(`[lokální AI] ${id} se nespustil (${e.code}): ${e.message}`);
-          if (e.code === 'memory' && context > 16384) { context = Math.max(16384, context / 2); continue; }
+          if (e.code === 'memory' && context > 16384) { context = Math.max(16384, Math.floor(context / 2)); continue; }
           if (e.code === 'memory' && dev !== 'cpu' && (m.main || m.size) + 2 < h.ramGb) { dev = 'cpu'; context = Math.min(32768, m.max || 32768); continue; }
           throw e;
         }
@@ -142,7 +142,15 @@ function createLocalAi({ data, log = () => {}, logDir = () => path.join(data(), 
   };
 
   async function status({ refresh = false } = {}) {
-    const h = refresh ? (hw = await detect(root())) : await hwNow(), s = state(); if (refresh || !servers.checked) { servers = await findServers({ fetchFn, base: serverBase }); servers.checked = true; }
+    const h = refresh ? (hw = await detect(root())) : await hwNow(), s = state();
+    if (refresh || !servers.checked) {
+      servers = await findServers({ fetchFn, base: serverBase }); servers.checked = true;
+      const enabled = servers.filter((x) => s.servers[x.id]);
+      if (enabled.length) {
+        const nextKnown = { ...(s.known || {}), ...Object.fromEntries(enabled.map((x) => [x.id, x])) };
+        if (JSON.stringify(nextKnown) !== JSON.stringify(s.known || {})) { s.known = nextKnown; save(); onChange('servers'); }
+      }
+    }
     const p = catalog.plan(h, { have: (id) => have(find(id)), device: device() }), row = (m, f) => ({ id: m.id, name: m.name, gb: Math.round(m.size * 1.0737 * 10) / 10, ready: have(find(m.id)), custom: !!m.custom, repo: m.repo, license: m.license || null, weak: !!m.weak, fit: f, stats: s.stats[m.id] || null });
     return {
       supported: !!catalog.engineFor(h), hw: h, pick: p.pick, model: s.model || null, options: s.options, contexts: catalog.CONTEXTS,

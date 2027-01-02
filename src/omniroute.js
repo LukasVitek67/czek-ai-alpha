@@ -124,20 +124,38 @@ function findPlugin() {
   return fs.existsSync(path.join(dir, 'dist', 'index.js')) ? dir : null;
 }
 
+const nodeVerCache = new Map();
+function nodeVer(c) {
+  let st;
+  try { st = fs.statSync(c); } catch { return ''; }
+  if (!st.isFile()) return '';
+  const k = `${c}|${st.mtimeMs}|${st.size}`;
+  if (nodeVerCache.has(k)) return nodeVerCache.get(k);
+  const v = spawnSync(c, ['--version'], { encoding: 'utf8', windowsHide: true, timeout: 5000 }).stdout?.trim() || '';
+  if (nodeVerCache.size > 32) nodeVerCache.clear();
+  nodeVerCache.set(k, v);
+  return v;
+}
+
 /** Systémový Node (OmniRoute má nativní moduly pro systémový Node, ne pro Electron). Chce >=22.22.2 <23 nebo >=24. */
 function findNode() {
   const cands = [];
-  try {
-    const r = spawnSync(WIN ? 'where' : 'which', ['node'], { encoding: 'utf8', windowsHide: true });
-    cands.push(...String(r.stdout || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean));
-  } catch {}
-  if (WIN) cands.push(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'nodejs', 'node.exe'));
-  if (process.env.ZDARMA_IGNORE_SYSTEM_NODE) cands.length = 0; // test: chovat se jako PC bez Node
+  if (!process.env.ZDARMA_IGNORE_SYSTEM_NODE) {
+    const exe = WIN ? 'node.exe' : 'node';
+    for (const d of String(process.env.PATH || process.env.Path || '').split(path.delimiter)) {
+      if (d) cands.push(path.join(d.replace(/^"|"$/g, ''), exe));
+    }
+    if (WIN) cands.push(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'nodejs', 'node.exe'));
+  }
   if (local.nodeDir) cands.push(path.join(local.nodeDir, WIN ? 'node.exe' : 'node'));
   if (local.nodeDir && !WIN) cands.push(path.join(local.nodeDir, 'bin', 'node')); // přenosný Node pro Linux (installer.installNodeLinux)
+  const seen = new Set();
   for (const c of cands) {
-    if (!fs.existsSync(c)) continue;
-    const v = spawnSync(c, ['--version'], { encoding: 'utf8', windowsHide: true }).stdout?.trim() || '';
+    const key = WIN ? c.toLowerCase() : c;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const v = nodeVer(c);
+    if (!v) continue;
     const [maj, min, pat] = v.replace(/^v/, '').split('.').map(Number);
     const ok = maj >= 24 || (maj === 22 && (min > 22 || (min === 22 && pat >= 2)));
     if (ok) return { node: c, version: v };

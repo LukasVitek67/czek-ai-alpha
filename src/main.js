@@ -4239,11 +4239,11 @@ ipcMain.handle('diag:export', async () => {
 ipcMain.handle('diag:openFolder', () => { fs.mkdirSync(DIAG_DIR(), { recursive: true }); return shell.openPath(DIAG_DIR()); });
 
 let aboutCache = null;
-ipcMain.handle('app:about', () => {
+ipcMain.handle('app:about', async () => {
   if (!aboutCache) {
-    const ver = (bin) => { try { return require('child_process').spawnSync(bin, ['--version'], { encoding: 'utf8', windowsHide: true, timeout: 8000 }).stdout.trim().split(/\r?\n/)[0].trim(); } catch { return ''; } };
+    const ver = (bin) => new Promise((ok) => require('child_process').execFile(bin, ['--version'], { encoding: 'utf8', windowsHide: true, timeout: 8000 }, (_e, out) => ok(String(out || '').trim().split(/\r?\n/)[0].trim())));
     const oc = findOpencode();
-    aboutCache = { opencode: oc ? ver(oc) || '?' : '', omniroute: findOmni()?.version || '', node: findNode()?.version || '' };
+    aboutCache = { opencode: oc ? (await ver(oc)) || '?' : '', omniroute: findOmni()?.version || '', node: findNode()?.version || '' };
   }
   return { version: VERSION, electron: process.versions.electron, dataDir: DATA(), ...aboutCache };
 });

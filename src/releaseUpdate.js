@@ -103,21 +103,68 @@ async function checkWeb(current, { fetchFn = fetch, kind = 'setup', web = WEB } 
 }
 
 const sha256File = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const valid = (file, rel) => {
-  try { return fs.statSync(file).size === rel.size && (!rel.sha256 || sha256File(file) === rel.sha256); } catch { return false; }
+const sha256FileAsync = (file) => new Promise((resolve, reject) => {
+  const h = crypto.createHash('sha256');
+  const rs = fs.createReadStream(file);
+  rs.on('data', (c) => h.update(c));
+  rs.on('error', reject);
+  rs.on('end', () => resolve(h.digest('hex')));
+});
+const validAsync = async (file, rel) => {
+  try {
+    const st = await fs.promises.stat(file);
+    return st.size === rel.size && (!rel.sha256 || (await sha256FileAsync(file)) === rel.sha256);
+  } catch { return false; }
 };
+async function renameSafe(from, to) {
+  for (let wait = 100, end = Date.now() + 10000; ; ) {
+    try { await fs.promises.rename(from, to); return; } catch (e) {
+      if (!/^(EPERM|EACCES|EBUSY)$/.test(e.code) || Date.now() + wait > end) throw e;
+      await new Promise((r) => setTimeout(r, wait));
+      wait = Math.min(wait * 1.5, 1000);
+    }
+  }
+}
 
 /** Stáhne setup.exe do `dir` (už stažený a platný použije znovu), vrátí cestu; vadný soubor smaže a hodí chybu. */
 async function download(rel, dir, { fetchFn = fetch } = {}) {
-  fs.mkdirSync(dir, { recursive: true });
+  await fs.promises.mkdir(dir, { recursive: true });
   const file = path.join(dir, path.basename(rel.name));
-  if (valid(file, rel)) return file;
+  if (await validAsync(file, rel)) return file;
   const r = await fetchFn(rel.url, { headers: { 'user-agent': 'czek-ai' }, signal: AbortSignal.timeout(15 * 60000) });
   if (!r.ok) throw new Error(`stažení ${r.status}`);
   const part = file + '.part';
-  fs.writeFileSync(part, Buffer.from(await r.arrayBuffer()));
-  fs.renameSync(part, file);
-  if (!valid(file, rel)) { try { fs.unlinkSync(file); } catch {} throw new Error('stažený instalátor nesedí (velikost/SHA-256)'); }
+  let bytes = 0; let gotSha = '';
+  try {
+    const h = crypto.createHash('sha256');
+    if (r.body && typeof r.body[Symbol.asyncIterator] === 'function') {
+      const ws = fs.createWriteStream(part);
+      const done = new Promise((ok, no) => { ws.on('finish', ok); ws.on('error', no); });
+      try {
+        for await (const c of r.body) {
+          const b = Buffer.isBuffer(c) ? c : Buffer.from(c);
+          h.update(b); bytes += b.length;
+          if (!ws.write(b)) await new Promise((ok, no) => {
+            const onDrain = () => { ws.off('error', onErr); ok(); };
+            const onErr = (err) => { ws.off('drain', onDrain); no(err); };
+            ws.once('drain', onDrain); ws.once('error', onErr);
+          });
+        }
+        ws.end();
+        await done;
+      } catch (e) { ws.destroy(); throw e; }
+    } else {
+      const buf = Buffer.from(await r.arrayBuffer());
+      h.update(buf); bytes = buf.length;
+      await fs.promises.writeFile(part, buf);
+    }
+    gotSha = h.digest('hex');
+    if (bytes !== rel.size || (rel.sha256 && gotSha !== rel.sha256)) throw new Error('stažený instalátor nesedí (velikost/SHA-256)');
+    await renameSafe(part, file);
+  } catch (e) {
+    try { fs.unlinkSync(part); } catch {}
+    throw e;
+  }
   // staré instalátory pryč
   for (const f of fs.readdirSync(dir)) if (f !== path.basename(file) && /-setup\.exe(\.part)?$/i.test(f)) { try { fs.unlinkSync(path.join(dir, f)); } catch {} }
   return file;
@@ -126,4 +173,4 @@ async function download(rel, dir, { fetchFn = fetch } = {}) {
 /** Argumenty tiché instalace electron-builder NSIS: bez oken, po instalaci appku spustí. */
 const installArgs = () => ['/S', '--force-run'];
 
-module.exports = { REPO, API, WEB, ASSET, pickRelease, highlights, check, checkWeb, notesFromHtml, assetsFromHtml, download, installArgs, sha256File };
+module.exports = { REPO, API, WEB, ASSET, pickRelease, highlights, check, checkWeb, notesFromHtml, assetsFromHtml, download, installArgs, sha256File, sha256FileAsync };

@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
-const { spawnSync } = require('child_process');
+const { spawnSync, execFile } = require('child_process');
 
 const OC_VERSION = '1.19.5';
 const REGISTRY = () => (process.env.ZDARMA_NPM_REGISTRY || 'https://registry.npmjs.org').replace(/\/+$/, '');
@@ -268,6 +268,8 @@ async function ensureRipgrep(o = {}) {
   return target;
 }
 
+const extractTar = (exe, args, timeout = 300000) => new Promise((resolve, reject) => execFile(exe, args, { windowsHide: true, encoding: 'utf8', timeout, maxBuffer: 4 * 1024 * 1024 }, (e, _out, stderr) => (e ? reject(new Error('rozbalení Node.js selhalo: ' + String(stderr || e.message || '').slice(0, 300))) : resolve())));
+
 /** Přenosný Node.js do dir (dir/node.exe + npm). Bez instalace, bez admina, nic v PATH. */
 async function installNode(o) {
   const progress = o.onProgress || (() => {});
@@ -279,9 +281,8 @@ async function installNode(o) {
   rmrf(part);
   fs.mkdirSync(part, { recursive: true });
   const zip = path.join(part, 'node.zip');
-  fs.writeFileSync(zip, buf);
-  const r = spawnSync(TAR(), ['-xf', zip, '-C', part], { windowsHide: true, encoding: 'utf8', timeout: 300000 });
-  if (r.status !== 0) throw new Error('rozbalení Node.js selhalo: ' + String(r.stderr || r.error || '').slice(0, 300));
+  await fs.promises.writeFile(zip, buf);
+  await extractTar(TAR(), ['-xf', zip, '-C', part], 300000);
   fs.unlinkSync(zip);
   const inner = path.join(part, `node-v${NODE.version}-win-x64`);
   const nodeExe = path.join(inner, 'node.exe');
@@ -301,9 +302,8 @@ async function installNodeLinux(o, progress) {
   rmrf(part);
   fs.mkdirSync(part, { recursive: true });
   const tarball = path.join(part, 'node.tar.xz');
-  fs.writeFileSync(tarball, buf);
-  const r = spawnSync('tar', ['-xJf', tarball, '-C', part], { encoding: 'utf8', timeout: 300000 });
-  if (r.status !== 0) throw new Error('rozbalení Node.js selhalo: ' + String(r.stderr || r.error || '').slice(0, 300));
+  await fs.promises.writeFile(tarball, buf);
+  await extractTar('tar', ['-xJf', tarball, '-C', part], 300000);
   fs.unlinkSync(tarball);
   const inner = path.join(part, `node-v${NODE.version}-linux-x64`);
   const v = spawnSync(path.join(inner, 'bin', 'node'), ['--version'], { encoding: 'utf8', timeout: 30000 }).stdout?.trim();

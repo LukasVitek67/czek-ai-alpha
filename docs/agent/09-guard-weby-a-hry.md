@@ -26,7 +26,7 @@ Sousední kapitoly: `06-guard-rizeni.md` (řízení smyček a pokračování), `
 | `src/guard/css-tool.mjs`, `src/guard/css-report.mjs` | nástroje `css_inspect`, `css_find`, `css_conditions` | `index.mjs:410-412` |
 | `src/guard/design.mjs` | nástroj `design` (plátno FigCraft) | `index.mjs:435` |
 | `src/designMain.js`, `src/designFix.js`, `src/designHtml.js` | hlavní proces: API plátna, opravy parametrů, převod HTML na vrstvy | server plátna v czek-ai |
-| `src/htmlAudit.js` | audit HTML v odděleném okně bez sítě | `src/browserMain.js:310` «return require('./htmlAudit').audit(body.html);» |
+| `src/htmlAudit.js` | audit HTML v odděleném okně bez sítě | `src/browserMain.js:313` «return require('./htmlAudit').audit(body.html);» |
 | `src/siteDocument.js` | serializace dokumentu webu z pevného formátu (studio webů v nastavení; agent ho nepoužívá) | `src/siteSave.js:3`, `src/renderer/siteStudio.js` |
 | `src/layoutFixGuard.js` | jednorázový reload rozvržení OpenCode (nesouvisí s weby) | v `src/` ho nic nenačítá, jen `test/layout-fix-guard.js` |
 

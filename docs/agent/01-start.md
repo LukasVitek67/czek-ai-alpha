@@ -402,7 +402,7 @@ Spouští se jednou. Čte `GET <server>/global/event` (SSE); bez adresy serveru 
 | omniroute setup | 25000 | ms | synchronní příprava nástěnky | `src/omniroute.js:531` «stdio: 'ignore', timeout: 25000,» |
 | npm install OmniRoute | 40 | min | strop instalace | `src/installer.js:426` «setTimeout(killTree, 40 * 60000);» |
 | rozbalení Git | 10 | min | strop samorozbalení | `src/installer.js:331` «}, 10 * 60000);» |
-| rozbalení Node | 300000 | ms | strop tar | `src/installer.js:283` «const r = spawnSync(TAR(), ['-xf', zip» |
+| rozbalení Node | 300000 | ms | strop tar | `src/installer.js:285` «await extractTar(TAR(), ['-xf', zip» |
 | renameRetry | 60000 | ms | strop opakování přejmenování | `src/installer.js:34` «ZDARMA_RENAME_RETRY_MS) » |
 | kontrola vydání | 15 / 5 | min | minimální rozestup / perioda | `src/main.js:3103` «const UPDATE_INTERVAL_MS = 15 * 60000;» |
 | první kontrola vydání | 10000 | ms | zpoždění | `src/main.js:3107` «CZEK_UPDATE_DELAY_MS) » |

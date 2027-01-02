@@ -565,7 +565,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 ### 6.3 Strata (`src/localStrata.js`, poskytovatel `czek-local`)
 
 - Jen `win32` x64, jinak `install` vyhodí `Strata extension currently requires Windows x64.` (`src/localStrata.js:60` «const supported = platform === 'win32'»).
-- Vydání: `strata-control-0.1.100-windows-x86_64.zip` z `github.com/Niko1221/Strata`, tag `v0.2.48`, 64 521 326 B, SHA-256 `88fe5281…424e2` (`src/localStrata.js:19` «size: 64521326,»); dřívější 0.1.85 funguje dál, dokud uživatel neklikne na Aktualizovat. `download` použije už stažený platný soubor, jinak stáhne (strop 15 min) do `.part`, přejmenuje a ověří velikost i SHA-256; vadný soubor smaže (`src/releaseUpdate.js:107` «return fs.statSync(file).size === rel.size»).
+- Vydání: `strata-control-0.1.100-windows-x86_64.zip` z `github.com/Niko1221/Strata`, tag `v0.2.48`, 64 521 326 B, SHA-256 `88fe5281…424e2` (`src/localStrata.js:19` «size: 64521326,»); dřívější 0.1.85 funguje dál, dokud uživatel neklikne na Aktualizovat. `download` použije už stažený platný soubor, jinak streamuje (strop 15 min) do `.part`, za běhu ověří velikost i SHA-256 a pak přejmenuje; vadný `.part` smaže (`src/releaseUpdate.js:116` «return st.size === rel.size»).
 - Instalace do `<data>/local-ai/strata/0.1.100`: nainstalováno = existuje `python/python.exe` a `strata.py`; existující neúplná složka → `The Strata control directory is incomplete.`; rozbalení `tar.exe -xf` (120 s) do `install-*`, kontrola `--version` (30 s) obsahuje `0.1.100`, pak `rename`; pracovní složka se vždy smaže (`src/localStrata.js:97` «if (existsSync(path.join(root(), CONTROL)))»).
 - Prostředí procesu: bez proměnných `/^(STRATA_|PYTHON|CZEK_STRATA_)/i`; `APPDATA`, `LOCALAPPDATA`, `STRATA_HOME` = `<root>/profile`, `STRATA_PROFILE_DIR`, `STRATA_RUNTIME_DIR`, `STRATA_SETTINGS_FILE`, `PYTHONNOUSERSITE=1`, `PYTHONUTF8=1`, `CZEK_STRATA_LOCAL_KEY=<klíč>`; `maxBuffer` 8 MiB (`src/localStrata.js:82` «const env = Object.fromEntries(»).
 - Volby: `family` `qwen4-35b-a3b` (sestavy `Compact`, `Balanced`, `Ultra`, `UD-Q4_K_XL`) nebo `qwen36` (`UD-Q4_K_XL`, `UD-Q6_K_XL`, `Q8_0`); `context` 4096/8192/16384/32768/65536/131072; `parallel` 1/2/4/8; `vision` off/gpu/cpu; `kv` int8/q4_0; `tune` skip/quick/thorough. Neplatná hodnota → výchozí `{qwen4-35b-a3b, Compact, 16384, 1, off, int8, skip}` (u `build` první sestava rodiny).
@@ -813,7 +813,7 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | strop `Retry-After` | 86 400 | s | horní mez z hlavičky | `src/agent.js:504` «24 * 3600) * 1000» |
 | prodleva synchronizace trezoru | 2 500 | ms | po změně klíčů | `src/main.js:3730` «runVaultSync('změna klíčů')» |
 | kontrola klíčů | 2, pak každých 30 | min | `runKeyHealth` | `src/main.js:3713` «runKeyHealth(idleChecks().keys()), 2 * 60e3» |
-| timeout stažení Strata | 900 000 | ms | `download` | `src/releaseUpdate.js:115` «AbortSignal.timeout(15 * 60000)» |
+| timeout stažení Strata | 900 000 | ms | `download` | `src/releaseUpdate.js:134` «AbortSignal.timeout(15 * 60000)» |
 | `chunkTimeout` provideru `zdarma` | 600 000 | ms | konfigurace OpenCode | `src/opencode.js:346` «chunkTimeout: 600000,» |
 
 ---

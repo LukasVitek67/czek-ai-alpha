@@ -46,7 +46,7 @@ function initBrowser(o) {
   let panel = { open: false, rect: null };
   let preview = null;
   let queue = Promise.resolve();
-  let idleTimer = null; let handoff = null; let lastShowAt = 0;
+  let idleTimer = null; let frTimer = null; let handoff = null; let lastShowAt = 0;
   let desk = null; // okno desktopové appky: { run, sess, port, key, dir }; když je, akce bez url jdou do něj
 
   const ses = () => {
@@ -66,6 +66,7 @@ function initBrowser(o) {
   let frInfo = { url: '' };
   const FR_JS = `(() => { const a = [...document.querySelectorAll('a')]; const rem = a.find((x) => /duplicateType=siteTemplate|framer\\.link\\//.test(x.href) && /remix|free|zdarma/i.test(x.textContent)); const pre = a.find((x) => /preview|náhled/i.test(x.textContent) && /^https:/.test(x.href)); const buy = a.concat([...document.querySelectorAll('button')]).find((x) => /\\b(buy|purchase|koupit)\\b/i.test(x.textContent)); const price = buy ? ((buy.textContent.match(/[$€]\\s?\\d+[.,]?\\d*/) || [])[0] || 'paid') : ''; return { remix: rem ? rem.href : '', preview: pre ? pre.href : '', price: rem ? '' : price }; })()`;
   const frScan = async (wc) => {
+    if (!wc || wc.isDestroyed()) return;
     const u = wc.getURL();
     if (!/^https:\/\/(www\.)?framer\.com\/marketplace\/templates\/[^/?#]+/i.test(u)) return;
     try { const r = await wc.executeJavaScript(FR_JS, false); frInfo = { url: u, ...r }; pushState(); } catch {}
@@ -128,7 +129,7 @@ function initBrowser(o) {
       wc.on('will-navigate', (e, url) => { if (!/^(https?:|about:blank|data:)/i.test(url)) { e.preventDefault(); log('[prohlížeč] navigace zablokována', url.slice(0, 120)); } else if (googleOut(url)) e.preventDefault(); });
       wc.on('will-redirect', (e, url, _inPlace, isMainFrame) => { if (!/^https?:/i.test(url) || (isMainFrame && googleOut(url))) e.preventDefault(); });
       for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-stop-loading', 'did-start-loading']) wc.on(ev, pushState);
-      wc.on('did-stop-loading', () => { frScan(wc); setTimeout(() => frScan(wc), 2500); }); // Framer dokresluje tlačítka až po hydrataci
+      wc.on('did-stop-loading', () => { frScan(wc); clearTimeout(frTimer); frTimer = setTimeout(() => frScan(wc), 2500); frTimer.unref?.(); }); // Framer dokresluje tlačítka až po hydrataci
       wc.on('render-process-gone', (_e, d) => { log('[prohlížeč] stránka spadla', d.reason); destroy(); });
       placeView();
       await wc.loadURL('about:blank');
@@ -150,6 +151,7 @@ function initBrowser(o) {
   }
 
   function destroy() {
+    clearTimeout(idleTimer); clearTimeout(frTimer); idleTimer = null; frTimer = null;
     preview?.cancel(); preview = null;
     try { if (view && !view.webContents.isDestroyed()) { try { view.webContents.debugger.detach(); } catch {} view.webContents.close(); } } catch {}
     try { if (host && !host.isDestroyed()) host.destroy(); } catch {}
@@ -209,6 +211,7 @@ function initBrowser(o) {
   function bump() {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => { if (!panel.open && !handoff) { log('[prohlížeč] nečinnost 30 min → zavřen (cookies zůstávají)'); destroy(); } }, IDLE_MS);
+    idleTimer.unref?.();
   }
 
   async function doHandoff(body) {

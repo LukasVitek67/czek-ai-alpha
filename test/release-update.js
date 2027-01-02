@@ -100,6 +100,14 @@ const rel = (tag, extra = {}) => ({
   await assert.rejects(download(p, dir, { fetchFn: dl(bad) }), /SHA-256/, 'tampered (same size) rejected');
   assert.ok(!fs.existsSync(file), 'tampered file deleted');
   await assert.rejects(download(p, dir, { fetchFn: dl(body.subarray(5)) }), /velikost/, 'truncated rejected');
+  assert.ok(!fs.existsSync(file + '.part'), 'failed .part cleaned up');
+  // streamované stažení (ReadableStream / async iterable): ověří za běhu, nenechá .part
+  const streamDl = (chunks) => async () => ({ ok: true, status: 200, body: (async function* () { for (const c of chunks) yield c; })() });
+  const sFile = await download(p, dir, { fetchFn: streamDl([body.subarray(0, 1000), body.subarray(1000)]) });
+  assert.ok(fs.readFileSync(sFile).equals(body), 'streamed download matches byte-for-byte');
+  fs.unlinkSync(sFile);
+  await assert.rejects(download(p, dir, { fetchFn: streamDl([bad.subarray(0, 1000), bad.subarray(1000)]) }), /SHA-256/, 'streamed tampered rejected');
+  assert.ok(!fs.existsSync(sFile) && !fs.existsSync(sFile + '.part'), 'streamed tampered leaves no file or .part');
   assert.deepStrictEqual(installArgs(), ['/S', '--force-run']);
 
   if (process.env.CZEK_REMOTE_NET === '1') {

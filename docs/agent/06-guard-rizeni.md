@@ -199,12 +199,12 @@ Konstanty a časy v `index.mjs`, které nejsou v tabulce výše:
 | okno duplicitní idle | `src/guard/index.mjs:430` «if (all.length && now - all[all.length - 1] < 2000)» | 2000 ms | dedupe pokračování po chybě validace |
 | limit „broken“ | `src/guard/index.mjs:422` «if (hour.length >= 3)» | 3× / 1 h | |
 | limit „toolval“ | `src/guard/index.mjs:432` «if (hour.length >= 2)» | 2× / 1 h | |
-| zpoždění zkrácení | `src/guard/index.mjs:1339` «}, 300);» | 300 ms | `session.summarize` |
-| limit zkrácení | `src/guard/index.mjs:1335` «if (recent.length < 2) {» | 2× / 10 min | `compacted` |
+| zpoždění zkrácení | `src/guard/index.mjs:1341` «}, 300);» | 300 ms | `session.summarize` |
+| limit zkrácení | `src/guard/index.mjs:1337` «if (recent.length < 2) {» | 2× / 10 min | `compacted` |
 | okno guardSent | `src/guard/index.mjs:339` «guardSent.set(id, [...(guardSent.get(id) || []).filter((g) => now - g.at < 600000)» | 600000 ms, max 4 starých + 1 nový | |
-| okno compactionBlocked | `src/guard/index.mjs:1324` «if (cb && Date.now() - cb < 600000» | 600000 ms | falešné přetečení |
+| okno compactionBlocked | `src/guard/index.mjs:1326` «if (cb && Date.now() - cb < 600000» | 600000 ms | falešné přetečení |
 | okno transientSeen | `src/guard/index.mjs:902` «(transientSeen.get(sid) || 0) < 120000» | 120000 ms | |
-| okno toolvalSeen | `src/guard/index.mjs:1276` «Date.now() - (toolvalSeen.get(id) || 0) < 120000» | 120000 ms | |
+| okno toolvalSeen | `src/guard/index.mjs:1278` «Date.now() - (toolvalSeen.get(id) || 0) < 120000» | 120000 ms | |
 | zpoždění výzvy ralph a po smyčce | `src/guard/index.mjs:356` «setTimeout(() => { sendPrompt» | 300 ms | další kolo, `sendLoopNudge` |
 | pokusy `sendPrompt` | `src/guard/index.mjs:133` «const sendPrompt = async (o) =>» | 4 pokusy, pauzy 250/500/750 ms | jen chyby spojení |
 | BUILD timeout | `src/guard/index.mjs:970` «output.args.timeout = BUILD_TIMEOUT;» | 600000 ms | |
@@ -412,7 +412,7 @@ Otisky (`src/guard/guard-core.mjs:11` «const norm = (v, exact = false) =>», `s
 1. Sedí-li `wait` (regex v §3a): číslo musí být konečné a > 0. Bez zbytku → polling. Se zbytkem po `;` nebo `&&` se dál testuje jen ten zbytek (musí to být čtení níže).
 2. Sedí `read`: jeden soubor (holý, v uvozovkách nebo apostrofech), volitelně `-N`, `-n N`, `--lines N`, `--`, `2>/dev/null`. Jméno po oříznutí nesmí být prázdné ani začínat `-`. `tail` projde vždy, `cat` jen bez volby a se souborem končícím `.log`.
 
-`Guard.fail` (volá se z `message.part.updated` se stavem `error`, `src/guard/index.mjs:1407` «.fail(p.tool, args, p.state.error)»): chyba obsahující `Blocked by czek-guard` se ignoruje. Jinak `n++`, záznam do `calls` (`file: ''`, `tiny: false`, `check: ''`), ořez na 60, pro jiný nástroj než `todowrite` `todoRun = 0`, a u `edit|multiedit|apply_patch` (ne `write`) `failed[file] += 1`. `blockRun` se chybou nenuluje.
+`Guard.fail` (volá se z `message.part.updated` se stavem `error`, `src/guard/index.mjs:1409` «.fail(p.tool, args, p.state.error)»): chyba obsahující `Blocked by czek-guard` se ignoruje. Jinak `n++`, záznam do `calls` (`file: ''`, `tiny: false`, `check: ''`), ořez na 60, pro jiný nástroj než `todowrite` `todoRun = 0`, a u `edit|multiedit|apply_patch` (ne `write`) `failed[file] += 1`. `blockRun` se chybou nenuluje.
 
 ### 8b. Poznámky v `Guard.after` (`src/guard/guard-core.mjs:271` «after(tool, args, output,»)
 
@@ -532,7 +532,7 @@ Pořadí (`src/guard/index.mjs:1010`):
 9. Pokud `toCompact` má záznam: smaže ho; pokud `compacted` v posledních 10 min má < 2 záznamy, za 300 ms
    `session.summarize({path, body: {...body, auto: true}})`. Jinak log `compact-skip`.
 
-Kompresní větev běží po hlavní větvi bez ohledu na `finish` a vyžaduje `!overflowIdle` a nezměněnou délku `continued` (`src/guard/index.mjs:1324` «if (cb && Date.now() - cb < 600000 && !overflowIdle»).
+Kompresní větev běží po hlavní větvi bez ohledu na `finish` a vyžaduje `!overflowIdle` a nezměněnou délku `continued` (`src/guard/index.mjs:1326` «if (cb && Date.now() - cb < 600000 && !overflowIdle»).
 
 #### c) `retry` (chyba opakování OpenCode)
 
@@ -568,6 +568,7 @@ Závěrečná kontrola dostane jmenovitě dvě věci, které jdou zjistit bez mo
 
 - **Opravená kontrola, kterou sousední funkce nevolá** (`uncalled`): model opravil `obsazeno({ kurt, zacatek, delka })`, volá ji jen `pridej`, a `uprav` přepisuje tytéž údaje bez ní. Jen JavaScript a TypeScript, funkce, která nic nezapisuje a má aspoň dvě jména parametrů, která něco říkají (`req`, `data`, `options` ne). Nemotron Ultra to přehlédl v 6 z 12 běhů; v tom jediném, kde už kontrola byla, ji dostal a opravil to (7 → 9 z 9). V 50 změnách tohoto repozitáře se neozve ani jednou.
 
+- **Přepsané očekávání staršího testu** (`retested`): test, který tu byl už před zadáním, má po úpravě jinou očekávanou hodnotu. Řekne se to hned u úpravy (jednou za soubor a zadání) a znovu v kontrole: je-li nová hodnota v zadání, mlčí; jinak je špatně kód, ne test. 2. 1. 2027 agent takhle schoval sloupec navíc v domluveném výpisu.
 - **Opravená pojistka, kterou jiná cesta obchází** (`bypassed`, `src/guard/bypass.mjs`): funkce dostala jinou podmínku a pak zapisuje přes pomocnou funkci nebo do tabulky, kam zapisuje i někdo jiný, třeba v jiném souboru. Kontrola jmenuje obě cesty. JavaScript, TypeScript a Python. Mlčí, když model v tomtéž zadání upravil i druhou cestu, když je pojistka přímo v zápisu, když se změnil jen text chyby a když se pomocná funkce volá bez údajů (`uloz()`).
 
 - **„Výstup musí zůstat stejný“** (`sameWanted` v review.mjs, `oldCopy` v `src/guard/oldcopy.mjs`): kontrola chce starou a novou verzi pustit nad stejnými daty a porovnat. Stará verze je připravená v `.czek/pred/` (bez testů a tajných souborů, do 3 000 souborů a 30 MB) a po kontrole se smaže.
@@ -757,7 +758,7 @@ Níže vše, co čtou; proměnné modulů, které plugin volá, jsou v §15c.
 | `CZEK_BROWSER_URL` | `src/guard/index.mjs:572` «(process.env.CZEK_BROWSER_URL || opts.browserUrl)» | zapne browser a browser_js; též `inspectPage` (`src/guard/index.mjs:886`) |
 | `CZEK_WEBAIL_URL` | `src/guard/index.mjs:584` «(process.env.CZEK_WEBAIL_URL || opts.webaiUrl)» | zapne web_ai |
 | `CZEK_ROUTE_URL` | `src/guard/zen-tiers.mjs:43` «const route = process.env.CZEK_ROUTE_URL;» | lokální router tierů |
-| `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` | `src/guard/index.mjs:1410` «for (const name of ['CZEK_STRATA_LOCAL_KEY'» | nastaveny na `''` v `shell.env` |
+| `CZEK_STRATA_LOCAL_KEY`, `CZEK_PUTER_CHAT_KEY`, `CZEK_FREE_LLM_ROUTER_KEY` | `src/guard/index.mjs:1412` «for (const name of ['CZEK_STRATA_LOCAL_KEY'» | nastaveny na `''` v `shell.env` |
 | `SHELL_ENV` hodnoty | `src/guard/guard-core.mjs:362` «CI: '1', GIT_EDITOR: 'true'» | doplní se, pokud shell proměnnou nemá (§16) |
 
 ### 15b. Volby `options` pluginu (`opts.*`)
@@ -797,7 +798,7 @@ Vypnuto = hodnota `false` (pokud není uvedeno jinak). Default = chování bez v
 | `loopStop` | `src/guard/index.mjs:977` «opts.loopStop === false» | zapnuto | zastavení smyčky |
 | `lazy` | `src/guard/index.mjs:990` «opts.lazy !== false» | zapnuto | odmítnutí zástupných komentářů |
 | `background` | `src/guard/index.mjs:1011` «opts.background !== false» | zapnuto | běh appek na pozadí |
-| `asksToStart` | `src/guard/index.mjs:1294` «opts.asksToStart !== false» | zapnuto | větev start |
+| `asksToStart` | `src/guard/index.mjs:1296` «opts.asksToStart !== false» | zapnuto | větev start |
 | `footYear` | `src/guard/index.mjs:1137` «opts.footYear !== false» | zapnuto | rok v patičce |
 | `reasoningEffort` | `src/guard/index.mjs:500` «opts.reasoningEffort ?? 'medium'» | `medium` | `'off'` neposílá |
 | `loopRun` … (prahy) | `src/guard/guard-core.mjs:126` «this.o = { ...DEFAULTS, ...o };» | viz §3b | přepsání prahů |
@@ -909,10 +910,10 @@ Log `CZEK_GUARD_LOG` (JSON řádky) s `kind`: `start`, `search-fallback`, `searc
 | limit broken | 3 | za 1 h | pokračování kvůli překladu | `src/guard/index.mjs:422` «if (hour.length >= 3)» |
 | limit toolval | 2 | za 1 h | po chybě validace | `src/guard/index.mjs:432` «if (hour.length >= 2)» |
 | dedupe toolval | 2000 | ms | duplicitní idle | `src/guard/index.mjs:430` «- all[all.length - 1] < 2000» |
-| limit zkrácení | 2 | za 10 min | session.summarize | `src/guard/index.mjs:1335` «if (recent.length < 2) {» |
+| limit zkrácení | 2 | za 10 min | session.summarize | `src/guard/index.mjs:1337` «if (recent.length < 2) {» |
 | okno transientSeen | 120000 | ms | vypnutí syntetické zprávy | `src/guard/index.mjs:902` «< 120000» |
-| okno toolvalSeen | 120000 | ms | pokračování po validaci | `src/guard/index.mjs:1276` «< 120000» |
-| okno compactionBlocked | 600000 | ms | pokračování po kompresi | `src/guard/index.mjs:1324` «cb < 600000» |
+| okno toolvalSeen | 120000 | ms | pokračování po validaci | `src/guard/index.mjs:1278` «< 120000» |
+| okno compactionBlocked | 600000 | ms | pokračování po kompresi | `src/guard/index.mjs:1326` «cb < 600000» |
 | pending převzetí | 900000 | ms | učitel a kombinace presetů | `src/guard/teacher.mjs:13` «const PENDING_MS = 15 * 60e3;» |
 | rezerva webTurn.at | 1500 | ms | začátek kola pro kontrolu webu | `src/guard/index.mjs:723` «Date.now() - 1500» |
 | MAX_ROUNDS | 3 | kol | kontrola webu | `src/guard/webcheck.mjs:15` «MAX_ROUNDS = 3» |

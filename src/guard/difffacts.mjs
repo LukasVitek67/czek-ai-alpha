@@ -25,6 +25,16 @@ export function lostTexts(changes, request = '') {
     for (const x of new Set(minus)) { if (String(c.now).includes(`'${x}'`) || String(c.now).includes(`"${x}"`) || req.includes(plain(x))) continue; const y = plus.find((p) => p !== x && !minus.includes(p) && (p.startsWith(x) || x.startsWith(p) || p.toLowerCase() === x.toLowerCase())); if (y) out.push({ file: c.file, from: x, to: y }); } }
   return out.slice(0, 5);
 }
+const ASSERT = /\b(?:assert\w*|expect|should|(?:not)?(?:deep)?(?:strict)?equals?|toBe|toEqual|toStrictEqual|toContain|toMatch|is_eq|assert_eq)\b/i, LIT = /(?:[rbfu]{0,2})(["'`])((?:\\.|(?!\1)[^\\\n])*)\1|(?<![\w.])-?\d+(?:[._]\d+)*(?!\w)/g;
+/** Očekávaná hodnota v testu, který tu byl už před zadáním, se změnila: [{ file, from, to }]. 2. 1. 2027 (PROJEKT=sklad): agent přidal do domluveného výpisu
+ *  sloupec „(slíbeno 0)“, dva starší testy spadly a on přepsal testy místo kódu. Hodnota, kterou jmenuje samo zadání, se nehlásí. */
+export function retested(changes, request = '') {
+  const out = [], bare = (l) => l.replace(LIT, '□').replace(/\s+/g, ''), lits = (l) => [...l.matchAll(LIT)].map((m) => m[2] ?? m[0]), req = plain(request);
+  for (const c of changes) { if (!c.old || !c.now || !TEST.test(c.file) || /\.(?:json|snap|md|txt|csv)$/i.test(c.file)) continue;
+    const d = lineDiff(c.old, c.now, 0).split('\n'), minus = d.filter((l) => l[0] === '-' && ASSERT.test(l)).map((l) => l.slice(1).trim()), plus = d.filter((l) => l[0] === '+' && ASSERT.test(l)).map((l) => l.slice(1).trim());
+    for (const m of minus) { if (plus.includes(m) || String(c.now).includes(m)) continue; const i = plus.findIndex((p) => bare(p) === bare(m)); if (i < 0) continue; const p = plus.splice(i, 1)[0], a = lits(m), b = lits(p), neu = b.filter((x, k) => x !== a[k]); if (!neu.length || neu.every((x) => plain(x) && req.includes(plain(x)))) continue; out.push({ file: c.file, from: m.slice(0, 200), to: p.slice(0, 200) }); } }
+  return out.slice(0, 4);
+}
 /** Domluva chce ke každé změně řádek do souboru, ale žádný nepřibyl, jen se přepsal starý. */
 export function rewritten(changes, rules = '') {
   const n = (t) => String(t).split('\n').filter((l) => l.trim()).length;

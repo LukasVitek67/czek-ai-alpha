@@ -88,7 +88,7 @@ export function projectRules(dir, max = 1600) {
   return null;
 }
 
-export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [], example = '', fits = '', renamed = [], rewrote = [], siblings = [], bypasses = [], pred = '' } = {}) {
+export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [], example = '', fits = '', renamed = [], rewrote = [], retest = [], siblings = [], bypasses = [], pred = '' } = {}) {
   const t = String(request).trim(), clip = t.length > 2400 ? `${t.slice(0, 1700)}\n…\n${t.slice(-600)}` : t;
   return [
     // agent skončil, i když poslední skutečný běh testů neprošel (25. 12. 2026: „všechny testy prošly“ při 9 z 15)
@@ -101,6 +101,7 @@ export function reviewText({ request = '', files = [], texts = {}, see = '', tes
     files.length && !Object.keys(texts).length ? `The requirements are in ${files.join(', ')}: read ${files.length > 1 ? 'them' : 'it'} again now.` : '',
     example ? `The last output of your program is still not right: ${example}` : '',
     renamed.length ? `Your change renamed texts that people or other programs may read: ${renamed.map((r) => `\`${r.from}\` → \`${r.to}\` (${r.file})`).join(', ')}. The request does not mention them: put the old text back unless the request cannot be met without it.` : '',
+    retest.length ? `You changed what older tests expect, they were there before this request:\n${retest.map((r) => `- ${r.file}: \`${r.from}\` → \`${r.to}\``).join('\n')}\nKeep that only where the request itself asks for the new value. Otherwise the code is wrong, not the test: put the old expectation back and make the code pass it. People and other programs rely on the old output.` : '',
     rewrote.length ? `In ${rewrote.join(', ')} you only changed an older entry. The rules ask for a new one with every change: restore the old entry and add a new one.` : '',
     ...siblings.map((x) => `You changed \`${x.fn}\` in ${x.file}. Only ${x.callers.map((c) => `\`${c}\``).join(', ')} ${x.callers.length > 1 ? 'call' : 'calls'} it; ${x.missing.map((c) => `\`${c}\``).join(' and ')} also ${x.missing.length > 1 ? 'work' : 'works'} with ${x.shared.join(', ')} and ${x.missing.length > 1 ? 'do' : 'does'} not. Try the same situation through ${x.missing.map((c) => `\`${c}\``).join(' and ')}: if the problem from the request can happen there too, fix it there as well and add a test.`),
     ...bypasses.map((x) => `You changed a check in \`${x.fn}\` (${x.file}), which then writes through ${x.via}. ${x.others.join(' and ')} ${x.others.length > 1 ? 'write' : 'writes'} through ${x.via} too, without going through \`${x.fn}\`, so your check does not protect ${x.others.length > 1 ? 'them' : 'it'}. Try the situation from the request that way as well: if the same wrong result can happen there, fix it there too and add a test. If it cannot, leave that code alone.`),

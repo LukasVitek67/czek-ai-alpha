@@ -12,7 +12,7 @@ Sousední kapitoly: `05-opencode-nastroje.md` (nástroje OpenCode), `06-guard-ri
 
 | Objekt | Tvar | Zápis | Mazání |
 |---|---|---|---|
-| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:949` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:1051` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1405` «pending.delete(key);»); nad 200 položek nejstarší |
+| `pending` | `Map`, klíč `JSON.stringify([sessionID, callID])`, hodnota `{args, compilerTurn, widened, editFix, backup, background, startedAt, typed}` | `src/guard/index.mjs:949` «pending.set(pendingKey(input.sessionID, input.callID),» | začátek `tool.execute.after` (`src/guard/index.mjs:1051` «pending.delete(key);»); po chybě nástroje v hooku `event` (`src/guard/index.mjs:1407` «pending.delete(key);»); nad 200 položek nejstarší |
 | `userSaid` | sessionID → poslední vlastní zpráva uživatele (nesyntetické textové části spojené mezerou) | `chat.message`, `src/guard/index.mjs:646` «userSaid.set(input.sessionID, said)» | nad 300 položek nejstarší |
 | `readStreak` | sessionID → číslo (kladné = série čtení, záporné = série úprav) | `messages.transform` | nuluje se po připomenutí; nad 200 nejstarší |
 | `stepCalls` | sessionID → počet nástrojů volaných od posledního kroku modelu | `tool.execute.before` | `messages.transform`; nad 200 nejstarší |
@@ -101,7 +101,7 @@ Pořadí:
 
 ### 4.1 Chyba nástroje (hook `event`)
 
-Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1407` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
+Při události `message.part.updated`, kde `part.type === 'tool'` a `state.status === 'error'` (i po výjimce z `before`), se pro každý `callID` jednou (`failedSeen`, nad 500 nejstarší) provede: `args = state.input ?? pending.get(key)?.args`, `pending.delete(key)`, log `tool-fail`, `guard.fail(tool, args, error)` (`src/guard/index.mjs:1409` «.fail(p.tool, args, p.state.error);», `06-guard-rizeni.md`).
 
 ## 5. Hook `tool.definition`
 
@@ -132,6 +132,8 @@ Opraví se i cesta s promíchanými lomítky (`C:/Users/x\AppData/…`) a bez di
 **`/tmp` uvnitř kódu** (`fixTmpInCode`): v Git Bashi je `/tmp` složka TEMP. Argument programu bash přeloží, kód v `python -c`, `node -e` nebo `python - <<EOF` ne, a tam znamená `C:\tmp`. Model pak dvěma kroky pracoval se dvěma různými soubory téhož jména; jeden běh nad tím strávil přes 40 kroků (2. 1. 2027). V kódu, který příkaz rovnou spouští, se proto `/tmp` nahradí skutečnou složkou. Obsah zapisovaných souborů (`cat > x <<EOF`), skripty s `#!/` a příkazy přes ssh, docker nebo wsl se nemění. V nástrojích pro soubory totéž dělá `fromBash` v `args.mjs` (`/c/Users/…`, `/tmp/…`).
 
 **Úprava bez `filePath`** (`fileOf` v `args.mjs`): doplní se soubor upravený v tomhle zadání nebo naposledy, když hledaný text obsahuje právě jednou a je jediný.
+
+**Hotová migrace** (`doneMigration` v `codefacts.mjs`): úprava migrace, která už je v Gitu, se hned u úpravy vrátí k nové migraci. Rails, Django, Alembic, Prisma, Laravel, Supabase i `migrace/001_x.sql`.
 
 **Starší kódování** (`src/guard/encoding.mjs`): soubor, který není v UTF-8 (windows-1250, ISO 8859-2, windows-1252, UTF-16), model při čtení dostane správně a jednou s větou, čím ho otevřít v programu. OpenCode by při úpravě celý soubor uložilo s náhradními znaky a háčky zničilo, proto se před úpravou převede do UTF-8 a po ní zpátky. Znak, který v tom kódování není, úpravu odmítne a soubor zůstane. Když nástroj skončí chybou, původní soubor vrátí `undo`. `CZEK_ENCODING=0` vypne.
 
@@ -287,7 +289,7 @@ Funkce `repairEdit(content, oldString, newString, replaceAll)` (`src/guard/edit-
 
 Skóre (`score`, `src/guard/edit-fix.mjs:40` «const score = (a, b) => { const max = Math.ceil(b.»): Levenshteinova vzdálenost (`distance`, s odříznutím shodného začátku a konce a s limitem) na řádcích; rozdíl jen v mezerách se váží `SPACE = 0.1`; výsledek se dělí délkou bloku.
 
-Poznámka pro model (`src/guard/edit-fix.mjs:105-106` «const show = r.real.length > 1200 ? r.real.slice(0»): `oldString did not match the file exactly (HOW). The edit was applied to lines A-B; the text there was:\nTEXT\nLines you did not change were kept as they are in the file.` Text je zkrácen na 1200 znaků a `…` (`src/guard/edit-fix.mjs:105` «const show = r.real.length > 1200 ? r.real.slice(0»). Poznámka se připojí až po `tool.execute.after` (`src/guard/index.mjs:1184` «if (before?.editFix && input.tool === 'edit') note»).
+Poznámka pro model (`src/guard/edit-fix.mjs:105-106` «const show = r.real.length > 1200 ? r.real.slice(0»): `oldString did not match the file exactly (HOW). The edit was applied to lines A-B; the text there was:\nTEXT\nLines you did not change were kept as they are in the file.` Text je zkrácen na 1200 znaků a `…` (`src/guard/edit-fix.mjs:105` «const show = r.real.length > 1200 ? r.real.slice(0»). Poznámka se připojí až po `tool.execute.after` (`src/guard/index.mjs:1186` «if (before?.editFix && input.tool === 'edit') note»).
 
 `score(okno, blok)`: `raw` = vzdálenost se stropem `ceil(délka bloku × 0.1 / 0.1)`; 0 → 0; `core` = vzdálenost textů bez bílých znaků se stropem `ceil(délka × 0.1)`; výsledek `(core + max(0, raw − core) × 0.1) / délka bloku`. `lines` = řádek začátku a začátek + počet řádků úseku − 1 (koncový `\n` se nepočítá). U souboru s CRLF se `oldString` i `newString` vrátí s CRLF. Shoda starého a nového úseku → `null`. `replaceAll` je jen `args.replaceAll === true`; jakákoli výjimka v `fixEdit` → `null`.
 
@@ -464,7 +466,7 @@ czek-ai: this release build took DOBA (N in this chat, SOUČET together). You do
 ```
 Závorka je jen při `n > 1`. Doba: pod 60 s `S s`, jinak `M min` a při nenulovém zbytku ` S s`. `LIVE` pro Tauri: `runs the development version: changes in the HTML/CSS/JS show up in the open window within a second, Rust changes recompile much faster than a release build`; pro Electron: `starts the app straight from the source in seconds`.
 
-**Neprohlédnuté okno** `DeskTurn` (`src/guard/desktop.mjs:101` «export class DeskTurn {»): `edited()` uloží záznam (`seen: false`, `asked` se zachová), jen když soubor odpovídá `FRONT` = `/\.(?:html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|astro)$/i` a cesta od kořene neodpovídá `NOT_WINDOW` = `/(?:^|[\\/])(?:tests?|__tests__|e2e|scripts?|tools?|node_modules|dist|target|build)[\\/]|\.(?:test|spec|config)\.[cm]?[jt]sx?$/i`. `looked(sid, live)` nastaví `seen`, kromě `live` u Electronu. `due()` vrátí text jen když záznam existuje, není `seen` ani `asked`, a nastaví `asked`. `start()` záznam smaže při nové zprávě uživatele, která není pokračováním. `due` se volá po doběhnutí odpovědi, když je `tools.browser` (`src/guard/index.mjs:1306` «const see = desk && tools.browser ? desk.turn.due»; podmínky větve v `06-guard-rizeni.md`), a text se pošle jako automatické pokračování s důvodem `desktop`:
+**Neprohlédnuté okno** `DeskTurn` (`src/guard/desktop.mjs:101` «export class DeskTurn {»): `edited()` uloží záznam (`seen: false`, `asked` se zachová), jen když soubor odpovídá `FRONT` = `/\.(?:html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|astro)$/i` a cesta od kořene neodpovídá `NOT_WINDOW` = `/(?:^|[\\/])(?:tests?|__tests__|e2e|scripts?|tools?|node_modules|dist|target|build)[\\/]|\.(?:test|spec|config)\.[cm]?[jt]sx?$/i`. `looked(sid, live)` nastaví `seen`, kromě `live` u Electronu. `due()` vrátí text jen když záznam existuje, není `seen` ani `asked`, a nastaví `asked`. `start()` záznam smaže při nové zprávě uživatele, která není pokračováním. `due` se volá po doběhnutí odpovědi, když je `tools.browser` (`src/guard/index.mjs:1308` «const see = desk && tools.browser ? desk.turn.due»; podmínky větve v `06-guard-rizeni.md`), a text se pošle jako automatické pokračování s důvodem `desktop`:
 ```
 czek-ai: you changed the window of a desktop app (SOUBOR), but nobody has looked at it running since the last change. Open it with browser open app="APP" and do there exactly what the user asked for, with real input: click it, drag it, type into it. Fix what does not work, check it again and then tell the user what you saw. If the app cannot run here, say that you could not check it.
 ```
@@ -770,7 +772,7 @@ Git se volá bez obalu `Git\\cmd\\git.exe`, který jen spouští druhý proces (
 | dlouhý výpis (desktop) | 2000 | znaky | rozdíl pro log `shape` | `src/guard/index.mjs:1149` «output.output.length - shaped.length > 2000» |
 | paměť `userSaid` | 300 | položky | poslední zprávy uživatele | `src/guard/index.mjs:646` «if (userSaid.size > 300)» |
 | paměť `omitBlocks` | 200 | položky | počty odmítnutí | `src/guard/index.mjs:997` «if (omitBlocks.size > 200)» |
-| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1402` «if (failedSeen.size > 500)» |
+| paměť `failedSeen` | 500 | položky | zpracované chyby nástrojů | `src/guard/index.mjs:1404` «if (failedSeen.size > 500)» |
 | `footYearSeen` | 500 | položky | jednou na soubor | `src/guard/footyear.mjs:30` «if (seen.size > 500)» |
 | `app_release` | 5000 | ms | zavření appky v prohlížeči před buildem | `src/guard/browser.mjs:198` «'app_release', {}, 5000» |
 | audit HTML | 7500 | ms | limit `render_check` | `src/guard/render-check.mjs:18` «AbortSignal.timeout(7500)» |

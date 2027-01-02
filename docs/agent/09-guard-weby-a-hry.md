@@ -40,12 +40,12 @@ Registrované nástroje `design`, `site_start`, `photos`, `clone_site`, `css_ins
 
 1. Při zprávě s textem, který není vlastní výzva guardu ani interní prompt a nezačíná prefixem smyčky (`src/guard/index.mjs:734` «!said.startsWith(LOOP_PREFIX)»), se uloží záznam `webTurn` relace: `at` = `Date.now() − 1500` ms, `text` = text zprávy, `rounds` = 0, `last` = '', `running` = false (`src/guard/index.mjs:723` «at: previous?.at ?? Date.now() - 1500»). U pokračování („pokračuj“) se `at` a `text` převezmou z předchozího záznamu, počty se ale vynulují (`src/guard/index.mjs:721` «const previous = continuing ?»). Vlastní výzva guardu je text shodný s některým z `guardSent` mladším 10 minut nebo začínající jeho prvními 80 znaky (`src/guard/index.mjs:644` «const fromGuard = !!said &&»), takže zpráva kontroly webu záznam nepřepíše.
 2. Mapa má nejvýš 200 záznamů; při přetečení se smaže nejstarší (`src/guard/index.mjs:724` «if (webTurn.size > 200)»).
-3. Kontrola se spustí při události `session.status` = `idle`, ve větvi `la?.finish === 'stop'` bez čekajícího zkrácení kontextu (`src/guard/index.mjs:1277` «la?.finish === 'stop' && !overflowIdle»), a jen když zároveň (`src/guard/index.mjs:1304` «!ralph.has(id) && !la.summary»):
+3. Kontrola se spustí při události `session.status` = `idle`, ve větvi `la?.finish === 'stop'` bez čekajícího zkrácení kontextu (`src/guard/index.mjs:1279` «la?.finish === 'stop' && !overflowIdle»), a jen když zároveň (`src/guard/index.mjs:1306` «!ralph.has(id) && !la.summary»):
    - neběží smyčka `/ralph`,
    - poslední zpráva není shrnutí historie (`!la.summary`) ani od agenta `plan`,
    - v tomto kole nepřibyla žádná automatická výzva (`continued.get(id)` má stejnou délku jako před větvemi),
    - text odpovědi nekončí na `?`,
-   - není čekající upozornění desktopové appky (`desk.turn.due`, jen když existuje `desk` a nástroj `browser`); pokud je, pošle se ono a kontrola webu se neprovede (`src/guard/index.mjs:1314` «if (!sent) finishWeb(id, la);»).
+   - není čekající upozornění desktopové appky (`desk.turn.due`, jen když existuje `desk` a nástroj `browser`); pokud je, pošle se ono a kontrola webu se neprovede (`src/guard/index.mjs:1316` «if (!sent) finishWeb(id, la);»).
 4. `finishWeb` končí bez kontroly, když: `opts.webCheck === false`, záznam chybí, kontrola už běží (`running`), `rounds >= MAX_ROUNDS`, chybí `ctx.directory` (`src/guard/index.mjs:165` «w.rounds >= MAX_ROUNDS»), nebo je relace podagent (`src/guard/index.mjs:169` «if (info?.data?.parentID) return;»). Adresář kontroly je adresář relace, jinak `ctx.directory`.
 
 ### 2.2 Výběr souborů a stránek

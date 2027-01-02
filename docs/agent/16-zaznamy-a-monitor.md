@@ -413,7 +413,7 @@ Kinds podle volání `glog` v `src/guard/index.mjs` (podmínky popisují kapitol
 | `desktop-<druh>`, `desktop-build` | upozornění k desktopové appce |
 | `foot-year` | zastaralý rok v patičce |
 | `webcheck`, `webcheck-stop`, `webcheck-error`, `game-inline` | kontrola hotového webu |
-| `tool-fail` | `src/guard/index.mjs:1406` «glog('tool-fail',»; `args`, `error` |
+| `tool-fail` | `src/guard/index.mjs:1408` «glog('tool-fail',»; `args`, `error` |
 
 Monitor čte z `guard.jsonl` jen kinds z `GUARD_KINDS` (4.5); úplný log (`fullLog.follow`) čte všechny.
 

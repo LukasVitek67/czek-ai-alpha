@@ -593,7 +593,7 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 
 Volá ho jen závodní proxy: požadavek projde `isSummaryRequest`, `summarize` vrátí text a `reply` odpoví bez modelu; při `null` nebo výjimce jde dotaz na model. `ZDARMA_SUMMARY=model` to vypne (`src/race.js:615` «process.env.ZDARMA_SUMMARY !== 'model'», `src/race.js:1500` «if (body && LOCAL_SUMMARY && localSummary.isSummaryRequest»).
 
-**Rozpoznání:** aspoň 2 zprávy, žádné nástroje, v prvních 400 znacích první zprávy `You are a context summarization agent` (`src/localSummary.js:32` «function isSummaryRequest(body) {»).
+**Rozpoznání:** aspoň 2 zprávy, žádné nástroje, v prvních 400 znacích první zprávy `You are a context summarization agent` (`src/localSummary.js:34` «function isSummaryRequest(body) {»).
 
 **Vstup:** z poslední zprávy úsek mezi `<conversation>` a posledním `</conversation>`; dělí se před řádky `[User]:`, `[Assistant]:`, `[Assistant reasoning]:`, `[Assistant tool call]:`, `[Tool result]:`, `[Tool error]:`. Z textů se odstraní bloky `<system-reminder>` a `<dcp-…>`. Za blokem se hledá `<prior-summary>`; jeho oddíly jsou nadpisy `##`/`###` (malými písmeny) a odrážky; `(none)` se vynechá. Bez bloku, nebo bez záznamů i bez minulého shrnutí, vrací `null`.
 
@@ -606,7 +606,7 @@ FAILED    = /(^|\n)\s*(error\b|Error:|Traceback|fatal:)|command not found|No suc
 NEXT      = /^(?:(?:ok(?:ay)?|so|good|great|now)\b[,:.! ]*)?(?:now|next|then|let me|let'?s|i'?ll|i will|i need to|i should|we need to|teď|nyní|dále|musím|pojďme)\b/i
 ```
 
-**Sběr faktů** (`src/localSummary.js:102` «function facts(entries) {»):
+**Sběr faktů** (`src/localSummary.js:113` «function facts(entries) {»):
 
 - `User` bez shody se `SYNTHETIC` je zadání; posune `noteFloor` (starší poznámky se už neberou jako plán).
 - Text a úvahy asistenta jsou poznámky.
@@ -625,7 +625,7 @@ NEXT      = /^(?:(?:ok(?:ay)?|so|good|great|now)\b[,:.! ]*)?(?:now|next|then|let
 5. Next Move: nejvýš 3 – věta podle `NEXT` delší než 15 znaků z posledních 4 poznámek (ne starších než `noteFloor`), pak úkoly `in_progress` a `pending`; jinak 2 z minula (250) bez hotových; jinak `Continue the latest user request: "<200 znaků>"`.
 6. Relevant Files: 14 souborů `cesta: changed|read`, doplněné z minula do 20 (160 znaků).
 
-Tvar: `## Objective`, `## Important Details`, `## Work State` (`### Completed`, `### Active`, `### Blocked`), `## Next Move` (číslovaný), `## Relevant Files`; prázdný oddíl `- (none)`. Nad 7000 znaků se ubírají nejstarší Completed (do 6), pak třetí položka Details (do 6); nakonec řez na 8500 (`src/localSummary.js:281` «while (out.length > MAX_CHARS && c.length > 6)»).
+Tvar: `## Objective`, `## Important Details`, `## Work State` (`### Completed`, `### Active`, `### Blocked`), `## Next Move` (číslovaný), `## Relevant Files`; prázdný oddíl `- (none)`. Nad 7000 znaků se ubírají nejstarší Completed (do 6), pak třetí položka Details (do 6); nakonec řez na 8500 (`src/localSummary.js:294` «while (out.length > MAX_CHARS && c.length > 6)»).
 
 `reply`: `id czek-summary-<čas36>`, `model` z požadavku nebo `czek-ai`, hlavička `x-czek-summary: local`; usage = délka JSON zpráv / 4 a délka textu / 4; ve streamu obsah jedním kusem, konec, usage jen na požádání, `[DONE]`.
 
@@ -790,10 +790,10 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | timeout kontroly Qwen | 2 000 | ms | `checkLocalQwen` | `src/localQwen.js:76` «timeoutMs = 2000 }» |
 | timeout katalogu Qwen | 2 000 | ms | `AbortSignal.any` | `src/localQwen.js:127` «AbortSignal.timeout(2000)]);» |
 | timeout požadavku Qwen | 90 000 | ms | `requestTimeoutMs` | `src/localQwenPresets.js:14` «requestTimeoutMs: 90000» |
-| `MAX_CHARS` shrnutí | 7 000 | znaky | cíl délky | `src/localSummary.js:14` «const MAX_CHARS = 7000;» |
-| horní mez shrnutí | 8 500 | znaky | `MAX_CHARS + 1500` | `src/localSummary.js:283` «return out.slice(0, MAX_CHARS + 1500);» |
-| poslední poznámky agenta | 4 | poznámky | `nextStep` | `src/localSummary.js:176` «const cutoff = Math.max(noteFloor, notes.length - 4);» |
-| limit „aktivní“ poznámky | 450 | znaky | `clip` | `src/localSummary.js:232` «f.notes.slice(-2).map((n) => clip(n, 450))» |
+| `MAX_CHARS` shrnutí | 7 000 | znaky | cíl délky | `src/localSummary.js:16` «const MAX_CHARS = 7000;» |
+| horní mez shrnutí | 8 500 | znaky | `MAX_CHARS + 1500` | `src/localSummary.js:296` «return out.slice(0, MAX_CHARS + 1500);» |
+| poslední poznámky agenta | 4 | poznámky | `nextStep` | `src/localSummary.js:189` «const cutoff = Math.max(noteFloor, notes.length - 4);» |
+| limit „aktivní“ poznámky | 450 | znaky | `clip` | `src/localSummary.js:245` «f.notes.slice(-2).map((n) => clip(n, 450))» |
 | timeout RPC trezoru | 15 000 | ms | `fetch` | `src/keyVault.js:58` «AbortSignal.timeout(15000),» |
 | znaky kódu trezoru | 20 (100 bitů) | znaky | Crockford base32 | `src/keyVault.js:18` «const b = crypto.randomBytes(13);» |
 | parametry scrypt | N = 2^15, r 8, p 1, 64 B | — | odvození z kódu | `src/keyVault.js:36` «crypto.scryptSync(c, 'czek-ai-key-vault-v1', 64» |

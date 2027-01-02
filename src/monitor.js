@@ -356,7 +356,8 @@ function buildAlerts({ x, models, calls, sessions, guard, components, rows }, no
     if (s.status === 'retry') add('warn', 'retry', { session: s.id, attempt: s.attempt, msg: s.retryMsg.slice(0, 160) }, 'retry:' + s.id);
     const e = s.errors.filter((y) => now - y.at <= 15 * MIN).pop();
     if (e) add('error', 'sessionError', { session: s.id, name: e.name, text: (e.text || '').slice(0, 160) }, 'sessionError:' + s.id + ':' + e.at);
-    if (s.status === 'busy' && s.lastStepAt && now - s.lastStepAt > 5 * MIN) add('warn', 'stuck', { session: s.id, min: Math.round((now - s.lastStepAt) / MIN) }, 'stuck:' + s.id);
+    const activeFrom = Math.max(s.since || 0, s.lastStepAt || 0);
+    if (s.status === 'busy' && activeFrom && now - activeFrom > 5 * MIN) add('warn', 'stuck', { session: s.id, min: Math.round((now - activeFrom) / MIN) }, 'stuck:' + s.id);
   }
   // guard za 15 min: zastavil opakování, zablokoval, poslal pokračování
   for (const g of guard) {

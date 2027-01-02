@@ -546,5 +546,29 @@ async function checkRevisionCompaction() {
   for (const p2 of [proxy, off]) { p2.server.closeAllConnections?.(); await p2.close(); }
   up.closeAllConnections?.(); up.close();
   await checkRevisionCompaction();
+  // Interní výzva czek-guard nesmí přepsat zadání uživatele; edit_many, read se seznamem, program s předplatným a [exit code 1] na konci dlouhého výpisu
+  {
+    const longOut = 'ok '.repeat(1300) + '\n[exit code 1]';
+    const hist = [
+      '[User]: Přidej export do CSV.',
+      '[Assistant tool call]: read({"files":[{"filePath":"src/a.js"},{"filePath":"src/b.js"}]})',
+      '[Tool result]: obsah',
+      '[Assistant tool call]: edit_many({"edits":[{"filePath":"src/a.js"},{"filePath":"src/c.js"}]})',
+      '[Tool result]: ok',
+      '[Assistant tool call]: antigravity({"kind":"edit","filePath":"src/d.js"})',
+      '[Tool result]: ok',
+      '[Assistant tool call]: bash({"command":"npm test"})',
+      '[Tool result]: ' + longOut,
+      '[User]: czek-ai: before you finish, check your work once against the request.',
+    ].join('\n');
+    const sum = summarize(ask(hist));
+    assert.ok(!/before you finish/.test(sum), 'interní výzva guardu nepatří do shrnutí');
+    assert.match(sum, /Latest user request: "Přidej export do CSV\."/);
+    assert.match(sum, /Changed src\/a\.js/);
+    assert.match(sum, /Changed src\/c\.js/);
+    assert.match(sum, /Changed src\/d\.js/);
+    assert.match(sum, /src\/b\.js/);
+    assert.match(sum, /### Blocked[\s\S]*npm test[\s\S]*exit code 1/);
+  }
   console.log('local-summary OK');
 })().catch((e) => { console.error(e); process.exit(1); });

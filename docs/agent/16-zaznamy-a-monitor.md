@@ -616,7 +616,7 @@ Po restartu appky se `guard.jsonl` vyprázdní (při zapnutí logu), `CallLog` n
 | pauza OmniRoute: práh zobrazení | 10 | min | `omniPaused` / `raceClassPaused` | `src/monitor.js:336` «m.pausedUntil - now < 10 * MIN» |
 | pomalé volání | 120000 | ms | `slowCall` | `src/monitor.js:349` «if (c.totalMs > 120000)» |
 | okno volání pro upozornění | 15 | min | `slowCall`, `stalled`, `callError`, `fallback` | `src/monitor.js:348` «if (now - c.t > 15 * MIN) continue;» |
-| zaseknutá relace | 5 | min bez kroku | `stuck` | `src/monitor.js:359` «now - s.lastStepAt > 5 * MIN» |
+| zaseknutá relace | 5 | min bez kroku | `stuck` | `src/monitor.js:360` «now - activeFrom > 5 * MIN» |
 | nízké místo na disku | 2 147 483 648 | B (2 GiB) | `disk` | `src/monitor.js:300` «if (x.diskFree != null) c.push({ id: 'disk'» |
 | interval snímku monitoru | 15000 | ms | `monitor-now.json` a upozornění do logu | `src/main.js:2587` «}, 15000).unref?.();» |
 | interval volání OmniRoute do úplného logu | 10000 | ms | `call` řádky | `src/main.js:2124` «}, 10000);» |

@@ -255,4 +255,17 @@ fs.writeFileSync(guardPath, rowBytes('rotated'));
 splitMonitor.readGuard();
 assert.deepStrictEqual(splitMonitor.guard.map((e) => e.msg), ['prefix', 'p\u0159\u00edli\u0161', 'next', 'rotated']);
 
+// stuck alert: návrat do relace po dlouhé pauze nesmí falešně hlásit zásek; visení hned v 1. kroku (bez lastStepAt) ano
+{
+  const ms = new Monitor({});
+  ms.onOcEvent(ev('session.status', { sessionID: 'resumed', status: { type: 'busy' } }), now - 25 * 60000);
+  ms.onOcEvent(ev('message.part.updated', { part: { id: 'p-old', sessionID: 'resumed', type: 'step-finish', tokens: { input: 10, output: 5 } } }), now - 20 * 60000);
+  ms.onOcEvent(ev('session.status', { sessionID: 'resumed', status: { type: 'idle' } }), now - 20 * 60000);
+  ms.onOcEvent(ev('session.status', { sessionID: 'resumed', status: { type: 'busy' } }), now - 10000);
+  ms.onOcEvent(ev('session.status', { sessionID: 'first-hang', status: { type: 'busy' } }), now - 7 * 60000);
+  const a = ms.snapshot({ omni: { ready: true }, opencode: { running: true } }, now).alerts;
+  assert.ok(!a.some((x) => x.code === 'stuck' && x.params.session === 'resumed'), 'čerstvě pokračující relace po pauze není zaseklá');
+  assert.ok(a.some((x) => x.code === 'stuck' && x.params.session === 'first-hang' && x.params.min === 7), 'visení hned v prvním kroku se nahlásí');
+}
+
 console.log(`monitor OK (${snap.models.length} modely se stavem a rychlostí, ${snap.alerts.length} upozornění ze 13 druhů, pauza z kontroly čela s řadou v tabulce i upozornění, pauza třídy openrouter :free z coolClass závodu v tabulce + alertu, relace, guard, změny pro log, Web AI součást off/ok/warn + alert)`);

@@ -443,7 +443,7 @@ Stav v paměti proxy: `stats` (`src/race.js:529` «const stats = { races: 0»), 
 | Hlavička | Kdy | Obsah | Kotva |
 |---|---|---|---|
 | `x-czek-race-winner` | vítěz závodu (commit) | jméno vítězného modelu | `src/race.js:1161` «'x-czek-race-winner': w.model» |
-| `x-czek-summary: local` | místní shrnutí historie | pevná hodnota | `src/localSummary.js:298` «'x-czek-summary': 'local'» |
+| `x-czek-summary: local` | místní shrnutí historie | pevná hodnota | `src/localSummary.js:306` «'x-czek-summary': 'local'» |
 | `content-type: text/event-stream` | vítěz závodu | SSE | `src/race.js:1161` «res.writeHead(200, { 'content-type': 'text/event-stream'» |
 | `cache-control: no-cache`, `connection: keep-alive` | vítěz závodu | stream | `src/race.js:1161` «'cache-control': 'no-cache', connection: 'keep-alive'» |
 | `retry-after` | chyba limitu (přeposlání nebo hláška) | z OmniRoute / Retry-After | `src/race.js:691` «'retry-after': wait» |

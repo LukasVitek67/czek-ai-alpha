@@ -4,13 +4,15 @@
 // cíl, zadání uživatele doslova, upravené soubory, příkazy s výsledkem, poslední záměr agenta a minulé shrnutí.
 // Oddíly a jejich pořadí jsou ty, které si OpenCode v požadavku vyžádá. ZDARMA_SUMMARY=model = zase přes model.
 
+const { isInternalPrompt } = require('./guard/task-kind.cjs');
 const AGENT_RE = /You are a context summarization agent/;
 // zprávy „od uživatele“, které ve skutečnosti poslal OpenCode nebo czek-guard
 const SYNTHETIC = /^(Continue if you have next steps|The previous attempt failed|Your previous (reply|tool call)|You announced|You ended with a question about starting|You answered as if|The model stopped|The project still does not compile|The conversation was compacted|The previous model \(|czek-ai stopped a loop|The previous request exceeded)/;
 const KINDS = 'User|Assistant|Assistant reasoning|Assistant tool call|Tool result|Tool error';
 const SPLIT = new RegExp(`^(?=\\[(?:${KINDS})\\]: )`, 'm');
 const HEAD = new RegExp(`^\\[(${KINDS})\\]: `);
-const EDITS = /^(edit|write|multiedit|apply_patch)$/;
+const EDITS = /^(edit|write|multiedit|apply_patch|edit_many)$/;
+const AGENTS = /^(claude_code|codex|antigravity|acp)$/;
 const MAX_CHARS = 7000; // modelová shrnutí měla medián 2 700, p90 3 500 znaků; rezerva na doslovné zadání
 
 const textOf = (m) => (typeof m?.content === 'string' ? m.content : Array.isArray(m?.content) ? m.content.map((p) => p?.text || '').join('') : '');
@@ -77,11 +79,20 @@ const relevantFileKey = (file) => {
   const full = short(file);
   return /^[a-z]:\//i.test(full) ? full.toLowerCase() : full;
 };
+const fileList = (json) => {
+  if (!json.endsWith(')')) return [];
+  try {
+    const o = JSON.parse(json.slice(0, -1));
+    const raw = Array.isArray(o?.edits) ? o.edits.map((x) => x?.filePath || x?.file_path) : Array.isArray(o?.files) ? o.files.map((x) => (typeof x === 'string' ? x : x?.filePath || x?.file_path || x?.path)) : [];
+    return [...new Set(raw.filter(Boolean).map(short))];
+  } catch { return []; }
+};
 const FAILED = /(^|\n)\s*(error\b|Error:|Traceback|fatal:)|command not found|No such file or directory|exit code [1-9]|SyntaxError|skončilo s kódem [1-9]/;
+const hasFailed = (text) => FAILED.test(text.slice(0, 3000)) || (text.length > 3000 && FAILED.test(text.slice(-1000)));
 const resultLine = (s, bad) => {
   const lines = String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
   if (!lines.length) return 'no output';
-  if (bad) return lines.find((x) => /error|not found|failed|fatal|no such/i.test(x)) || lines[0];
+  if (bad) return lines.find((x) => /error|not found|failed|fatal|no such|exit code [1-9]/i.test(x)) || lines[lines.length - 1];
   return lines[lines.length - 1];
 };
 
@@ -108,7 +119,7 @@ function facts(entries) {
     seq++;
     if (e.kind === 'User') {
       const t = e.text;
-      if (t && !SYNTHETIC.test(t)) {
+      if (t && !SYNTHETIC.test(t) && !isInternalPrompt(t)) {
         f.users.push(t);
         // Keep prior notes for context, but don't promote them as new plans.
         f.noteFloor = f.notes.length;
@@ -119,7 +130,10 @@ function facts(entries) {
       const m = /^([\w-]+)\(/.exec(e.text);
       const tool = m ? m[1] : 'tool';
       const json = m ? e.text.slice(m[0].length) : e.text;
-      const call = { tool, file: short(arg(json, 'filePath') || arg(json, 'file_path')), command: arg(json, 'command'), json };
+      const kind = AGENTS.test(tool) ? arg(json, 'kind') : '';
+      const oneFile = short(arg(json, 'filePath') || arg(json, 'file_path'));
+      const manyFiles = (tool === 'edit_many' || tool === 'read') ? fileList(json) : [];
+      const call = { tool: kind || tool, file: oneFile, files: manyFiles.length ? manyFiles : oneFile ? [oneFile] : [], command: arg(json, 'command'), json };
       if (tool === 'todowrite') {
         latestTodoCall = call;
         f.completedTodos = [];
@@ -145,14 +159,13 @@ function facts(entries) {
         if (name) f.skills.add(name);
       }
       if (!isError && call === latestTodoCall && call.completedTodos) f.completedTodos = call.completedTodos;
-      if (EDITS.test(call.tool) && call.file) {
-        if (!isError) { const x = f.files.get(call.file) || { edits: 0, reads: 0 }; x.edits++; x.at = seq; f.files.set(call.file, x); }
-        else f.errors.push({ key: call.file, text: `${call.tool} ${call.file}: ${clip(resultLine(e.text, true), 160)}`, at: seq });
-        if (!isError) f.errors = f.errors.filter((x) => x.key !== call.file);
-      } else if (call.tool === 'read' && call.file) {
-        if (!isError) { const x = f.files.get(call.file) || { edits: 0, reads: 0 }; x.reads++; x.at = seq; f.files.set(call.file, x); }
+      if (EDITS.test(call.tool) && call.files.length) {
+        if (!isError) for (const file of call.files) { const x = f.files.get(file) || { edits: 0, reads: 0 }; x.edits++; x.at = seq; f.files.set(file, x); f.errors = f.errors.filter((err) => err.key !== file); }
+        else f.errors.push({ key: call.files[0], text: `${call.tool} ${call.files[0]}: ${clip(resultLine(e.text, true), 160)}`, at: seq });
+      } else if (call.tool === 'read' && call.files.length) {
+        if (!isError) for (const file of call.files) { const x = f.files.get(file) || { edits: 0, reads: 0 }; x.reads++; x.at = seq; f.files.set(file, x); }
       } else if (call.tool === 'bash' && call.command) {
-        const bad = isError || FAILED.test(e.text.slice(0, 3000));
+        const bad = isError || hasFailed(e.text);
         const cmd = clip(call.command, 150);
         f.runs = f.runs.filter((r) => r.cmd !== cmd);
         f.runs.push({ cmd, bad, line: clip(resultLine(e.text, bad), 140), at: seq });

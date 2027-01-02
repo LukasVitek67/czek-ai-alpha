@@ -62,10 +62,12 @@ function client(en) {
     } catch (e) {
       if (['403', '410', '404'].includes(e.message)) { end(); return; }
       status.textContent = tx('Reconnecting…', 'Obnovuji spojení…');
-      if (e.message !== '429') { messages.replaceChildren(); last = ''; form.hidden = true; }
     }
     if (active) timer = setTimeout(update, document.hidden ? 15000 : 4000);
   }
+  const draft = node('textarea');
+  draft.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && active && token) { clearTimeout(timer); update(); } });
   form.onsubmit = async e => {
     e.preventDefault();
     const text = node('textarea'), output = node('output');

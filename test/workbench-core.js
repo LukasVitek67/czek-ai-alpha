@@ -46,7 +46,16 @@ async function localFiles() {
   fs.symlinkSync(path.join(root, 'outside'), link, 'junction');
   await assert.rejects(files.read(cwd, 'link/test'), /path/);
   await assert.rejects(files.create(cwd, 'link/other'), /path/);
+  assert.equal((await files.search(cwd, { query: 'outside', content: true })).items.length, 0);
   fs.unlinkSync(link);
+  fs.mkdirSync(path.join(cwd, 'docs'), { recursive: true });
+  fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
+  write('docs/a.md', 'needle here');
+  write('src/z.js', 'needle here');
+  assert.deepEqual((await files.search(cwd, { query: 'needle', content: true })).items.map(x => x.path), ['src/z.js', 'docs/a.md']);
+  await assert.rejects(files.search(cwd, { query: 'needle', content: true }, () => false), /cancelled/);
+  fs.rmSync(path.join(cwd, 'docs'), { recursive: true, force: true });
+  fs.rmSync(path.join(cwd, 'src'), { recursive: true, force: true });
   await assert.rejects(files.create(cwd, 'read me.txt'), /exists/);
   await assert.rejects(files.create(cwd, '../escape'), /path/);
   await assert.rejects(files.create(cwd, 'myproject/.env'), /path/);

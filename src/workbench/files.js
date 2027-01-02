@@ -11,6 +11,7 @@ const skip = /^(?:node_modules|\.git|\.svn|\.hg|\.next|\.nuxt|\.cache|\.turbo|\.
 const hidden = /^(?:\.env(?:\..*)?|\.npmrc|\.pypirc|\.netrc|\.ssh|\.gnupg|\.aws|\.kube|\.docker|\.azure|\.config|\.git(?:modules|config|credentials)|\.git-credentials|authorized_keys|id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?|credentials(?:\..*)?|secrets?(?:\..*)?|.*\.(?:pem|pfx|p12|key|kdbx|keystore))$/i;
 const binary = /\.(?:ico|png|jpe?g|gif|webp|mp[34]|mov|webm|wav|pdf|zip|gz|7z|woff2?|otf|ttf|eot|exe|dll|so|node|class|jar|sqlite\d?|db|bin|wasm|lockb)$/i;
 const version = data => createHash('sha256').update(data).digest('hex');
+const utf8 = new TextDecoder('utf-8', { fatal: true });
 function safe(rel) {
   return typeof rel === 'string' && rel.length > 0 && rel.length <= 2048 &&
     !/[\\:\u0000-\u001f]/.test(rel) && rel.split('/').every(part => part && !/[. ]$/.test(part) &&
@@ -126,6 +127,34 @@ function score(name, query) {
   }
   return 3 + gap;
 }
+const PRIORITY = /^(?:[^/]+$|(?:src|lib|app|web|pkg|packages|client|server|api|core|tools|test|tests)\/)/i;
+async function readSearchText(root, rel, dirCache) {
+  if (!safe(rel) || binary.test(rel)) return null;
+  const parts = rel.split('/');
+  const leaf = parts.pop();
+  let folder = root, prefix = '';
+  for (const part of parts) {
+    prefix = prefix ? prefix + '/' + part : part;
+    let cached = dirCache.get(prefix);
+    if (cached === undefined) {
+      const next = path.join(folder, part);
+      const st = await fs.lstat(next).catch(() => null);
+      if (!st || st.isSymbolicLink() || !st.isDirectory()) { dirCache.set(prefix, null); return null; }
+      const real = await fs.realpath(next).catch(() => null);
+      if (!real || path.relative(root, real).split(path.sep).join('/') !== prefix) { dirCache.set(prefix, null); return null; }
+      cached = real;
+      dirCache.set(prefix, cached);
+    }
+    if (!cached) return null;
+    folder = cached;
+  }
+  const file = path.join(folder, leaf);
+  const st = await fs.lstat(file).catch(() => null);
+  if (!st || st.isSymbolicLink() || !st.isFile() || st.nlink !== 1 || st.size > limit) return null;
+  const bytes = await fs.readFile(file).catch(() => null);
+  if (!bytes || bytes.includes(0)) return null;
+  try { return utf8.decode(bytes); } catch { return null; }
+}
 async function search(dir, { query, content }, active = () => true) {
   if (typeof query !== 'string' || !query.trim() || query.length > 160) throw new Error('query');
   query = query.trim().toLowerCase();
@@ -135,19 +164,35 @@ async function search(dir, { query, content }, active = () => true) {
       .sort((a, b) => a.rank - b.rank || a.path.length - b.path.length);
     return { items: matches.slice(0, 150), more: matches.length > 150 };
   }
+  const root = await fs.realpath(dir);
+  const dirCache = new Map();
+  // Search root and primary source/test folders before large docs/skills archives.
+  const ordered = [
+    ...names.filter(rel => !binary.test(rel) && PRIORITY.test(rel)),
+    ...names.filter(rel => !binary.test(rel) && !PRIORITY.test(rel)),
+  ];
   const items = [];
   let checked = 0, bytes = 0;
-  for (const rel of names) {
-    if (binary.test(rel)) continue;
+  const BATCH = 24, MAX_FILES = 6000, MAX_BYTES = 64 << 20;
+  for (let offset = 0; offset < ordered.length; offset += BATCH) {
     if (!active()) throw new Error('cancelled');
-    if (++checked > 2500 || bytes > (32 << 20) || items.length >= 150) return { items, more: true };
-    const data = await read(dir, rel).catch(() => null);
-    if (!data) continue;
-    bytes += data.text.length;
-    const lines = data.text.split(/\r?\n/);
-    for (let i = 0; i < lines.length && items.length < 150; i++) {
-      const index = lines[i].toLowerCase().indexOf(query);
-      if (index >= 0) items.push({ path: rel, line: i + 1, match: lines[i].slice(Math.max(0, index - 60), index + 110).trim() });
+    if (checked >= MAX_FILES || bytes > MAX_BYTES || items.length >= 150) return { items, more: true };
+    const slice = ordered.slice(offset, Math.min(ordered.length, offset + BATCH, offset + (MAX_FILES - checked)));
+    const texts = await Promise.all(slice.map(rel => readSearchText(root, rel, dirCache)));
+    if (!active()) throw new Error('cancelled');
+    for (let j = 0; j < slice.length; j++) {
+      checked++;
+      const text = texts[j];
+      if (!text) continue;
+      bytes += text.length;
+      if (text.toLowerCase().includes(query)) {
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length && items.length < 150; i++) {
+          const index = lines[i].toLowerCase().indexOf(query);
+          if (index >= 0) items.push({ path: slice[j], line: i + 1, match: lines[i].slice(Math.max(0, index - 60), index + 110).trim() });
+        }
+      }
+      if (items.length >= 150 || bytes > MAX_BYTES) return { items, more: offset + j + 1 < ordered.length };
     }
   }
   return { items, more: false };

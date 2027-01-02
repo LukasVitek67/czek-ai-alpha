@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { namedDocs, gapLines } from './contract.mjs';
 import { finalForm } from './lang.mjs';
-import { unrunText } from './unrun.mjs';
+import { unrunText } from './unrun.mjs'; import { missingText } from './outputs.mjs';
 
 export const REVIEW_PREFIX = 'czek-ai: before you finish, check your work once against the request.';
 const MIN_WRITES = 2, MIN_CALLS = 8; // menší úprava (překlep, jedna barva) kontrolu nepotřebuje; zadání v dokumentu ano, i když je to jediný soubor (ask.spec)
@@ -33,7 +33,7 @@ export const sameWanted = (text) => /zrychl|pomal|optimal|refaktor|refactor|p[ř
 
 /** gaveUp = model po 7 marných úpravách téže chyby dostal pokyn přestat a přiznal to: nic dalšího se neposílá. */
 /** Má se po skončení práce poslat kontrola? ask = stav zadání z index.mjs (action, wrote, calls, writes, reviewed). */
-export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || ask.unrun?.length || ask.spec || ask.example || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
+export const reviewDue = (ask) => !!(ask?.action && !ask.plan && !ask.gaveUp && ask.missing?.length && !ask.named) || !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || ask.unrun?.length || ask.spec || ask.example || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
 // po kontrole ještě něco změnil a testy pořád neprocházejí → jednou znovu
 const stillFails = (ask) => (ask.test?.state === 'fail' || ask.unproven) && !ask.again && (ask.writes?.size || 0) > ask.reviewed.writes;
 
@@ -88,11 +88,11 @@ export function projectRules(dir, max = 1600) {
   return null;
 }
 
-export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [], example = '', fits = '', renamed = [], rewrote = [], retest = [], siblings = [], bypasses = [], pred = '' } = {}) {
+export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, missing = [], unrun = [], example = '', fits = '', renamed = [], rewrote = [], retest = [], siblings = [], bypasses = [], pred = '' } = {}) {
   const t = String(request).trim(), clip = t.length > 2400 ? `${t.slice(0, 1700)}\n…\n${t.slice(-600)}` : t;
   return [
     // agent skončil, i když poslední skutečný běh testů neprošel (25. 12. 2026: „všechny testy prošly“ při 9 z 15)
-    test?.state === 'fail' ? `${REVIEW_PREFIX} It is not finished: your last run of \`${test.what}\` FAILED${test.failed ? ` (${test.failed} failing)` : ''} and nothing after it passed. ${passed ? `The same tests passed earlier in this chat (${passed} passing), so your changes broke them, not the environment, the time zone or the computer. ` : ''}Fix the cause in the code and run it again until it passes. If a failure existed before your work or cannot be fixed, say so plainly. The request was:`
+    missing.length ? missingText(missing, REVIEW_PREFIX) : test?.state === 'fail' ? `${REVIEW_PREFIX} It is not finished: your last run of \`${test.what}\` FAILED${test.failed ? ` (${test.failed} failing)` : ''} and nothing after it passed. ${passed ? `The same tests passed earlier in this chat (${passed} passing), so your changes broke them, not the environment, the time zone or the computer. ` : ''}Fix the cause in the code and run it again until it passes. If a failure existed before your work or cannot be fixed, say so plainly. The request was:`
       // „všechny testy procházejí“ bez jediného spuštění a dva ze tří souborů prázdné: 2 z 15 (Gemini 3.1 Flash-Lite, 31. 12. 2026)
       : unproven ? `${REVIEW_PREFIX} The tests have not been run since your last change to the code, so nobody knows whether they pass. Run them now, read the output, and fix the code until they do. Never write that tests pass without having seen it. The request was:`
       : unrun.length ? unrunText(unrun, REVIEW_PREFIX) : `${REVIEW_PREFIX} It asked for:`,

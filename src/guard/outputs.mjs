@@ -1,0 +1,21 @@
+// Soubor, který si zadání jmenovitě přeje, a na konci není. Nemotron 3.5 Lightning 2. 1. 2027: „udělej prezentaci prezentace.pptx“ → vytvořil
+// presentation.pptx a ohlásil hotovo. Jméno je v zadání, soubor na disku je, nebo není; k tomu není potřeba model. Jen u zadání, které chce něco
+// vytvořit, a ne u souborů, ze kterých se vychází, které se mažou nebo přejmenovávají. CZEK_OUTPUTS=0 vypne.
+import fs from 'node:fs';
+import path from 'node:path';
+const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const EXT = 'docx?|xlsx?|pptx?|pdf|csv|tsv|json|ya?ml|toml|xml|md|txt|html?|css|svg|png|jpe?g|webp|gif|ico|mp[34]|wav|zip|py|[cm]?js|jsx|tsx?|sh|ps1|bat|sql|rs|go|java|cs|c|cpp|php|rb', NAME = new RegExp(`(?:^|[\\s"'\`(„“@:])((?:[\\p{L}\\p{N}_.-]+[\\\\/])*[\\p{L}\\p{N}_][\\p{L}\\p{N}_.-]*\\.(?:${EXT}))(?=$|[\\s"'\`),;:!?“”]|\\.(?:\\s|$))`, 'giu');
+const MAKE = /\b(?:udelej|udelat|vytvor|vytvorit|vyrob|vygeneruj|uloz|ulozit|napis|sepis|exportuj|preved|prevest|zaloz|sestav|zapis|create|make|generate|write|save|export|convert|produce|build)\b/;
+// slovo těsně před jménem: odkud se bere, co se ruší nebo mění, na co se jen odkazuje
+const SOURCE = /(?:\b(?:z|ze|podle|dle|v|ve|ze souboru|v souboru|podle souboru|uprav|oprav|zkontroluj|precti|otevri|pouzij|smaz|odstran|prejmenuj|presun|nahrad|from|in|using|see|read|open|edit|fix|update|check|delete|remove|rename|move|based on|according to|like|jako v|import\w*|require\w*|nemen|nesahej na|bez|without|except|krome|misto|instead of)|[@])\s*["'`„“(]*$/;
+const SKIP = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', 'target', '.next']);
+/** Soubory projektu (nejvýš 4 000, do hloubky 6): jméno malými písmeny → cesty. */
+function listing(dir) { const out = []; const go = (d, n) => { let l; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of l) { if (out.length > 4000) return; const p = path.join(d, e.name); if (e.isDirectory()) { if (n < 6 && !SKIP.has(e.name)) go(p, n + 1); } else out.push(p); } }; go(dir, 0); return out; }
+/** [{ name, like? }]: co zadání chce vytvořit a není to. like = soubor stejného druhu, který vznikl od zprávy uživatele (since). */
+export function missingOutputs(request, dir, { since = 0 } = {}) {
+  if (process.env.CZEK_OUTPUTS === '0' || !dir || !request || !MAKE.test(plain(request))) return []; const text = String(request).replace(/```[\s\S]*?```/g, ' '), want = [];
+  for (const line of text.split(/\n|(?<=[.!?])\s+(?=\p{Lu})/u)) { if (!MAKE.test(plain(line))) continue; for (const m of line.matchAll(NAME)) { const at = m.index + m[0].indexOf(m[1]), before = plain(line.slice(Math.max(0, at - 40), at)); if (/(?:^|[\s(])["„“`'][^"„“”`']*\s$/.test(line.slice(0, at)) /* jméno s mezerou v uvozovkách */ || SOURCE.test(before) || /^(?:node|vue|next|nuxt|three|d3|chart|express|react|alpine|moment|p5|socket|ember|backbone|discord|index)\.js$/i.test(m[1]) || path.isAbsolute(m[1])) continue; if (!want.some((w) => plain(w) === plain(m[1]))) want.push(m[1]); } }
+  if (!want.length || want.length > 12) return []; const all = listing(dir), names = new Set(all.map((p) => plain(path.basename(p)))), miss = want.filter((w) => !names.has(plain(path.basename(w)))); if (!miss.length) return [];
+  return miss.map((name) => { const ext = path.extname(name).toLowerCase(), like = all.filter((p) => path.extname(p).toLowerCase() === ext && !want.some((w) => plain(path.basename(w)) === plain(path.basename(p)))).map((p) => { try { return { p, t: fs.statSync(p).mtimeMs }; } catch { return { p, t: 0 }; } }).filter((x) => x.t >= since).sort((a, b) => b.t - a.t)[0]; return { name, ...(like ? { like: path.relative(dir, like.p).replace(/\\/g, '/') } : {}) }; });
+}
+export const missingText = (list, prefix) => `${prefix} The request names ${list.map((m) => `\`${m.name}\``).join(', ')}, and there is no such file in the project.${list.some((m) => m.like) ? ` You made ${list.filter((m) => m.like).map((m) => `\`${m.like}\` (if that is it, rename it to \`${m.name}\`)`).join(', ')}.` : ''} Finish it under exactly that name, open it once to see that it is complete, and only then answer. If the user did not want a file by that name, say so in one sentence. The request was:`;

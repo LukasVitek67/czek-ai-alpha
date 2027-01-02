@@ -13,6 +13,7 @@ import { bypassed } from './bypass.mjs';
 import { oldCopy, drop as dropOld } from './oldcopy.mjs';
 import { retested, lostTexts, rewritten, turnChanges, uncalled } from './difffacts.mjs';
 import { wroteFile, ranCommand, editsCode, unrun } from './unrun.mjs';
+import { missingOutputs } from './outputs.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
 import { StepOrder } from './order.mjs';
 import { Frames } from './frames.mjs';
@@ -399,14 +400,14 @@ export const CzekGuard = async (ctx, options) => {
     let info = null; try { const s = await ctx?.client?.session?.get({ path: { id } }); info = s?.data ?? s; } catch {}
     if (!request || info?.parentID || askOf.get(id) !== ask || (ask.reviewed && !reviewDue(ask))) return false; // mezitím přišla nová zpráva
     const dir = info?.directory || ctx?.directory, files = specFiles(request, dir), gaps = contractGaps(request, dir, files), rules = dir ? projectRules(dir) : null, missed = missedRules(id, dir, rules);
-    if (ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
-    if (ask.reviewed) ask.again = true;
+    if (!ask.missing?.length && ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
+    if (ask.missing?.length) ask.named = true; else if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
     const changes = dir && process.env.CZEK_DIFF_FACTS !== '0' ? turnChanges(webTurn.get(id)?.before, dir, readText) : [], renamed = lostTexts(changes, request), rewrote = rewritten(changes, rules?.text), retest = retested(changes, request), siblings = uncalled(changes); let bypasses = []; try { if (changes.length && !siblings.length) bypasses = bypassed(changes, dir); } catch (e) { glog('error', `bypass: ${e?.message || e}`, {}); }
     if (renamed.length || rewrote.length || retest.length || siblings.length || bypasses.length) glog('review-facts', `relace ${id}: ${[...renamed.map((x) => `„${x.from}“ → „${x.to}“`), ...rewrote.map((x) => `${x}: přepsaný řádek`), ...retest.map((x) => `přepsané očekávání: ${x.to.slice(0, 120)}`), ...siblings.map((x) => `${x.fn} nevolá ${x.missing.join(', ')}`), ...bypasses.map((x) => `${x.fn} obchází ${x.others.join(', ')}`)].join(', ')}`, { session: id, renamed, rewrote, siblings, bypasses });
-    const text = reviewText({ retest, pred: sameWanted(request) ? oldCopy(dir, webTurn.get(id)?.before) : '', renamed, rewrote, siblings, bypasses, request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    const text = reviewText({ retest, pred: sameWanted(request) ? oldCopy(dir, webTurn.get(id)?.before) : '', renamed, rewrote, siblings, bypasses, request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, missing: ask.missing, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
-    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ask.unrun?.length ? ', nespuštěno: ' + ask.unrun.join(', ') : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
+    glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.missing?.length ? ', chybí ' + ask.missing.map((m) => m.name).join(', ') : ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ask.unrun?.length ? ', nespuštěno: ' + ask.unrun.join(', ') : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
     setTimeout(() => { sendPrompt({ path: { id }, body: { parts: [{ type: 'text', text }], model: { providerID: la.providerID, modelID: la.modelID }, ...(la.agent ? { agent: la.agent } : {}) } }).catch((e) => glog('continue-error', `kontrola relace ${id} selhala: ${e?.message || e}`, { session: id })); }, 300);
     return true;
@@ -1362,6 +1363,7 @@ export const CzekGuard = async (ctx, options) => {
               // testy v tomhle zadání už pouštěl a kód pak ještě změnil: v DeepSWE takhle skončilo asi 7 ze 108 veřejných běhů OpenCode, většina neúspěšně (1. 1. 2027)
               if (ask) ask.unproven = text != null && !!ask.code && !ask.test && (claimsTests(text) || wantsTests(webTurn.get(id)?.text || userSaid.get(id)) || (!!ask.tested && process.env.CZEK_STALE_TESTS !== '0'));
               if (ask) ask.unrun = text != null && !ask.unproven && !ask.reviewed ? unrun(ask, webTurn.get(id)?.text || userSaid.get(id), ctx?.directory) : [];
+              if (ask) ask.missing = text != null && !ask.named && ask.tool ? missingOutputs(webTurn.get(id)?.text || userSaid.get(id), ctx?.directory, { since: webTurn.get(id)?.at }) : [];
               if (ask) ask.spec = text != null && !!ask.code && !ask.reviewed && specNamed(webTurn.get(id)?.text || userSaid.get(id), ctx?.directory);
               const review = text != null && REVIEW && (reviewDue(ask) || ruleDue(id, ask)), finishRest = () => finishContract(id, la, ask).catch(() => false).then((sent) => { if (!sent) finishWeb(id, la); });
               if (review) finishReview(id, la, ask, see).then((sent) => { if (!sent) { if (see) { skipReview(id); autoContinue(id, { ...la, deskText: see }, 'desktop'); } else finishRest(); } });

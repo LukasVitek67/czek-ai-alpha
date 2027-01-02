@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.169, 2027-01-02 17:39.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.169, 2027-01-02 17:47.
 
-**269 funkcí:** ok 205, omezeně 8, chyba 1, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**270 funkcí:** ok 206, omezeně 8, zčásti 1, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -294,7 +294,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | J24 | Hledání na webu pro každý model a zaměřené čtení stránek | ok | 2/2 testů | 2027-01-02 17:39 |
 | J25 | PDF, Word, Excel a PowerPoint jako text, i přetažené do zprávy | ok | 2/2 testů | 2027-01-02 17:25 |
 | J26 | Instalace balíčků neuteče z projektu do domovské složky | ok | 2/2 testů | 2027-01-02 17:39 |
-| J27 | Chyba v pojistce nevypne nástroje | chyba | 0/1 testů; neprošlo: guard-survive | 2027-01-02 17:39 |
+| J27 | Chyba v pojistce nevypne nástroje | ok | 1/1 testů | 2027-01-02 17:44 |
+| J28 | Soubor, který zadání jmenuje, na konci musí být | zčásti | 1/2 testů; nespuštěno: guard-outputs | 2027-01-02 13:05 |
 
 ## K. Postupy, dovednosti a příkazy
 

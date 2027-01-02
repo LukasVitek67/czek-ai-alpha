@@ -1099,9 +1099,9 @@
    "verze": "0.15.169"
   },
   "guard-survive": {
-   "ok": false,
+   "ok": true,
    "s": 0,
-   "kdy": "2027-01-02 17:39",
+   "kdy": "2027-01-02 17:44",
    "verze": "0.15.169"
   },
   "guard-syntax": {

@@ -196,6 +196,7 @@ export const OBLASTI = [
     ['PDF, Word, Excel a PowerPoint jako text, i přetažené do zprávy', 'guard/docs.mjs', 'guard-docs app-office', 'oc:docText'],
     ['Instalace balíčků neuteče z projektu do domovské složky', 'guard/stray-install.mjs', 'guard-stray-install oc-web'],
     ['Chyba v pojistce nevypne nástroje', 'guard/survive.mjs', 'guard-survive'],
+    ['Soubor, který zadání jmenuje, na konci musí být', 'guard/outputs.mjs', 'guard-outputs oc-review'],
   ]],
   ['K', 'Postupy, dovednosti a příkazy', [
     ...PRESETS.map((p) => [`Postup ${typeof p.name === 'string' ? p.name : p.name?.cs || p.id} (${p.id})`, 'guard/presets.mjs', 'presets guard-presets oc-preset', '', 'postup:' + p.id]),

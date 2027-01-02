@@ -700,6 +700,14 @@ OpenCode na `.docx`, `.xlsx` a `.pptx` odpoví `Cannot read binary file`, PDF po
 
 `npm install` ve složce bez `package.json` hledá projekt směrem nahoru. Kdo má `package.json` nebo `node_modules` v domovské složce, tomu se balíčky instalují tam: při měření 2. 1. 2027 skončily `docx` a `pptxgenjs` v `C:\Users\<jméno>`. Před příkazem se projde stejná cesta jako v npm (i po `cd` v příkazu, pro npm, pnpm, yarn a bun) a míří-li do domovské složky, nad ni, do Dokumentů, na Plochu nebo do Temp, dostane projekt vlastní `package.json` a model větu, proč. `npm init`, `--prefix`, `-g` a společný projekt nad složkou (monorepo) se nechají být. `CZEK_STRAY_INSTALL=0` vypne.
 
+### Jmenovaný soubor na konci není (`outputs.mjs`)
+
+Zadání „udělej prezentaci `prezentace.pptx`“ a model skončí s `presentation.pptx`. Před koncem se z vět, které chtějí něco vytvořit, vezmou jména souborů (ne ta, ze kterých se vychází, která se mažou nebo přejmenovávají) a porovnají se soubory projektu. Co chybí, dostane model jednou zpátky přes kontrolu před koncem (`review.mjs`) i s návrhem, který nový soubor stejného druhu to nejspíš je. `CZEK_OUTPUTS=0` vypne.
+
+### Chyba v pojistce (`survive.mjs`)
+
+OpenCode bere výjimku z háčku jako zákaz nástroje. Pojistky zakazují přes obyčejný `Error`; `TypeError`, `ReferenceError`, `RangeError` a `SyntaxError` znamenají chybu v kódu pojistky, zapíšou se do záznamu jako `guard-bug` a nástroj proběhne. Testy přes `tools/funkce/spust.mjs` mají `CZEK_GUARD_STRICT=1`, tam taková chyba nástroj shodí, aby se neschovala.
+
 ## 7. Kanály textů pro model
 
 | Kanál | Zdroj | Kdy |

@@ -112,5 +112,8 @@ if (cn) (async () => {
   // přečte plán, napíše, co udělá, a skončí beze změny (31. 12. 2026, tier Max) → pošle se dál a práci udělá
   const talk = (n, t) => (/^You announced the next step/.test(t) ? (talk.done ? 'Hotovo.' : ((talk.done = true), [W('c.txt')])) : n === 1 ? [['read', { filePath: 'docs/PLAN.md' }]] : 'Přidám opakování do `pridej` v `src/rezervace.js:35`. Ověřím `npm test`.');
   const p = await scenario('jen plán místo práce', 'přidej opakování jak je v docs/PLAN.md', talk, { waitMs: 4500 }); assert.strictEqual(p.files, 'c.txt', 'práce se udělala');
+  // soubor pod jiným jménem, než chtělo zadání → jednou zpátky, po přejmenování klid (outputs.mjs)
+  const nm = await scenario('jmenovaný soubor chybí', 'Udělej prezentaci shrnuti.csv s jedním řádkem.', (n, last) => (n === 1 ? [['write', { filePath: 'summary.csv', content: 'a,b\n' }]] : n === 2 ? 'Hotovo.' : n === 3 ? [['bash', { command: 'mv summary.csv shrnuti.csv', description: 'x' }]] : 'Hotovo, soubor se jmenuje shrnuti.csv.'));
+  assert.equal(nm.reviews, 1, 'chybějící soubor se připomene jednou'); assert.match(nm.prompt, /The request names `shrnuti\.csv`, and there is no such file in the project\. You made `summary\.csv`/);
   console.log('oc-review OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

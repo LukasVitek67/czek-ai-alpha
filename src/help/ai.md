@@ -56,6 +56,7 @@ Queued messages are listed; they can be edited, moved up and down, removed, or t
 The send arrow becomes a square while working: it stops the agent at once. Esc in the message field stops it on the second press within 3 seconds, so a key sent by the agent's own test script cannot stop it by accident. Files changed so far stay; undo them with Vrátit zprávu. Claude Code and Antigravity read a message sent now at the end of their current turn.
 
 ## progress
+While the agent works, one line in the chat shows what it is doing now (the running command or the file) and how many actions it has done; a click unfolds all of them. The line under the message field shows the model and the time since the message was sent.
 For a task with several steps a list "Postup" (Progress) appears above the message field: a tick = done, the yellow circle = the step the agent works on now, an empty circle = waiting. A click on the heading collapses it to one line with the current step; the choice is remembered. When the work is finished it folds to "Hotovo 5 z 5" (Done) and the next message removes it. After an error or Stop it stays where the work ended ("Zastaveno").
 Who fills it: Claude Code, Codex and Antigravity send their own task list; the free models report the step together with their normal work, so the list costs no extra request. No list = a small task, or a weaker model that did not send one (the work itself is not affected). The user cannot edit the list; to change the plan, write a message.
 
@@ -181,7 +182,7 @@ The portable version cannot replace itself; it opens the download page. The inst
 
 ## background
 Closing the window does not quit czek-ai (Windows, on by default): the window only hides, the agent finishes its work, notifications still come and the icon stays next to the clock. Windows may hide it behind the small arrow there; drag it out to keep it visible. Click the icon, or start czek-ai again, to open the window.
-To quit completely: right-click the icon → "Ukončit czek-ai" (Quit czek-ai), or Ctrl+Q in the window. A working agent stops then. The icon menu also shows whether the agent is working and with which model.
+To quit completely: right-click the icon → "Ukončit czek-ai" (Quit czek-ai), or Ctrl+Q in the window. A working agent stops then. The icon menu also shows whether the agent is working and with which model, and opens Nastavení (Settings) and Monitor.
 Switches are in Nastavení → Obecné: "Běžet na pozadí po zavření okna" (off = closing the window quits the app) and "Spustit po přihlášení do Windows" (starts without a window and waits next to the clock; only the installed or portable app, off by default). On Linux the first switch is off until the user turns it on, because some desktops do not show such icons.
 
 ## shortcuts
@@ -204,4 +205,4 @@ Nastavení → Data a diagnostika. Monitor modelů a appky (Ctrl+Shift+D): parts
 ## privacy
 Messages, attached files and the project files the agent reads go to the service of the chosen model. Free services may keep them or use them to improve their models (Google says so for the free Gemini API); paid plans follow the account's own privacy settings. Local models send nothing out.
 On this computer stay: chats, keys (encrypted), logs. They leave it only with sync (private GitHub), when sharing a chat, or as anonymous model statistics (which model worked and how fast, no texts; Nastavení → Data a diagnostika → Posílat anonymní statistiky).
-The app refuses to show secret files like .env in the editor and masks keys in logs. Do not put passwords into messages. This help chat sends only the question and the help texts to a free model.
+The app refuses to show secret files like .env in the editor and masks keys in logs. The full log keeps everything that happened, also every message to and from Claude Code, Codex and Antigravity; it never leaves the computer by itself. Do not put passwords into messages. This help chat sends only the question and the help texts to a free model.

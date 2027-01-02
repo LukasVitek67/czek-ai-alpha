@@ -135,6 +135,8 @@ ukazka | I29@0.15.161 | Výstup podle ukázky | Output matches the example | Ná
 syntaxe | I30@0.15.161 | Syntaxe hned | Syntax at once | Chybu v JavaScriptu, TypeScriptu, JSON a Pythonu ukáže rovnou u úpravy. | Shows an error in JavaScript, TypeScript, JSON and Python right at the edit. | ramce
 zmenacasu | J21@0.15.163 | Hodina po změně času | Clock change | Pozná výpočet, po kterém by se trénink v 18:00 posunul na 19:00. | Spots a calculation that would move an 18:00 class to 19:00. | ramce
 domluvyprojektu | J21@0.15.163 | Domluvy projektu | Project rules | Řekne hned, když agent použije něco, co pravidla projektu zakazují. | Says at once when the agent uses something the project rules forbid. | ramce
+stejnyvystup | J22@0.15.164 | Stejný výstup | Same output | Po zrychlení nebo přepsání agent porovná výstup se starou verzí programu. | After a speed-up or a rewrite the agent compares the output with the old version. | ramce
+obejiti | J23@0.15.164 | Oprava všude | Fixed everywhere | Najde cestu, která opravenou kontrolu obchází, i v jiném souboru. | Finds a path that goes around the fixed check, also in another file. | ramce
 - devnastroje | – | Chyby z konzole ručně | Console errors by hand | Agent si konzoli a síť přečte sám. | The agent reads the console and the network by itself. | devtools,webcheck
 - navrhy | – | Nástroj na návrhy | A design tool | Na rychlý návrh stačí místo samostatné appky, třeba Figmy. | Enough for a quick design instead of a separate app such as Figma. | platno
 - stavitel | – | Generátor webů | A website generator | Web vznikne u tebe ve složce jako obyčejné soubory. | The website is made in your folder as plain files. | studio,sitestart,webcheck

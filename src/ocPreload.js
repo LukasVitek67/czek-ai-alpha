@@ -290,6 +290,7 @@ function initActive() {
       }
     }
     try { a = await ipcRenderer.invoke('oc:active', sid); } catch {}
+    if (a && a.rev != null) window.postMessage({ czekSessions: a.rev }, location.origin);
     if (request !== latestRequest || sid !== currentSession()) return false;
     let pill = document.querySelector('[data-zdarma-active]');
     const form = formOf();

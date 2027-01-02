@@ -37,6 +37,7 @@ import { browserTools } from './browser.mjs';
 import { desktopRoot, appArg, dragNote, portNote, hintNote, startNote, BuildClock, DeskTurn } from './desktop.mjs';
 import { webaiTool } from './webai.mjs';
 import { researchTool } from './research.mjs';
+import { webSearchTool, webRead, webOn, asksFacts, FACTS_NOTE, page, fetchSchema, FETCH_DESC } from './web.mjs';
 import { photosTool, siteTool } from './photos.mjs';
 import { baseCss, guide, pickCharacter } from './sitebase.mjs';
 import { gameTool, inlineBase } from './game.mjs';
@@ -600,6 +601,12 @@ export const CzekGuard = async (ctx, options) => {
       webaiBudget = wt.budget;
     }
   }
+  // web_search: hledání pro každý model kromě místního (web.mjs)
+  let webSearch = null; const webUrl = () => opts.webUrl || process.env.CZEK_WEB_URL;
+  if (webOn() && webUrl()) {
+    const plug = await loadPluginApi().catch(() => null);
+    if (plug?.tool?.schema) { webSearch = webSearchTool(plug, { url: webUrl, log: glog }); tools.web_search = webSearch.tool; }
+  }
   // research: otázku vyřídí Ajax v počítači (research.mjs), jen když tam je
   let researchBudget = null;
   if (opts.research !== false && (process.env.CZEK_RESEARCH_URL || opts.researchUrl)) {
@@ -676,7 +683,7 @@ export const CzekGuard = async (ctx, options) => {
         if (final && output?.message) output.message.tools = { ...output.message.tools, ...Object.fromEntries([...toolNames].map((n) => [n, false])) }; // jen u téhle zprávy
         finish?.turn(input.sessionID, own || ownText);
         if (!own) loopNudge.delete(input.sessionID); // uživatel napsal sám → naši výzvu už neposílat
-        guardOf(input.sessionID, opts, ctx.directory).userTurn(own); lastAsst.delete(input.sessionID); toolvalSeen.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); researchBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
+        guardOf(input.sessionID, opts, ctx.directory).userTurn(own); lastAsst.delete(input.sessionID); toolvalSeen.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); webSearch?.userTurn(input.sessionID); researchBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
       }
       if (input?.sessionID && input.model?.providerID && input.model?.modelID) { lastModel.set(input.sessionID, { providerID: input.model.providerID, modelID: input.model.modelID, agent: input.agent }); if (lastModel.size > 200) lastModel.delete(lastModel.keys().next().value); }
       if (fresh && isLocal(input.model) && !titled.has(input.sessionID)) { // titulek by psal model na internetu → vezme se ze zprávy
@@ -734,6 +741,10 @@ export const CzekGuard = async (ctx, options) => {
             output.parts.push({ id: last.id.slice(0, -4) + 'zzzz', sessionID: input.sessionID, messageID: output.message.id, type: 'text', synthetic: true, text: `\n\n<system-reminder>\n${note}\n</system-reminder>` });
             glog('complaint', `relace ${input.sessionID}: uživatel píše, že oprava nezabrala → model má nejdřív najít proč`, { session: input.sessionID, said: said.slice(0, 200) });
           }
+        }
+        if (fresh && webSearch && !localChat(input.sessionID) && !isLocal(input.model) && !/^agent-/.test(input.model?.providerID || '') && typeof output?.parts?.at(-1)?.id === 'string' && asksFacts(said)) {
+          output.parts.push({ id: output.parts.at(-1).id.slice(0, -4) + 'zzzy', sessionID: input.sessionID, messageID: output.message.id, type: 'text', synthetic: true, text: `\n\n<system-reminder>\n${FACTS_NOTE}\n</system-reminder>` });
+          glog('web-facts', `relace ${input.sessionID}: otázka na údaj, který se mění → model má hledat`, { session: input.sessionID, said: said.slice(0, 200) });
         }
         if (said && !ownText && !said.startsWith(LOOP_PREFIX)) {
           const previous = continuing ? webTurn.get(input.sessionID) : null;
@@ -928,6 +939,7 @@ export const CzekGuard = async (ctx, options) => {
       if (input?.toolID) toolNames.add(input.toolID);
       toolDescHook(input, output);
       if (readList && input?.toolID === 'read') { output.description = READ_DESC; output.jsonSchema = READ_SCHEMA; }
+      if (webOn() && input?.toolID === 'webfetch') { output.description = FETCH_DESC; output.jsonSchema = fetchSchema(output.jsonSchema); }
       if (plans && output) output.jsonSchema = planSchema(input?.toolID, output.jsonSchema);
     },
     'tool.execute.before': (input, output) => hidden(output?.args, async (own) => {
@@ -1083,6 +1095,10 @@ export const CzekGuard = async (ctx, options) => {
           || (action === 'html' && htmlBoardsReady(result, args.widths))
           || (action === 'run' && /^node\.(create|set|update)$/.test(args.command))
           || (action === 'batch' && Array.isArray(steps) && steps.some(step => /^node\.(create|set|update)$/.test(step?.command))))) canvasDue.delete(input.sessionID);
+      }
+      if (input.tool === 'webfetch') {
+        const url = localChat(input.sessionID) ? null : webUrl(), p = await page(args || {}, output, { request: userSaid.get(input.sessionID), read: url && ((u) => webRead(url, u)) }).catch(() => null);
+        if (p) { glog('web', `relace ${input.sessionID}: stránka ${p.why}, ${p.from || ''} → ${p.output.length} znaků`, { session: input.sessionID, url: args?.url, query: args?.query, why: p.why, from: p.from, to: p.output.length }); output.output = p.output; }
       }
       const g = guardOf(input.sessionID, opts, ctx.directory);
       const short = g.shrink(input.tool, args, output.output);

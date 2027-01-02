@@ -25,7 +25,7 @@ export function researchTool(plug, ctx, o = {}) {
     description: [
       'Let Ajax, a research model on the user\'s computer, find something out for you. It searches the web, reads the pages and returns a short answer with sources; or it goes through long files of the project and returns file:line. It costs no cloud tokens and keeps long pages out of your context.',
       'Use it for: current facts (versions, prices, dates, API changes, how a library works now), comparing sources, finding something in long logs, documents or many files. Not for: what you can read yourself in one short file, opinions, writing code.',
-      'Ask one specific question with everything needed to answer it; Ajax does not see this chat. It takes one to several minutes, so ask once and well.',
+      'For one quick fact use web_search, it answers in a second. Ask one specific question with everything needed to answer it; Ajax does not see this chat. It takes one to several minutes, so ask once and well.',
     ].join('\n'),
     args: {
       question: z.string().describe('The question, complete on its own: names, versions, what exactly you need and in what form.'),

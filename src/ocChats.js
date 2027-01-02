@@ -68,6 +68,11 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
   let loadedAt = 0;
   let loadedPath = '';
   let loading = null;
+  // Číslo změn seznamu od hlavního procesu (oc:active). Dokud chodí, načítá se jen po změně, při práci po 4 s a jinak po minutě; když nechodí
+  // (VS Code bez mostu, výpadek událostí), po 4 s jako dřív. 2. 1. 2027: v klidu 830 načtení za hodinu.
+  let rev = null, revAt = 0, loadedRev = null;
+  window.addEventListener('message', (e) => { if (e.source === window && e.data && typeof e.data.czekSessions === 'number') { rev = e.data.czekSessions; revAt = Date.now(); } });
+  const due = () => { const age = Date.now() - loadedAt; if (age <= 4000) return false; return Date.now() - revAt > 10000 || rev !== loadedRev || Object.keys(busy).length > 0 || age > 60000; };
 
   const load = async () => {
     const { dir } = here();
@@ -89,7 +94,7 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
     }, 10_000);
     const isCurrent = () => loading === task && !task.controller.signal.aborted && here().dir === dir;
     const options = { signal: task.controller.signal };
-    loadedAt = Date.now();
+    loadedAt = Date.now(); loadedRev = rev;
     loadedPath = location.pathname;
     try {
       const r = await fetch('/experimental/session?roots=true&limit=200', options);
@@ -570,7 +575,7 @@ function page(T, core, initWorkspace, initQuick, initQueue, initWorktrees, initW
 
   setInterval(() => {
     tick();
-    if (location.pathname !== loadedPath || (!document.hidden && Date.now() - loadedAt > 4000)) load();
+    if (location.pathname !== loadedPath || (!document.hidden && due())) load();
   }, 500);
   load();
 }

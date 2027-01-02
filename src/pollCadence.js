@@ -20,4 +20,10 @@ function limitsCadence(hidden) {
   return { poll: !hidden, delay: LIMITS_MS };
 }
 
-module.exports = { ACTIVE_MS, IDLE_MS, HIDDEN_MS, LIMITS_MS, activeCadence, limitsCadence };
+/**
+ * Poslední volání v OmniRoute (call-logs): při práci po 3 s, v klidu jednou za minutu. 2. 1. 2027: u uživatele 1 200 dotazů za hodinu a 1 GB za
+ * 6 hodin, i když nikdo nepracoval. workAt = kdy se naposledy volal model nebo pracoval agent; po práci ještě 20 s, ať se zapíše výsledek.
+ */
+function callLogsDue(now, lastAt, workAt) { return now - lastAt >= (now - workAt < 20000 ? 3000 : 60000); }
+
+module.exports = { callLogsDue, ACTIVE_MS, IDLE_MS, HIDDEN_MS, LIMITS_MS, activeCadence, limitsCadence };

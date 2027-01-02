@@ -2,7 +2,7 @@
 // Nález sebe-auditu 23. 11.: oc:active 22 417 + oc:limits 6 426 opakovaných volání za 6 dní.
 'use strict';
 const assert = require('assert');
-const { activeCadence, limitsCadence, ACTIVE_MS, IDLE_MS, HIDDEN_MS, LIMITS_MS } = require('../src/pollCadence');
+const { callLogsDue, activeCadence, limitsCadence, ACTIVE_MS, IDLE_MS, HIDDEN_MS, LIMITS_MS } = require('../src/pollCadence');
 
 // oc:active – viditelné okno
 assert.deepStrictEqual(activeCadence(false, true), { poll: true, delay: ACTIVE_MS }, 'model volá → rychlý odpočet');
@@ -17,6 +17,9 @@ assert.deepStrictEqual(limitsCadence(true), { poll: false, delay: LIMITS_MS }, '
 // rozumné hodnoty: rychlý < pomalý < limity; limity dřív 3 s → teď 8 s
 assert.ok(ACTIVE_MS < IDLE_MS && IDLE_MS < LIMITS_MS, 'odstupňované');
 assert.strictEqual(LIMITS_MS, 8000, 'limity 8 s');
+
+// výpis volání OmniRoute: hodina klidu = 60 dotazů místo 1 200, při práci po 3 s
+{ const count = (work) => { let n = 0, last = -1e9; for (let t = 0; t < 3600e3; t += 500) if (callLogsDue(t, last, work(t))) { n++; last = t; } return n; }; assert.strictEqual(count(() => -1e9), 60); assert.strictEqual(count((t) => t), 1200); }
 
 // preloady běží v sandboxu: require jen 'electron' (25. 11.: require('./pollCadence') v ocPreload.js → preload nefungoval)
 const fs = require('fs'); const path = require('path');

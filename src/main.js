@@ -680,6 +680,7 @@ async function startRace() {
     // každé hotové volání celé do úplného záznamu (dotaz, odpověď, časy, závod)
     onCall: (rec) => { modelsUsed(); chatModels.record(rec); try { tierLog().record(rec); tierLog().pace(rec); quotaBook().step(rec); } catch { /* jen přehled */ } if (callLog) callLog.record(rec); },
     vision: (images, prompt) => visionDescribe(images, prompt),
+    web: settings.webSearch === false ? null : process.env.CZEK_WEB_FAKE ? require(process.env.CZEK_WEB_FAKE) : require('./localAi/webRead').createWeb(),
     brainstorm: settings.brainstorm === false ? null : { api: brainstormApi, web: brainWeb },
     rea: settings.rea === false ? null : reaManager(),
     browser: settings.browser === false ? null : browserControl(),
@@ -704,6 +705,7 @@ async function startRace() {
     panel.env(process.env); // soubor s původem chatů a ID počítače pro czek-guard
     process.env.CZEK_ROUTE_URL = raceUrl + '/czek/free-route/';
     process.env.CZEK_VISION_URL = raceUrl + '/czek/vision'; // nástroj look v czek-guard (proces OpenCode dědí prostředí)
+    if (settings.webSearch !== false) process.env.CZEK_WEB_URL = raceUrl + '/czek/web'; // nástroj web_search a PDF u webfetch (src/guard/web.mjs)
     if (settings.brainstorm !== false) process.env.CZEK_BRAINSTORM_URL = raceUrl + '/czek/brainstorm'; // nástroj brainstorm
     if (settings.rea !== false) process.env.CZEK_REA_URL = raceUrl + '/czek/rea'; // příkaz rea (src/rea.js)
     if (settings.browser !== false) process.env.CZEK_BROWSER_URL = raceUrl + '/czek/browser'; // nástroje browser/browser_js (src/browserMain.js)
@@ -1224,6 +1226,7 @@ function recoverOpencode(message) {
 let ocHangSince = 0;
 const blankFixes = [];
 let ocLastFix = null; // IT 32: poslední obnova okna { action: 'reload'|'restart', at } – reload po neúspěšném reloadu escaluje na restart serveru
+let sessionsRev = 0; // kolikrát se změnil seznam nebo stav chatů; okno podle toho pozná, že ho má načíst znovu (src/ocChats.js)
 let ocLastBusyEvAt = 0; // IT 61: poslední událost session.status jiná než 'idle' z /global/event (agent zrovna pracuje) – obnova nesmí zabít rozjetý fetch zprávy (IT 60 run3/4: restart v 16:53:41Z zabil message fetch, přestože události 'busy' chodily každé 2–3 s)
 const threadActivity = require('./threadActivity')(state => {
   if (ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:threads', state);
@@ -3415,13 +3418,14 @@ ipcMain.handle('oc:limits', async (e, dir, sessionId) => {
 });
 
 // Který model právě pracuje (pro štítek u výběru modelu v OpenCode a titulek okna).
+const { callLogsDue } = require('./pollCadence');
 let omniLast = null;
 let omniLastAt = 0;
 let omniFailSeen = new Set(); // id řádků se selháním, které už přepočet spustily
 let omniFailRebalanceAt = 0;
 function pollOmniLast() {
   // omni.stat = právě se zapisují skupiny: každý další dotaz by zápis brzdil (24. 12. 2026: 23 dotazů a 222 s práce navíc v jednom kole)
-  if (!omni?.ready || omni.stat || Date.now() - omniLastAt < 3000) return;
+  if (!omni?.ready || omni.stat || !callLogsDue(Date.now(), omniLastAt, raceProxy?.active().length ? Date.now() : Math.max(ocLastBusyEvAt, raceProxy?.stats.last?.at || 0))) return;
   omniLastAt = Date.now();
   omni.api('GET', '/api/usage/call-logs?limit=12').then((rows) => {
     // 499 do 30 s = dotaz zrušil klient: poražení v závodě modelů (src/race.js), uživatel přerušil – ne selhání modelu
@@ -3466,7 +3470,7 @@ function activeInfo(sid) {
     const view = chatModels.read(sid, monitor.sessions.get(sid), raceProxy?.active() || [], a);
     const setup = earlyOpened && omniInstall.running ? I18N.t('oc.setupRun', { pct: omniInstall.pct || 1 }) : '';
     const doing = localDoing && localDoing.phase !== 'idle' && (!localDoing.sid || localDoing.sid === sid) ? localDoing : null;
-    return { ...view, turnSince: turnSince.get(sid) || 0, local: doing && { ...doing, name: localAi.nameOf(doing.model), tps: localAi.speedOf(doing.model) }, ajax: ajaxDoing.get(sid) || null, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
+    return { ...view, rev: ocEvLive ? sessionsRev : null, turnSince: turnSince.get(sid) || 0, local: doing && { ...doing, name: localAi.nameOf(doing.model), tps: localAi.speedOf(doing.model) }, ajax: ajaxDoing.get(sid) || null, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
   }
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
@@ -4079,7 +4083,7 @@ const autoAllowLib = require('./autoAllow');
 const autoAllow = (base, ev) => { if (settings.ocAutoAllow === true) autoAllowLib.autoAllow(base, ev, logLine); };
 
 // Živé události OpenCode (/global/event) → živý záznam: kroky agenta, nástroje s výsledkem a chybou, stav relace.
-let ocEvAbort = null;
+let ocEvAbort = null, ocEvLive = false; // spojení s událostmi OpenCode drží
 // Konec práce, chyba nebo otázka agenta, když uživatel dělá něco jiného (src/doneNotice.js). Nahrazuje upozornění
 // OpenCode, které přišlo při každém „idle“, i když czek-guard hned pokračoval; to je v okně vypnuté (installOcPatch).
 const { DoneNotice } = require('./doneNotice');
@@ -4129,7 +4133,7 @@ function startOcEvents() {
       }
       try {
         const r = await fetch(base.replace(/\/?$/, '/') + 'global/event', { signal: cur.signal, headers: { accept: 'text/event-stream' } });
-        streamed = true;
+        streamed = ocEvLive = true; sessionsRev++;
         const dec = new TextDecoder();
         let buf = '';
         for await (const chunk of r.body) {
@@ -4142,10 +4146,11 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); planTracker.event(pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); const who = pl.properties?.sessionID; if (st?.type === 'idle') turnSince.delete(who); else if (who && st?.type && !turnSince.has(who)) turnSince.set(who, Date.now()); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); if (trace.on) trace.event(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); planTracker.event(pl); if (/^session\.(?:created|updated|deleted|status|idle|error)$/.test(pl?.type || '')) sessionsRev++; if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); const who = pl.properties?.sessionID; if (st?.type === 'idle') turnSince.delete(who); else if (who && st?.type && !turnSince.has(who)) turnSince.set(who, Date.now()); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); if (trace.on) trace.event(obj); } catch {} }
           }
         }
       } catch {}
+      ocEvLive = false;
       if (dropWatch) clearInterval(dropWatch);
       // IT 68 (focus #1 soudu IT 67): po odpojení streamu množinu nevyřízených žádostí už mazat slepě (IT 62
       // ji resetla) – run IT 67 run2: reconnect streamu 01:56:44Z množinu vyčistil, 01:57:16Z obnova

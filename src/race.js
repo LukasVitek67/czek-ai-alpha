@@ -1494,6 +1494,21 @@ function createRaceProxy(o) {
       });
       return;
     }
+    // web pro nástroje web_search a webfetch (src/guard/web.mjs): { op: 'search', query, range } → { results }, { op: 'read', url } → { url, title, text }
+    if (req.method === 'POST' && req.url.startsWith('/czek/web') && !req.url.startsWith('/czek/webai')) {
+      const ps = []; req.on('data', (c) => ps.push(c));
+      req.on('end', async () => {
+        if (!o.web) return json(res, 501, { error: 'web search is not available' });
+        const stop = new AbortController(); res.on('close', () => { if (!res.writableEnded) stop.abort(); });
+        try {
+          const b = JSON.parse(Buffer.concat(ps).toString('utf8') || '{}');
+          if (b.op === 'search' && String(b.query || '').trim()) return json(res, 200, { results: await o.web.search(String(b.query).slice(0, 400), { range: b.range, signal: stop.signal }) });
+          if (b.op === 'read' && b.url) { const p = await o.web.read(String(b.url), { signal: stop.signal }); return json(res, 200, { url: p.url, title: p.title, text: p.text.slice(0, 2e6) }); }
+          json(res, 400, { error: 'op must be search or read' });
+        } catch (e) { json(res, 502, { error: e.message }); }
+      });
+      return;
+    }
     const isChat = req.method === 'POST' && /\/chat\/completions(\?|$)/.test(req.url);
     if (!isChat) return forward(req, res, null);
     const parts = [];

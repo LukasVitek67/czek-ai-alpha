@@ -8,7 +8,7 @@ export const LOCAL = 'czek-local';
 export const isLocal = (m) => m?.providerID === LOCAL;
 
 /** Nástroje, které by chat poslaly jinému modelu. */
-export const CLOUD_TOOLS = ['task', 'web_ai', 'brainstorm', 'look', 'research'];
+export const CLOUD_TOOLS = ['task', 'web_ai', 'brainstorm', 'look', 'research', 'web_search', 'websearch'];
 /** Co malému modelu jen zabírá místo: návody (skill, 2 000 až 5 000 tokenů každý) a dotazník; zeptat se může textem. */
 const HEAVY_TOOLS = ['skill', 'question'];
 export const LEAN_BELOW = 49152;

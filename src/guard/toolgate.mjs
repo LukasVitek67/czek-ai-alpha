@@ -48,7 +48,7 @@ export function groupsFor(text, { have = null, kind = null, presetId = null, fre
 }
 /** { nástroj: false } pro všechno, co chat nepotřebuje; s dřívějším nastavením zprávy se nebije. */
 export function toolsOff(on, prev) {
-  const out = { ...(prev || {}) };
+  const out = { ...(prev || {}) }; if (process.env.CZEK_WEB_URL && process.env.CZEK_WEB !== '0' && out.websearch !== true) out.websearch = false; // u modelů OpenCode by byly dva nástroje na totéž (web.mjs)
   for (const [g, d] of Object.entries(GROUPS)) if (!on.has(g) && !on.has(d.with)) for (const n of d.tools) if (out[n] !== true) out[n] = false;
   return out;
 }

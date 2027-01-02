@@ -17,10 +17,11 @@ const ALIAS = {
   grep: { pattern: ['query', 'regex', 'search'], include: ['glob', 'include_pattern'], path: ['dir', 'directory', 'folder', 'file_path', 'filePath'] },
   glob: { pattern: ['glob', 'query'], path: ['dir', 'directory', 'folder'] },
   read_many: { files: ['paths'] },
-  webfetch: { url: ['uri', 'link'] },
+  webfetch: { url: ['uri', 'link'], query: ['prompt', 'question'] },
+  web_search: { query: ['q', 'search_query', 'search_term', 'question'] },
   apply_patch: { patchText: ['patch', 'input', 'patch_text'] },
 };
-const OPTIONAL = { read: ['offset', 'limit'], bash: ['timeout', 'workdir'], grep: ['path', 'include', 'limit'], glob: ['path', 'limit'], webfetch: ['timeout', 'format'], edit: ['replaceAll'], task: ['task_id'] };
+const OPTIONAL = { read: ['offset', 'limit'], bash: ['timeout', 'workdir'], grep: ['path', 'include', 'limit'], glob: ['path', 'limit'], webfetch: ['timeout', 'format', 'query'], web_search: ['range'], edit: ['replaceAll'], task: ['task_id'] };
 const NULLISH_STR = /^(?:undefined|null)$/i;
 
 /** Úprava bez `filePath`: soubor z tohohle chatu, který hledaný text obsahuje právě jednou, a je jediný. Jinak '' a model dostane chybu jako dřív. */

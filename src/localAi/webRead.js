@@ -1,5 +1,5 @@
 'use strict';
-// Web pro Ajaxe (research.js): hledání bez klíče přes veřejné MCP servery Exa a Parallel (stejné používá OpenCode) a čtení stránek.
+// Web pro chat (web_search, src/guard/web.mjs) a pro Ajaxe (research.js): hledání bez klíče přes veřejné MCP servery Exa a Parallel (stejné používá OpenCode) a čtení stránek.
 // Adresy vymýšlí model podle textů z webu, proto se nikdy nesáhne na tenhle počítač ani na domácí síť: adresa se ověřuje až při spojení,
 // takže nepomůže ani jméno, které ukazuje dovnitř, ani přesměrování.
 const http = require('node:http'), https = require('node:https'), dns = require('node:dns'), net = require('node:net'), zlib = require('node:zlib');
@@ -39,17 +39,7 @@ function toText(html) {
     .replace(/<h([1-6])\b[^>]*>/gi, (_m, n) => '\n\n' + '#'.repeat(Number(n)) + ' ').replace(/<li\b[^>]*>/gi, '\n- ').replace(/<\/t[dh]>/gi, ' | ').replace(/<(?:br|\/p|\/div|\/h[1-6]|\/tr|\/ul|\/ol|\/table|\/section|\/li|p|tr|dt|dd|blockquote)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, '');
   return { title, date, text: decode(s).replace(/[ \t\u00a0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/^- ?\n/gm, '').replace(/\n{3,}/g, '\n\n').trim() };
 }
-const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), STOP = new Set('the and for with from that this what when which who how are was were did does has have jaky jaka jake kdy kdo kolik ktery ktera ktere proc nebo jsou byla bylo byl pro jako jeho'.split(' '));
-const words = (q) => [...new Set(plain(q).split(/[^\p{L}\p{N}.+#-]+/u).filter((w) => w.length > 2 && !STOP.has(w)))].slice(0, 24);
-/** Z dlouhého textu začátek a odstavce, kde se mluví o tom, co se hledá. */
-function focus(text, query, max) {
-  const first = text.search(/^(?!- )[^\n]{120,}/m); if (first > 400 && first < 20000) text = text.slice(0, 120).split('\n')[0] + '\n' + text.slice(first); // seznam jazyků nebo obsah na začátku stránky
-  if (text.length <= max) return text; const q = words(query), head = Math.min(900, Math.floor(max * 0.15)), parts = []; let at = 0; for (const p of text.split(/\n(?=\n|#|- )/)) { for (let i = 0; i < p.length; i += 1200) parts.push({ at: at + i, s: p.slice(i, i + 1200) }); at += p.length + 1; }
-  if (!q.length) return text.slice(0, max) + '\n[… cut]'; const seen = new Map(); for (const w of q) seen.set(w, parts.filter((p) => plain(p.s).includes(w)).length);
-  for (const p of parts) { const t = plain(p.s); p.w = q.reduce((n, w) => n + (t.includes(w) ? 1 + Math.log((parts.length + 1) / (1 + seen.get(w))) : 0), 0) / Math.sqrt(1 + p.s.length / 600); }
-  const pick = new Set(), top = Math.max(...parts.map((p) => p.w)); let n = head; for (const p of [...parts].sort((a, b) => b.w - a.w)) { if (p.w <= top * 0.3 || n + p.s.length > max) continue; pick.add(p); n += p.s.length + 6; }
-  const out = [text.slice(0, head)]; let last = head; for (const p of parts) if (pick.has(p) && p.at + p.s.length > head) { out.push((p.at > last + 2 ? '[…]\n' : '') + p.s.trim()); last = p.at + p.s.length; } return out.join('\n') + (last < text.length ? '\n[…]' : '');
-}
+const { focus, words } = require('../guard/focus.cjs');
 
 function createWeb({ fetchFn = fetch, inner = false, exa = EXA, parallel = PARALLEL } = {}) {
   let mine = 0;

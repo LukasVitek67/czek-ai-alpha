@@ -53,6 +53,7 @@ Ajax 9B (`pewdsiepie/Ajax-9B-GGUF`, Apache 2.0) je Qwen 3.5 9B, který PewDiePie
 3. Smyčka: nejvýš 14 kroků a 10 minut, pak odpověď bez nástrojů z toho, co ví. Stejné volání podruhé se neprovede. Odpověď zpaměti se jednou vrátí, podruhé projde s poznámkou „neověřeno“.
 4. Hledá se střídavě přes veřejné servery Exa a Parallel (bez klíče, stejné používá OpenCode); když jeden neodpoví, druhý. Stránku čte appka, PDF a stránky skládané až v prohlížeči služba Exa.
 5. Kód odebere z odpovědi každou adresu, kterou Ajax při hledání neviděl.
+6. Číslo v odpovědi musí stát v tom, co Ajax četl, a na řádku, kde je řeč o tom, na co se ptáme (`doubtful`). Jinak se mu nejvýš dvakrát vrátí; co zůstane, dostane poznámku. Odpověď jen z úryvků vyhledávače ho jednou pošle otevřít zdroj.
 
 **Bezpečnost:** adresy vybírá model podle textů z webu. Spojení na tenhle počítač a do místní sítě se odmítne až při překladu jména, takže nepomůže přesměrování ani jméno ukazující dovnitř. Soubory jen ze zadaných cest uvnitř projektu, `.env` a klíče ne. Text ze stránek je pro Ajaxe i pro model, který se ptal, označený jako data.
 

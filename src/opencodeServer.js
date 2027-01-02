@@ -22,7 +22,7 @@ function findOpencode() {
     process.env.OPENCODE_BIN,
     IS_WIN && process.env.APPDATA && path.join(process.env.APPDATA, 'npm', 'node_modules', 'opencode-ai', 'bin', EXE),
     path.join(os.homedir(), '.opencode', 'bin', EXE), // oficiální instalační skript
-    ...String(process.env.PATH || '').split(path.delimiter).map((d) => d && path.join(d, EXE)),
+    ...String(process.env.PATH || '').split(path.delimiter).map((d) => { const x = d.replace(/^"|"$/g, ''); return x && path.join(x, EXE); }),
     localDir && path.join(localDir, EXE), // vlastní instalace czek-ai (jen když jiná není)
   ].filter(Boolean);
   return cands.find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || null;
@@ -36,7 +36,7 @@ function findGitBash() {
   const pf = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')];
   const cands = [
     process.env.OPENCODE_GIT_BASH_PATH,
-    ...String(process.env.PATH || '').split(path.delimiter).filter((d) => d && fs.existsSync(path.join(d, 'git.exe'))).map((d) => path.join(d, '..', 'bin', 'bash.exe')),
+    ...String(process.env.PATH || '').split(path.delimiter).map((d) => d.replace(/^"|"$/g, '')).filter((d) => d && fs.existsSync(path.join(d, 'git.exe'))).map((d) => path.join(d, '..', 'bin', 'bash.exe')),
     ...pf.filter(Boolean).map((d) => path.join(d, 'Git', 'bin', 'bash.exe')),
   ].filter(Boolean);
   if (process.env.ZDARMA_IGNORE_SYSTEM_GIT) cands.length = 0; // test: chovat se jako PC bez Gitu

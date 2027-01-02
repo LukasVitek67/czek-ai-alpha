@@ -72,5 +72,14 @@ const { createLocalStrata, KEY_ENV } = require('../src/localStrata');
   assert.equal((await reopened.operation('stop')).running, false);
   assert.equal((await reopened.operation('stop')).running, false);
   assert.ok(await reopened.provider(), 'existing and restarted chats retain the model selection');
+  // chyba bez klíče (prázdný klíč) nesmí rozbít hlášku vložením [redacted] mezi každý znak
+  const badKeyDir = await fs.mkdtemp(path.join(os.tmpdir(), 'czek-strata-err-'));
+  await fs.mkdir(path.join(badKeyDir, 'local-ai', 'strata', '0.1.100', 'python'), { recursive: true });
+  await fs.writeFile(path.join(badKeyDir, 'local-ai', 'strata', '0.1.100', 'python', 'python.exe'), '');
+  await fs.writeFile(path.join(badKeyDir, 'local-ai', 'strata', '0.1.100', 'strata.py'), '');
+  await fs.writeFile(path.join(badKeyDir, 'local-ai', 'strata', 'connection.json'), JSON.stringify({ port: 12345, key: '' }));
+  const errSvc = createLocalStrata(() => badKeyDir, { execute: async () => ({ stdout: JSON.stringify({ ok: false, error: { message: 'GPU busy' } }) }), fetchFn, installArchive, platform: 'win32', arch: 'x64' });
+  await assert.rejects(() => errSvc.operation('stop'), (e) => e.message === 'GPU busy');
+  await fs.rm(badKeyDir, { recursive: true, force: true });
   console.log('local-strata OK');
 })().catch(err => { console.error(err); process.exitCode = 1; });

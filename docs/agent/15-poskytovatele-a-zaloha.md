@@ -566,17 +566,17 @@ Stav B (rychlý start): konfigurace OpenCode je stejná jako s OmniRoute a závo
 
 - Jen `win32` x64, jinak `install` vyhodí `Strata extension currently requires Windows x64.` (`src/localStrata.js:60` «const supported = platform === 'win32'»).
 - Vydání: `strata-control-0.1.100-windows-x86_64.zip` z `github.com/Niko1221/Strata`, tag `v0.2.48`, 64 521 326 B, SHA-256 `88fe5281…424e2` (`src/localStrata.js:19` «size: 64521326,»); dřívější 0.1.85 funguje dál, dokud uživatel neklikne na Aktualizovat. `download` použije už stažený platný soubor, jinak streamuje (strop 15 min) do `.part`, za běhu ověří velikost i SHA-256 a pak přejmenuje; vadný `.part` smaže (`src/releaseUpdate.js:116` «return st.size === rel.size»).
-- Instalace do `<data>/local-ai/strata/0.1.100`: nainstalováno = existuje `python/python.exe` a `strata.py`; existující neúplná složka → `The Strata control directory is incomplete.`; rozbalení `tar.exe -xf` (120 s) do `install-*`, kontrola `--version` (30 s) obsahuje `0.1.100`, pak `rename`; pracovní složka se vždy smaže (`src/localStrata.js:97` «if (existsSync(path.join(root(), CONTROL)))»).
+- Instalace do `<data>/local-ai/strata/0.1.100`: nainstalováno = existuje `python/python.exe` a `strata.py`; existující neúplná složka → `The Strata control directory is incomplete.`; rozbalení `tar.exe -xf` (120 s) do `install-*`, kontrola `--version` (30 s) obsahuje `0.1.100`, pak `rename`; pracovní složka se vždy smaže (`src/localStrata.js:107` «if (existsSync(path.join(root(), CONTROL)))»).
 - Prostředí procesu: bez proměnných `/^(STRATA_|PYTHON|CZEK_STRATA_)/i`; `APPDATA`, `LOCALAPPDATA`, `STRATA_HOME` = `<root>/profile`, `STRATA_PROFILE_DIR`, `STRATA_RUNTIME_DIR`, `STRATA_SETTINGS_FILE`, `PYTHONNOUSERSITE=1`, `PYTHONUTF8=1`, `CZEK_STRATA_LOCAL_KEY=<klíč>`; `maxBuffer` 8 MiB (`src/localStrata.js:82` «const env = Object.fromEntries(»).
 - Volby: `family` `qwen4-35b-a3b` (sestavy `Compact`, `Balanced`, `Ultra`, `UD-Q4_K_XL`) nebo `qwen36` (`UD-Q4_K_XL`, `UD-Q6_K_XL`, `Q8_0`); `context` 4096/8192/16384/32768/65536/131072; `parallel` 1/2/4/8; `vision` off/gpu/cpu; `kv` int8/q4_0; `tune` skip/quick/thorough. Neplatná hodnota → výchozí `{qwen4-35b-a3b, Compact, 16384, 1, off, int8, skip}` (u `build` první sestava rodiny).
-- Argumenty: `launch --family --model --context --vision --parallel --kv --tune --access local --port --data-dir <root>/models --api-key-env CZEK_STRATA_LOCAL_KEY --output json` (`src/localStrata.js:111` «return ['launch', '--family', o.family,»).
+- Argumenty: `launch --family --model --context --vision --parallel --kv --tune --access local --port --data-dir <root>/models --api-key-env CZEK_STRATA_LOCAL_KEY --output json` (`src/localStrata.js:121` «return ['launch', '--family', o.family,»).
 - Odpověď je poslední řádek výstupu, který je JSON s booleovským `ok`; chyby `Strata took too long to respond.`, `Strata did not finish. Check hardware support and available storage.`, `Strata returned an unexpected response.`; klíč se v textu chyby nahradí `[redacted]`.
-- `plan`: klíč = uložený nebo 32 náhodných bajtů hex, port = uložený nebo volný; `--plan` (120 s); `blocked`, když varování odpovídá `/not offered|won't run|will not run|cannot run|not supported|may not start/i`; text `About N GB of model files[, plus the Strata engine].` nebo `Model files are already available.`; plán zůstává v paměti (`src/localStrata.js:155` «checkedPlan = { o, key, port,»).
+- `plan`: klíč = uložený nebo 32 náhodných bajtů hex, port = uložený nebo volný; `--plan` (120 s); `blocked`, když varování odpovídá `/not offered|won't run|will not run|cannot run|not supported|may not start/i`; text `About N GB of model files[, plus the Strata engine].` nebo `Model files are already available.`; plán zůstává v paměti (`src/localStrata.js:166` «checkedPlan = { o, key, port,»).
 - `start`: bez shodného plánu `Check hardware and download size first.`; blokovaný plán vyhodí varování; běžící model se stejnými volbami se vrátí, s jinými `Stop the running model before changing its settings.`; před spuštěním uloží `{port, key}`; `--save-preset "Czek AI" --yes --no-tui` (6 h); 20 pokusů po 500 ms na `/v1/models`, jinak `Strata started but did not expose a model on its local endpoint.`; uloží `{port, key, id, options}` do `connection.json` (mode `0o600`, přes `.tmp`).
 - `stop`: bez portu nic; `launch --status` (30 s), bez `running` nic; `launch --stop` (45 s); pokud model stále odpovídá, `Strata is still running.`.
 - `modelAt`: port 1024–65535, klíč `/^[a-f0-9]{64}$/`, `GET /v1/models` s `Bearer`, 2000 ms, `data[0].id` o 1–160 znacích.
 - `operation(op)`: `status`, `install`, `plan`, `start`, `stop`; současná druhá operace → `A Strata operation is already in progress.`; neznámá → `Unknown Strata operation.`.
-- `provider()` vrátí blok jen s instalací, `options`, `id`, platným klíčem a portem: `name: 'Local AI'`, `baseURL http://127.0.0.1:<port>/v1`, `apiKey {env:CZEK_STRATA_LOCAL_KEY}`, `timeout` 15 min, model `Qwen 3.6|4 35B · Strata`, `tool_call: true`, `attachment` a obraz podle `vision`, `limit.output = min(8192, floor(context/4))` (`src/localStrata.js:211` «limit: { context: value.options.context, output»). Proměnnou s klíčem nastavuje `syncOpencodeConfig`; blok jde do OpenCode přímo, ne přes proxy (`src/main.js:1714` «const localProvider = local?.config;»).
+- `provider()` vrátí blok jen s instalací, `options`, `id`, platným klíčem a portem: `name: 'Local AI'`, `baseURL http://127.0.0.1:<port>/v1`, `apiKey {env:CZEK_STRATA_LOCAL_KEY}`, `timeout` 15 min, model `Qwen 3.6|4 35B · Strata`, `tool_call: true`, `attachment` a obraz podle `vision`, `limit.output = min(8192, floor(context/4))` (`src/localStrata.js:222` «limit: { context: value.options.context, output»). Proměnnou s klíčem nastavuje `syncOpencodeConfig`; blok jde do OpenCode přímo, ne přes proxy (`src/main.js:1714` «const localProvider = local?.config;»).
 
 ### 6.4 Lokální Qwen v nastavení (`src/localQwen.js`, `src/localQwenPresets.js`)
 
@@ -772,15 +772,15 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | práh velké DB | 300 MiB | bajty | upozornění | `src/diagnostics.js:259` «300 * 1024 * 1024» |
 | `CONTROL` Strata | 0.1.100 | verze | kontrola `--version` | `src/localStrata.js:15` «const CONTROL = '0.1.100'» |
 | výchozí kontext Strata | 16 384 | tokeny | `DEFAULTS` | `src/localStrata.js:28` «const DEFAULTS = { family: 'qwen4-35b-a3b'» |
-| čekání na model Strata | 20 × 500 | pokusy × ms | po startu | `src/localStrata.js:173` «attempt < 20 && !id; attempt++» |
-| perioda čekání Strata | 500 | ms | `setTimeout` | `src/localStrata.js:175` «if (!id) await new Promise(resolve => setTimeout(resolve, 50» |
-| timeout tar Strata | 120 000 | ms | rozbalení | `src/localStrata.js:103` «await execute('tar.exe', ['-xf', archive, '-C', stage], { wi» |
-| timeout plánu Strata | 120 000 | ms | `--plan` | `src/localStrata.js:150` «'--plan'], key, 120000)» |
-| timeout startu Strata | 6 × 3 600 000 | ms | `--save-preset` | `src/localStrata.js:171` «p.key, 6 * 3600000);» |
-| timeout stopu Strata | 45 000 | ms | `--stop` | `src/localStrata.js:188` «current.key, 45000);» |
-| timeout kontroly modelu Strata | 2 000 | ms | `modelAt` | `src/localStrata.js:136` «signal: AbortSignal.timeout(2000),» |
-| timeout OpenCode k Strata | 15 min | ms | `timeout` v konfiguraci | `src/localStrata.js:207` «timeout: 15 * 60000» |
-| strop výstupu Strata | min(8 192, kontext/4) | tokeny | v konfiguraci | `src/localStrata.js:211` «Math.min(8192, Math.floor(value.options.context / 4))» |
+| čekání na model Strata | 20 × 500 | pokusy × ms | po startu | `src/localStrata.js:184` «attempt < 20 && !id; attempt++» |
+| perioda čekání Strata | 500 | ms | `setTimeout` | `src/localStrata.js:186` «if (!id) await new Promise(resolve => setTimeout(resolve, 50» |
+| timeout tar Strata | 120 000 | ms | rozbalení | `src/localStrata.js:113` «await execute('tar.exe', ['-xf', archive, '-C', stage], { wi» |
+| timeout plánu Strata | 120 000 | ms | `--plan` | `src/localStrata.js:161` «'--plan'], key, 120000)» |
+| timeout startu Strata | 6 × 3 600 000 | ms | `--save-preset` | `src/localStrata.js:182` «p.key, 6 * 3600000);» |
+| timeout stopu Strata | 45 000 | ms | `--stop` | `src/localStrata.js:199` «current.key, 45000);» |
+| timeout kontroly modelu Strata | 2 000 | ms | `modelAt` | `src/localStrata.js:147` «signal: AbortSignal.timeout(2000),» |
+| timeout OpenCode k Strata | 15 min | ms | `timeout` v konfiguraci | `src/localStrata.js:218` «timeout: 15 * 60000» |
+| strop výstupu Strata | min(8 192, kontext/4) | tokeny | v konfiguraci | `src/localStrata.js:222` «Math.min(8192, Math.floor(value.options.context / 4))» |
 | `MAX_CATALOG_BYTES` | 524 288 | bajty | katalog Qwen | `src/localQwen.js:5` «const MAX_CATALOG_BYTES = 512 * 1024;» |
 | `MAX_CONTEXT_BYTES` | 16 384 | bajty | kontext Qwen | `src/localQwen.js:6` «const MAX_CONTEXT_BYTES = 16 * 1024;» |
 | `MAX_CONTEXT_PAIRS` | 3 | dvojice | historie Qwen | `src/localQwen.js:7` «const MAX_CONTEXT_PAIRS = 3;» |

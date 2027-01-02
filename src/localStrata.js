@@ -91,6 +91,16 @@ function createLocalStrata(data, { fetchFn = fetch, execute = run, installArchiv
     return execute(python(dir), [entry(dir), ...args], { cwd: dir, env, windowsHide: true, timeout, maxBuffer: 8 * 1024 * 1024 });
   }
 
+  async function renameSafe(from, to) {
+    for (let wait = 100, end = Date.now() + 10000; ; ) {
+      try { await fs.rename(from, to); return; } catch (e) {
+        if (!/^(EPERM|EACCES|EBUSY)$/.test(e.code) || Date.now() + wait > end) throw e;
+        await new Promise((r) => setTimeout(r, wait));
+        wait = Math.min(wait * 1.5, 1000);
+      }
+    }
+  }
+
   async function install() {
     if (!supported) throw new Error('Strata extension currently requires Windows x64.');
     if (installed() && active() === CONTROL) return;
@@ -103,7 +113,7 @@ function createLocalStrata(data, { fetchFn = fetch, execute = run, installArchiv
       await execute('tar.exe', ['-xf', archive, '-C', stage], { windowsHide: true, timeout: 120000 });
       const { stdout } = await runStrata(stage, ['--version'], null, 30000);
       if (!stdout.includes(CONTROL)) throw new Error('The installed Strata control version does not match.');
-      await fs.rename(stage, path.join(root(), CONTROL));
+      await renameSafe(stage, path.join(root(), CONTROL));
     } finally { await fs.rm(stage, { recursive: true, force: true }).catch(() => {}); }
   }
 
@@ -125,7 +135,8 @@ function createLocalStrata(data, { fetchFn = fetch, execute = run, installArchiv
     const result = String(output).split(/\r?\n/).reverse().map(line => {
       try { return JSON.parse(line); } catch { return null; }
     }).find(item => item && typeof item.ok === 'boolean');
-    if (!result?.ok) throw new Error(String(result?.error?.message || 'Strata returned an unexpected response.').replaceAll(key, '[redacted]'));
+    const msg = String(result?.error?.message || 'Strata returned an unexpected response.');
+    if (!result?.ok) throw new Error(key ? msg.replaceAll(key, '[redacted]') : msg);
     return result;
   }
 

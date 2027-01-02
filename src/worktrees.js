@@ -15,14 +15,18 @@ const normalize = dir => windows ? path.resolve(dir).toLowerCase() : path.resolv
 const ref = value => typeof value === 'string' && value.length <= 160 && /^[\p{L}\p{N}_][\p{L}\p{N}._/-]*$/u.test(value) &&
   !value.includes('..') && !value.includes('//') && !/\/\.|\.lock(?:\/|$)|[./]$/i.test(value);
 
+let cachedBin = '';
 function binary() {
+  if (cachedBin && fs.existsSync(cachedBin)) return cachedBin;
   const bash = findGitBash();
   const candidates = bash ? [path.resolve(bash, '../../cmd/git.exe'), path.resolve(bash, '../git.exe')] : [];
-  for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
+  for (const raw of String(process.env.PATH || '').split(path.delimiter)) {
+    const dir = raw.replace(/^"|"$/g, '');
     if (path.isAbsolute(dir)) candidates.push(path.join(dir, windows ? 'git.exe' : 'git'));
   }
   const bin = candidates.find(file => { try { return fs.statSync(file).isFile(); } catch { return false; } });
   if (!bin) throw new Error('git');
+  cachedBin = bin;
   return bin;
 }
 async function git(dir, args, write = false, options = {}) {

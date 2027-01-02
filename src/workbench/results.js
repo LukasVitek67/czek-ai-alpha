@@ -63,7 +63,7 @@ async function snapshot(dir, job, rel) {
     // A skip-worktree bit, a custom filter, or a more recent commit may conceal edits.
     if (base.replaceAll('\r\n', '\n') !== prior.text.replaceAll('\r\n', '\n')) kind = 'conflict';
   }
-  const text = !blob && source ? '+++ ' + rel + '\n+' + source.text.replaceAll('\n', '\n+') :
+  const text = !blob && source ? '+++ ' + rel + '\n+' + source.text.replace(/\r?\n/g, '\n+') :
     await git(job.dir, ['diff', ...flags, job.base, '--', rel]);
   const more = text.length > limit;
   if (!text || text.includes('\0') || /^(?:Binary files |old mode |new mode |GIT binary patch)/m.test(text)) throw new Error('binary');

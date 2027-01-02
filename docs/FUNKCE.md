@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.168, 2027-01-02 15:36.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.168, 2027-01-02 15:38.
 
 **265 funkcí:** ok 202, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -52,7 +52,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B21 | Prázdné okno se samo obnoví | ok | 8/8 testů | 2027-01-02 12:01 |
 | B22 | Hlídání, že chat má modely | ok | 4/4 testů | 2027-01-02 12:01 |
 | B23 | Úpravy webového rozhraní OpenCode a proudy událostí | ok | 4/4 testů | 2027-01-02 12:01 |
-| B24 | Čeština a angličtina | ok | 2/2 testů | 2027-01-02 12:51 |
+| B24 | Čeština a angličtina | ok | 2/2 testů | 2027-01-02 15:36 |
 | B25 | Nabídka appky, zvětšení, celá obrazovka | ok | 1/1 testů | 2027-01-02 05:34 |
 | B26 | Vrácení a obnovení změn | ok | 3/3 testů | 2027-01-02 13:05 |
 | B27 | Webové studio: zadání webu a šablony | ok | 4/4 testů | 2027-01-02 12:01 |
@@ -85,8 +85,8 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | C4 | Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu) | ok | 3/3 testů | 2027-01-02 12:01 |
 | C5 | Stránka Předplatné: instalace oficiálním instalátorem, přihlášení i kódem, aktualizace, odhlášení (Claude, ChatGPT, Gemini) | ok | 1/1 testů | 2027-01-01 08:07 |
 | C6 | Původní program v terminálu okna se stejnou konverzací a skutečné Claude artifacts na claude.ai (i 3D Builds) z přání v chatu | ok | 1/1 testů | 2027-01-01 08:07 |
-| C7 | Nápověda s obrázky a číslovanými kroky (F1): přehled, hledání, skok na místo v appce; obrázky fotí tools/help-shots.js | ok | 2/2 testů | 2027-01-02 12:51 |
-| C8 | Help chat: levný model odpoví podle podrobné verze nápovědy, ukáže fotku a odkaz; bez modelu poradí sám | ok | 2/2 testů | 2027-01-02 12:51 |
+| C7 | Nápověda s obrázky a číslovanými kroky (F1): přehled, hledání, skok na místo v appce; obrázky fotí tools/help-shots.js | ok | 2/2 testů | 2027-01-02 15:36 |
+| C8 | Help chat: levný model odpoví podle podrobné verze nápovědy, ukáže fotku a odkaz; bez modelu poradí sám | ok | 2/2 testů | 2027-01-02 15:36 |
 | C9 | Nastavení appky krok za krokem a připomínka v chatu, dokud není hotové | ok | 2/2 testů | 2027-01-02 12:01 |
 | C10 | Kniha limitů: kolik komu dnes zbývá, dochází-li limit, nová práce jde jinam | ok | 1/1 testů | 2027-01-02 12:00 |
 | C11 | Přehled využití (dnes, po limitu) | ok | 4/4 testů | 2027-01-02 12:54 |
@@ -223,10 +223,10 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | H22 | Shrnutí dlouhého chatu bez modelu | ok | 3/3 testů | 2027-01-02 12:02 |
 | H23 | Vidění: obrázek popíše model, který ho umí | ok | 4/4 testů | 2027-01-02 12:02 |
 | H24 | Lokální AI: výběr modelu podle počítače, stažení, motor, brána, Ollama a LM Studio | ok | 2/2 testů | 2027-01-02 15:06 |
-| H25 | Místní chat: nic neodchází ven, stručné pokyny pro malý model | ok | 2/2 testů | 2027-01-02 13:58 |
+| H25 | Místní chat: nic neodchází ven, stručné pokyny pro malý model | ok | 2/2 testů | 2027-01-02 15:36 |
 | H26 | Strata: místní model s nástroji | ok | 2/2 testů | 2027-01-02 12:02 |
 | H27 | Místní Qwen: ověření hardwaru a zkouška | ok | 1/1 testů | 2027-01-02 12:07 |
-| H28 | Ajax: výzkum pro ostatní modely | ok | 3/3 testů | 2027-01-02 15:06 |
+| H28 | Ajax: výzkum pro ostatní modely | ok | 3/3 testů | 2027-01-02 15:38 |
 
 ## I. Nástroje agenta
 

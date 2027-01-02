@@ -8,6 +8,7 @@ const GB = 1024 ** 3;
  * active = kolik GB se čte na jedno slovo (u modelu s experty jen jejich část) → odhad rychlosti
  * kv     = MB paměti na 1 000 tokenů kontextu, max = nejdelší kontext, který nabízíme
  * weak   = na opravu projektu nestačí, hodí se na otázky; nedoporučuje se nikdy
+ * helper = pomocník: dělá výzkum pro ostatní modely, pro chat se nedoporučí
  * main   = kolik GB musí být v paměti (Qwen4 má navíc tabulku 11 GB, ze které se čte po řádcích rovnou z disku); bez údaje celý soubor
  * moe    = GB volné RAM pro experty, když se model nevejde na kartu a ta si bere jen ty, co zrovna potřebuje
  */
@@ -15,6 +16,8 @@ const MODELS = [
   { id: 'qwen4-35b', name: 'Qwen4 35B', rank: 5, active: 2.6, kv: 32, max: 262144, main: 19.1, moe: 23, mtp: 2, temp: { temp: 1, 'top-p': 0.95, 'top-k': 20, 'min-p': 0 } },
   { id: 'minicpm5-15b', name: 'MiniCPM5 15B', rank: 2.5, active: 1.8, kv: 40, max: 131072, moe: 9, temp: { temp: 0.7, 'top-p': 0.95, 'min-p': 0 } },
   { id: 'ornith-9b', name: 'Ornith 1.5 9B', rank: 3, active: 5.8, kv: 32, max: 131072, temp: { temp: 0.6, 'top-p': 0.95, 'top-k': 20, 'min-p': 0 } },
+  // výzkumník pro ostatní modely (research.js): do chatu jde vybrat taky, ale nedoporučí se, na práci v souborech trénovaný není
+  { id: 'ajax-9b', name: 'Ajax 9B', rank: 2, helper: true, active: 5.8, kv: 32, max: 131072, mtp: 3, temp: { temp: 1, 'top-p': 0.95 } },
   { id: 'qwen3.5-4b', name: 'Qwen3.5 4B', rank: 1, weak: true, active: 2.8, kv: 24, max: 131072, mtp: 3, temp: { temp: 0.6, 'top-p': 0.95, 'top-k': 20, 'min-p': 0 } },
 ];
 const CONTEXTS = [16384, 32768, 65536, 131072, 262144];
@@ -54,7 +57,7 @@ function fit(m, hw, { have = false, device = 'auto' } = {}) {
 function plan(hw, { have = () => false, device } = {}) {
   const rows = list().map((m) => ({ ...m, fit: fit(m, hw, { have: have(m.id), device }) }));
   // schopnost rozhoduje, rychlost jen mezi podobně dobrými: na grafice v procesoru je MiniCPM5 asi 3× rychlejší než Ornith a úkol zvládl stejně
-  const score = (r) => r.rank + Math.min(2, r.fit.speed / 15), pick = rows.filter((r) => r.fit.ok && !r.weak).sort((a, b) => score(b) - score(a))[0] || null;
+  const score = (r) => r.rank + Math.min(2, r.fit.speed / 15), pick = rows.filter((r) => r.fit.ok && !r.weak && !r.helper).sort((a, b) => score(b) - score(a))[0] || null;
   return { rows: rows.sort((a, b) => (b.id === pick?.id) - (a.id === pick?.id) || b.fit.ok - a.fit.ok || b.rank - a.rank), pick: pick?.id || null };
 }
 
@@ -69,7 +72,7 @@ function engineFor(hw, device = 'auto') {
 
 /** Parametry llama-server. dirs = { model, cache }, o = { context, think, device, idle } */
 function serverArgs(m, hw, o, dirs, port) {
-  const f = o.fit || fit(m, hw, { have: true, device: o.device }), a = ['-m', dirs.model, '--alias', m.id, '--host', '127.0.0.1', '--port', String(port), '--no-ui', '--cors-origins', 'localhost', '--parallel', '1', '-c', String(o.context || f.context)];
+  const f = o.fit || fit(m, hw, { have: true, device: o.device }), a = ['-m', dirs.model, ...(dirs.adapter ? ['--lora', dirs.adapter] : []), '--alias', m.id, '--host', '127.0.0.1', '--port', String(port), '--no-ui', '--cors-origins', 'localhost', '--parallel', '1', '-c', String(o.context || f.context)];
   // zpracovaný začátek chatu (pokyny a nástroje) zůstane v RAM a po uspání nebo restartu se načte z disku
   a.push('--cache-ram', String(hw.ramGb >= 30 ? 4096 : hw.ramGb >= 15 ? 1536 : 512));
   if (dirs.cache) a.push('--cache-disk', dirs.cache, '--cache-disk-max-size', '6144');

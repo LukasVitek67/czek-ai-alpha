@@ -1,0 +1,37 @@
+# Skutečný Ajax (src/localAi/research.js) na čistém Linuxu bez grafiky: odpoví na otázky s ověřitelnou odpovědí. Spouští se ručně nebo pushem do větve ci/ajax. Bez klíčů.
+name: ajax
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ci/ajax']
+permissions: { contents: read }
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { model: ajax-9b, think: full, ktere: 'node-lts,rfc' }
+          - { model: ajax-9b, think: full, ktere: 'sqlite,liberec' }
+          - { model: ajax-9b, think: full, ktere: 'electron,ajax' }
+          - { model: ajax-9b, think: full, ktere: 'python,vymysl' }
+          - { model: ajax-9b, think: full, ktere: 'soubory' }
+          - { model: ajax-9b, think: 'off', ktere: 'node-lts,rfc,sqlite' }
+          - { model: ajax-9b, think: 'off', ktere: 'liberec,electron,ajax' }
+          - { model: ajax-9b, think: 'off', ktere: 'python,vymysl,log-soubor' }
+          - { model: ornith-9b, think: full, ktere: 'node-lts,rfc' }
+          - { model: ornith-9b, think: full, ktere: 'sqlite,liberec' }
+          - { model: ornith-9b, think: full, ktere: 'electron,ajax' }
+          - { model: ornith-9b, think: full, ktere: 'python,vymysl' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libvulkan1 || true
+      - run: node test/ajax-live.js out "${{ matrix.model }}"
+        env: { KTERE: "${{ matrix.ktere }}", THINK: "${{ matrix.think }}", MIN: '60' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "ajax-${{ strategy.job-index }}", path: out, if-no-files-found: ignore }

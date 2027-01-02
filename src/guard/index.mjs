@@ -36,6 +36,7 @@ import { cloneSiteTool } from './clonesite.mjs';
 import { browserTools } from './browser.mjs';
 import { desktopRoot, appArg, dragNote, portNote, hintNote, startNote, BuildClock, DeskTurn } from './desktop.mjs';
 import { webaiTool } from './webai.mjs';
+import { researchTool } from './research.mjs';
 import { photosTool, siteTool } from './photos.mjs';
 import { baseCss, guide, pickCharacter } from './sitebase.mjs';
 import { gameTool, inlineBase } from './game.mjs';
@@ -599,6 +600,12 @@ export const CzekGuard = async (ctx, options) => {
       webaiBudget = wt.budget;
     }
   }
+  // research: otázku vyřídí Ajax v počítači (research.mjs), jen když tam je
+  let researchBudget = null;
+  if (opts.research !== false && (process.env.CZEK_RESEARCH_URL || opts.researchUrl)) {
+    const plug = await loadPluginApi().catch(() => null);
+    if (plug?.tool?.schema) { const rt = researchTool(plug, ctx, { log: glog, url: () => opts.researchUrl || process.env.CZEK_RESEARCH_URL, ...(opts.researchKey ? { key: () => opts.researchKey } : {}) }); tools.research = rt.tool; researchBudget = rt.budget; }
+  }
   // Code Mode: MCP servery z codemode.json (czek-ai je tam přesune z konfigurace OpenCode) jako mcp_search + mcp_execute
   // místo desítek samostatných nástrojů; codemode:false vypne, opts.codemodeFile = jiný soubor (testy)
   if (opts.codemode !== false) {
@@ -669,7 +676,7 @@ export const CzekGuard = async (ctx, options) => {
         if (final && output?.message) output.message.tools = { ...output.message.tools, ...Object.fromEntries([...toolNames].map((n) => [n, false])) }; // jen u téhle zprávy
         finish?.turn(input.sessionID, own || ownText);
         if (!own) loopNudge.delete(input.sessionID); // uživatel napsal sám → naši výzvu už neposílat
-        guardOf(input.sessionID, opts, ctx.directory).userTurn(own); lastAsst.delete(input.sessionID); toolvalSeen.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
+        guardOf(input.sessionID, opts, ctx.directory).userTurn(own); lastAsst.delete(input.sessionID); toolvalSeen.delete(input.sessionID); broken.clear(input.sessionID); browserBudget?.userTurn(input.sessionID); researchBudget?.userTurn(input.sessionID); webaiBudget?.userTurn(input.sessionID);
       }
       if (input?.sessionID && input.model?.providerID && input.model?.modelID) { lastModel.set(input.sessionID, { providerID: input.model.providerID, modelID: input.model.modelID, agent: input.agent }); if (lastModel.size > 200) lastModel.delete(lastModel.keys().next().value); }
       if (fresh && isLocal(input.model) && !titled.has(input.sessionID)) { // titulek by psal model na internetu → vezme se ze zprávy

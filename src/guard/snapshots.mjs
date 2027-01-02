@@ -21,7 +21,7 @@ const CORE = ['-c', 'core.longpaths=true', '-c', 'core.symlinks=true'];
 const CFG = ['-c', 'core.autocrlf=false', ...CORE];
 const QUOTE = [...CFG, '-c', 'core.quotepath=false'];
 // nástroje, které projekt nemění: nečekají na snímek a nemusí se po nich nic zjišťovat (co přesto vznikne, najde další zápis)
-const READS = new Set(['read', 'read_many', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'codesearch', 'skill', 'todowrite', 'todoread', 'question', 'look', 'browser',
+const READS = new Set(['read', 'read_many', 'grep', 'glob', 'list', 'webfetch', 'websearch', 'research', 'codesearch', 'skill', 'todowrite', 'todoread', 'question', 'look', 'browser',
   'browser_js', 'css_find', 'css_inspect', 'css_conditions', 'web_ai', 'brainstorm', 'compress', 'lsp', 'invalid', 'mcp_search', 'list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource']);
 export const mayWrite = (tool) => !!tool && !READS.has(tool);
 

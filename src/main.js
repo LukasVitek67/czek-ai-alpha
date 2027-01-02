@@ -1711,6 +1711,8 @@ async function syncOpencodeConfigNow(so = {}) {
   const local = await localAi.provider().catch((e) => { logLine('[lokální AI]', e.message); return null; });
   if (local) process.env[localKeyEnv] = local.key;
   else delete process.env[localKeyEnv];
+  // Ajax dělá výzkum pro ostatní modely (src/localAi/research.js): nástroj research dostane agent, jen když Ajax v počítači je
+  const ajax = local && localAi.researchUrl(); if (ajax) process.env.CZEK_RESEARCH_URL = ajax; else delete process.env.CZEK_RESEARCH_URL;
   const localProvider = local?.config;
   await agents.listen().catch((e) => logLine('[programy] server nenaběhl:', e.message));
   const connectedProviders = { ...chatProviders.configure(settings), ...agents.configure() };

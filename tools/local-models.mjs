@@ -10,6 +10,7 @@ const MODELS = {
   'ornith-9b': ['ornith-ai/Ornith-1.5-9B-GGUF', /Q4_K_M\.gguf$/i],
   'minicpm5-15b': ['openbmb/MiniCPM5-15B-A2.5B-GGUF', /Q4_K_M\.gguf$/i],
   'gpt-oss-20b': ['ggml-org/gpt-oss-20b-GGUF', /^gpt-oss-20b-MXFP4\.gguf$/],
+  'ajax-9b': ['pewdsiepie/Ajax-9B-GGUF', /^ajax-(?:base-Q4_K_M|adapter-f32)\.gguf$/], // výzkumník pro ostatní modely; doplněk (adaptér) je povinný
   'qwen4-35b': ['unsloth/Qwen4-35B-A3B-GGUF', /^UD-IQ4_XS\/.*\.gguf$/],
 };
 const ENGINE = { vulkan: /-bin-win-vulkan-x64\.zip$/, cuda: /^llama-.*-bin-win-cuda-13\.\d-x64\.zip$/, 'cuda-dll': /^cudart-llama-bin-win-cuda-13\.\d-x64\.zip$/, 'vulkan-arm64': /-bin-win-vulkan-arm64\.zip$/, 'linux-vulkan': /-bin-ubuntu-vulkan-x64\.tar\.gz$/ };
@@ -20,7 +21,7 @@ for (const [k, re] of Object.entries(ENGINE)) { const a = rel.assets.find((x) =>
 const models = {};
 for (const [id, [repo, re]] of Object.entries(MODELS)) {
   const info = await get(`https://huggingface.co/api/models/${repo}`), rows = (await get(`https://huggingface.co/api/models/${repo}/tree/${info.sha}?recursive=true`)).filter((f) => re.test(f.path) && !/mmproj|mtp-|dflash/i.test(f.path));
-  models[id] = { repo, rev: info.sha, license: info.cardData?.license || null, files: rows.map((f) => ({ path: f.path, size: f.size, sha256: f.lfs?.oid })) };
+  models[id] = { repo, rev: info.sha, license: info.cardData?.license || null, files: rows.sort((a, b) => /adapter/.test(a.path) - /adapter/.test(b.path)).map((f) => ({ path: f.path, size: f.size, sha256: f.lfs?.oid })) };
   console.log(id, repo, models[id].license, rows.map((f) => `${f.path} ${(f.size / 1e9).toFixed(2)} GB`).join(', '));
 }
 for (const [k, f] of Object.entries(engine.files)) console.log(k, f.name, Math.round(f.size / 1e6), 'MB');

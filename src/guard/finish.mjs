@@ -12,7 +12,7 @@ const FINISH_TOOL = /^(?:finish(?:ed)?|done|complete(?:d|_task)?|task_(?:complet
 const QUOTED = String.raw`(?:"[^"$\x60]*"|'[^']*'|[^\s|&;<>$\x60"']+)`;
 const ECHO = new RegExp(String.raw`^\s*(?:cd\s+${QUOTED}\s*(?:&&|;)\s*)?(?:(?:echo|printf)(?:\s+${QUOTED})+\s*(?:&&|;|\n|$)\s*)+$`);
 const LOOK = /^\s*(?:cd\s+(?:"[^"]*"|\S+)\s*(?:&&|;)\s*)?(?:cat|head|tail|less|ls|dir|pwd|grep|rg|find|sed\s+-n|wc|awk|stat|file|which|git\s+(?:status|diff|log|show|branch))\b/;
-const READS = /^(?:read|read_many|grep|glob|skill|look|webfetch|websearch|css_find|css_inspect|question|todowrite|invalid)$/;
+const READS = /^(?:read|read_many|grep|glob|skill|look|webfetch|websearch|research|css_find|css_inspect|question|todowrite|invalid)$/;
 
 export const echoOnly = (command) => ECHO.test(String(command || '')) && !/\bprintf\b[^;&]*%/.test(command); // printf s formátem není ohlášení konce
 export const finishTool = (name) => FINISH_TOOL.test(String(name || ''));

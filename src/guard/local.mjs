@@ -8,7 +8,7 @@ export const LOCAL = 'czek-local';
 export const isLocal = (m) => m?.providerID === LOCAL;
 
 /** Nástroje, které by chat poslaly jinému modelu. */
-export const CLOUD_TOOLS = ['task', 'web_ai', 'brainstorm', 'look'];
+export const CLOUD_TOOLS = ['task', 'web_ai', 'brainstorm', 'look', 'research'];
 /** Co malému modelu jen zabírá místo: návody (skill, 2 000 až 5 000 tokenů každý) a dotazník; zeptat se může textem. */
 const HEAVY_TOOLS = ['skill', 'question'];
 export const LEAN_BELOW = 49152;
@@ -22,7 +22,7 @@ export function localTools(tools, lean, groups = null) {
   return { ...(tools || {}), ...Object.fromEntries(off.map((n) => [n, false])) };
 }
 
-export const CLOUD_BLOCK = 'This chat runs on a model on this computer and nothing from it may leave the machine; this tool would send it to another AI model. Go on with the other tools.';
+export const CLOUD_BLOCK = 'This chat runs on a model on this computer and nothing from it may leave the machine; this tool would send it out. Go on with the other tools.';
 
 /** Stručná náhrada za pokyny appky (zdarma-agent, coaching, czek-method, caveman: ~11 000 znaků). */
 const RULES = `# How you work

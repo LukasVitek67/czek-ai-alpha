@@ -19,15 +19,24 @@ function createGateway(o) {
     if (stream && res.headersSent) { res.write(`data: ${JSON.stringify({ error })}\n\n`); return res.end(); }
     send(res, code, { error });
   };
+  /** Otázka pro Ajaxe (nástroj research): řádky JSON, průběh a na konci výsledek. */
+  async function research(body, res, signal) {
+    if (typeof body?.question !== 'string' || !body.question.trim()) return send(res, 400, { error: { message: 'question missing' } });
+    const list = (x) => (Array.isArray(x) ? x.filter((v) => typeof v === 'string' && v.trim()).slice(0, 20) : []), put = (v) => { if (!res.writableEnded) res.write(JSON.stringify(v) + '\n'); };
+    res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-cache' }); put({ wait: 1 }); const beat = setInterval(() => put({ wait: 1 }), o.beatMs || 10000);
+    try { put({ done: await o.research({ question: body.question.slice(0, 4000), files: list(body.files), urls: list(body.urls), dir: String(body.dir || '') }, { signal, onStep: (x) => put({ step: x }) }) }); } catch (e) { if (!signal.aborted) put({ error: e.message }); } finally { clearInterval(beat); if (!res.writableEnded) res.end(); }
+  }
   const server = http.createServer(async (req, res) => {
     res.setHeader('connection', 'close'); // žádné znovupoužití: server by je mohl zavřít zrovna, když po nich jde další dotaz
     if (!same(req.headers.authorization, 'Bearer ' + o.key())) return send(res, 401, { error: { message: 'wrong key' } });
     const url = new URL(req.url, 'http://x');
     if (req.method === 'GET' && url.pathname === '/v1/models') return send(res, 200, { object: 'list', data: o.models() });
-    if (req.method !== 'POST' || url.pathname !== '/v1/chat/completions') return send(res, 404, { error: { message: 'not found' } });
+    const forAjax = url.pathname === '/czek/research' && !!o.research;
+    if (req.method !== 'POST' || (url.pathname !== '/v1/chat/completions' && !forAjax)) return send(res, 404, { error: { message: 'not found' } });
     const chunks = []; let size = 0, body;
     try { for await (const c of req) { size += c.length; if (size > LIMIT) return oops(res, false, 'request too large', 413); chunks.push(c); } body = JSON.parse(Buffer.concat(chunks)); } catch { return oops(res, false, 'invalid request', 400); }
     const gone = new AbortController(); res.on('close', () => { if (!res.writableFinished) gone.abort(new Error('client closed')); });
+    if (forAjax) return research(body, res, gone.signal);
     const stream = body.stream === true, asked = body.model, sid = /^[\w-]{4,80}$/.test(req.headers['x-czek-session'] || '') ? req.headers['x-czek-session'] : null, since = Date.now(), act = (phase, more) => o.onActivity?.({ model: asked, phase, sid, since, ...more }); let beat = null;
     // hlavičky hned: OpenCode jinak čekání na načtení modelu bere jako mrtvý server
     if (stream) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); res.write(': czek-ai\n\n'); beat = setInterval(() => { if (!res.writableEnded) res.write(': wait\n\n'); }, o.beatMs || 10000); }

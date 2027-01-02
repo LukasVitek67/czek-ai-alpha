@@ -2601,7 +2601,7 @@ function activityKind(row) {
   if (shell || /^(?:bash|shell|terminal|powershell|prikaz)\b/.test(label)) {
     return /\b(?:(?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:run\s+)?(?:test|lint|check|build|typecheck)|node\s+--(?:test|check)|cargo\s+(?:check|test|build)|pytest|vitest|playwright test)\b/i.test(shell?.textContent || text) ? 'checks' : 'shell';
   }
-  if (/\b(?:browser(?:_js)?|open page|websearch|webfetch|web search|fetch|search web|stranka|hledani na webu)\b/i.test(label)) return 'web';
+  if (/\b(?:browser(?:_js)?|open page|websearch|webfetch|research|ajax|web search|fetch|search web|stranka|hledani na webu)\b/i.test(label)) return 'web';
   if (/^(?:read|cteni)\b/.test(label)) return 'reads';
   return title.trim() ? 'tools' : null;
 }

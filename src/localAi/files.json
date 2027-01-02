@@ -95,6 +95,23 @@
     }
    ]
   },
+  "ajax-9b": {
+   "repo": "pewdsiepie/Ajax-9B-GGUF",
+   "rev": "9b5d7f1e836ebf8c3d1061264aedfb482ced73ed",
+   "license": "apache-2.0",
+   "files": [
+    {
+     "path": "ajax-base-Q4_K_M.gguf",
+     "size": 5780098720,
+     "sha256": "0484bdb9ce47c5ffc3f2bdee86c1a7a6a91ae3b31a1563baf73d707160b63723"
+    },
+    {
+     "path": "ajax-adapter-f32.gguf",
+     "size": 346260896,
+     "sha256": "9829109f27c7cd01a9ab11e3e9a1a4d8ed1b000d776d373aad05aec43428184f"
+    }
+   ]
+  },
   "qwen4-35b": {
    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
    "rev": "e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda",

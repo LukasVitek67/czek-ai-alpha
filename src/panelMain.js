@@ -68,9 +68,11 @@ function createPanel(app) {
       // složka z druhého počítače tu nemusí být → chat se otevře ve společné náhradní
       let dir = data.info.directory;
       if (!dir || !fs.existsSync(dir)) { dir = path.join(os.homedir(), 'czek-ai-chaty'); fs.mkdirSync(dir, { recursive: true }); }
+      const bin = findOpencode();
+      if (!bin) throw new Error('OpenCode není nainstalovaný');
       const file = path.join(app.dataDir(), 'sync-import.json');
-      fs.writeFileSync(file, JSON.stringify({ ...data, info: { ...data.info, directory: dir } }));
-      try { await sync.run(findOpencode(), ['import', file], { cwd: dir, env: { ...serveEnv(process.env), PWD: dir } }); } finally { fs.rmSync(file, { force: true }); }
+      await fs.promises.writeFile(file, JSON.stringify({ ...data, info: { ...data.info, directory: dir } }));
+      try { await sync.run(bin, ['import', file], { cwd: dir, env: { ...serveEnv(process.env), PWD: dir } }); } finally { await fs.promises.rm(file, { force: true }).catch(() => {}); }
     },
   };
 

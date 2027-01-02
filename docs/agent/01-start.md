@@ -330,7 +330,7 @@ Adresa okna OpenCode: `ocServer.url` = `http://127.0.0.1:<port>/`. Pracovní slo
 | `CZEK_ROUTE_URL`, `CZEK_VISION_URL` | po poslechu závodní proxy | `src/main.js:705` «process.env.CZEK_ROUTE_URL» |
 | `CZEK_BRAINSTORM_URL`, `CZEK_REA_URL`, `CZEK_BROWSER_URL` | totéž a příslušné nastavení není `false` | `src/main.js:707` «process.env.CZEK_BRAINSTORM_URL» |
 | `CZEK_WEBAIL_URL` | totéž a `settings.webai.enabled` | `src/main.js:710` «process.env.CZEK_WEBAIL_URL» |
-| `CZEK_ORIGINS_FILE`, `CZEK_DEVICE_ID`, `CZEK_DEVICE_NAME` | `panel.env(process.env)` v `startRace` | `src/panelMain.js:531` «env.CZEK_ORIGINS_FILE» |
+| `CZEK_ORIGINS_FILE`, `CZEK_DEVICE_ID`, `CZEK_DEVICE_NAME` | `panel.env(process.env)` v `startRace` | `src/panelMain.js:533` «env.CZEK_ORIGINS_FILE» |
 | `CZEK_DESIGN_URL` | po startu serveru plátna | `src/designMain.js:565` «process.env.CZEK_DESIGN_URL» |
 | `CZEK_GUARD_LOG` | úplný log zapnutý (`logs/guard.jsonl`) | `src/main.js:2118` «process.env.CZEK_GUARD_LOG» |
 | `CZEK_LOCAL_KEY` | brána místních modelů (kapitola 19), v `syncOpencodeConfig` | `src/main.js:1712` «process.env[localKeyEnv] = local.key;» |

@@ -270,10 +270,10 @@ Stav registru jen v paměti procesu: `cooldown` (klíč → `{until, reason}`, p
 
 - Kód: 13 náhodných bajtů, z nich 20 znaků abecedy `0123456789ABCDEFGHJKMNPQRSTVWXYZ` (100 bitů) po 4 s pomlčkou (`src/keyVault.js:17` «function newCode() {»).
 - `normCode`: velká písmena, pryč `/[\s-]/g`, `O`→`0`, `I` a `L`→`1`, pak `/^[0-9A-HJKMNP-TV-Z]{20}$/`, jinak `null`; `derive` na neplatný kód vyhodí `bad code`.
-- Odvození: `scryptSync(kód, 'czek-ai-key-vault-v1', 64, {N: 1<<15, r: 8, p: 1, maxmem: 64 MiB})`; `id` = bajty 0–15 (hex), klíč = 16–47, `token` = 48–63 (hex); výsledek se drží v mapě `derived` do konce procesu (`src/keyVault.js:36` «crypto.scryptSync(c, 'czek-ai-key-vault-v1', 64»).
+- Odvození: `scryptSync(kód, 'czek-ai-key-vault-v1', 64, {N: 1<<15, r: 8, p: 1, maxmem: 64 MiB})`; `id` = bajty 0–15 (hex), klíč = 16–47, `token` = 48–63 (hex); výsledek se drží v mapě `derived` do konce procesu (`src/keyVault.js:39` «crypto.scryptSync(c, 'czek-ai-key-vault-v1', 64»).
 - `seal`: AES-256-GCM, IV 12 B; base64 z JSON `{v: 1, iv, tag, ct}` (hodnoty base64). `open` odmítne jiné `v` chybou `unknown format`.
-- Server: `POST {URL}/rest/v1/rpc/<jméno>` s hlavičkami `apikey` a `content-type`, strop 15 000 ms; `vault_put {p_id, p_token, p_blob}`, `vault_get {p_id}`, `vault_delete {p_id, p_token}` (`src/keyVault.js:57` «/rest/v1/rpc/${name}»). Chyba: `forbidden`, `rate limit`, `no server` (zpráva + status odpovídá `/Could not find the function|PGRST202|404/`), jinak prvních 200 znaků.
-- `push` šifruje `toExport` + `at`. `pull` vrací `{found, imported, rev, count}`. `sync`: stáhne, doplní, a když se `providers` a `customProviders` (porovnání `JSON.stringify`) liší od vzdálených a lokálně něco je, nahraje (`src/keyVault.js:94` «if (!same && (Object.keys(mine.providers).length»).
+- Server: `POST {URL}/rest/v1/rpc/<jméno>` s hlavičkami `apikey` a `content-type`, strop 15 000 ms; `vault_put {p_id, p_token, p_blob}`, `vault_get {p_id}`, `vault_delete {p_id, p_token}` (`src/keyVault.js:65` «/rest/v1/rpc/${name}»). Chyba: `forbidden`, `rate limit`, `no server` (zpráva + status odpovídá `/Could not find the function|PGRST202|404/`), jinak prvních 200 znaků.
+- `push` šifruje `toExport` + `at`. `pull` vrací `{found, imported, rev, count}`. `sync`: stáhne, doplní, a když se `providers` a `customProviders` (porovnání `JSON.stringify`) liší od vzdálených a lokálně něco je, nahraje (`src/keyVault.js:107` «if (!same && (Object.keys(mine.providers).length»).
 - V `main.js`: synchronizace po změně klíčů s prodlevou 2500 ms; s `ZDARMA_USER_DATA` jen s `CZEK_VAULT_URL` (`src/main.js:3730` «vaultTimer = setTimeout(() => runVaultSync('změna klíčů')»). Připojení (`vault:join`) stáhne a hned nahraje sjednocení; odpojení s `wipe` smaže schránku na serveru.
 - Bez serveru `toFile`/`fromFile`, formát `{format: 'czek-ai-key-vault', v: 1, blob}`; cizí formát vyhodí `not a czek-ai key file`.
 
@@ -794,9 +794,9 @@ Nejpřesněji „nepoužité na cestě“ (nemají žádné volání z `src/prox
 | horní mez shrnutí | 8 500 | znaky | `MAX_CHARS + 1500` | `src/localSummary.js:296` «return out.slice(0, MAX_CHARS + 1500);» |
 | poslední poznámky agenta | 4 | poznámky | `nextStep` | `src/localSummary.js:189` «const cutoff = Math.max(noteFloor, notes.length - 4);» |
 | limit „aktivní“ poznámky | 450 | znaky | `clip` | `src/localSummary.js:245` «f.notes.slice(-2).map((n) => clip(n, 450))» |
-| timeout RPC trezoru | 15 000 | ms | `fetch` | `src/keyVault.js:58` «AbortSignal.timeout(15000),» |
+| timeout RPC trezoru | 15 000 | ms | `fetch` | `src/keyVault.js:66` «AbortSignal.timeout(15000),» |
 | znaky kódu trezoru | 20 (100 bitů) | znaky | Crockford base32 | `src/keyVault.js:18` «const b = crypto.randomBytes(13);» |
-| parametry scrypt | N = 2^15, r 8, p 1, 64 B | — | odvození z kódu | `src/keyVault.js:36` «crypto.scryptSync(c, 'czek-ai-key-vault-v1', 64» |
+| parametry scrypt | N = 2^15, r 8, p 1, 64 B | — | odvození z kódu | `src/keyVault.js:39` «crypto.scryptSync(c, 'czek-ai-key-vault-v1', 64» |
 | hloubka hledání repozitáře | 3 | úrovně | `findRepoFile` | `src/keysync.js:99` «const f = walk(r, 3);» |
 | port závodní proxy | 20 139 | port | výchozí, `CZEK_RACE_PORT` | `src/main.js:448` «const RACE_PORT = Number(process.env.CZEK_RACE_PORT) || 2013» |
 | výchozí port proxy | 4 545 | port | `proxyPort` | `src/main.js:281` «proxyPort: 4545,» |

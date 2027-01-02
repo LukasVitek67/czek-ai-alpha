@@ -41,6 +41,7 @@ const srv = http.createServer((req, res) => {
     assert.match(code, /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){4}$/);
     assert.strictEqual(v.normCode(code.toLowerCase().replace(/-/g, ' ').replace(/0/g, 'o')), code.replace(/-/g, ''));
     assert.strictEqual(v.normCode('krátký'), null);
+    assert.strictEqual(v.pretty('krátký'), '', 'pretty na neplatný kód vrátí prázdný řetězec');
     const A = { providers: { groq: { key: 'test-groq-AAAA' }, nvidia: { key: 'test-nv-AAAA' } }, customProviders: [{ id: 'my', baseUrl: 'http://x/v1', key: 'test-custom' }] };
     const B = { providers: { groq: { key: 'test-groq-LOCAL-B' } }, customProviders: [] };
     // A vytvoří schránku
@@ -65,6 +66,11 @@ const srv = http.createServer((req, res) => {
     assert.strictEqual(A.providers.zai.key, 'test-zai-B');
     const again = await v.sync(code, A);
     assert.ok(!again.pushed && !again.imported.length, 'beze změny se nic nenahrává');
+    // stejné klíče v jiném pořadí vlastností nesmí vyvolat zbytečný push (ping-pong mezi PC)
+    const reordered = { providers: { zai: { key: 'test-zai-B' }, nvidia: { key: 'test-nv-AAAA' }, groq: { key: 'test-groq-AAAA' } }, customProviders: [{ id: 'my', baseUrl: 'http://x/v1', key: 'test-custom' }] };
+    const noPingPong = await v.sync(code, reordered);
+    assert.ok(!noPingPong.pushed && !noPingPong.imported.length, 'jiné pořadí klíčů nespustí zbytečný push');
+    assert.deepStrictEqual(await v.deriveAsync(code), v.derive(code), 'deriveAsync = derive');
     // jiný kód = jiná schránka; cizí token neprojde
     const other = v.newCode();
     assert.strictEqual((await v.pull(other, {})).found, false);

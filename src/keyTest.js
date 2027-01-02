@@ -12,7 +12,7 @@ function keyKind(r) {
   if (status === 429) return 'limit';
   if (status === 402) return 'paid';
   if (status >= 500 || /vypršel čas|timed? ?out|fetch failed|enotfound|econn|socket|network|server neodpovídá/i.test(err)) return 'down';
-  if (status === 403) return /authori[sz]ation failed|authentication|forbidden: invalid|bad credentials/i.test(err) ? 'bad' : 'refused'; // NVIDIA: „Authorization failed“
+  if (status === 403) return /authori[sz]ation failed|authentication|forbidden: invalid|bad credentials/i.test(err) ? 'bad' : /token quota is not enough|remain(?:ing)?\s+quota|insufficient.{0,24}(?:balance|funds|credit)|out of credits?/i.test(err) ? 'paid' : 'refused'; // NVIDIA: „Authorization failed“, NewAPI: zůstatek
   const k = classify(status, err);
   return k === 'rate' ? 'limit' : k === 'quota' ? 'paid' : k === 'auth' ? 'bad' : 'other';
 }

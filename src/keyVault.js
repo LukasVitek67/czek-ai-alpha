@@ -25,18 +25,26 @@ function normCode(s) {
   const c = String(s || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
   return /^[0-9A-HJKMNP-TV-Z]{20}$/.test(c) ? c : null;
 }
-const pretty = (c) => normCode(c).match(/.{4}/g).join('-');
+const pretty = (c) => { const n = normCode(c); return n ? n.match(/.{4}/g).join('-') : ''; };
 
+const SCRYPT_OPTS = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const derived = new Map();
+const splitDerived = (k) => ({ id: k.subarray(0, 16).toString('hex'), key: k.subarray(16, 48), token: k.subarray(48, 64).toString('hex') });
+const rememberDerived = (c, d) => { if (derived.size > 64) derived.delete(derived.keys().next().value); derived.set(c, d); return d; };
 /** scrypt (N=2^15) → { id, key, token } (cache, ať se neodvozuje u každé synchronizace znovu). */
 function derive(code) {
   const c = normCode(code);
   if (!c) throw new Error('bad code');
   if (derived.has(c)) return derived.get(c);
-  const k = crypto.scryptSync(c, 'czek-ai-key-vault-v1', 64, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-  const d = { id: k.subarray(0, 16).toString('hex'), key: k.subarray(16, 48), token: k.subarray(48, 64).toString('hex') };
-  derived.set(c, d);
-  return d;
+  const k = crypto.scryptSync(c, 'czek-ai-key-vault-v1', 64, SCRYPT_OPTS);
+  return rememberDerived(c, splitDerived(k));
+}
+async function deriveAsync(code) {
+  const c = normCode(code);
+  if (!c) throw new Error('bad code');
+  if (derived.has(c)) return derived.get(c);
+  const k = await new Promise((ok, no) => crypto.scrypt(c, 'czek-ai-key-vault-v1', 64, SCRYPT_OPTS, (e, buf) => (e ? no(e) : ok(buf))));
+  return rememberDerived(c, splitDerived(k));
 }
 
 function seal(payload, key) {
@@ -68,15 +76,20 @@ async function rpc(name, args) {
   return body;
 }
 
+const canon = (x) => JSON.stringify({
+  p: Object.fromEntries(Object.entries(x?.providers || {}).sort(([a], [b]) => a.localeCompare(b))),
+  c: Array.isArray(x?.customProviders) ? x.customProviders : [],
+});
+
 /** Klíče z nastavení do schránky (přepíše ji: obsah = sjednocení, protože se vždy nejdřív stáhne a doplní). */
 async function push(code, settings) {
-  const d = derive(code);
+  const d = await deriveAsync(code);
   const blob = seal({ ...keysync.toExport(settings), at: Date.now() }, d.key);
   return rpc('vault_put', { p_id: d.id, p_token: d.token, p_blob: blob });
 }
 /** Ze schránky doplní chybějící klíče. → { found, imported: [id], rev } */
 async function pull(code, settings) {
-  const d = derive(code);
+  const d = await deriveAsync(code);
   const r = await rpc('vault_get', { p_id: d.id });
   if (!r || !r.blob) return { found: false, imported: [], rev: 0 };
   const j = open(r.blob, d.key);
@@ -84,17 +97,17 @@ async function pull(code, settings) {
 }
 /** Synchronizace: stáhnout + doplnit, pak nahrát sjednocení (jen když tu je něco, co ve schránce chybí). */
 async function sync(code, settings) {
-  const d = derive(code);
+  const d = await deriveAsync(code);
   const r = await rpc('vault_get', { p_id: d.id });
   let imported = [], remote = null;
   if (r?.blob) { remote = open(r.blob, d.key); imported = keysync.mergeObject(remote, settings); }
   const mine = keysync.toExport(settings);
-  const same = remote && JSON.stringify({ p: remote.providers, c: remote.customProviders }) === JSON.stringify({ p: mine.providers, c: mine.customProviders });
+  const same = remote && canon(remote) === canon(mine);
   let pushed = false;
   if (!same && (Object.keys(mine.providers).length || mine.customProviders.length)) { await push(code, settings); pushed = true; }
   return { imported, pushed, created: !r?.blob && pushed };
 }
-const remove = (code) => { const d = derive(code); return rpc('vault_delete', { p_id: d.id, p_token: d.token }); };
+const remove = async (code) => { const d = await deriveAsync(code); return rpc('vault_delete', { p_id: d.id, p_token: d.token }); };
 
 /** Bez serveru: šifrovaný soubor (stejný kód). */
 const toFile = (code, settings) => JSON.stringify({ format: FILE_FORMAT, v: 1, blob: seal({ ...keysync.toExport(settings), at: Date.now() }, derive(code).key) }, null, 1) + '\n';
@@ -104,4 +117,4 @@ function fromFile(text, code, settings) {
   return keysync.mergeObject(open(j.blob, derive(code).key), settings);
 }
 
-module.exports = { newCode, normCode, pretty, derive, seal, open, push, pull, sync, remove, toFile, fromFile, FILE_FORMAT };
+module.exports = { newCode, normCode, pretty, derive, deriveAsync, seal, open, push, pull, sync, remove, toFile, fromFile, FILE_FORMAT };

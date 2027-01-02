@@ -6,6 +6,7 @@ const t = (k, p) => k + ' ' + JSON.stringify(p);
 for (const [kind, error] of [
   ['bad', 'HTTP 401: Incorrect API key provided'], ['bad', 'HTTP 400: API key not valid. Please pass a valid API key.'], ['bad', 'HTTP 401: Unauthorized'], ['bad', 'HTTP 403: Invalid token'], ['bad', 'HTTP 403: Authorization failed'],
   ['refused', 'HTTP 403: Access to this model is restricted in your region'],
+  ['paid', 'HTTP 403: token quota is not enough, token remain quota: $0.65, need quota: $1.38'],
   ['limit', 'HTTP 429: You exceeded your current quota, please check your plan and billing details'], ['limit', 'HTTP 429: Rate limit reached for model'],
   ['paid', 'HTTP 402: You have depleted your monthly included credits'], ['down', 'Vypršel čas (server neodpovídá)'], ['down', 'fetch failed'], ['down', 'HTTP 503: upstream'], ['other', 'HTTP 404: page not found'],
 ]) assert.strictEqual(keyKind({ ok: false, error }), kind, error);

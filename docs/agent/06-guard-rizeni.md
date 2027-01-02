@@ -629,8 +629,8 @@ Zadání jako „vylepšuj dál“ nebo „keep improving“ nemá konec, který
 
 - **Kdo:** všechny modely i Claude Code, Codex a Antigravity. Je to jediná výzva, kterou programům s předplatným posíláme. Vrstva obaluje hotové háčky hlídače (`Ongoing.wrap`).
 - **Kdy:** `openEnded(text)` pozná nedokonavé „vylepšuj, zlepšuj, pracuj dál“; ne otázku, „jen…“, „jednou“, „pak skonči“ ani režim plánu. „Pokračuj“ drží původní zadání.
-- **Další kolo:** 1,5 s po `idle`, když mezitím nezačala jiná výzva hlídače. Stejný model, agent i síla přemýšlení. Text začíná `czek-ai: keep going, round N of 8`, v chatu je z něj řádek „czek-ai: pokračuj dalším kolem“.
-- **Konec:** kolo bez jediného nástroje, model napsal, že už nic nemá, otázka na peníze, hesla, mazání nebo zveřejnění, chyba modelu (i vyčerpaný limit), Stop, nová zpráva uživatele, 8 kol nebo 3 hodiny. V logu `ongoing` a `ongoing-end` s důvodem.
+- **Další kolo:** 1,5 s po `idle`, když mezitím nezačala jiná výzva hlídače. Stejný model, agent i síla přemýšlení. Text začíná `czek-ai: keep going, round N` a říká, kolik minut zbývá, v chatu je z něj řádek „czek-ai: pokračuj dalším kolem“.
+- **Konec:** kolo bez jediného nástroje, model napsal, že už nic nemá, otázka na peníze, hesla, mazání nebo zveřejnění, chyba modelu (i vyčerpaný limit), Stop, nová zpráva uživatele, tři kola za sebou s méně než 5 nástroji, nebo 3 hodiny od zadání. Počet kol nic neomezuje (do 0.15.167 jich bylo nejvýš 8, naživo to vyšlo na 30 minut). V logu `ongoing` a `ongoing-end` s důvodem.
 - **Vypnout:** Nastavení → Dovednosti a oprávnění → Pracovat, dokud je co dělat (soubor `ongoing-off` vedle hlídače, platí hned), nebo `CZEK_ONGOING=0`.
 
 ## 12. Odkazy na pomocné moduly a jejich chování (výběr z přečtených zdrojáků)

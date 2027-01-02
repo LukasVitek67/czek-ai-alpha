@@ -45,9 +45,10 @@ function ask(bin, args, ms = 15000) {
   });
 }
 /** Trvale běžící program: send(objekt), kill(); každý řádek JSON jde do onMessage, konec jednou do onExit. */
-const trace = { write: null, sid: '' }; // záznam celé řeči s programem do úplného logu (src/fullLog.js); sid = chat, pro který se program zrovna spouští
+const trace = { write: null, sid: '', full: () => false }; // záznam celé řeči s programem do úplného logu (src/fullLog.js); sid = chat, pro který se program zrovna spouští
 const cut = (v) => (typeof v === 'string' ? (v.length > 20000 ? (/^[A-Za-z0-9+/=]+$/.test(v.slice(0, 2000)) ? `<${v.length} znaků base64>` : `${v.slice(0, 8000)}\n… <zkráceno, celkem ${v.length} znaků>\n${v.slice(-2000)}`) : v) : Array.isArray(v) ? v.map(cut) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cut(x)])) : v);
-const compact = (m) => { const u = m?.params?.update; if (u?.sessionUpdate === 'available_commands_update' && Array.isArray(u.availableCommands)) return { ...m, params: { ...m.params, update: { ...u, availableCommands: `<${u.availableCommands.length} příkazů>` } } }; return cut(m); };
+/** Do obyčejného logu stručně. „Logovat úplně všechno“ (trace.full) nezkracuje nic, opakovaný obsah ukládá jednou samo. */
+const compact = (m) => { if (trace.full()) return m; const u = m?.params?.update; if (u?.sessionUpdate === 'available_commands_update' && Array.isArray(u.availableCommands)) return { ...m, params: { ...m.params, update: { ...u, availableCommands: `<${u.availableCommands.length} příkazů>` } } }; return cut(m); };
 function talk(bin, args, { cwd, env, onMessage, onExit }) {
   const c = command(bin, args);
   const child = spawn(c.file, c.args, { cwd, env: cleanEnv({ ...c.env, ...env, PWD: cwd }), windowsHide: true, detached: !WIN, windowsVerbatimArguments: !!c.raw, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -60,7 +61,7 @@ function talk(bin, args, { cwd, env, onMessage, onExit }) {
   child.stdin.on('error', () => {});
   const end = (code, why) => { if (over) return; over = true; tr('exit', `skončil (${code})`, { code, error: why || '' }); if (buf) line(buf); onExit(code, (why || err).replace(/\x1b\[[0-9;]*m/g, '').trim()); };
   child.on('error', (e) => end(-1, e.message)); child.on('close', (code) => end(code));
-  return { child, send: (m) => { if (over || child.stdin.writableEnded) return; tr('out', '→ ' + name(m), { message: cut(m) }); child.stdin.write(JSON.stringify(m) + '\n'); }, kill: () => killTree(child), get over() { return over; } };
+  return { child, send: (m) => { if (over || child.stdin.writableEnded) return; tr('out', '→ ' + name(m), { message: compact(m) }); child.stdin.write(JSON.stringify(m) + '\n'); }, kill: () => killTree(child), get over() { return over; } };
 }
 /** Volání s číslem a odpovědí (Codex, ACP). */
 function rpc(line, wrap = (m) => m) {

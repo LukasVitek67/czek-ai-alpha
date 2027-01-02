@@ -22,7 +22,7 @@ export class Ongoing {
   off() { if (process.env.CZEK_ONGOING === '0') return true; try { return !!this.offFile && fs.existsSync(this.offFile); } catch { return false; } }
   said(id, text, message, agent) {
     const t = String(text || '').trim(); if (!id || !t) return; const x = this.chats.get(id);
-    if (x) { clearTimeout(x.timer); x.timer = null; x.tools = 0; x.last = null; x.texts = new Map(); } if (this.isInternal(t)) return;
+    if (x) { clearTimeout(x.timer); x.timer = null; x.tools = 0; x.done = null; x.last = null; x.texts = new Map(); } if (this.isInternal(t)) return;
     if (x && this.isContinuation(t)) { x.round = 1; x.at = Date.now(); return; }
     this.chats.delete(id); if (!openEnded(t) || agent === 'plan') return;
     this.chats.set(id, { request: t, round: 1, at: Date.now(), tools: 0, texts: new Map(), model: message?.model, agent: message?.agent || agent }); if (this.chats.size > 100) this.chats.delete(this.chats.keys().next().value);
@@ -31,7 +31,7 @@ export class Ongoing {
     const p = e?.properties || {}, id = p.sessionID || p.info?.sessionID || p.part?.sessionID, x = id && this.chats.get(id); if (!x) return;
     if (e.type === 'session.deleted') { clearTimeout(x.timer); this.chats.delete(id); return; }
     if (e.type === 'message.updated' && p.info?.role === 'assistant') { if (!p.info.summary && p.info.agent !== 'title') x.last = p.info; if (p.info.error?.name === 'MessageAbortedError') { clearTimeout(x.timer); this.chats.delete(id); } return; } // Stop platí pro celou práci
-    if (e.type === 'message.part.updated') { const q = p.part; if (q?.type === 'text' && typeof q.text === 'string') { let parts = x.texts.get(q.messageID); if (!parts) x.texts.set(q.messageID, (parts = new Map())); parts.set(q.id || '', q.text); } else if (q?.type === 'tool' && q.state?.status === 'completed') x.tools++; return; }
+    if (e.type === 'message.part.updated') { const q = p.part; if (q?.type === 'text' && typeof q.text === 'string') { let parts = x.texts.get(q.messageID); if (!parts) x.texts.set(q.messageID, (parts = new Map())); parts.set(q.id || '', q.text); } else if (q?.type === 'tool' && q.state?.status === 'completed') { (x.done ??= new Set()).add(q.callID || q.id || x.done.size); x.tools = x.done.size; } return; }
     if (e.type !== 'session.status') return; clearTimeout(x.timer); x.timer = null; if (p.status?.type !== 'idle') return; // pracuje dál, třeba po jiné výzvě hlídače
     x.timer = setTimeout(() => { this.next(id, x).catch((err) => this.log('ongoing-error', `další kolo relace ${id} selhalo: ${err?.message || err}`, { session: id })); }, this.wait); x.timer.unref?.();
   }

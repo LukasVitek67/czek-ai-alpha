@@ -1688,6 +1688,7 @@ const quietRestart = require('./quietRestart').createQuietRestart({
   calm: async () => !!ocWin && !ocWin.isDestroyed() && !ocWin.isFocused() && !panelOpen && !openingOpencode && !(await ocWorking()) && !(await windowDraft()),
 });
 // Úplný záznam programů s předplatným: každá zpráva tam i zpět, jak ji program opravdu poslal (uživatel 2. 1. 2027: „chci aby jsi to celé logoval“)
+require('./agents/proc').trace.full = () => trace.on;
 require('./agents/proc').trace.write = (kind, msg, data) => { if (fullLog) fullLog.write('program', kind, msg, data); };
 const agents = require('./agents').createAgents({
   local: localAgents.adapter,

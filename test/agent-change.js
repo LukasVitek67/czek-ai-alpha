@@ -40,6 +40,7 @@ const { cut, compact } = require('../src/agents/proc'), codex = require('../src/
   const longTxt = 'řádek '.repeat(6000) + 'KONEC';
   const trimmed = cut(longTxt);
   assert.ok(trimmed.length < 12000 && trimmed.includes('zkráceno, celkem') && trimmed.endsWith('KONEC'), 'obří text zkrácen s koncem');
+  require('../src/agents/proc').trace.full = () => true; assert.strictEqual(compact(bigCmds), bigCmds, '„Logovat úplně všechno“ nezkracuje nic'); require('../src/agents/proc').trace.full = () => false;
   assert.strictEqual(typeof codex.findAsync, 'function');
 }
 console.log('agent-change OK');

@@ -3,6 +3,7 @@
 // Živě 7.–13. 12. 2026: 5× číslo jako text, 2× neplatné task_id. Opravuje se jen to, co má jediný možný význam;
 // chybějící newString se nedoplňuje (mohlo by to smazat kód).
 import fs from 'node:fs';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 const { pathBack } = createRequire(import.meta.url)('./loosejson.cjs');
 const NUM = { read: ['offset', 'limit'], bash: ['timeout'], grep: ['limit'], glob: ['limit'], webfetch: ['timeout'] };
@@ -22,6 +23,19 @@ const ALIAS = {
 const OPTIONAL = { read: ['offset', 'limit'], bash: ['timeout', 'workdir'], grep: ['path', 'include', 'limit'], glob: ['path', 'limit'], webfetch: ['timeout', 'format'], edit: ['replaceAll'], task: ['task_id'] };
 const NULLISH_STR = /^(?:undefined|null)$/i;
 
+/** Úprava bez `filePath`: soubor z tohohle chatu, který hledaný text obsahuje právě jednou, a je jediný. Jinak '' a model dostane chybu jako dřív. */
+export function fileOf(oldString, files) {
+  if (typeof oldString !== 'string' || oldString.trim().length < 8) return ''; const old = oldString.replace(/\r\n/g, '\n'), hit = [];
+  for (const f of new Set(files.filter(Boolean))) { let t; try { if (fs.statSync(f).size > 400_000) continue; t = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); } catch { continue; } const i = t.indexOf(old); if (i < 0) continue; if (t.indexOf(old, i + 1) >= 0) return ''; hit.push(f); }
+  return hit.length === 1 ? hit[0] : '';
+}
+/** Cesta z Git Bashe v nástroji pro soubory: `/c/Users/…` → `C:/Users/…`, `/tmp/…` → stejná složka, jakou tím myslí bash (v chatech uživatele 15× „File /c/Users/… not found“). */
+export function fromBash(p, dir) {
+  if (process.platform !== 'win32' || typeof p !== 'string' || p[0] !== '/' || p[1] === '/') return null; const has = (x) => { try { return fs.existsSync(x); } catch { return false; } };
+  const d = /^\/([a-z])(?:\/|$)/i.exec(p); if (d && has(d[1] + ':/')) return d[1].toUpperCase() + ':/' + p.slice(3);
+  if (/^\/tmp(?:\/|$)/.test(p)) { let t = os.tmpdir(); try { t = fs.realpathSync.native(t); } catch { /* krátká */ } const real = t.replace(/\\/g, '/') + p.slice(4); return !has(real) && has((/^[A-Za-z]:/.exec(dir || '')?.[0] || 'C:') + p) ? null : real; }
+  return null;
+}
 // cesty: uvozovky poslané jako součást cesty (`"src/sort.js"`) a `src\test.js`, ze kterého JSON udělal tabulátor
 const PATHS = { read: ['filePath'], write: ['filePath'], edit: ['filePath'], bash: ['workdir'], grep: ['path'], glob: ['path'] };
 
@@ -58,7 +72,7 @@ export function fixArgs(tool, args, dir = '') {
     if (args.limit === 0) { delete args.limit; done.push('limit 0 prázdné'); }
   }
   for (const key of BOOL[tool] || []) if (typeof args[key] === 'string' && /^(?:true|false)$/i.test(args[key].trim())) { args[key] = /true/i.test(args[key]); done.push(`${key} jako ano/ne`); }
-  for (const key of PATHS[tool] || []) if (typeof args[key] === 'string') { const p = pathBack(args[key].trim().replace(/^(["'`])(.+)\1$/, '$2')); if (p && p !== args[key]) { args[key] = p; done.push(`${key} bez uvozovek`); } const r = respell(args[key], dir); if (r) { args[key] = r; done.push(`${key}: překlep ve složce projektu`); } }
+  for (const key of PATHS[tool] || []) if (typeof args[key] === 'string') { const p = pathBack(args[key].trim().replace(/^(["'`])(.+)\1$/, '$2')); if (p && p !== args[key]) { args[key] = p; done.push(`${key} bez uvozovek`); } const b = fromBash(args[key], dir); if (b) { args[key] = b; done.push(`${key}: cesta z Git Bashe`); } const r = respell(args[key], dir); if (r) { args[key] = r; done.push(`${key}: překlep ve složce projektu`); } }
   if (tool === 'task' && typeof args.task_id === 'string' && !args.task_id.startsWith('ses')) { delete args.task_id; done.push('neplatné task_id'); }
   return done;
 }

@@ -65,3 +65,7 @@ assert.deepStrictEqual(fix('read', { filePath: 'a.js', start_line: 0, max_lines:
 assert.deepStrictEqual(fix('read', { filePath: 'a.js', startLine: '25', num_lines: 80 }), [{ filePath: 'a.js', offset: 25, limit: 80 }, 3]);
 assert.deepStrictEqual(fix('read_many', { paths: ['a.js', 'b.js'] }), [{ files: ['a.js', 'b.js'] }, 1]);
 console.log('guard-args OK');
+{ const { fileOf } = await import('../src/guard/args.mjs'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-fileof-')), w = (n, t) => { const f = path.join(d, n); fs.writeFileSync(f, t); return f; }; try {
+  const a = w('a.md', '# Změny\r\n\r\n- první řádek\r\n'), b = w('b.js', 'const x = 12345;\nconst x2 = 1;\nconst x2 = 1;\n'); assert.strictEqual(fileOf('\n- první řádek', [a, b, a, '']), a); assert.strictEqual(fileOf('const x = 12345;', [a, b]), b);
+  assert.strictEqual(fileOf('const x2 = 1;', [a, b]), '', 'dvakrát v souboru'); w('c.js', 'const x = 12345;'); assert.strictEqual(fileOf('const x = 12345;', [b, path.join(d, 'c.js')]), '', 've dvou souborech'); assert.strictEqual(fileOf('x = 1', [b]), '', 'moc krátké'); assert.strictEqual(fileOf(undefined, [a]), ''); assert.strictEqual(fileOf('není tu nikde', [a, path.join(d, 'neni')]), '');
+} finally { fs.rmSync(d, { recursive: true, force: true }); } console.log('guard-args: doplněný soubor OK'); }

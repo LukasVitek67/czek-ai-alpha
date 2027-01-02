@@ -72,8 +72,9 @@ import { zenTierRouter, FREE_LIMIT } from './zen-tiers.mjs';
 import { webCheck, webText, MAX_ROUNDS } from './webcheck.mjs';
 import { taskKind, isInternalPrompt, isQuestion } from './task-kind.mjs';
 import { keepRequest } from './keep-request.mjs';
-import { fixArgs } from './args.mjs';
+import { fixArgs, fileOf } from './args.mjs';
 import { fixWinPaths } from './winpath.mjs';
+import { Encodings, readText } from './encoding.mjs';
 import { fileList } from './filelist.mjs';
 import { fixEdit } from './edit-fix.mjs';
 import { noSnapshot } from './big-dir.mjs';
@@ -149,13 +150,13 @@ export const CzekGuard = async (ctx, options) => {
     return complaintNote({ claim: claim.slice(-300), earlier, look: !!tools.look, browser: !!tools.browser, app: d ? appArg(ctx?.directory, d.root) : '' });
   };
   // obsah souborů webu před první úpravou v zadání (webcheck.mjs: nehlásit, co na stránce bylo už dřív)
+  const editedFiles = (tool, args) => !/^(?:write|edit|multiedit|apply_patch|patch)$/.test(tool) ? [] : [args?.filePath, ...(Array.isArray(args?.edits) ? args.edits.map((e) => e?.filePath) : []), ...[...String(args?.patchText || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => m[1].trim())].filter((f) => typeof f === 'string');
   const keepBefore = (w, tool, args) => {
-    if (!w?.before || w.before.size > 60 || !/^(?:write|edit|multiedit|apply_patch|patch)$/.test(tool)) return;
-    const files = [args?.filePath, ...(Array.isArray(args?.edits) ? args.edits.map((e) => e?.filePath) : []), ...[...String(args?.patchText || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => m[1].trim())];
-    for (const f of files) {
-      if (typeof f !== 'string' || !/\.(?:html?|css|scss|[cm]?[jt]sx?|vue|svelte|astro|py|rb|php|go|rs|java|kt|cs|swift|dart|c|cc|cpp|h|hpp|sql|sh|ps1|lua|md|txt|json|ya?ml|toml)$/i.test(f)) continue;
+    if (!w?.before || w.before.size > 60) return;
+    for (const f of editedFiles(tool, args)) {
+      if ( !/\.(?:html?|css|scss|[cm]?[jt]sx?|vue|svelte|astro|py|rb|php|go|rs|java|kt|cs|swift|dart|c|cc|cpp|h|hpp|sql|sh|ps1|lua|md|txt|json|ya?ml|toml)$/i.test(f)) continue;
       const p = path.resolve(ctx?.directory || process.cwd(), f); if (w.before.has(p)) continue;
-      try { w.before.set(p, !fs.existsSync(p) ? null : fs.statSync(p).size < 400_000 ? fs.readFileSync(p, 'utf8') : ''); } catch {}
+      try { w.before.set(p, !fs.existsSync(p) ? null : fs.statSync(p).size < 400_000 ? readText(p) : ''); } catch {}
     }
   };
   const webTurn = new Map(); // sessionID → { at, text, rounds, last, running } od poslední zprávy uživatele
@@ -385,7 +386,7 @@ export const CzekGuard = async (ctx, options) => {
     if (ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
     if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const changes = dir && process.env.CZEK_DIFF_FACTS !== '0' ? turnChanges(webTurn.get(id)?.before, dir, (p) => fs.readFileSync(p, 'utf8')) : [], renamed = lostTexts(changes, request), rewrote = rewritten(changes, rules?.text), siblings = uncalled(changes); let bypasses = []; try { if (changes.length && !siblings.length) bypasses = bypassed(changes, dir); } catch (e) { glog('error', `bypass: ${e?.message || e}`, {}); }
+    const changes = dir && process.env.CZEK_DIFF_FACTS !== '0' ? turnChanges(webTurn.get(id)?.before, dir, readText) : [], renamed = lostTexts(changes, request), rewrote = rewritten(changes, rules?.text), siblings = uncalled(changes); let bypasses = []; try { if (changes.length && !siblings.length) bypasses = bypassed(changes, dir); } catch (e) { glog('error', `bypass: ${e?.message || e}`, {}); }
     if (renamed.length || rewrote.length || siblings.length || bypasses.length) glog('review-facts', `relace ${id}: ${[...renamed.map((x) => `„${x.from}“ → „${x.to}“`), ...rewrote.map((x) => `${x}: přepsaný řádek`), ...siblings.map((x) => `${x.fn} nevolá ${x.missing.join(', ')}`), ...bypasses.map((x) => `${x.fn} obchází ${x.others.join(', ')}`)].join(', ')}`, { session: id, renamed, rewrote, siblings, bypasses });
     const text = reviewText({ pred: sameWanted(request) ? oldCopy(dir, webTurn.get(id)?.before) : '', renamed, rewrote, siblings, bypasses, request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
@@ -504,6 +505,7 @@ export const CzekGuard = async (ctx, options) => {
   // read_many: víc čtení a hledání jedním voláním (readmany.mjs); readMany:false nebo CZEK_READ_MANY=0 vypne
   const sameOut = opts.sameOutput !== false && process.env.CZEK_SAME_OUTPUT !== '0' ? new SameOutput() : null; // same-output.mjs
   const blind = opts.blindWrite !== false && process.env.CZEK_BLIND_WRITE !== '0' ? new BlindWrites() : null; // blind-write.mjs
+  const encodings = new Encodings(); // soubory v cp1250 a jiných starých kódováních (encoding.mjs)
   const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení (záporně: jediná úprava)
   const runStreak = new Map(); // relace → kolik posledních kroků byl jediný spuštěný příkaz
   const stepCalls = new Map(); // relace → kolik nástrojů už zavolala tahle zpráva
@@ -792,6 +794,7 @@ export const CzekGuard = async (ctx, options) => {
       if (back) glog('keep-request', `relace ${back.sessionID}: po zkrácení historie vrácena poslední zpráva uživatele (${back.chars} znaků, příloh ${back.files})`, { session: back.sessionID, chars: back.chars, files: back.files });
       const msgModel = output?.messages?.findLast?.((m) => m?.info?.modelID)?.info?.modelID;
       // SameOutput a BlindWrites zprávy jen čtou → běží i tam, kde se dřívější zprávy upravovat nesmí (Claude 5.5+)
+      if (sid) encodings.undo(sid); // úprava, která skončila chybou
       const watch = () => { if (sameOut && sid) sameOut.see(sid, output?.messages); if (blind && sid) blind.see(sid, output?.messages); };
       if (isClaude55Plus(msgModel || lastModel.get(sid)?.modelID)) return watch();
       const guardNotes = (sid && guardSent.get(sid)) || [];
@@ -917,9 +920,11 @@ export const CzekGuard = async (ctx, options) => {
       await snaps?.before(input.sessionID, input.tool);
       const planMoved = plans?.take(input.sessionID, own), readMore = input.tool === 'read' && many ? splitRead(output?.args, ctx?.directory || process.cwd(), own.files ?? own.paths) : [];
       const fixed = fixArgs(input.tool, output?.args, ctx?.directory);
+      if (input.tool === 'edit' && output?.args && !output.args.filePath) { const last = lastEdited.get(input.sessionID), root = ctx?.directory || process.cwd(), f = fileOf(output.args.oldString, [last && path.resolve(root, last), ...(webTurn.get(input.sessionID)?.before?.keys() || [])]); if (f) { output.args.filePath = f; fixed.push('doplněný filePath ' + f); } }
       const winPath = input.tool === 'bash' && process.platform === 'win32' ? fixWinPaths(output?.args?.command, path.resolve(ctx?.directory || process.cwd(), typeof output?.args?.workdir === 'string' ? output.args.workdir : '.')) : null;
       if (winPath) { glog('win-path', `relace ${input.sessionID}: cesta z Windows bez uvozovek opravena: ${output.args.command.slice(0, 160)}`, { session: input.sessionID, from: output.args.command, to: winPath }); output.args.command = winPath; }
       for (const id of new Set([input.sessionID, rootOf(input.sessionID)])) keepBefore(webTurn.get(id), input.tool, output?.args);
+      const touched = editedFiles(input.tool, output?.args); if (touched.length) encodings.before(input.sessionID, touched.map((f) => path.resolve(ctx?.directory || process.cwd(), f)));
       if (many) { stepCalls.set(input.sessionID, (stepCalls.get(input.sessionID) || 0) + 1); if (stepCalls.size > 200) stepCalls.delete(stepCalls.keys().next().value); }
       if (fixed.length) glog('args', `relace ${input.sessionID}: ${input.tool} – opravené argumenty: ${fixed.join(', ')}`, { session: input.sessionID, tool: input.tool, fixed });
       if (localChat(input.sessionID) && CLOUD_TOOLS.includes(input.tool)) {
@@ -1031,9 +1036,10 @@ export const CzekGuard = async (ctx, options) => {
           if (dollars.size > 200) dollars.delete(dollars.keys().next().value);
         }
       }
-      } catch (e) { order.end(input.sessionID, input.callID); throw e; }
+      } catch (e) { encodings.undo(input.sessionID); order.end(input.sessionID, input.callID); throw e; }
     }),
     'tool.execute.after': (input, output) => hidden(input.args, async () => {
+      if (isEdit(input.tool)) { const bad = encodings.after(input.sessionID); if (bad) { glog('encoding', `relace ${input.sessionID}: ${bad}`, { session: input.sessionID }); output.output = bad; } }
       order.end(input.sessionID, input.callID);
       const key = pendingKey(input.sessionID, input.callID), rawOut = input.tool === 'bash' && typeof output?.output === 'string' ? output.output : ''; // celý výpis, než se zkrátí
       const before = pending.get(key);
@@ -1044,6 +1050,8 @@ export const CzekGuard = async (ctx, options) => {
         ? (before ? before.compilerTurn : compilerBeforeSeen ? null : broken.turn(input.sessionID)) : null;
       pending.delete(key);
       if (before?.dollars != null && args) args.newString = before.dollars;
+      const coding = input.tool === 'read' && typeof output.output === 'string' ? [args?.filePath, ...(before?.readMore || []).map((x) => x.filePath || x.path || x.file)].filter((f) => typeof f === 'string').map((f) => path.resolve(ctx?.directory || process.cwd(), f)) : [], seen = coding.length ? encodings.read(input.sessionID, coding[0], output.output) : null; // starší kódování: text správně a věta, čím ho otevřít
+      if (seen) { output.output = seen.output; glog('encoding', `relace ${input.sessionID}: ${coding[0]} není v UTF-8, model dostal správný text`, { session: input.sessionID, file: coding[0] }); }
       if (before?.readMore && typeof output.output === 'string') output.output += '\n\n' + await readRest(before.readMore, ctx?.directory || process.cwd());
       if (plans) { const items = plans.items(input.sessionID); if (before?.planMoved && items.length) output.metadata = { ...output.metadata, czekPlan: items }; }
       if (input.tool === 'design' && canvasDue.has(input.sessionID)) {
@@ -1168,6 +1176,9 @@ export const CzekGuard = async (ctx, options) => {
         const request = webTurn.get(input.sessionID)?.text || userSaid.get(input.sessionID), ask = askOf.get(input.sessionID), diff = request ? example.check({ request, dir: ctx?.directory, files: specFiles(request, ctx?.directory), command: args?.command, output: rawOut, exit: output.metadata?.exit }) : undefined;
         if (diff !== undefined && ask) { ask.example = diff; ask.fits = diff ? null : { what: String(args?.command || '').trim().slice(0, 160), edits: editCount.get(input.sessionID) || 0 }; } else if (ask && editsCode(args?.command)) ask.fits = null; const n = diff && example.once(input.sessionID, diff); if (n) { note = appendGuardNote(note, n); glog('example', `relace ${input.sessionID}: ${diff}`, { session: input.sessionID, command: args?.command }); }
       }
+      // řádek do CHANGELOG po prošlých testech: v měřených bězích šlo takhle 32 z 276 spuštění testů, po kterých se v kódu nic nezměnilo
+      if (isEdit(input.tool) && args?.filePath && !isCode(args.filePath)) { const a = askOf.get(input.sessionID); if (a?.test?.state === 'ok' && !a.textTold) { a.textTold = true; note = appendGuardNote(note, `czek-ai: ${path.basename(args.filePath)} is not code, so the result of \`${a.test.what}\` still counts. Do not run the tests again because of this change.`); } }
+      for (const n of [seen?.note, ...coding.slice(1).map((f) => encodings.note(input.sessionID, f))]) if (n) note = appendGuardNote(note, n);
       if (input.tool === 'todowrite') plans?.own(input.sessionID); const askPlan = plans?.ask(input.sessionID); if (askPlan) note = appendGuardNote(note, askPlan);
       if (before?.backup) note = appendGuardNote(note, `The previous version was saved as ${before.backup}. Tell the user that the old file was replaced and where the copy is.`);
       if (before?.editFix && input.tool === 'edit') note = appendGuardNote(note, before.editFix);

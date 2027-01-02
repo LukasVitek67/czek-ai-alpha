@@ -165,6 +165,7 @@ export const OBLASTI = [
     ['Znaky, které model nerozezná: pevná mezera, pomlčka místo minusu, BOM', 'guard/lookalike.mjs', 'guard-lookalike'],
     ['Výstup programu se porovná s ukázkou z dokumentu', 'guard/example.mjs', 'guard-example oc-review'],
     ['Syntaxe souboru hned po úpravě: JavaScript, TypeScript, JSON, Python', 'guard/syntax.mjs', 'guard-syntax oc-order'],
+    ['Soubory v cp1250 a jiném starém kódování: správný text a úprava, která nezničí háčky', 'guard/encoding.mjs', 'guard-encoding oc-harness'],
   ]],
   ['J', 'Kontroly a pojistky agenta', [
     ['Hotový web se sám otevře a proklikne', 'guard/webcheck.mjs guard/cdp.mjs guard/render-check.mjs', 'guard-webcheck guard-webcheck-server oc-webcheck guard-fixes'],

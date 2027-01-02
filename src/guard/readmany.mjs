@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { respell } from './args.mjs';
+import { legacy } from './encoding.mjs';
 const { looseList } = createRequire(import.meta.url)('./loosejson.cjs');
 
 const TOTAL = 42000, LINE = 1500, MAX_FILES = 20, MAX_SEARCH = 8, NODE_BIG = 5e6; // OpenCode uřízne výstup nad 51 200 bajtů
@@ -43,7 +44,7 @@ function load(t, root) {
   if (st.isDirectory()) { const e = fs.readdirSync(abs, { withFileTypes: true }).filter((x) => x.name !== '.git'); return { name: name + '/', dir: true, total: e.length, from: 1, lines: e.sort((a, b) => b.isDirectory() - a.isDirectory() || a.name.localeCompare(b.name)).slice(0, 200).map((x) => (x.isDirectory() ? x.name + '/' : x.name)) }; }
   if (st.size > NODE_BIG) return { name, err: `${Math.round(st.size / 1e6)} MB – use searches or read with offset/limit` };
   const buf = fs.readFileSync(abs); if (buf.subarray(0, 4000).includes(0)) return { name, err: 'binary file – use the read tool for images and PDFs' };
-  const all = buf.toString('utf8').replace(/^\uFEFF/, '').split(/\r?\n/); if (all.length > 1 && all.at(-1) === '') all.pop();
+  const all = (legacy(abs)?.text ?? buf.toString('utf8')).replace(/^\uFEFF/, '').split(/\r?\n/); if (all.length > 1 && all.at(-1) === '') all.pop();
   if (t.from > all.length) return { name, err: `has only ${all.length} lines` };
   const to = Math.min(all.length, t.to >= t.from ? t.to : all.length);
   return { name, total: all.length, from: t.from, lines: all.slice(t.from - 1, to).map((l, i) => `${t.from + i}: ${l.length > LINE ? l.slice(0, LINE) + ' … [line cut]' : l}`) };

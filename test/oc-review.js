@@ -102,6 +102,9 @@ if (cn) (async () => {
   // testy prošly, pak ještě změna kódu a konec bez nich → vrátí se k testům; i když kontrola už proběhla
   const late = (n, t) => { if (t.startsWith('czek-ai: before you finish')) { late.k = (late.k || 0) + 1; late.t ??= t; return late.k === 1 ? [run] : 'Ověřeno.'; } return n === 1 ? [P, T(false), run] : n === 2 ? [['write', { filePath: 'sleva.js', content: 'module.exports = 3;\n' }]] : 'Sleva je přidaná.'; };
   const z = await scenario('změna po testech', 'přidej slevu do projektu', late, { waitMs: 7000 }); assert.match(late.t, /tests have not been run since your last change/); assert.strictEqual(z.reviews, 1);
+  // řádek do CHANGELOG po prošlých testech: testy platí dál; po úpravě kódu ta věta nepřijde
+  const text = (n, t, ms) => { if (t.startsWith('czek-ai: before you finish')) return 'Ověřeno.'; if (n === 4) text.md = tool(ms); if (n === 5) text.js = tool(ms); return n === 1 ? [P, T(false)] : n === 2 ? [run] : n === 3 ? [['write', { filePath: 'ZMENY.md', content: '# Z\n- x\n' }]] : n === 4 ? [['write', { filePath: 'nova.js', content: 'module.exports = 3;\n' }]] : n === 5 ? [run] : 'Hotovo.'; };
+  await scenario('text po testech', 'přidej do projektu slevu', text, { waitMs: 5000 }); assert.match(text.md, /ZMENY\.md is not code, so the result of `npm test` still counts/); assert.doesNotMatch(text.js, /is not code/);
   // přečte plán, napíše, co udělá, a skončí beze změny (31. 12. 2026, tier Max) → pošle se dál a práci udělá
   const talk = (n, t) => (/^You announced the next step/.test(t) ? (talk.done ? 'Hotovo.' : ((talk.done = true), [W('c.txt')])) : n === 1 ? [['read', { filePath: 'docs/PLAN.md' }]] : 'Přidám opakování do `pridej` v `src/rezervace.js:35`. Ověřím `npm test`.');
   const p = await scenario('jen plán místo práce', 'přidej opakování jak je v docs/PLAN.md', talk, { waitMs: 4500 }); assert.strictEqual(p.files, 'c.txt', 'práce se udělala');

@@ -116,6 +116,8 @@ node test/guard-widekill.mjs                          # `taskkill /IM node.exe|e
 node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:\\` a podobně se neprovede; mazání v projektu a dočasných složkách ano (CZEK_WIDEDELETE=0 vypne)
 node test/guard-ask.mjs                               # co je úkol a co otázka (src/guard/ask.mjs) a výsledek testů z výstupu (testrun.mjs): s neprošlými testy agent neskončí
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
+node test/guard-ongoing.mjs                           # „vylepšuj dál“: agent jede další kola sám, dokud je co dělat (src/guard/ongoing.mjs; CZEK_ONGOING=0 vypne)
+node test/omni-fast.js                                # OmniRoute čte číslo počítače z registru jen jednou (src/omniFast.cjs); dřív kvůli tomu stál 15 s z každé minuty
 node test/guard-codefacts.mjs                         # dny přičtené v milisekundách k místnímu času a věci, které domluvy projektu zakazují, hned u úpravy (src/guard/codefacts.mjs; CZEK_CODE_FACTS=0 vypne)
 node test/guard-encoding.mjs                          # soubory v cp1250, ISO 8859-2, cp1252 a UTF-16: model vidí správný text, úprava zachová kódování (src/guard/encoding.mjs; CZEK_ENCODING=0 vypne)
 node test/guard-bypass.mjs                            # opravená pojistka, kterou jiná funkce obchází, protože zapisuje rovnou (src/guard/bypass.mjs; CZEK_DIFF_FACTS=0 vypne)

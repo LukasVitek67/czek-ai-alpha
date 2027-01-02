@@ -65,7 +65,7 @@ const { PublicTier, demoted, summarize, outcome, keyOf } = require('../src/publi
     process.env.ZDARMA_SHARE_URL = 'http://127.0.0.1:9';
     pt = mk();
     const row = { id: 7, timestamp: '2026-11-23T11:00:00Z', requestedModel: 'nvidia/meta/llama-x', model: 'llama-x', status: 200, duration: 900, path: '/v1/chat/completions', request: 'TAJNÝ DOTAZ', apiKey: 'nvapi-xxx' };
-    pt.ingest([row, { ...row, id: 8, status: 429 }, { ...row, id: 9, status: 499, duration: 100 }]);
+    pt.ingest([row, { ...row, id: 8, status: 429 }, { ...row, id: 9, status: 499, duration: 100 }, { id: 'ct1', timestamp: '2026-11-23T11:00:00Z', provider: 'zai', model: 'connection-test', requestedModel: null, status: 500, duration: 100, path: '/v1/chat/completions' }]);
     assert.strictEqual(await pt.flush(), 1);
     const sent = calls.at(-1);
     assert.ok(sent.url.endsWith('/api/report'));

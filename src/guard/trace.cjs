@@ -42,7 +42,7 @@ class Trace {
   mask(text) {
     let s = String(text); for (const re of KEY_RES) s = s.replace(re, (m) => m.slice(0, 6) + '***');
     s = s.replace(BEARER, '$1 ***').replace(IN_URL, '$1***').replace(IN_TEXT, '$1***').replace(IN_KEY, '$1***');
-    if (Date.now() - this.reAt > 20000 || this.learned.size !== this.reSize) { this.reAt = Date.now(); this.reSize = this.learned.size; let l = []; try { l = [...this.learned, ...(this.secrets() || [])].filter((x) => typeof x === 'string' && x.length >= 8); } catch { /* jen tvary */ } this.re = l.length ? new RegExp([...new Set(l)].map(esc).join('|'), 'g') : null; }
+    if (Date.now() - this.reAt > 20000 || this.learned.size !== this.reSize) { this.reAt = Date.now(); this.reSize = this.learned.size; let l = []; try { l = [...this.learned, ...(this.secrets() || [])].filter((x) => typeof x === 'string' && x.length >= 8); } catch { /* jen tvary */ } this.re = l.length ? new RegExp([...new Set(l)].sort((a, b) => b.length - a.length).map(esc).join('|'), 'g') : null; }
     return this.re ? s.replace(this.re, '***klíč***') : s;
   }
   store(raw, json) { // dlouhý text jednou za soubor; otisk z původního znění, maskuje se jen při prvním zápisu
@@ -52,7 +52,7 @@ class Trace {
   pack(v, key = '', depth = 0) {
     if (typeof v === 'string') return key && v.length > 3 && (SECRET_NAME.test(key) || (/^(?:key|secret)$/i.test(key) && /^(?=.*\d)\S{16,}$/.test(v))) ? '***' : v.length > LONG ? { $: this.store(v), n: v.length } : this.mask(v);
     if (typeof v === 'bigint') return String(v); if (typeof v === 'function') return '[funkce]'; if (v === null || typeof v !== 'object') return v;
-    if (v instanceof Error) return { name: v.name, message: this.mask(v.message), stack: this.mask(String(v.stack || '').slice(0, 4000)), code: v.code, cause: v.cause ? String(v.cause?.message || v.cause) : undefined };
+    if (v instanceof Error) return { name: v.name, message: this.mask(v.message), stack: this.mask(String(v.stack || '').slice(0, 4000)), code: v.code, cause: v.cause ? this.mask(String(v.cause?.message || v.cause)) : undefined };
     if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return { bytes: v.byteLength }; if (depth > 12) return '[hluboko]'; if (v instanceof Map || v instanceof Set) v = [...v];
     if (v instanceof Date) return v.toISOString(); if (typeof v.toJSON === 'function') try { v = v.toJSON(); } catch { return '[nejde převést]'; }
     if (v === null || typeof v !== 'object') return v;
@@ -65,7 +65,7 @@ class Trace {
   /** Stejné tělo podruhé (dotaz dokola, totéž v okně i v appce) se znovu nerozebírá. */
   body(s) { const h = sha(s); let r = this.bodies.get(h); if (!r) { const v = this.pack(JSON.parse(s)), x = JSON.stringify(v); r = x.length > 4000 ? { $j: this.store(x, true) } : v; if (this.bodies.size > 5000) this.bodies.clear(); this.bodies.set(h, r); } return r; }
   write(src, kind, msg, data, t = Date.now()) {
-    if (!this.on) return; const now = day(); if (now !== this.stamp) { this.flushSync(); this.stamp = now; this.seen.clear(); this.bodies.clear(); } try { const r = { t: new Date(t).toISOString(), p: this.name, src, kind, msg: this.mask(String(msg ?? '')).slice(0, 2000) }; if (data !== undefined) { let d; try { d = this.pack(data); } catch (e) { d = { nezapsáno: e.message }; } r.d = this.squeeze(d); }
+    if (!this.on) return; const now = day(); if (now !== this.stamp) { this.flushSync(); this.stamp = now; this.seen.clear(); this.bodies.clear(); } try { const r = { t: new Date(t).toISOString(), p: this.name, src, kind, msg: this.mask(String(msg ?? '')).slice(0, 2000) }; if (data !== undefined) { let d; try { d = this.pack(data); } catch (e) { d = { nezapsáno: this.mask(e.message) }; } r.d = this.squeeze(d); }
       this.queue.push(JSON.stringify(r)); this.n++; this.kick(); } catch { /* záznam nesmí shodit appku */ }
   }
   files(d = this.stamp) { return [path.join(this.dir, `${d}.${this.name}.jsonl`), path.join(this.dir, `${d}.${this.name}.text.jsonl`)]; }
@@ -108,9 +108,10 @@ function tapNode(T, { skip = () => false } = {}) {
   on('http.client.response.finish', ({ request: q, response: s }) => { const x = live.get(q); if (!x || x.in) return; sent(x); const h = heads(T, s.headers); x.in = new Body(T, 'net', x.id, 'in', h['content-type'], h['content-encoding']); T.write('net', 'headers', `← ${s.statusCode} ${short(x.url)} (${Date.now() - x.t} ms)`, { id: x.id, status: s.statusCode, headers: h, ms: Date.now() - x.t });
     wrapIn(s, x.in, () => { if (x.done) return; x.done = true; T.write('net', 'response', `← ${s.statusCode} ${x.method} ${short(x.url)} (${Date.now() - x.t} ms)`, { id: x.id, status: s.statusCode, ms: Date.now() - x.t, complete: s.complete, body: x.in.end() }); }); });
   // http: naše servery (závod modelů, brány, hlídač…)
-  on('http.server.request.start', ({ request: q, response: s, server }) => { const port = q.socket?.localPort || server?.address?.()?.port, url = `http://127.0.0.1:${port}${q.url}`; if (skip(url)) return; const id = T.nid('s'), t = Date.now(), h = heads(T, q.headers), a = new Body(T, 'server', id, 'in', h['content-type'], h['content-encoding']); let b = null, told = false;
+  on('http.server.request.start', ({ request: q, response: s, server }) => { const port = q.socket?.localPort || server?.address?.()?.port, url = `http://127.0.0.1:${port}${q.url}`; if (skip(url)) return; const id = T.nid('s'), t = Date.now(), h = heads(T, q.headers), a = new Body(T, 'server', id, 'in', h['content-type'], h['content-encoding']); let b = null, told = false, wh = null;
     const got = () => { if (told) return; told = true; T.write('server', 'request', `⇒ ${q.method} ${short(url)}`, { id, method: q.method, url, headers: h, body: a.end() }, t); }; wrapIn(q, a, got); if (q.method === 'GET' || q.method === 'HEAD') got();
-    const open = () => { if (b) return b; got(); const o = heads(T, s.getHeaders()); b = new Body(T, 'server', id, 'out', o['content-type'], o['content-encoding']); T.write('server', 'headers', `⇐ ${s.statusCode} ${short(url)} (${Date.now() - t} ms)`, { id, status: s.statusCode, headers: o, ms: Date.now() - t }); return b; };
+    const wasWH = s.writeHead; s.writeHead = function (_code, msg, hdr) { const x = typeof msg === 'string' ? hdr : msg; if (x && typeof x === 'object') wh = x; return wasWH.apply(this, arguments); };
+    const open = () => { if (b) return b; got(); const o = { ...heads(T, s.getHeaders()), ...(wh ? heads(T, wh) : null) }; b = new Body(T, 'server', id, 'out', o['content-type'], o['content-encoding']); T.write('server', 'headers', `⇐ ${s.statusCode} ${short(url)} (${Date.now() - t} ms)`, { id, status: s.statusCode, headers: o, ms: Date.now() - t }); return b; };
     for (const k of ['write', 'end']) { const was = s[k]; s[k] = function (c, e, f) { const r = was.apply(this, arguments); try { const box = open(); if (typeof c !== 'function') box.add(c, e); } catch { /* nic */ } return r; }; }
     s.once('close', () => { try { const body = open().end(); T.write('server', s.writableFinished ? 'response' : 'aborted', `⇐ ${s.statusCode} ${q.method} ${short(url)} (${Date.now() - t} ms)${s.writableFinished ? '' : ' přerušeno'}`, { id, status: s.statusCode, ms: Date.now() - t, body }); } catch { /* nic */ } }); });
   T.onChange((v) => { for (const [n, f] of subs) v ? dc.subscribe(n, f) : dc.unsubscribe(n, f); });

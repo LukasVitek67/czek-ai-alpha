@@ -123,7 +123,7 @@ class PublicTier {
   ingest(rows) {
     const omni = this.o.getOmni();
     for (const r of Array.isArray(rows) ? rows : []) {
-      if (!r || !r.timestamp || r.model === 'model-sync' || /connection-test|model-sync/.test(String(r.requestedModel || r.requested_model || ''))) continue;
+      if (!r || !r.timestamp || r.model === 'model-sync' || r.model === 'connection-test' || /connection-test|model-sync/.test(String(r.requestedModel || r.requested_model || ''))) continue;
       if (r.path && !/chat\/completions|\/messages|\/responses/.test(String(r.path))) continue;
       const id = String(r.id ?? `${r.timestamp}|${r.provider}|${r.model}|${r.status}`);
       if (this.sent.has(id) || this.pending.has(id)) continue;

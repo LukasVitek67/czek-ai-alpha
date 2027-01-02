@@ -13,5 +13,5 @@ user('m3', 'teď změň barvu'); assert.strictEqual(st(), null, 'nové zadání'
 tool('done', 'now', 'todo'); status('idle'); assert.strictEqual(st(), null, 'model přestal kroky hlásit → seznam nevisí');
 tool('done', 'now', 'todo'); t.event({ type: 'session.error', properties: { sessionID: S, error: { name: 'MessageAbortedError' } } }); status('idle'); assert.strictEqual(st(), 'done now todo', 'zastavená práce ukáže, kde skončila'); assert.strictEqual(t.get(S).failed, true);
 t.set(S, [{ text: ' A\n b ', status: 'done' }, { text: 'C', status: 'todo' }, { text: '', status: 'todo' }, { text: 'x', status: 'divný' }]); status('idle'); assert.deepStrictEqual(t.get(S).items, [{ text: 'A b', status: 'done' }, { text: 'C', status: 'todo' }], 'vlastní seznam programu zůstane, jak je');
-assert.deepStrictEqual(['completed', 'in_progress', 'inProgress', 'pending', 'blocked', 'cancelled', 'deleted'].map(statusOf), ['done', 'now', 'now', 'todo', 'todo', null, null]);
+assert.deepStrictEqual(['completed', 'in_progress', 'inProgress', 'pending', 'blocked', 'cancelled', 'canceled', 'deleted', 'skipped'].map(statusOf), ['done', 'now', 'now', 'todo', 'todo', null, null, null, null]);
 console.log('plan-tracker OK');

@@ -3,7 +3,7 @@
 'use strict';
 const bun = !!globalThis.Bun, assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), zlib = require('zlib'), cp = require('child_process');
 const { Trace, tapNode, tapFetch, tapSpawn, tapFiles, tapHooks } = require('../src/guard/trace.cjs');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-trace-')), T = new Trace({ dir, name: 'zk', secrets: () => ['tajneheslo-uzivatele-1'] }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'czek-trace-')), T = new Trace({ dir, name: 'zk', secrets: () => ['tajneheslo-uzivatele-1', 'tajneheslo-uzivatele-1-delsi'] }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const read = () => { T.flushSync(); const all = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')), raw = all.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join(''), lines = raw.split('\n').filter(Boolean).map((l) => JSON.parse(l)), texts = new Map(lines.filter((l) => l.h).map((l) => [l.h, l.s ?? l.j])); const open = (v) => (v && typeof v === 'object' ? (v.$ ? texts.get(v.$) : v.$j ? open(texts.get(v.$j)) : Array.isArray(v) ? v.map(open) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, open(x)]))) : v); return { raw, recs: lines.filter((l) => l.t).map((l) => ({ ...l, d: open(l.d) })), texts }; };
 const KLIC = 'zvlastni.klic.bez.tvaru.9f8e7d6c5b4a', dlouhy = 'Dlouhá zpráva s háčky. '.repeat(200);
 const srv = http.createServer((q, r) => { let b = ''; q.on('data', (c) => (b += c)); q.on('end', async () => {
@@ -25,14 +25,27 @@ const srv = http.createServer((q, r) => { let b = ''; q.on('data', (c) => (b += 
   }
   const hooks = tapHooks(T, { event: async () => {}, 'tool.execute.before': async (i, o) => { o.args.command = 'opraveno'; }, 'experimental.chat.messages.transform': async (_i, o) => { o.messages[1] = { ...o.messages[1], parts: [{ type: 'text', text: 'jiný' }] }; }, zastav: async () => { throw new Error('stop'); } });
   await hooks['tool.execute.before']({ tool: 'bash', sessionID: 's1' }, { args: { command: 'puvodni' } }); await hooks['experimental.chat.messages.transform']({}, { messages: [{ info: { id: 'a', sessionID: 's1' }, parts: [] }, { info: { id: 'b', sessionID: 's1' }, parts: [{ type: 'text', text: 'starý' }] }] }); await assert.rejects(hooks.zastav({}, {}), /stop/);
+  T.write('net', 'error', 'chyba s cause', { err: new Error('selhalo', { cause: new Error('https://u:tajneheslo@host.test/?key=CauseSecret999 a tajneheslo-uzivatele-1-delsi') }) });
   await wait(300); const { raw, recs } = read(), net = (re, kind) => recs.filter((r) => r.src === 'net' && (!kind || r.kind === kind) && re.test(r.msg));
-  for (const x of [KLIC, 'tajneheslo-uzivatele-1', 'hesloheslo', 'supertajne123', 'AbCdEf123456', 'abcdef123456']) assert.ok(!raw.includes(x), 'v záznamu je ' + x);
+  for (const x of [KLIC, 'tajneheslo-uzivatele-1', 'delsi', 'tajneheslo', 'CauseSecret999', 'hesloheslo', 'supertajne123', 'AbCdEf123456', 'abcdef123456']) assert.ok(!raw.includes(x), 'v záznamu je ' + x);
   const q = net(/POST .*\/post/, 'request'); assert.strictEqual(q.length, 2); assert.strictEqual(q[0].d.headers.authorization, '***'); assert.strictEqual(q[0].d.body.json.messages[0].content, dlouhy); assert.match(q[0].d.body.json.messages[1].content, /^klíč je \*\*\*klíč\*\*\* a \*\*\*klíč\*\*\*$/); const kolikrat = raw.split(dlouhy).length - 1; assert.ok(kolikrat <= 2, 'stejný text jednou (podruhé jako celé tělo): ' + kolikrat);
   const id = q[0].d.id, r1 = recs.find((r) => r.kind === 'response' && r.d.id === id); assert.strictEqual(r1.d.status, 200); assert.match(r1.d.body.text, /"ok":true/); assert.strictEqual(net(/gzip/, 'response')[0].d.body.json?.zabaleno, 'ano'); assert.deepStrictEqual(Object.keys(net(/obrazek/, 'response')[0].d.body), ['bytes', 'type']); assert.match(net(/chyba/, 'response')[0].msg, /500/); assert.ok(net(/59999/, 'error').length, 'nepovedené spojení');
   const pr = net(/proud/, 'headers')[0].d.id, casti = recs.filter((r) => r.kind === 'stream' && r.d.id === pr); assert.ok(casti.length >= 2, 'proud průběžně: ' + casti.length); assert.match(casti.map((c) => c.d.text).join(''), /"kus":0[^]*"kus":3[^]*DONE/); assert.ok(recs.some((r) => r.src === 'net' && /proud/.test(r.msg) && /^(?:error|aborted|response)$/.test(r.kind) && r.d.id !== pr), 'přerušené čtení');
   if (!bun) {
     assert.ok(net(/klient/, 'request')[0].d.body.text === 'abcde' && /"delka":5/.test(net(/klient/, 'response')[0].d.body.text)); assert.ok(!recs.some((r) => /tajna-cesta/.test(r.msg)));
     const se = recs.filter((r) => r.src === 'server'); assert.ok(se.some((r) => r.kind === 'request' && /POST .*\/post/.test(r.msg) && r.d.body.json.messages.length === 2), 'příchozí dotaz i s tělem'); assert.ok(se.some((r) => r.kind === 'aborted' && /proud/.test(r.msg)), 'klient odešel');
+    assert.ok(se.some((r) => r.kind === 'headers' && /\/post/.test(r.msg) && r.d.headers['content-type'] === 'application/json' && r.d.headers['set-cookie'] === '***'), 'server writeHead hlavičky i maskování set-cookie');
+    assert.ok(se.some((r) => r.kind === 'stream' && r.d.side === 'out' && /"kus":0/.test(r.d.text)), 'server SSE proud po kouskách z writeHead');
+    assert.strictEqual(se.find((r) => r.kind === 'response' && /\/gzip/.test(r.msg))?.d.body.json?.zabaleno, 'ano', 'server gzip rozbalen podle writeHead');
+    const { summary } = require('../src/traceRead');
+    const tNow = Date.now(), sum = summary([
+      { t: new Date(tNow).toISOString(), p: 'app', src: 'net', kind: 'error', msg: 'CHYBA GET https://api.example.test: ECONNREFUSED', d: {} },
+      { t: new Date(tNow).toISOString(), p: 'app', src: 'chat', kind: 'session.status', msg: 'session.status busy', d: { sid: 's1', ev: { status: { type: 'busy' } } } },
+      { t: new Date(tNow + 500).toISOString(), p: 'app', src: 'chat', kind: 'message.part.updated', msg: 'tool bash error', d: { sid: 's1', ev: { part: { type: 'tool', callID: 'c1', tool: 'bash', state: { status: 'error', time: { start: tNow + 100 } } } } } },
+      { t: new Date(tNow + 1000).toISOString(), p: 'app', src: 'chat', kind: 'session.status', msg: 'session.status idle', d: { sid: 's1', ev: { status: { type: 'idle' } } } },
+    ], { from: tNow - 1000, to: tNow + 2000 });
+    assert.ok(sum.includes('api.example.test') && !sum.includes('→ ?'), 'traceRead: host bez dvojtečky za URL');
+    assert.ok(!/-\d+/.test(sum.split('Chaty')[1] || ''), 'traceRead: chybějící time.end nesmí dát záporný čas nástroje: ' + sum.split('Chaty')[1]?.slice(0, 200));
     assert.ok(recs.some((r) => r.src === 'process' && r.kind === 'exit' && r.d.code === 3)); assert.ok(recs.some((r) => r.src === 'process' && r.kind === 'sync')); assert.ok(recs.some((r) => r.src === 'files' && /writeFileSync .*czek-trace-x\.txt \(4 B\)/.test(r.msg)) && recs.some((r) => r.src === 'files' && /^rm /.test(r.msg)));
   }
   const g = recs.filter((r) => r.src === 'guard'); assert.deepStrictEqual([g[0].d.před.args.command, g[0].d.po.args.command, g[0].d.sid], ['puvodni', 'opraveno', 's1']); assert.strictEqual(g[1].d.změněné.length, 1); assert.strictEqual(g[1].d.změněné[0].after.parts[0].text, 'jiný'); assert.strictEqual(g[2].kind, 'hook-error');

@@ -55,7 +55,7 @@ class Monitor {
   /** Řádky z /api/usage/call-logs (OmniRoute). */
   addOmniRows(rows, now = Date.now()) {
     for (const r of Array.isArray(rows) ? rows : []) {
-      if (!r || !r.timestamp || r.model === 'model-sync' || /connection-test|model-sync/.test(String(r.requestedModel || r.requested_model || ''))) continue;
+      if (!r || !r.timestamp || r.model === 'model-sync' || r.model === 'connection-test' || /connection-test|model-sync/.test(String(r.requestedModel || r.requested_model || ''))) continue;
       if (r.path && !/chat\/completions|\/messages|\/responses/.test(String(r.path))) continue;
       const id = r.id ?? `${r.timestamp}|${r.provider}|${r.model}|${r.status}`;
       const tk = r.tokens || {};

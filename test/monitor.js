@@ -40,9 +40,10 @@ m.addOmniRows([
   { id: 'tk1', timestamp: ago(1), provider: 'p', model: 'claude-opus-5-6', requestedModel: 'z-venus/claude-opus-5-6', status: 200, duration: 2000, path: '/v1/chat/completions', tokens: { in: 1000, out: 250, cacheRead: 9000, cacheWrite: 500 } },
   row('huggingface/x', 402, 70), // starší než hodina – v tabulce ne
   { id: 'sync', timestamp: ago(1), model: 'model-sync', status: 200 }, // interní – ven
+  { id: 'ctest', timestamp: ago(1), provider: 'zai', model: 'connection-test', requestedModel: null, status: 500, path: '/v1/chat/completions' }, // test připojení bez requestedModel – ven
   { id: 'old', timestamp: ago(200), requestedModel: 'z-kilo/nemotron:free', status: 200 }, // > 2 h – zahozeno
 ]);
-assert.ok(!m.omniRows.has('old') && !m.omniRows.has('sync'));
+assert.ok(!m.omniRows.has('old') && !m.omniRows.has('sync') && !m.omniRows.has('ctest'));
 
 // úplný záznam volání (souhrny z src/callLog.js)
 const calls = [

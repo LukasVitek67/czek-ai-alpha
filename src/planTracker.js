@@ -4,7 +4,7 @@
 const OK = new Set(['todo', 'now', 'done']);
 const tidy = (list) => (Array.isArray(list) ? list : []).filter((i) => i && i.text && OK.has(i.status)).map((i) => ({ text: String(i.text).replace(/\s+/g, ' ').trim().slice(0, 120), status: i.status })).slice(0, 20);
 /** Stav kroku, jak ho píší různé programy → todo | now | done; null = krok zrušený */
-const statusOf = (s) => ({ completed: 'done', done: 'done', in_progress: 'now', inProgress: 'now', pending: 'todo', blocked: 'todo' })[s] || (/^(?:cancelled|deleted)$/.test(s) ? null : 'todo');
+const statusOf = (s) => ({ completed: 'done', done: 'done', in_progress: 'now', inProgress: 'now', pending: 'todo', blocked: 'todo' })[s] || (/^(?:cancelled|canceled|deleted|skipped)$/.test(s) ? null : 'todo');
 
 class PlanTracker {
   /** auto = pozná zprávu, kterou agentovi poslala czek-ai sama (pokračování po chybě, kontrola): ta seznam nemaže. */

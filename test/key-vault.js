@@ -70,6 +70,7 @@ const srv = http.createServer((req, res) => {
     const reordered = { providers: { zai: { key: 'test-zai-B' }, nvidia: { key: 'test-nv-AAAA' }, groq: { key: 'test-groq-AAAA' } }, customProviders: [{ id: 'my', baseUrl: 'http://x/v1', key: 'test-custom' }] };
     const noPingPong = await v.sync(code, reordered);
     assert.ok(!noPingPong.pushed && !noPingPong.imported.length, 'jiné pořadí klíčů nespustí zbytečný push');
+    { const c2 = v.newCode(), dva = [{ id: 'a', baseUrl: 'http://a/v1', key: 'test-a' }, { id: 'b', baseUrl: 'http://b/v1', key: 'test-b' }]; await v.sync(c2, { providers: {}, customProviders: dva }); assert.ok(!(await v.sync(c2, { providers: {}, customProviders: [{ key: 'test-b', baseUrl: 'http://b/v1', id: 'b' }, dva[0]] })).pushed, 'jiné pořadí vlastních poskytovatelů taky ne'); await v.remove(c2); }
     assert.deepStrictEqual(await v.deriveAsync(code), v.derive(code), 'deriveAsync = derive');
     // jiný kód = jiná schránka; cizí token neprojde
     const other = v.newCode();

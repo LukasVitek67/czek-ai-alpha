@@ -78,7 +78,7 @@ async function rpc(name, args) {
 
 const canon = (x) => JSON.stringify({
   p: Object.fromEntries(Object.entries(x?.providers || {}).sort(([a], [b]) => a.localeCompare(b))),
-  c: Array.isArray(x?.customProviders) ? x.customProviders : [],
+  c: (Array.isArray(x?.customProviders) ? x.customProviders : []).map((c) => JSON.stringify(Object.entries(c || {}).sort(([a], [b]) => (a < b ? -1 : 1)))).sort(),
 });
 
 /** Klíče z nastavení do schránky (přepíše ji: obsah = sjednocení, protože se vždy nejdřív stáhne a doplní). */

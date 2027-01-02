@@ -13,14 +13,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { model: ajax-9b, think: full, ktere: 'node-lts,rfc' }
-          - { model: ajax-9b, think: full, ktere: 'sqlite,liberec' }
-          - { model: ajax-9b, think: full, ktere: 'electron,ajax' }
-          - { model: ajax-9b, think: full, ktere: 'python,vymysl' }
-          - { model: ajax-9b, think: full, ktere: 'soubory' }
-          - { model: ajax-9b, think: 'off', ktere: 'node-lts,rfc,sqlite' }
-          - { model: ajax-9b, think: 'off', ktere: 'liberec,electron,ajax' }
-          - { model: ajax-9b, think: 'off', ktere: 'python,vymysl,log-soubor' }
+          - { model: ajax-9b, think: full, ktere: 'node-lts,rfc,sqlite', kolo: 1 }
+          - { model: ajax-9b, think: full, ktere: 'liberec,electron', kolo: 1 }
+          - { model: ajax-9b, think: full, ktere: 'ajax,python,vymysl', kolo: 1 }
+          - { model: ajax-9b, think: full, ktere: 'log-soubor,port-soubor,zmena-soubor', kolo: 1 }
+          - { model: ajax-9b, think: full, ktere: 'node-lts,rfc,sqlite', kolo: 2 }
+          - { model: ajax-9b, think: full, ktere: 'liberec,electron', kolo: 2 }
+          - { model: ajax-9b, think: full, ktere: 'ajax,python,vymysl', kolo: 2 }
+          - { model: ajax-9b, think: full, ktere: 'log-soubor,port-soubor,zmena-soubor', kolo: 2 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

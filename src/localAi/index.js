@@ -184,7 +184,7 @@ function createLocalAi({ data, web = null, log = () => {}, logDir = () => path.j
   }
   /** Ajax pro výzkum: stažený tady, nebo na připojeném počítači či v Ollamě (pozná se podle jména). Na vlastní kartě jinde bývá rychlejší, proto má přednost. */
   function researcher() { const l = offered().filter((m) => /(?:^|[-_./:\s])ajax(?:[-_.:\s]|$)/i.test(m.id) || /(?:^|[-_./:\s])ajax(?:[-_.:\s]|$)/i.test(m.name)); return l.find((m) => m.id.includes('/')) || l[0] || null; }
-  const research = createResearch({ log, ...(web ? { web } : {}), model: () => { const m = researcher(); return m && gatewayPort ? { id: m.id, context: m.context, url: `http://127.0.0.1:${gatewayPort}/v1`, key: state().key } : null; } }); let line = Promise.resolve();
+  const research = createResearch({ log, ...(web ? { web } : {}), model: () => { const m = researcher(); return m && gatewayPort ? { id: m.id, context: m.context, rps: state().stats[m.id]?.read, url: `http://127.0.0.1:${gatewayPort}/v1`, key: state().key } : null; } }); let line = Promise.resolve();
   /** Otázky jdou po jedné: motor počítá jen jednu odpověď naráz. */
   const askAjax = (q, o) => { if (state().options.research === false) return Promise.reject(new Error('the user turned research off')); // vypnutí platí hned, nástroj zmizí až s dalším spuštěním OpenCode
     const p = line.then(() => { o?.signal?.throwIfAborted(); return research.ask(q, o); }); line = p.catch(() => {}); return p; };

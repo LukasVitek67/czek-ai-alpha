@@ -114,6 +114,7 @@ node test/guard-example.mjs && OPENCODE_BIN=<opencode> node test/guard-syntax.mj
 node test/guard-outcome.mjs && node test/guard-lookalike.mjs && node test/guard-unrun.mjs && node test/guard-keepresult.mjs  # kód konce u výpisu, neviditelné znaky v datech, nespuštěný program, výsledek se neuklízí (CZEK_EXIT_CODE, CZEK_LOOKALIKE, CZEK_UNRUN, CZEK_KEEP_RESULT=0 vypnou)
 node test/guard-widekill.mjs                          # `taskkill /IM node.exe|electron.exe|chrome.exe` a podobně by ukončilo i programy uživatele → neprovede se, pokud si o to neřekl (CZEK_WIDEKILL=0 vypne)
 node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:\\` a podobně se neprovede; mazání v projektu a dočasných složkách ano (CZEK_WIDEDELETE=0 vypne)
+node test/guard-stray-install.mjs                     # `npm install` bez package.json by šlo do domovské složky → projekt dostane vlastní (src/guard/stray-install.mjs; CZEK_STRAY_INSTALL=0 vypne); NPM=1 i se skutečným npm
 node test/guard-ask.mjs                               # co je úkol a co otázka (src/guard/ask.mjs) a výsledek testů z výstupu (testrun.mjs): s neprošlými testy agent neskončí
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
 node test/guard-ongoing.mjs                           # „vylepšuj dál“: agent jede další kola sám, dokud je co dělat (src/guard/ongoing.mjs; CZEK_ONGOING=0 vypne)

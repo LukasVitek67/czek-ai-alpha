@@ -1,8 +1,8 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.169, 2027-01-02 17:25.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.169, 2027-01-02 17:33.
 
-**267 funkcí:** ok 204, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
+**268 funkcí:** ok 204, omezeně 8, nelze 55, neověřeno 1. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
 ## A. Instalace, start a aktualizace
 
@@ -293,6 +293,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | J23 | Opravená pojistka, kterou jiná cesta v projektu obchází | ok | 2/2 testů | 2027-01-02 15:45 |
 | J24 | Hledání na webu pro každý model a zaměřené čtení stránek | ok | 2/2 testů | 2027-01-02 17:25 |
 | J25 | PDF, Word, Excel a PowerPoint jako text, i přetažené do zprávy | ok | 2/2 testů | 2027-01-02 17:25 |
+| J26 | Instalace balíčků neuteče z projektu do domovské složky | neověřeno | 0/1 testů; nespuštěno: guard-stray-install |  |
 
 ## K. Postupy, dovednosti a příkazy
 

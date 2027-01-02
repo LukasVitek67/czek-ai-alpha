@@ -696,6 +696,10 @@ OpenCode na `.docx`, `.xlsx` a `.pptx` odpoví `Cannot read binary file`, PDF po
 - **Přílohy:** PDF v dotazu se vymění za text (`messages.transform`, v chatu zůstane), soubor zmíněný přes @ také. Word a Excel okno OpenCode odmítalo; `initOfficeFiles` v `src/ocPreload.js` je cestou vymění za text (`oc:docText`). Do zprávy jde nejvýš 24 000 znaků, zbytek je v souboru.
 - **Měření** (`test/bench-real/soubory.mjs`, pět otázek): Nemotron 3 Ultra 4 → 5 správně, 457 000 → 92 000 tokenů, 187 → 52 s; Nemotron 3.5 Lightning 3 → 5. Dřív u přiloženého PDF odpověděl z jiného souboru.
 
+### Instalace, která by utekla z projektu (`stray-install.mjs`)
+
+`npm install` ve složce bez `package.json` hledá projekt směrem nahoru. Kdo má `package.json` nebo `node_modules` v domovské složce, tomu se balíčky instalují tam: při měření 2. 1. 2027 skončily `docx` a `pptxgenjs` v `C:\Users\<jméno>`. Před příkazem se projde stejná cesta jako v npm (i po `cd` v příkazu, pro npm, pnpm, yarn a bun) a míří-li do domovské složky, nad ni, do Dokumentů, na Plochu nebo do Temp, dostane projekt vlastní `package.json` a model větu, proč. `npm init`, `--prefix`, `-g` a společný projekt nad složkou (monorepo) se nechají být. `CZEK_STRAY_INSTALL=0` vypne.
+
 ## 7. Kanály textů pro model
 
 | Kanál | Zdroj | Kdy |

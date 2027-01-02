@@ -6,11 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 const ANY = /\brm\b|\brmdir\b|\brd\b|\bdel\b|\berase\b|\bri\b|remove-item|rmtree|rmsync|\brimraf\b|-delete\b|\bformat(?:\.com)?\s|diskpart|clear-disk|mkfs|\bdd\b/i;
-const HOME_DIRS = ['Desktop', 'Plocha', 'Documents', 'Dokumenty', 'Downloads', 'Pictures', 'Music', 'Videos', 'OneDrive', 'AppData', 'AppData/Local', 'AppData/Roaming', 'AppData/LocalLow', '.ssh', '.config', '.local', '.local/share'];
+export const HOME_DIRS = ['Desktop', 'Plocha', 'Documents', 'Dokumenty', 'Downloads', 'Pictures', 'Music', 'Videos', 'OneDrive', 'AppData', 'AppData/Local', 'AppData/Roaming', 'AppData/LocalLow', '.ssh', '.config', '.local', '.local/share'];
 const DELETE_ASK = /\b(?:sma[zž]|vyma[zž]|odstran|zlikviduj|vy[cč]ist|delete|remove|wipe|erase|clean)/i;
 
 /** Rozdělí příkaz na části (&&, ;, |, nový řádek) mimo uvozovky; tělo heredocu vynechá. */
-function segments(command) {
+export function segments(command) {
   const text = command.replace(/<<-?\s*(["']?)(\w+)\1[^\n]*\n[\s\S]*?(?:\n\s*\2(?=\s|$)|$)/g, '\n');
   const out = ['']; let q = '';
   for (let i = 0; i < text.length; i++) {

@@ -14,6 +14,7 @@ const path = require('path');
 const localSummary = require('../localSummary');
 const { trace, command, undoEnv, ask } = require('./proc');
 const { shortCommand } = require('./shortCommand');
+const { thought } = require('./thought');
 const setup = require('./setup');
 const { autoEffort } = require('../guard/effort.cjs');
 
@@ -210,6 +211,7 @@ function createAgents(o) {
       if (e.t === 'plan') return o.plan?.(this.sid, e.items);
       if (e.t === 'usage') { this.used = e.used; this.size = e.size || this.size; return; }
       if (e.t !== 'end') this.moved(e);
+      if (e.t === 'think') { const d = (this.thinks ||= thought()).push(e.delta || ''); if (!d) return; e = { ...e, delta: d }; } else if (this.thinks) { const d = this.thinks.end(); this.thinks = null; if (d) this.queue.push({ t: 'think', delta: d }); }
       if (e.t === 'text' || e.t === 'tool' || e.t === 'ask') this.hadWork = true;
       if (e.t === 'tool') { if (this.steps.has(e.id)) return; const s = { ...e, asks: [], done: false, wait: [], at: Date.now() }; this.steps.set(e.id, s); this.queue.push({ t: 'tool', s }); return this.pump(); }
       if (e.t === 'ask' && e.kind === 'edit' && this.plan) { this.conn?.answer(e.key, false, 'Plan mode: do not change anything, describe the plan in the chat.'); return; }

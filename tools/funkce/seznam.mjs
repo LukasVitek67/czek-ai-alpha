@@ -36,7 +36,7 @@ export const OBLASTI = [
     ['Dotaz, jestli věříš cizí složce', 'folderTrust.js', 'folder-trust app-folder-trust', 'oc:trust'],
     ['Výsledek nad polem: otevřít web, appku, dokument; výsledek testů', 'result.js', 'result app-result', 'oc:result oc:resultAct open:path open:reveal'],
     ['Automatické zprávy agentovi jako jeden řádek', 'ocPreload.js', 'app-ui app-result'],
-    ['Co agent právě dělá (Pracuji, Upravuji soubory…)', 'ocPreload.js agents/shortCommand.js', 'chat-activity-ui agent-change app-ui'],
+    ['Co agent právě dělá (Pracuji, Upravuji soubory…)', 'ocPreload.js agents/shortCommand.js agents/thought.js', 'chat-activity-ui agent-change app-ui'],
     ['Upozornění, že je hotovo nebo se agent ptá', 'doneNotice.js', 'done-notice oc-bypass-notifications'],
     ['Který model pracuje, kolik zbývá, poslední chyba', 'lastCall.js modelStatus.js', 'last-call model-status active-model-epoch', 'oc:active oc:limits'],
     ['Výběr modelu: ikony služeb, tiery a podrobný výběr, effort, hledání, zapnutí předplatného', 'ocModels.js', 'app-model-menu'],

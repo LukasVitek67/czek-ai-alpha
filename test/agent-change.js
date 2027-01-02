@@ -24,4 +24,9 @@ const run = new Function('E', 'Is', 'i', 'yUe', out + ';return r'); assert.stric
 // popis příkazu v řádku kroku: nápis, který si agent vypisuje, jinak první skutečný příkaz
 const { shortCommand } = require('../src/agents/shortCommand');
 for (const [cmd, text] of [['$wt = "x"\n$env:A = "b"\nWrite-Host "=== Running unit tests ==="\nnode test/a.js', 'Running unit tests'], ['cd /x && npm test', 'npm test'], ['$a = 1\ngit status --short', 'git status --short'], ['echo "--- empty file"; node a.js', 'empty file'], ['FOO=1 node b.js', 'FOO=1 node b.js'], ['node --version', 'node --version'], ['$x = 1', '$x = 1'], ['', ''], ['echo ahoj', 'echo ahoj']]) require('assert').strictEqual(shortCommand(cmd), text, cmd);
+// první věta úvahy programu jako nadpis, který okno ukáže místo holého „Thinking“
+const { thought } = require('../src/agents/thought'), mysli = (...k) => { const x = thought(); return k.map((d) => x.push(d)).join('') + x.end(); }, rovno = require('assert').strictEqual;
+rovno(mysli('Initial valid', 'ation tests pass. Active ', 'polling must be avoided.'), '**Initial validation tests pass**\n\nActive polling must be avoided.'); rovno(mysli('Čtu soubory'), '**Čtu soubory**\n\nČtu soubory'); rovno(mysli('Hotovo.'), '**Hotovo**\n\n');
+rovno(mysli('**Plan**\n\nText.'), '**Plan**\n\nText.'); rovno(mysli(''), ''); rovno(mysli('Upravuji src/a.js a v1.2 dál. Pak test.'), '**Upravuji src/a.js a v1.2 dál**\n\nPak test.');
+{ const dlouha = 'slovo '.repeat(40).trim() + '. Konec.', r = mysli(dlouha); require('assert').ok(/^\*\*(?:slovo ?)+…\*\*\n\n/.test(r) && r.endsWith(dlouha) && r.split('\n')[0].length < 120, r); }
 console.log('agent-change OK');

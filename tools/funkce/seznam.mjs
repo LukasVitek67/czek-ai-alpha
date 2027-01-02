@@ -77,7 +77,7 @@ export const OBLASTI = [
     ['Nastavení přes celé okno: všechny stránky, přepínače a tlačítka', 'ocSettings.js panelMain.js', 'app-settings app-klik app-okna', 'settings:get settings:set oc:openSettings'],
     ['Průvodce klíči', 'wizard.js', 'wizard wizard-paste wizard-links wizard-smoke wizard-step-result app-wizard app-wizard-menu', 'wizard:smoke'],
     ['Vyzkoušet klíč a stav klíčů', 'panelMain.js', 'race-keys', 'provider:test keys:health'],
-    ['Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu)', 'agents/index.js agents/proc.js agents/claude.js agents/codex.js agents/antigravity.js guard/agents.mjs', 'oc-agents app-agents'],
+    ['Claude Code, Codex a Antigravity přímo v chatu na vlastní předplatné (kroky, oprávnění, Stop, vrátit zpět, zbytek plánu)', 'agents/index.js agents/proc.js agents/claude.js agents/codex.js agents/antigravity.js guard/agents.mjs guard/outside.mjs', 'oc-agents guard-outside app-agents'],
     ['Stránka Předplatné: instalace oficiálním instalátorem, přihlášení i kódem, aktualizace, odhlášení (Claude, ChatGPT, Gemini)', 'agents/setup.js', 'app-plans'],
     ['Původní program v terminálu okna se stejnou konverzací a skutečné Claude artifacts na claude.ai (i 3D Builds) z přání v chatu', 'agents/index.js agents/claude.js', 'app-plans'],
     ['Nápověda s obrázky a číslovanými kroky (F1): přehled, hledání, skok na místo v appce; obrázky fotí tools/help-shots.js', 'ocHelp.js help/topics.js', 'help app-help'],

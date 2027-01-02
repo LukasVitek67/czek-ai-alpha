@@ -347,7 +347,7 @@ function initActive() {
     if (!toggle) {
       toggle = el('button');
       toggle.type = 'button'; toggle.dataset.czekBypass = '';
-      toggle.title = PREFS.lang==='cs'?'Kliknutím přepneš, jestli se má agent před akcemi ptát':'Click to switch whether the agent asks before acting';
+      toggle.title = PREFS.lang==='cs'?'Ptát se: v projektu pracuje volně, zeptá se na soubory mimo něj a na tajné soubory. Povolovat vše: nezeptá se na nic. Kliknutím přepneš.':'Ask: it works freely in the project and asks about files outside it and secret files. Allow everything: it asks about nothing. Click to switch.';
       toggle.onclick = async () => {
         await ipcRenderer.invoke('oc:bypass', toggle.getAttribute('aria-pressed') !== 'true');
         await update();

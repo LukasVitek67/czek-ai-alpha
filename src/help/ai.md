@@ -46,7 +46,7 @@ A problem on a web page is easier to point at with Vybrat prvek (Pick element) i
 
 ## permissions
 Default: normal edits and commands inside the project run without questions, risky or outside actions open a card above the message field with the buttons "Povolit jednou" (Allow once), "Vždy povolit" (Allow always) and "Odmítnout" (Deny). The agent waits as long as needed. Allow always remembers the same kind of action.
-Under the message field is a switch "Ptát se na oprávnění" (Ask for permission) / "Povolovat vše" (Allow everything), same as Bypass in Nastavení → Dovednosti a oprávnění. With it the app approves everything automatically in all chats, even after a restart: the agent may run commands, read secrets and change or delete files outside the project. The app asks for confirmation before turning it on. Recommend it only for trusted projects.
+Under the message field is a switch "Ptát se na oprávnění" (Ask for permission) / "Povolovat vše" (Allow everything), same as Bypass in Nastavení → Dovednosti a oprávnění. With "Ptát se" the agent works freely inside the project folder (edits, commands) and asks before it touches files outside the folder and before it reads secret files such as .env; the same holds for Claude Code, Codex and Antigravity. With "Povolovat vše" the app approves everything automatically in all chats, even after a restart: the agent may run commands, read secrets and change or delete files outside the project. The app asks for confirmation before turning it on. Recommend it only for trusted projects.
 A few destructive commands (deleting the home folder, killing other programs) are refused even then.
 Claude Code, Codex and Antigravity use the same cards.
 

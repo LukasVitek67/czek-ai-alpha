@@ -4,6 +4,7 @@
 import path from 'node:path';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
 import { wideKill, wideKillNote } from './widekill.mjs';
+import { outsidePath } from './outside.mjs';
 
 export const isAgent = (providerID) => /^agent-(?:claude|codex|antigravity|acp)$/.test(providerID || '');
 const SMALL = new Set(['title', 'summary', 'compaction']);
@@ -13,6 +14,7 @@ export function permissionFor(ask, tool, dir) {
   const i = ask.input || {}, file = i.file_path || ask.title;
   // soubor mimo složku projektu: OpenCode se na něj ptá vždy, i když jsou úpravy v projektu povolené
   if (dir && (ask.kind === 'edit' || ask.kind === 'read') && path.isAbsolute(file || '') && /^\.\.(?:[\\/]|$)|^[A-Za-z]:/.test(path.relative(dir, file))) { const g = path.join(path.dirname(file), '*').replaceAll('\\', '/'); return { permission: 'external_directory', patterns: [g], always: [g], metadata: { filepath: file, parentDir: path.dirname(file) } }; }
+  const cmd = ask.kind === 'bash' ? i.command || ask.title : '', far = cmd && outsidePath(cmd, dir); if (far) { const d = path.extname(far) ? path.dirname(far) : far, g = path.join(d, '*').replaceAll('\\', '/'); return { permission: 'external_directory', patterns: [g], always: [g], metadata: { filepath: far, parentDir: d, command: cmd } }; }
   if (ask.kind === 'bash') return { permission: 'bash', patterns: [i.command || ask.title], always: [first(i.command || ask.title) + ' *'], metadata: { command: i.command || ask.title } };
   if (ask.kind === 'edit') return { permission: 'edit', patterns: [file || '*'], always: ['*'], metadata: { filepath: file || '', diff: i.diff || '' } };
   if (ask.kind === 'web') return { permission: 'webfetch', patterns: [i.url || i.query || ask.title], always: ['*'], metadata: { url: i.url || i.query || ask.title } };

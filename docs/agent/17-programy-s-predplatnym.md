@@ -92,6 +92,12 @@ V řádku kroku je u příkazu krátký popis (`src/agents/shortCommand.js`): n�
 
 Kroky sbaluje `initActivities` v `src/ocPreload.js`: běžící skupina ukazuje, co právě dělá, a počet. Sbalený krok má nulovou výšku (dřív 2 px, u 54 kroků díra přes půl okna) a tlačítko skupiny nesmí být prvním prvkem obalu kroku, OpenCode ho při překreslení nahradí a starý krok zůstane podruhé. Pod polem zprávy je čas od odeslání zprávy, čas kroku je v nápovědě po najetí.
 
+Popis příkazu, který program pošle sám (`toolSummary` u Antigravity, `description` u Claude Code), má přednost před `shortCommand`.
+
+## 3d. Oprávnění u příkazů
+
+Program se na svoje kroky ptá a `permissionFor` (`src/guard/agents.mjs`) z toho udělá dotaz OpenCode. V projektu je OpenCode bez „Povolovat vše“ povoluje samo, mimo projekt se zeptá uživatele. U příkazu to do 2. 1. 2027 neplatilo: `rm` mimo projekt prošlo bez dotazu. `outsidePath` (`src/guard/outside.mjs`) proto hledá soubory mimo projekt u příkazů, které soubory čtou, píší nebo mažou (stejný seznam jako `shell.ts` v OpenCode), a u přesměrování `>`. Dočasná složka se neptá; cesta v neznámé proměnné se nepozná.
+
 ## 3c. Obnova seznamu modelů
 
 30 s po startu a při novější verzi programu se seznam modelů načte znovu (`look` v `src/agents/index.js`). `changed` pak dostane `{ name, added }`: konfigurace se jen zapíše a okno se kvůli přidaným modelům restartuje, až v něm aspoň minutu nikdo není (`src/quietRestart.js`: okno bez fokusu, nic rozepsaného, agent nepracuje, nastavení zavřené). Po přihlášení, zapnutí nebo aktualizaci tlačítkem (`changed` bez údaje) se restartuje hned, jak agent nepracuje: na výsledek uživatel čeká. Dřív se okno 30 s po startu načetlo podruhé i uprostřed psaní. Test `test/app-quiet-start.js`.

@@ -72,7 +72,7 @@ function open({ bin, cwd, resume, model, effort, plan, onEvent, onExit }) {
     if (Array.isArray(l)) { const items = l.map((x) => ({ text: x.title, status: statusOf(x.status) })).filter((x) => x.status), sig = JSON.stringify(items); if (items.length && sig !== lastPlan) { lastPlan = sig; onEvent({ t: 'plan', items }); } }
     return true;
   };
-  function tool(c) { if (!c.toolCallId) return; if (calls.has(c.toolCallId)) { const prev = calls.get(c.toolCallId); calls.set(c.toolCallId, { ...prev, ...c, rawInput: c.rawInput || prev.rawInput, args: c.args || prev.args }); return; } calls.set(c.toolCallId, c); onEvent({ t: 'tool', id: c.toolCallId, kind: KIND[c.kind] || 'other', title: title(c), input: inputOf(c) }); }
+  function tool(c) { if (!c.toolCallId) return; if (calls.has(c.toolCallId)) { const prev = calls.get(c.toolCallId); calls.set(c.toolCallId, { ...prev, ...c, rawInput: c.rawInput || prev.rawInput, args: c.args || prev.args }); return; } calls.set(c.toolCallId, c); onEvent({ t: 'tool', id: c.toolCallId, kind: KIND[c.kind] || 'other', title: title(c), label: (c.rawInput || c.args)?.toolSummary || '', input: inputOf(c) }); }
   const changeIn = (u) => antigravityChange(u);
   const textOf = (u) => { const t = (u.content || []).map((c) => c.content?.text || (c.type === 'diff' ? c.path || '' : '')).filter(Boolean).join('\n'); return t || (typeof u.rawOutput === 'string' ? u.rawOutput : u.rawOutput ? JSON.stringify(u.rawOutput) : ''); };
   return {

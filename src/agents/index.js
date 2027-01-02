@@ -249,7 +249,7 @@ function createAgents(o) {
     }
     call(list) {
       const verb = { edit: L('Edit ', 'Úprava '), read: L('Read ', 'Čtení '), web: 'Web ' }, s = list[0], rel = (t) => { const x = path.isAbsolute(t) ? path.relative(this.dir, t) : t; return !x || x.startsWith('..') ? t : x; };
-      const title = /^(?:Run )?manage_task$/.test(s.title) ? L('Checking on a background command', 'Kontroluje příkaz na pozadí') : ((verb[s.kind] || '') + (s.kind === 'bash' ? shortCommand(s.title) : [...new Set(list.map((x) => rel(x.title)))].filter(Boolean).join(', '))).replace(/\s+/g, ' ').trim().slice(0, 200) || this.a.name;
+      const title = /^(?:Run )?manage_task$/.test(s.title) ? L('Checking on a background command', 'Kontroluje příkaz na pozadí') : ((verb[s.kind] || '') + (s.kind === 'bash' ? s.label || shortCommand(s.title) : [...new Set(list.map((x) => rel(x.title)))].filter(Boolean).join(', '))).replace(/\s+/g, ' ').trim().slice(0, 200) || this.a.name;
       this.send({ tool_calls: [{ index: this.calls++, id: 'call_' + crypto.randomBytes(9).toString('hex'), type: 'function', function: { name: this.a.tool, arguments: JSON.stringify({ description: title, id: list.map((x) => x.id), ...this.shape(list, rel) }) } }] });
     }
     /** Co z kroku potřebuje okno, aby ho nakreslilo jako vlastní krok OpenCode (src/stepCards.js). */

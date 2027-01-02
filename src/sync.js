@@ -82,6 +82,12 @@ async function syncOnce(o) {
   }
 }
 
+/** Z chatu v repozitáři stačí vědět, čí je a z kdy. Celé soubory (2. 1. 2027: 43 chatů, 129 MB) se dřív četly při každém kole a appka kvůli tomu stála 1,1 s. */
+async function head(file) {
+  const fh = await fs.promises.open(file, 'r'); let s; try { const b = Buffer.alloc(4096); s = b.toString('utf8', 0, (await fh.read(b, 0, b.length, 0)).bytesRead); } finally { await fh.close(); }
+  const m = /^\{"device":(\{[^{}]*\}|null),"updated":(\d+),"data":\{"info":\{"id":"([A-Za-z0-9_-]{4,80})"/.exec(s); if (m) try { return { device: JSON.parse(m[1]), updated: Number(m[2]), id: m[3] }; } catch { /* jiný zápis */ }
+  let c; try { c = JSON.parse(await fs.promises.readFile(file, 'utf8')); } catch { return null; } return c?.data?.info ? { device: c.device, updated: c.updated, id: c.data.info.id } : null;
+}
 async function exchange(o) {
   const chats = path.join(o.dir, 'chats');
   fs.mkdirSync(chats, { recursive: true });
@@ -93,9 +99,9 @@ async function exchange(o) {
   const remote = new Map();
   for (const f of fs.readdirSync(chats)) {
     if (!f.endsWith('.json')) continue;
-    const c = readJson(path.join(chats, f));
+    const c = await head(path.join(chats, f)).catch(() => null);
     const id = f.slice(0, -5);
-    if (!c?.data?.info || c.data.info.id !== id || !safeId(id)) continue;
+    if (!c || c.id !== id || !safeId(id)) continue;
     remote.set(id, c);
   }
   for (const [id, c] of remote) {
@@ -103,9 +109,10 @@ async function exchange(o) {
     if (mine && mine.time.updated >= c.updated) continue;
     if (!c.device || c.device.id === o.device.id) { if (mine) continue; }
     try {
-      await o.oc.write(c.data);
+      const { data } = JSON.parse(await fs.promises.readFile(path.join(chats, `${id}.json`), 'utf8'));
+      await o.oc.write(data);
       pulled++;
-      if (c.device && c.device.id !== o.device.id) origins[id] = { device: c.device, directory: c.data.info.directory || '', at: c.updated };
+      if (c.device && c.device.id !== o.device.id) origins[id] = { device: c.device, directory: data.info.directory || '', at: c.updated };
     } catch (e) { failed.push(`${id}: ${e.message}`); }
   }
   for (const [id, s] of local) {
@@ -114,8 +121,9 @@ async function exchange(o) {
     try {
       const chat = { device: o.device, updated: s.time.updated, data: await o.oc.read(id) };
       // GitHub soubor nad 100 MB odmítne a s ním celé nahrání → takový chat zůstane jen tady
-      if (Buffer.byteLength(JSON.stringify(chat)) > (o.maxBytes || MAX_CHAT)) throw new Error('chat je pro GitHub moc velký');
-      writeJson(path.join(chats, `${id}.json`), chat);
+      const text = JSON.stringify(chat);
+      if (Buffer.byteLength(text) > (o.maxBytes || MAX_CHAT)) throw new Error('chat je pro GitHub moc velký');
+      await fs.promises.writeFile(path.join(chats, `${id}.json`), text);
       pushed++;
     } catch (e) { failed.push(`${id}: ${e.message}`); }
   }

@@ -7,7 +7,7 @@
 //   <logs>/vse/<den>T<hodina>.<proces>.text.jsonl  { h, s } nebo { h, j }        dlouhý text nebo část dat, každá jednou za hodinu (soubor je úplný sám o sobě); v d je jen { $: otisk, n } / { $j: otisk }
 // Proč otisky: každý krok agenta posílá znovu celou konverzaci přes čtyři vrstvy. Bez nich by hodina práce měla gigabajty.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const FLAG = 'VSE', LONG = 1000, PART = 800, STREAM_MS = 1000, STREAM_BYTES = 32768, BODY_MAX = 40e6;
+const FLAG = 'VSE', LONG = 1000, PART = 800, STREAM_MS = 1000, STREAM_BYTES = 32768, BIG = 16000, BODY_MAX = 40e6;
 
 // ---- klíče a hesla se nikdy nezapisují
 const KEY_RES = [
@@ -62,8 +62,13 @@ class Trace {
   }
   /** Velké části dat stranou po jedné: id a časy kolem nich se liší pokaždé, obsah bývá stejný. */
   squeeze(d) { if (!d || typeof d !== 'object' || d.$ || d.$j) return d; for (const k of Object.keys(d)) { const v = d[k]; if (!v || typeof v !== 'object' || v.$ || v.$j) continue; if (k === 'body') { this.squeeze(v); continue; } const s = JSON.stringify(v); if (s && s.length > 4000) d[k] = { $j: this.store(s, true) }; } return d; }
+  /** Velký text rozebere jiné vlákno: 2. 1. 2027 appka stála 4,2 s nad odpovědí s jedním starým chatem (9,6 MB). Tady zůstane jen otisk. */
+  aside(s, json) {
+    const h = sha(s); if (this.seen.has(h)) return h; if (this.helper === undefined) try { const { Worker } = require('worker_threads'), w = (this.helper = new Worker(fs.readFileSync(__filename, 'utf8'), { eval: true, workerData: { czekTrace: { dir: this.dir, name: this.name + '-v' } } })); this.waiting = 0; w.on('message', (n) => { this.waiting -= n; }); w.on('error', (e) => { this.helper = null; this.oops('vlákno', e); }); w.unref(); } catch (e) { this.helper = null; this.oops('vlákno', e); }
+    if (!this.helper) return null; if (this.waiting + s.length > 2e8) return ''; this.seen.set(h, 1); this.waiting += s.length; let keys = []; try { keys = [...this.learned, ...(this.secrets() || [])]; } catch { keys = [...this.learned]; } this.helper.postMessage({ h, s, json, stamp: this.stamp, keys }); return h;
+  }
   /** Stejné tělo podruhé (dotaz dokola, totéž v okně i v appce) se znovu nerozebírá. */
-  body(s) { const h = sha(s); let r = this.bodies.get(h); if (!r) { const v = this.pack(JSON.parse(s)), x = JSON.stringify(v); r = x.length > 4000 ? { $j: this.store(x, true) } : v; if (this.bodies.size > 5000) this.bodies.clear(); this.bodies.set(h, r); } return r; }
+  body(s) { if (s.length > BIG) { const a = this.aside(s, true); if (a !== null) return a ? { $j: a } : { vynecháno: s.length }; } const h = sha(s); let r = this.bodies.get(h); if (!r) { const v = this.pack(JSON.parse(s)), x = JSON.stringify(v); r = x.length > 4000 ? { $j: this.store(x, true) } : v; if (this.bodies.size > 5000) this.bodies.clear(); this.bodies.set(h, r); } return r; }
   write(src, kind, msg, data, t = Date.now()) {
     if (!this.on) return; const now = day(); if (now !== this.stamp) { this.flushSync(); this.stamp = now; this.seen.clear(); this.bodies.clear(); } try { const r = { t: new Date(t).toISOString(), p: this.name, src, kind, msg: this.mask(String(msg ?? '')).slice(0, 2000) }; if (data !== undefined) { let d; try { d = this.pack(data); } catch (e) { d = { nezapsáno: this.mask(e.message) }; } r.d = this.squeeze(d); }
       this.queue.push(JSON.stringify(r)); this.n++; this.kick(); } catch { /* záznam nesmí shodit appku */ }
@@ -88,7 +93,7 @@ class Body {
     this.first ||= Date.now(); this.total += b.length; if (this.size < BODY_MAX) { this.list.push(Buffer.from(b)); this.size += b.length; } if (this.stream && !this.enc && (this.size > STREAM_BYTES || (this.at && Date.now() - this.at > STREAM_MS))) this.piece(); this.at ||= Date.now(); }
   piece() { if (!this.list.length) return; const s = Buffer.concat(this.list).toString('utf8'); this.list = []; this.size = 0; this.at = Date.now(); this.T.write(this.src, 'stream', `${this.side === 'in' ? '←' : '→'} část ${++this.part} (${s.length} znaků)`, { id: this.id, side: this.side, text: s }); }
   end() { if (this.stream && !this.enc) { this.piece(); return { bytes: this.total, parts: this.part, firstAt: this.first || undefined }; } if (!this.total) return undefined; let b = Buffer.concat(this.list); this.list = []; if (this.enc && !/identity/.test(this.enc)) b = unzip(b, this.enc) || b; if (!readable(this.type, b)) return { bytes: this.total, type: this.type };
-    const s = b.toString('utf8'); if (s.length > LONG && /^\s*[{[]/.test(s)) try { return { bytes: this.total, json: this.T.body(s) }; } catch { /* není celý JSON */ } return { bytes: this.total, text: s }; }
+    const s = b.toString('utf8'); if (s.length > LONG && /^\s*[{[]/.test(s)) try { return { bytes: this.total, json: this.T.body(s) }; } catch { /* není celý JSON */ } if (s.length > BIG) { const a = this.T.aside(s, false); if (a) return { bytes: this.total, text: { $: a, n: s.length } }; } return { bytes: this.total, text: s }; }
 }
 const short = (u) => String(u || '').replace(/\?.*$/, (q) => (q.length > 60 ? q.slice(0, 60) + '…' : q));
 /** Node (appka, OmniRoute): hlášení samotného Nodu, do spojení se nezasahuje. skip(url) = co nezapisovat. */
@@ -99,7 +104,7 @@ function tapNode(T, { skip = () => false } = {}) {
   on('undici:request:bodyChunkSent', ({ request: r, chunk }) => { const x = live.get(r); if (x && !x.whole) x.out.add(chunk); });
   const sent = (x) => { if (x.told) return; x.told = true; T.write('net', 'request', `→ ${x.method} ${short(x.url)}`, { id: x.id, method: x.method, url: x.url, headers: x.head, body: x.out.end() }, x.t); };
   on('undici:request:bodySent', ({ request: r }) => { const x = live.get(r); if (x) sent(x); });
-  on('undici:request:headers', ({ request: r, response: s }) => { const x = live.get(r); if (!x) return; sent(x); const h = heads(T, (s.headers || []).map((b) => b.toString())); x.status = s.statusCode; x.in = new Body(T, 'net', x.id, 'in', h['content-type'], h['content-encoding']); T.write('net', 'headers', `← ${s.statusCode} ${short(x.url)} (${Date.now() - x.t} ms)`, { id: x.id, status: s.statusCode, headers: h, ms: Date.now() - x.t }); });
+  on('undici:request:headers', ({ request: r, response: s }) => { const x = live.get(r); if (!x) return; sent(x); const h = heads(T, Array.isArray(s.headers) ? s.headers.map((b) => b.toString()) : s.headers); x.status = s.statusCode; x.in = new Body(T, 'net', x.id, 'in', h['content-type'], h['content-encoding']); T.write('net', 'headers', `← ${s.statusCode} ${short(x.url)} (${Date.now() - x.t} ms)`, { id: x.id, status: s.statusCode, headers: h, ms: Date.now() - x.t }); });
   on('undici:request:bodyChunkReceived', ({ request: r, chunk }) => live.get(r)?.in?.add(chunk));
   const over = (r, error) => { const x = live.get(r); if (!x) return; live.delete(r); sent(x); T.write('net', error ? 'error' : 'response', `${error ? 'CHYBA' : '←'} ${x.status || ''} ${x.method} ${short(x.url)} (${Date.now() - x.t} ms)${error ? ': ' + (error.message || error) : ''}`, { id: x.id, status: x.status, ms: Date.now() - x.t, body: x.in?.end(), error: error || undefined }); };
   on('undici:request:trailers', ({ request: r }) => over(r)); on('undici:request:error', ({ request: r, error }) => over(r, error));
@@ -174,6 +179,11 @@ function tapHooks(T, hooks) {
 }
 
 module.exports = { Body, heads, Trace, tapNode, tapFetch, tapSpawn, tapFiles, tapHooks, KEY_RES, SECRET_NAME, FLAG, day };
+
+// Druhé vlákno zapisovače (aside): rozebere, zamaskuje a zapíše velký text pod otiskem, který už v záznamu je.
+{ let wt = null; try { wt = require('worker_threads'); } catch { /* nejsou */ }
+  if (wt && !wt.isMainThread && wt.workerData?.czekTrace) { const T = new Trace(wt.workerData.czekTrace); T.on = true;
+    wt.parentPort.on('message', ({ h, s, json, stamp, keys }) => { try { if (T.stamp !== stamp) { T.flushSync(); T.stamp = stamp; T.seen.clear(); } for (const k of keys) T.learned.add(k); let v; try { v = json ? T.pack(JSON.parse(s)) : undefined; } catch { /* není celý JSON */ } T.texts.push(JSON.stringify(v === undefined ? { h, s: T.mask(s) } : { h, j: v })); T.kick(); } catch { /* záznam nesmí nic shodit */ } wt.parentPort.postMessage(s.length); }); } }
 
 // OmniRoute: node --require trace.cjs (složku dává appka v CZEK_TRACE_DIR)
 if (process.env.CZEK_TRACE_PROC && process.env.CZEK_TRACE_DIR && !globalThis.__czekTrace) {

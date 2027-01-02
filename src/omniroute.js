@@ -404,7 +404,7 @@ class OmniRoute {
 
   /** Záznam všeho (src/guard/trace.cjs) v procesu OmniRoute: sám pozná, kdy je zapnutý, takže se kvůli přepnutí nerestartuje. */
   traced() {
-    const env = this.env(), pre = process.env.CZEK_TRACE_DIR ? require('./trace').nodeOption(this.dataDir) : '';
+    const env = this.env(), pre = require('./trace').nodeOption(this.dataDir); // i zrychlení src/omniFast.cjs
     return pre ? { ...env, NODE_OPTIONS: [env.NODE_OPTIONS, pre].filter(Boolean).join(' '), CZEK_TRACE_PROC: 'omniroute' } : env;
   }
   env() {

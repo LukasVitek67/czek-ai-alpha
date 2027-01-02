@@ -72,5 +72,9 @@ const { parseQuotaError, fetchProviderBalance, summarizeOmniUsage, QUOTA_UNIT } 
   assert.strictEqual(sum.cacheRead, 9000);
   assert.strictEqual(sum.cacheHitPct, 90);
 
+  // klíč, na který služba zůstatek neprozradí, se neptá každou minutu znovu; jiný klíč a 6 h ano
+  { let n = 0; const fetchImpl = async () => { n++; return { ok: false, status: 401 }; }, c = { id: 'venus', baseUrl: 'https://x.test/v1', key: 'k1' }, now = Date.now(), jdi = (p, at) => require('../src/billing').fetchAllBalances([p], { fetchImpl, now: at });
+    const a = await jdi(c, now), prvni = n; await jdi(c, now + 60000); assert.strictEqual(n, prvni, 'za minutu bez dotazu'); assert.strictEqual(a[0].error, 'HTTP 401'); await jdi({ ...c, key: 'k2' }, now + 60000); assert.ok(n > prvni, 'nový klíč se zkusí'); const m = n; await jdi(c, now + 7 * 3600e3); assert.ok(n > m, 'po 6 h znovu'); }
+
   console.log('billing OK');
 })();

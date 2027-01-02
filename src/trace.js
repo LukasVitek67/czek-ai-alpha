@@ -121,6 +121,6 @@ function set(v, why = '') {
 }
 /** Volání z okna do appky: každé, i opakované, s dobou a výsledkem. */
 function ipc(ch, args, ms, result, error) { if (T.on) T.write('ipc', error ? 'error' : 'call', `${ch}${typeof args?.[0] === 'string' && args[0].length < 60 ? ':' + args[0] : ''} (${ms} ms)${error ? ' CHYBA ' + (error.message || error) : ''}`, { args, result, error }); }
-/** Kopie modulu mimo balíček appky: Node v OmniRoute z něj číst neumí. */
-function nodeOption(dir) { try { const dst = path.join(dir, 'trace.cjs'), body = fs.readFileSync(path.join(__dirname, 'guard', 'trace.cjs')); let cur = null; try { cur = fs.readFileSync(dst); } catch { /* ještě není */ } if (!cur?.equals(body)) fs.writeFileSync(dst, body); return `--require "${dst.replace(/\\/g, '/')}"`; } catch { return ''; } }
+/** Co se má načíst v procesu OmniRoute. Kopie mimo balíček appky: Node v OmniRoute z něj číst neumí. */
+function nodeOption(dir) { const out = []; for (const src of ['omniFast.cjs', 'guard/trace.cjs']) try { const dst = path.join(dir, path.basename(src)), body = fs.readFileSync(path.join(__dirname, src)); let cur = null; try { cur = fs.readFileSync(dst); } catch { /* ještě není */ } if (!cur?.equals(body)) fs.writeFileSync(dst, body); out.push(`--require "${dst.replace(/\\/g, '/')}"`); } catch { /* bez něj to jde taky */ } return out.join(' '); }
 module.exports = { event, init, setup, set, watch, ipc, shot, info, clear, prune, nodeOption, write: (...a) => T.write(...a), T, get on() { return on; } };

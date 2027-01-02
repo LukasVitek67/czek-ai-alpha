@@ -105,10 +105,19 @@ async function fetchProviderBalance(prov, opts = {}) {
   return out;
 }
 
+// Služba, která zůstatek na tenhle klíč neprozradí (401, 403, 404), se neptá znovu každou minutu, ale až za 6 h nebo s jiným klíčem.
+const refused = new Map(), REFUSED_MS = 6 * 3600e3;
 async function fetchAllBalances(customProviders, opts = {}) {
   const list = (Array.isArray(customProviders) ? customProviders : []).filter((c) => c && c.id && c.baseUrl && c.key);
   const lastErrors = opts.lastErrors || {};
-  return Promise.all(list.map((c) => fetchProviderBalance(c, { ...opts, lastError: lastErrors[c.id] || '' })));
+  const now = opts.now || Date.now();
+  return Promise.all(list.map(async (c) => {
+    const id = `${c.id}|${c.baseUrl}|${c.key}`, lastError = lastErrors[c.id] || '', old = refused.get(id);
+    if (old && now - old.at < REFUSED_MS && old.lastError === lastError) return old.r;
+    const r = await fetchProviderBalance(c, { ...opts, lastError });
+    if (/HTTP 40[134]$/.test(r.error || '')) refused.set(id, { at: now, lastError, r }); else refused.delete(id);
+    return r;
+  }));
 }
 
 function summarizeOmniUsage(rows) {

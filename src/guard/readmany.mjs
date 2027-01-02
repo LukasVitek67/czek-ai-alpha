@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { respell } from './args.mjs';
 const { looseList } = createRequire(import.meta.url)('./loosejson.cjs');
 
 const TOTAL = 42000, LINE = 1500, MAX_FILES = 20, MAX_SEARCH = 8, NODE_BIG = 5e6; // OpenCode uřízne výstup nad 51 200 bajtů
@@ -34,7 +35,7 @@ const inside = (abs, root) => { const r = path.relative(root, abs); return !r ||
 const show = (abs, root) => (inside(abs, root) ? path.relative(root, abs) || '.' : abs).split(path.sep).join('/');
 
 function load(t, root) {
-  const abs = path.resolve(root, t.file), name = show(abs, root);
+  const typed = path.resolve(root, t.file), abs = respell(typed, root) || typed, name = show(abs, root);
   if (!t.file) return { name: '(empty path)', err: 'no path given' };
   if (!inside(abs, root)) return { name, err: 'outside the project – use the read tool for it' };
   if (SECRET_FILE.test(path.basename(abs))) return { name, err: SECRET_NOTE };
@@ -120,11 +121,15 @@ export function singleReads(messages, is = readOnly) {
   for (let i = (messages?.length || 0) - 1; i >= 0; i--) {
     if (messages[i]?.info?.role !== 'assistant') break;
     const t = (messages[i].parts || []).filter((p) => p?.type === 'tool');
-    if (t.length !== 1 || !is(t[0].tool, t[0].state?.input) || (is === isEdit && t[0].state?.status === 'error')) break; // oprava nepovedené úpravy není šance ušetřit krok
+    if (t.length !== 1 || !is(t[0].tool, t[0].state?.input, t[0].state) || (is === isEdit && t[0].state?.status === 'error')) break; // oprava nepovedené úpravy není šance ušetřit krok
     n++;
   }
   return n;
 }
 export const STREAK_NOTE = (n, readList = false) => readList ? `czek-guard: ${n} messages in a row with a single read or search. If you already know other files or line ranges you need, get them all now with one read call ({"files":["a.js","b.js:100-300"]}) and send searches as several grep calls in the same message.` : `czek-guard: ${n} messages in a row with a single read or search. If you already know other files, line ranges or names you need, get them all now with one read_many call ({"files":["a.js","b.js:100-180"],"searches":["name"]}).`;
+/** Spuštěný příkaz, který nic nečte a prošel. V 64 měřených bězích (1 377 kroků) byl samotný příkaz hned po jiném samotném ve 187 krocích: jedno
+ *  zkoušení po druhém, až čtrnáct za sebou, a v projektu z nich nezůstal žádný test (2. 1. 2027). */
+export const isRun = (tool, input, state) => tool === 'bash' && !READ_CMD.test(String(input?.command || '')) && !(Number(state?.metadata?.exit) > 0 && Number(state.metadata.exit) !== 1);
+export const RUN_STREAK_NOTE = (n, tests = false) => `czek-guard: ${n} messages in a row with one command each. Put all the checks you still plan into one command, each with a label: \`echo "--- empty file"; <command>; echo "--- bad price"; <command>\`. Each message costs a whole round trip.${tests ? ' What you check by hand here belongs in the tests of this project: write all the cases there in one go and run them once.' : ''}`;
 /** many = model má nástroj edit_many (přidává ho proxy závodu, src/editMany.js) */
 export const EDIT_STREAK_NOTE = (n, many = false) => `czek-guard: ${n} messages in a row with a single edit. If you already know the next changes, send them all ${many ? 'now in one edit_many call ({"edits":[{"filePath":"a.js","oldString":"…","newString":"…"},…]})' : 'in one message as separate edit/write calls'}, also several for one file. Each message costs a whole round trip.`;

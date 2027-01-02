@@ -6,7 +6,9 @@ import { outcome } from './outcome.mjs';
 import { Lookalike, shownFiles } from './lookalike.mjs';
 import { Example } from './example.mjs';
 import { Syntax } from './syntax.mjs';
-import { CodeFacts } from './codefacts.mjs';
+import { CodeFacts, codeRules } from './codefacts.mjs';
+import { bypassed } from './bypass.mjs';
+import { oldCopy, drop as dropOld } from './oldcopy.mjs';
 import { lostTexts, rewritten, turnChanges, uncalled } from './difffacts.mjs';
 import { wroteFile, ranCommand, editsCode, unrun } from './unrun.mjs';
 import { scanLimit, restoreLost } from './timedout.mjs';
@@ -44,7 +46,7 @@ import { wideKill, wideKillNote } from './widekill.mjs';
 import { agentTools, wrapAgents } from './agents.mjs';
 import { wideDelete, wideDeleteNote } from './widedelete.mjs';
 import { Results, keepNote } from './keepresult.mjs';
-import { onlyTests, specNamed, reviewDue, reviewText, specFiles, specTexts, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
+import { onlyTests, specNamed, reviewDue, reviewText, sameWanted, testsChanged, specFiles, specTexts, projectRules, untouched, claimsTests, wantsTests } from './review.mjs';
 import { contractGaps, contractText } from './contract.mjs';
 import { isAction, isRisky } from './ask.mjs';
 import { isCode, testRun } from './testrun.mjs';
@@ -59,7 +61,7 @@ import { compactSkillList, dropSkillIntro } from './skilllist.mjs';
 import { isLocal, isLean, localTools, localSystem, localTitle, CLOUD_TOOLS, CLOUD_BLOCK } from './local.mjs';
 import { BlindWrites } from './blind-write.mjs';
 import { SameOutput } from './same-output.mjs';
-import { readManyTool, readOnly, singleReads, isEdit, STREAK_NOTE, EDIT_STREAK_NOTE } from './readmany.mjs';
+import { readManyTool, readOnly, singleReads, isEdit, STREAK_NOTE, EDIT_STREAK_NOTE, isRun, RUN_STREAK_NOTE } from './readmany.mjs';
 import { trimCut, trimToolOutputs, trimReasoning } from './trim.mjs';
 import { toolDescHook } from './tooldesc.mjs';
 import { Finish, FINISH_PREFIX } from './finish.mjs';
@@ -372,18 +374,20 @@ export const CzekGuard = async (ctx, options) => {
   const okTests = new Map(); // „relace|příkaz“ → kolik testů v tomhle chatu už prošlo
   const REVIEW = opts.review !== false && process.env.CZEK_FINISH_REVIEW !== '0';
   const skipReview = (id) => { const a = askOf.get(id); if (a && !a.reviewed) a.reviewed = { writes: a.writes?.size || 0, calls: a.calls?.size || 0 }; };
+  // co domluvy chtějí u každé změny a ještě se nestalo; test jen když se změnil program, ne u barvy tlačítka
+  const missedRules = (id, dir, rules) => { const w = webTurn.get(id); if (!dir) return []; const l = untouched(dir, { text: codeRules(dir, rules?.text) }, w?.at ?? 0); return [...(w?.before?.keys() || [])].some((p) => !/\.(?:css|s[ac]ss|less|html?|svg|md|txt|json|ya?ml|toml|sql|csv)$/i.test(p)) ? l : l.filter((x) => x !== 'any test'); };
   const finishReview = async (id, la, ask, see) => {
     if (!la?.providerID || !la.modelID) return false;
     const request = webTurn.get(id)?.text || userSaid.get(id) || '';
     let info = null; try { const s = await ctx?.client?.session?.get({ path: { id } }); info = s?.data ?? s; } catch {}
     if (!request || info?.parentID || askOf.get(id) !== ask || (ask.reviewed && !reviewDue(ask))) return false; // mezitím přišla nová zpráva
-    const dir = info?.directory || ctx?.directory, files = specFiles(request, dir), gaps = contractGaps(request, dir, files), rules = dir ? projectRules(dir) : null, missed = untouched(dir, rules, webTurn.get(id)?.at ?? 0);
+    const dir = info?.directory || ctx?.directory, files = specFiles(request, dir), gaps = contractGaps(request, dir, files), rules = dir ? projectRules(dir) : null, missed = missedRules(id, dir, rules);
     if (ask.test?.state === 'ok' && !see && !files.length && !gaps.length && !missed.length && onlyTests(request)) { glog('review-skip', `relace ${id}: zadání chtělo jen opravit testy a ty po poslední úpravě prošly → bez kontroly`, { session: id }); return false; }
     if (ask.reviewed) ask.again = true;
     ask.reviewed = { writes: ask.writes?.size || 0, calls: ask.calls?.size || 0 };
-    const changes = dir && process.env.CZEK_DIFF_FACTS !== '0' ? turnChanges(webTurn.get(id)?.before, dir, (p) => fs.readFileSync(p, 'utf8')) : [], renamed = lostTexts(changes, request), rewrote = rewritten(changes, rules?.text), siblings = uncalled(changes);
-    if (renamed.length || rewrote.length || siblings.length) glog('review-facts', `relace ${id}: ${[...renamed.map((x) => `„${x.from}“ → „${x.to}“`), ...rewrote.map((x) => `${x}: přepsaný řádek`), ...siblings.map((x) => `${x.fn} nevolá ${x.missing.join(', ')}`)].join(', ')}`, { session: id, renamed, rewrote, siblings });
-    const text = reviewText({ renamed, rewrote, siblings, request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
+    const changes = dir && process.env.CZEK_DIFF_FACTS !== '0' ? turnChanges(webTurn.get(id)?.before, dir, (p) => fs.readFileSync(p, 'utf8')) : [], renamed = lostTexts(changes, request), rewrote = rewritten(changes, rules?.text), siblings = uncalled(changes); let bypasses = []; try { if (changes.length && !siblings.length) bypasses = bypassed(changes, dir); } catch (e) { glog('error', `bypass: ${e?.message || e}`, {}); }
+    if (renamed.length || rewrote.length || siblings.length || bypasses.length) glog('review-facts', `relace ${id}: ${[...renamed.map((x) => `„${x.from}“ → „${x.to}“`), ...rewrote.map((x) => `${x}: přepsaný řádek`), ...siblings.map((x) => `${x.fn} nevolá ${x.missing.join(', ')}`), ...bypasses.map((x) => `${x.fn} obchází ${x.others.join(', ')}`)].join(', ')}`, { session: id, renamed, rewrote, siblings, bypasses });
+    const text = reviewText({ pred: sameWanted(request) ? oldCopy(dir, webTurn.get(id)?.before) : '', renamed, rewrote, siblings, bypasses, request, files, texts: dir ? specTexts(files, dir) : {}, see, test: ask.test, unproven: ask.unproven, unrun: ask.unrun, example: ask.example, fits: ask.fits?.edits === (editCount.get(id) || 0) ? ask.fits.what : '', gaps, rules, missed, passed: ask.test?.state === 'fail' ? okTests.get(id + '|' + ask.test.what) : 0 });
     if (gaps.length) glog('contract', `relace ${id}: v kódu chybí domluvené názvy ${gaps.flatMap((g) => g.names).join(', ')}`, { session: id, gaps });
     glog('review', `relace ${id}: práce hotová (${ask.reviewed.writes} zápisů, ${ask.reviewed.calls} volání${ask.test?.state === 'fail' ? ', poslední testy neprošly' : ask.unproven ? ', testy po poslední změně nespuštěné' : ask.unrun?.length ? ', nespuštěno: ' + ask.unrun.join(', ') : ''}) → posílám kontrolu proti zadání`, { session: id, ...ask.reviewed, files });
     remember(id, text);
@@ -391,7 +395,7 @@ export const CzekGuard = async (ctx, options) => {
     return true;
   };
   // malá úprava kontrolu nedostane, ale když domluvy projektu chtějí ke každé změně test nebo řádek do CHANGELOG a nic takového nevzniklo, ano
-  const ruleDue = (id, ask) => { const w = webTurn.get(id); if (!w || !ctx?.directory || !ask?.action || !ask.code || ask.plan || ask.reviewed) return false; try { return untouched(ctx.directory, projectRules(ctx.directory), w.at).length > 0; } catch { return false; } };
+  const ruleDue = (id, ask) => { const w = webTurn.get(id); if (!w || !ctx?.directory || !ask?.action || !ask.code || ask.plan || ask.reviewed) return false; if (sameWanted(w.text)) return true; try { return missedRules(id, ctx.directory, projectRules(ctx.directory)).length > 0; } catch { return false; } };
   // Domluvené názvy z dokumentu, které v kódu pořád nejsou (contract.mjs): jednou za zadání, i po kontrole proti zadání
   const finishContract = async (id, la, ask) => {
     if (!REVIEW || !ask?.action || !ask.wrote || ask.contractSent || !la?.providerID || !la.modelID) return false;
@@ -501,6 +505,7 @@ export const CzekGuard = async (ctx, options) => {
   const sameOut = opts.sameOutput !== false && process.env.CZEK_SAME_OUTPUT !== '0' ? new SameOutput() : null; // same-output.mjs
   const blind = opts.blindWrite !== false && process.env.CZEK_BLIND_WRITE !== '0' ? new BlindWrites() : null; // blind-write.mjs
   const readStreak = new Map(); // relace → kolik posledních kroků bylo jediné čtení (záporně: jediná úprava)
+  const runStreak = new Map(); // relace → kolik posledních kroků byl jediný spuštěný příkaz
   const stepCalls = new Map(); // relace → kolik nástrojů už zavolala tahle zpráva
   const many = opts.readMany !== false && process.env.CZEK_READ_MANY !== '0';
   const keepTests = new KeepTests(); // „testy neměň“
@@ -781,6 +786,7 @@ export const CzekGuard = async (ctx, options) => {
       const sid = messageSessionID(input, output?.messages);
       if (sid) snaps?.flush(sid);
       if (many && sid) { stepCalls.delete(sid); readStreak.set(sid, singleReads(output?.messages) || -singleReads(output?.messages, isEdit)); // úpravy se záporným znaménkem
+        runStreak.set(sid, singleReads(output?.messages, isRun)); if (runStreak.size > 200) runStreak.delete(runStreak.keys().next().value);
         if (readStreak.size > 200) readStreak.delete(readStreak.keys().next().value); }
       const back = await putRequestBack(output?.messages).catch((e) => { glog('keep-request-error', `zadání po zkrácení se nepovedlo vrátit: ${e?.message || e}`, { session: sid }); return null; });
       if (back) glog('keep-request', `relace ${back.sessionID}: po zkrácení historie vrácena poslední zpráva uživatele (${back.chars} znaků, příloh ${back.files})`, { session: back.sessionID, chars: back.chars, files: back.files });
@@ -1140,6 +1146,9 @@ export const CzekGuard = async (ctx, options) => {
       // třetí (šestá…) zpráva po sobě s jediným čtením → připomenout read_many; zůstane v historii, začátek dotazu se nemění
       const before3 = stepCalls.get(input.sessionID) > 1 ? 0 : readStreak.get(input.sessionID) || 0, streak = many && (tools.read_many || readList) && readOnly(input.tool, args) && !before?.readMore ? Math.max(0, before3) + 1 : 0;
       if (streak && streak % 3 === 0) { note = appendGuardNote(note, STREAK_NOTE(streak, readList)); readStreak.set(input.sessionID, 0); }
+      // třetí, šestá… zpráva po sobě s jediným příkazem, který prošel → zbylé zkoušky jedním příkazem, v projektu s testy rovnou jako testy
+      const runs = many && stepCalls.get(input.sessionID) === 1 && isRun(input.tool, args) && !(Number(output.metadata?.exit) > 0) ? (runStreak.get(input.sessionID) || 0) + 1 : 0;
+      if (runs && runs % 3 === 0) note = appendGuardNote(note, RUN_STREAK_NOTE(runs, !!editCount.get(input.sessionID) && testsChanged(ctx?.directory || process.cwd()) > 0));
       // druhá, pátá… zpráva po sobě s jedinou povedenou úpravou → připomenout, že jich jde poslat víc najednou
       const edits = many && isEdit(input.tool) ? Math.max(0, -before3) + 1 : 0;
       if (edits % 3 === 2) { note = appendGuardNote(note, EDIT_STREAK_NOTE(edits, process.env.CZEK_EDIT_MANY !== '0' && /^(?:opencode-omniroute|bench)$/.test(lastModel.get(input.sessionID)?.providerID || ''))); readStreak.set(input.sessionID, 0); }
@@ -1284,6 +1293,7 @@ export const CzekGuard = async (ctx, options) => {
             if (!ralph.has(id) && !la.summary && la.agent !== 'plan' && continued.get(id) === contBefore && !/\?\s*$/.test(rec && rec.messageID === la.id ? [...rec.texts.values()].join(' ').trim() : '')) {
               // okno desktopové appky změněné a neprohlédnuté → jednou za zprávu uživatele výzva; jinak vyzkoušet stránku
               const see = desk && tools.browser ? desk.turn.due(id, ctx?.directory) : '';
+              if (ask?.reviewed && ctx?.directory && sameWanted(webTurn.get(id)?.text)) dropOld(ctx.directory);
               if (ask?.reviewed) glog('review-result', `relace ${id}: po kontrole proti zadání ${(ask.writes?.size || 0) - ask.reviewed.writes} úprav`, { session: id, writes: (ask.writes?.size || 0) - ask.reviewed.writes, calls: (ask.calls?.size || 0) - ask.reviewed.calls });
               if (ask) ask.gaveUp = codeFrames.gaveUp(id) && ask.test?.state === 'fail' && text != null && !claimsTests(text);
               // testy v tomhle zadání už pouštěl a kód pak ještě změnil: v DeepSWE takhle skončilo asi 7 ze 108 veřejných běhů OpenCode, většina neúspěšně (1. 1. 2027)

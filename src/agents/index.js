@@ -12,7 +12,8 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const localSummary = require('../localSummary');
-const { command, undoEnv, ask } = require('./proc');
+const { trace, command, undoEnv, ask } = require('./proc');
+const { shortCommand } = require('./shortCommand');
 const setup = require('./setup');
 const { autoEffort } = require('../guard/effort.cjs');
 
@@ -187,7 +188,7 @@ function createAgents(o) {
         this.tuned = effort;
         if (!this.conn) {
           const bin = this.a.find(); if (!bin) throw new Error('missing');
-          const start = async (resume) => { this.lost = false; const conn = this.a.open({ bin, cwd: dir, resume, model, effort, plan, extra: extraOf(this.a, this.sid), onEvent: (e) => { if (this.conn === conn || !this.conn) this.event(e); }, onExit: (code, err) => { if (this.conn === conn) this.gone(code, err); } }); this.conn = conn; this.starting = true; try { await conn.started; } finally { this.starting = false; } };
+          const start = async (resume) => { this.lost = false; trace.sid = this.sid; const conn = this.a.open({ bin, cwd: dir, resume, model, effort, plan, extra: extraOf(this.a, this.sid), onEvent: (e) => { if (this.conn === conn || !this.conn) this.event(e); }, onExit: (code, err) => { if (this.conn === conn) this.gone(code, err); } }); this.conn = conn; this.starting = true; try { await conn.started; } finally { this.starting = false; } };
           this.key = k; this.dir = dir; this.plan = plan;
           try { await start(known ? this.mem.native : null); } catch (e) { if (!known || e.api) throw e; log(`[programy] ${this.a.name}: dřívější konverzaci se nepovedlo otevřít (${e.message}) → nová`); this.lost = true; const old = this.conn; this.conn = null; old?.close(); const keep = true; await start(null); this.lost = keep; }
           if (this.lost) missed = turns.slice(0, -1);
@@ -246,7 +247,7 @@ function createAgents(o) {
     }
     call(list) {
       const verb = { edit: L('Edit ', 'Úprava '), read: L('Read ', 'Čtení '), web: 'Web ' }, s = list[0], rel = (t) => { const x = path.isAbsolute(t) ? path.relative(this.dir, t) : t; return !x || x.startsWith('..') ? t : x; };
-      const title = ((verb[s.kind] || '') + (s.kind === 'bash' ? s.title : [...new Set(list.map((x) => rel(x.title)))].filter(Boolean).join(', '))).replace(/\s+/g, ' ').trim().slice(0, 200) || this.a.name;
+      const title = /^(?:Run )?manage_task$/.test(s.title) ? L('Checking on a background command', 'Kontroluje příkaz na pozadí') : ((verb[s.kind] || '') + (s.kind === 'bash' ? shortCommand(s.title) : [...new Set(list.map((x) => rel(x.title)))].filter(Boolean).join(', '))).replace(/\s+/g, ' ').trim().slice(0, 200) || this.a.name;
       this.send({ tool_calls: [{ index: this.calls++, id: 'call_' + crypto.randomBytes(9).toString('hex'), type: 'function', function: { name: this.a.tool, arguments: JSON.stringify({ description: title, id: list.map((x) => x.id), ...this.shape(list, rel) }) } }] });
     }
     /** Co z kroku potřebuje okno, aby ho nakreslilo jako vlastní krok OpenCode (src/stepCards.js). */

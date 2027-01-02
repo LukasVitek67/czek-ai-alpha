@@ -51,7 +51,11 @@ try {
   const { fixArgs, respell } = await import('../src/guard/args.mjs'), root = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-respell-')), proj = path.join(root, 'jan.novak', 'kavarna'); fs.mkdirSync(proj, { recursive: true }); fs.mkdirSync(path.join(root, 'jan.novek', 'kavarna'), { recursive: true });
   const typo = (n, rest = '') => path.join(root, n, 'kavarna', rest); for (const n of ['jan.nvak', 'jan.novák', 'jan.novk']) assert.strictEqual(respell(typo(n, 'a.js'), proj), path.join(proj, 'a.js'), n);
   const x = { command: 'node a.js', workdir: typo('jan.nowak') }; fixArgs('bash', x, proj); assert.strictEqual(x.workdir, proj); if (process.platform === 'win32') assert.strictEqual(respell(typo('jan.nvak', 'a.js').replace(/^([A-Z]):/i, (_, d) => '/' + d.toLowerCase()).replace(/\\/g, '/'), proj), path.join(proj, 'a.js'), 'cesta Git Bash');
-  for (const p of [typo('jan.novek', 'a.js'), path.join(root, 'jan.novak', 'kavarny', 'a.js'), path.join(root, 'petr.svoboda', 'kavarna'), 'src/a.js', proj, '']) assert.strictEqual(respell(p, proj), null, 'nechat být: ' + p); fs.rmSync(root, { recursive: true, force: true });
+  for (const p of [typo('jan.novek', 'a.js'), path.join(root, 'jan.novak', 'kavarny', 'a.js'), path.join(root, 'petr.svoboda', 'kavarna'), 'src/a.js', proj, '']) assert.strictEqual(respell(p, proj), null, 'nechat být: ' + p);
+  // vynechaná složka projektu: jen když napsaný soubor není a ten v projektu ano
+  fs.mkdirSync(path.join(proj, 'docs')); fs.writeFileSync(path.join(proj, 'docs', 'PLAN.md'), 'x'); fs.writeFileSync(path.join(proj, 'README.md'), 'x'); const nad = path.dirname(proj);
+  assert.strictEqual(respell(path.join(nad, 'docs', 'PLAN.md'), proj), path.join(proj, 'docs', 'PLAN.md')); assert.strictEqual(respell(path.join(nad, 'README.md'), proj), path.join(proj, 'README.md')); assert.strictEqual(respell(path.join(nad, 'neni.md'), proj), null); assert.strictEqual(respell(path.join(nad, 'docs'), proj), null, 'složka ne');
+  const r = { filePath: path.join(nad, 'README.md') }; fixArgs('read', r, proj); assert.strictEqual(r.filePath, path.join(proj, 'README.md')); fs.writeFileSync(path.join(nad, 'README.md'), 'y'); assert.strictEqual(respell(path.join(nad, 'README.md'), proj), null, 'soubor vedle projektu opravdu je'); fs.rmSync(root, { recursive: true, force: true });
 }
 // další aliasy (cwd, directory, start_line, paths), literal null/undefined a offset 0 → 1
 assert.deepStrictEqual(fix('bash', { command: 'npm test', cwd: 'sub', timeout: 'undefined' }), [{ command: 'npm test', workdir: 'sub' }, 2]);

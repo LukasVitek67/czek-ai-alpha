@@ -2,14 +2,19 @@
 // na který odkazuje) a zkontroluje ho bod po bodu (src/guard/review.mjs). Malá úprava, otázka ani CZEK_FINISH_REVIEW=0 kontrolu nespustí.
 //   OPENCODE_BIN=<opencode> node test/oc-review.js
 'use strict';
-const assert = require('assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http'); const net = require('net');
+const strict = require('assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http'); const net = require('net');
 const { spawn, execFileSync } = require('child_process');
 const { findOpencode, serveEnv } = require('../src/opencodeServer');
 require('./opencode-bin').requireOpencode();
 const freePort = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 
+// Třicet scénářů po sobě trvalo přes tři minuty: bez CAST se test rozdělí na souběžné části (každá dělá svou část scénářů a jejich kontrol), CAST=0/1 = všechno po sobě.
+const [ci, cn] = (process.env.CAST || '').split('/').map(Number); let poradi = 0, moje = true;
+if (!cn) { const n = os.freemem() > 2.5e9 ? 4 : 3; Promise.all(Array.from({ length: n }, (_, i) => new Promise((ok) => { const c = spawn(process.execPath, [__filename], { env: { ...process.env, CAST: `${i}/${n}` }, windowsHide: true }); let s = ''; for (const o of [c.stdout, c.stderr]) o.on('data', (d) => (s += d)); c.on('exit', (k) => { process.stdout.write(s.replace(/^oc-review OK\n/m, '')); ok(k); }); }))).then((k) => { const ok = k.every((x) => x === 0); if (ok) console.log('oc-review OK'); process.exit(ok ? 0 : 1); }); }
+const assert = new Proxy(strict, { get: (a, k) => (...x) => (moje ? a[k](...x) : undefined) });
 /** reply(n, poslední zpráva uživatele) = text (konec), nebo [[nástroj, argumenty], …]. */
 async function scenario(name, text, reply, { env: extra = {}, waitMs = 5000, changelog = false, files = {} } = {}) {
+  moje = poradi++ % cn === ci; if (!moje) return { reviews: 0, prompt: 'nowhere in the project', files: '', users: 0 };
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-ocrev-'))); const x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; };
   const env = serveEnv({ ...process.env, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ...extra }); delete env.OPENCODE_CONFIG_DIR; process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME; delete process.env.OPENCODE_CONFIG_DIR;
   const guardLog = env.CZEK_GUARD_LOG = path.join(base, 'guard.jsonl'); const proj = x('proj'); fs.mkdirSync(path.join(proj, 'docs')); fs.writeFileSync(path.join(proj, 'docs', 'UKOL.md'), '# Úkol\n1. a.txt\n2. b.txt\n3. c.txt\n'); fs.writeFileSync(path.join(proj, 'docs', 'PLAN.md'), '# Plán\n\n## Přehled\n\n`GET /api/prehled` vrátí `{ "rezervaci": 1, "trzba": 2 }`.\n\n## Něco dalšího\n\n`{ "jeste_neni": 1 }`\n'); fs.writeFileSync(path.join(proj, 'docs', 'VYSTUP.md'), '# Výstup\n\n```json\n{ "kategorie": { "Služby": 80, "Zboží": 20 }, "celkem": 100 }\n```\n'); fs.writeFileSync(path.join(proj, 'README.md'), '# X\n\n## Domluvy\n\n- Ke každé změně patří řádek do `CHANGELOG.md`.\n'); for (const [f, x] of Object.entries(files)) fs.writeFileSync(path.join(proj, f), x); if (changelog) { const f = path.join(proj, 'CHANGELOG.md'); fs.writeFileSync(f, '# Z\n'); fs.utimesSync(f, new Date(5e11), new Date(5e11)); }
@@ -41,7 +46,7 @@ async function scenario(name, text, reply, { env: extra = {}, waitMs = 5000, cha
   }
 }
 const blindRan = {}; const W = (f) => ['write', { filePath: f, content: f + '\n' }];
-(async () => {
+if (cn) (async () => {
   // model udělá dva ze tří bodů a ohlásí hotovo → kontrola → dodělá třetí → konec, druhá kontrola nepřijde
   const lazy = (n, t) => (t.startsWith('czek-ai: before you finish') ? (lazy.done ? 'Hotovo, všechny tři body.' : ((lazy.done = true), [W('c.txt')])) : n === 1 ? [W('a.txt'), W('b.txt')] : 'Hotovo.');
   const a = await scenario('nedodělaný úkol', 'udělej prosím docs/UKOL.md', lazy);
@@ -64,6 +69,14 @@ const blindRan = {}; const W = (f) => ['write', { filePath: f, content: f + '\n'
   const ED = (f, o, n) => ['edit', { filePath: f, oldString: o, newString: n }], X = ['write', { filePath: 'export.js', content: "const S = ['Kurt', 'Cena'];\nmodule.exports = S;\n" }];
   const pr = await scenario('přejmenovaný sloupec', 'přidej do export.js středníky', (n, t) => (t.startsWith('czek-ai: before you finish') ? 'Zkontrolováno.' : n === 1 ? [['read', { filePath: 'export.js' }], ['read', { filePath: 'CHANGELOG.md' }]] : n === 2 ? [ED('export.js', "'Cena'", "'Cena (Kč)'"), ED('CHANGELOG.md', '# Z', '# Zz')] : 'Hotovo.'), { waitMs: 4000, changelog: true, files: { 'export.js': X[1].content } });
   assert.match(pr.prompt, /renamed texts[^]*`Cena` → `Cena \(Kč\)` \(export\.js\)/); assert.match(pr.prompt, /In CHANGELOG\.md you only changed an older entry/);
+  const st0 = { k: 0 };
+  // opravená pojistka, kterou jiná cesta obchází (src/guard/bypass.mjs), Python; a domluva „každá změna má test“ bez cesty
+  const PYF = { 'pohyby.py': 'def zapis(db, kod, kusy):\n    db.execute("INSERT INTO pohyby VALUES (?, ?)", (kod, kusy))\n\n\ndef vydej(db, kod, kusy):\n    if stav(db, kod) <= 0:\n        raise ValueError("nic")\n    zapis(db, kod, -kusy)\n\n\ndef stav(db, kod):\n    return 1\n', 'objednavky.py': 'from pohyby import zapis\n\n\ndef odesli(db, polozky):\n    for kod, kusy in polozky:\n        zapis(db, kod, -kusy)\n', 'test_pohyby.py': 'x = 1\n', 'AGENTS.md': '- Každá změna chování má test.\n' };
+  const by = await scenario('obejitá pojistka', 'na skladě nesmí být minus, oprav to', (n, t) => (t.startsWith('czek-ai: before you finish') ? 'Zkontrolováno.' : n === 1 ? [['read', { filePath: 'pohyby.py' }]] : n === 2 ? [ED('pohyby.py', 'stav(db, kod) <= 0', 'stav(db, kod) < kusy')] : 'Opraveno.'), { waitMs: 4000, files: PYF });
+  assert.match(by.prompt, /You changed a check in `vydej` \(pohyby\.py\)[^]*`odesli` in objednavky\.py writes through `zapis` too/); assert.match(by.prompt, /not changed any test/);
+  // „výpis musí být úplně stejný“: stará verze je v .czek/pred ke srovnání a po kontrole zmizí (src/guard/oldcopy.mjs)
+  const st = await scenario('stejný výstup', 'zrychli vypis.js, ale výpis musí být úplně stejný', (n, t) => (t.startsWith('czek-ai: before you finish') ? (st0.k++ ? 'Stejné.' : [['bash', { command: 'cp .czek/pred/vypis.js stary.txt' }]]) : n === 1 ? [['read', { filePath: 'vypis.js' }]] : n === 2 ? [ED('vypis.js', '1', '2')] : 'Zrychleno.'), { waitMs: 6000, files: { 'vypis.js': 'console.log(1);\n' } });
+  assert.match(st.prompt, /ready to run in `\.czek\/pred\/`[^]*with `diff`/); assert.match(st.files, /stary\.txt/, 'stará verze tam opravdu byla');
   // práci udělal podagent: patří hlavnímu chatu, kontrola přijde tam a podagent sám žádnou nedostane
   const sub = (n, t) => { if (t.startsWith('czek-ai: before you finish')) return 'Zkontrolováno.'; if (t.includes('PODUKOL')) { sub.k = (sub.k || 0) + 1; return sub.k === 1 ? [W('a.txt'), W('b.txt'), W('c.txt')] : 'Podúkol hotový.'; } return n === 1 ? [['task', { description: 'práce', prompt: 'PODUKOL: vytvoř soubory', subagent_type: 'general' }]] : 'Hotovo.'; };
   const pod = await scenario('práce podagenta', 'udělej docs/UKOL.md', sub, { waitMs: 6000 }); assert.strictEqual(pod.files, 'a.txt,b.txt,c.txt'); assert.strictEqual(pod.reviews, 1, 'kontrola i po práci podagenta'); assert.match(pod.prompt, /udělej docs\/UKOL\.md/);

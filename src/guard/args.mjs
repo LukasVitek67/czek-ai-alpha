@@ -32,10 +32,12 @@ const far = (a, b) => { let d = Array.from({ length: b.length + 1 }, (_, i) => i
  */
 export function respell(p, dir) {
   if (!dir || typeof p !== 'string' || !/^(?:[A-Za-z]:[\\/]|\/)/.test(p)) return null;
-  const win = p.replace(/^\/([a-z])(?=\/)/i, process.platform === 'win32' ? '$1:' : '/$1'), seg = (s) => s.split(/[\\/]+/), D = seg(dir.replace(/[\\/]+$/, '')), X = seg(win), same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const win = p.replace(/^\/([a-z])(?=\/)/i, process.platform === 'win32' ? '$1:' : '/$1'), seg = (s) => s.split(/[\\/]+/), D = seg(dir.replace(/[\\/]+$/, '')), X = seg(win), same = (a, b) => a.toLowerCase() === b.toLowerCase(), sep = dir.includes('\\') ? '\\' : '/';
+  // vynechaná složka projektu: „…/czek/CHANGELOG.md“ místo „…/czek/sklad/CHANGELOG.md“ (Nemotron Super VL 2. 1. 2027, dvakrát v jednom běhu); jen když napsaný soubor není a ten v projektu ano
+  if (D.length >= 3 && X.length >= D.length && !same(X[D.length - 1], D.at(-1)) && D.slice(0, -1).every((s, i) => same(s, X[i]))) { const t = [...D, ...X.slice(D.length - 1)].join(sep); try { if (!fs.existsSync(X.slice(0, D.length).join(sep)) && fs.statSync(t).isFile()) return t; } catch { /* ani v projektu není */ } return null; }
   if (X.length < D.length || D.length < 3 || !same(X[D.length - 1], D.at(-1))) return null;
   const off = D.map((s, i) => [s, X[i], i]).filter(([a, b]) => !same(a, b)); if (!off.length || off.length > 2 || off.some(([a, b]) => a.length < 4 || far(a.toLowerCase(), b.toLowerCase()) > 3)) return null;
-  const sep = dir.includes('\\') ? '\\' : '/'; try { if (fs.existsSync(X.slice(0, off[0][2] + 1).join(sep))) return null; } catch { return null; }
+  try { if (fs.existsSync(X.slice(0, off[0][2] + 1).join(sep))) return null; } catch { return null; }
   return [...D, ...X.slice(D.length)].join(sep);
 }
 

@@ -88,6 +88,10 @@ Každý program si vede vlastní seznam, czek-ai ho jen ukáže nad polem zpráv
 
 Krok programu je volání nástroje pluginu, takže ho OpenCode kreslilo jako „Voláno `codex`“ bez výstupu. `src/stepCards.js` (`patchSteps`, úprava rozhraní při načtení) ho podle `input.kind` přesměruje na vlastní karty OpenCode: `bash` příkaz s výstupem, `edit` úprava s rozdílem, `read` čtení, `web` stránka. Druh, příkaz a soubor posílá `shape()` v `src/agents/index.js`, rozdíl `src/agents/change.js` jako `metadata.filediff` (Claude z `old_string`/`new_string`, u `Write` proti souboru na disku; Codex z `changes[].diff`; Antigravity z `content` typu `diff`, se zálohou z parametrů `edit_file`/`write_file`). Rozdíl nad 60 000 znaků a víc souborů v jednom kroku zůstanou bez rozdílu. Starší kroky bez druhu se kreslí postaru.
 
+V řádku kroku je u příkazu krátký popis (`src/agents/shortCommand.js`): nápis, který si agent sám vypisuje (`=== Testy ===`), jinak první skutečný příkaz bez nastavování proměnných a složek. Celý příkaz je po rozbalení.
+
+Kroky sbaluje `initActivities` v `src/ocPreload.js`: běžící skupina ukazuje, co právě dělá, a počet. Sbalený krok má nulovou výšku (dřív 2 px, u 54 kroků díra přes půl okna) a tlačítko skupiny nesmí být prvním prvkem obalu kroku, OpenCode ho při překreslení nahradí a starý krok zůstane podruhé. Pod polem zprávy je čas od odeslání zprávy, čas kroku je v nápovědě po najetí.
+
 ## 3c. Obnova seznamu modelů
 
 30 s po startu a při novější verzi programu se seznam modelů načte znovu (`look` v `src/agents/index.js`). `changed` pak dostane `{ name, added }`: konfigurace se jen zapíše a okno se kvůli přidaným modelům restartuje, až v něm aspoň minutu nikdo není (`src/quietRestart.js`: okno bez fokusu, nic rozepsaného, agent nepracuje, nastavení zavřené). Po přihlášení, zapnutí nebo aktualizaci tlačítkem (`changed` bez údaje) se restartuje hned, jak agent nepracuje: na výsledek uživatel čeká. Dřív se okno 30 s po startu načetlo podruhé i uprostřed psaní. Test `test/app-quiet-start.js`.

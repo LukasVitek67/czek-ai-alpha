@@ -45,17 +45,21 @@ function ask(bin, args, ms = 15000) {
   });
 }
 /** Trvale běžící program: send(objekt), kill(); každý řádek JSON jde do onMessage, konec jednou do onExit. */
+const trace = { write: null, sid: '' }; // záznam celé řeči s programem do úplného logu (src/fullLog.js); sid = chat, pro který se program zrovna spouští
+const cut = (v) => (typeof v === 'string' ? (v.length > 20000 && /^[A-Za-z0-9+/=]+$/.test(v.slice(0, 2000)) ? `<${v.length} znaků base64>` : v) : Array.isArray(v) ? v.map(cut) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cut(x)])) : v);
 function talk(bin, args, { cwd, env, onMessage, onExit }) {
   const c = command(bin, args);
   const child = spawn(c.file, c.args, { cwd, env: cleanEnv({ ...c.env, ...env, PWD: cwd }), windowsHide: true, detached: !WIN, windowsVerbatimArguments: !!c.raw, stdio: ['pipe', 'pipe', 'pipe'] });
-  let buf = '', err = '', over = false;
-  const line = (l) => { l = l.trim(); if (!l) return; let m; try { m = JSON.parse(l); } catch { return; } onMessage(m); };
+  let buf = '', err = '', over = false; const who = path.basename(bin).replace(/\.\w+$/, ''), sid = trace.sid;
+  const tr = (kind, msg, data) => { try { trace.write?.(kind, `${who} ${child.pid}: ${msg}`, { program: who, pid: child.pid, sessionID: sid, ...data }); } catch { /* záznam nesmí rozbít práci */ } }, name = (m) => String(m.method || m.type || (m.error ? 'chyba' : 'odpověď')) + (m.params?.update?.sessionUpdate ? ' ' + m.params.update.sessionUpdate : '') + (m.id !== undefined ? ' #' + m.id : '');
+  tr('start', 'spuštěn ' + args.join(' ').slice(0, 300), { args, cwd });
+  const line = (l) => { l = l.trim(); if (!l) return; let m; try { m = JSON.parse(l); } catch { tr('text', l.slice(0, 200), { text: l }); return; } tr('in', '← ' + name(m), { message: cut(m) }); onMessage(m); };
   child.stdout.setEncoding('utf8').on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); line(l); } });
-  child.stderr.setEncoding('utf8').on('data', (d) => { err = (err + d).slice(-3000); });
+  child.stderr.setEncoding('utf8').on('data', (d) => { err = (err + d).slice(-3000); tr('stderr', String(d).trim().slice(0, 200), { text: d }); });
   child.stdin.on('error', () => {});
-  const end = (code, why) => { if (over) return; over = true; if (buf) line(buf); onExit(code, (why || err).replace(/\x1b\[[0-9;]*m/g, '').trim()); };
+  const end = (code, why) => { if (over) return; over = true; tr('exit', `skončil (${code})`, { code, error: why || '' }); if (buf) line(buf); onExit(code, (why || err).replace(/\x1b\[[0-9;]*m/g, '').trim()); };
   child.on('error', (e) => end(-1, e.message)); child.on('close', (code) => end(code));
-  return { child, send: (m) => { if (!over && !child.stdin.writableEnded) child.stdin.write(JSON.stringify(m) + '\n'); }, kill: () => killTree(child), get over() { return over; } };
+  return { child, send: (m) => { if (over || child.stdin.writableEnded) return; tr('out', '→ ' + name(m), { message: cut(m) }); child.stdin.write(JSON.stringify(m) + '\n'); }, kill: () => killTree(child), get over() { return over; } };
 }
 /** Volání s číslem a odpovědí (Codex, ACP). */
 function rpc(line, wrap = (m) => m) {
@@ -70,4 +74,4 @@ function rpc(line, wrap = (m) => m) {
   };
 }
 const HOME = os.homedir();
-module.exports = { OS_ENV, WIN, HOME, cleanEnv, undoEnv, findBin, command, killTree, ask, talk, rpc };
+module.exports = { trace, OS_ENV, WIN, HOME, cleanEnv, undoEnv, findBin, command, killTree, ask, talk, rpc };

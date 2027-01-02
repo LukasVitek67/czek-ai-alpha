@@ -304,6 +304,7 @@ function initActive() {
     }
     const c = a.current?.[0];
     const eff = (m) => (a.effort && m.providerName === a.effort.provider ? ` · effort ${a.effort.level}${a.effort.auto ? ' (auto)' : ''}` : '');
+    const spent = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`; };
     const dot = el('span', 'dot');
     let text;
     if (a.local) { // model v tomhle počítači: co zrovna dělá a jak dlouho
@@ -316,8 +317,8 @@ function initActive() {
     } else if (c) {
       dot.dataset.s = 'live';
       const more = (a.current?.length || 0) > 1 ? ` · ${T('oc.mlRace', { n: a.current.length - 1 })}` : '';
-      text = `${T('oc.mlNow')}: ${c.model} · ${c.providerName}${eff(c)} · ${Math.round((a.now - c.since) / 1000)} s${more}`;
-      pill.title = T('oc.now', { model: c.model }) + (c.tier ? T('oc.nowTier', { t: a.tierNames[c.tier] || c.tier }) : '');
+      text = `${T('oc.mlNow')}: ${c.model} · ${c.providerName}${eff(c)} · ${spent(a.now - (a.turnSince || c.since))}${more}`;
+      pill.title = T('oc.now', { model: c.model }) + (a.turnSince ? ` · ${T('oc.stepFor', { t: spent(a.now - c.since) })}` : '') + (c.tier ? T('oc.nowTier', { t: a.tierNames[c.tier] || c.tier }) : '');
     } else if (a.last) {
       if (!a.last.ok) dot.dataset.s = 'bad';
       text = a.last.ok ? `${T('oc.mlLast')}: ${a.last.model} · ${a.last.providerName}${eff(a.last)}` : T('oc.error', { e: a.last.error || '' });
@@ -2556,7 +2557,8 @@ const ACTIVITY_CSS = `
 [data-czek-activity-hidden]{display:none!important}
 /* rozbalené kroky visí na lince pod svým řádkem, ať je vidět, kde skupina končí */
 [data-czek-step]{box-sizing:border-box;margin-inline-start:4px;padding-inline-start:14px;border-inline-start:1px solid var(--border-base,#45484d)}
-[data-czek-activity-quiet]{min-height:1px!important;padding-top:0!important;padding-bottom:0!important}
+/* nulová výška i proti odsazení ze src/ocLook.js: 2 px na krok dělaly u 54 kroků díru přes půl okna (2. 1. 2027) */
+[data-czek-activity-quiet][data-czek-activity-quiet][data-czek-activity-quiet]{min-height:0!important;height:0!important;padding:0!important}
 /* tišší než odpověď: hlavní je text agenta, akce jsou jen poznámka; text drží levý okraj konverzace */
 [data-czek-activity]{display:inline-flex;align-items:center;gap:8px;max-width:calc(100% + 14px);margin:2px -7px;padding:3px 7px;border:0;border-radius:6px;background:transparent;color:var(--text-weak,#a0a0a0);font:inherit;text-align:start;cursor:pointer}
 [data-czek-activity]:hover{background:var(--surface-base-hover,#2f2f2f);color:var(--text-strong,#eee)}
@@ -2564,6 +2566,9 @@ const ACTIVITY_CSS = `
 [data-czek-activity] .czek-activity-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-czek-activity][data-live]::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--czek-accent,#f2b632)}
 [data-czek-activity][data-live] .czek-activity-name{color:var(--text-base,#c6c8ca)}
+[data-czek-activity] .czek-activity-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-czek-activity] .czek-activity-detail:empty{display:none}
+[data-czek-activity][data-live] .czek-activity-name{flex:none}
 [data-czek-activity] .czek-activity-count{flex:none;font-variant-numeric:tabular-nums}
 [data-czek-activity] .czek-activity-count:empty{display:none}
 [data-czek-activity] .czek-activity-arrow{flex:none;width:6px;height:6px;margin:0 3px 0 1px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);opacity:.7}
@@ -2572,6 +2577,8 @@ const ACTIVITY_CSS = `
 const TOOL_ROW = '[data-component="tool-part-wrapper"]';
 const ASSISTANT_TIMELINE = '[data-slot="session-turn-assistant-content"]';
 const TOOL_LABEL = '[data-slot="basic-tool-tool-title"]';
+// běžící karta má název dvakrát přes sebe (kvůli třpytu): „ReadRead“ se pak počítalo jako neznámý nástroj
+const toolLabel = (head) => { const t = head?.querySelector(TOOL_LABEL); return t?.querySelector('[data-slot="text-shimmer-char-base"]')?.textContent || t?.textContent || ''; };
 function activityKind(row) {
   // „czek-ai: …“ není selhání, ale naše upřesnění agentovi (nejdřív návrh, soubor nejdřív přečíst): agent hned pokračuje jinak.
   // Dřív to nový uživatel viděl jako první červené „write – Nepodařilo se“; teď je to krok mezi ostatními, text zůstává po rozbalení.
@@ -2580,7 +2587,7 @@ function activityKind(row) {
   // Questions, requests for permission and failures keep their original, visible controls.
   if (row.querySelector('[data-component="tool-error-card-icon"], [data-component*="permission"], [data-component*="question"], [data-slot^="permission-"], [data-slot^="question-"], [role=alert]')) return null;
   const head = row.querySelector('[data-component="tool-trigger"]');
-  const title = head?.querySelector(TOOL_LABEL)?.textContent || head?.querySelector('[data-component="tool-status-title"]')?.textContent || '';
+  const title = toolLabel(head) || head?.querySelector('[data-component="tool-status-title"]')?.textContent || '';
   const label = title.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase();
   const text = (head?.textContent || '').slice(0, 400);
   const design = /\b(?:design|figcraft|css_(?:inspect|find|conditions))\b/.test(label);
@@ -2643,20 +2650,31 @@ function initActivities() {
     }
   };
   const titleFor = (group, kinds) => {
-    const active = group.items.some(({row}) => row.querySelector('[data-run="true"], [data-component="tool-status-title"][data-active=true]'));
+    const live = group.items.filter(({row}) => row.querySelector('[data-run="true"], [data-component="tool-status-title"][data-active=true]')), active = live.length > 0;
     const count = active && group.items.length > 1 ? labelCount(group.items.length) : '';
     const text = active ? labels[kinds.size === 1 ? [...kinds.keys()][0] : 'mixed'] : doneText(kinds);
     group.button.toggleAttribute('data-live', active);
     if (group.label.textContent !== text) group.label.textContent = text;
     if (group.count.textContent !== count) group.count.textContent = count;
+    // co přesně právě běží: u dlouhé práce bylo několik minut vidět jen „Working 54 actions“ (2. 1. 2027)
+    const head = active && live.at(-1).row.querySelector('[data-component="tool-trigger"]'), shell = head && head.querySelector('[data-component="shell-submessage"],[data-slot="shell-submessage-value"]')?.textContent;
+    const detail = !head ? '' : shell ? shell.replace(/\s+/g, ' ').trim().slice(0, 160) : head.querySelector('[data-slot="message-part-title-filename"],[data-slot="basic-tool-tool-subtitle"]')?.textContent?.trim().slice(0, 160) || '';
+    if (group.detail.textContent !== detail) group.detail.textContent = detail;
+    const kind = active && activityKind(live.at(-1).row); if (kind && group.label.textContent !== labels[kind]) group.label.textContent = labels[kind];
+  };
+  // OpenCode při změně kroku nahradí první prvek v jeho obalu. Když tam stálo naše tlačítko, zmizelo ono a starý krok zůstal vidět podruhé
+  // (2. 1. 2027: skupina se rozpadla na tři). Je-li krok v obalu sám, tlačítko stojí až za ním a nahoru ho posune pořadí ve flexu.
+  const place = (button, first) => {
+    const p = first.parentElement, alone = [...p.children].every((c) => c === button || c === first) && getComputedStyle(p).display.includes('flex');
+    button.style.order = alone ? '-1' : ''; if (alone ? first.nextElementSibling !== button : first.previousElementSibling !== button) alone ? first.after(button) : first.before(button);
   };
   const addGroup = (first) => {
     const button = el('button');
     button.type = 'button'; button.setAttribute('data-czek-activity','');
     const arrow = el('span','czek-activity-arrow'); arrow.setAttribute('aria-hidden','true');
-    const label = el('span','czek-activity-name'), count = el('span','czek-activity-count');
-    button.append(label,count,arrow);
-    const group = { button,label,count,items:[],id:null };
+    const label = el('span','czek-activity-name'), detail = el('span','czek-activity-detail'), count = el('span','czek-activity-count');
+    button.append(label,detail,count,arrow);
+    const group = { button,label,detail,count,items:[],id:null };
     button.addEventListener('click', () => {
       if (expanded.has(group.id)) expanded.delete(group.id);
       else {
@@ -2665,7 +2683,7 @@ function initActivities() {
       }
       setGroup(group);
     });
-    first.before(button);
+    place(button, first);
     rendered.set(first, group);
     return group;
   };
@@ -2710,7 +2728,7 @@ function initActivities() {
         const group = rendered.get(first) || addGroup(first);
         group.items = run;
         group.id = first.dataset.timelinePartId || first;
-        if (group.button.nextElementSibling !== first) first.before(group.button);
+        place(group.button, first);
         titleFor(group, kinds);
         setGroup(group);
         seen.add(first);

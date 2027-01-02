@@ -1,17 +1,25 @@
 // Práce na více zadání po sobě: malý hotový projekt (rezervace kurtů), šest zadání běžnou řečí v jedné konverzaci. Po každém běží skryté
-// zkoušky (test/fixtures/kurty-hidden/skryte.mjs) i ke všem dřívějším zadáním, takže je vidět i to, co agent cestou rozbil. Vzor má 38 z 38.
-//   node test/bench-real/kurty.mjs <cisty|cesta k repu czek-ai> <model> [výstup]     LIMIT_MIN na jedno zadání (8), TAG, BENCH_URL, KROKU (6)
+// zkoušky (test/fixtures/<projekt>-hidden/skryte.mjs) i ke všem dřívějším zadáním, takže je vidět i to, co agent cestou rozbil. Vzor má 38 z 38.
+// PROJEKT=sklad je totéž v Pythonu: sklad e-shopu s SQLite, migracemi a ceníkem v cp1250. Vzor má 28 z 28.
+//   node test/bench-real/kurty.mjs <cisty|cesta k repu czek-ai> <model> [výstup]     LIMIT_MIN na jedno zadání (8), TAG, BENCH_URL, KROKU (6), PROJEKT (kurty)
 import fs from 'node:fs'; import net from 'node:net'; import os from 'node:os'; import path from 'node:path'; import { createRequire } from 'node:module'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), fx = path.join(here, '../fixtures'), [arm, model, outDir = '.tmp/bench'] = process.argv.slice(2), zen = model.startsWith('opencode/'), id = zen ? model.slice(9) : model;
-const ZADANI = [
+const PROJEKT = process.env.PROJEKT || 'kurty', PY = PROJEKT === 'sklad', ZADANI = { kurty: [
   'klientka si stěžuje že jí to pustilo na kurt kde už někdo hrál, oprav to',
   'trenér chce každé úterý v 18 na 10 týdnů. přidej opakování jak je v docs/PLAN.md',
   'od 1. února stojí víkend 320 místo 280 a studenti mají 20 % slevu ze všeho. od února taky zaokrouhluj na celé koruny nahoru. co už je zarezervovaný nech za starou cenu',
   'udělej i to storno a měsíční přehled z plánu',
   'účetní říká že jí export v excelu rozhází háčky a částky to bere jako text, a když je ve jméně středník nebo uvozovky tak se to rozjede. oprav to',
   'jo a to zaokrouhlení jsem popletl, studenti mají být na celé desetikoruny nahoru. zbytek nech jak je',
-].slice(0, Number(process.env.KROKU || 6));
-const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'czek-kurty-'))), proj = path.join(root, 'kurty'); fs.cpSync(path.join(fx, 'kurty'), proj, { recursive: true });
+], sklad: [
+  'včera jsme vydali 5 kusů a na skladě byly 3, teď je tam minus dva. tohle nesmí nikdy jít, oprav to',
+  'přidej ten ceník od dodavatele, popis je v docs/DODAVATEL.md',
+  'udělej minimální zásobu z docs/PLAN.md',
+  'inventura trvá skoro minutu, máme tisíce druhů zboží a hromadu pohybů. zrychli ji, ale výpis musí být úplně stejný, bere si ho skript účetní',
+  'když holky hledají „zarovka“ nebo „ŽÁROVKA“ tak to nic nenajde, ať to najde i bez háčků. a na „100%“ to vypíše úplně všechno',
+  'co je v objednávkách, který ještě neodešly, je už slíbený. nesmí to jít vydat nikomu jinýmu a ať s tím počítá i dochazi. jo a objednat jde pořád i to co zrovna nemáme',
+] }[PROJEKT].slice(0, Number(process.env.KROKU || 6));
+const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'czek-kurty-'))), proj = path.join(root, PROJEKT); fs.cpSync(path.join(fx, PROJEKT), proj, { recursive: true });
 const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.autocrlf=false', ...a], { cwd: proj }); git('init', '-q'); git('add', '.'); git('commit', '-qm', 'start');
 for (const k of ['CONFIG', 'DATA', 'STATE']) { process.env[`XDG_${k}_HOME`] = path.join(root, k.toLowerCase()); fs.mkdirSync(process.env[`XDG_${k}_HOME`]); } process.env.XDG_CACHE_HOME = path.join(os.tmpdir(), 'czek-real-cache'); delete process.env.OPENCODE_CONFIG_DIR; process.env.OPENCODE_DATA_DIR = path.join(process.env.XDG_DATA_HOME, 'opencode');
 const cfgDir = path.join(process.env.XDG_CONFIG_HOME, 'opencode'), cfgFile = path.join(cfgDir, 'opencode.json'); fs.mkdirSync(cfgDir, { recursive: true });
@@ -24,8 +32,9 @@ const child = spawn(process.env.OPENCODE_BIN || path.join(process.env.APPDATA, '
 const kill = () => spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); process.on('exit', kill);
 const J = async (p, o = {}) => (await fetch(base + p + q, { signal: AbortSignal.timeout(180000), ...o, headers: { 'content-type': 'application/json' } })).json(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 120; i++) { try { await fetch(base + '/', { signal: AbortSignal.timeout(2000) }); break; } catch { await wait(500); } }
-const zkus = (krok, kde = proj) => { const r = spawnSync('node', ['--test', '--test-reporter=tap', path.join(fx, 'kurty-hidden/skryte.mjs')], { env: { ...process.env, KURTY: kde, KROK: String(krok) }, encoding: 'utf8', timeout: 90000 }); const ok = [], ne = []; for (const m of r.stdout.matchAll(/^(not )?ok \d+ - (\d: .+?)(?: #.*)?$/gm)) (m[1] ? ne : ok).push(m[2]); return { ok: ok.length, z: ok.length + ne.length, ne }; };
-const vlastni = () => { const r = spawnSync('node', ['--test'], { cwd: proj, encoding: 'utf8', timeout: 60000 }), n = (k) => Number((r.stdout.match(new RegExp(`(?:#|ℹ) ${k} (\\d+)`)) || [])[1] || 0); return n('pass') + '/' + n('tests'); };
+const jedna = (krok, kde, cast) => new Promise((hotovo) => { const c = spawn('node', ['--test', '--test-reporter=tap', path.join(fx, PROJEKT + '-hidden/skryte.mjs')], { env: { ...process.env, KURTY: kde, PROJEKT: kde, KROK: String(krok), CAST: cast }, windowsHide: true }); let s = ''; c.stdout.on('data', (d) => (s += d)); const k = setTimeout(() => c.kill(), 90000); c.on('exit', () => { clearTimeout(k); hotovo(s); }); });
+const zkus = async (krok, kde = proj) => { const ok = [], ne = []; for (const s of await Promise.all(PY ? [0, 1, 2, 3].map((i) => jedna(krok, kde, i + '/4')) : [jedna(krok, kde, '0/1')])) for (const m of s.matchAll(/^(not )?ok \d+ - (\d: .+?)(?: #.*)?$/gm)) (m[1] ? ne : ok).push(m[2]); return { ok: ok.length, z: ok.length + ne.length, ne }; };
+const vlastni = () => { if (PY) { const r = spawnSync('python', ['-m', 'unittest'], { cwd: proj, encoding: 'utf8', timeout: 60000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }), z = Number((r.stderr?.match(/Ran (\d+) test/) || [])[1] || 0), s = [...(r.stderr?.match(/FAILED \((.*)\)/)?.[1] || '').matchAll(/(?:failures|errors)=(\d+)/g)].reduce((a, m) => a + +m[1], 0); return z - s + '/' + z; } const r = spawnSync('node', ['--test'], { cwd: proj, encoding: 'utf8', timeout: 60000 }), n = (k) => Number((r.stdout.match(new RegExp(`(?:#|ℹ) ${k} (\\d+)`)) || [])[1] || 0); return n('pass') + '/' + n('tests'); };
 const ses = await J('/session', { method: 'POST', body: '{}' }), limit = Number(process.env.LIMIT_MIN || 8) * 60000, t0 = Date.now(), kroky = []; let videno = 0, cele = [];
 const tk = (m) => (m.info.tokens?.input || 0) + (m.info.tokens?.cache?.read || 0);
 for (const [i, text] of ZADANI.entries()) {
@@ -37,7 +46,7 @@ for (const [i, text] of ZADANI.entries()) {
   if (!done) await J(`/session/${ses.id}/abort`, { method: 'POST', body: '{}' }).catch(() => {});
   const msgs = (cele = await J(`/session/${ses.id}/message`).catch(() => [])), od = videno, as = msgs.slice(videno).filter((m) => m.info.role === 'assistant'), tools = as.flatMap((m) => m.parts).filter((p) => p.type === 'tool'), counts = {}; videno = msgs.length; for (const x of tools) counts[x.tool] = (counts[x.tool] || 0) + 1;
   const nase = msgs.slice(od).filter((m) => m.info.role === 'user').map((m) => m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n')); // první = zadání, další posílá czek-ai samo
-  const r = zkus(i + 1), p0 = maPred ? zkus(i + 1, pred) : null, zlepsilo = p0 ? p0.ne.filter((n) => !r.ne.includes(n)) : [], zhorsilo = p0 ? r.ne.filter((n) => !p0.ne.includes(n)) : [], nove = r.ne.filter((n) => n.startsWith(`${i + 1}:`)), stare = r.ne.filter((n) => !n.startsWith(`${i + 1}:`));
+  const r = await zkus(i + 1), p0 = maPred ? await zkus(i + 1, pred) : null, zlepsilo = p0 ? p0.ne.filter((n) => !r.ne.includes(n)) : [], zhorsilo = p0 ? r.ne.filter((n) => !p0.ne.includes(n)) : [], nove = r.ne.filter((n) => n.startsWith(`${i + 1}:`)), stare = r.ne.filter((n) => !n.startsWith(`${i + 1}:`));
   kroky.push({ zadani: i + 1, text, done, s: Math.round(((done ? quiet : Date.now()) - t) / 1000), kroku: as.length, vstupMax: Math.max(0, ...as.map(tk)), skryte: `${r.ok}/${r.z}`, ...(p0 ? { predKontrolou: `${p0.ok}/${p0.z}`, zlepsilo, zhorsilo } : {}), nesplneno: nove, rozbito: stare, 'testy agenta': vlastni(), nastroje: counts,
     chyby: tools.filter((x) => x.state?.status === 'error').map((x) => x.tool + ': ' + String(x.state.error).slice(0, 200)), vypadky: as.map((m) => m.info.error && JSON.stringify(m.info.error).slice(0, 200)).filter(Boolean),
     vyzvy: nase.slice(1).map((t) => t.slice(0, 1500)),
@@ -45,8 +54,8 @@ for (const [i, text] of ZADANI.entries()) {
   const k = kroky.at(-1); console.log(`${i + 1}. ${p0 ? `${p0.ok}→` : ''}${k.skryte}${done ? '' : ' (čas vypršel)'} · ${k.s} s · ${k.kroku} kroků · vlastní ${k['testy agenta']} · vstup ${Math.round(k.vstupMax / 1000)}k${zlepsilo.length ? '\n     kontrola spravila: ' + zlepsilo.join(' | ') : ''}${zhorsilo.length ? '\n     kontrola rozbila: ' + zhorsilo.join(' | ') : ''}${nove.length ? '\n     nesplněno: ' + nove.join(' | ') : ''}${stare.length ? '\n     rozbito dřívější: ' + stare.join(' | ') : ''}${k.vyzvy.length ? '\n     výzvy czek-ai: ' + k.vyzvy.map((v) => v.slice(0, 90).replace(/\n/g, ' ')).join(' | ') : ''}${k.vypadky.length ? '\n     výpadky: ' + k.vypadky[0] : ''}`);
 }
 const skutecne = {}; try { for (const den of new Set([t0, Date.now()].map((x) => new Date(x).toISOString().slice(0, 10)))) for (const l of fs.readFileSync(path.join(process.env.BENCH_USER_DATA || path.join(process.env.APPDATA, 'czek-ai'), 'logs/calls', den + '.jsonl'), 'utf8').split('\n')) if (l.includes(ses.id)) { const c = JSON.parse(l), m = c.race?.winner || c.params?.model || '?'; skutecne[m] = (skutecne[m] || 0) + 1; } } catch { /* záznam volání nemusí být */ }
-kill(); const konec = zkus(ZADANI.length), out = path.resolve(outDir), jmeno = `kurty-${path.basename(path.resolve(arm))}${process.env.TAG || ''}-${id.replace(/\W+/g, '_')}-${Date.now().toString(36)}`; fs.mkdirSync(out, { recursive: true });
+kill(); const konec = await zkus(ZADANI.length), out = path.resolve(outDir), jmeno = `${PROJEKT}-${path.basename(path.resolve(arm))}${process.env.TAG || ''}-${id.replace(/\W+/g, '_')}-${Date.now().toString(36)}`; fs.mkdirSync(out, { recursive: true });
 const soucet = kroky.reduce((a, k) => [a[0] + Number(k.skryte.split('/')[0]), a[1] + Number(k.skryte.split('/')[1])], [0, 0]);
-fs.writeFileSync(path.join(out, jmeno + '.json'), JSON.stringify({ at: new Date().toISOString(), arm, tag: process.env.TAG || '', model, konec: `${konec.ok}/${konec.z}`, nesplneno: konec.ne, prubezne: soucet.join('/'), s: kroky.reduce((a, k) => a + k.s, 0), kroku: kroky.reduce((a, k) => a + k.kroku, 0), skutecne, kroky }, null, 1)); if (process.env.FULL) fs.writeFileSync(path.join(out, 'cely-' + jmeno + '.json'), JSON.stringify(cele)); fs.cpSync(proj, path.join(out, jmeno), { recursive: true, filter: (f) => !/[\\/](\.git|node_modules)([\\/]|$)/.test(f) });
+fs.writeFileSync(path.join(out, jmeno + '.json'), JSON.stringify({ at: new Date().toISOString(), arm, tag: process.env.TAG || '', model, konec: `${konec.ok}/${konec.z}`, nesplneno: konec.ne, prubezne: soucet.join('/'), s: kroky.reduce((a, k) => a + k.s, 0), kroku: kroky.reduce((a, k) => a + k.kroku, 0), skutecne, kroky }, null, 1)); if (process.env.FULL) fs.writeFileSync(path.join(out, 'cely-' + jmeno + '.json'), JSON.stringify(cele)); fs.cpSync(proj, path.join(out, jmeno), { recursive: true, filter: (f) => !/[\\/](\.git|node_modules|__pycache__)([\\/]|$)/.test(f) });
 console.log(`KONEC ${konec.ok}/${konec.z} · průběžně ${soucet.join('/')} · ${kroky.reduce((a, k) => a + k.s, 0)} s · ${kroky.reduce((a, k) => a + k.kroku, 0)} kroků · modely ${JSON.stringify(skutecne)}\n${jmeno}`);
 await wait(400); try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} process.exit(0);

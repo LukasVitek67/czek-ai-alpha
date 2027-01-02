@@ -26,6 +26,11 @@ export const wantsTests = (text) => /(?:^|\s)(?:a[tť]|aby|dokud|until|so that|m
 const FIX_TESTS = /\btest[^.!?\n]{0,60}(?:pad[aá]|selh[aá]v|neproch|nefung|fail|broken)|(?:oprav|sprav|fix|repair)[^.!?\n]{0,40}\btest/iu, MORE = /p[řr]idej|dopl[nň]|dokon[čc]|napi[šs]|vytvo[řr]|ud[ěe]lej|implement|zm[ěe][nň]|p[řr]epi[šs]|\b(?:add|create|write|build|finish|change|rename|refactor|update)\b|podle|according|\.(?:md|txt|pdf|docx)\b|\bissue\b|\n\s*(?:[-*•]|\d+[.)])\s/iu;
 export const onlyTests = (text) => { const t = String(text || '').trim(); return t.length <= 400 && FIX_TESTS.test(t) && !MORE.test(t); };
 
+// „zrychli ji, ale výpis musí být úplně stejný“: Nemotron Ultra zrychlil a při dvou pohybech ve stejnou chvíli vypsal jiný; testy na tom byly zelené (2. 1. 2027)
+const SAME = /(?<!\p{L})(?:[úu]pln[ěe]|p[řr]esn[ěe]|naprosto|po[řr][áa]d|st[áa]le|mus[íi] b[ýy]t|mus[íi] z[ůu]stat|a[ťt] (?:to )?(?:z[ůu]stane|vypad[áa]|je|vypisuje)|(?:v[ýy]stup|v[ýy]pis|v[ýy]sledek|odpov[ěe][ďd])[^.!?\n]{0,30})\s+stejn|(?<!\p{L})(?:v[ýy]stup|v[ýy]pis|v[ýy]sledek)[^.!?\n]{0,30}(?:nezm[ěe]n|beze zm[ěe]ny|toto[žz]n)|\b(?:same|identical|unchanged) (?:output|results?|response)|\b(?:output|results?|response)\b[^.!?\n]{0,40}\b(?:the same|identical|unchanged|byte[- ]for[- ]byte)/iu;
+/** Chce zadání, aby výstup zůstal do písmene stejný (zrychlení, přepsání)? */
+export const sameWanted = (text) => /zrychl|pomal|optimal|refaktor|refactor|p[řr]epi[šs]|p[řr]eps|rewrite|speed|slow|faster|perform|zjednodu|simplif|uklid|clean|nahra[ďd]|replace/iu.test(String(text || '')) && SAME.test(String(text || ''));
+
 /** gaveUp = model po 7 marných úpravách téže chyby dostal pokyn přestat a přiznal to: nic dalšího se neposílá. */
 /** Má se po skončení práce poslat kontrola? ask = stav zadání z index.mjs (action, wrote, calls, writes, reviewed). */
 export const reviewDue = (ask) => !!(ask?.action && ask.wrote && !ask.plan && !ask.gaveUp && (ask.reviewed ? stillFails(ask) : ask.test?.state === 'fail' || ask.unproven || ask.unrun?.length || ask.spec || ask.example || (ask.writes?.size || 0) >= MIN_WRITES || (ask.calls?.size || 0) >= MIN_CALLS));
@@ -52,12 +57,19 @@ export function specTexts(files, dir, max = 9000) {
   return out;
 }
 
+export const TEST_FILE = /(?:^|\/)(?:tests?|__tests__|specs?|e2e)\/|[._-](?:test|spec)\.\w+$|(?:^|\/)test_[^/]+\.\w+$|[^/]Tests?\.(?:java|kt|cs)$/i; export const NO_DIR = /^(?:node_modules|\.git|dist|build|out|target|vendor|coverage|\.next|\.venv|venv|__pycache__|\.czek)$/i;
+/** Čas poslední změny testů v projektu; 0 = žádné testy nemá. */
+export function testsChanged(dir) {
+  let last = 0, n = 0; (function walk(d, rel, k) { let l; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of l) { if (++n > 6000) return; const r = rel ? rel + '/' + e.name : e.name; if (e.isDirectory()) { if (k < 7 && !NO_DIR.test(e.name)) walk(path.join(d, e.name), r, k + 1); } else if (TEST_FILE.test(r)) try { last = Math.max(last, fs.statSync(path.join(d, e.name)).mtimeMs); } catch { /* zmizel */ } } })(dir, '', 0); return last;
+}
 /** Co domluvy chtějí u každé změny („ke každé změně test do `test/` a řádek do `CHANGELOG.md`“) a od `since` se to nezměnilo. */
 export function untouched(dir, rules, since) {
   const newest = (p, k = 0) => { const s = fs.statSync(p); return s.isFile() ? s.mtimeMs : k > 4 ? 0 : Math.max(0, ...fs.readdirSync(p).slice(0, 400).map((f) => { try { return newest(path.join(p, f), k + 1); } catch { return 0; } })); };
   const out = [];
   for (const l of (rules?.text || '').split('\n')) {
     if (!/ka[žz]d(?:é|e|ou|á|a|ý|y)|v[žz]dy|\bevery\b|\beach\b|\balways\b|\bany change\b/i.test(l)) continue;
+    // „každá změna chování má test“: bez cesty v uvozovkách se dřív nepoznalo a Nemotron Ultra přidal import ceníku bez jediného testu (2. 1. 2027)
+    if (!/`[^`]*tests?[\\/]?`/i.test(l) && /(?<!\p{L})(?:test(?:y|em|u|ů)?|tests?|testem)(?!\p{L})/iu.test(l.replace(/`[^`]*`/g, '')) && !/\b(?:before|run|pass)|p[řr]ed |spus[tť]|projd|proch[áa]z/iu.test(l)) { const t = testsChanged(dir); if (t && t < since) out.push('any test'); }
     for (const m of l.matchAll(/`([\w.-]+(?:[\\/][\w.-]+)*[\\/]?)`/g)) { const p = path.resolve(dir, m[1]); try { if (p !== path.resolve(dir) && p.startsWith(path.resolve(dir)) && newest(p) < since) out.push(m[1]); } catch { /* není to soubor projektu */ } }
   }
   return [...new Set(out)].slice(0, 4);
@@ -76,7 +88,7 @@ export function projectRules(dir, max = 1600) {
   return null;
 }
 
-export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [], example = '', fits = '', renamed = [], rewrote = [], siblings = [] } = {}) {
+export function reviewText({ request = '', files = [], texts = {}, see = '', test = null, gaps = [], rules = null, missed = [], passed = 0, unproven = false, unrun = [], example = '', fits = '', renamed = [], rewrote = [], siblings = [], bypasses = [], pred = '' } = {}) {
   const t = String(request).trim(), clip = t.length > 2400 ? `${t.slice(0, 1700)}\n…\n${t.slice(-600)}` : t;
   return [
     // agent skončil, i když poslední skutečný běh testů neprošel (25. 12. 2026: „všechny testy prošly“ při 9 z 15)
@@ -91,8 +103,10 @@ export function reviewText({ request = '', files = [], texts = {}, see = '', tes
     renamed.length ? `Your change renamed texts that people or other programs may read: ${renamed.map((r) => `\`${r.from}\` → \`${r.to}\` (${r.file})`).join(', ')}. The request does not mention them: put the old text back unless the request cannot be met without it.` : '',
     rewrote.length ? `In ${rewrote.join(', ')} you only changed an older entry. The rules ask for a new one with every change: restore the old entry and add a new one.` : '',
     ...siblings.map((x) => `You changed \`${x.fn}\` in ${x.file}. Only ${x.callers.map((c) => `\`${c}\``).join(', ')} ${x.callers.length > 1 ? 'call' : 'calls'} it; ${x.missing.map((c) => `\`${c}\``).join(' and ')} also ${x.missing.length > 1 ? 'work' : 'works'} with ${x.shared.join(', ')} and ${x.missing.length > 1 ? 'do' : 'does'} not. Try the same situation through ${x.missing.map((c) => `\`${c}\``).join(' and ')}: if the problem from the request can happen there too, fix it there as well and add a test.`),
+    ...bypasses.map((x) => `You changed a check in \`${x.fn}\` (${x.file}), which then writes through ${x.via}. ${x.others.join(' and ')} ${x.others.length > 1 ? 'write' : 'writes'} through ${x.via} too, without going through \`${x.fn}\`, so your check does not protect ${x.others.length > 1 ? 'them' : 'it'}. Try the situation from the request that way as well: if the same wrong result can happen there, fix it there too and add a test. If it cannot, leave that code alone.`),
+    sameWanted(t) ? `The request says the result must stay exactly the same, and passing tests do not prove that. Prove it: ${pred ? `the program from before your change is ready to run in \`${pred}/\` (without tests; it is deleted afterwards, do not change it)` : 'put the version from before your change into a temporary folder'}. Run the old and the new one on the same larger data and compare the two outputs with \`diff\`. Make data where a shortcut shows: equal times and equal sort values, entries with nothing in them, zeros, accents, upper and lower case.` : '',
     gaps.length ? `These exact names from the document are nowhere in the project's code (tests and comments do not count), so something is missing or named differently:\n${gapLines(gaps)}` : '',
-    rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : '',
+    rules ? `The rules of this project (${rules.file}) apply to every change, also when the request does not mention them:\n"""\n${rules.text}\n"""${missed.length ? `\nYou have not changed ${missed.join(' or ')} yet, although these rules ask for it with every change. Do it now.` : ''}` : missed.length ? `The rules of this project (AGENTS.md or CLAUDE.md) ask for a change in ${missed.join(' and ')} with every change and you have not made it yet. Do it now.` : '',
     '1. Go through every single requirement, also limits, exact texts and names, formats, edge cases and "do not" rules. For each one find the code or the output that proves it. Something you only assume is not done.',
     '2. Do what is missing or wrong. Leave alone what already works: no refactoring, no extra features. Look at your own changes too: put back anything nobody asked for (renamed labels or columns, other formats of values, restyled parts).',
     see ? `3. ${see}` : test?.state === 'ok' ? `3. \`${test.what}\` already passed after your last change${test.n ? ` (${test.n} tests)` : ''}: do not run it again unless you change something now.` : fits && !example ? `3. \`${fits}\` already ran after your last change and its output has the names and types of the example in the requirements: do not run it again unless you change something now. Look at the values in that output instead: nothing empty, null or NaN, no missing or extra rows, totals that match the input.` : '3. After your last change run the real thing the way the user will use it (the tests, the command, the program) and read the result: no empty, null or NaN values, no missing or extra rows, totals that match the input.',

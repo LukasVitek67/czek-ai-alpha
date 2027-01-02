@@ -21,4 +21,7 @@ global.window = {}; const reg = { render: (n) => ({ bash: (q) => ['bash', q.tool
 assert.deepStrictEqual(step('codex', 'bash')({ tool: 'codex', input: { command: 'ls' }, output: 'o' }), ['bash', 'bash', 'ls', undefined, 'o']); assert.strictEqual(step('codex', 'bash'), step('antigravity', 'bash'), 'stejná komponenta, karta se nestaví znovu');
 assert.strictEqual(step('codex', undefined), undefined); assert.strictEqual(step('bash', 'bash'), undefined, 'běžných nástrojů se to netýká'); assert.strictEqual(step('codex', 'web'), undefined, 'bez karty zůstane obecný krok');
 const run = new Function('E', 'Is', 'i', 'yUe', out + ';return r'); assert.strictEqual(typeof run((f) => f(), reg, () => ({ tool: 'codex', state: { input: { kind: 'bash' } } }), 'G'), 'function'); assert.strictEqual(run((f) => f(), reg, () => ({ tool: 'photos', state: {} }), 'G'), 'G');
+// popis příkazu v řádku kroku: nápis, který si agent vypisuje, jinak první skutečný příkaz
+const { shortCommand } = require('../src/agents/shortCommand');
+for (const [cmd, text] of [['$wt = "x"\n$env:A = "b"\nWrite-Host "=== Running unit tests ==="\nnode test/a.js', 'Running unit tests'], ['cd /x && npm test', 'npm test'], ['$a = 1\ngit status --short', 'git status --short'], ['echo "--- empty file"; node a.js', 'empty file'], ['FOO=1 node b.js', 'FOO=1 node b.js'], ['node --version', 'node --version'], ['$x = 1', '$x = 1'], ['', ''], ['echo ahoj', 'echo ahoj']]) require('assert').strictEqual(shortCommand(cmd), text, cmd);
 console.log('agent-change OK');

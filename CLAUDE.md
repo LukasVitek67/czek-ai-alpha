@@ -117,6 +117,8 @@ node test/guard-widedelete.mjs                        # `rm -rf ~`, `rd /s /q C:
 node test/guard-ask.mjs                               # co je úkol a co otázka (src/guard/ask.mjs) a výsledek testů z výstupu (testrun.mjs): s neprošlými testy agent neskončí
 node test/guard-review.mjs && OPENCODE_BIN=<opencode> node test/oc-review.js  # než agent po větší práci skončí, dostane jednou zpátky zadání a zkontroluje ho bod po bodu (src/guard/review.mjs; CZEK_FINISH_REVIEW=0 vypne)
 node test/guard-codefacts.mjs                         # dny přičtené v milisekundách k místnímu času a věci, které domluvy projektu zakazují, hned u úpravy (src/guard/codefacts.mjs; CZEK_CODE_FACTS=0 vypne)
+node test/guard-bypass.mjs                            # opravená pojistka, kterou jiná funkce obchází, protože zapisuje rovnou (src/guard/bypass.mjs; CZEK_DIFF_FACTS=0 vypne)
+PROJEKT=sklad node test/bench-real/kurty.mjs . <model> <složka>  # šest zadání po sobě v Pythonu se SQLite (bez PROJEKT = kurty v JavaScriptu); skryté zkoušky po každém zadání i ke všem dřívějším
 node test/guard-difffacts.mjs                         # co je z rozdílu v kódu vidět bez modelu: přejmenovaný text, přepsaný řádek v CHANGELOG (src/guard/difffacts.mjs; CZEK_DIFF_FACTS=0 vypne)
 node test/guard-finish.mjs && OPENCODE_BIN=<opencode> node test/oc-finish.js  # model, který má hotovo a neumí skončit (echo „Task complete“, nástroj finish, tytéž testy): poznámka a pak závěrečná zpráva bez nástrojů (src/guard/finish.mjs; CZEK_FINISH=0 vypne)
 node test/guard-filelist.mjs                          # soubory projektu na začátku chatu (src/guard/filelist.mjs): malý projekt celý, velká složka první úroveň; CZEK_FILELIST=0 vypne

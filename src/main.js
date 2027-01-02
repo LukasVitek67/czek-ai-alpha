@@ -1678,6 +1678,8 @@ const quietRestart = require('./quietRestart').createQuietRestart({
   log: (...a) => logLine(...a), need: Number(process.env.CZEK_QUIET_MS) || 60000, restart: () => (ocServer.child && !quitting ? restartOpencode() : null),
   calm: async () => !!ocWin && !ocWin.isDestroyed() && !ocWin.isFocused() && !panelOpen && !openingOpencode && !(await ocWorking()) && !(await windowDraft()),
 });
+// Úplný záznam programů s předplatným: každá zpráva tam i zpět, jak ji program opravdu poslal (uživatel 2. 1. 2027: „chci aby jsi to celé logoval“)
+require('./agents/proc').trace.write = (kind, msg, data) => { if (fullLog) fullLog.write('program', kind, msg, data); };
 const agents = require('./agents').createAgents({
   local: localAgents.adapter,
   settings: () => settings, save: () => saveSettings(), file: () => path.join(app.getPath('userData'), 'agents.json'), lang: () => I18N.lang, log: (...a) => logLine(...a),
@@ -3431,6 +3433,7 @@ function pollOmniLast() {
     };
   }).catch(() => {});
 }
+const turnSince = new Map(); // chat → od kdy agent pracuje na poslední zprávě (jednotlivé kroky trvají jen vteřiny)
 function activeInfo(sid) {
   pollOmniLast();
   const a = proxy.server?.activity;
@@ -3439,7 +3442,7 @@ function activeInfo(sid) {
     const view = chatModels.read(sid, monitor.sessions.get(sid), raceProxy?.active() || [], a);
     const setup = earlyOpened && omniInstall.running ? I18N.t('oc.setupRun', { pct: omniInstall.pct || 1 }) : '';
     const doing = localDoing && localDoing.phase !== 'idle' && (!localDoing.sid || localDoing.sid === sid) ? localDoing : null;
-    return { ...view, local: doing && { ...doing, name: localAi.nameOf(doing.model), tps: localAi.speedOf(doing.model) }, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
+    return { ...view, turnSince: turnSince.get(sid) || 0, local: doing && { ...doing, name: localAi.nameOf(doing.model), tps: localAi.speedOf(doing.model) }, effort: agents?.effortOf?.(sid) || null, plan: planTracker.get(sid), setup, tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true, bypass: !!(settings.ocAutoAllow || settings.ocFullAuto) };
   }
   const cur = a ? [...a.current.values()].sort((x, y) => y.since - x.since) : [];
   return { current: cur, last: withReason(omniLast || a?.last || null, (k, p) => I18N.t(k, p)), tierNames: names, now: Date.now(), fullAuto: settings.ocFullAuto === true };
@@ -4115,7 +4118,7 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); planTracker.event(pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); planTracker.event(pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); const who = pl.properties?.sessionID; if (st?.type === 'idle') turnSince.delete(who); else if (who && st?.type && !turnSince.has(who)) turnSince.set(who, Date.now()); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
           }
         }
       } catch {}

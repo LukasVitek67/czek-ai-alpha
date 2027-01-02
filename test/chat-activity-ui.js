@@ -69,9 +69,9 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
   })()`);
   await settle(`document.querySelectorAll('[data-czek-activity]').length === 2`);
   assert.ok(await settle(`!document.querySelector('[data-czek-welcome-panel]')`), 'úvod nového chatu po odeslání zmizí');
-  const ui = `[...document.querySelectorAll('[data-czek-activity]')].find(e=>/Working|UI edit/.test(e.textContent))`;
+  const ui = `[...document.querySelectorAll('[data-czek-activity]')].find(e=>/Updating UI|UI edit/.test(e.textContent))`;
   const visibility = id => js(`getComputedStyle(document.querySelector('[data-timeline-part-id="${id}"]')).display !== 'none'`);
-  assert.match(await js(ui+'.textContent'),/Working.*4 actions/, 'běžící skupina: co se děje a kolik toho je');
+  assert.match(await js(ui+'.textContent'),/^Updating UI.*4 actions$/, 'běžící skupina: co se děje a kolik toho je');
   assert.equal(await js(ui+'.hasAttribute("data-live")'),true);
   assert.equal(await visibility('redirect'),false); assert.equal(await visibility('error'),true);
   assert.equal(await visibility('read'),false);
@@ -97,6 +97,20 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
     await js(`document.querySelector('[data-timeline-part-id="test"] [data-slot="basic-tool-tool-title"]').textContent=${JSON.stringify(title)};document.querySelector('[data-timeline-part-id="test"] [data-component="tool-trigger"] > span:last-child').textContent='app.js';document.querySelector('[data-timeline-virtual-content]').append(document.createElement('i'))`);
     await settle(`[...document.querySelectorAll('[data-czek-activity]')].some(e=>${re}.test(e.textContent))`);
   }
+  // Antigravity 2. 1. 2027: 54 kroků = díra 108 px, zdvojený krok po překreslení a jen „Working“ bez toho, co se děje
+  await js(`(() => {
+    const t=document.querySelector('[data-timeline-virtual-content]'); t.textContent='';
+    const st=document.createElement('style'); st.textContent='[data-slot=session-turn-assistant-content]{display:flex;flex-direction:column}[data-timeline-row="AssistantPart"]:has([data-czek-activity], [data-component="tool-part-wrapper"]){padding-top:2px!important}'; document.head.append(st);
+    window.krok=(id,title,body,run)=>{const o=document.createElement('div');o.innerHTML='<div data-component="tool-part-wrapper" data-timeline-part-id="'+id+'"><div data-component="tool-trigger"><span data-slot="basic-tool-tool-title"><span data-slot="text-shimmer"'+(run?' data-run="true"':'')+'><span data-slot="text-shimmer-char-base">'+title+'</span><span data-slot="text-shimmer-char-shimmer">'+title+'</span></span></span>'+body+'</div></div>';return o.firstChild};
+    for(let i=0;i<40;i++){const row=document.createElement('div');row.innerHTML='<div><div data-timeline-row="AssistantPart"><div data-slot="session-turn-assistant-content"></div></div></div>';row.querySelector('[data-slot]').append(krok('k'+i,'Read','<span data-slot="basic-tool-tool-subtitle">a'+i+'.js</span>',false));t.append(row);}
+  })()`);
+  const G = `document.querySelectorAll('[data-czek-activity]')`; await settle(`${G}.length===1 && ${G}[0].textContent==='Read 40 files'`); // „ReadRead“ = čtení, ne „used 40 tools“
+  const vyska = `[...document.querySelector('[data-timeline-virtual-content]').children].slice(1).reduce((n,e)=>n+e.getBoundingClientRect().height,0)`; await settle(`${vyska}===0`);
+  // OpenCode nahradí první prvek obalu: nesmí to být naše tlačítko
+  await js(`(()=>{const c=document.querySelector('[data-timeline-part-id=k0]').parentElement;c.replaceChild(krok('k0','Read','<span data-slot="basic-tool-tool-subtitle">a0.js</span>',false),c.firstChild)})()`); await wait(400);
+  assert.equal(await js(`document.querySelectorAll('[data-timeline-part-id=k0]').length`), 1, 'krok se nezdvojí'); await settle(`${G}.length===1 && ${G}[0].textContent==='Read 40 files'`); assert.ok(await js(`(()=>{const b=${G}[0];document.querySelector('[data-timeline-part-id=k0]').removeAttribute('data-czek-activity-hidden');const v=b.getBoundingClientRect().top<document.querySelector('[data-timeline-part-id=k0]').getBoundingClientRect().top;return v})()`), 'tlačítko je nad krokem');
+  await js(`(()=>{const n=krok('k39','Shell','<span data-component="shell-submessage">Running unit tests</span>',true),o=document.querySelector('[data-timeline-part-id=k39]');o.parentElement.replaceChild(n,o)})()`); await settle(`${G}[0].querySelector('.czek-activity-detail').textContent==='Running unit tests'`);
+  assert.match(await js(`${G}[0].textContent`), /^Running commands.*40 actions$/);
   win.destroy();
   server.close();
   console.log('chat activity UI OK (welcome placement, disclosure, live status, errors, questions, permissions)');

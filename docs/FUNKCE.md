@@ -1,6 +1,6 @@
 # Funkce czek-ai a jejich ověření
 
-Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 11:27.
+Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsledků `tools/funkce/vysledky.json`. Verze 0.15.167, 2027-01-02 11:32.
 
 **264 funkcí:** ok 201, omezeně 8, nelze 55. „Omezeně“ = funguje, ale služba dává jen část (limit, jiná cena), „zčásti“ = chybí část zkoušek, „nelze“ = bez účtu nebo klíče se nedá ověřit.
 
@@ -39,7 +39,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B8 | Výsledek nad polem: otevřít web, appku, dokument; výsledek testů | ok | 2/2 testů | 2027-01-02 10:19 |
 | B9 | Automatické zprávy agentovi jako jeden řádek | ok | 2/2 testů | 2027-01-02 10:00 |
 | B10 | Co agent právě dělá (Pracuji, Upravuji soubory…) | ok | 3/3 testů | 2027-01-02 11:11 |
-| B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2027-01-02 10:18 |
+| B11 | Upozornění, že je hotovo nebo se agent ptá | ok | 2/2 testů | 2027-01-02 11:31 |
 | B12 | Který model pracuje, kolik zbývá, poslední chyba | ok | 3/3 testů | 2027-01-02 10:19 |
 | B13 | Výběr modelu: ikony služeb, tiery a podrobný výběr, effort, hledání, zapnutí předplatného | ok | 1/1 testů | 2027-01-01 07:55 |
 | B14 | Plynulost okna: levné styly OpenCode i naše, jeden hlídač změn stránky | ok | 2/2 testů | 2027-01-01 08:12 |
@@ -47,7 +47,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | B16 | Effort Auto podle úkolu, u Opus 5 a novějších vždy medium | ok | 3/3 testů | 2027-01-02 10:19 |
 | B17 | Rychlé načtení modelů: malý seznam služeb místo celého katalogu | ok | 1/1 testů | 2027-01-01 07:33 |
 | B18 | Vlastní výběr modelu a agenta u zprávy | ok | 4/4 testů | 2027-01-02 10:19 |
-| B19 | Otázky a povolení od agenta | ok | 2/2 testů | 2027-01-02 10:19 |
+| B19 | Otázky a povolení od agenta | ok | 2/2 testů | 2027-01-02 11:32 |
 | B20 | Terminál v okně | ok | 1/1 testů | 2027-01-02 05:42 |
 | B21 | Prázdné okno se samo obnoví | ok | 8/8 testů | 2027-01-02 10:19 |
 | B22 | Hlídání, že chat má modely | ok | 4/4 testů | 2027-01-02 10:19 |
@@ -104,7 +104,7 @@ Vytváří `node tools/funkce.mjs` ze seznamu `tools/funkce/seznam.mjs` a výsle
 | D2 | Klíče šifrované účtem Windows, soubor s klíči | ok | 1/1 testů | 2027-01-02 11:20 |
 | D3 | Stejné klíče na víc počítačích přes kód | ok | 2/2 testů | 2027-01-02 11:27 |
 | D4 | Synchronizace chatů přes soukromý GitHub | ok | 2/2 testů | 2027-01-02 11:20 |
-| D5 | Záloha projektů do soukromých repozitářů | ok | 1/1 testů | 2027-01-02 10:16 |
+| D5 | Záloha projektů do soukromých repozitářů | ok | 1/1 testů | 2027-01-02 11:31 |
 
 ## E. Poskytovatelé API (každý zvlášť)
 

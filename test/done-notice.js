@@ -16,6 +16,7 @@ const assert = require('assert'); const { DoneNotice } = require('../src/doneNot
   ev('permission.asked', { id: 'p1', sessionID: 'a' }); ev('permission.replied', { requestID: 'p1', sessionID: 'a' }); assert.deepStrictEqual(await take(), [], 'povoleno samo');
   st('a', 'busy'); ev('question.asked', { id: 'q1', sessionID: 'a' }); st('a', 'idle'); assert.deepStrictEqual(await take(), ['ask a Web'], 'otevřená otázka potlačí protichůdné done');
   ev('question.replied', { requestID: 'q1', sessionID: 'a' }); st('a', 'busy'); st('a', 'idle'); assert.deepStrictEqual(await take(), ['done a Web'], 'po odpovědi na otázku už done zase funguje');
+  st('a', 'busy'); ev('question.asked', { id: 'q9', sessionID: 'a' }); ev('session.error', { sessionID: 'a', error: { name: 'MessageAbortedError' } }); st('a', 'idle'); assert.deepStrictEqual(await take(), [], 'zastaveno uprostřed otázky'); st('a', 'busy'); st('a', 'idle'); assert.deepStrictEqual(await take(), ['done a Web'], 'další práce po zastavení se zase ohlásí');
   st('a', 'busy'); st('a', 'idle'); await wait(15); ev('session.deleted', { info: { id: 'a' } }); assert.deepStrictEqual(await take(), [], 'smazaný chat nepošle zpožděné upozornění');
   ev('něco', null); n.onEvent(null); n.onEvent({ payload: { type: 'session.status' } }); console.log('done-notice OK');
 })().catch((e) => { console.error(e); process.exit(1); });

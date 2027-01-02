@@ -209,6 +209,11 @@ const git = (args, data) => execFileSync('git', args, { cwd, windowsHide: true, 
     console.log('2-step workflow, encrypted persistence and one native chat window OK');
     const filter = '[data-component="sidebar-nav-desktop"] [data-czek-filter]';
     await see(filter);
+    // nabídka otevřená systémem: barvy možností musí jít přečíst v obou motivech (2. 1. 2027: bílá se skoro bílým textem)
+    const citelne = await run(oc, `(() => { const root = document.documentElement, was = root.getAttribute('data-color-scheme'), lum = (c) => { const [r, g, b] = c.match(/[\\d.]+/g).map(Number).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, out = [];
+      for (const m of ['dark', 'light']) { root.setAttribute('data-color-scheme', m); for (const s of document.querySelectorAll('select')) { const o = s.querySelector('option:not(:disabled)'); if (!o) continue; const c = getComputedStyle(o), a = lum(c.color), b = lum(c.backgroundColor), k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); out.push({ m, s: s.getAttribute('aria-label') || s.className, k: Math.round(k * 10) / 10, solid: !/rgba\\(.*, 0\\)|transparent/.test(c.backgroundColor), scheme: getComputedStyle(s).colorScheme }); } }
+      was === null ? root.removeAttribute('data-color-scheme') : root.setAttribute('data-color-scheme', was); return out; })()`);
+    assert.ok(citelne.length >= 2 && citelne.every((x) => x.k >= 4.5 && x.solid && x.scheme === x.m), JSON.stringify(citelne)); console.log('nabídky čitelné v obou motivech: ' + citelne.length);
     const filterBy = mode => run(oc, '((n)=>{n.value=' + JSON.stringify(mode) + ';n.dispatchEvent(new Event("change"))})(' + q(filter) + ')');
     await filterBy('projects');
     await see('[data-wb-project]');

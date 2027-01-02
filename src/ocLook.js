@@ -507,6 +507,12 @@ svg[viewBox="0 0 234 42"] { height: 56px; background-position: 12px center; }
 svg[viewBox="0 0 234 42"] + button { display: none; }
 :is(svg[viewBox="0 0 234 42"], svg[data-component="logo-splash"], svg[data-component="logo-mark"]) > * { display: none; }
 
+/* rozbalovací nabídky (select) kreslí systém: bez vlastního pozadí byly v tmavém motivu bílé se skoro bílým textem (uživatel 2. 1. 2027, filtr chatů) */
+:root[data-color-scheme="dark"] select, :root:not([data-color-scheme]) select { color-scheme: dark; }
+:root[data-color-scheme="light"] select { color-scheme: light; }
+:root select :is(option, optgroup) { background-color: var(--surface-raised-base); color: var(--text-strong); text-align: start; }
+:root select option:disabled, :root select optgroup { color: var(--text-weak); }
+
 /* výběr textu a fokus v akcentu */
 ::selection { background: var(--czek-accent-weak); }
 :focus-visible { outline-color: var(--czek-accent) !important; }

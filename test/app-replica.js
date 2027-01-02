@@ -19,7 +19,7 @@ const REAL_OC_DATA = path.join(os.homedir(), '.local', 'share', 'opencode');
 /** První port od `from`, na kterém nic neposlouchá (synchronně). Windows: netstat; Linux/macOS: ss – dřív jen
  *  netstat → na Linuxu selhával a vždy vracel `from`, takže sirotek držel 9341 a test na něm visel (IT 22 dluh). */
 /** Port, o který se nepoperou dva testy spuštěné ve stejnou chvíli (pevný 4419 je 31. 12. 2026 spojil s cizím OpenCode a okno zůstalo prázdné). */
-const ownPort = (from) => freePort(from + (process.pid % 900) * 3);
+const ownPort = (from) => { if (!Number.isInteger(from)) throw new Error('ownPort(číslo): bez něj appka spadne na port 4096, kde běží czek-ai uživatele'); return freePort(from + (process.pid % 900) * 3); };
 function freePort(from) {
   const busy = new Set();
   if (process.platform === 'win32') {

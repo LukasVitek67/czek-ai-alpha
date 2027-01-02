@@ -1,0 +1,21 @@
+// CELÁ appka v klidu: okno se neptá na seznam chatů, když se nic neděje (2. 1. 2027: 830 načtení za hodinu a 1 GB místního provozu za 6 hodin), ale chat
+// založený odjinud v něm je do pár vteřin.   OPENCODE_BIN=<opencode> node test/app-quiet.js [PRED=1 = jen změřit, nic netvrdit]
+'use strict';
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawn, execFileSync } = require('child_process');
+const cdp = require('./app-cdp'), root = path.join(__dirname, '..'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), { ownPort, killTree } = require('./app-replica');
+const CDP = ownPort(21000), PORT = ownPort(25000), base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'zd-quiet-'))), x = (k) => { const d = path.join(base, k); fs.mkdirSync(d, { recursive: true }); return d; }, ud = x('userdata'), docs = x('Dokumenty'), OC = `127.0.0.1:${PORT}`;
+fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ router: 'zdarma', lang: 'cs', providers: {}, wizardDone: true }));
+const env = { ...process.env, ZDARMA_USER_DATA: ud, ZDARMA_DOCS: docs, XDG_CONFIG_HOME: x('config'), XDG_DATA_HOME: x('data'), XDG_STATE_HOME: x('state'), XDG_CACHE_HOME: x('cache'), ZDARMA_OC_PORT: String(PORT), ZDARMA_BRIDGE_PORT: String(ownPort(29000)), ZDARMA_HIDDEN: '1', ZDARMA_SKIP_NET: '1', CZEK_NO_AUTO_UPDATE: '1', CZEK_KEYS_FILE: path.join(base, 'k.json') }; delete env.OPENCODE_CONFIG_DIR;
+const ev = (js) => cdp.evaluate(CDP, OC, js), until = async (js, why, s = 60) => { for (const t = Date.now(); Date.now() - t < s * 1000; await wait(200)) { const v = await ev(js).catch(() => null); if (v) return v; } throw new Error('nedočkal jsem se: ' + why); };
+(async () => {
+  const args = ['--password-store=basic', `--remote-debugging-port=${CDP}`], exe = process.env.APP_EXE && process.env.APP_EXE !== 'none' ? process.env.APP_EXE : '', child = spawn(exe || require('electron'), exe ? args : require('./electron-args').srcArgs(['.', ...args]), { cwd: root, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  try {
+    await until(`!!document.querySelector('[data-czek-list]') && !!document.querySelector('[data-component="prompt-input"],form [contenteditable=true]')`, 'okno se seznamem chatů', 90); await wait(15000);
+    const hidden = await ev('document.hidden'); await ev(`(()=>{const f=window.fetch;window.__n={};window.fetch=function(u){const p=new URL(typeof u==='string'?u:u.url||String(u),location.href).pathname;__n[p]=(__n[p]||0)+1;return f.apply(this,arguments)};return 1})()`); await wait(40000);
+    const n = await ev('window.__n'), lists = n['/experimental/session'] || 0; console.log(`  40 s klidu (okno ${hidden ? 'skryté' : 'vidět'}):`, JSON.stringify(n)); assert.equal(hidden, false, 'měří se viditelné okno'); if (!process.env.PRED) assert.ok(lists <= 1, `seznam chatů v klidu načten ${lists}×`);
+    const dir = Buffer.from((await ev('location.pathname')).split('/')[1], 'base64url').toString('utf8'), t0 = Date.now(), s = await (await fetch(`http://${OC}/session?directory=${encodeURIComponent(dir)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Založeno odjinud' }) })).json(); assert.ok(s.id);
+    await until(`/Založeno odjinud/.test(document.querySelector('[data-czek-list]').textContent)`, 'nový chat v seznamu', 12); const then = (await ev('window.__n'))['/experimental/session'] || 0; assert.ok(then > lists, 'počítadlo opravdu počítá'); console.log(`app-quiet OK (${lists} načtení seznamu za 40 s, nový chat vidět za ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  } catch (e) { console.error(await ev(`location.href + ' | ' + document.body.innerText.slice(0,300) + ' | ' + [...document.querySelectorAll('[data-czek-list],[data-component="prompt-input"]')].length`).catch((x) => x.message)); console.error((fs.existsSync(path.join(ud, 'zdarma.log')) ? fs.readFileSync(path.join(ud, 'zdarma.log'), 'utf8') : '').slice(-1200)); throw e;
+  } finally { killTree(child); await wait(1500); try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch { /* zamčené */ } }
+  process.exit(0);
+})().catch((e) => { console.error('app-quiet FAILED:', e.message); process.exit(1); });

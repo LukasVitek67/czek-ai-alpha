@@ -48,7 +48,7 @@ export const OBLASTI = [
     ['Otázky a povolení od agenta', 'ocPreload.js', 'app-asks agent-tool-grounding', 'permission:reply'],
     ['Terminál v okně', 'ocPreload.js', 'app-ui'],
     ['Prázdné okno se samo obnoví', 'blankRecovery.js ocRecover.js layoutFixGuard.js', 'blank-recovery app-blank oc-recover layout-fix-guard oc-bootstrap-recovery oc-hang-recovery oc-page-watch oc-resume-recovery', 'oc:blank'],
-    ['Hlídání, že chat má modely', 'ocWatch.js pollCadence.js', 'oc-watch oc-watch-log oc-catalog-refresh poll-cadence'],
+    ['Hlídání, že chat má modely', 'ocWatch.js pollCadence.js', 'oc-watch oc-watch-log oc-catalog-refresh poll-cadence app-quiet'],
     ['Úpravy webového rozhraní OpenCode a proudy událostí', 'ocPatch.js ocFetch.js', 'ocpatch oc-stream-leak oc-event-framing renderer-live-frame'],
     ['Čeština a angličtina', 'i18n.js', 'i18n oc-visible'],
     ['Nabídka appky, zvětšení, celá obrazovka', 'main.js', 'app-wizard-menu', 'oc:menu clipboard:write open:external'],
@@ -192,6 +192,7 @@ export const OBLASTI = [
     ['Hodina po změně času a věci, které domluvy projektu zakazují, hned u úpravy', 'guard/codefacts.mjs', 'guard-codefacts oc-order'],
     ['Stejný výstup jako dřív: stará verze programu ke srovnání', 'guard/oldcopy.mjs', 'guard-oldcopy oc-review'],
     ['Opravená pojistka, kterou jiná cesta v projektu obchází', 'guard/bypass.mjs', 'guard-bypass oc-review'],
+    ['Hledání na webu pro každý model a zaměřené čtení stránek', 'guard/web.mjs guard/focus.cjs', 'guard-web oc-web'],
   ]],
   ['K', 'Postupy, dovednosti a příkazy', [
     ...PRESETS.map((p) => [`Postup ${typeof p.name === 'string' ? p.name : p.name?.cs || p.id} (${p.id})`, 'guard/presets.mjs', 'presets guard-presets oc-preset', '', 'postup:' + p.id]),

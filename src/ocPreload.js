@@ -2606,7 +2606,8 @@ function activityKind(row) {
     return /\b(?:(?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:run\s+)?(?:test|lint|check|build|typecheck)|node\s+--(?:test|check)|cargo\s+(?:check|test|build)|pytest|vitest|playwright test)\b/i.test(shell?.textContent || text) ? 'checks' : 'shell';
   }
   if (/\bresearch\b/i.test(label)) return 'research';
-  if (/\b(?:browser(?:_js)?|open page|websearch|webfetch|web search|fetch|search web|stranka|hledani na webu)\b/i.test(label)) return 'web';
+  if (/\bweb_?search\b|web search|search web|hledani na webu/i.test(label)) return 'search';
+  if (/\b(?:browser(?:_js)?|open page|webfetch|fetch|stranka)\b/i.test(label)) return 'web';
   if (/^(?:read|cteni)\b/.test(label)) return 'reads';
   return title.trim() ? 'tools' : null;
 }
@@ -2621,6 +2622,7 @@ function initActivities() {
     checks: tx('Running checks', 'Ověřuji výsledek'),
     shell: tx('Running commands', 'Spouštím příkazy'),
     research: tx('Ajax is researching', 'Ajax zjišťuje'),
+    search: tx('Searching the web', 'Hledám na webu'),
     web: tx('Working in the browser', 'Pracuji v prohlížeči'),
     tools: tx('Using tools', 'Pracuji s nástroji'),
     mixed: tx('Working', 'Pracuji'),
@@ -2637,6 +2639,7 @@ function initActivities() {
     checks: [['1 check','# checks'],{one:'1 kontrola',few:'# kontroly',other:'# kontrol'}],
     shell: [['ran 1 command','ran # commands'],{one:'spuštěn 1 příkaz',few:'spuštěny # příkazy',other:'spuštěno # příkazů'}],
     research: [['asked Ajax','asked Ajax # times'],{one:'1 dotaz na Ajaxe',few:'# dotazy na Ajaxe',other:'# dotazů na Ajaxe'}],
+    search: [['1 web search','# web searches'],{one:'1 hledání na webu',few:'# hledání na webu',other:'# hledání na webu'}],
     web: [['1 browser step','# browser steps'],{one:'1 krok v prohlížeči',few:'# kroky v prohlížeči',other:'# kroků v prohlížeči'}],
     tools: [['used 1 tool','used # tools'],{one:'použit 1 nástroj',few:'použity # nástroje',other:'použito # nástrojů'}],
   };

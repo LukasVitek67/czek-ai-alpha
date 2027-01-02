@@ -113,6 +113,7 @@ grep | I2 | Rychlé hledání | Fast search | Má časový strop a neprochází 
 pozadi | I9 | Servery na pozadí | Background servers | Dev server běží dál a agent pokračuje po 15 s místo 120 s. | The dev server keeps running and the agent goes on after 15 s instead of 120 s. | port
 port | I10 | Bezpečný náhled | Safe preview | Server nejde na cizí port ani do sítě a skončí s appkou. | The server takes no foreign port, stays off the network and ends with the app. |
 prohlizec | I18 | Společný prohlížeč | A shared browser | Agent kliká, píše a čte stránku, ty ho můžeš převzít. | The agent clicks, types and reads the page, you can take over. | devtools
+websearch | J24@0.15.170 | Hledání na webu | Web search | Každý model zdarma si najde dnešní verze, ceny a změny, bez klíče. | Every free model looks up today's versions, prices and changes, no key needed.
 devtools | I19 | Ladění stránky | Page debugging | Konzole, síť, hledání ve skriptech a zastavení na řádku. | Console, network, search in scripts and breakpoints. |
 nahled | I21 | Telefon a tablet | Phone and tablet | Prvek na stránce vybereš a pošleš do zprávy. | Pick an element on the page and send it to the message. | prohlizec
 deskapp | I20 | Desktopové appky | Desktop apps | Klikne i v Electronu a Tauri, které agent právě sestavil. | It clicks even in Electron and Tauri apps the agent has just built. | look

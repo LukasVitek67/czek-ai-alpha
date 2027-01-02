@@ -5,7 +5,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const { TOPICS, SECTIONS, pages } = require('../src/help/topics'), A = require('../src/help/answer'), shots = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/help/shots.json'), 'utf8')), IMG = path.join(__dirname, '../src/help/img');
 const ids = new Set(TOPICS.map((t) => t.id)), secs = new Set(SECTIONS.map((s) => s[0])); assert.strictEqual(ids.size, TOPICS.length, 'id se neopakují');
 assert.deepStrictEqual([...A.detail().keys()].sort(), [...ids].sort(), 'stejné stránky v krátké i podrobné verzi');
-const count = (s) => String(s).split(/\s+/).filter(Boolean).length, NO_PICTURE = new Set(['shortcuts', 'privacy', 'artifacts', 'background']); let total = 0;
+const count = (s) => String(s).split(/\s+/).filter(Boolean).length, NO_PICTURE = new Set(['websearch', 'shortcuts', 'privacy', 'artifacts', 'background']); let total = 0;
 for (const t of TOPICS) {
   assert.ok(secs.has(t.sec), t.id); for (const a of t.also || []) assert.ok(ids.has(a) && a !== t.id, `${t.id} → ${a}`);
   assert.ok(t.steps.length <= 4, t.id + ': nejvýš čtyři kroky'); assert.match(t.go || 'focus', /^(settings:\w+|panel:\w+|click:\[[\w-]+\]|setup(:\w+)?|palette|focus)$/, t.id);

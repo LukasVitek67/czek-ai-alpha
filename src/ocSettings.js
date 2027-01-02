@@ -37,7 +37,7 @@ const TEXT = {
       'menu.bypass': 'Nové žádosti o oprávnění ve všech chatech se automaticky schválí. Výslovné zákazy zůstávají.', 'menu.caveman': 'Agent odpovídá úsporně a spotřebuje méně tokenů.', 'menu.claudeRules': 'Tvůj soubor .claude/CLAUDE.md jde s každým krokem agenta. Vypnutím ušetříš tokeny, pravidla projektu platí dál.',
       'menu.presets': 'Na úvodní obrazovce vybereš zaměření (web, hra, oprava chyby…) a agent začne s hotovým postupem.', 'menu.teacherDefault': 'Nové chaty začnou se zapnutými pravidly učitele.', 'menu.zen': 'Bezplatné modely vestavěné v OpenCode.',
       'menu.race': 'Vyšší šance na rychlou odpověď, ale víc spotřebovaných dotazů.', 'menu.allSkills': 'Agent uvidí i tvoje dovednosti z Claude Code. Každý krok pak stojí víc tokenů.', 'menu.shareStats': 'Jen které modely odpověděly a jak rychle. Žádné zprávy, soubory ani klíče.',
-      'menu.publicTier': 'Jak modely fungují ostatním.', 'menu.fullLog': 'Zapisuje celé dotazy a odpovědi do složky na tomto počítači. Pomůže najít chybu.', 'menu.openLogs': 'Soubory, které pošleš, když něco nefunguje.',
+      'menu.publicTier': 'Jak modely fungují ostatním.', 'menu.fullLog': 'Zapisuje celé dotazy a odpovědi do složky na tomto počítači. Pomůže najít chybu.', 'menu.logAll': 'Zapisuje každý klik, dotaz, volání nástroje, síťový provoz a co je vidět na obrazovce. Zůstává v tomto počítači 7 dní, nejvýš 5 GB. Klíče a hesla se nezapisují, obsah chatů a souborů ano.', 'menu.openLogs': 'Soubory, které pošleš, když něco nefunguje.',
       'menu.monitor': 'Co právě běží, které modely odpovídají a co selhalo.', 'menu.selfReport': 'Souhrn z posledních dní: jak dlouho se čekalo a proč.', 'menu.bench': 'Zjistí, které modely teď odpovídají. Ubere z denních limitů.',
       'menu.background': 'Agent dokončí práci i se zavřeným oknem. Appku najdeš u hodin, ukončíš ji pravým tlačítkem na ikoně.', 'menu.startup': 'Spustí se bez okna a čeká u hodin. První otevření je pak hned.',
       'menu.design': 'Kreslicí plátno vedle chatu.', 'menu.claudeLook': 'Vypnutím se vrátí původní vzhled OpenCode.', 'menu.classicLayout': 'Rozvržení s levým panelem.',
@@ -74,7 +74,7 @@ const TEXT = {
       'menu.bypass': 'Automatically approve new permission prompts in all chats. Explicit denials still apply.', 'menu.caveman': 'The agent answers briefly and uses fewer tokens.', 'menu.claudeRules': 'Your .claude/CLAUDE.md goes with every step of the agent. Turning it off saves tokens; project rules still apply.',
       'menu.presets': 'Pick a focus on the start screen (website, game, bug fix…) and the agent starts with a proven plan.', 'menu.teacherDefault': 'New chats start with the teacher’s rules on.', 'menu.zen': 'Free models built into OpenCode.',
       'menu.race': 'Better odds of a quick answer, but it uses more requests.', 'menu.allSkills': 'The agent also sees your Claude Code skills. Every step then costs more tokens.', 'menu.shareStats': 'Only which models answered and how fast. No messages, files or keys.',
-      'menu.publicTier': 'How the models work for others.', 'menu.fullLog': 'Writes whole requests and answers to a folder on this computer. Helps to find a problem.', 'menu.openLogs': 'The files to send when something does not work.',
+      'menu.publicTier': 'How the models work for others.', 'menu.fullLog': 'Writes whole requests and answers to a folder on this computer. Helps to find a problem.', 'menu.logAll': 'Records every click, request, tool call, network traffic and what is on the screen. It stays on this computer for 7 days, 5 GB at most. Keys and passwords are left out, chats and files are not.', 'menu.openLogs': 'The files to send when something does not work.',
       'menu.monitor': 'What is running, which models answer and what failed.', 'menu.selfReport': 'The last few days in short: how long you waited and why.', 'menu.bench': 'Finds out which models answer right now. Uses a little of the daily limits.',
       'menu.background': 'The agent finishes its work even with the window closed. Find the app next to the clock; right-click the icon to quit.', 'menu.startup': 'Starts without a window and waits next to the clock. The first opening is then instant.',
       'menu.design': 'A drawing canvas next to the chat.', 'menu.claudeLook': 'Turning it off brings back the original OpenCode look.', 'menu.classicLayout': 'The layout with a left panel.',
@@ -105,7 +105,7 @@ function page(T) {
     window.postMessage({ czekReq: { n, op, arg } }, location.origin);
   });
 
-  let root = null;
+  let root = null, traceInfo = null;
   let section = 'general';
   let state = null;
   let message = '';
@@ -151,9 +151,10 @@ function page(T) {
     line.textContent = test ? test.text : ''; line.hidden = !test; line.toggleAttribute('data-bad', !!test && !test.good && !test.busy);
     dot?.toggleAttribute('data-bad', test?.kind === 'bad');
   };
+  const turn = new Map(), nextTurn = (id) => { const n = (turn.get(id) || 0) + 1; turn.set(id, n); return n; }; // uložený nový klíč ruší výsledek zkoušky toho předchozího
   const testKey = async (id) => {
-    showTest(id, { busy: true, text: tx('Testing the key…', 'Zkouším klíč…') });
-    const r = await ask('keyTest', id);
+    const n = nextTurn(id); showTest(id, { busy: true, text: tx('Testing the key…', 'Zkouším klíč…') });
+    const r = await ask('keyTest', id); if (turn.get(id) !== n) return;
     showTest(id, (r && r.test) || null);
   };
   const providerRow = (p) => {
@@ -695,8 +696,17 @@ function page(T) {
       ...(state.projects.list.length ? state.projects.list.map((p) => row(p.name, p.dir + (p.status ? ' — ' + p.status : ''), button(T.backup, () => act('projectBackup', p.dir))))
         : [el('p', { 'data-lead': '' }, state.projects.loading ? T.loading : T.noProjects)]),
     ];
+  // Záznam všeho: kolik zabírá, přehled toho, co nefungovalo, složka a smazání (na dvě kliknutí)
+  const traceRow = () => {
+    if (!state.menu['menu.logAll']?.checked && !traceInfo?.bytes) { if (!traceInfo) ask('trace').then((r) => { traceInfo = r?.info || { bytes: 0 }; if (traceInfo.bytes) draw(); }); return null; }
+    const size = el('small', {}), show = (i) => { traceInfo = i || traceInfo; const n = traceInfo?.bytes || 0; size.textContent = tx('Takes ', 'Zabírá ') + (n >= 1e9 ? (n / 1e9).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' GB' : Math.max(n ? 1 : 0, Math.round(n / 1e6)) + ' MB') + '.'; };
+    show(); ask('trace').then((r) => show(r?.info)); let sure = 0;
+    const del = button(tx('Delete', 'Smazat'), async () => { if (Date.now() - sure > 5000) { sure = Date.now(); del.textContent = tx('Really delete?', 'Opravdu smazat?'); setTimeout(() => { del.textContent = tx('Delete', 'Smazat'); }, 5000); return; } sure = 0; show((await ask('trace', 'clear'))?.info); del.textContent = tx('Deleted', 'Smazáno'); });
+    const rep = button(tx('Overview', 'Přehled'), async () => { const old = rep.textContent; rep.textContent = tx('Reading…', 'Čtu…'); const r = await ask('trace', 'report'); rep.textContent = old; if (r?.error) size.textContent = T.failed + r.error; });
+    const r = row(tx('The recording', 'Záznam'), tx('The overview of the last hour says what failed, what was slow and what you saw in the chat.', 'Přehled za poslední hodinu řekne, co selhalo, co bylo pomalé a co bylo v chatu vidět.'), el('div', { 'data-trace': '' }, rep, button(tx('Folder', 'Složka'), () => ask('trace', 'open')), del)); r.firstChild?.append?.(size); return r;
+  };
   Object.assign(sections, {
-    data: () => [detail(tx('Advanced','Pokročilé'),tx('Temperature, port and the full automatic mode.','Teplota modelů, port a plný automatický režim.'),'advanced'), detail(tx('Diagnostics','Diagnostika'),tx('State of the parts of the app and their messages.','Stav jednotlivých částí appky a jejich hlášení.'),'diag'), ...['menu.monitor', 'menu.fullLog', 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
+    data: () => [detail(tx('Advanced','Pokročilé'),tx('Temperature, port and the full automatic mode.','Teplota modelů, port a plný automatický režim.'),'advanced'), detail(tx('Diagnostics','Diagnostika'),tx('State of the parts of the app and their messages.','Stav jednotlivých částí appky a jejich hlášení.'),'diag'), ...['menu.monitor', 'menu.logAll'].map(menuRow), traceRow(), ...[...(state.menu['menu.logAll']?.checked ? [] : ['menu.fullLog']), 'menu.openLogs', 'menu.selfReport', 'menu.bench', 'menu.shareStats', 'menu.publicTier'].map(menuRow)],
     about: () => [menuRow('menu.about'), menuRow('menu.reloadPage'), menuRow('menu.devtools'),
       row(T.quit, '', button(T.quit, () => ask('menu', 'menu.quit')))],
   });
@@ -882,6 +892,7 @@ body > [data-czek-br] { z-index: var(--czek-br-z, 44); }
 [data-czek-settings] [data-more] [data-btn] { height: 26px; padding: 0; border: 0; border-radius: 3px; color: var(--text-base); text-decoration: underline; text-decoration-color: var(--v2-border-border-base); text-underline-offset: 3px; }
 [data-czek-settings] [data-more] [data-btn]:hover { background: transparent; color: var(--text-strong); text-decoration-color: currentColor; }
 [data-czek-settings] [data-code] { justify-content: flex-start; margin-top: 6px; }
+[data-czek-settings] [data-trace] { display: flex; gap: 8px; flex: none; }
 [data-czek-settings] [data-row] [data-left] { margin-top: 6px; font-variant-numeric: tabular-nums; }
 [data-czek-settings] [data-fuel] { display: block; max-width: 320px; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--surface-base-active); overflow: hidden; }
 [data-czek-settings] [data-fuel] i { display: block; height: 100%; background: var(--text-weak); }

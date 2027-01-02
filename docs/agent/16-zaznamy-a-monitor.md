@@ -36,7 +36,7 @@ Pozn. k cestám: `<userData>` je `app.getPath('userData')` (Electron, `src/main.
 
 Mimo `<userData>` leží data OpenCode: databáze `opencode.db` (zprávy, díly, tokeny relací) v `$XDG_DATA_HOME/opencode/`, jinak `~/.local/share/opencode/` (`src/diagnostics.js:104` «return path.join(base, 'opencode', 'opencode.db');»), a log OpenCode `log/opencode.log` ve stejné datové složce (`oc:packages/core/src/observability/logging.ts:49` «path.join(Global.Path.log, "opencode.log")»). Úroveň logu OpenCode bez parametru je INFO, mění ji `OPENCODE_LOG_LEVEL`.
 
-Cesta k `logs/` je `src/main.js:2074` «const FULLLOG_DIR = () => path.join(DATA(), 'logs');». Složky vytvářejí konstruktory `FullLog` a `CallLog` (`fs.mkdirSync(..., { recursive: true })`).
+Cesta k `logs/` je `src/main.js:2082` «const FULLLOG_DIR = () => path.join(DATA(), 'logs');». Složky vytvářejí konstruktory `FullLog` a `CallLog` (`fs.mkdirSync(..., { recursive: true })`).
 
 ---
 
@@ -44,7 +44,7 @@ Cesta k `logs/` je `src/main.js:2074` «const FULLLOG_DIR = () => path.join(DATA
 
 ### 2.1 Zapnutí
 
-`startFullLog()` vytvoří `FullLog`, jen když ještě neběží a platí `fullLogWanted()` (`src/main.js:2084` «if (fullLog || !fullLogWanted()) return;»):
+`startFullLog()` vytvoří `FullLog`, jen když ještě neběží a platí `fullLogWanted()` (`src/main.js:2095` «if (fullLog || !fullLogWanted()) return;»):
 
 ```
 fullLogWanted = () => process.env.CZEK_FULL_LOG === '1' || (settings.fullLog ?? !!keysFilePath())
@@ -80,7 +80,7 @@ Když `JSON.stringify` selže (cyklická data), zapíše se `data: String(data)`
 
 ### 2.3 Zdroje a kinds
 
-Události OpenCode přicházejí přes `ocEvent(ev)` (volá smyčka `startOcEvents`, `src/main.js:4121` «if (fullLog) fullLog.ocEvent(obj)»; pro `directory` jinou než `global` se do `data` přidá `dir`). Podle `payload.type`:
+Události OpenCode přicházejí přes `ocEvent(ev)` (volá smyčka `startOcEvents`, `src/main.js:4133` «if (fullLog) fullLog.ocEvent(obj)»; pro `directory` jinou než `global` se do `data` přidá `dir`). Podle `payload.type`:
 
 | `payload.type` | Zacházení | kind | src |
 |---|---|---|---|
@@ -96,7 +96,7 @@ Události OpenCode přicházejí přes `ocEvent(ev)` (volá smyčka `startOcEven
 | `session.compacted` | `compacted` | `compacted` | opencode |
 | ostatní | `event` | `event` | opencode |
 
-Díly `message.part.updated` (`src/fullLog.js:167` «case 'message.part.updated': {»; `data` = `{ part }`):
+Díly `message.part.updated` (`src/fullLog.js:161` «case 'message.part.updated': {»; `data` = `{ part }`):
 - `tool`: `state.status` se mapuje na `kind` `'tool-' + status`. Text zprávy je `Nástroj SELHAL: <what> – důvod: <error>` u chyby, `Nástroj hotový: … (N ms)` u dokončení, `Model … volá nástroj <tool>` u pending.
 - `reasoning`: zapíše se až když má `time.end` (text `Myšlení modelu …`, kind `thinking`).
 - `text`: u asistenta až po `time.end`; uživatel hned. kind `user-text` / `model-text`.
@@ -116,8 +116,8 @@ Ostatní zdroje:
 - `src: 'omniroute'`, `kind: 'proces'`: každý řádek `zdarma-omniroute.log`, msg `OmniRoute: <řádek>`.
 - `src: 'omniroute'`, `kind: 'call'`: záznam volání OmniRoute, msg `OmniRoute volání: <požadovaný model> → <poskytovatel>/<model>, stav <status>, <duration> ms[ – CHYBA: …]`. Chyba čtení: `call-logs-error`.
 - `src: 'app'`, `kind: 'log'`: každý řádek `logLine` (kapitola 2.6).
-- `src: 'app'`, `kind: 'ipc'` / `ipc-send` / `ipc-result` / `ipc-error`: `main.js` obaluje `ipcMain.handle` a `ipcMain.on` (`src/main.js:59` «const note = (kind, ch, args) => {»). Argumenty se maskují funkcí `redact` (klíč odpovídá `/^(key|apikey|api_key|token|secret|password)$/i` a hodnota je neprázdný řetězec → `'[REDACTED]'`; pro hloubku nad 4 se hodnota vrací beze změny). Když se JSON argumentů rovná minulému na stejném kanálu, řádek se nepíše a jen se počítá; po 300 000 ms vznikne řádek `ipc-repeats` (`Opakovaná stejná volání za posledních 5 min`, data = `{ kanál: počet }`). `ipc` je u `handle`, `ipc-send` u `on`. `ipc-result` (data `{ channel, result }`, výsledek bez `redact`) se píše jen po zapsaném `ipc`; `ipc-error` (`Akce <kanál> SELHALA: …`, data `{ channel, args, error }`) se píše vždy a `args` jsou v něm bez `redact`.
-- `src: '<okno>'`, `kind: 'console'`: konzole okna (`omniroute-ui`, `chat`, `opencode`, `skills`, `monitor`). Šum (`CONSOLE_NOISE`) se zapíše jen poprvé, další výskyty se počítají. Chyby (`level` je `'error'` nebo `3`) a všechny zprávy při `ZDARMA_DEBUG` se místo `console` píší přes `logLine` (nejvýš 500 znaků, tedy do `zdarma.log` a do úplného logu jako `log`); ostatní jdou jako `console` celé, data `{ level, message, line, source }` (`src/main.js:219` «if (process.env.ZDARMA_DEBUG || lv === 'error' || lv === 3)»).
+- `src: 'app'`, `kind: 'ipc'` / `ipc-send` / `ipc-result` / `ipc-error`: `main.js` obaluje `ipcMain.handle` a `ipcMain.on` (`src/main.js:61` «const note = (kind, ch, args) => {»). Argumenty se maskují funkcí `redact` (klíč odpovídá `/^(key|apikey|api_key|token|secret|password)$/i` a hodnota je neprázdný řetězec → `'[REDACTED]'`; pro hloubku nad 4 se hodnota vrací beze změny). Když se JSON argumentů rovná minulému na stejném kanálu, řádek se nepíše a jen se počítá; po 300 000 ms vznikne řádek `ipc-repeats` (`Opakovaná stejná volání za posledních 5 min`, data = `{ kanál: počet }`). `ipc` je u `handle`, `ipc-send` u `on`. `ipc-result` (data `{ channel, result }`, výsledek bez `redact`) se píše jen po zapsaném `ipc`; `ipc-error` (`Akce <kanál> SELHALA: …`, data `{ channel, args, error }`) se píše vždy a `args` jsou v něm bez `redact`.
+- `src: '<okno>'`, `kind: 'console'`: konzole okna (`omniroute-ui`, `chat`, `opencode`, `skills`, `monitor`). Šum (`CONSOLE_NOISE`) se zapíše jen poprvé, další výskyty se počítají. Chyby (`level` je `'error'` nebo `3`) a všechny zprávy při `ZDARMA_DEBUG` se místo `console` píší přes `logLine` (nejvýš 500 znaků, tedy do `zdarma.log` a do úplného logu jako `log`); ostatní jdou jako `console` celé, data `{ level, message, line, source }` (`src/main.js:223` «if (process.env.ZDARMA_DEBUG || lv === 'error' || lv === 3)»).
 - `kind: 'navigate'`: `did-navigate` a `did-navigate-in-page` okna.
 - `src: 'monitor'`, `kind: 'alert'` / `alert-end`: změny upozornění monitoru (kapitola 4.4).
 - `src: 'opencode-server'`, `kind: 'out'`: stdout/stderr serveru OpenCode.
@@ -161,9 +161,9 @@ Poznámka: maska mění text, ne strukturu; pole se nemažou. Klíč, který nen
 
 ### 2.6 Diagnostika `zdarma.log`
 
-`logLine(...parts)` (`src/main.js:169` «function logLine(...parts) {») připojí řádek `<ISO čas> <text>` do `<userData>/zdarma.log`. Před zápisem: když má soubor víc než `1024 * 1024` bajtů, přejmenuje se na `zdarma.log.old`. `formatLogLine` (`src/logFormat.js:7` «function formatLogLine(parts) {») vynechá `''`, `undefined` a `null`, neřetězce převede `JSON.stringify` a spojí mezerou. Stejný text jde do úplného logu (`src: 'app'`, `kind: 'log'`).
+`logLine(...parts)` (`src/main.js:173` «function logLine(...parts) {») připojí řádek `<ISO čas> <text>` do `<userData>/zdarma.log`. Před zápisem: když má soubor víc než `1024 * 1024` bajtů, přejmenuje se na `zdarma.log.old`. `formatLogLine` (`src/logFormat.js:7` «function formatLogLine(parts) {») vynechá `''`, `undefined` a `null`, neřetězce převede `JSON.stringify` a spojí mezerou. Stejný text jde do úplného logu (`src: 'app'`, `kind: 'log'`).
 
-Vedle hlášení s prefixy (`[app]`, `[boot]`, `[opencode]`, `[závod]` jen pro zprávy závodu obsahující `selhalo`, `[self-report]`, `[omniroute]`, `[result]`, `[<okno>]`) sem jdou: `render-process-gone`, `did-fail-load`, `preload-error`, `unresponsive` / `znovu reaguje po N s`, `[main] uncaughtException` a `[main] unhandledRejection`. Jen u okna `opencode` se přes CDP zapisují `renderer exception` (500 znaků) a `renderer <zdroj>(error|warning)` (300 znaků) (`src/main.js:236` «function watchRendererCdp(w, name) {»).
+Vedle hlášení s prefixy (`[app]`, `[boot]`, `[opencode]`, `[závod]` jen pro zprávy závodu obsahující `selhalo`, `[self-report]`, `[omniroute]`, `[result]`, `[<okno>]`) sem jdou: `render-process-gone`, `did-fail-load`, `preload-error`, `unresponsive` / `znovu reaguje po N s`, `[main] uncaughtException` a `[main] unhandledRejection`. Jen u okna `opencode` se přes CDP zapisují `renderer exception` (500 znaků) a `renderer <zdroj>(error|warning)` (300 znaků) (`src/main.js:240` «function watchRendererCdp(w, name) {»).
 
 ### 2.7 Retence
 
@@ -171,11 +171,32 @@ Vedle hlášení s prefixy (`[app]`, `[boot]`, `[opencode]`, `[závod]` jen pro 
 
 ---
 
+## 2a. Logovat úplně všechno (`src/trace.js`, `src/guard/trace.cjs`, `src/traceRead.js`)
+
+Volba v Nastavení → Data a diagnostika, `settings.logAll`, výchozí vypnuto, přežije restart; `CZEK_LOG_ALL=1` ji vynutí. Zapne i úplný log (kapitola 2). Zapisují tři procesy, každý do svých souborů v `logs/vse/`:
+
+| Proces | Jak se připojí | Co píše |
+|---|---|---|
+| `app` | `src/trace.js`, první modul po Electronu | okna, kliknutí, klávesy bez napsaného textu, posun, schránku (jen délku), co je vidět v chatu a kde jsou mezery, zadrhnutí, skoky obsahu, snímek po dopracování a po chybě; každé volání z okna s dobou a výsledkem; každou událost OpenCode; síť appky a okna; programy; zápisy souborů; výkon po 10 s |
+| `opencode` | `traceAll()` v `src/guard/index.mjs` | dotazy na modely a odpovědi po částech (obal `fetch`, Bun nemá hlášení Nodu), spuštěné programy, co který háček dostal a změnil |
+| `omniroute` | `NODE_OPTIONS=--require trace.cjs` (`traced()` v `src/omniroute.js`) | příchozí dotazy a všechny pokusy u poskytovatelů |
+
+- **Zapnutí bez restartu:** appka vytvoří soubor `logs/vse/VSE`, ostatní procesy ho kontrolují po 1,5 s. Vypnuto = na síť se nic nepřipojuje.
+- **Soubory:** `<den>T<hodina>.<proces>.jsonl`, řádek `{ t, p, src, kind, msg, d }`. Texty nad 1 000 znaků a data nad 4 000 jsou v `….text.jsonl` jen jednou a v `d` zůstane otisk `{ $ }` nebo `{ $j }`: každý krok posílá celou konverzaci znovu přes čtyři vrstvy.
+- **Síť v Nodu** se čte z hlášení `diagnostics_channel`, do spojení se nezasahuje. Proud (SSE) se zapisuje po sekundě nebo 32 kB.
+- **Klíče:** tvary `KEY_RES`, hlavičky a pole podle jména, parametry adres, uložené klíče a každá hodnota, která se jednou objevila v hlavičce s klíčem. Otevřené nastavení se nefotí.
+- **Úklid:** 7 dní, nejvýš 5 GB, kontrola po 10 min.
+- **Cena** (2. 1. 2027, 13 kroků s falešným modelem, 3× vypnuto a 3× zapnuto): 9,65 s → 10,0 s, tedy 27 ms na krok, a asi 200 kB na krok.
+- **Co zaznamenat nejde:** provoz Claude Code, Codexu a Antigravity s jejich servery. Je šifrovaný uvnitř cizího programu; zapisuje se vše mezi nimi a appkou.
+- **Čtení:** tlačítko Přehled nebo `node tools/zaznam.mjs`; jeden dotaz i s tělem `--id <id>`.
+
+---
+
 ## 3. Záznam volání modelů (`src/callLog.js`)
 
 ### 3.1 Co se zapisuje a kdy
 
-`CallLog.record(rec)` se volá z `onCall` proxy závodu (`src/main.js:672` «onCall: (rec) => { modelsUsed(); chatModels.record(rec); try { tierLog()»), tedy pro každé dokončené volání chat/completions přes závod (úspěch, chyba i zrušení). Volání, která jdou jen záložní proxy (`src/proxy.js`), se sem nezapisují.
+`CallLog.record(rec)` se volá z `onCall` proxy závodu (`src/main.js:676` «onCall: (rec) => { modelsUsed(); chatModels.record(rec); try { tierLog()»), tedy pro každé dokončené volání chat/completions přes závod (úspěch, chyba i zrušení). Volání, která jdou jen záložní proxy (`src/proxy.js`), se sem nezapisují.
 
 Tvar `rec` skládá `newTrace` a `finishTrace` v `src/race.js`:
 
@@ -204,7 +225,7 @@ Kotvy: `src/race.js:627` «const newTrace = (req, body, tools) => {», `src/race
 
 ### 3.2 Soubory a otisky
 
-Složka `<userData>/logs/calls/` (`src/main.js:2090` «callLog = new CallLog({ dir: path.join(FULLLOG_DIR(), 'calls')»). Pro den `d` (`files(d)`, `src/callLog.js:85`):
+Složka `<userData>/logs/calls/` (`src/main.js:2102` «callLog = new CallLog({ dir: path.join(FULLLOG_DIR(), 'calls')»). Pro den `d` (`files(d)`, `src/callLog.js:85`):
 - `d.jsonl` – jeden řádek na volání;
 - `d.msgs.jsonl` – `{ h, m }`, každá zpráva konverzace jednou za den;
 - `d.tools.jsonl` – `{ h, tools }`, každá různá sada definic nástrojů jednou za den.
@@ -397,7 +418,7 @@ Kinds podle volání `glog` v `src/guard/index.mjs` (podmínky popisují kapitol
 | `retry-abort`, `retry-abort-error` | zastavení opakování / zastavení relace selhalo |
 | `continue`, `continue-skip`, `continue-error` | automatické pokračování (`why` určuje důvod) |
 | `loop-stop` | opakované volání i po zablokování |
-| `ralph-start`, `ralph-round`, `ralph-cancel`, `ralph-done`, `ralph-ask`, `ralph-max`, `ralph-skip` | smyčka `/ralph`; poslední čtyři píše `src/guard/index.mjs:346` «const end = (kind, msg) => { ralph.delete(id); glog(kind» |
+| `ralph-start`, `ralph-round`, `ralph-cancel`, `ralph-done`, `ralph-ask`, `ralph-max`, `ralph-skip` | smyčka `/ralph`; poslední čtyři píše `src/guard/index.mjs:354` «const end = (kind, msg) => { ralph.delete(id); glog(kind» |
 | `rate-limit`, `overflow` | dočasný limit poskytovatele / přetečení kontextu |
 | `compact`, `compact-skip`, `compact-error`, `compaction-guard` | zkrácení kontextu |
 | `keep-request`, `keep-request-error` | vrácení zadání po zkrácení |
@@ -413,7 +434,7 @@ Kinds podle volání `glog` v `src/guard/index.mjs` (podmínky popisují kapitol
 | `desktop-<druh>`, `desktop-build` | upozornění k desktopové appce |
 | `foot-year` | zastaralý rok v patičce |
 | `webcheck`, `webcheck-stop`, `webcheck-error`, `game-inline` | kontrola hotového webu |
-| `tool-fail` | `src/guard/index.mjs:1408` «glog('tool-fail',»; `args`, `error` |
+| `tool-fail` | `src/guard/index.mjs:1416` «glog('tool-fail',»; `args`, `error` |
 
 Monitor čte z `guard.jsonl` jen kinds z `GUARD_KINDS` (4.5); úplný log (`fullLog.follow`) čte všechny.
 
@@ -435,9 +456,9 @@ V `src/` nikdo nevolá `Usage.snapshot`, `project` ani `allProjects`; soubory ap
 - `m.lastError` = `{ kind, message (200 znaků) }` nebo `null` při úspěchu;
 - `recordProject` (klíč = složka bez lomítek, malá písmena, `projKey`).
 
-`scheduleSave()` odloží zápis o 2 000 ms (`setTimeout`); `flush()` zapíše oba soubory (`JSON.stringify`, bez odsazení). Při `before-quit` se volá `src/main.js:4672` «usageTracker?.flush();».
+`scheduleSave()` odloží zápis o 2 000 ms (`setTimeout`); `flush()` zapíše oba soubory (`JSON.stringify`, bez odsazení). Při `before-quit` se volá `src/main.js:4684` «usageTracker?.flush();».
 
-Při prvním spuštění po migraci se `usage.json`, `usage-projects.json` a `sessions` kopírují ze staré složky `%APPDATA%\Zdarma` (`src/main.js:359` «'usage.json', 'usage-projects.json', 'sessions'»), když v nové neexistují.
+Při prvním spuštění po migraci se `usage.json`, `usage-projects.json` a `sessions` kopírují ze staré složky `%APPDATA%\Zdarma` (`src/main.js:363` «'usage.json', 'usage-projects.json', 'sessions'»), když v nové neexistují.
 
 ### 6.2 Zobrazení (`src/usageView.js`)
 
@@ -462,10 +483,10 @@ Ze snímku monitoru se předpona `z-` u poskytovatele odstraní a berou se jen p
 
 Nahoře ve Využití je karta každého tieru: minulý → aktuální → další model, pod nimi proužek všech modelů v pořadí. Kliknutí rozbalí celý seznam: nejdřív kdo teď může odpovídat, pak záloha přímo v OpenCode, nakonec kdo teď nejde a proč.
 
-- `tierSnapshot()` (`src/main.js:3460` «async function tierSnapshot() {») skládá data jen z paměti appky: pořadí `omni.arrange(baseLists)`, pauzy OmniRoute, `raceProxy.voice`, běžící závody. V záložním režimu `tiers.order`. Okno se ptá po 2 s (`src/ocSettings.js:360` «async function loadTiers() {»), jen když je oddíl vidět, a překreslí jen změnu.
+- `tierSnapshot()` (`src/main.js:3472` «async function tierSnapshot() {») skládá data jen z paměti appky: pořadí `omni.arrange(baseLists)`, pauzy OmniRoute, `raceProxy.voice`, běžící závody. V záložním režimu `tiers.order`. Okno se ptá po 2 s (`src/ocSettings.js:361` «async function loadTiers() {»), jen když je oddíl vidět, a překreslí jen změnu.
 - `tierHistory` (`src/tierView.js:19` «function tierHistory({ file = null, delay = 2000 } = {}) {»): kdo v tieru odpovídal, 12 posledních střídání na tier, soubor `tier-history.json`. Plní ho hotová volání závodu (jen `agent`, stav 2xx, combo `zdarma-*`), záložní proxy a volné modely OpenCode (`zen-tier` z guardu). Prázdná historie se doplní ze záznamu volání za poslední dva dny (`seed`). `left` = proč předchozí skončil: `limit`, `big`, `gone`, `error`, `slow`, `turn` (jiný byl rychlejší).
 - Aktuální = vítěz běžícího závodu, jinak na koho se čeká, jinak kdo odpověděl naposledy. Další = první z `raceCandidates` po řazení `raceProxy.front` (`src/race.js:1699` «front: (list, last = null) => {»), který není aktuální; u rozpoznaného oboru úlohy může závod začít jiným.
-- Kdo vede: `zenFirst(tier)` (`src/main.js:3515` «function zenFirst(tier, all = false) {») pro `max`, `high` a `auto` vrátí volné modely přímo v OpenCode, které mají v `src/model-evidence.json` dokončené skutečné úlohy, seřazené podle počtu kroků. Guard (`src/guard/zen-tiers.mjs`) jim dá zprávu; po chybě pokračuje na tieru závodem a model má pauzu 2 minuty, po vyčerpaném limitu 30. Zpráva s obrázkem jde vždy závodem. `CZEK_ZEN_FIRST=0` vypne. Měřeno 26. 12. 2026 na stejném úkolu: závod Max se do 240 s nevešel (28 z 29 testů), DeepSeek V4.1 Flash 61 s a 29 z 29, Hy4 Flash 119 s a 29 z 29 (`test/app-zen-first.js`, `test/zen-first.mjs`).
+- Kdo vede: `zenFirst(tier)` (`src/main.js:3527` «function zenFirst(tier, all = false) {») pro `max`, `high` a `auto` vrátí volné modely přímo v OpenCode, které mají v `src/model-evidence.json` dokončené skutečné úlohy, seřazené podle počtu kroků. Guard (`src/guard/zen-tiers.mjs`) jim dá zprávu; po chybě pokračuje na tieru závodem a model má pauzu 2 minuty, po vyčerpaném limitu 30. Zpráva s obrázkem jde vždy závodem. `CZEK_ZEN_FIRST=0` vypne. Měřeno 26. 12. 2026 na stejném úkolu: závod Max se do 240 s nevešel (28 z 29 testů), DeepSeek V4.1 Flash 61 s a 29 z 29, Hy4 Flash 119 s a 29 z 29 (`test/app-zen-first.js`, `test/zen-first.mjs`).
 - `pace` a `weak`: tři kroky tieru po sobě za 6 minut bez prvního slova do 15 s → `gatewayReady` vrátí `false` a příští zprávu vezme volný model přímo v OpenCode (jen se zapnutým `ocBuiltinFree`). Podmínky OpenCode dovolují jeho volné modely jen v OpenCode, proto nejdou přes závod.
 
 ## 6a. Diagnostické soubory záložní proxy (`diagnostics/`)
@@ -473,11 +494,11 @@ Nahoře ve Využití je karta každého tieru: minulý → aktuální → dalš�
 Nezávisí na úplném logu a klíče nemaskuje.
 
 - `requests.jsonl`: jeden řádek na požadavek záložní proxy: `{ at, requested, via, combo?, project, msgs (počet), estTok, maxTokensReq, tools (počet), attempts[], ok, status?, error?, model, ms }`. Nad 8 MiB se před zápisem přejmenuje na `.1` (`src/diagnostics.js:9` «const MAX_TRACE_BYTES = 8 * 1024 * 1024;»).
-- `live.jsonl`: `{ t, src, kind, … }` (rotace nad 20 MiB, `src/main.js:115` «diag.jsonlWriter(LIVE_FILE(), 20 * 1024 * 1024)»). `src: 'proxy'`: `req` (počet zpráv, odhad tokenů, poslední zpráva do 400 znaků) a `res`. `src: 'omni'`, `kind: 'chain'`: pokusy uvnitř OmniRoute podle correlation ID, dotaz 1500 ms po odpovědi. `src: 'oc'`: píše ho smyčka událostí OpenCode vždy, když běží (`src/main.js:4086` «const summarize = diag.opencodeEventSummarizer((r) => liveWrite(r));»): `status`, `session-error` (600), `compacted`, `step` (model, ms, tokeny, finish), `tool` (input 600, output 800), `user` a `say` (1500), `compaction`, `permission` (400). Zapsané díly si pamatuje v množině, kterou nad 20 000 smaže.
-- `full.jsonl`: celé `messages`, parametry, jména nástrojů a odpověď (`out`) nebo chyba každého požadavku záložní proxy (rotace nad 60 MiB, `src/main.js:116` «diag.jsonlWriter(FULL_FILE(), 60 * 1024 * 1024)»; `src/proxy.js:345` «const cap = (rec) => { if (!capture) return;»).
+- `live.jsonl`: `{ t, src, kind, … }` (rotace nad 20 MiB, `src/main.js:119` «diag.jsonlWriter(LIVE_FILE(), 20 * 1024 * 1024)»). `src: 'proxy'`: `req` (počet zpráv, odhad tokenů, poslední zpráva do 400 znaků) a `res`. `src: 'omni'`, `kind: 'chain'`: pokusy uvnitř OmniRoute podle correlation ID, dotaz 1500 ms po odpovědi. `src: 'oc'`: píše ho smyčka událostí OpenCode vždy, když běží (`src/main.js:4098` «const summarize = diag.opencodeEventSummarizer((r) => liveWrite(r));»): `status`, `session-error` (600), `compacted`, `step` (model, ms, tokeny, finish), `tool` (input 600, output 800), `user` a `say` (1500), `compaction`, `permission` (400). Zapsané díly si pamatuje v množině, kterou nad 20 000 smaže.
+- `full.jsonl`: celé `messages`, parametry, jména nástrojů a odpověď (`out`) nebo chyba každého požadavku záložní proxy (rotace nad 60 MiB, `src/main.js:120` «diag.jsonlWriter(FULL_FILE(), 60 * 1024 * 1024)»; `src/proxy.js:345` «const cap = (rec) => { if (!capture) return;»).
 - `endpoint.json`: `{ version, pid, at, proxy, diag, live, full, requests, files }`.
 
-Záložní proxy na `127.0.0.1` vydává přes GET `/zdarma/diag`, `/zdarma/live`, `/zdarma/full`, `/zdarma/requests` (parametr `n` omezený na 1–2000; bez něj 200, 5, 100). Požadavek s hlavičkou `Origin` odmítne kódem 403. Export z Nastavení → Diagnostika uloží výsledek `diagData` na plochu jako `czek-ai-diagnostika-<čas>.json` (`src/main.js:4212` «ipcMain.handle('diag:export'»); obsahuje statistiky, posledních 200 záznamů `requests`, pokusy OmniRoute, rozbor relací z `opencode.db`, 150 řádků `zdarma.log` a 80 chyb z `app.log` OmniRoute.
+Záložní proxy na `127.0.0.1` vydává přes GET `/zdarma/diag`, `/zdarma/live`, `/zdarma/full`, `/zdarma/requests` (parametr `n` omezený na 1–2000; bez něj 200, 5, 100). Požadavek s hlavičkou `Origin` odmítne kódem 403. Export z Nastavení → Diagnostika uloží výsledek `diagData` na plochu jako `czek-ai-diagnostika-<čas>.json` (`src/main.js:4224` «ipcMain.handle('diag:export'»); obsahuje statistiky, posledních 200 záznamů `requests`, pokusy OmniRoute, rozbor relací z `opencode.db`, 150 řádků `zdarma.log` a 80 chyb z `app.log` OmniRoute.
 
 ---
 
@@ -559,7 +580,7 @@ Není to log, ale čte historii relace a zapisuje nic. `results(messages, dir)` 
 
 Přípony: aplikace `\.(?:exe|msi|appimage)$`, stránka `\.html?$`, dokument `\.(?:pdf|docx|pptx|xlsx|csv|png|jpe?g|gif|svg|mp4|webm|stl|step|3mf|zip|vsix|apk)$`. Z nástrojů `write`, `edit`, `multiedit`, `apply_patch`, `patch`, `site_start`, `game_start`, `clone_site`, `design` se berou cesty (váha 2; web source → stránka `index.html` váha 1,5). Z `bash` cesty `.exe` v příkazu (váha 1) a v posledních 6 000 znacích výstupu, adresy `http://localhost:<port>` nebo `127.0.0.1` a `file://`. Z posledního textu asistenta cesty (váha 3, holé jméno 2,5). Vyřazení: cesty v `node_modules`, `.git`, `Program Files`, `AppData` a podobně (`FOREIGN`), složky `tmp`, `temp`, `test`, `fixtures`, `win-unpacked` (`SCRATCH`, −2), `target/release|debug` (−1), obrázky v `assets` (−2 u dokumentů), stránka musí jít otevřít bez serveru (`opensAlone`, bez vstupu Vite/Reactu). URL se ověří `fetch` s časovým limitem 900 ms (`alive`, `status < 500`, bez následování přesměrování). Výsledek musí mít váhu ≥ 1.
 
-Volá ho IPC `oc:result` (`src/main.js:3614` «ipcMain.handle('oc:result'») nad posledními 120 zprávami relace. Úplné výrazy: `src/result.js:17` «const FOREIGN =» zahrnuje `node_modules`, `.git`, `.cargo`, `.rustup`, `Program Files`, `Program Files (x86)`, `Windows`, `AppData`, `.config`, `.claude`, `.czek`, `.vscode`, `deps`, `incremental`; `src/result.js:18` «const SCRATCH =» zahrnuje složky `tmp`, `.tmp`, `temp`, `test`, `tests`, `fixtures`, `coverage`, `win-unpacked` a jméno souboru začínající `test`, `tmp`, `debug`, `setup-`. Uvnitř projektu se oba zkouší jen na relativní cestě. Úpravy váhy: aplikace +1, dokument −1, SCRATCH −2, `target/…/release|debug` −1, dokument ve složce assetů −2. Opakovaný nález s jinou vahou bere vyšší z obou a přičte 0,5; holé jméno v posledním textu přidá stávající cestě 1,5. URL z bash má váhu 1, z posledního textu 3 (+0,5 ve výsledku); zkouší se nejvýš 3 a bere první živá. Druhý výsledek musí být jiného druhu a mít váhu ≥ 2,5. Tahy dělí zprávy uživatele s vlastním textem nebo souborem; zprávy se `summary` se vynechávají. Stránka se k webovému zdroji hledá jako `index.html` nejvýš 4 úrovně nahoru v rámci projektu.
+Volá ho IPC `oc:result` (`src/main.js:3626` «ipcMain.handle('oc:result'») nad posledními 120 zprávami relace. Úplné výrazy: `src/result.js:17` «const FOREIGN =» zahrnuje `node_modules`, `.git`, `.cargo`, `.rustup`, `Program Files`, `Program Files (x86)`, `Windows`, `AppData`, `.config`, `.claude`, `.czek`, `.vscode`, `deps`, `incremental`; `src/result.js:18` «const SCRATCH =» zahrnuje složky `tmp`, `.tmp`, `temp`, `test`, `tests`, `fixtures`, `coverage`, `win-unpacked` a jméno souboru začínající `test`, `tmp`, `debug`, `setup-`. Uvnitř projektu se oba zkouší jen na relativní cestě. Úpravy váhy: aplikace +1, dokument −1, SCRATCH −2, `target/…/release|debug` −1, dokument ve složce assetů −2. Opakovaný nález s jinou vahou bere vyšší z obou a přičte 0,5; holé jméno v posledním textu přidá stávající cestě 1,5. URL z bash má váhu 1, z posledního textu 3 (+0,5 ve výsledku); zkouší se nejvýš 3 a bere první živá. Druhý výsledek musí být jiného druhu a mít váhu ≥ 2,5. Tahy dělí zprávy uživatele s vlastním textem nebo souborem; zprávy se `summary` se vynechávají. Stránka se k webovému zdroji hledá jako `index.html` nejvýš 4 úrovně nahoru v rámci projektu.
 
 ---
 
@@ -585,12 +606,12 @@ Po restartu appky se `guard.jsonl` vyprázdní (při zapnutí logu), `CallLog` n
 
 | jméno | hodnota | jednotka | význam | kotva |
 |---|---|---|---|---|
-| `FullLog.retentionDays` (výchozí) | 30 | dny | smazání `YYYY-MM-DD.jsonl` starších | `src/fullLog.js:53` «this.retentionDays = o.retentionDays ?? 30;» |
-| `REPEAT_EVERY_MS` | 300000 | ms (5 min) | interval souhrnu `event-repeats` | `src/fullLog.js:44` «const REPEAT_EVERY_MS = 5 * 60 * 1000;» |
-| interval sledování souborů | 2000 | ms | `follow` kontroluje přírůstek | `src/fullLog.js:252` «const timer = setInterval(tick, 2000);» |
-| max čtení `follow` | 8 388 608 | B (8 MiB) | strop jednoho čtení | `src/fullLog.js:238` «const len = Math.min(st.size - pos, 8 * 1024 * 1024);» |
-| limit map dílů | 50000 | položky | paměť deduplikace dílů | `src/fullLog.js:206` «if (this.parts.size > 50000)» |
-| limit map zpráv | 5000 | položky | paměť stavu zpráv | `src/fullLog.js:164` «if (this.msgs.size > 5000)» |
+| `FullLog.retentionDays` (výchozí) | 30 | dny | smazání `YYYY-MM-DD.jsonl` starších | `src/fullLog.js:47` «this.retentionDays = o.retentionDays ?? 30;» |
+| `REPEAT_EVERY_MS` | 300000 | ms (5 min) | interval souhrnu `event-repeats` | `src/fullLog.js:38` «const REPEAT_EVERY_MS = 5 * 60 * 1000;» |
+| interval sledování souborů | 2000 | ms | `follow` kontroluje přírůstek | `src/fullLog.js:246` «const timer = setInterval(tick, 2000);» |
+| max čtení `follow` | 8 388 608 | B (8 MiB) | strop jednoho čtení | `src/fullLog.js:232` «const len = Math.min(st.size - pos, 8 * 1024 * 1024);» |
+| limit map dílů | 50000 | položky | paměť deduplikace dílů | `src/fullLog.js:200` «if (this.parts.size > 50000)» |
+| limit map zpráv | 5000 | položky | paměť stavu zpráv | `src/fullLog.js:158` «if (this.msgs.size > 5000)» |
 | `CallLog.retentionDays` | 7 | dny | smazání souborů `calls/` | `src/callLog.js:63` «this.retentionDays = o.retentionDays ?? 7;» |
 | `CallLog.maxDayBytes` | 2 147 483 648 | B (2 GiB) | nad tím jen metadata a text 500 znaků | `src/callLog.js:64` «this.maxDayBytes = o.maxDayBytes ?? 2 * 1024 ** 3;» |
 | `CallLog.keep` | 300 | položky | souhrny v paměti pro monitor | `src/callLog.js:65` «this.keep = o.keep ?? 300;» |
@@ -618,22 +639,22 @@ Po restartu appky se `guard.jsonl` vyprázdní (při zapnutí logu), `CallLog` n
 | okno volání pro upozornění | 15 | min | `slowCall`, `stalled`, `callError`, `fallback` | `src/monitor.js:348` «if (now - c.t > 15 * MIN) continue;» |
 | zaseknutá relace | 5 | min bez kroku | `stuck` | `src/monitor.js:360` «now - activeFrom > 5 * MIN» |
 | nízké místo na disku | 2 147 483 648 | B (2 GiB) | `disk` | `src/monitor.js:300` «if (x.diskFree != null) c.push({ id: 'disk'» |
-| interval snímku monitoru | 15000 | ms | `monitor-now.json` a upozornění do logu | `src/main.js:2587` «}, 15000).unref?.();» |
-| interval volání OmniRoute do úplného logu | 10000 | ms | `call` řádky | `src/main.js:2124` «}, 10000);» |
-| interval čtení snímku monitoru (OmniRoute řádky) | 8000 | ms | `addOmniRows` z `monitorSnapshot` | `src/main.js:2535` «Date.now() - omniRowsAt > 8000» |
-| limit call-logs pro monitor | 300 | řádky | `monitorSnapshot` | `src/main.js:2537` «try { monitor.addOmniRows(await omni.api('GET', '/api/usage/call-logs?limit=300'));» |
+| interval snímku monitoru | 15000 | ms | `monitor-now.json` a upozornění do logu | `src/main.js:2599` «}, 15000).unref?.();» |
+| interval volání OmniRoute do úplného logu | 10000 | ms | `call` řádky | `src/main.js:2136` «}, 10000);» |
+| interval čtení snímku monitoru (OmniRoute řádky) | 8000 | ms | `addOmniRows` z `monitorSnapshot` | `src/main.js:2547` «Date.now() - omniRowsAt > 8000» |
+| limit call-logs pro monitor | 300 | řádky | `monitorSnapshot` | `src/main.js:2549` «try { monitor.addOmniRows(await omni.api('GET', '/api/usage/call-logs?limit=300'));» |
 | `MAX_TRACE_BYTES` | 8388608 | B | rotace `requests.jsonl` | `src/diagnostics.js:9` «const MAX_TRACE_BYTES = 8 * 1024 * 1024;» |
-| rotace `live.jsonl` | 20971520 | B | přejmenování na `.1` | `src/main.js:115` «diag.jsonlWriter(LIVE_FILE(), 20 * 1024 * 1024)» |
-| rotace `full.jsonl` | 62914560 | B | přejmenování na `.1` | `src/main.js:116` «diag.jsonlWriter(FULL_FILE(), 60 * 1024 * 1024)» |
-| retence záznamů OmniRoute | 7 | dny | `CALL_LOG_RETENTION_DAYS` | `src/omniroute.js:431` «CALL_LOG_RETENTION_DAYS: '7',» |
-| obnova seznamu klíčů pro masku | 60000 | ms | `mask` | `src/fullLog.js:102` «if (Date.now() - this.secretAt > 60000) {» |
+| rotace `live.jsonl` | 20971520 | B | přejmenování na `.1` | `src/main.js:119` «diag.jsonlWriter(LIVE_FILE(), 20 * 1024 * 1024)» |
+| rotace `full.jsonl` | 62914560 | B | přejmenování na `.1` | `src/main.js:120` «diag.jsonlWriter(FULL_FILE(), 60 * 1024 * 1024)» |
+| retence záznamů OmniRoute | 7 | dny | `CALL_LOG_RETENTION_DAYS` | `src/omniroute.js:436` «CALL_LOG_RETENTION_DAYS: '7',» |
+| obnova seznamu klíčů pro masku | 60000 | ms | `mask` | `src/fullLog.js:96` «if (Date.now() - this.secretAt > 60000) {» |
 | obnova okna Monitor | 2000 | ms | dotaz na snímek | `src/renderer/monitor.js:235` «setInterval(refresh, 2000);» |
 | souhrny po restartu | 8388608 | B | čtení konce dnešního `calls` | `src/callLog.js:172` «const len = Math.min(st.size, 8 * 1024 * 1024);» |
 | poražený v `runners.partial` | 1500 | znaky | text a úvahy | `src/race.js:1111` «text: part.text.slice(0, 1500)» |
-| limit call-logs pro logování | 200 | řádky | `fullLog` interval | `src/main.js:2110` «/api/usage/call-logs?limit=200» |
-| limit call-logs pro dnešní využití | 2000 | řádky | `omniToday` | `src/main.js:3354` «/api/usage/call-logs?limit=2000» |
-| rotace zdarma.log | 1048576 | B (1 MB) | přejmenování na `.old` | `src/main.js:172` «if (fs.statSync(f).size > 1024 * 1024)» |
-| souhrn IPC opakování | 300000 | ms (5 min) | `ipc-repeats` | `src/main.js:78` «}, 300000).unref?.();» |
+| limit call-logs pro logování | 200 | řádky | `fullLog` interval | `src/main.js:2122` «/api/usage/call-logs?limit=200» |
+| limit call-logs pro dnešní využití | 2000 | řádky | `omniToday` | `src/main.js:3366` «/api/usage/call-logs?limit=2000» |
+| rotace zdarma.log | 1048576 | B (1 MB) | přejmenování na `.old` | `src/main.js:176` «if (fs.statSync(f).size > 1024 * 1024)» |
+| souhrn IPC opakování | 300000 | ms (5 min) | `ipc-repeats` | `src/main.js:80` «}, 300000).unref?.();» |
 | zpoždění zápisu usage | 2000 | ms | `scheduleSave` | `src/usage.js:84` «this.saveTimer = setTimeout(() => this.flush(), 2000);» |
 | časový limit URL v výsledku | 900 | ms | `alive` v `result.js` | `src/result.js:113` «AbortSignal.timeout(900)» |
 | zpět v chatu | 12 | tahy | `MAX_BACK` v `result.js` | `src/result.js:20` «const MAX_BACK = 12;» |

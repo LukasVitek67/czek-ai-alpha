@@ -147,6 +147,8 @@ APP_EXE=none INDUCE=startup node test/app-models.js   # OmniRoute při startu ne
 APP_EXE=none node test/app-models-restart.js          # 2. start bez OmniRoute → modely z diskové cache pluginu
 node test/app-fulllog.js                              # úplný log v celé appce se skutečným dotazem (12 kontrol, 0 klíčů) + skrytý seznam úkolů
 node test/fulllog.js                                  # jádro úplného logu
+node test/trace.js && OPENCODE_BIN=<opencode> node test/app-log-all.js  # „Logovat úplně všechno“ (src/trace.js, src/guard/trace.cjs): síť, akce, programy, soubory, obrazovka; klíče nikdy, po vypnutí nic
+node tools/zaznam.mjs [--logs <logs>] [--min 60]      # čtení takového záznamu: co selhalo, co stálo, síť, chaty, co bylo vidět; --radky --kind error, --hledej <regex>, --id <dotaz>, --chat <ses_…>, --cele
 APP_EXE=none node test/app-ui.js                      # skrytý seznam úkolů, lišta nové verze
 node test/upgrade.js                                  # přechod na novější czek-ai-X.Y.Z.exe z plochy (zamčená exe; i když běží czek-ai-X.Y.Z.exe)
 node test/oc-caveman.js                               # skill caveman trvale zapnutý: pravidla v systémovém promptu každého dotazu

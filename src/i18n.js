@@ -696,6 +696,7 @@
     'menu.omni': ['Nástěnka OmniRoute…', 'OmniRoute dashboard…'],
     'menu.models': ['Přehled sjednocených modelů…', 'United models overview…'],
     'menu.fullLog': ['Úplný log', 'Full log'],
+    'menu.logAll': ['Logovat úplně všechno', 'Log everything'],
     'menu.claudeRules': ['Pravidla z Claude Code', 'Rules from Claude Code'],
     'menu.caveman': ['Stručné odpovědi (Caveman)', 'Short answers (Caveman)'],
     'menu.presets': ['Zaměření nového chatu', 'Focus of a new chat'],

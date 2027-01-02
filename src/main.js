@@ -1,7 +1,9 @@
 'use strict';
 for (const s of [process.stdout, process.stderr]) s?.on?.('error', (e) => { if (e?.code !== 'EPIPE') throw e; });
 require('./agents/proc'); // první: zapamatuje si prostředí od systému, než do něj appka přidá klíče svých poskytovatelů
+const trace = require('./trace'); // „Logovat úplně všechno“: musí být dřív než ostatní moduly, aby viděl i jejich soubory, programy a síť
 const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, nativeTheme, Menu, session, Notification, powerMonitor } = require('electron');
+trace.init(require('electron'));
 // Webový most pro VS Code (src/webBridge.js): stejné obsluhy IPC jako okno OpenCode, volané přes HTTP s falešnou událostí.
 const { BRIDGE_SENDER } = require('./webBridge');
 const bridgeHandlers = new Map(); const bridgeSync = new Map();
@@ -78,18 +80,20 @@ let fullLog = null;
   }, 300000).unref?.();
   const h = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (ch, fn) => h(ch, async (e, ...args) => {
-    const logged = note('ipc', ch, args);
+    const logged = note('ipc', ch, args), t0 = Date.now();
     try {
       const r = await fn(e, ...args);
+      if (trace.on) trace.ipc(ch, redact(args), Date.now() - t0, redact(r));
       if (fullLog && (logged || r?.error)) fullLog.write('app', 'ipc-result', `Výsledek akce ${ch}`, { channel: ch, result: r });
       return r;
     } catch (err) {
+      if (trace.on) trace.ipc(ch, redact(args), Date.now() - t0, undefined, err);
       if (fullLog) fullLog.write('app', 'ipc-error', `Akce ${ch} SELHALA: ${err?.message || err}`, { channel: ch, args, error: err?.stack || String(err) });
       throw err;
     }
   });
   const on = ipcMain.on.bind(ipcMain);
-  ipcMain.on = (ch, fn) => on(ch, (e, ...args) => { note('ipc-send', ch, args); return fn(e, ...args); });
+  ipcMain.on = (ch, fn) => on(ch, (e, ...args) => { note('ipc-send', ch, args); if (!trace.on) return fn(e, ...args); const t0 = Date.now(), r = fn(e, ...args); trace.ipc(ch, redact(args), Date.now() - t0, redact(e?.returnValue)); return r; });
 }
 // Okno OpenCode má vlastní relaci: úprava načítání (protocol.handle) se tak týká jen jeho, ne ostatních oken.
 const OC_PARTITION = 'persist:opencode';
@@ -176,7 +180,7 @@ function logLine(...parts) {
   } catch {}
 }
 function watchWindow(w, name) {
-  const wc = w.webContents;
+  const wc = w.webContents; trace.watch(w, name);
   let bootstrapCheck = null;
   const cancelBootstrap = () => {
     if (!bootstrapCheck) return;
@@ -1965,7 +1969,11 @@ function opencodeMenu() {
         { label: I18N.t('menu.bench'), click: () => { benchFromMenu().catch(() => {}); } },
         {
           label: I18N.t('menu.fullLog'), type: 'checkbox', checked: !!fullLog,
-          click: (item) => { settings.fullLog = item.checked; saveSettings(); if (item.checked) startFullLog(); else stopFullLog(); },
+          click: (item) => { settings.fullLog = item.checked; saveSettings(); if (fullLogWanted()) startFullLog(); else stopFullLog(); },
+        },
+        {
+          label: I18N.t('menu.logAll'), type: 'checkbox', checked: logAll(),
+          click: (item) => { settings.logAll = item.checked; saveSettings(); applyLogAll('v nastavení'); },
         },
         { label: I18N.t('menu.monitor'), accelerator: 'Ctrl+Shift+D', click: () => openMonitorWindow() },
         { label: I18N.t('menu.agents'), accelerator: 'Ctrl+Shift+J', click: () => ocWin?.webContents.send('oc:show-agents') },
@@ -2074,7 +2082,10 @@ async function waitOmniCatalog() {
 const FULLLOG_DIR = () => path.join(DATA(), 'logs');
 // Zapnutý: nastavení fullLog; když není nastavené, tak na PC vlastníka (našel se klon soukromého repa).
 // CZEK_FULL_LOG=1 vynutí (testy). Sdílená verze u spolužáků ho tak nemá, dokud si ho nezapnou v menu.
-const fullLogWanted = () => process.env.CZEK_FULL_LOG === '1' || (settings.fullLog ?? !!keysFilePath());
+const logAll = () => process.env.CZEK_LOG_ALL === '1' || !!settings.logAll;
+/** „Logovat úplně všechno“ (src/trace.js). Zapne i úplný log; po vypnutí platí zase jeho vlastní volba. */
+function applyLogAll(why) { trace.set(logAll(), why); if (fullLogWanted()) startFullLog(); else stopFullLog(); }
+const fullLogWanted = () => process.env.CZEK_FULL_LOG === '1' || logAll() || (settings.fullLog ?? !!keysFilePath());
 let omniCallTimer = null;
 const omniCallSeen = new Set();
 let fullLogSince = 0;
@@ -2087,6 +2098,7 @@ function startFullLog() {
     dir: FULLLOG_DIR(),
     secrets: () => [...Object.values(settings.providers || {}).map((p) => p?.key), omni?.apiKey].filter(Boolean),
   });
+  { const write = fullLog.write.bind(fullLog); fullLog.write = (src, kind, msg, data) => { const r = write(src, kind, msg, data); if (trace.on && src !== 'opencode' && !/^(?:ipc|console|navigate)/.test(kind)) trace.write(src, kind, msg, data); return r; }; } // hlášení appky, závodu, hlídače a programů i do záznamu všeho
   callLog = new CallLog({ dir: path.join(FULLLOG_DIR(), 'calls'), secrets: () => [...Object.values(settings.providers || {}).map((p) => p?.key), omni?.apiKey].filter(Boolean) });
   fullLog.write('app', 'start', `czek-ai ${VERSION} – úplný log zapnutý (${FULLLOG_DIR()})`, { version: VERSION, exe: process.execPath, electron: process.versions.electron, os: process.platform, settings: { ...settings, providers: Object.fromEntries(Object.entries(settings.providers || {}).map(([k, v]) => [k, { ...v, key: v?.key ? '***' : '' }])) } });
   if (!bootT0) bootT0 = Date.now();
@@ -2616,7 +2628,7 @@ ipcMain.handle('monitor:openLogs', (e) => { if (fromMonitor(e)) { fs.mkdirSync(F
 ipcMain.handle('monitor:openCalls', (e) => { if (fromMonitor(e)) { const d = path.join(FULLLOG_DIR(), 'calls'); fs.mkdirSync(d, { recursive: true }); shell.openPath(d); } });
 ipcMain.handle('monitor:report', async (e) => { if (!fromMonitor(e)) return ''; const f = await writeSelfReport('monitor'); if (f) shell.openPath(f); return f; });
 ipcMain.handle('monitor:copy', (e, text) => { if (fromMonitor(e) && typeof text === 'string') require('electron').clipboard.writeText(text.slice(0, 2_000_000)); });
-ipcMain.handle('monitor:fullLog', (e, on) => { if (!fromMonitor(e)) return false; settings.fullLog = !!on; saveSettings(); if (on) startFullLog(); else stopFullLog(); return !!fullLog; });
+ipcMain.handle('monitor:fullLog', (e, on) => { if (!fromMonitor(e)) return false; settings.fullLog = !!on; saveSettings(); if (fullLogWanted()) startFullLog(); else stopFullLog(); return !!fullLog; });
 ipcMain.handle('oc:openMonitor', (e) => { if (fromOcOrBridge(e)) { openMonitorWindow(); return true; } return false; });
 // Plátno (uživatel 2. 12.: „ekvivalent Claude Design přímo v appce, který agent umí perfektně ovládat“; jádro = FigCraft,
 // panel v okně OpenCode, ne další okno): src/figcraft.js, src/designMain.js, ocPreload.js initFigcraftDock
@@ -3534,7 +3546,7 @@ const freellmGateway = require('./freellmGateway');
 const panel = require('./panelMain').createPanel({
   nativeTheme,
   settings: () => settings, saveSettings, I18N, openPage: openZdarma, modelTiers: () => tiers.tierDefs(settings).map(({id,name})=>({id,name})), menu: opencodeMenu, win: () => ocWin, origin: () => ocOrigin(),
-  dataDir: () => DATA(), checkUpdate: () => releaseCheck(true), panelOpen: setPanelOpen, restartHeld: () => heldRestart,
+  trace, openPath: (f) => shell.openPath(f), traceReport: (o) => require('./traceRead').report({ logDir: FULLLOG_DIR(), ...o }), dataDir: () => DATA(), checkUpdate: () => releaseCheck(true), panelOpen: setPanelOpen, restartHeld: () => heldRestart,
   smoke: () => wizardSmoke(), helpAsk, testKey: (id) => testProvider(id), badKeys: () => ({ at: keyHealth.at, ids: keyHealth.items.filter((i) => !i.ok && keyKind(i) === 'bad').map((i) => i.provider) }),
   pendingUpdate: () => (relPending ? { version: relPending.version, ready: true } : relAvail ? { version: relAvail.version, page: relAvail.page, ready: false } : null),
   applyUpdate: () => {
@@ -4118,7 +4130,7 @@ function startOcEvents() {
             const ev = buf.slice(0, i);
             buf = buf.slice(i + 2);
             const line = ev.split('\n').find((l) => l.startsWith('data:'));
-            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); planTracker.event(pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); const who = pl.properties?.sessionID; if (st?.type === 'idle') turnSince.delete(who); else if (who && st?.type && !turnSince.has(who)) turnSince.set(who, Date.now()); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); } catch {} }
+            if (line) { if (/"step-finish"/.test(line)) sawModelActivity = true; try { const obj = JSON.parse(line.slice(5)); const pl = obj && obj.payload; if (obj?.directory && obj.directory !== 'global') ocOpened.add(obj.directory); ocPendingAsks = it62ApplyAskEvent(ocPendingAsks, pl); threadActivity.update(pl); planTracker.event(pl); if (pl && pl.type === 'session.status') { const st = pl.properties && pl.properties.status; if (st && st.type && st.type !== 'idle') ocLastBusyEvAt = Date.now(); const who = pl.properties?.sessionID; if (st?.type === 'idle') turnSince.delete(who); else if (who && st?.type && !turnSince.has(who)) turnSince.set(who, Date.now()); if (st?.type === 'idle' && ocWin && !ocWin.isDestroyed()) ocWin.webContents.send('oc:idle', pl.properties.sessionID); } autoAllow(base, obj); summarize(obj); monitor.onOcEvent(obj); doneNotice.onEvent(obj); if (fullLog) fullLog.ocEvent(obj); if (trace.on) trace.event(obj); } catch {} }
           }
         }
       } catch {}
@@ -4758,7 +4770,8 @@ app.whenReady().then(async () => {
   syncKeysFile(); // klíče z private/keys.json v soukromém repu (jiný PC je tam mohl přidat)
   if (settings.vaultCode) runVaultSync('start').catch(() => {}); // sdílená schránka klíčů (jiné zařízení mohlo přidat)
   importOpencodeKeys();
-  startFullLog();
+  trace.setup({ logDir: FULLLOG_DIR(), secrets: () => [...Object.values(settings.providers || {}).map((p) => p?.key), omni?.apiKey].filter(Boolean) });
+  applyLogAll('start appky');
   if (HEADLESS) {
     const portArg = process.argv.find((a) => /^--port=\d+$/.test(a));
     if (portArg) settings.proxyPort = Number(portArg.split('=')[1]);

@@ -17,7 +17,7 @@ const sync = require('./sync');
 const { profile, accountName } = require('./profile');
 const { backupProject } = require('./projectBackup');
 
-const MENU_KEYS = ['wizard', 'keys', 'models', 'omni', 'reload', 'skills', 'shareStats', 'publicTier', 'bench', 'fullLog', 'monitor', 'design', 'openLogs', 'selfReport', 'caveman', 'bypass', 'presets', 'teacherDefault', 'zen', 'race', 'allSkills', 'about', 'background', 'startup', 'quit', 'classicLayout', 'claudeLook', 'reloadPage', 'zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'devtools'].map((k) => 'menu.' + k);
+const MENU_KEYS = ['wizard', 'keys', 'models', 'omni', 'reload', 'skills', 'shareStats', 'publicTier', 'bench', 'fullLog', 'logAll', 'monitor', 'design', 'openLogs', 'selfReport', 'caveman', 'bypass', 'presets', 'teacherDefault', 'zen', 'race', 'allSkills', 'about', 'background', 'startup', 'quit', 'classicLayout', 'claudeLook', 'reloadPage', 'zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'devtools'].map((k) => 'menu.' + k);
 const EVERY = 5 * 60e3;
 
 let helpMarks = null; const helpShots = () => (helpMarks ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'help', 'shots.json'), 'utf8')));
@@ -370,6 +370,9 @@ function createPanel(app) {
       } else if (op === 'settingsOpen') {
         app.panelOpen?.(arg === true);
         return {};
+      } else if (op === 'trace') { // záznam všeho: velikost, přehled, složka, smazání
+        const T = app.trace; if (arg === 'report') { const f = await app.traceReport({}); if (!f) return { error: tx('nothing recorded yet', 'zatím není nic zapsané') }; if (!process.env.ZDARMA_HIDDEN) await app.openPath(f); return { file: f, info: T.info() }; }
+        if (arg === 'open') { if (!process.env.ZDARMA_HIDDEN) await app.openPath(T.info().dir); } else if (arg === 'clear') T.clear(); return { info: T.info() };
       } else if (op === 'menu') {
         const item = menuItems()[arg];
         if (!item) return { error: 'neznámá volba' };
@@ -413,7 +416,8 @@ function createPanel(app) {
       } else if (op === 'keyTest') {
         const id = String(arg || '');
         if (!S().providers?.[id]?.key || !app.testKey) return {};
-        const r = await Promise.race([app.testKey(id), new Promise((ok) => setTimeout(ok, 60000, null))]);
+        const key = S().providers[id].key, r = await Promise.race([app.testKey(id), new Promise((ok) => setTimeout(ok, 60000, null))]);
+        if (S().providers?.[id]?.key !== key) return { test: tested.get(id) || null }; // mezitím uložený jiný klíč: tenhle výsledek už neplatí
         const v = r?.verdict || { kind: 'down', good: false, text: app.I18N.t('keytest.down') };
         tested.set(id, { kind: v.kind, good: v.good, text: v.text });
         return { test: tested.get(id) };

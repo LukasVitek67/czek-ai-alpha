@@ -402,6 +402,11 @@ class OmniRoute {
 
   get url() { return `http://127.0.0.1:${this.port}`; }
 
+  /** Záznam všeho (src/guard/trace.cjs) v procesu OmniRoute: sám pozná, kdy je zapnutý, takže se kvůli přepnutí nerestartuje. */
+  traced() {
+    const env = this.env(), pre = process.env.CZEK_TRACE_DIR ? require('./trace').nodeOption(this.dataDir) : '';
+    return pre ? { ...env, NODE_OPTIONS: [env.NODE_OPTIONS, pre].filter(Boolean).join(' '), CZEK_TRACE_PROC: 'omniroute' } : env;
+  }
   env() {
     return {
       ...process.env,
@@ -455,7 +460,7 @@ class OmniRoute {
     // --no-open --no-tray: nástěnka běží, ale OmniRoute sám neotevírá prohlížeč ani nepřidává ikonu do lišty
     const args = [inst.bin, 'serve', ...(this.dashboard ? ['--no-open', '--no-tray'] : ['--headless']), '--port', String(this.port)];
     const child = spawn(nd.node, args, {
-      cwd: this.dataDir, env: this.env(), windowsHide: true, stdio: ['ignore', out, out],
+      cwd: this.dataDir, env: this.traced(), windowsHide: true, stdio: ['ignore', out, out],
     });
     this.proc = child;
     fs.closeSync(out);

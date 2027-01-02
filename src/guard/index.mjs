@@ -1,5 +1,6 @@
 import { inspectPage } from './render-check.mjs';
 import effortRules from './effort.cjs';
+import tracer from './trace.cjs';
 import { SlowBuilds } from './slowbuild.mjs';
 import { Plans, planSchema, hidden } from './plan.mjs';
 import { outcome } from './outcome.mjs';
@@ -85,6 +86,13 @@ import { isClaude55Plus, stripLegacyForClaude55, CLAUDE_55_PROFILE } from './cla
 
 // Úplný log czek-ai: každé rozhodnutí guardu (blok, přepis příkazu, poznámka modelu, kontrola po editu,
 // zastavení opakování, zkrácení kontextu) jako JSON řádek do souboru z CZEK_GUARD_LOG (nastaví czek-ai).
+// Záznam všeho (trace.cjs): provoz k modelům, spuštěné programy a co který háček změnil. Řídí se souborem ve složce záznamu, vypnutý nic nedělá.
+let traced = null;
+function traceAll(hooks) {
+  if (!process.env.CZEK_TRACE_DIR) return hooks;
+  if (!traced) { traced = (globalThis.__czekTrace ||= new tracer.Trace({ dir: process.env.CZEK_TRACE_DIR, name: 'opencode' }).watch()); tracer.tapFetch(traced); tracer.tapSpawn(traced); }
+  return tracer.tapHooks(traced, hooks);
+}
 const glog = (kind, msg, data) => {
   const f = process.env.CZEK_GUARD_LOG;
   if (!f) return;
@@ -1414,5 +1422,5 @@ export const CzekGuard = async (ctx, options) => {
     },
   };
   const agents = wrapAgents(hooks, { snaps, directory: ctx?.directory }); agentSaid = agents.said;
-  return agents.hooks;
+  return traceAll(agents.hooks);
 };

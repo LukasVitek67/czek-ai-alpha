@@ -208,6 +208,7 @@ export const OBLASTI = [
     ['Úplný záznam volání a log', 'callLog.js fullLog.js logFormat.js', 'call-log call-log-bytes fulllog app-fulllog log-format oc-busy-root'],
     ['Diagnostika a zpráva o výkonu', 'diagnostics.js selfReport.js', 'diagnostics self-report capture-opencode', 'diag:*'],
     ['Veřejný žebříček modelů a sdílení statistik', 'publicTier.js', 'public-tier'],
+    ['Logovat úplně všechno: akce, síť, obrazovka, přehled chyb', 'trace.js traceRead.js guard/trace.cjs', 'trace app-log-all'],
   ]],
   ['M', 'Propojení s dalšími programy', [
     ['Rozšíření pro VS Code a webový most', 'webBridge.js', 'vscode-ext app-vscode-bridge'],
